@@ -130,8 +130,9 @@ describe("searchPages", () => {
     try {
       expect(searchPages(fresh, "decy")).toEqual(searchPages(index, "decy"));
       expect(searchPages(fresh, "dec")).toEqual(first);
-      // Only the queries' own characters are folded, once a query: "decy", then "dec".
-      expect(normalize.mock.calls.length).toBe(7);
+      // No page text is folded again, and the ASCII queries fold without
+      // normalising at all (#353).
+      expect(normalize.mock.calls.length).toBe(0);
     } finally {
       normalize.mockRestore();
     }

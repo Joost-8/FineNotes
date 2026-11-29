@@ -24,7 +24,6 @@ import type { Page } from "../model/document";
 import { isFolderNotebook } from "../model/folder-notebook";
 import { OWN_FOLDER_TRANSCRIPTS, inkFileSuffix } from "../model/new-notebook";
 import { pageKeys, parsePageTranscripts } from "../recognition/page-transcripts";
-
 export type SourceKind = "handwriting" | "text" | "pdf";
 
 export interface PageSource {
@@ -295,7 +294,8 @@ export function searchPages(index: readonly PageText[], query: string): SearchHi
  * Each source's folded text, made the first time it is searched. The search
  * box searches on every keystroke, and folding every page again each time
  * took ~230 ms a key in a 1,000-page notebook (research/SCALE.md). Keyed on
- * the source object, so it lives as long as the index that holds it.
+ * the source object, so it lives as long as the index that holds it; an
+ * index made again keeps the unchanged ones (`reuse-sources.ts`, #353).
  */
 const foldedSources = new WeakMap<PageSource, { of: string; text: string; map: number[] }>();
 
@@ -374,7 +374,16 @@ export function fold(text: string): { text: string; map: number[] } {
   let out = "";
   const map: number[] = [];
   let i = 0;
-  for (const ch of text) {
+  while (i < text.length) {
+    const code = text.charCodeAt(i);
+    // ASCII folds to itself, lower-cased: no need to normalise it (#353).
+    if (code < 0x80) {
+      out += code >= 0x41 && code <= 0x5a ? String.fromCharCode(code + 32) : text[i];
+      map.push(i);
+      i++;
+      continue;
+    }
+    const ch = String.fromCodePoint(text.codePointAt(i) ?? code);
     const folded = ch.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
     for (let k = 0; k < folded.length; k++) map.push(i);
     out += folded;

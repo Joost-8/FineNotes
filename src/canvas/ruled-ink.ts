@@ -8,7 +8,7 @@
  */
 
 import { type Bounds, type Stroke, strokeBounds } from "../model/document";
-import { type EraseRect, type EraserFilter, eraserTakes } from "../ink/stroke-eraser";
+import { ALL_INK, type EraseRect, type EraserFilter, eraserTakes } from "../ink/stroke-eraser";
 import { strokeHitByPoint } from "./hit-test";
 import {
   type LineBlock,
@@ -121,7 +121,7 @@ export class RuledEraser {
     strokes: readonly Stroke[],
     start: { x: number; y: number },
     width: number,
-    filter: EraserFilter = "all",
+    filter: EraserFilter = ALL_INK,
   ) {
     this.wholeLines = start.x < marginEdge(blocks, width);
     for (const lined of linedItems(blocks, strokes, strokeBounds)) {

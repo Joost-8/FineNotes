@@ -12,6 +12,7 @@ vi.mock("../../src/view/pdf-backdrop", () => ({ PdfBackdropCache: class {} }));
 
 const { TFile } = await import("./fake-obsidian");
 const { CompanionSession, LEFT_EXPORT_MS } = await import("../../src/view/companion-session");
+const { companionOptionsKey } = await import("../../src/model/companion-options");
 const { DocumentEncoder } = await import("../../src/model/serialize");
 const { emptyDocument } = await import("../../src/model/document");
 
@@ -22,7 +23,11 @@ function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string })
   const doc = emptyDocument();
   const leaf = {};
   let hidden = false;
-  let options = { usePressure: true, highlighterAlpha: 0.4 };
+  // As the view's: its caches hold Obsidian's app, which refers back to itself.
+  const app: Record<string, unknown> = {};
+  app.workspace = { app };
+  const caches = { pdf: { app }, images: { app }, readPdf: async () => new ArrayBuffer(0) };
+  let options: Record<string, unknown> = { ...caches, usePressure: true, highlighterAlpha: 0.4 };
   const manager = {
     entry: () => entry,
     revisionOf: () => 3,
@@ -42,7 +47,7 @@ function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string })
       doc: () => doc,
       paperWidth: () => 1000,
       snapshot: () => new DocumentEncoder().snapshot(doc),
-      options: () => options,
+      options: () => options as never,
       crop: (page) => page,
       exportsFolder: () => undefined,
       saveNow,
@@ -61,7 +66,7 @@ function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string })
     leaf,
     file,
     hide: () => (hidden = true),
-    switchOptions: () => (options = { usePressure: false, highlighterAlpha: 0.4 }),
+    switchOptions: () => (options = { ...caches, usePressure: false, highlighterAlpha: 0.4 }),
   };
 }
 
@@ -121,18 +126,39 @@ describe("this device's export switches", () => {
     const s = setup({
       enabled: true,
       dirty: false,
-      optionsKey: JSON.stringify({ usePressure: true, highlighterAlpha: 0.4 }),
+      optionsKey: companionOptionsKey({ usePressure: true, highlighterAlpha: 0.4 }),
     });
     await s.session.close(s.file as never);
     expect(s.manager.requestExport).not.toHaveBeenCalled();
     const t = setup({
       enabled: true,
       dirty: false,
-      optionsKey: JSON.stringify({ usePressure: true, highlighterAlpha: 0.4 }),
+      optionsKey: companionOptionsKey({ usePressure: true, highlighterAlpha: 0.4 }),
     });
     t.switchOptions();
     await t.session.close(t.file as never);
     expect(t.manager.markDirty).toHaveBeenCalledWith(ID);
     expect(t.manager.requestExport).toHaveBeenCalledTimes(1);
+  });
+
+  it("are read from sources that hold the app, which cannot be written as JSON", async () => {
+    const s = setup({ enabled: true, dirty: true });
+    await expect(s.session.close(s.file as never)).resolves.toBeUndefined();
+    expect(s.manager.requestExport).toHaveBeenCalledTimes(1);
+  });
+
+  it("are all a capture keeps: never the view's caches, which close with it", async () => {
+    const s = setup({ enabled: true, dirty: true });
+    await s.session.close(s.file as never);
+    const made = (s.manager.requestExport.mock.calls[0] as unknown[])[2] as () => {
+      options: Record<string, unknown>;
+    };
+    expect(Object.keys(made().options).sort()).toEqual([
+      "highlighterAlpha",
+      "margins",
+      "plainPaper",
+      "usePressure",
+      "withoutTapes",
+    ]);
   });
 });

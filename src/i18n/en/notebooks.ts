@@ -1163,7 +1163,7 @@ export const notebooks = {
     "Draw a line with the Shapes tool near another shape: its end snaps to corners and midpoints.",
   "notebooks.tips.eraseHighlightOnly.title": "Erase only highlights",
   "notebooks.tips.eraseHighlightOnly.body":
-    "In the eraser's mode list, Erase highlighter only rubs out highlights and leaves your writing.",
+    "In what the eraser erases, leave only Highlighter on: it rubs out highlights, not your writing.",
   "notebooks.tips.hideOptions.title": "Clear bar while writing",
   "notebooks.tips.hideOptions.body":
     "Under the pen's chevron, Pen settings has Hide pen options while writing. Off at first.",

@@ -536,6 +536,7 @@ import {
   folderNotebookSidecarPath,
   transcriptSidecarPath,
 } from "../search/notebook-search";
+import { reuseSources } from "../search/reuse-sources";
 import { pageLinkLabel } from "./page-embed-model";
 import {
   type PdfExportSources,
@@ -869,6 +870,7 @@ export class InkView extends TextFileView {
   private pdfText: PdfTextCache | null = null;
   /** PDF pages' printed text for search, by `path:page` (#112); kept on this device too (search-store.ts). */
   private readonly pdfSearchText = new Map<string, string>();
+  private searchIndex: PageText[] = [];
   /** Reading the PDF pages' text for Home's search, a while after opening. */
   private pdfIndexTimer = 0;
   /** Whether this view holds a use of the shared PDF worker (`acquirePdfWorker`). */
@@ -4109,11 +4111,12 @@ export class InkView extends TextFileView {
     }
     const doc = this.surface?.document ?? this.doc;
     if (readPdf) await this.readPdfSearchText(doc.pages);
-    return collectPageText(doc.pages, readTextSection(this.noteBody), sidecar, (page) =>
+    const index = collectPageText(doc.pages, readTextSection(this.noteBody), sidecar, (page) =>
       page.backdrop.kind === "pdf"
         ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
         : undefined,
     );
+    return (this.searchIndex = reuseSources(index, this.searchIndex));
   }
 
   /**
