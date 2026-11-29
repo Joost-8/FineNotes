@@ -143,6 +143,7 @@ let nextMoreTitleId = 0;
 
 export class MorePanel {
   private readonly el: HTMLElement;
+  private readonly body: HTMLElement;
   private readonly titleId = `goodobsidian-more-title-${++nextMoreTitleId}`;
   private readonly dispose: Array<() => void> = [];
   /**
@@ -161,7 +162,8 @@ export class MorePanel {
     this.el = shownDoc().body.createDiv({ cls: "goodobsidian-more" });
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-labelledby", this.titleId);
-    this.keyboard = new DialogKeyboard(this.el);
+    this.body = this.el.createDiv({ cls: "goodobsidian-more-body" });
+    this.keyboard = new DialogKeyboard(this.body);
     this.render();
     this.place();
     this.installDismiss();
@@ -185,7 +187,7 @@ export class MorePanel {
 
   private render(): void {
     const { page, actions } = this;
-    this.el.createDiv({
+    this.body.createDiv({
       cls: "goodobsidian-more-title",
       text: t("common.more"),
       attr: { id: this.titleId },
@@ -538,11 +540,11 @@ export class MorePanel {
   }
 
   private group(): HTMLElement {
-    return this.el.createDiv({ cls: "goodobsidian-more-group" });
+    return this.body.createDiv({ cls: "goodobsidian-more-group" });
   }
 
   private heading(text: string): void {
-    this.el.createDiv({ cls: "goodobsidian-more-heading", text });
+    this.body.createDiv({ cls: "goodobsidian-more-heading", text });
   }
 
   /**

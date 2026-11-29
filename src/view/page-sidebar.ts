@@ -415,6 +415,8 @@ export class PageSidebar {
   private readonly selectBarButtons = new Map<SelectionAction | "move", HTMLButtonElement>();
   /** Holds the docked panel's width in the layout while the overview covers the page. */
   private readonly spacer: HTMLElement;
+  /** Inner scrolling body below the header so scrollbars stay clear of rounded corners. */
+  private readonly scrollEl: HTMLElement;
   /** The overview: every page in a grid over the whole notebook view. */
   private overview = false;
   /** Select mode in the overview: a tap ticks a page instead of opening it. */
@@ -502,7 +504,8 @@ export class PageSidebar {
       this.tabButtons.set(tab, button);
     }
     this.tabsEl = tabs;
-    this.pagesEl = this.el.createDiv({ cls: "goodobsidian-pagesidebar-pages" });
+    this.scrollEl = this.el.createDiv({ cls: "goodobsidian-pagesidebar-scroll" });
+    this.pagesEl = this.scrollEl.createDiv({ cls: "goodobsidian-pagesidebar-pages" });
     this.filterChip = this.pagesEl.createEl("button", {
       cls: "goodobsidian-pagesidebar-filter clickable-icon",
       attr: { "aria-haspopup": "menu" },
@@ -515,7 +518,7 @@ export class PageSidebar {
     this.filterChip.addEventListener("click", () => this.showFilterMenu());
     this.grid = this.pagesEl.createDiv({ cls: "goodobsidian-pagesidebar-grid" });
     this.emptyEl = this.pagesEl.createDiv({ cls: "goodobsidian-pagesidebar-empty is-hidden" });
-    this.contentsEl = this.el.createDiv({ cls: "goodobsidian-pagesidebar-contents" });
+    this.contentsEl = this.scrollEl.createDiv({ cls: "goodobsidian-pagesidebar-contents" });
     this.contentsList = this.contentsEl.createDiv({
       cls: "goodobsidian-contents-list",
       attr: { role: "list" },
@@ -541,7 +544,7 @@ export class PageSidebar {
     this.contentsChapter.addEventListener("click", () =>
       this.callbacks.onNewChapter?.(this.current),
     );
-    this.filesEl = this.el.createDiv({ cls: "goodobsidian-pagesidebar-files" });
+    this.filesEl = this.scrollEl.createDiv({ cls: "goodobsidian-pagesidebar-files" });
     this.kindSelect = this.filesEl.createEl("select", {
       cls: "dropdown goodobsidian-files-kind",
       attr: { "aria-label": t("view.sidebar.kindOfFile") },
@@ -558,7 +561,7 @@ export class PageSidebar {
       cls: "goodobsidian-files-list is-hidden",
       attr: { role: "list" },
     });
-    this.selectBar = this.el.createDiv({
+    this.selectBar = this.scrollEl.createDiv({
       cls: "goodobsidian-pagesidebar-selectbar is-hidden",
       attr: { role: "toolbar", "aria-label": t("view.sidebar.selectedPages") },
     });
@@ -599,7 +602,7 @@ export class PageSidebar {
     this.addTile.createSpan({ text: t("view.sidebar.addPage") });
     this.addTile.addEventListener("click", () => this.callbacks.onAddPage(this.addTile));
 
-    this.drag = new PageDrag(this.el, this.grid, {
+    this.drag = new PageDrag(this.scrollEl, this.grid, {
       canDrag: () =>
         this.open &&
         !this.single &&
@@ -612,7 +615,7 @@ export class PageSidebar {
       onDrop: (indexes, gap) => this.callbacks.onMovePages?.(indexes, gap),
       onPenTap: (index, target, event) => this.tapThumb(index, target, event),
     });
-    this.contentsDrag = new ContentsDrag(this.el, this.contentsList, {
+    this.contentsDrag = new ContentsDrag(this.scrollEl, this.contentsList, {
       canDrag: () =>
         this.open &&
         !this.board &&
@@ -639,7 +642,7 @@ export class PageSidebar {
         this.detachIdleThumbs();
         this.schedulePaint();
       },
-      { root: this.el, rootMargin: "200px 0px" },
+      { root: this.scrollEl, rootMargin: "200px 0px" },
     );
     // A frame asked of the window the panel left may never come.
     this.stopWindowMoves = onWindowMoved(this.el, () => {
@@ -1793,10 +1796,10 @@ export class PageSidebar {
   private revealInPanel(el: HTMLElement): void {
     // Scroll only the panel. `scrollIntoView` would also scroll every scrollable
     // ancestor, including Obsidian's own workspace on iPad.
-    const panel = this.el.getBoundingClientRect();
+    const panel = this.scrollEl.getBoundingClientRect();
     const box = el.getBoundingClientRect();
-    if (box.top < panel.top) this.el.scrollTop -= panel.top - box.top + 12;
-    else if (box.bottom > panel.bottom) this.el.scrollTop += box.bottom - panel.bottom + 12;
+    if (box.top < panel.top) this.scrollEl.scrollTop -= panel.top - box.top + 12;
+    else if (box.bottom > panel.bottom) this.scrollEl.scrollTop += box.bottom - panel.bottom + 12;
   }
 
   private schedulePaint(): void {
