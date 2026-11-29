@@ -513,7 +513,7 @@ import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
-import { SearchPanel } from "./search-panel";
+import { SearchOpenGate, SearchPanel } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
 import { layoutPlainText, pdfHitGroups } from "../search/pdf-hits";
@@ -976,6 +976,7 @@ export class InkView extends TextFileView {
   private askWindow: AskChatWindow | null = null;
   /** Search this notebook: the field and its results, in a sidebar or a window (#112). */
   private searchPanel: SearchPanel | null = null;
+  private readonly searchGate = new SearchOpenGate();
   /** The notebook's body, where search's sidebar docks. */
   private searchBody: HTMLElement | null = null;
   /** The page sidebar was shut when a pinch opened the overview: shut it again after. */
@@ -5165,7 +5166,7 @@ export class InkView extends TextFileView {
         onRecord: () => this.audio?.toggleRecording(),
         onSettings: () => this.openNoteSettings(),
         onShare: () => this.exportPdf(),
-        onSearch: () => void this.openSearch(),
+        onSearch: () => this.searchGate.toggle(this.searchPanel, () => void this.openSearch()),
         onMore: (anchor) => this.toggleMorePanel(anchor),
         onLearnHandwriting: () => this.plugin.openLearnWindow(),
         onPillPlaced: () => this.surface?.placeToasts(),
@@ -6192,24 +6193,20 @@ export class InkView extends TextFileView {
 
   // --- Search and links to a page -----------------------------------------------
 
-  /**
-   * The toolbar's search: every page's transcription (text layer and the
-   * transcript server's sidecar file) and typed text; a tap on a result
-   * turns to its page. Read-only, so a protected note may be searched too.
-   */
   /** Count a slow or a fast way for the earned hints (model/nudges.ts). */
   private noteUse(event: NudgeEvent): void {
     this.tryHint?.noteUse(event);
     if (this.surface) this.plugin.noteUse(event, this.surface);
   }
 
+  /** Search every page's transcription and typed text (read-only safe). */
   async openSearch(): Promise<void> {
     if (!this.file || !this.surface || !this.searchBody) return;
-    // Search finds the notes' pages: it shows them.
+    const id = this.searchGate.begin();
     this.showTab(NOTES_TAB);
     const surface = this.surface;
     const pages = await this.notebookTextIndex(false);
-    if (this.surface !== surface) return;
+    if (!this.searchGate.finish(id) || this.surface !== surface) return;
     // Whatever arrives later (a PDF's pages not read yet) joins the open list (#112).
     let onIndex: (index: readonly PageText[]) => void;
     if (this.settings.searchLayout === "original") {
@@ -6231,7 +6228,10 @@ export class InkView extends TextFileView {
         goTo: (result, query) => void this.showSearchHits(result.pageIndex, query, result),
         onQuery: (query) => (this.lastSearch = query),
         onLayout: () => this.relayoutForSearch(),
-        onClose: () => this.surface?.setSearchHits(null),
+        onClose: () => {
+          this.searchGate.cancel();
+          this.surface?.setSearchHits(null);
+        },
         features: this.plugin.featureHost(),
       });
       this.searchPanel.show(pages, this.lastSearch);

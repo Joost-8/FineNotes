@@ -67,6 +67,41 @@ function kindLabel(kind: SourceKind): string {
   return t("view.search.kindPdf");
 }
 
+/**
+ * Coordinates toolbar search toggles with async `notebookTextIndex` reads so
+ * closing or toggling Search while an index read is in flight cancels the
+ * pending open instead of reopening Search when the promise resolves.
+ */
+export class SearchOpenGate {
+  private seq = 0;
+  private pending = false;
+
+  begin(): number {
+    this.pending = true;
+    return ++this.seq;
+  }
+
+  finish(id: number): boolean {
+    if (this.seq !== id) return false;
+    this.pending = false;
+    return true;
+  }
+
+  cancel(): void {
+    this.seq++;
+    this.pending = false;
+  }
+
+  toggle(panel: { isOpen: boolean; close(): void } | null, open: () => void): void {
+    if (panel?.isOpen || this.pending) {
+      this.cancel();
+      panel?.close();
+    } else {
+      open();
+    }
+  }
+}
+
 export class SearchPanel {
   /** The panel, docked in the notebook's body while open. */
   readonly el: HTMLElement;
