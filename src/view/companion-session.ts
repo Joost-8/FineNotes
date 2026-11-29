@@ -159,7 +159,10 @@ export class CompanionSession implements CompanionViewLink {
   private capture(): CompanionCapture {
     const doc = this.host.doc();
     const file = this.host.file();
-    const options = this.host.options();
+    // Only the switches: the view's caches go when it closes, and the export makes its own.
+    const { usePressure, highlighterAlpha, plainPaper, withoutTapes, margins } =
+      this.host.options();
+    const options = { usePressure, highlighterAlpha, plainPaper, withoutTapes, margins };
     return {
       revision: this.manager?.revisionOf(this.id) ?? 0,
       optionsKey: companionOptionsKey(options),

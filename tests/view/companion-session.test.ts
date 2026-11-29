@@ -146,4 +146,19 @@ describe("this device's export switches", () => {
     await expect(s.session.close(s.file as never)).resolves.toBeUndefined();
     expect(s.manager.requestExport).toHaveBeenCalledTimes(1);
   });
+
+  it("are all a capture keeps: never the view's caches, which close with it", async () => {
+    const s = setup({ enabled: true, dirty: true });
+    await s.session.close(s.file as never);
+    const made = (s.manager.requestExport.mock.calls[0] as unknown[])[2] as () => {
+      options: Record<string, unknown>;
+    };
+    expect(Object.keys(made().options).sort()).toEqual([
+      "highlighterAlpha",
+      "margins",
+      "plainPaper",
+      "usePressure",
+      "withoutTapes",
+    ]);
+  });
 });
