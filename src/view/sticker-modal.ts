@@ -38,13 +38,14 @@ import {
   builtinRef,
   fileRef,
   parseStickerRef,
+  stickerBaseName,
   stickerRefsOf,
   toggledFavourite,
   withRecentSticker,
 } from "../model/sticker-shelf";
 import { t } from "../i18n/translate";
 import { errorMessage } from "../util/errors";
-import { pickImageFiles } from "./image-import";
+import { pickImageFiles, prepareImageBytes } from "./image-import";
 import { RenameModal } from "./rename-modal";
 
 /** What the user picked: a built-in sticker in a colour, or a file of theirs. */
@@ -123,7 +124,11 @@ export class StickerModal extends Modal {
         out.push({ name: child.name, path: child.path, files: images(child) });
       }
     }
-    if (loose.length > 0 && !out.some((c) => c.name === SAVED_STICKERS_COLLECTION)) {
+    // Loose pictures are "My stickers"; once that subfolder exists too (Save
+    // as sticker makes it), they join it rather than vanish behind it.
+    const saved = out.find((c) => c.name === SAVED_STICKERS_COLLECTION);
+    if (saved) saved.files.push(...loose);
+    else if (loose.length > 0) {
       out.push({ name: SAVED_STICKERS_COLLECTION, path: root.path, files: loose });
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -231,16 +236,23 @@ export class StickerModal extends Modal {
       (typed) => {
         const name = cleanName(typed);
         if (name === "") return;
+        const open = (): void => {
+          this.tab = `mine:${name}`;
+          lastTab = this.tab;
+          this.render();
+        };
         const path = this.folder ? `${this.folder}/${name}` : name;
+        // A collection of that name is opened; a file of that name is in the way.
+        if (this.collections().some((c) => c.name === name)) {
+          open();
+          return;
+        }
         if (this.app.vault.getAbstractFileByPath(path)) {
           new Notice(t("notebooks.home.existsHere", { name }));
           return;
         }
         void this.makeFolder(path).then((made) => {
-          if (!made) return;
-          this.tab = `mine:${name}`;
-          lastTab = this.tab;
-          this.render();
+          if (made) open();
         });
       },
       t("notebooks.home.newFolder"),
@@ -276,20 +288,21 @@ export class StickerModal extends Modal {
     });
   }
 
+  /**
+   * Each picture as every other picture comes in (`prepareImageBytes`: type
+   * read from the bytes, HEIC converted, the long side capped), then saved.
+   */
   private async addFiles(folder: string, files: readonly File[]): Promise<void> {
     if (files.length === 0) return;
     const exists = (path: string): boolean => this.app.vault.getAbstractFileByPath(path) !== null;
-    try {
-      for (const file of files) {
-        const dot = file.name.lastIndexOf(".");
-        const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "png";
-        const base = cleanName(dot > 0 ? file.name.slice(0, dot) : file.name) || "Sticker";
-        const path = availablePath(folder, base, ext, exists);
-        if (!isImagePath(path)) continue;
-        await this.app.vault.createBinary(path, await file.arrayBuffer());
+    for (const file of files) {
+      try {
+        const prepared = await prepareImageBytes(await file.arrayBuffer(), file.type);
+        const path = availablePath(folder, stickerBaseName(file.name), prepared.ext, exists);
+        await this.app.vault.createBinary(path, prepared.bytes);
+      } catch (error) {
+        new Notice(t("view.image.addFailed", { message: errorMessage(error) }), 8000);
       }
-    } catch (error) {
-      new Notice(errorMessage(error));
     }
     this.render(true);
   }

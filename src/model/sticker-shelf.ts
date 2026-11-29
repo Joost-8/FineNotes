@@ -12,6 +12,8 @@
  * Pure: no DOM, no Obsidian.
  */
 
+import { cleanName } from "./library-style";
+
 /** How many stickers Recent keeps. */
 export const RECENT_STICKERS_MAX = 12;
 
@@ -62,6 +64,18 @@ export function withRecentSticker(
   max = RECENT_STICKERS_MAX,
 ): string[] {
   return [ref, ...recent.filter((r) => r !== ref)].slice(0, max);
+}
+
+/**
+ * The name a picture added to a collection is saved under: the picked file's
+ * name without its extension (the extension comes from the bytes), cleaned
+ * as Home cleans a typed name; "Sticker" when nothing is left.
+ */
+export function stickerBaseName(fileName: string): string {
+  const dot = fileName.lastIndexOf(".");
+  // No leading dot: Obsidian hides dotfiles, so the sticker would never show.
+  const base = cleanName(dot > 0 ? fileName.slice(0, dot) : fileName).replace(/^[.\s]+/, "");
+  return base === "" ? "Sticker" : base;
 }
 
 /** Favourites after holding `ref`: added first if it was not one, else taken out. */

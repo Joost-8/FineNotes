@@ -9,6 +9,7 @@ import {
   builtinRef,
   fileRef,
   parseStickerRef,
+  stickerBaseName,
   stickerRefsOf,
   toggledFavourite,
   withRecentSticker,
@@ -81,5 +82,27 @@ describe("Favourites", () => {
     const more = toggledFavourite(full, "builtin:new");
     expect(more).toHaveLength(FAVOURITE_STICKERS_MAX);
     expect(more[0]).toBe("builtin:new");
+  });
+});
+
+describe("stickerBaseName", () => {
+  it("drops the extension the bytes will decide", () => {
+    expect(stickerBaseName("IMG_1234.HEIC")).toBe("IMG_1234");
+    expect(stickerBaseName("beach.day.jpg")).toBe("beach.day");
+  });
+
+  it("keeps a name with no extension, and never starts with a dot (Obsidian hides those)", () => {
+    expect(stickerBaseName("image")).toBe("image");
+    expect(stickerBaseName(".hidden")).toBe("hidden");
+  });
+
+  it("cleans what Home would not accept in a typed name", () => {
+    expect(stickerBaseName("a/b:c.png")).toBe(stickerBaseName("a b c.png"));
+  });
+
+  it("falls back to Sticker when nothing is left", () => {
+    expect(stickerBaseName(".png")).toBe("png");
+    expect(stickerBaseName("   .png")).toBe("Sticker");
+    expect(stickerBaseName("")).toBe("Sticker");
   });
 });
