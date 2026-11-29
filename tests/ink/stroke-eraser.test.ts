@@ -4,14 +4,18 @@
 
 import { describe, expect, it } from "vitest";
 import {
-  ERASER_FILTERS,
+  ALL_INK,
+  ERASER_FILTER_KEYS,
+  type EraserFilter,
   MIN_PIECE_LENGTH,
   eraseCircleFromPoints,
   eraseCircleFromStroke,
   eraseRectsFromPoints,
   eraseRectsFromStroke,
+  eraserFilterName,
   eraserFilterOf,
   eraserTakes,
+  erasesSomething,
 } from "../../src/ink/stroke-eraser";
 import type { Stroke } from "../../src/model/document";
 import { SvgPath, inkRuns, penOptions, traceRun } from "../../src/ink/freehand";
@@ -322,23 +326,68 @@ describe("eraseRectsFromStroke", () => {
 });
 
 describe("eraser filter", () => {
-  it("reads a stored filter, defaulting to everything", () => {
-    expect(eraserFilterOf("highlighter")).toBe("highlighter");
-    expect(eraserFilterOf("pen")).toBe("pen");
-    expect(eraserFilterOf("all")).toBe("all");
-    expect(eraserFilterOf(undefined)).toBe("all");
-    expect(eraserFilterOf("shapes")).toBe("all");
-    expect(ERASER_FILTERS).toEqual(["all", "highlighter", "pen"]);
+  const only = (key: keyof EraserFilter): EraserFilter => ({
+    handwriting: false,
+    highlighter: false,
+    shapes: false,
+    arrows: false,
+    [key]: true,
   });
 
-  it("keys on the stroke's tool: shapes and tables are pen ink", () => {
-    const pen = { tool: "pen" as const };
-    const highlighter = { tool: "highlighter" as const };
-    expect(eraserTakes(pen, "all")).toBe(true);
-    expect(eraserTakes(highlighter, "all")).toBe(true);
-    expect(eraserTakes(pen, "highlighter")).toBe(false);
-    expect(eraserTakes(highlighter, "highlighter")).toBe(true);
-    expect(eraserTakes(pen, "pen")).toBe(true);
-    expect(eraserTakes(highlighter, "pen")).toBe(false);
+  it("reads the old one-word settings as they meant", () => {
+    expect(eraserFilterOf("highlighter")).toEqual(only("highlighter"));
+    expect(eraserFilterOf("pen")).toEqual({ ...ALL_INK, highlighter: false });
+    expect(eraserFilterOf("all")).toEqual(ALL_INK);
+    expect(eraserFilterOf(undefined)).toEqual(ALL_INK);
+    expect(eraserFilterOf("shapes")).toEqual(ALL_INK);
+  });
+
+  it("reads stored switches, a missing or odd one counting as on", () => {
+    expect(eraserFilterOf({ shapes: false, arrows: false })).toEqual({
+      ...ALL_INK,
+      shapes: false,
+      arrows: false,
+    });
+    expect(eraserFilterOf({ handwriting: "no", highlighter: 0 })).toEqual(ALL_INK);
+    expect(eraserFilterOf(null)).toEqual(ALL_INK);
+  });
+
+  it("never stores an eraser that erases nothing: all off reads as all on", () => {
+    const none = { handwriting: false, highlighter: false, shapes: false, arrows: false };
+    expect(erasesSomething(none)).toBe(false);
+    expect(erasesSomething(only("arrows"))).toBe(true);
+    expect(eraserFilterOf(none)).toEqual(ALL_INK);
+    expect(ERASER_FILTER_KEYS).toEqual(["handwriting", "highlighter", "shapes", "arrows"]);
+  });
+
+  it("sorts ink as the lasso does, the highlighter by its tool whatever its shape", () => {
+    const writing = { tool: "pen" as const };
+    const rect = { tool: "pen" as const, shape: "rect" as const };
+    const arrow = { tool: "pen" as const, shape: "arrow" as const };
+    const highlight = { tool: "highlighter" as const };
+    const straightHighlight = { tool: "highlighter" as const, shape: "line" as const };
+    const tape = { tool: "tape" as const };
+    for (const stroke of [writing, rect, arrow, highlight, straightHighlight, tape]) {
+      expect(eraserTakes(stroke, ALL_INK)).toBe(true);
+    }
+    expect(eraserTakes(writing, only("handwriting"))).toBe(true);
+    expect(eraserTakes(tape, only("handwriting"))).toBe(true);
+    expect(eraserTakes(rect, only("handwriting"))).toBe(false);
+    expect(eraserTakes(rect, only("shapes"))).toBe(true);
+    expect(eraserTakes(arrow, only("shapes"))).toBe(false);
+    expect(eraserTakes(arrow, only("arrows"))).toBe(true);
+    expect(eraserTakes(highlight, only("highlighter"))).toBe(true);
+    expect(eraserTakes(straightHighlight, only("highlighter"))).toBe(true);
+    expect(eraserTakes(straightHighlight, only("shapes"))).toBe(false);
+    expect(eraserTakes(writing, only("highlighter"))).toBe(false);
+  });
+
+  it("names a filter for its button", () => {
+    expect(eraserFilterName(ALL_INK)).toBe("all");
+    expect(eraserFilterName(only("highlighter"))).toBe("highlighter");
+    expect(eraserFilterName({ ...ALL_INK, highlighter: false })).toBe("pen");
+    expect(eraserFilterName(only("shapes"))).toBe("some");
+    expect(eraserFilterName({ ...ALL_INK, arrows: false })).toBe("some");
+    expect(eraserFilterName(only("arrows"))).toBe("some");
   });
 });

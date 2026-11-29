@@ -2532,7 +2532,7 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
-  /** Remember what the eraser erases ("highlighter only", "pen only"), for the next session. */
+  /** Remember which kinds of ink the eraser erases, for the next session. */
   saveEraserFilter(filter: EraserFilter): void {
     this.settings.eraserFilter = filter;
     void this.saveSettings();
@@ -2710,23 +2710,36 @@ export default class GoodObsidianPlugin extends Plugin {
    * link to the stickers folder) and placed like any picture.
    */
   openStickerPicker(ctx: Pick<ImageMenuContext, "insertBytes">): void {
-    new StickerModal(this.app, stickerFolderFor(this.settings), (choice) => {
-      void (async () => {
-        if (choice.kind === "builtin") {
-          const svg = stickerSvg(choice.sticker, choice.color);
-          const bytes = new TextEncoder().encode(svg).buffer;
-          await ctx.insertBytes(
-            bytes,
-            "image/svg+xml",
-            stickerFileName(choice.sticker, choice.color),
-          );
-          return;
-        }
-        const bytes = await this.app.vault.readBinary(choice.file);
-        const mime = mimeForExtension(choice.file.extension) ?? "image/png";
-        await ctx.insertBytes(bytes, mime, choice.file.basename);
-      })();
-    }).open();
+    new StickerModal(
+      this.app,
+      stickerFolderFor(this.settings),
+      (choice) => {
+        void (async () => {
+          if (choice.kind === "builtin") {
+            const svg = stickerSvg(choice.sticker, choice.color);
+            const bytes = new TextEncoder().encode(svg).buffer;
+            await ctx.insertBytes(
+              bytes,
+              "image/svg+xml",
+              stickerFileName(choice.sticker, choice.color),
+            );
+            return;
+          }
+          const bytes = await this.app.vault.readBinary(choice.file);
+          const mime = mimeForExtension(choice.file.extension) ?? "image/png";
+          await ctx.insertBytes(bytes, mime, choice.file.basename);
+        })();
+      },
+      {
+        favourites: this.settings.stickerFavourites,
+        recent: this.settings.stickerRecent,
+        save: (favourites, recent) => {
+          this.settings.stickerFavourites = favourites;
+          this.settings.stickerRecent = recent;
+          void this.saveSettings();
+        },
+      },
+    ).open();
   }
 
   /** The layout the bar shows: the preset's (Essentials) or the person's own. */

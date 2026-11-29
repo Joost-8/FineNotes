@@ -13,7 +13,7 @@ import {
   ruledCuts,
   spanOutline,
 } from "../../src/canvas/ruled-ink";
-import { eraseRectsFromStroke } from "../../src/ink/stroke-eraser";
+import { eraseRectsFromStroke, eraserFilterOf } from "../../src/ink/stroke-eraser";
 import type { PageGeometry, Stroke } from "../../src/model/document";
 
 /** Fresh piece ids. */
@@ -286,14 +286,20 @@ describe("RuledEraser", () => {
       ],
       "highlighter",
     );
-    const pen = new RuledEraser(RULED, [DOLOR, mark], { x: 120, y: 112 }, A4.width, "pen");
+    const pen = new RuledEraser(
+      RULED,
+      [DOLOR, mark],
+      { x: 120, y: 112 },
+      A4.width,
+      eraserFilterOf("pen"),
+    );
     expect(pen.dab({ x: 150, y: 112 }, 4)).toEqual({ taken: ["dolor"], cut: [] });
     const marker = new RuledEraser(
       RULED,
       [DOLOR, mark],
       { x: 120, y: 112 },
       A4.width,
-      "highlighter",
+      eraserFilterOf("highlighter"),
     );
     expect(marker.dab({ x: 150, y: 112 }, 4)).toEqual({ taken: [], cut: ["mark"] });
   });
