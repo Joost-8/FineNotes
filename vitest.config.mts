@@ -314,6 +314,7 @@ export default defineConfig({
         "src/export/page-range.ts",
         "src/export/export-choice.ts",
         "src/search/notebook-search.ts",
+        "src/search/reuse-sources.ts",
         "src/search/hit-strokes.ts",
         "src/search/pdf-hits.ts",
         "src/search/link-choices.ts",
