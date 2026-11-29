@@ -876,9 +876,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "eraserFilter",
     area: "toolbar",
-    title: "What the eraser erases (highlighter only / pen only)",
-    words: "erase highlighter only, erase pen only, keep highlights, eraser filter",
-    what: 'Two switches (at most one on): "Erase highlighter only" or "Erase pen only"; both off erases all ink. Pictures and text boxes are never erased.',
+    title: "What the eraser erases (handwriting, highlighter, shapes, arrows)",
+    words:
+      "erase highlighter only, erase pen only, erase shapes only, erase arrows, erase by type, keep highlights, eraser filter",
+    what: 'A switch for each kind of ink, as the lasso has: Handwriting, Highlighter, Shapes and Arrows, all on by default. Highlighter alone is "Highlighter only"; all but it is "Pen only"; any other mix is "Some ink". Pictures and text boxes are never erased.',
     where: 'Toolbar › Eraser › pill › "All ink" ⌄ › What the eraser erases',
     settings: ["eraserFilter"],
     feature: "eraseHighlightOnly",
@@ -1144,10 +1145,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "stickers",
     area: "toolbar",
     title: "Stickers",
-    words: "stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack",
-    what: "A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture.",
+    words:
+      "stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack, favorite stickers, recent stickers, star a sticker, new sticker collection, sticker folder, upload stickers, add pictures as stickers",
+    what: "A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture. The star in a sticker's corner adds it to Favorites; Recent keeps the last 12 placed. Both tabs come first once they hold anything. The folder-plus after the tabs makes a new collection; a collection's first cell adds pictures to it from the device.",
     where: "Toolbar › More tools › Stickers.",
-    settings: ["stickerFolder"],
+    settings: ["stickerFolder", "stickerFavourites", "stickerRecent"],
     feature: "saveSticker",
   },
   {
@@ -2279,8 +2281,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "eraserModes",
     area: "page",
     title: "Erase by line, highlighter only",
-    words: "eraser, whole stroke, by line, erase highlighter only, erase pen only",
-    what: "Eraser modes Standard, Whole stroke and By line (lined paper); it can erase All ink, Highlighter only or Pen only. Pictures and text boxes are never erased.",
+    words:
+      "eraser, whole stroke, by line, erase highlighter only, erase pen only, erase shapes only",
+    what: "Eraser modes Standard, Whole stroke and By line (lined paper); it can erase all ink or only some kinds (handwriting, highlighter, shapes, arrows). Pictures and text boxes are never erased.",
     where: "Tap the Eraser again.",
     settings: ["eraserMode", "eraserFilter", "eraserSize", "greyWhileErasing"],
     feature: "eraseLine",

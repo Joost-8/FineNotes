@@ -13,6 +13,7 @@ import {
   withCompanionKeys,
 } from "../model/companion-pdf";
 import { CompanionHasher } from "../model/companion-hash";
+import { companionOptionsKey } from "../model/companion-options";
 import type { InkDocument, Page } from "../model/document";
 import { readFurniture } from "../model/furniture";
 import type { DocumentSnapshot } from "../model/serialize";
@@ -158,10 +159,13 @@ export class CompanionSession implements CompanionViewLink {
   private capture(): CompanionCapture {
     const doc = this.host.doc();
     const file = this.host.file();
-    const options = this.host.options();
+    // Only the switches: the view's caches go when it closes, and the export makes its own.
+    const { usePressure, highlighterAlpha, plainPaper, withoutTapes, margins } =
+      this.host.options();
+    const options = { usePressure, highlighterAlpha, plainPaper, withoutTapes, margins };
     return {
       revision: this.manager?.revisionOf(this.id) ?? 0,
-      optionsKey: JSON.stringify(options),
+      optionsKey: companionOptionsKey(options),
       title: stripInkSuffix(file?.basename ?? ""),
       snapshot: this.host.snapshot(),
       paperWidth: this.host.paperWidth(),
@@ -190,7 +194,10 @@ export class CompanionSession implements CompanionViewLink {
     const entry = this.manager?.entry(id);
     if (!id || !this.manager || !entry || !this.enabled || !this.host.writable()) return;
     // This device's export switches changed: its PDF is behind here, and only here.
-    if (entry.optionsKey !== undefined && entry.optionsKey !== JSON.stringify(this.host.options()))
+    if (
+      entry.optionsKey !== undefined &&
+      entry.optionsKey !== companionOptionsKey(this.host.options())
+    )
       this.manager.markDirty(id);
     if (!entry.dirty) return;
     await this.host.saveNow();

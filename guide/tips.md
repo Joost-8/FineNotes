@@ -736,7 +736,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Erase only highlights
 
 - **Id:** `eraseHighlightOnly`
-- **What:** In the eraser's mode list, Erase highlighter only rubs out highlights and leaves your writing.
+- **What:** In what the eraser erases, leave only Highlighter on: it rubs out highlights, not your writing.
 - **In the guide:** `eraserFilter`
 
 ### Erase by line

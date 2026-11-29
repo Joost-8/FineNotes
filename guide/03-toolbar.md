@@ -262,12 +262,12 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Seen as:** eraser size does not stay, eraser size resets, custom eraser size lost
 - **Settings:** `eraserSize`, `eraserPresets`
 
-### What the eraser erases (highlighter only / pen only)
+### What the eraser erases (handwriting, highlighter, shapes, arrows)
 
 - **Id:** `eraserFilter`
-- **What:** Two switches (at most one on): "Erase highlighter only" or "Erase pen only"; both off erases all ink. Pictures and text boxes are never erased.
+- **What:** A switch for each kind of ink, as the lasso has: Handwriting, Highlighter, Shapes and Arrows, all on by default. Highlighter alone is "Highlighter only"; all but it is "Pen only"; any other mix is "Some ink". Pictures and text boxes are never erased.
 - **Where:** Toolbar › Eraser › pill › "All ink" ⌄ › What the eraser erases
-- **Words:** erase highlighter only, erase pen only, keep highlights, eraser filter
+- **Words:** erase highlighter only, erase pen only, erase shapes only, erase arrows, erase by type, keep highlights, eraser filter
 - **Settings:** `eraserFilter`
 - **Tip:** `eraseHighlightOnly`
 
@@ -487,10 +487,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Stickers
 
 - **Id:** `stickers`
-- **What:** A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture.
+- **What:** A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture. The star in a sticker's corner adds it to Favorites; Recent keeps the last 12 placed. Both tabs come first once they hold anything. The folder-plus after the tabs makes a new collection; a collection's first cell adds pictures to it from the device.
 - **Where:** Toolbar › More tools › Stickers.
-- **Words:** stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack
-- **Settings:** `stickerFolder`
+- **Words:** stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack, favorite stickers, recent stickers, star a sticker, new sticker collection, sticker folder, upload stickers, add pictures as stickers
+- **Settings:** `stickerFolder`, `stickerFavourites`, `stickerRecent`
 - **Tip:** `saveSticker`
 
 ### Sticky notes

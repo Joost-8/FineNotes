@@ -591,8 +591,8 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Erase by line, highlighter only
 
 - **Id:** `eraserModes`
-- **What:** Eraser modes Standard, Whole stroke and By line (lined paper); it can erase All ink, Highlighter only or Pen only. Pictures and text boxes are never erased.
+- **What:** Eraser modes Standard, Whole stroke and By line (lined paper); it can erase all ink or only some kinds (handwriting, highlighter, shapes, arrows). Pictures and text boxes are never erased.
 - **Where:** Tap the Eraser again.
-- **Words:** eraser, whole stroke, by line, erase highlighter only, erase pen only
+- **Words:** eraser, whole stroke, by line, erase highlighter only, erase pen only, erase shapes only
 - **Settings:** `eraserMode`, `eraserFilter`, `eraserSize`, `greyWhileErasing`
 - **Tip:** `eraseLine`

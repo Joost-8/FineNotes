@@ -22,26 +22,79 @@ import { tiltAlong, widestTiltFactor } from "./tilt";
 export const MIN_PIECE_LENGTH = 1;
 
 /**
- * What the eraser may touch (0.5). GoodNotes' "Erase highlighter only" lets a
- * highlight be rubbed out without the writing under it; "pen only" is the
- * converse, for cleaning up writing over a highlight. At most one is on, so
- * the setting is one value; `all` is both off. Keyed on `stroke.tool`: a
- * shape or a table is pen ink. The eraser never erases images or text boxes.
+ * What the eraser may touch, kind by kind, as the lasso picks up kinds
+ * (`canvas/lasso.ts`; discussion #342). GoodNotes' "Erase highlighter only"
+ * is the highlighter alone on; "pen only" is everything but it. A
+ * highlighter stroke answers to `highlighter` whatever its shape; other ink
+ * by its shape, as the lasso sorts it (a cover tape is handwriting). The
+ * eraser never erases images or text boxes.
  */
-export type EraserFilter = "all" | "highlighter" | "pen";
+export interface EraserFilter {
+  handwriting: boolean;
+  highlighter: boolean;
+  /** Snapped shapes, presets and table lines: a `shape` other than an arrow. */
+  shapes: boolean;
+  arrows: boolean;
+}
 
-export const ERASER_FILTERS: readonly EraserFilter[] = ["all", "highlighter", "pen"];
+export const ERASER_FILTER_KEYS: readonly (keyof EraserFilter)[] = [
+  "handwriting",
+  "highlighter",
+  "shapes",
+  "arrows",
+];
 
-/** A stored eraser filter, or `all` when plugin data holds anything else. */
+/** Every kind on: the eraser as it ships. */
+export const ALL_INK: Readonly<EraserFilter> = {
+  handwriting: true,
+  highlighter: true,
+  shapes: true,
+  arrows: true,
+};
+
+/**
+ * A stored filter, sanitised. Before the four switches the setting was one
+ * word (`all`, `highlighter`, `pen`), and those read as they meant. A key
+ * missing or not a boolean counts as on, so an odd value never silently
+ * stops the eraser erasing a kind.
+ */
 export function eraserFilterOf(raw: unknown): EraserFilter {
-  return raw === "highlighter" || raw === "pen" ? raw : "all";
+  if (raw === "highlighter") {
+    return { handwriting: false, highlighter: true, shapes: false, arrows: false };
+  }
+  if (raw === "pen") return { ...ALL_INK, highlighter: false };
+  const out = { ...ALL_INK };
+  if (typeof raw !== "object" || raw === null) return out;
+  const stored = raw as Record<string, unknown>;
+  for (const key of ERASER_FILTER_KEYS) {
+    const value = stored[key];
+    if (typeof value === "boolean") out[key] = value;
+  }
+  // An eraser that erases nothing would fail silently: all off is all on.
+  return erasesSomething(out) ? out : { ...ALL_INK };
+}
+
+/** Whether a filter lets the eraser erase anything: the popover keeps one switch on. */
+export function erasesSomething(filter: EraserFilter): boolean {
+  return ERASER_FILTER_KEYS.some((key) => filter[key]);
+}
+
+/** What the eraser's button calls a filter: all ink, highlighter only, pen only, or some. */
+export type EraserFilterName = "all" | "highlighter" | "pen" | "some";
+
+export function eraserFilterName(filter: EraserFilter): EraserFilterName {
+  const { handwriting, highlighter, shapes, arrows } = filter;
+  const pen = handwriting && shapes && arrows;
+  if (pen) return highlighter ? "all" : "pen";
+  if (highlighter && !handwriting && !shapes && !arrows) return "highlighter";
+  return "some";
 }
 
 /** Whether the eraser, set to `filter`, erases this stroke at all. */
-export function eraserTakes(stroke: Pick<Stroke, "tool">, filter: EraserFilter): boolean {
-  if (filter === "highlighter") return stroke.tool === "highlighter";
-  if (filter === "pen") return stroke.tool !== "highlighter";
-  return true;
+export function eraserTakes(stroke: Pick<Stroke, "tool" | "shape">, filter: EraserFilter): boolean {
+  if (stroke.tool === "highlighter") return filter.highlighter;
+  if (stroke.shape === undefined) return filter.handwriting;
+  return stroke.shape === "arrow" ? filter.arrows : filter.shapes;
 }
 
 /**

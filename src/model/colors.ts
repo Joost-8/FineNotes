@@ -165,7 +165,7 @@ export const PEN_ROW_SIZE = 5;
 export const PEN_ROW_MAX = 24;
 
 /** Readable colours as `#rrggbb`, each once, in order; anything else dropped. */
-function uniqueColors(colors: readonly unknown[]): string[] {
+export function uniqueColors(colors: readonly unknown[]): string[] {
   const out: string[] = [];
   for (const item of colors) {
     const hex = typeof item === "string" ? parseHexColor(item) : null;

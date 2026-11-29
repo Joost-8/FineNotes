@@ -556,10 +556,6 @@ export const notebooks = {
   "notebooks.pdfImport.find": "Find a PDF in the vault…",
   "notebooks.pdfImport.none": "No PDF here",
   "notebooks.stickerModal.title": "Stickers",
-  "notebooks.stickerModal.hintOwn":
-    "Your own stickers live in “{folder}”: one folder per collection.",
-  "notebooks.stickerModal.hintStart":
-    "Lasso anything and choose “Save as sticker” to start your own collection in “{folder}”.",
   "notebooks.stickerModal.colour": "Colour {color}",
   "notebooks.export.summary.pages.one": "1 page",
   "notebooks.export.summary.pages.other": "{count} pages",
@@ -1167,7 +1163,7 @@ export const notebooks = {
     "Draw a line with the Shapes tool near another shape: its end snaps to corners and midpoints.",
   "notebooks.tips.eraseHighlightOnly.title": "Erase only highlights",
   "notebooks.tips.eraseHighlightOnly.body":
-    "In the eraser's mode list, Erase highlighter only rubs out highlights and leaves your writing.",
+    "In what the eraser erases, leave only Highlighter on: it rubs out highlights, not your writing.",
   "notebooks.tips.hideOptions.title": "Clear bar while writing",
   "notebooks.tips.hideOptions.body":
     "Under the pen's chevron, Pen settings has Hide pen options while writing. Off at first.",
