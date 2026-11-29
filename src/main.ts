@@ -2594,9 +2594,11 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
-  /** A colour picked over the default colour's swatch is the default colour now (#353). */
-  saveDefaultColor(color: string): void {
+  /** A colour picked over a reserved swatch: the default colour, then the custom ones (#353). */
+  saveReservedColors([color, ...custom]: string[]): void {
+    if (!color) return;
     this.settings.defaultColor = color;
+    this.settings.customColors = custom;
     void this.saveSettings();
   }
 

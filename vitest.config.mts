@@ -35,7 +35,7 @@ export default defineConfig({
         "src/recognition/writer/straighten.ts",
         "src/view/beautify-ask.ts",
         "src/model/sponsors.ts",
-        "src/model/default-swatch.ts",
+        "src/model/reserved-swatch.ts",
         "src/model/note-merge.ts",
         "src/settings-data.ts",
         "src/view/settings-art.ts",

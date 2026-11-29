@@ -184,7 +184,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
-- The default colour's swatch (black) in a pen's colour row can be replaced like the others: a colour picked over it becomes the default colour ([#353](https://github.com/Joost-8/FineNotes/discussions/353)).
+- Every swatch in a pen's colour row can be replaced, black included: a colour picked over the default colour or a custom colour takes its place and becomes that colour in Settings ([#353](https://github.com/Joost-8/FineNotes/discussions/353)).
 - On Android, copied text boxes paste as text again, a FineNotes copy pastes back after leaving the app, and copying a whole page no longer takes seconds (Android cannot paste copied ink as a picture into other apps).
 - On Android, dragging a tool from ⋯ to the bar, or a pen from its options onto the bar, no longer stops or sticks part-way; a bar docked left or right can be held by its sides to move it.
 - Picking another pinned pen while "Until the pen lifts" was waiting no longer reopens the options ([#338](https://github.com/Joost-8/FineNotes/pull/338)).

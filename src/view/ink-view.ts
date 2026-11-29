@@ -5119,7 +5119,7 @@ export class InkView extends TextFileView {
           else done(null);
         },
         onPenColors: (colors) => this.plugin.savePenColors(colors),
-        onDefaultColor: (color) => this.plugin.saveDefaultColor(color),
+        onReservedColors: (defined) => this.plugin.saveReservedColors(defined),
         onPenTypeOrder: (order) => this.plugin.savePenTypeOrder(order),
         onPenInks: (inks) => this.plugin.savePenInks(inks),
         onWidthPresets: (presets) => this.plugin.saveWidthPresets(presets),
