@@ -297,7 +297,8 @@ import {
   lassoFilterOf,
   lassoModeOf,
 } from "../canvas/lasso";
-import { type EraserFilter, eraserFilterOf } from "../ink/stroke-eraser";
+import { type EraserFilter, eraserFilterName, eraserFilterOf } from "../ink/stroke-eraser";
+import { eraserFilterIcon, eraserFilterLabel, renderEraserFilter } from "./eraser-filter-ui";
 import { type PenGestures, penGesturesOf } from "../ink/pen-gestures";
 import type { HighlighterTip, PenPreferences, ReturnToPen, SnapMode } from "../settings-data";
 import {
@@ -549,18 +550,6 @@ export function eraserModeFor(state: ToolbarState): EraserMode {
 export function eraserFilterFor(state: ToolbarState): EraserFilter {
   return eraserFilterOf(state.eraserFilter);
 }
-
-const ERASER_FILTER_LABELS: Record<EraserFilter, string> = {
-  get all() {
-    return t("toolbar.eraser.filter.all");
-  },
-  get highlighter() {
-    return t("toolbar.eraser.filter.highlighter");
-  },
-  get pen() {
-    return t("toolbar.eraser.filter.pen");
-  },
-};
 
 /** The lasso's type a toolbar state implies. `undefined` counts as freehand, GoodNotes' default. */
 export function lassoModeFor(state: ToolbarState): LassoMode {
@@ -4770,27 +4759,20 @@ export class Toolbar {
     });
     this.chevron(t("toolbar.eraser.size"), (anchor) => this.toggleEraserSizeList(anchor));
 
-    // What it erases: GoodNotes' "Erase highlighter only", and "pen only".
+    // What it erases, kind by kind (`eraser-filter-ui.ts`).
     this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
     const filter = eraserFilterFor(this.state);
+    const filterLabel = eraserFilterLabel(filter);
     const filterButton = this.optionsEl.createEl("button", {
       cls: "goodobsidian-erasermode goodobsidian-eraserfilter",
     });
     const filterIcon = filterButton.createSpan({ cls: "goodobsidian-erasermode-icon" });
-    const icon =
-      filter === "highlighter" ? "highlighter" : filter === "pen" ? "pen-line" : "layers";
-    iconOrText(filterIcon, icon, ERASER_FILTER_LABELS[filter]);
-    filterButton.createSpan({
-      cls: "goodobsidian-erasermode-label",
-      text: ERASER_FILTER_LABELS[filter],
-    });
+    iconOrText(filterIcon, eraserFilterIcon(filter), filterLabel);
+    filterButton.createSpan({ cls: "goodobsidian-erasermode-label", text: filterLabel });
     const filterCaret = filterButton.createSpan({ cls: "goodobsidian-erasermode-caret" });
     iconOrText(filterCaret, "chevron-down", "");
-    filterButton.toggleClass("is-filtered", filter !== "all");
-    filterButton.setAttribute(
-      "aria-label",
-      t("toolbar.eraser.erasesTip", { filter: ERASER_FILTER_LABELS[filter] }),
-    );
+    filterButton.toggleClass("is-filtered", eraserFilterName(filter) !== "all");
+    filterButton.setAttribute("aria-label", t("toolbar.eraser.erasesTip", { filter: filterLabel }));
     filterButton.addEventListener("click", () => this.toggleEraserFilterList(filterButton));
 
     this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
@@ -6685,8 +6667,8 @@ export class Toolbar {
   }
 
   /**
-   * "Erase highlighter only" and "Erase pen only", as switches: at most one
-   * is on, so turning one on turns the other off. Both off erases all ink.
+   * What the eraser erases: a switch for each kind of ink, as the lasso's
+   * "What to include" (`eraser-filter-ui.ts`). All on erases all ink.
    */
   private toggleEraserFilterList(anchor: HTMLElement): void {
     if (this.popoverKind === "eraser-filter") {
@@ -6701,25 +6683,8 @@ export class Toolbar {
       this.buildOptions();
       this.popoverRender?.();
     };
-    this.popoverRender = () => {
-      body.empty();
-      body.createDiv({
-        cls: "goodobsidian-popover-label",
-        text: t("toolbar.eraser.erasesHeading"),
-      });
-      const list = body.createDiv({ cls: "goodobsidian-switch-list" });
-      const filter = eraserFilterFor(this.state);
-      this.switchRow(list, t("toolbar.eraser.eraseHighlighter"), filter === "highlighter", (on) =>
-        set(on ? "highlighter" : "all"),
-      );
-      this.switchRow(list, t("toolbar.eraser.erasePen"), filter === "pen", (on) =>
-        set(on ? "pen" : "all"),
-      );
-      body.createDiv({
-        cls: "goodobsidian-popover-hint",
-        text: t("toolbar.eraser.neverErased"),
-      });
-    };
+    const row = this.switchRow.bind(this);
+    this.popoverRender = () => renderEraserFilter(body, eraserFilterFor(this.state), row, set);
     this.popoverRender();
     this.keepPopoverInside(anchor);
   }

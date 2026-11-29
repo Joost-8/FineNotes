@@ -53,7 +53,8 @@ import { InkSurface } from "./ink-surface";
 import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
 import { type GuideBinding, bindWritingGuides } from "./writing-guides";
-import { penOfState, Toolbar, type ToolbarState } from "./toolbar";
+import { penOfState, penTypeFor, Toolbar, type ToolbarState } from "./toolbar";
+import { syncToolState } from "../model/synced-pens";
 import {
   INLINE_BAR_ITEMS,
   inlineLayoutFrom,
@@ -94,6 +95,14 @@ const ISOLATED_EVENTS = [
 /** Remembers whether the inline options pill was open when the user last closed a block. */
 let lastInlineOptionsOpen = false;
 
+/** The open blocks, for settings a sync brings (#353). */
+const openEditors = new Set<EmbedInlineEditor>();
+
+/** Another device's settings arrived: every open block's bar takes its pen settings. */
+export function syncInlineEditors(): void {
+  for (const editor of openEditors) editor.takeSyncedPens();
+}
+
 export class EmbedInlineEditor implements InlineEditorHandle {
   private surface: InkSurface | null = null;
   private toolbar: Toolbar | null = null;
@@ -126,6 +135,15 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private readonly hold = new WriteHold();
   /** The paper the surface and the block show now; another (an undo) re-themes them. */
   private shownBackdrop: unknown = null;
+
+  /** Another device's settings arrived: this block's bar takes its pen settings (#353). */
+  takeSyncedPens(): void {
+    const settings = this.req.plugin.settings;
+    const s = this.toolState;
+    if (syncToolState(s, toolStateFrom(settings), settings, penTypeFor(s).id)) {
+      this.toolbar?.setState(s);
+    }
+  }
 
   constructor(private readonly req: EmbedInlineEditRequest) {
     this.onlyStylus = req.plugin.stylusOnly;
@@ -417,6 +435,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         ? plugin.settings.toolbarEssentials
         : plugin.settings.toolbarLayout;
 
+    openEditors.add(this);
     this.toolbar = new Toolbar(
       toolbarHost,
       palette,
@@ -1120,6 +1139,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     if (pill) {
       lastInlineOptionsOpen = !pill.hasClass("is-collapsed") && pill.childElementCount > 0;
     }
+    openEditors.delete(this);
     this.toolbar?.destroy();
     this.toolbar = null;
     this.surface?.destroy();
