@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Gjej një PDF në depo…",
   "notebooks.pdfImport.none": "Nuk ka PDF këtu",
   "notebooks.stickerModal.title": "Ngjitëse",
-  "notebooks.stickerModal.hintOwn": "Ngjitëset e tua jetojnë te «{folder}»: një dosje për koleksion.",
-  "notebooks.stickerModal.hintStart": "Zgjidh çdo gjë me lasso dhe zgjidh «Ruaj si ngjitëse» për të nisur koleksionin tënd te «{folder}».",
   "notebooks.stickerModal.colour": "Ngjyra {color}",
   "notebooks.export.summary.pages.one": "1 faqe",
   "notebooks.export.summary.pages.other": "{count} faqe",

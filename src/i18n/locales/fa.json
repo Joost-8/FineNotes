@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "یافتن PDF در مخزن…",
   "notebooks.pdfImport.none": "اینجا PDFای نیست",
   "notebooks.stickerModal.title": "استیکرها",
-  "notebooks.stickerModal.hintOwn": "استیکرهای خودتان در «{folder}» هستند: یک پوشه برای هر مجموعه.",
-  "notebooks.stickerModal.hintStart": "هر چیزی را با لاسو بگیرید و «ذخیره به صورت استیکر» را بزنید تا مجموعهٔ خودتان را در «{folder}» شروع کنید.",
   "notebooks.stickerModal.colour": "رنگ {color}",
   "notebooks.export.summary.pages.one": "{count} صفحه",
   "notebooks.export.summary.pages.other": "{count} صفحه",

@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Procurar um PDF no cofre…",
   "notebooks.pdfImport.none": "Nenhum PDF aqui",
   "notebooks.stickerModal.title": "Autocolantes",
-  "notebooks.stickerModal.hintOwn": "Os seus próprios autocolantes ficam em «{folder}»: uma pasta por coleção.",
-  "notebooks.stickerModal.hintStart": "Selecione algo com o laço e escolha «Guardar como autocolante» para iniciar a sua própria coleção em «{folder}».",
   "notebooks.stickerModal.colour": "Cor {color}",
   "notebooks.export.summary.pages.one": "{count} página",
   "notebooks.export.summary.pages.other": "{count} páginas",

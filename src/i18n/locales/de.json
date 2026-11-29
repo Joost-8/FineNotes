@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "PDF im Tresor suchen …",
   "notebooks.pdfImport.none": "Hier ist kein PDF",
   "notebooks.stickerModal.title": "Sticker",
-  "notebooks.stickerModal.hintOwn": "Deine eigenen Sticker liegen in „{folder}“: ein Ordner pro Sammlung.",
-  "notebooks.stickerModal.hintStart": "Markiere etwas mit dem Lasso und wähle „Als Sticker speichern“, um in „{folder}“ deine eigene Sammlung zu beginnen.",
   "notebooks.stickerModal.colour": "Farbe {color}",
   "notebooks.export.summary.pages.one": "1 Seite",
   "notebooks.export.summary.pages.other": "{count} Seiten",

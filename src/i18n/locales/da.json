@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Find en PDF i vaulten…",
   "notebooks.pdfImport.none": "Ingen PDF her",
   "notebooks.stickerModal.title": "Klistermærker",
-  "notebooks.stickerModal.hintOwn": "Dine egne klistermærker ligger i “{folder}”: én mappe pr. samling.",
-  "notebooks.stickerModal.hintStart": "Lassoér hvad som helst, og vælg “Gem som klistermærke” for at starte din egen samling i “{folder}”.",
   "notebooks.stickerModal.colour": "Farve {color}",
   "notebooks.export.summary.pages.one": "1 side",
   "notebooks.export.summary.pages.other": "{count} sider",

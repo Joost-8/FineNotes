@@ -556,10 +556,6 @@ export const notebooks = {
   "notebooks.pdfImport.find": "Find a PDF in the vault…",
   "notebooks.pdfImport.none": "No PDF here",
   "notebooks.stickerModal.title": "Stickers",
-  "notebooks.stickerModal.hintOwn":
-    "Your own stickers live in “{folder}”: one folder per collection.",
-  "notebooks.stickerModal.hintStart":
-    "Lasso anything and choose “Save as sticker” to start your own collection in “{folder}”.",
   "notebooks.stickerModal.colour": "Colour {color}",
   "notebooks.export.summary.pages.one": "1 page",
   "notebooks.export.summary.pages.other": "{count} pages",

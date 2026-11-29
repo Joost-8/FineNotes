@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "Cari PDF di vault…",
   "notebooks.pdfImport.none": "Tidak ada PDF di sini",
   "notebooks.stickerModal.title": "Stiker",
-  "notebooks.stickerModal.hintOwn": "Stiker Anda sendiri ada di “{folder}”: satu folder per koleksi.",
-  "notebooks.stickerModal.hintStart": "Lasso apa saja dan pilih “Simpan sebagai stiker” untuk memulai koleksi Anda sendiri di “{folder}”.",
   "notebooks.stickerModal.colour": "Warna {color}",
   "notebooks.export.summary.pages.other": "{count} halaman",
   "notebooks.export.summary.which": "({range})",

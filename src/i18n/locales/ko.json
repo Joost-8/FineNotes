@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "보관함에서 PDF 찾기…",
   "notebooks.pdfImport.none": "여기에 PDF가 없어요",
   "notebooks.stickerModal.title": "스티커",
-  "notebooks.stickerModal.hintOwn": "직접 만든 스티커는 “{folder}”에 있어요. 컬렉션마다 폴더 하나예요.",
-  "notebooks.stickerModal.hintStart": "아무 항목이나 올가미로 선택하고 “스티커로 저장”을 고르면 “{folder}”에 내 컬렉션이 시작돼요.",
   "notebooks.stickerModal.colour": "색상 {color}",
   "notebooks.export.summary.pages.other": "{count}페이지",
   "notebooks.export.summary.which": "({range})",

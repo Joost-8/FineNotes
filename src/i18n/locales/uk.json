@@ -1306,8 +1306,6 @@
   "notebooks.pdfImport.find": "Знайти PDF у сховищі…",
   "notebooks.pdfImport.none": "PDF немає",
   "notebooks.stickerModal.title": "Стікери",
-  "notebooks.stickerModal.hintOwn": "Ваші власні стікери лежать у «{folder}»: по одній папці на колекцію.",
-  "notebooks.stickerModal.hintStart": "Виділіть що завгодно ласом і виберіть «Зберегти як стікер», щоб почати власну колекцію в «{folder}».",
   "notebooks.stickerModal.colour": "Колір {color}",
   "notebooks.export.summary.pages.one": "{count} сторінка",
   "notebooks.export.summary.pages.few": "{count} сторінки",

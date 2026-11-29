@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "在保管庫中尋找 PDF…",
   "notebooks.pdfImport.none": "這裡沒有 PDF",
   "notebooks.stickerModal.title": "貼圖",
-  "notebooks.stickerModal.hintOwn": "你自己的貼圖放在「{folder}」中：每個系列一個資料夾。",
-  "notebooks.stickerModal.hintStart": "用套索選取任何內容並選擇「儲存為貼圖」，即可在「{folder}」中建立你自己的貼圖系列。",
   "notebooks.stickerModal.colour": "顏色 {color}",
   "notebooks.export.summary.pages.other": "{count} 頁",
   "notebooks.export.summary.which": "（{range}）",

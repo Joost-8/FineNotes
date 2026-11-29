@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "ভল্টে একটি PDF খুঁজুন…",
   "notebooks.pdfImport.none": "এখানে কোনো PDF নেই",
   "notebooks.stickerModal.title": "স্টিকার",
-  "notebooks.stickerModal.hintOwn": "আপনার নিজের স্টিকার “{folder}”-এ থাকে: প্রতি সংগ্রহের জন্য একটি ফোল্ডার।",
-  "notebooks.stickerModal.hintStart": "যেকোনো কিছু ল্যাসো করে “স্টিকার হিসেবে সংরক্ষণ” বেছে “{folder}”-এ নিজের সংগ্রহ শুরু করুন।",
   "notebooks.stickerModal.colour": "রং {color}",
   "notebooks.export.summary.pages.one": "{count}টি পাতা",
   "notebooks.export.summary.pages.other": "{count}টি পাতা",

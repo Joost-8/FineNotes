@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Cerca un PDF a la caixa forta…",
   "notebooks.pdfImport.none": "Aquí no hi ha cap PDF",
   "notebooks.stickerModal.title": "Adhesius",
-  "notebooks.stickerModal.hintOwn": "Els teus propis adhesius viuen a «{folder}»: una carpeta per col·lecció.",
-  "notebooks.stickerModal.hintStart": "Selecciona qualsevol cosa amb el llaç i tria «Desa com a adhesiu» per començar la teva pròpia col·lecció a «{folder}».",
   "notebooks.stickerModal.colour": "Color {color}",
   "notebooks.export.summary.pages.one": "1 pàgina",
   "notebooks.export.summary.pages.other": "{count} pàgines",

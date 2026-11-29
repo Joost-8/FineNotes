@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "PDF keresése a széfben…",
   "notebooks.pdfImport.none": "Itt nincs PDF",
   "notebooks.stickerModal.title": "Matricák",
-  "notebooks.stickerModal.hintOwn": "A saját matricáid a(z) „{folder}” mappában vannak: gyűjteményenként egy mappa.",
-  "notebooks.stickerModal.hintStart": "Jelölj ki bármit lasszóval, és válaszd a „Mentés matricaként” lehetőséget, hogy elkezdd a saját gyűjteményedet a(z) „{folder}” mappában.",
   "notebooks.stickerModal.colour": "Szín: {color}",
   "notebooks.export.summary.pages.one": "1 oldal",
   "notebooks.export.summary.pages.other": "{count} oldal",

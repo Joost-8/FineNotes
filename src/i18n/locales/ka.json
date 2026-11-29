@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "PDF-ის პოვნა საცავში…",
   "notebooks.pdfImport.none": "აქ PDF არ არის",
   "notebooks.stickerModal.title": "სტიკერები",
-  "notebooks.stickerModal.hintOwn": "თქვენი საკუთარი სტიკერები „{folder}“-შია: თითო საქაღალდე კოლექციაზე.",
-  "notebooks.stickerModal.hintStart": "მონიშნეთ რამე ლასოთი და აირჩიეთ „სტიკერად შენახვა“, რომ „{folder}“-ში საკუთარი კოლექცია დაიწყოთ.",
   "notebooks.stickerModal.colour": "ფერი {color}",
   "notebooks.export.summary.pages.one": "1 გვერდი",
   "notebooks.export.summary.pages.other": "{count} გვერდი",

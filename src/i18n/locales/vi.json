@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "Tìm một PDF trong kho…",
   "notebooks.pdfImport.none": "Không có PDF ở đây",
   "notebooks.stickerModal.title": "Nhãn dán",
-  "notebooks.stickerModal.hintOwn": "Nhãn dán của riêng bạn nằm trong “{folder}”: mỗi bộ sưu tập một thư mục.",
-  "notebooks.stickerModal.hintStart": "Hãy khoanh bất cứ thứ gì bằng lasso và chọn “Lưu làm nhãn dán” để bắt đầu bộ sưu tập của riêng bạn trong “{folder}”.",
   "notebooks.stickerModal.colour": "Màu {color}",
   "notebooks.export.summary.pages.other": "{count} trang",
   "notebooks.export.summary.which": "({range})",

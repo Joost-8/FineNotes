@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Kasada bir PDF bul…",
   "notebooks.pdfImport.none": "Burada PDF yok",
   "notebooks.stickerModal.title": "Çıkartmalar",
-  "notebooks.stickerModal.hintOwn": "Kendi çıkartmaların “{folder}” içinde durur: her koleksiyon için bir klasör.",
-  "notebooks.stickerModal.hintStart": "Herhangi bir şeyi kementle seç ve “{folder}” içinde kendi koleksiyonunu başlatmak için “Çıkartma olarak kaydet”i seç.",
   "notebooks.stickerModal.colour": "Renk {color}",
   "notebooks.export.summary.pages.one": "1 sayfa",
   "notebooks.export.summary.pages.other": "{count} sayfa",

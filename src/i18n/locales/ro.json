@@ -1377,8 +1377,6 @@
   "notebooks.pdfImport.find": "Caută un PDF în seif…",
   "notebooks.pdfImport.none": "Niciun PDF aici",
   "notebooks.stickerModal.title": "Autocolante",
-  "notebooks.stickerModal.hintOwn": "Autocolantele tale stau în „{folder}”: câte un folder pentru fiecare colecție.",
-  "notebooks.stickerModal.hintStart": "Selectează ceva cu lasoul și alege „Salvează ca autocolant” ca să începi propria colecție în „{folder}”.",
   "notebooks.stickerModal.colour": "Culoarea {color}",
   "notebooks.export.summary.pages.one": "1 pagină",
   "notebooks.export.summary.pages.few": "{count} pagini",

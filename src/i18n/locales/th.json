@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "ค้นหา PDF ในคลัง…",
   "notebooks.pdfImport.none": "ไม่มี PDF ที่นี่",
   "notebooks.stickerModal.title": "สติกเกอร์",
-  "notebooks.stickerModal.hintOwn": "สติกเกอร์ของคุณเองอยู่ใน “{folder}”: หนึ่งโฟลเดอร์ต่อหนึ่งคอลเลกชัน",
-  "notebooks.stickerModal.hintStart": "เลือกสิ่งใดก็ได้ด้วยแลสโซ แล้วเลือก “บันทึกเป็นสติกเกอร์” เพื่อเริ่มคอลเลกชันของคุณเองใน “{folder}”",
   "notebooks.stickerModal.colour": "สี {color}",
   "notebooks.export.summary.pages.other": "{count} หน้า",
   "notebooks.export.summary.which": "({range})",

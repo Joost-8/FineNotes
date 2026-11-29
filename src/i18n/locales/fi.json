@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Etsi PDF holvista…",
   "notebooks.pdfImport.none": "Ei PDF:ää täällä",
   "notebooks.stickerModal.title": "Tarrat",
-  "notebooks.stickerModal.hintOwn": "Omat tarrasi sijaitsevat kansiossa ”{folder}”: yksi kansio kokoelmaa kohden.",
-  "notebooks.stickerModal.hintStart": "Valitse jotain lassolla ja valitse ”Tallenna tarrana” aloittaaksesi oman kokoelmasi kansiossa ”{folder}”.",
   "notebooks.stickerModal.colour": "Väri {color}",
   "notebooks.export.summary.pages.one": "1 sivu",
   "notebooks.export.summary.pages.other": "{count} sivua",

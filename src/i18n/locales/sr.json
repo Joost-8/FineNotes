@@ -1377,8 +1377,6 @@
   "notebooks.pdfImport.find": "Пронађи PDF у трезору…",
   "notebooks.pdfImport.none": "Нема PDF-а",
   "notebooks.stickerModal.title": "Налепнице",
-  "notebooks.stickerModal.hintOwn": "Ваше налепнице су у „{folder}“: по једна фасцикла за збирку.",
-  "notebooks.stickerModal.hintStart": "Обухватите било шта ласом и изаберите „Сачувај као налепницу“ да почнете своју збирку у „{folder}“.",
   "notebooks.stickerModal.colour": "Боја {color}",
   "notebooks.export.summary.pages.one": "{count} страница",
   "notebooks.export.summary.pages.few": "{count} странице",

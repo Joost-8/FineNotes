@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Procurar um PDF no cofre…",
   "notebooks.pdfImport.none": "Nenhum PDF aqui",
   "notebooks.stickerModal.title": "Adesivos",
-  "notebooks.stickerModal.hintOwn": "Seus próprios adesivos ficam em “{folder}”: uma pasta por coleção.",
-  "notebooks.stickerModal.hintStart": "Circule algo com o laço e escolha “Salvar como adesivo” para começar a sua própria coleção em “{folder}”.",
   "notebooks.stickerModal.colour": "Cor {color}",
   "notebooks.export.summary.pages.one": "{count} página",
   "notebooks.export.summary.pages.other": "{count} páginas",

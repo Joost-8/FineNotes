@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Trova un PDF nel vault…",
   "notebooks.pdfImport.none": "Nessun PDF qui",
   "notebooks.stickerModal.title": "Adesivi",
-  "notebooks.stickerModal.hintOwn": "I tuoi adesivi stanno in «{folder}»: una cartella per raccolta.",
-  "notebooks.stickerModal.hintStart": "Cerchia qualcosa con il lazo e scegli «Salva come adesivo» per iniziare la tua raccolta in «{folder}».",
   "notebooks.stickerModal.colour": "Colore {color}",
   "notebooks.export.summary.pages.one": "1 pagina",
   "notebooks.export.summary.pages.other": "{count} pagine",
