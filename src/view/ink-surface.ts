@@ -6398,7 +6398,7 @@ export class InkSurface {
     // Pages down: held centred while the pages fit the pane's width, and
     // never panned onto the desk beside them (discussion #43, as Goodnotes).
     const rangeX = !row
-      ? columnScrollRangeX(this.pageLayout, scale, this.cssW)
+      ? columnScrollRangeX(this.pageLayout, scale, this.cssW, this.sidebarLeft, this.sidebarRight)
       : !this.turnsPages && last >= 0
         ? this.pinch || this.joined || this.freePageEdges
           ? {
@@ -6446,6 +6446,14 @@ export class InkSurface {
   private freePageEdges = false;
 
   private inlineWidthLocked = false;
+  private sidebarLeft = 0;
+  private sidebarRight = 0;
+
+  /** Floating sidebar widths (CSS px) to centre pages beside when room allows. */
+  setSidebarInsets(left: number, right: number): void {
+    this.sidebarLeft = Math.max(0, left);
+    this.sidebarRight = Math.max(0, right);
+  }
 
   setInlineWidthLocked(locked: boolean): void {
     if (this.inlineWidthLocked === locked) return;

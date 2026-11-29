@@ -6255,11 +6255,12 @@ export class InkView extends TextFileView {
     void this.openSearch();
   }
 
-  /** Search's sidebar came or went: the page narrows or widens beside it, gliding. */
+  /** Search's sidebar came or went: glide the page into the open space if it fits. */
   private relayoutForSearch(): void {
     const surface = this.surface;
     if (!surface) return;
     const before = surface.pageClientRect();
+    this.syncSidebarInset();
     surface.keepScaleOnResize();
     surface.layout();
     if (before) surface.glideFrom(before, PANEL_SLIDE_MS);
@@ -7613,12 +7614,8 @@ export class InkView extends TextFileView {
     const open = this.sidebar.toggle(true);
     if (open) this.sidebar.setCurrentPage(this.surface?.currentPage ?? 0);
     this.syncSidebarInset();
-    // The surface narrows as the panel opens; its ResizeObserver would catch
-    // that a frame late, so lay out now and the page never flashes clipped.
     this.surface?.keepScaleOnResize();
     this.surface?.layout();
-    // The panel slides in (or out) while the page glides beside it, both
-    // GoodNotes' 200 ms `ease`, instead of everything jumping in one frame.
     if (before) this.surface?.glideFrom(before, PANEL_SLIDE_MS);
   }
 
@@ -7655,11 +7652,14 @@ export class InkView extends TextFileView {
     });
   }
 
-  /** Keep the floating options pill over the page area, right of the sidebar. */
+  /** Keep floating pills and centred pages clear of open floating sidebars. */
   private syncSidebarInset(): void {
     const open = this.sidebar?.isOpen ?? false;
-    this.toolbar?.setThumbnailsOpen(open, open ? (this.sidebar?.el.offsetWidth ?? 0) : 0);
+    const width = open ? (this.sidebar?.el.offsetWidth ?? 0) : 0;
+    this.toolbar?.setThumbnailsOpen(open, width);
     if (this.chatPanel?.isOpen) this.toolbar?.setLeftInset(this.chatPanel.el.offsetWidth);
+    const right = this.searchPanel?.isOpen ? this.searchPanel.el.offsetWidth + 16 : 0;
+    this.surface?.setSidebarInsets(open ? width + 16 : 0, right);
   }
 
   private sidebarRendering(painter: VaultBackdropRenderer): PageSidebarRenderOptions {

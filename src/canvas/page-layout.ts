@@ -525,6 +525,8 @@ export function columnScrollRangeX(
   layout: DocumentLayout,
   scale: number,
   paneWidth: number,
+  leftInset = 0,
+  rightInset = 0,
 ): { min: number; max: number } {
   let left = Infinity;
   let right = -Infinity;
@@ -536,12 +538,13 @@ export function columnScrollRangeX(
     left = 0;
     right = layout.width;
   }
+  const clearWidth = Math.max(0, paneWidth - leftInset - rightInset);
   const span = (right - left) * scale;
-  if (span <= paneWidth + 0.5) {
-    const centred = ((left + right) / 2) * scale - paneWidth / 2;
+  if (span <= clearWidth + 0.5) {
+    const centred = ((left + right) / 2) * scale - (leftInset + clearWidth / 2);
     return { min: centred, max: centred };
   }
-  return { min: left * scale, max: right * scale - paneWidth };
+  return { min: left * scale - leftInset, max: right * scale - (paneWidth - rightInset) };
 }
 
 /**

@@ -1368,16 +1368,21 @@ select.goodobsidian-choice-select {
 
 /* ------------------------------------------------------- page sidebar */
 
-/* GoodNotes' thumbnail panel: a two-column grid of pages docked left of the
-   page, which slides over rather than squeezing the page on a narrow pane. */
+/* GoodNotes' thumbnail panel: a floating rounded card over the notebook page. */
 .goodobsidian-pagesidebar {
-  flex: 0 0 auto;
+  position: absolute;
+  z-index: 15;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
   width: 300px;
   max-width: 45%;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-right: 1px solid var(--gob-line);
+  border: 1px solid var(--gob-line);
+  border-radius: var(--gob-radius-l);
   background: var(--gob-side-bg);
+  box-shadow: var(--gob-shadow-float);
   /* Chrome, not canvas: vertical scrolling only, never a drawing gesture. */
   touch-action: pan-y;
   user-select: none;
@@ -1388,29 +1393,16 @@ select.goodobsidian-choice-select {
   display: none;
 }
 
-/* Above the page while the page glides beside the sliding panel (the
-   surface is transformed then, and would otherwise paint over it). */
-.goodobsidian-pagesidebar {
-  position: relative;
-  z-index: 2;
-}
-
-/* Sliding out: already out of the layout, so the page widens under it. */
+/* Sliding out: stays at its floating inset while translating off-screen. */
 .goodobsidian-pagesidebar.is-closing {
   position: absolute;
   z-index: 15;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  top: 8px;
+  bottom: 8px;
+  left: 8px;
 }
 
-/* Pages | Audio, GoodNotes' segmented switch at the top of the panel. It
-   stays put while the thumbnails scroll under it. */
-/* Header (title · ✕) and the Pages | Audio switch, after GoodNotes' sidebar.
-   They stay put while the thumbnails scroll under them: a solid island in
-   the panel's own colour (not frosted, so nothing shows through the
-   switch), whose bottom padding fades out, so the thumbnails disappear
-   gradually and are fully gone by the switch's lower edge. */
+/* Pages | Contents | Files header pinned over the thumbnails. */
 .goodobsidian-pagesidebar-top {
   --gob-island-fade: 16px;
   position: sticky;
@@ -2086,7 +2078,9 @@ select.goodobsidian-choice-select {
   inset: 0;
   width: auto;
   max-width: none;
-  border-right: none;
+  margin: 0;
+  border: none;
+  border-radius: 0;
   box-shadow: none;
   /* Solid: the page behind must not show between the thumbnails. */
   background-color: var(--background-primary);
@@ -2330,17 +2324,15 @@ select.goodobsidian-choice-select {
   cursor: grabbing;
 }
 
-/* On a phone-width pane the panel overlays the page instead of halving it. */
+/* On a phone-width pane the floating cards widen up to the viewport inset. */
 @media (max-width: 600px) {
   .goodobsidian-pagesidebar {
-    position: absolute;
-    z-index: 15;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: min(300px, 85%);
+    width: min(300px, calc(100% - 16px));
     max-width: none;
-    box-shadow: var(--gob-shadow-float);
+  }
+  .goodobsidian-searchpanel.is-sidebar {
+    width: min(320px, calc(100% - 16px));
+    max-width: none;
   }
 }
 
@@ -11608,15 +11600,19 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
 }
 
 .goodobsidian-searchpanel.is-sidebar {
-  position: relative;
-  z-index: 2;
-  flex: 0 0 auto;
-  order: 10;
+  position: absolute;
+  z-index: 15;
+  top: 8px;
+  bottom: 8px;
+  right: 8px;
   width: 320px;
   max-width: 45%;
+  overflow: hidden;
   padding-bottom: var(--goodobsidian-keyboard-pad, 0px);
-  border-left: 1px solid var(--gob-line);
+  border: 1px solid var(--gob-line);
+  border-radius: var(--gob-radius-l);
   background: var(--gob-side-bg);
+  box-shadow: var(--gob-shadow-float);
   overscroll-behavior: contain;
 }
 
