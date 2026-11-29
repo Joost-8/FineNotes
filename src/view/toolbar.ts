@@ -233,6 +233,7 @@ import {
   DEFAULT_BAR_DOCK,
   barMenuSide,
   isBarUpright,
+  onCaretStrip,
   UPRIGHT_BUTTON_MAX,
   pageArea,
   parseBarDock,
@@ -2945,9 +2946,7 @@ export class Toolbar {
     button.setAttribute("aria-pressed", "false");
     iconOrText(button.createSpan({ cls: "goodobsidian-tool-caret" }), "chevron-down", "");
     button.addEventListener("click", (event) => {
-      const box = button.getBoundingClientRect();
-      const onCaret = button.hasClass("is-on") && event.detail !== 0;
-      if (onCaret && event.clientX >= box.right - RULER_CARET_STRIP) {
+      if (this.tapsCaret(button, event)) {
         this.toggleGuidesPopover(button);
         return;
       }
@@ -2975,6 +2974,13 @@ export class Toolbar {
     this.placeIndicator(tool, null);
   }
 
+  /** A pointer tap (not a key) on an "on" button's caret strip: its options. */
+  private tapsCaret(button: HTMLElement, event: MouseEvent): boolean {
+    if (!button.hasClass("is-on") || event.detail === 0) return false;
+    const box = button.getBoundingClientRect();
+    return onCaretStrip(this.barDock, box, event.clientX, event.clientY, RULER_CARET_STRIP);
+  }
+
   private toggleGuidesPopover(anchor: HTMLElement): void {
     const render = this.callbacks.renderWritingGuides;
     if (this.popoverKind === "guides" || !render) {
@@ -2997,9 +3003,7 @@ export class Toolbar {
     button.setAttribute("aria-pressed", "false");
     iconOrText(button.createSpan({ cls: "goodobsidian-tool-caret" }), "chevron-down", "");
     button.addEventListener("click", (event) => {
-      const box = button.getBoundingClientRect();
-      const onCaret = button.hasClass("is-on") && event.detail !== 0;
-      if (onCaret && event.clientX >= box.right - RULER_CARET_STRIP) {
+      if (this.tapsCaret(button, event)) {
         this.toggleRulerPopover(button);
         return;
       }

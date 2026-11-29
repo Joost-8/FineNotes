@@ -16,7 +16,7 @@ import { pushRecentColor } from "../model/colors";
 import { InsertImage, SetBackdrop } from "../model/commands";
 import { resolveAttachmentFolder } from "../model/attachment-folders";
 import { newImageElement, placeImageBox } from "../model/images";
-import { addSavedPen, isPenId, samePen, savedPensOf } from "../model/saved-pens";
+import { addSavedPen, samePen, savedPensOf } from "../model/saved-pens";
 import { DEFAULT_PAGE_GEOMETRY, type InkDocument, type Page } from "../model/document";
 import { dotClockOf } from "../model/dot-ids";
 import {
@@ -52,7 +52,13 @@ import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
 import { type GuideBinding, bindWritingGuides } from "./writing-guides";
 import { penOfState, Toolbar, type ToolbarState } from "./toolbar";
-import { normalizeLayout, type BarItemId, type ToolbarLayout } from "./toolbar-layout";
+import {
+  INLINE_BAR_ITEMS,
+  inlineLayoutFrom,
+  mergeInlineLayout,
+  normalizeLayout,
+  type BarItemId,
+} from "./toolbar-layout";
 import { editClosedNotebook, notebookIsOpen, readClosedNotebook } from "./notebook-transaction";
 import { deviceIdOf } from "./device-pages-session";
 import {
@@ -73,25 +79,6 @@ export interface EmbedInlineEditRequest {
   onClosed?: () => void;
 }
 
-const INLINE_BAR_ITEMS = new Set<BarItemId>([
-  "undo",
-  "redo",
-  "select",
-  "pen",
-  "eraser",
-  "shape",
-  "text",
-  "accessories",
-  "stylus",
-  "ruler",
-  "fill",
-  "tape",
-  "image",
-  "sticker",
-  "sticky",
-  "guides",
-]);
-
 const ISOLATED_EVENTS = [
   "mousedown",
   "pointerdown",
@@ -101,19 +88,6 @@ const ISOLATED_EVENTS = [
   "dblclick",
   "contextmenu",
 ] as const;
-
-function inlineLayoutFrom(raw: unknown, savedPenIds: ReadonlySet<string>): ToolbarLayout {
-  const full = normalizeLayout(raw, savedPenIds);
-  const keep = (ids: BarItemId[]): BarItemId[] =>
-    ids.filter((id) => isPenId(id) || INLINE_BAR_ITEMS.has(id));
-  const start = keep(full.start);
-  const middle = keep(full.middle);
-  const end = keep(full.end);
-  if (!middle.includes("pen") && !start.includes("pen") && !end.includes("pen")) {
-    middle.unshift("pen");
-  }
-  return { start, middle, end, off: full.off };
-}
 
 /** Remembers whether the inline options pill was open when the user last closed a block. */
 let lastInlineOptionsOpen = false;
@@ -429,6 +403,14 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     ]);
 
     this.mountedPillRow = plugin.pillRow === true;
+    const mountedPreset: "essentials" | "own" =
+      plugin.pillRow === true && plugin.settings.toolbarPreset === "essentials"
+        ? "essentials"
+        : "own";
+    const storedLayout = (): unknown =>
+      mountedPreset === "essentials"
+        ? plugin.settings.toolbarEssentials
+        : plugin.settings.toolbarLayout;
 
     this.toolbar = new Toolbar(
       toolbarHost,
@@ -527,11 +509,15 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onTextList: (kind) => void this.surface?.applyTextList(kind),
         onTextDelete: () => void this.surface?.deleteEditingTextBox(),
         onInsertImage: () => {
-          void pickImageFiles(slotEl, false, "image/*", false).then(([file]) => {
+          void pickImageFiles(slotEl.ownerDocument.body, false, "image/*", false).then(([file]) => {
             if (file) void this.pastePicture(file);
           });
         },
         onPillPlaced: () => this.syncFauxHeader(),
+        onLayout: (edited) => {
+          const full = normalizeLayout(storedLayout(), savedPenIds);
+          plugin.saveToolbarLayout(mergeInlineLayout(full, edited), mountedPreset);
+        },
         onWritingGuides: () => this.guides?.toggle(),
         writingGuidesEnabled: () => this.guides?.on() === true,
         renderWritingGuides: (body, resize) => this.guides?.render(body, resize) ?? (() => {}),
@@ -578,8 +564,9 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       {
         defaultSize: plugin.settings.defaultSize,
         reservedColors: [plugin.settings.defaultColor, ...(plugin.settings.customColors ?? [])],
-        // The notebook's own layout, less what a block has no use for.
-        layout: inlineLayoutFrom(plugin.settings.toolbarLayout, savedPenIds),
+        // The active preset's layout, less what a block has no use for.
+        layout: inlineLayoutFrom(storedLayout(), savedPenIds),
+        preset: mountedPreset,
         allowedItems,
         popoverBounds: slotEl,
         // A press anywhere in the block, the page included, closes a popover.
@@ -915,6 +902,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     const scale = availW / page.geometry.width;
     const scaledH = Math.max(40, Math.ceil(page.geometry.height * scale));
     this.stageEl.setCssStyles({ height: `${scaledH}px` });
+    const surfaceEl = this.stageEl.querySelector<HTMLElement>(".goodobsidian-surface");
+    if (surfaceEl) surfaceEl.setCssStyles({ height: `${scaledH}px` });
     this.req.slotEl.setCssStyles({ aspectRatio: "" });
     this.req.slotEl.toggleClass("is-transparent", this.isTransparent());
   }
@@ -928,8 +917,6 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       page.geometry = { ...page.geometry, height: nextH };
       this.syncStageAspect();
       this.surface?.refreshInlinePage(page.id);
-      const win = this.req.slotEl.ownerDocument.defaultView ?? window;
-      win.requestAnimationFrame(() => this.surface?.refreshInlinePage(page.id));
       return true;
     }
     return false;
