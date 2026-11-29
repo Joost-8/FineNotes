@@ -2507,7 +2507,7 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
-  /** Remember what the eraser erases ("highlighter only", "pen only"), for the next session. */
+  /** Remember which kinds of ink the eraser erases, for the next session. */
   saveEraserFilter(filter: EraserFilter): void {
     this.settings.eraserFilter = filter;
     void this.saveSettings();

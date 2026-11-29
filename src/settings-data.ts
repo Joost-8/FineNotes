@@ -44,7 +44,7 @@ import {
   defaultLayout,
   essentialsLayout,
 } from "./view/toolbar-layout";
-import type { EraserFilter } from "./ink/stroke-eraser";
+import { ALL_INK, type EraserFilter } from "./ink/stroke-eraser";
 import { DEFAULT_SHAPE_COLOR, parseHexColor } from "./model/colors";
 import { DEFAULT_STICKER_FOLDER, DEFAULT_TEMPLATE_FOLDER } from "./model/vault-folders";
 import type { AttachmentKind } from "./model/document";
@@ -624,7 +624,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   defaultSize: SIZES[1],
   eraserMode: "standard",
   eraserSize: DEFAULT_ERASER_SIZE,
-  eraserFilter: "all",
+  eraserFilter: { ...ALL_INK },
   lassoMode: "freehand",
   lassoFilter: { ...DEFAULT_LASSO_FILTER },
   beautifyNeatness: NEATNESS_DEFAULT,

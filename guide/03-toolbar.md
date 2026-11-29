@@ -262,12 +262,12 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Seen as:** eraser size does not stay, eraser size resets, custom eraser size lost
 - **Settings:** `eraserSize`, `eraserPresets`
 
-### What the eraser erases (highlighter only / pen only)
+### What the eraser erases (handwriting, highlighter, shapes, arrows)
 
 - **Id:** `eraserFilter`
-- **What:** Two switches (at most one on): "Erase highlighter only" or "Erase pen only"; both off erases all ink. Pictures and text boxes are never erased.
+- **What:** A switch for each kind of ink, as the lasso has: Handwriting, Highlighter, Shapes and Arrows, all on by default. Highlighter alone is "Highlighter only"; all but it is "Pen only"; any other mix is "Some ink". Pictures and text boxes are never erased.
 - **Where:** Toolbar › Eraser › pill › "All ink" ⌄ › What the eraser erases
-- **Words:** erase highlighter only, erase pen only, keep highlights, eraser filter
+- **Words:** erase highlighter only, erase pen only, erase shapes only, erase arrows, erase by type, keep highlights, eraser filter
 - **Settings:** `eraserFilter`
 - **Tip:** `eraseHighlightOnly`
 
