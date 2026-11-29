@@ -653,7 +653,7 @@ import { familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
 import { Presenter } from "./presenter";
-import { syncedPens } from "../model/synced-pens";
+import { syncToolState } from "../model/synced-pens";
 
 /** Quiet time after the page being read changes before it is remembered. */
 /** A notebook that has just opened waits this long before its first page's PDF text is read for OCR, ms. */
@@ -2167,8 +2167,9 @@ export class InkView extends TextFileView {
 
   /** Another device's settings arrived: its pen colours show here (#353). */
   takeSyncedPens(): void {
-    Object.assign(this.toolState, syncedPens(this.settings, penTypeFor(this.toolState).id));
-    this.toolbar?.setState(this.toolState);
+    const s = this.toolState;
+    const fresh = toolStateFrom(this.settings);
+    if (syncToolState(s, fresh, this.settings, penTypeFor(s).id)) this.toolbar?.setState(s);
   }
 
   /** The saved pens changed: the pens on the bar as buttons of their own follow (FineNotes#211). */
