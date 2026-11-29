@@ -67,6 +67,30 @@ function kindLabel(kind: SourceKind): string {
   return t("view.search.kindPdf");
 }
 
+/** Horizontal footprint of a docked panel, including its outer margins. */
+export function panelOuterWidth(el?: HTMLElement): number {
+  if (!el) return 0;
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const margin = (value: string | undefined): number => parseFloat(value ?? "") || 0;
+  return el.offsetWidth + margin(style?.marginLeft) + margin(style?.marginRight);
+}
+
+/** Sync a toolbar's left/right insets from the docked page, Ask, and search sidebars. */
+export function syncDockedInsets(
+  toolbar: {
+    setThumbnailsOpen(open: boolean, width: number): void;
+    setSideInset(side: "left" | "right", width: number): void;
+  } | null,
+  sidebar: { isOpen: boolean; el: HTMLElement } | null,
+  chatPanel: { isOpen: boolean; el: HTMLElement } | null,
+  searchPanel: { isOpen: boolean; el: HTMLElement } | null,
+): void {
+  const open = sidebar?.isOpen ?? false;
+  toolbar?.setThumbnailsOpen(open, open ? panelOuterWidth(sidebar?.el) : 0);
+  if (chatPanel?.isOpen) toolbar?.setSideInset("left", panelOuterWidth(chatPanel.el));
+  toolbar?.setSideInset("right", searchPanel?.isOpen ? panelOuterWidth(searchPanel.el) : 0);
+}
+
 export class SearchPanel {
   /** The panel, docked in the notebook's body while open. */
   readonly el: HTMLElement;
