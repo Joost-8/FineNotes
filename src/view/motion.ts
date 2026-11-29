@@ -7,8 +7,10 @@
 
 import { type Spring, springEasing } from "./springs";
 
-/** The page sidebar sliding in or out, and the page gliding beside it. */
-export const PANEL_SLIDE_MS = 200;
+/** The page and search sidebars sliding in or out, and the page gliding beside them. */
+export const PANEL_SLIDE_MS = 220;
+/** Smooth decelerating compositor curve shared by sidebar slides, page glides, and pill shifts. */
+export const PANEL_SLIDE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 /** A box in client px. */
 export interface ClientBox {

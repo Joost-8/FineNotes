@@ -33,6 +33,7 @@ import {
 import { type SearchResult, keepCurrent, listResults, stepResult } from "../search/search-results";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { type FeatureHost, featureHits, featureRow } from "./feature-rows";
+import { PANEL_SLIDE_EASING, PANEL_SLIDE_MS, prefersReducedMotion } from "./motion";
 import { onTap } from "./selection-bar";
 
 export interface SearchPanelHost {
@@ -44,8 +45,8 @@ export interface SearchPanelHost {
   goTo(result: SearchResult, query: string): void;
   /** The query as typed, so searching again carries on where it left off. */
   onQuery(query: string): void;
-  /** The sidebar came or went, or the panel closed: the page lays itself out again. */
-  onLayout(): void;
+  /** The sidebar came or went: capture pre-layout geometry, run `mutate`, then glide. */
+  onLayout(mutate?: () => void): void;
   /** The panel closed. */
   onClose(): void;
   /** Open a feature the words meant: its tip, or its switch. */
@@ -87,6 +88,7 @@ export class SearchPanel {
   private current: number | null = null;
   private rows: HTMLElement[] = [];
   private open = false;
+  private slide: Animation | null = null;
 
   constructor(private readonly host: SearchPanelHost) {
     this.el = createDiv({ cls: "goodobsidian-searchpanel" });
@@ -109,7 +111,7 @@ export class SearchPanel {
     this.clear = this.iconButton(box, "x-circle", t("view.search.clear"), () => {
       this.field.value = "";
       this.search();
-      this.field.focus();
+      this.field.focus({ preventScroll: true });
     });
     this.clear.addClass("goodobsidian-searchpanel-clear");
     const tools = this.top.createDiv({ cls: "goodobsidian-searchpanel-tools" });
@@ -155,7 +157,7 @@ export class SearchPanel {
     } else {
       this.setIndex(index);
     }
-    this.field.focus();
+    this.field.focus({ preventScroll: true });
     this.field.select();
   }
 
@@ -173,12 +175,37 @@ export class SearchPanel {
     if (!this.open) return;
     this.open = false;
     this.keyboard.end();
-    this.unmount();
-    this.host.onLayout();
+    this.slide?.cancel();
+    this.slide = null;
+    const motion = !prefersReducedMotion(this.el.win) && typeof this.el.animate === "function";
+    if (!motion) {
+      this.host.onLayout(() => this.unmount());
+      this.host.onClose();
+      return;
+    }
+    this.host.onLayout(() => this.el.addClass("is-closing"));
+    const slide = this.el.animate(
+      [
+        { transform: "translateX(0)", opacity: 1 },
+        { transform: "translateX(calc(100% + 16px))", opacity: 0.4 },
+      ],
+      { duration: PANEL_SLIDE_MS, easing: PANEL_SLIDE_EASING, fill: "forwards" },
+    );
+    this.slide = slide;
+    slide.onfinish = () => {
+      if (this.slide !== slide) return;
+      this.slide = null;
+      this.el.removeClass("is-closing");
+      this.unmount();
+      slide.cancel();
+    };
     this.host.onClose();
   }
 
   destroy(): void {
+    this.slide?.cancel();
+    this.slide = null;
+    this.el.removeClass("is-closing");
     this.keyboard.end();
     this.unmount();
     this.open = false;
@@ -191,9 +218,35 @@ export class SearchPanel {
   }
 
   private mount(): void {
-    this.el.addClass("is-sidebar");
-    this.host.dock.appendChild(this.el);
-    this.host.onLayout();
+    // If reopening mid-exit, capture the current visual transform/opacity before canceling.
+    const midExit = this.slide !== null;
+    const style = midExit ? this.el.win.getComputedStyle?.(this.el) : null;
+    const startTransform =
+      style?.transform && style.transform !== "none"
+        ? style.transform
+        : "translateX(calc(100% + 16px))";
+    const parsedOpacity = style?.opacity !== undefined ? Number(style.opacity) : NaN;
+    const startOpacity = Number.isFinite(parsedOpacity) ? parsedOpacity : 0.4;
+    this.slide?.cancel();
+    this.slide = null;
+    this.host.onLayout(() => {
+      this.el.removeClass("is-closing");
+      this.el.addClass("is-sidebar");
+      this.host.dock.appendChild(this.el);
+    });
+    if (!prefersReducedMotion(this.el.win) && typeof this.el.animate === "function") {
+      const slide = this.el.animate(
+        [
+          { transform: startTransform, opacity: startOpacity },
+          { transform: "translateX(0)", opacity: 1 },
+        ],
+        { duration: PANEL_SLIDE_MS, easing: PANEL_SLIDE_EASING },
+      );
+      this.slide = slide;
+      slide.onfinish = () => {
+        if (this.slide === slide) this.slide = null;
+      };
+    }
   }
 
   private unmount(): void {

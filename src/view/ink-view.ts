@@ -6230,7 +6230,7 @@ export class InkView extends TextFileView {
         switchToOriginal: (query) => this.switchSearchLayout("original", query),
         goTo: (result, query) => void this.showSearchHits(result.pageIndex, query, result),
         onQuery: (query) => (this.lastSearch = query),
-        onLayout: () => this.relayoutForSearch(),
+        onLayout: (mutate) => this.relayoutForSearch(mutate),
         onClose: () => this.surface?.setSearchHits(null),
         features: this.plugin.featureHost(),
       });
@@ -6256,13 +6256,13 @@ export class InkView extends TextFileView {
   }
 
   /** Search's sidebar came or went: the page narrows or widens beside it, gliding. */
-  private relayoutForSearch(): void {
-    const surface = this.surface;
-    if (!surface) return;
-    const before = surface.pageClientRect();
-    surface.keepScaleOnResize();
-    surface.layout();
-    if (before) surface.glideFrom(before, PANEL_SLIDE_MS);
+  private relayoutForSearch(mutate?: () => void): void {
+    const before = this.surface?.pageClientRect() ?? null;
+    mutate?.();
+    if (!this.surface) return;
+    this.surface.keepScaleOnResize();
+    this.surface.layout();
+    if (before) this.surface.glideFrom(before, PANEL_SLIDE_MS);
   }
 
   /**

@@ -1371,6 +1371,8 @@ select.goodobsidian-choice-select {
 /* GoodNotes' thumbnail panel: a two-column grid of pages docked left of the
    page, which slides over rather than squeezing the page on a narrow pane. */
 .goodobsidian-pagesidebar {
+  position: relative;
+  z-index: 2;
   flex: 0 0 auto;
   width: 300px;
   max-width: 45%;
@@ -1388,20 +1390,16 @@ select.goodobsidian-choice-select {
   display: none;
 }
 
-/* Above the page while the page glides beside the sliding panel (the
-   surface is transformed then, and would otherwise paint over it). */
-.goodobsidian-pagesidebar {
-  position: relative;
-  z-index: 2;
-}
-
 /* Sliding out: already out of the layout, so the page widens under it. */
-.goodobsidian-pagesidebar.is-closing {
+.goodobsidian-pagesidebar.is-closing,
+.goodobsidian-searchpanel.is-sidebar.is-closing {
   position: absolute;
   z-index: 15;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0 auto 0 0;
+}
+
+.goodobsidian-searchpanel.is-sidebar.is-closing {
+  inset: 0 0 0 auto;
 }
 
 /* Pages | Audio, GoodNotes' segmented switch at the top of the panel. It

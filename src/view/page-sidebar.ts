@@ -90,6 +90,7 @@ import { releaseCanvas } from "./image-import";
 import { pageSignature } from "../model/page-signature";
 import {
   type ClientBox,
+  PANEL_SLIDE_EASING,
   PANEL_SLIDE_MS,
   type PageSnapshot,
   prefersReducedMotion,
@@ -678,16 +679,17 @@ export class PageSidebar {
       this.revealCurrent();
       if (this.tab === "files") this.refreshFiles();
       if (motion) {
-        // Started once the panel is drawn, or its first frames are skipped.
         const slide = this.el.animate(
-          [{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }],
-          { duration: PANEL_SLIDE_MS, easing: "ease" },
+          [
+            { transform: "translateX(calc(-100% - 16px))", opacity: 0.4 },
+            { transform: "translateX(0)", opacity: 1 },
+          ],
+          { duration: PANEL_SLIDE_MS, easing: PANEL_SLIDE_EASING },
         );
-        slide.pause();
         this.slide = slide;
-        afterPainted(this.el.win, () => {
-          if (this.slide === slide) slide.play();
-        });
+        slide.onfinish = () => {
+          if (this.slide === slide) this.slide = null;
+        };
       }
       return;
     }
@@ -699,8 +701,11 @@ export class PageSidebar {
     // Held at the end until it is hidden: no frame between the slide ending
     // and `finish` being handled may show the panel back over the page.
     const slide = this.el.animate(
-      [{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }],
-      { duration: PANEL_SLIDE_MS, easing: "ease", fill: "forwards" },
+      [
+        { transform: "translateX(0)", opacity: 1 },
+        { transform: "translateX(calc(-100% - 16px))", opacity: 0.4 },
+      ],
+      { duration: PANEL_SLIDE_MS, easing: PANEL_SLIDE_EASING, fill: "forwards" },
     );
     this.slide = slide;
     slide.onfinish = () => {

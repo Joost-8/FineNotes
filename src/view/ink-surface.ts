@@ -364,7 +364,7 @@ import {
 import { afterPainted } from "./after-painted";
 import { lowMemoryDevice, roomyDevice } from "./pdf-backdrop";
 import { slidesAround } from "../model/beside-pdfs";
-import { type PageSnapshot, prefersReducedMotion } from "./motion";
+import { PANEL_SLIDE_EASING, type PageSnapshot, prefersReducedMotion } from "./motion";
 import {
   BRUSH_PRESSURE,
   type Smoothing,
@@ -4569,12 +4569,13 @@ export class InkSurface {
     const tx = before.left - pane.left - (after.left - pane.left) * k;
     const ty = before.top - pane.top - (after.top - pane.top) * k;
     if (Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 && Math.abs(k - 1) < 0.001) return;
+    this.flip?.cancel();
     const flip = this.surfaceEl.animate(
       [
         { transformOrigin: "0 0", transform: `translate(${tx}px, ${ty}px) scale(${k})` },
         { transformOrigin: "0 0", transform: "translate(0, 0) scale(1)" },
       ],
-      { duration: durationMs, easing: "ease" },
+      { duration: durationMs, easing: PANEL_SLIDE_EASING },
     );
     this.flip = flip;
     flip.onfinish = () => {
