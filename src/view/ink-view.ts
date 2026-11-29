@@ -902,8 +902,6 @@ export class InkView extends TextFileView {
   private devicePagesRead = 0;
   /** True while `readDevicePages` is awaiting this notebook's page files. */
   private devicePagesLoading = false;
-  /** True while the last `readDevicePages` snapshot was partial (pages still syncing). */
-  private devicePagesPartial = false;
   private devicePagesTimer = 0;
   /** The notebook whose "still syncing" notice has shown, so a reread does not repeat it. */
   private devicePagesNoticed: string | null = null;
@@ -1411,7 +1409,6 @@ export class InkView extends TextFileView {
     this.devicePages = null;
     this.devicePagesRead++;
     this.devicePagesLoading = false;
-    this.devicePagesPartial = false;
     if (doc && payload !== undefined && !held) this.encoder.remember(payload, json);
     // Files it points at that moved while it was closed (#14), and notes
     // its links lead to that Obsidian renamed in the links list.
@@ -1493,7 +1490,6 @@ export class InkView extends TextFileView {
       return;
     }
     this.doc = load.doc;
-    this.devicePagesPartial = load.syncing;
     if (load.newer.length > 0) {
       if (this.devicePagesNoticed !== shown.path) new Notice(t("view.notice.newerFormat"), 10000);
       this.devicePagesNoticed = shown.path;
@@ -1512,7 +1508,7 @@ export class InkView extends TextFileView {
     if (!this.mounted) return;
     this.showDocument();
     this.matchPdfResolution();
-    if (!load.syncing) this.applyPendingPage();
+    this.applyPendingPage();
   }
 
   /**
@@ -1732,7 +1728,6 @@ export class InkView extends TextFileView {
     this.devicePages = null;
     this.devicePagesRead++;
     this.devicePagesLoading = false;
-    this.devicePagesPartial = false;
     this.pendingSubpath = null;
     this.pendingPageIndex = null;
     this.pendingPageId = null;
@@ -6395,8 +6390,7 @@ export class InkView extends TextFileView {
     if (
       this.loadedPath !== null &&
       this.loadedPath === this.file?.path &&
-      !this.devicePagesLoading &&
-      !this.devicePagesPartial
+      !this.devicePagesLoading
     ) {
       this.applyPendingPage();
     }
@@ -6419,7 +6413,7 @@ export class InkView extends TextFileView {
   private applyPendingPage(attempt = 0): void {
     const surface = this.surface;
     const path = this.loadedPath;
-    if (!surface || path === null || this.devicePagesLoading || this.devicePagesPartial) return;
+    if (!surface || path === null || this.devicePagesLoading) return;
     const fresh = path !== this.restoredPath;
     const subpath = this.pendingSubpath;
     const back = this.pendingPageIndex;

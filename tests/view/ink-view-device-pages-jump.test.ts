@@ -33,7 +33,6 @@ function makeView(path: string, initialPages = 1) {
     devicePages: null,
     devicePagesRead: 0,
     devicePagesLoading: false,
-    devicePagesPartial: false,
     devicePagesNoticed: null,
     pendingSubpath: null,
     pendingPageIndex: null,
@@ -86,37 +85,61 @@ describe("InkView DevicePages pending page jumps", () => {
     expect(view.pendingPageIndex).toBeNull();
   });
 
-  it("preserves a pageIndex jump arriving after a partial syncing read until the complete read", async () => {
+  it("still jumps in a notebook that stays syncing", async () => {
+    // One page file from a newer FineNotes, or one that never arrives, keeps
+    // the read partial for good: links and thumbnails must still work.
     const { view, goToPage } = makeView("Welcome.notebook.md", 1);
-    const partialDoc = makeDoc(2);
-    const fullDoc = makeDoc(10);
-    let syncing = true;
     view.devicePages = {
       path: "Welcome.notebook.md",
       readFiles: () => Promise.resolve(new Map()),
-      load: () => ({ doc: syncing ? partialDoc : fullDoc, newer: [], syncing }),
+      load: () => ({ doc: makeDoc(10), newer: [], syncing: true }),
     };
 
-    const read = () =>
-      (InkView.prototype as unknown as { readDevicePages(): Promise<void> }).readDevicePages.call(
-        view,
-      );
+    await (
+      InkView.prototype as unknown as { readDevicePages(): Promise<void> }
+    ).readDevicePages.call(view);
 
-    // First read is partial (syncing).
-    await read();
-    expect(view.devicePagesPartial).toBe(true);
-
-    // User clicks page 7 after the partial read arrived.
     InkView.prototype.setEphemeralState.call(view, { pageIndex: 6 });
-    expect(goToPage).not.toHaveBeenCalled();
-    expect(view.pendingPageIndex).toBe(6);
-
-    // Complete read arrives and applies the deferred jump.
-    syncing = false;
-    await read();
-    expect(view.devicePagesPartial).toBe(false);
     expect(goToPage).toHaveBeenCalledWith(6);
     expect(view.pendingPageIndex).toBeNull();
+  });
+
+  it("lets a later page request replace an earlier one while the pages load", async () => {
+    const { view, goToPage } = makeView("Welcome.notebook.md", 1);
+    let resolveFiles!: (m: Map<string, string>) => void;
+    view.devicePages = {
+      path: "Welcome.notebook.md",
+      readFiles: () => new Promise<Map<string, string>>((r) => (resolveFiles = r)),
+      load: () => ({ doc: makeDoc(12), newer: [], syncing: false }),
+    };
+
+    const reading = (
+      InkView.prototype as unknown as { readDevicePages(): Promise<void> }
+    ).readDevicePages.call(view);
+    InkView.prototype.setEphemeralState.call(view, { subpath: "#Page 4" });
+    InkView.prototype.setEphemeralState.call(view, { pageIndex: 8 });
+    expect(view.pendingSubpath).toBeNull();
+    expect(view.pendingPageIndex).toBe(8);
+
+    resolveFiles(new Map());
+    await reading;
+    expect(goToPage).toHaveBeenCalledWith(8);
+  });
+
+  it("stops waiting when reading the page files fails", async () => {
+    const { view } = makeView("Welcome.notebook.md", 1);
+    view.devicePages = {
+      path: "Welcome.notebook.md",
+      readFiles: () => Promise.reject(new Error("gone")),
+      load: () => ({ doc: makeDoc(2), newer: [], syncing: false }),
+    };
+
+    await expect(
+      (InkView.prototype as unknown as { readDevicePages(): Promise<void> }).readDevicePages.call(
+        view,
+      ),
+    ).rejects.toThrow("gone");
+    expect(view.devicePagesLoading).toBe(false);
   });
 
   it("clears deferred navigation on clear() so switching notebooks never leaks a jump", () => {
@@ -128,43 +151,11 @@ describe("InkView DevicePages pending page jumps", () => {
     InkView.prototype.clear.call(view);
 
     expect(view.devicePagesLoading).toBe(false);
-    expect(view.devicePagesPartial).toBe(false);
     expect(view.pendingPageIndex).toBeNull();
     expect(view.pendingSubpath).toBeNull();
     expect(view.pendingPageId).toBeNull();
     expect(view.pendingSearch).toBeNull();
     expect(view.pendingHighlightPage).toBe(false);
     expect(goToPage).not.toHaveBeenCalled();
-  });
-
-  it("replaces an earlier deferred subpath when a newer pageIndex request arrives during sync", async () => {
-    const { view, goToPage } = makeView("Welcome.notebook.md", 1);
-    const partialDoc = makeDoc(2);
-    const fullDoc = makeDoc(12);
-    let syncing = true;
-    view.devicePages = {
-      path: "Welcome.notebook.md",
-      readFiles: () => Promise.resolve(new Map()),
-      load: () => ({ doc: syncing ? partialDoc : fullDoc, newer: [], syncing }),
-    };
-
-    const read = () =>
-      (InkView.prototype as unknown as { readDevicePages(): Promise<void> }).readDevicePages.call(
-        view,
-      );
-
-    await read();
-    // Earlier link (#Page 4) arrives while still syncing.
-    InkView.prototype.setEphemeralState.call(view, { subpath: "#Page 4" });
-    expect(view.pendingSubpath).toBe("#Page 4");
-
-    // Later thumbnail click (page 9 -> index 8) arrives before sync completes.
-    InkView.prototype.setEphemeralState.call(view, { pageIndex: 8 });
-    expect(view.pendingSubpath).toBeNull();
-    expect(view.pendingPageIndex).toBe(8);
-
-    syncing = false;
-    await read();
-    expect(goToPage).toHaveBeenCalledWith(8);
   });
 });
