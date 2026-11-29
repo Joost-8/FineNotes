@@ -47,6 +47,8 @@ import { pickImageFiles, prepareImageBytes, saveImageAttachment } from "./image-
 import { copyPictureToSystemClipboard } from "./picture-clipboard";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { VaultImageCache } from "./image-cache";
+import { sizeObserver } from "./host-window";
+import { inlineOptionsStartTucked } from "./inline-surface-model";
 import { InkSurface } from "./ink-surface";
 import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
@@ -342,7 +344,10 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       // only switches its appearance when the block passes the sticky inset.
       const anchor = overlay.createDiv({ cls: "goodobsidian-sr-only" });
       anchor.setCssStyles({ top: "0", left: "0" });
-      const observer = new IntersectionObserver(
+      // From the window the block is shown in: a main-window observer stays
+      // silent in a popout while the main window is covered.
+      const Intersection = viewWin.IntersectionObserver ?? IntersectionObserver;
+      const observer = new Intersection(
         (entries) => {
           const entry = entries[entries.length - 1];
           if (!entry?.rootBounds) return;
@@ -364,7 +369,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.stageEl = stage;
     this.syncStageAspect();
     let lastOverlayW = overlay.clientWidth;
-    const ro = new ResizeObserver(() => {
+    const ro = sizeObserver(overlay, () => {
       scheduleFollow?.();
       const w = overlay.clientWidth;
       if (w === lastOverlayW || w <= 0) return;
@@ -572,7 +577,10 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         // A press anywhere in the block, the page included, closes a popover.
         dismissRoot: slotEl,
         pillRow: plugin.pillRow === true,
-        startOptionsTucked: !lastInlineOptionsOpen,
+        startOptionsTucked: inlineOptionsStartTucked(
+          plugin.settings.keepOptionsAcrossTools === true,
+          lastInlineOptionsOpen,
+        ),
         onlyStylusMode: plugin.stylusOnly,
         fingerDrawing: plugin.fingerDrawing,
       },

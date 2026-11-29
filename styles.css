@@ -26001,8 +26001,7 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 .goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-toolbar-host,
 .goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-toolbar-host .goodobsidian-toolbar,
 .goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-faux-bg,
-.goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-faux-header,
-.goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-stage {
+.goodobsidian-inline-overlay.is-mounting .goodobsidian-inline-faux-header {
   transition: none;
 }
 .goodobsidian-inline-faux-bg {
@@ -26041,10 +26040,6 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   min-height: 0;
   overflow: hidden;
   border-radius: 0 0 var(--radius-m) var(--radius-m);
-  transition: height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.goodobsidian-inline-stage.is-resizing {
-  transition: none;
 }
 .goodobsidian-inline-stage .goodobsidian-surface {
   width: 100%;
