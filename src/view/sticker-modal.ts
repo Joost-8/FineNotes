@@ -154,9 +154,11 @@ export class StickerModal extends Modal {
     return out;
   }
 
-  private render(): void {
+  /** Draw the picker; `keepScroll` for a star or a colour, never for a new tab. */
+  private render(keepScroll = false): void {
     const body = this.contentEl;
-    const scrolled = body.querySelector(".goodobsidian-sticker-grid")?.scrollTop ?? 0;
+    const grid0 = keepScroll ? body.querySelector(".goodobsidian-sticker-grid") : null;
+    const scrolled = grid0?.scrollTop ?? 0;
     body.empty();
     const collections = this.collections();
     const favourites = this.shelfCells(this.favourites);
@@ -227,7 +229,7 @@ export class StickerModal extends Modal {
       swatch.addEventListener("click", () => {
         this.color = color;
         lastColor = color;
-        this.render();
+        this.render(true);
       });
     }
   }
@@ -257,7 +259,7 @@ export class StickerModal extends Modal {
     star.addEventListener("click", () => {
       this.favourites = toggledFavourite(this.favourites, cell.ref);
       this.save();
-      this.render();
+      this.render(true);
     });
   }
 
