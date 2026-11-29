@@ -14,6 +14,7 @@ import {
   crosshairCursor,
   cursorToolOf,
   drawsPenHoverCursor,
+  penCursorStyleFor,
   escapeSvg,
   hoverCursorOffset,
   penCursorStyleOf,
@@ -219,6 +220,16 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(drawsPenHoverCursor({ isLinux: true, isMobile: true })).toBe(false);
   });
 
+  it("is drawn on the iPad too, where a hovering Pencil shows nothing (#353)", () => {
+    const iPad = { isLinux: false, isMobile: true, isIosApp: true };
+    expect(drawsPenHoverCursor(iPad)).toBe(true);
+    expect(penCursorStyleFor("crosshair", iPad)).toBe("crosshair");
+    expect(penCursorStyleFor(undefined, iPad)).toBe("ink");
+    // Android keeps the arrow: its system draws the hover dot.
+    expect(penCursorStyleFor("ink", { isLinux: true, isMobile: true })).toBe("arrow");
+    expect(penCursorStyleFor("none", { isLinux: false, isMobile: false })).toBe("none");
+  });
+
   it("shows for a hovering pen and hides when it touches down or leaves", () => {
     const pen = (type: string, buttons = 0) =>
       penHoverAction({ type, pointerType: "pen", buttons });
@@ -233,9 +244,9 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(pen("pointerover")).toBe("keep");
   });
 
-  it("gives the page back to a mouse or finger the moment one moves", () => {
+  it("gives the page back to a mouse the moment it moves, not to a resting palm", () => {
     expect(penHoverAction({ type: "pointermove", pointerType: "mouse", buttons: 0 })).toBe("hide");
-    expect(penHoverAction({ type: "pointermove", pointerType: "touch", buttons: 1 })).toBe("hide");
+    expect(penHoverAction({ type: "pointermove", pointerType: "touch", buttons: 1 })).toBe("keep");
     expect(penHoverAction({ type: "pointerleave", pointerType: "mouse", buttons: 0 })).toBe("keep");
   });
 

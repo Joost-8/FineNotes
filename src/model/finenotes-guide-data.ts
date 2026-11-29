@@ -282,17 +282,6 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "pencilTilt",
   },
   {
-    id: "settingPenCursor",
-    area: "settings",
-    title: "Cursor over the page",
-    words: "cursor, pointer, mouse pointer, crosshair, ink dot",
-    what: "The pointer shown over the page while a pen is in hand: Ink dot (default), Crosshair, Arrow or None.",
-    where: "Settings › Writing › Cursor over the page",
-    notes: "Desktop only: there is no pointer on a tablet.",
-    seen: "cursor not showing, arrow instead of pen cursor, no dot under the pen",
-    settings: ["penCursor"],
-  },
-  {
     id: "settingEinkScreen",
     area: "settings",
     title: "E-ink screen (Boox and other paper-like screens)",
@@ -1608,11 +1597,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "penCursor",
     area: "toolbar",
-    title: "Pen cursor (desktop)",
+    title: "Pen cursor (desktop, iPad hover)",
     words: "cursor, mouse pointer, crosshair, ink dot",
     what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
-    where: "Settings › Cursor over the page",
-    notes: "desktop only",
+    where: "The pen's options › Pen settings › Cursor over the page",
+    notes: "desktop; on the iPad (in beta) while a Pencil that can hover is above the page",
     settings: ["penCursor"],
   },
   {

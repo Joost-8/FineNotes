@@ -117,15 +117,33 @@ export function crosshairCursor(): PenCursor {
 
 // --- A hovering pen (FineNotes#266) ------------------------------------------
 
+/** The parts of Obsidian's `Platform` the pen cursor reads. */
+export interface CursorPlatform {
+  isLinux: boolean;
+  isMobile: boolean;
+  isIosApp?: boolean;
+}
+
 /**
- * Whether the page draws the cursor itself while a pen hovers: on Linux
- * computers only. There a tablet pen hovering over Obsidian (Chromium on
- * Wayland) shows the system arrow whatever CSS `cursor` asks for, while a
- * mouse shows the ink dot. On Windows and macOS the CSS cursor reaches the
- * pen, and on a phone or tablet the pen hover shows its own.
+ * Whether the page draws the cursor itself while a pen hovers. On Linux
+ * computers a tablet pen hovering over Obsidian (Chromium on Wayland) shows
+ * the system arrow whatever CSS `cursor` asks for, while a mouse shows the
+ * ink dot. On the iPad an Apple Pencil that can hover (iPad Pro M2 and
+ * later, Pencil 2 or Pro) shows nothing at all, though WebKit sends its
+ * hover as pointer events (discussion #353). On Windows and macOS the CSS
+ * cursor reaches the pen; on Android the system draws its own hover dot.
  */
-export function drawsPenHoverCursor(platform: { isLinux: boolean; isMobile: boolean }): boolean {
-  return platform.isLinux && !platform.isMobile;
+export function drawsPenHoverCursor(platform: CursorPlatform): boolean {
+  return (platform.isLinux && !platform.isMobile) || platform.isIosApp === true;
+}
+
+/**
+ * The cursor style the page wears: the setting, where a cursor can show
+ * (a computer, or a pen hovering where the page draws it); else the arrow,
+ * which on a phone or tablet means nothing is drawn.
+ */
+export function penCursorStyleFor(stored: unknown, platform: CursorPlatform): PenCursorStyle {
+  return platform.isMobile && !drawsPenHoverCursor(platform) ? "arrow" : penCursorStyleOf(stored);
 }
 
 /** The parts of a pointer event the pen-hover cursor reads. */
@@ -138,11 +156,15 @@ export interface HoverEventLike {
 /**
  * What one pointer event over the page does to the drawn pen cursor:
  * `"show"` (and follow) for a pen hovering, its tip up (a side button may be held); `"hide"` for
- * a pen touching down or leaving, and for any mouse or finger, which wear
- * the CSS cursor; `"keep"` for anything else.
+ * a pen touching down or leaving, and for a mouse moving, which wears the
+ * CSS cursor; `"keep"` for anything else. A finger keeps it: on the iPad the
+ * writing hand rests on the glass under a hovering Pencil (a scroll or pinch
+ * hides it on its own).
  */
 export function penHoverAction(event: HoverEventLike): "show" | "hide" | "keep" {
-  if (event.pointerType !== "pen") return event.type === "pointermove" ? "hide" : "keep";
+  if (event.pointerType !== "pen") {
+    return event.type === "pointermove" && event.pointerType === "mouse" ? "hide" : "keep";
+  }
   switch (event.type) {
     case "pointermove":
       return (event.buttons & 1) === 0 ? "show" : "hide";

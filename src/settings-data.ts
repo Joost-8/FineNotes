@@ -65,7 +65,12 @@ import {
 } from "./recognition/llm-request";
 import { MANUAL_PROVIDER_ID } from "./recognition/manual";
 import type { EraserMode } from "./view/toolbar";
-import type { PenCursorStyle } from "./view/pen-cursor";
+import {
+  type CursorPlatform,
+  type PenCursorStyle,
+  drawsPenHoverCursor,
+  penCursorStyleOf,
+} from "./view/pen-cursor";
 import { type PenOptionsOnWrite, penOptionsOnWriteOf } from "./view/tool-return";
 
 /** The tools an ink note can open with (`defaultTool`). */
@@ -914,6 +919,11 @@ export interface PenPreferences {
   straightHighlighter: boolean;
   /** {@link GoodObsidianSettings.highlighterSnapText}. */
   highlighterSnapText: boolean;
+  /**
+   * {@link GoodObsidianSettings.penCursor}; null where no cursor shows over
+   * the page (a phone or tablet whose pen hover the page does not draw).
+   */
+  cursor: PenCursorStyle | null;
 }
 
 /**
@@ -1023,7 +1033,9 @@ export function penPreferencesOf(
     | "highlighterAlpha"
     | "straightHighlighter"
     | "highlighterSnapText"
+    | "penCursor"
   >,
+  platform?: CursorPlatform,
 ): PenPreferences {
   return {
     snapMode: snapModeOf(settings),
@@ -1034,6 +1046,10 @@ export function penPreferencesOf(
     highlighterAlpha: highlighterAlphaOf(settings.highlighterAlpha),
     straightHighlighter: settings.straightHighlighter !== false,
     highlighterSnapText: settings.highlighterSnapText !== false,
+    cursor:
+      platform?.isMobile && !drawsPenHoverCursor(platform)
+        ? null
+        : penCursorStyleOf(settings.penCursor),
   };
 }
 
@@ -1058,6 +1074,7 @@ export function storePenPreferences(
   if ("highlighterSnapText" in patch) {
     settings.highlighterSnapText = patch.highlighterSnapText !== false;
   }
+  if (patch.cursor) settings.penCursor = penCursorStyleOf(patch.cursor);
 }
 
 /** Keep `typed`, the model for `from`, in `memory`, and bring back `next`'s. */

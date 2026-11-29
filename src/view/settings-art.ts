@@ -267,13 +267,6 @@ export const ART = {
       path("ga-accent-line", "M26 34l1.2-6 5 1z"),
     ]),
   ],
-  cursor: [
-    PAPER,
-    path("ga-ink-even", "M8 30c6-10 12-10 16-3s8 6 12 0"),
-    dot("ga-ink-dot", 46, 24, 4, "cursor=ink"),
-    path("ga-accent-line", "M46 16v16M38 24h16", "cursor=crosshair"),
-    path("ga-arrow", "M42 14l14 12-7 1 4 8-4 2-4-8-5 5z", "cursor=arrow"),
-  ],
   customColors: [
     PAPER,
     dot("ga-swatch-1", 14, 24, 6),
@@ -452,7 +445,6 @@ export function artStateOf(
       click: settings.stylusButtonClick,
       pressure: YES_NO(settings.pressureWidth),
       tilt: YES_NO(settings.pencilTilt),
-      cursor: settings.penCursor,
       own: YES_NO(settings.notebookOwnFolder),
       menu: YES_NO(settings.showNewNotebookInContextMenu),
       library: YES_NO(settings.showNewNotebookInExplorer),

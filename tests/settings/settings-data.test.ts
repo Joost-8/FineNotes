@@ -786,6 +786,7 @@ describe("choices that set two switches", () => {
       highlighterAlpha: 0.4,
       straightHighlighter: true,
       highlighterSnapText: true,
+      cursor: "ink",
     });
     storePenPreferences(settings, { tuckOnWrite: "until-lift" });
     expect(penPreferencesOf(settings)).toEqual({
@@ -797,7 +798,15 @@ describe("choices that set two switches", () => {
       highlighterAlpha: 0.4,
       straightHighlighter: true,
       highlighterSnapText: true,
+      cursor: "ink",
     });
+    storePenPreferences(settings, { cursor: "crosshair" });
+    expect(settings.penCursor).toBe("crosshair");
+    // On a tablet whose pen hover the page does not draw (Android) the row is not offered (#353).
+    expect(penPreferencesOf(settings, { isLinux: true, isMobile: true }).cursor).toBeNull();
+    expect(
+      penPreferencesOf(settings, { isLinux: false, isMobile: true, isIosApp: true }).cursor,
+    ).toBe("crosshair");
     storePenPreferences(settings, { snapMode: "disabled", snapCurve: 30, returnToPen: "both" });
     expect([settings.snapMode, settings.drawAndHold]).toEqual(["disabled", false]);
     expect(settings.snapCurvatureThreshold).toBe(30);
@@ -813,6 +822,7 @@ describe("choices that set two switches", () => {
       highlighterAlpha: 0.4,
       straightHighlighter: true,
       highlighterSnapText: true,
+      cursor: "crosshair",
     });
     storePenPreferences(settings, { tuckOnWrite: "until-tap" });
     expect(settings.tuckPenOptionsOnWrite).toBe("until-tap");

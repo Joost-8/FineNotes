@@ -89,7 +89,7 @@ import {
   switchLlmVendor,
   switchTranscribeVendor,
 } from "./settings-data";
-import { type PenCursorStyle, penCursorStyleOf } from "./view/pen-cursor";
+import { penCursorStyleOf } from "./view/pen-cursor";
 import { LearnWindow } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
@@ -2562,6 +2562,7 @@ export default class GoodObsidianPlugin extends Plugin {
     storePenPreferences(this.settings, patch);
     for (const view of this.openNotebooks()) {
       view.syncPenPreferences();
+      if (patch.cursor) view.setPenCursor(this.settings.penCursor);
       // Opacity is how highlights already on the page are drawn too.
       if (this.settings.highlighterAlpha !== alpha) view.setHighlighterAlpha();
     }
@@ -2802,13 +2803,6 @@ export default class GoodObsidianPlugin extends Plugin {
     this.settings.holdFitWidth = on;
     await this.saveSettings();
     for (const view of this.openNotebooks()) view.setHoldFitWidth();
-  }
-
-  /** "Cursor over the page" changed: every open notebook shows the new cursor. */
-  async setPenCursor(style: PenCursorStyle): Promise<void> {
-    this.settings.penCursor = style;
-    await this.saveSettings();
-    for (const view of this.openNotebooks()) view.setPenCursor(style);
   }
 
   /**
