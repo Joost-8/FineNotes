@@ -71,7 +71,7 @@ const FRESH_INSTALL = {
   defaultSize: 3,
   eraserMode: "standard",
   eraserSize: 24,
-  eraserFilter: "all",
+  eraserFilter: { handwriting: true, highlighter: true, shapes: true, arrows: true },
   lassoMode: "freehand",
   lassoFilter: {
     handwriting: true,

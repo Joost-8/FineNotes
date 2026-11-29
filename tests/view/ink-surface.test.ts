@@ -15,6 +15,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PointerDebugRecord } from "../../src/input/pointer-controller";
 import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/freehand";
 import { StrokeBuilder } from "../../src/ink/stroke-builder";
+import { ALL_INK, eraserFilterOf } from "../../src/ink/stroke-eraser";
 import { WHEEL_PULL_REST, layoutPages } from "../../src/canvas/page-layout";
 import { History } from "../../src/model/history";
 import { type ShortcutTable, shortcutTable, withShortcut } from "../../src/model/shortcut-bindings";
@@ -1299,7 +1300,14 @@ function ink(doc: InkDocument): Ink {
     changes,
     history,
     dab: (pageIndex, x, y, radius = 4, filter = "all") =>
-      run<boolean>(surface, "eraseWholeAt", doc.pages[pageIndex], { x, y }, radius, filter),
+      run<boolean>(
+        surface,
+        "eraseWholeAt",
+        doc.pages[pageIndex],
+        { x, y },
+        radius,
+        eraserFilterOf(filter),
+      ),
     cut: (pageIndex, x, y, radius = 4) =>
       run<boolean>(
         surface,
@@ -1307,7 +1315,7 @@ function ink(doc: InkDocument): Ink {
         doc.pages[pageIndex],
         { x, y },
         radius,
-        "all",
+        ALL_INK,
         pageIndex,
       ),
     lift: (pageIndex) => {
@@ -1457,7 +1465,7 @@ describe("ruled erase", () => {
     Object.assign(w.surface, { flashReadout: (t: string) => flashes.push(t) });
     let ruled: unknown = null;
     const start = (x: number, y: number): void => {
-      ruled = run(w.surface, "ruledFor", doc.pages[0], { x, y }, "all", true);
+      ruled = run(w.surface, "ruledFor", doc.pages[0], { x, y }, ALL_INK, true);
     };
     const dab = (x: number, y: number): boolean =>
       run<boolean>(w.surface, "eraseRuledAt", doc.pages[0], ruled, { x, y }, 4);
