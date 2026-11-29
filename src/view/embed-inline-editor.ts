@@ -490,6 +490,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         },
         onEditPens: () => plugin.openSettingsTab(),
         onPenColors: (colors) => plugin.savePenColors(colors),
+        onReservedColors: (defined) => plugin.saveReservedColors(defined),
         onPenTypeOrder: (order) => plugin.savePenTypeOrder(order),
         onPenInks: (inks) => plugin.savePenInks(inks),
         onPenStabilization: (all) => plugin.savePenStabilization(all),

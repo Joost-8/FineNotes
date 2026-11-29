@@ -2619,6 +2619,14 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
+  /** A colour picked over a reserved swatch: the default colour, then the custom ones (#353). */
+  saveReservedColors([color, ...custom]: string[]): void {
+    if (!color) return;
+    this.settings.defaultColor = color;
+    this.settings.customColors = custom;
+    void this.saveSettings();
+  }
+
   /** Remember the pen row's picked colours, for every notebook. */
   savePenColors(colors: readonly string[]): void {
     this.settings.penColors = [...colors];
