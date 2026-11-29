@@ -55,3 +55,12 @@ export function flashRing(
     height: Math.max(min, Math.round(rh * scale)),
   };
 }
+
+/**
+ * Whether a block's tool options start closed. With "Keep tool options open or
+ * closed" on, one state for every tool: as they were when the last block
+ * closed. Off, the pen starts closed, as in a notebook (2026-11-27 ruling).
+ */
+export function inlineOptionsStartTucked(keepAcrossTools: boolean, lastOpen: boolean): boolean {
+  return keepAcrossTools ? !lastOpen : true;
+}

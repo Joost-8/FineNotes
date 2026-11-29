@@ -9,7 +9,11 @@ import {
   makeRoomFor,
   releaseInlineEditor,
 } from "../../src/view/inline-editor-registry";
-import { flashRing, inGrowBand } from "../../src/view/inline-surface-model";
+import {
+  flashRing,
+  inGrowBand,
+  inlineOptionsStartTucked,
+} from "../../src/view/inline-surface-model";
 import { type InlineKeyFacts, inlineKeyVerdict } from "../../src/view/inline-editor-keys";
 import { reusableNoteNotebook } from "../../src/model/inline-sketch";
 import { PAGE_ID_ATTEMPTS, pageIdStep } from "../../src/view/pending-page";
@@ -221,5 +225,14 @@ describe("reusing the notebook named after a note (#312)", () => {
 
   it("leaves the notebook another note of the same name uses", () => {
     expect(reusableNoteNotebook(blocks, ["B/Lecture.md"], "A/Lecture.md")).toBe(false);
+  });
+});
+
+describe("inlineOptionsStartTucked", () => {
+  it("starts closed unless one shared state is kept and was open", () => {
+    expect(inlineOptionsStartTucked(false, true)).toBe(true);
+    expect(inlineOptionsStartTucked(false, false)).toBe(true);
+    expect(inlineOptionsStartTucked(true, true)).toBe(false);
+    expect(inlineOptionsStartTucked(true, false)).toBe(true);
   });
 });
