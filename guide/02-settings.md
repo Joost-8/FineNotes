@@ -120,16 +120,6 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `pencilTilt`
 - **Tip:** `pencilTilt`
 
-### Cursor over the page
-
-- **Id:** `settingPenCursor`
-- **What:** The pointer shown over the page while a pen is in hand: Ink dot (default), Crosshair, Arrow or None.
-- **Where:** Settings › Writing › Cursor over the page
-- **Notes:** Desktop only: there is no pointer on a tablet.
-- **Words:** cursor, pointer, mouse pointer, crosshair, ink dot
-- **Seen as:** cursor not showing, arrow instead of pen cursor, no dot under the pen
-- **Settings:** `penCursor`
-
 ### E-ink screen (Boox and other paper-like screens)
 
 - **Id:** `settingEinkScreen`

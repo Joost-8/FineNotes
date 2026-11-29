@@ -69,8 +69,6 @@ export const settings = {
   "settings.lassoTouches.info":
     "On (the default), the lasso takes a stroke or shape when any part of it is inside the loop or touches its line, as Notability does. Off, at least half of it must be inside, as in Goodnotes. Pictures and text boxes are taken by their middle either way.",
   "settings.penCursor.name": "Cursor over the page",
-  "settings.penCursor.info":
-    "The pointer over the page while a pen, the highlighter or the laser is in hand, on a computer or with the Apple Pencil hovering just above the iPad (on iPads and Pencils that can hover): a dot in the ink colour as wide as the pen writes, a small crosshair, the arrow (nothing on the iPad), or none at all (the laser keeps its point).",
   "settings.penCursor.ink": "Ink dot",
   "settings.penCursor.crosshair": "Crosshair",
   "settings.penCursor.arrow": "Arrow",
@@ -455,7 +453,6 @@ export const settings = {
   "settings.stylusClick.line": "A click with the pen held just above the page.",
   "settings.pressure.line": "Fountain and brush pens widen as you press.",
   "settings.pencilTilt.line": "Hold the Pencil flat and the brush pen paints wider.",
-  "settings.penCursor.line": "The pointer over the page while a pen is in hand.",
   "settings.eink.name": "E-ink screen",
   "settings.eink.line": "For paper-like screens such as a Boox.",
   "settings.eink.autoOn": "Auto (on)",

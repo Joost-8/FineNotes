@@ -59,6 +59,7 @@
  */
 
 import { penGlyph } from "./pen-glyph-svg";
+import { PEN_CURSOR_STYLES, type PenCursorStyle } from "./pen-cursor";
 import { rulerGlyph } from "./ruler-glyphs";
 import {
   DEFAULT_RULER_SNAP,
@@ -6917,6 +6918,15 @@ export class Toolbar {
       this.renderHighlighterLook(body, prefs, save);
     }
     body.createDiv({ cls: "goodobsidian-popover-divider" });
+    if (prefs.cursor) {
+      const names = PEN_CURSOR_STYLES.map((id): [PenCursorStyle, string] => [
+        id,
+        t(`settings.penCursor.${id}`),
+      ]);
+      this.choiceMenu(body, t("settings.penCursor.name"), names, prefs.cursor, (cursor) =>
+        save({ cursor }),
+      );
+    }
     this.choiceMenu<PenOptionsOnWrite>(
       body,
       t("toolbar.pen.hideOptions"),

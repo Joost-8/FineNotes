@@ -5124,7 +5124,7 @@ export class InkView extends TextFileView {
         onWidthPresets: (presets) => this.plugin.saveWidthPresets(presets),
         onEraserPresets: (presets) => this.plugin.saveEraserPresets(presets),
         onPenStabilization: (all) => this.plugin.savePenStabilization(all),
-        penPreferences: () => penPreferencesOf(this.settings),
+        penPreferences: () => penPreferencesOf(this.settings, Platform),
         onPenPreferences: (patch) => this.plugin.savePenPreferences(patch),
         onTextToolChange: (style, pinned, dragSize) =>
           this.plugin.saveTextTool(style, pinned, dragSize),

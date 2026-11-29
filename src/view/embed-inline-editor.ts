@@ -7,7 +7,7 @@
  * `TemplatePickerModal` so the UI matches normal notebooks 1-to-1.
  */
 
-import { type App, type TFile, Notice, Scope, setIcon } from "obsidian";
+import { type App, type TFile, Notice, Platform, Scope, setIcon } from "obsidian";
 import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
 import { attachmentDefaults, penPreferencesOf, shownPaperTheme } from "../settings-data";
@@ -474,7 +474,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onPenTypeOrder: (order) => plugin.savePenTypeOrder(order),
         onPenInks: (inks) => plugin.savePenInks(inks),
         onPenStabilization: (all) => plugin.savePenStabilization(all),
-        penPreferences: () => penPreferencesOf(plugin.settings),
+        penPreferences: () => penPreferencesOf(plugin.settings, Platform),
         onPenPreferences: (patch) => plugin.savePenPreferences(patch),
         onWidthPresets: (presets) => plugin.saveWidthPresets(presets),
         onEraserPresets: (presets) => plugin.saveEraserPresets(presets),

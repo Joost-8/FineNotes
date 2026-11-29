@@ -523,7 +523,6 @@ describe("the rows", () => {
       ["writing", "Stylus", "Pressure-sensitive pens", "toggle:pressureWidth"],
       ["writing", "Stylus", "(block)", "render"],
       ["writing", "Stylus", "Pencil tilt", "toggle:pencilTilt"],
-      ["writing", "Stylus", "Cursor over the page", "dropdown:penCursor"],
       ["writing", "Stylus", "E-ink screen", "render"],
       ["writing", "Colours", "Custom colors", "render"],
       ["pages", "Paper", "Page appearance", "dropdown:pageAppearance"],
@@ -1614,7 +1613,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     expect(plugin.settings.savedPens).toHaveLength(8);
   });
 
-  it("sets the side button in one row, two choices, and offers the cursor's only on a computer", async () => {
+  it("sets the side button in one row, two choices, and leaves the cursor to the pen's own settings", async () => {
     const plugin = makePlugin();
     const all = rows(makeTab(plugin).tab);
     // The side button is not in the key table yet: its own row still sets it.
@@ -1628,20 +1627,12 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     expect(plugin.settings).toMatchObject({ barrelButton: "pan", stylusButtonClick: "eraser" });
     expect(all.find((row) => row.def.name === "Stylus side button")?.heading).toBe("Stylus");
     expect(all.some((row) => row.def.name === "Side button click")).toBe(false);
-    const cursor = named(all, "Cursor over the page");
-    expect(cursor.control?.options).toEqual({
-      ink: "Ink dot",
-      crosshair: "Crosshair",
-      arrow: "Arrow",
-      none: "None",
-    });
-    expect(cursor.aliases).toEqual(expect.arrayContaining(["cursor", "pointer", "crosshair"]));
-    expect(shown(cursor)).toBe(true);
+    // The cursor is chosen in the pen's own settings, in the notebook (#353).
+    expect(all.some((row) => row.def.name === "Cursor over the page")).toBe(false);
     Platform.isMobile = true;
     Platform.isIosApp = true;
     try {
       const mobile = rows(makeTab(makePlugin()).tab);
-      expect(shown(named(mobile, "Cursor over the page"))).toBe(false);
       // The Apple Pencil has no side button to click, nor to hover with.
       const pencil = renderRow(named(mobile, "Stylus side button")).dropdowns;
       expect(pencil).toHaveLength(1);
@@ -1650,13 +1641,6 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
       Platform.isMobile = false;
       Platform.isIosApp = false;
     }
-  });
-
-  it("hands the cursor switch to the plugin, which updates every notebook", async () => {
-    const plugin = makePlugin();
-    await makeTab(plugin).tab.setControlValue("penCursor", "crosshair");
-    await makeTab(plugin).tab.setControlValue("penCursor", "arrow");
-    expect(plugin.calls).toEqual(["penCursor:crosshair", "penCursor:arrow"]);
   });
 
   /** The ? sheet, as a notebook opens it. */

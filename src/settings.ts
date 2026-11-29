@@ -163,7 +163,6 @@ import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { StylusClickAction } from "./input/stylus-click";
-import { type PenCursorStyle, drawsPenHoverCursor, penCursorStyleOf } from "./view/pen-cursor";
 import { learnWindow } from "./recognition/hwr/learn-window-model";
 import { lookPaletteNames, lookPaletteOf, lookStyleNames, lookStyleOf } from "./model/look";
 import { EINK_CHOICES, type EinkChoice, parseEinkChoice } from "./model/eink";
@@ -225,16 +224,6 @@ function pageAppearances(): Record<PageAppearance, string> {
 
 /** The keys whose change redraws every open notebook's pages (`applyPageAppearance`). */
 const PAGE_LOOK_KEYS = new Set(["pageAppearance", "invertPdfPages"]);
-
-/** The cursors over the page, as "Cursor over the page" names them (FineNotes#27). */
-function penCursorNames(): Record<PenCursorStyle, string> {
-  return {
-    ink: t("settings.penCursor.ink"),
-    crosshair: t("settings.penCursor.crosshair"),
-    arrow: t("settings.penCursor.arrow"),
-    none: t("settings.penCursor.none"),
-  };
-}
 
 /** "Read handwriting with", as its dropdown and the section's status name the choices. */
 function readerNames() {
@@ -992,11 +981,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       await this.plugin.setDebugHud(value as boolean);
       return;
     }
-    if (key === "penCursor") {
-      // Saved by the plugin, which changes the cursor in every open notebook.
-      await this.plugin.setPenCursor(penCursorStyleOf(value));
-      return;
-    }
     if (key === "checkForUpdates") {
       // One choice, two switches: whether to check, and whether to pop up.
       const on = value !== "off";
@@ -1321,19 +1305,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ]),
             "tilt",
           ),
-          {
-            ...this.art(
-              dropdown(
-                "penCursor",
-                t("settings.penCursor.name"),
-                t("settings.penCursor.line"),
-                penCursorNames(),
-                ["cursor", "pointer", "crosshair"],
-              ),
-              "cursor",
-            ),
-            visible: !Platform.isMobile || drawsPenHoverCursor(Platform),
-          },
           // No iPad or iPhone has an e-ink screen; an Android tablet or a
           // desktop's e-ink monitor may.
           this.tile(
