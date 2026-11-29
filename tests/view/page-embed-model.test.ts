@@ -17,6 +17,7 @@ import {
   SharedNotebooks,
   boardEmbedBox,
   regionEmbedPart,
+  embedColumn,
   embedInsertion,
   embedPageLabel,
   embedPageLink,
@@ -494,5 +495,35 @@ describe("embedPaintSize with a cut's aspect", () => {
   it("holds a PDF export's paint to the same height", () => {
     const size = printPaintSize(680, 10);
     expect(size.cssWidth * size.dpr * 10).toBeLessThanOrEqual(MAX_EMBED_DEVICE_HEIGHT + 1e-6);
+  });
+});
+
+describe("embedColumn", () => {
+  it("moves a cursor on a callout header to the line's end", () => {
+    expect(embedColumn("> [!note] Title", 0)).toBe(15);
+    expect(embedColumn("> [!note] Title", 6)).toBe(15);
+  });
+
+  it("moves a cursor inside or before a quote prefix past it", () => {
+    expect(embedColumn("> body", 0)).toBe(2);
+    expect(embedColumn("> > body", 1)).toBe(4);
+    expect(embedColumn("> body", 4)).toBe(4);
+  });
+
+  it("leaves a cursor on a plain line where it is", () => {
+    expect(embedColumn("plain text", 0)).toBe(0);
+    expect(embedColumn("plain text", 5)).toBe(5);
+  });
+
+  it("keeps a callout whole when the cursor is at the start of its body", () => {
+    const line = "> body";
+    const ch = embedColumn(line, 0);
+    const before = line.slice(0, ch);
+    const after = line.slice(ch);
+    const insertion = embedInsertion("[[A]]", before, after, "> [!note] T", "");
+    const result = `> [!note] T\n${before}${insertion}${after}`;
+    for (const row of result.split("\n")) expect(row.startsWith(">")).toBe(true);
+    expect(result).toContain("![[A]]");
+    expect(result.endsWith("body")).toBe(true);
   });
 });

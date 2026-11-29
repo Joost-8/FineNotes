@@ -222,6 +222,18 @@ export function isCalloutHeaderLine(line: string): boolean {
 }
 
 /**
+ * Where on `line` an embed goes for a cursor at column `ch`: past the end of
+ * a callout header (`> [!type] title`), so its title is never split, and
+ * past a quote prefix (`> `, `> > `) when the cursor sits inside or before
+ * it, so the embed stays inside the quote instead of cutting it in two.
+ */
+export function embedColumn(line: string, ch: number): number {
+  if (isCalloutHeaderLine(line)) return line.length;
+  const quote = QUOTE_PREFIX_RE.exec(line);
+  return quote && ch < quote[1].length ? quote[1].length : ch;
+}
+
+/**
  * The text that embeds a new notebook at the cursor: `link` (as Obsidian's
  * `generateMarkdownLink` wrote it, `[[…]]` or `[…](…)`) made an embed, on a
  * paragraph of its own: a blank line from text `before` and `after` the
