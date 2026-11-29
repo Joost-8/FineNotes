@@ -17,6 +17,7 @@ import {
   SharedNotebooks,
   boardEmbedBox,
   regionEmbedPart,
+  embedColumn,
   embedInsertion,
   embedPageLabel,
   embedPageLink,
@@ -384,6 +385,42 @@ describe("embedInsertion", () => {
     expect(embedInsertion("[[A.notebook]]", "", "", "", "")).toBe("![[A.notebook]]");
     expect(embedInsertion("[[A.notebook]]", "", "", "Text", "  ")).toBe("\n![[A.notebook]]");
   });
+
+  it("preserves callout and blockquote prefixes without breaking the callout", () => {
+    expect(embedInsertion("[[A.notebook]]", "> ", "", "> [!answer]", "")).toBe("![[A.notebook]]");
+    expect(embedInsertion("[[A.notebook]]", ">", "", "> [!answer]", "")).toBe(" ![[A.notebook]]");
+    expect(embedInsertion("[[A.notebook]]", "> [!answer]", "", "", "")).toBe("\n> ![[A.notebook]]");
+    expect(embedInsertion("[[A.notebook]]", "> [!answer]", "", "", "> Existing")).toBe(
+      "\n> ![[A.notebook]]\n>",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> ", "", "> Some text", "")).toBe(
+      "\n> ![[A.notebook]]",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> Some text", "", "> [!answer]", "")).toBe(
+      "\n>\n> ![[A.notebook]]",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> Some ", "text", "", "")).toBe(
+      "\n>\n> ![[A.notebook]]\n>\n> ",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> > Nested", "", "", "")).toBe(
+      "\n> >\n> > ![[A.notebook]]",
+    );
+    // Unquoted text directly below must be separated by a blank line so CommonMark
+    // does not pull it into the quote as a lazy continuation.
+    expect(embedInsertion("[[A.notebook]]", "> ", "", "> [!answer]", "Outside paragraph")).toBe(
+      "![[A.notebook]]\n",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> [!answer] Custom title", "", "", "")).toBe(
+      "\n> ![[A.notebook]]",
+    );
+    // Nested callout returning to its outer parent must not emit a bare blank line that splits the parent.
+    expect(embedInsertion("[[A.notebook]]", "> > Nested", "", "", "> Outer text")).toBe(
+      "\n> >\n> > ![[A.notebook]]\n>",
+    );
+    expect(embedInsertion("[[A.notebook]]", "> > ", "", "> > [!note]", ">")).toBe(
+      "![[A.notebook]]",
+    );
+  });
 });
 
 /** A board's one page, as a new board starts: five blocks each way, nothing on it. */
@@ -458,5 +495,35 @@ describe("embedPaintSize with a cut's aspect", () => {
   it("holds a PDF export's paint to the same height", () => {
     const size = printPaintSize(680, 10);
     expect(size.cssWidth * size.dpr * 10).toBeLessThanOrEqual(MAX_EMBED_DEVICE_HEIGHT + 1e-6);
+  });
+});
+
+describe("embedColumn", () => {
+  it("moves a cursor on a callout header to the line's end", () => {
+    expect(embedColumn("> [!note] Title", 0)).toBe(15);
+    expect(embedColumn("> [!note] Title", 6)).toBe(15);
+  });
+
+  it("moves a cursor inside or before a quote prefix past it", () => {
+    expect(embedColumn("> body", 0)).toBe(2);
+    expect(embedColumn("> > body", 1)).toBe(4);
+    expect(embedColumn("> body", 4)).toBe(4);
+  });
+
+  it("leaves a cursor on a plain line where it is", () => {
+    expect(embedColumn("plain text", 0)).toBe(0);
+    expect(embedColumn("plain text", 5)).toBe(5);
+  });
+
+  it("keeps a callout whole when the cursor is at the start of its body", () => {
+    const line = "> body";
+    const ch = embedColumn(line, 0);
+    const before = line.slice(0, ch);
+    const after = line.slice(ch);
+    const insertion = embedInsertion("[[A]]", before, after, "> [!note] T", "");
+    const result = `> [!note] T\n${before}${insertion}${after}`;
+    for (const row of result.split("\n")) expect(row.startsWith(">")).toBe(true);
+    expect(result).toContain("![[A]]");
+    expect(result.endsWith("body")).toBe(true);
   });
 });
