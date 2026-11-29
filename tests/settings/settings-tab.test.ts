@@ -295,11 +295,6 @@ function makePlugin(overrides: Partial<Settings> = {}, keys: Record<string, stri
       calls.push(`pens:${pens.length}`);
       settings.savedPens = pens.map((pen) => ({ ...pen }));
     }),
-    setPenCursor: vi.fn((style: Settings["penCursor"]) => {
-      calls.push(`penCursor:${style}`);
-      settings.penCursor = style;
-      return Promise.resolve();
-    }),
   };
   return plugin;
 }

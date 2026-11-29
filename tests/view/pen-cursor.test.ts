@@ -244,9 +244,9 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(pen("pointerover")).toBe("keep");
   });
 
-  it("gives the page back to a mouse or finger the moment one moves", () => {
+  it("gives the page back to a mouse the moment it moves, not to a resting palm", () => {
     expect(penHoverAction({ type: "pointermove", pointerType: "mouse", buttons: 0 })).toBe("hide");
-    expect(penHoverAction({ type: "pointermove", pointerType: "touch", buttons: 1 })).toBe("hide");
+    expect(penHoverAction({ type: "pointermove", pointerType: "touch", buttons: 1 })).toBe("keep");
     expect(penHoverAction({ type: "pointerleave", pointerType: "mouse", buttons: 0 })).toBe("keep");
   });
 
