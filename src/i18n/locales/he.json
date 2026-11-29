@@ -3495,7 +3495,7 @@
   "notebooks.tips.shapeSnap.title": "צורות נצמדות זו לזו",
   "notebooks.tips.shapeSnap.body": "ציירו קו בכלי הצורות ליד צורה אחרת: הקצה שלו נצמד לפינות ולנקודות אמצע.",
   "notebooks.tips.eraseHighlightOnly.title": "מחיקת סימונים בלבד",
-  "notebooks.tips.eraseHighlightOnly.body": "ברשימת מצבי המחק, \"מחיקת מרקר בלבד\" מוחקת סימונים ומשאירה את הכתב.",
+  "notebooks.tips.eraseHighlightOnly.body": "ב„מה המחק מוחק” השאירו רק את מרקר פעיל: הוא מוחק הדגשות ולא את הכתב שלכם.",
   "notebooks.tips.hideOptions.title": "סרגל נקי בזמן כתיבה",
   "notebooks.tips.hideOptions.body": "מתחת לחץ העט, בהגדרות העט יש \"הסתרת אפשרויות העט בזמן כתיבה\". כבוי בהתחלה.",
   "notebooks.tips.backToPen.title": "חזרה אוטומטית לעט",

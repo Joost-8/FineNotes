@@ -3495,7 +3495,7 @@
   "notebooks.tips.shapeSnap.title": "Облици належу један на други",
   "notebooks.tips.shapeSnap.body": "Нацртај линију алатом Облици близу другог облика: њен крај належе на углове и средине.",
   "notebooks.tips.eraseHighlightOnly.title": "Бриши само истицања",
-  "notebooks.tips.eraseHighlightOnly.body": "У листи режима гумице, Бриши само маркер брише истицања и оставља твоје писање.",
+  "notebooks.tips.eraseHighlightOnly.body": "У „Шта гумица брише” оставите укључен само Маркер: брише истицања, а не ваш рукопис.",
   "notebooks.tips.hideOptions.title": "Чиста трака док пишеш",
   "notebooks.tips.hideOptions.body": "Испод стрелице пера, Подешавања пера имају Сакриј опције пера током писања. Прво искључено.",
   "notebooks.tips.backToPen.title": "Назад на перо",

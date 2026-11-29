@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Formas se encaixam entre si",
   "notebooks.tips.shapeSnap.body": "Desenhe uma linha com a ferramenta Formas perto de outra forma: a ponta se ajusta a cantos e pontos médios.",
   "notebooks.tips.eraseHighlightOnly.title": "Apague só destaques",
-  "notebooks.tips.eraseHighlightOnly.body": "Na lista de modos da borracha, Apagar só marca-texto remove os destaques e deixa sua escrita.",
+  "notebooks.tips.eraseHighlightOnly.body": "Em “O que a borracha apaga”, deixe só Marca-texto ligado: ela apaga os destaques, não sua escrita.",
   "notebooks.tips.hideOptions.title": "Barra limpa ao escrever",
   "notebooks.tips.hideOptions.body": "Sob a seta da caneta, Ajustes da caneta tem Ocultar opções da caneta ao escrever. Desativado de início.",
   "notebooks.tips.backToPen.title": "Volte para a caneta",

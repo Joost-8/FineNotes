@@ -3273,7 +3273,7 @@
   "notebooks.tips.shapeSnap.title": "รูปร่างเกาะกัน",
   "notebooks.tips.shapeSnap.body": "วาดเส้นด้วยเครื่องมือรูปร่างใกล้รูปร่างอื่น: ปลายเส้นจะเกาะมุมและจุดกึ่งกลาง",
   "notebooks.tips.eraseHighlightOnly.title": "ลบเฉพาะไฮไลต์",
-  "notebooks.tips.eraseHighlightOnly.body": "ในรายการโหมดของยางลบ ลบเฉพาะปากกาไฮไลต์จะลบไฮไลต์และเก็บลายมือของคุณไว้",
+  "notebooks.tips.eraseHighlightOnly.body": "ใน “สิ่งที่ยางลบจะลบ” เปิดไว้แค่ปากกาไฮไลต์ แล้วจะลบเฉพาะไฮไลต์ ไม่ลบลายมือของคุณ",
   "notebooks.tips.hideOptions.title": "แถบโล่งขณะเขียน",
   "notebooks.tips.hideOptions.body": "ใต้ลูกศรของปากกา การตั้งค่าปากกามีซ่อนตัวเลือกปากกาขณะเขียน ปิดไว้ก่อน",
   "notebooks.tips.backToPen.title": "กลับมาที่ปากกา",

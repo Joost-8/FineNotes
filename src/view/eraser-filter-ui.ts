@@ -10,6 +10,7 @@ import {
   type EraserFilter,
   type EraserFilterName,
   eraserFilterName,
+  erasesSomething,
 } from "../ink/stroke-eraser";
 import { t } from "../i18n/translate";
 
@@ -64,7 +65,11 @@ export function renderEraserFilter(
   body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.eraser.erasesHeading") });
   const list = body.createDiv({ cls: "goodobsidian-switch-list" });
   for (const key of ERASER_FILTER_KEYS) {
-    switchRow(list, kindLabel(key), filter[key], (on) => set({ ...filter, [key]: on }));
+    switchRow(list, kindLabel(key), filter[key], (on) => {
+      const next = { ...filter, [key]: on };
+      // The last switch on stays on (it springs back): an eraser must erase something.
+      set(erasesSomething(next) ? next : filter);
+    });
   }
   body.createDiv({ cls: "goodobsidian-popover-hint", text: t("toolbar.eraser.neverErased") });
 }

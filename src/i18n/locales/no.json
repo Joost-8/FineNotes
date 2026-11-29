@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Former låses mot hverandre",
   "notebooks.tips.shapeSnap.body": "Tegn en linje med Form-verktøyet nær en annen form: enden låses til hjørner og midtpunkter.",
   "notebooks.tips.eraseHighlightOnly.title": "Visk bare ut markeringer",
-  "notebooks.tips.eraseHighlightOnly.body": "I viskelærets modusliste visker Bare merkepenn ut markeringer og lar skriften stå.",
+  "notebooks.tips.eraseHighlightOnly.body": "La bare Merkepenn være på under Hva viskelæret visker ut: det visker ut markeringer, ikke skriften din.",
   "notebooks.tips.hideOptions.title": "Rent felt mens du skriver",
   "notebooks.tips.hideOptions.body": "Under pennens pil har Pennvalg Skjul pennvalg mens du skriver. Av til å begynne med.",
   "notebooks.tips.backToPen.title": "Tilbake til pennen",

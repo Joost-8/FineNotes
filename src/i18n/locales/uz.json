@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Shakllar bir-biriga yopishadi",
   "notebooks.tips.shapeSnap.body": "Shakllar asbobi bilan boshqa shakl yonida chiziq torting: uchi burchaklar va oʻrta nuqtalarga yopishadi.",
   "notebooks.tips.eraseHighlightOnly.title": "Faqat belgilarni oʻchiring",
-  "notebooks.tips.eraseHighlightOnly.body": "Oʻchirgich rejimlari roʻyxatidagi Faqat markerni oʻchirish belgilarni oʻchiradi, yozuvingizga tegmaydi.",
+  "notebooks.tips.eraseHighlightOnly.body": "“Oʻchirgich nimani oʻchiradi” boʻlimida faqat Markerni yoqib qoldiring: u yozuvingizni emas, belgilarni oʻchiradi.",
   "notebooks.tips.hideOptions.title": "Yozayotganda toza panel",
   "notebooks.tips.hideOptions.body": "Ruchka strelkasi ostidagi Ruchka sozlamalarida Yozayotganda ruchka sozlamalarini yashirish bor. Avval oʻchiq.",
   "notebooks.tips.backToPen.title": "Ruchkaga qaytish",

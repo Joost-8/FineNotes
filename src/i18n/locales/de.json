@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Formen rasten aneinander ein",
   "notebooks.tips.shapeSnap.body": "Zeichne mit dem Formenwerkzeug eine Linie nahe einer anderen Form: Ihr Ende rastet an Ecken und Mittelpunkten ein.",
   "notebooks.tips.eraseHighlightOnly.title": "Nur Markierungen radieren",
-  "notebooks.tips.eraseHighlightOnly.body": "In der Modusliste des Radierers radiert Nur Textmarker Markierungen weg und lässt deine Schrift stehen.",
+  "notebooks.tips.eraseHighlightOnly.body": "Lass unter „Was der Radierer löscht“ nur Textmarker an: Er löscht Markierungen, nicht deine Schrift.",
   "notebooks.tips.hideOptions.title": "Freie Leiste beim Schreiben",
   "notebooks.tips.hideOptions.body": "Unter dem Pfeil des Stifts hat Stifteinstellungen die Option Stiftoptionen beim Schreiben ausblenden. Anfangs aus.",
   "notebooks.tips.backToPen.title": "Zurück zum Stift",

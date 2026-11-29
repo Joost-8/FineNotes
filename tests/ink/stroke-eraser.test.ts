@@ -15,6 +15,7 @@ import {
   eraserFilterName,
   eraserFilterOf,
   eraserTakes,
+  erasesSomething,
 } from "../../src/ink/stroke-eraser";
 import type { Stroke } from "../../src/model/document";
 import { SvgPath, inkRuns, penOptions, traceRun } from "../../src/ink/freehand";
@@ -349,6 +350,13 @@ describe("eraser filter", () => {
     });
     expect(eraserFilterOf({ handwriting: "no", highlighter: 0 })).toEqual(ALL_INK);
     expect(eraserFilterOf(null)).toEqual(ALL_INK);
+  });
+
+  it("never stores an eraser that erases nothing: all off reads as all on", () => {
+    const none = { handwriting: false, highlighter: false, shapes: false, arrows: false };
+    expect(erasesSomething(none)).toBe(false);
+    expect(erasesSomething(only("arrows"))).toBe(true);
+    expect(eraserFilterOf(none)).toEqual(ALL_INK);
     expect(ERASER_FILTER_KEYS).toEqual(["handwriting", "highlighter", "shapes", "arrows"]);
   });
 

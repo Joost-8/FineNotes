@@ -3828,7 +3828,7 @@
   "notebooks.tips.shapeSnap.title": "الأشكال تلتصق ببعضها",
   "notebooks.tips.shapeSnap.body": "ارسم خطًا بأداة الأشكال قرب شكل آخر: ينطبق طرفه على الزوايا ونقاط المنتصف.",
   "notebooks.tips.eraseHighlightOnly.title": "امسح التمييز فقط",
-  "notebooks.tips.eraseHighlightOnly.body": "في قائمة أوضاع الممحاة، «مسح قلم التمييز فقط» يمحو التمييز ويترك كتابتك.",
+  "notebooks.tips.eraseHighlightOnly.body": "في ما تمحوه الممحاة، أبقِ قلم التمييز وحده مفعّلًا: يمحو التمييز ويترك كتابتك.",
   "notebooks.tips.hideOptions.title": "شريط نظيف أثناء الكتابة",
   "notebooks.tips.hideOptions.body": "تحت سهم القلم، في «إعدادات القلم» خيار «إخفاء خيارات القلم أثناء الكتابة». متوقف في البداية.",
   "notebooks.tips.backToPen.title": "العودة إلى القلم",

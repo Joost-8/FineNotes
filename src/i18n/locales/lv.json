@@ -3377,7 +3377,7 @@
   "notebooks.tips.shapeSnap.title": "Formas pieķeras viena otrai",
   "notebooks.tips.shapeSnap.body": "Novelc līniju ar formu rīku tuvu citai formai: tās gals pieķeras stūriem un viduspunktiem.",
   "notebooks.tips.eraseHighlightOnly.title": "Dzēs tikai iezīmējumus",
-  "notebooks.tips.eraseHighlightOnly.body": "Dzēšgumijas režīmu sarakstā Dzēst tikai marķieri izdzēš iezīmējumus un atstāj tavu rakstīto.",
+  "notebooks.tips.eraseHighlightOnly.body": "Sadaļā Ko dzēš dzēšgumija atstājiet ieslēgtu tikai Marķieri: tā dzēš izcēlumus, nevis jūsu rakstīto.",
   "notebooks.tips.hideOptions.title": "Tīra josla rakstot",
   "notebooks.tips.hideOptions.body": "Zem pildspalvas bultiņas Pildspalvas iestatījumos ir Paslēpt pildspalvas opcijas rakstot. Sākumā izslēgts.",
   "notebooks.tips.backToPen.title": "Atgriezties pie pildspalvas",

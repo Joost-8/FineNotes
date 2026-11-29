@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "ფიგურები ერთმანეთს ეწებება",
   "notebooks.tips.shapeSnap.body": "ფიგურების ხელსაწყოთი გაავლეთ ხაზი სხვა ფიგურასთან ახლოს: მისი ბოლო კუთხეებსა და შუა წერტილებს მიეწებება.",
   "notebooks.tips.eraseHighlightOnly.title": "წაშალეთ მხოლოდ მონიშვნები",
-  "notebooks.tips.eraseHighlightOnly.body": "საშლელის რეჟიმების სიაში „მხოლოდ მარკერის წაშლა“ მონიშვნებს შლის და ნაწერს ტოვებს.",
+  "notebooks.tips.eraseHighlightOnly.body": "„რას შლის საშლელში“ ჩართული დატოვეთ მხოლოდ მარკერი: წაშლის მონიშვნებს და არა თქვენს ნაწერს.",
   "notebooks.tips.hideOptions.title": "სუფთა პანელი წერისას",
   "notebooks.tips.hideOptions.body": "კალმის ისრის ქვეშ „კალმის პარამეტრებში“ არის „კალმის პარამეტრების დამალვა წერისას“. თავიდან გამორთულია.",
   "notebooks.tips.backToPen.title": "კალამზე დაბრუნება",

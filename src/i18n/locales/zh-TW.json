@@ -3273,7 +3273,7 @@
   "notebooks.tips.shapeSnap.title": "形狀會互相吸附",
   "notebooks.tips.shapeSnap.body": "用形狀工具在另一個形狀附近畫線：線的端點會吸附到角落和中點。",
   "notebooks.tips.eraseHighlightOnly.title": "只擦除螢光標示",
-  "notebooks.tips.eraseHighlightOnly.body": "在橡皮擦的模式列表中，「只擦除螢光筆」只擦掉標示，保留你的字跡。",
+  "notebooks.tips.eraseHighlightOnly.body": "在「橡皮擦擦除的內容」中只開啟螢光筆，就只會擦掉螢光標記，不會擦掉你的字跡。",
   "notebooks.tips.hideOptions.title": "書寫時保持列簡潔",
   "notebooks.tips.hideOptions.body": "在筆的箭頭下，「筆設定」有「書寫時隱藏筆選項」。預設關閉。",
   "notebooks.tips.backToPen.title": "自動回到筆",

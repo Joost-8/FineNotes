@@ -70,7 +70,13 @@ export function eraserFilterOf(raw: unknown): EraserFilter {
     const value = stored[key];
     if (typeof value === "boolean") out[key] = value;
   }
-  return out;
+  // An eraser that erases nothing would fail silently: all off is all on.
+  return erasesSomething(out) ? out : { ...ALL_INK };
+}
+
+/** Whether a filter lets the eraser erase anything: the popover keeps one switch on. */
+export function erasesSomething(filter: EraserFilter): boolean {
+  return ERASER_FILTER_KEYS.some((key) => filter[key]);
 }
 
 /** What the eraser's button calls a filter: all ink, highlighter only, pen only, or some. */

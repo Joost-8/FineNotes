@@ -3606,7 +3606,7 @@
   "notebooks.tips.shapeSnap.title": "Kształty przyciągają się do siebie",
   "notebooks.tips.shapeSnap.body": "Narysuj narzędziem Kształty linię blisko innego kształtu: jej koniec zaskoczy do narożników i środków boków.",
   "notebooks.tips.eraseHighlightOnly.title": "Wymaż tylko zakreślenia",
-  "notebooks.tips.eraseHighlightOnly.body": "Na liście trybów gumki Wymaż tylko zakreślacz usuwa same zakreślenia i zostawia pismo.",
+  "notebooks.tips.eraseHighlightOnly.body": "W menu Co kasuje gumka zostaw włączony tylko Zakreślacz: zmaże zakreślenia, a nie twoje pismo.",
   "notebooks.tips.hideOptions.title": "Czysty pasek podczas pisania",
   "notebooks.tips.hideOptions.body": "Pod strzałką pióra Ustawienia pióra mają Ukryj opcje pióra podczas pisania. Domyślnie wyłączone.",
   "notebooks.tips.backToPen.title": "Powrót do pióra",

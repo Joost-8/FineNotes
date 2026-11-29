@@ -3606,7 +3606,7 @@
   "notebooks.tips.shapeSnap.title": "Фигуры прилипают друг к другу",
   "notebooks.tips.shapeSnap.body": "Проведите линию инструментом «Фигуры» рядом с другой фигурой: её конец прилипнет к углам и серединам.",
   "notebooks.tips.eraseHighlightOnly.title": "Стирать только выделение",
-  "notebooks.tips.eraseHighlightOnly.body": "В режимах ластика «Стирать только маркер» убирает выделение и оставляет ваш текст.",
+  "notebooks.tips.eraseHighlightOnly.body": "В «Что стирает ластик» оставьте включённым только Маркер: он сотрёт выделения, а не ваш почерк.",
   "notebooks.tips.hideOptions.title": "Чистая панель при письме",
   "notebooks.tips.hideOptions.body": "Под стрелкой ручки в «Настройках ручки» есть «Скрывать параметры при письме». Сначала выключено.",
   "notebooks.tips.backToPen.title": "Возврат к ручке",

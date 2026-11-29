@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "आकार एकअर्कामा टाँसिन्छन्",
   "notebooks.tips.shapeSnap.body": "आकार औजारले अर्को आकारनजिक रेखा तान्नुहोस्: यसको छेउ कुना र मध्यबिन्दुमा टाँसिन्छ।",
   "notebooks.tips.eraseHighlightOnly.title": "हाइलाइट मात्र मेट्नुहोस्",
-  "notebooks.tips.eraseHighlightOnly.body": "रबरको मोड सूचीमा हाइलाइटर मात्र मेट्नुहोस्ले हाइलाइट मेट्छ र लेखाइ छोड्छ।",
+  "notebooks.tips.eraseHighlightOnly.body": "रबरले के मेटाउँछ मा हाइलाइटर मात्र खुला राख्नुहोस्: यसले हाइलाइट मेटाउँछ, तपाईंको लेखाइ होइन।",
   "notebooks.tips.hideOptions.title": "लेख्दा बार सफा राख्नुहोस्",
   "notebooks.tips.hideOptions.body": "कलमको चेभ्रनमुनि कलम सेटिङमा लेख्दा कलमका विकल्प लुकाउनुहोस् छ। सुरुमा बन्द।",
   "notebooks.tips.backToPen.title": "कलममा फर्कनुहोस्",

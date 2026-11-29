@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Az alakzatok egymáshoz illeszkednek",
   "notebooks.tips.shapeSnap.body": "Rajzoljon vonalat az Alakzatok eszközzel egy másik alakzat közelében: a vége a sarkokhoz és felezőpontokhoz illeszkedik.",
   "notebooks.tips.eraseHighlightOnly.title": "Csak kiemelések törlése",
-  "notebooks.tips.eraseHighlightOnly.body": "A radír módlistájában a Csak szövegkiemelő törlése letörli a kiemeléseket, és meghagyja az írást.",
+  "notebooks.tips.eraseHighlightOnly.body": "A Mit töröl a radír listában csak a Szövegkiemelő maradjon bekapcsolva: a kiemelést törli, az írást nem.",
   "notebooks.tips.hideOptions.title": "Tiszta sáv írás közben",
   "notebooks.tips.hideOptions.body": "A toll nyila alatt a Tollbeállításokban van Tollopciók elrejtése írás közben. Eleinte ki van kapcsolva.",
   "notebooks.tips.backToPen.title": "Vissza a tollhoz",

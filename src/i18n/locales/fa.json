@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "شکل‌ها به هم می‌چسبند",
   "notebooks.tips.shapeSnap.body": "با ابزار شکل نزدیک شکلی دیگر خط بکشید: انتهایش به گوشه‌ها و نقطه‌های میانی می‌چسبد.",
   "notebooks.tips.eraseHighlightOnly.title": "فقط هایلایت‌ها را پاک کنید",
-  "notebooks.tips.eraseHighlightOnly.body": "در فهرست حالت‌های پاک‌کن، «فقط هایلایتر» هایلایت‌ها را پاک می‌کند و نوشته‌تان را می‌گذارد.",
+  "notebooks.tips.eraseHighlightOnly.body": "در «آنچه پاک‌کن پاک می‌کند» فقط هایلایتر را روشن بگذارید: هایلایت‌ها را پاک می‌کند، نه نوشته‌تان را.",
   "notebooks.tips.hideOptions.title": "نوار خلوت هنگام نوشتن",
   "notebooks.tips.hideOptions.body": "زیر پیکان قلم، «تنظیمات قلم» گزینهٔ «پنهان کردن گزینه‌های قلم هنگام نوشتن» دارد. در آغاز خاموش است.",
   "notebooks.tips.backToPen.title": "بازگشت به قلم",

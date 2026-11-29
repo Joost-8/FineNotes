@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Muodot tarttuvat toisiinsa",
   "notebooks.tips.shapeSnap.body": "Piirrä viiva Muodot-työkalulla toisen muodon lähelle: sen pää tarttuu kulmiin ja keskipisteisiin.",
   "notebooks.tips.eraseHighlightOnly.title": "Pyyhi vain korostukset",
-  "notebooks.tips.eraseHighlightOnly.body": "Pyyhekumin tilaluettelossa Pyyhi vain korostuskynä poistaa korostukset ja jättää kirjoituksesi.",
+  "notebooks.tips.eraseHighlightOnly.body": "Jätä kohdassa Mitä pyyhekumi pyyhkii päälle vain Korostuskynä: se pyyhkii korostukset, ei käsialaasi.",
   "notebooks.tips.hideOptions.title": "Selkeä palkki kirjoittaessa",
   "notebooks.tips.hideOptions.body": "Kynän nuolen alla Kynän asetuksissa on Piilota kynän valinnat kirjoittaessa. Aluksi pois päältä.",
   "notebooks.tips.backToPen.title": "Takaisin kynään",

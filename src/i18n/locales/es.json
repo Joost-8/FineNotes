@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Las formas se pegan entre sí",
   "notebooks.tips.shapeSnap.body": "Dibuja una línea con la herramienta Formas cerca de otra forma: su extremo se ajusta a esquinas y puntos medios.",
   "notebooks.tips.eraseHighlightOnly.title": "Borra solo los resaltados",
-  "notebooks.tips.eraseHighlightOnly.body": "En la lista de modos del borrador, Borrar solo resaltador quita los resaltados y deja tu escritura.",
+  "notebooks.tips.eraseHighlightOnly.body": "En «Lo que borra el borrador», deja solo Resaltador activado: borra los resaltados, no tu escritura.",
   "notebooks.tips.hideOptions.title": "Barra despejada al escribir",
   "notebooks.tips.hideOptions.body": "Bajo la flecha de la pluma, Ajustes de la pluma tiene Ocultar opciones de la pluma al escribir. Desactivado al principio.",
   "notebooks.tips.backToPen.title": "Vuelve a la pluma",

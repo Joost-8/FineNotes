@@ -3606,7 +3606,7 @@
   "notebooks.tips.shapeSnap.title": "Фігуры прыліпаюць адна да адной",
   "notebooks.tips.shapeSnap.body": "Правядзіце лінію інструментам фігур каля іншай фігуры: яе канец прыліпае да вуглоў і сярэдзін.",
   "notebooks.tips.eraseHighlightOnly.title": "Сціраць толькі вылучэнні",
-  "notebooks.tips.eraseHighlightOnly.body": "У спісе рэжымаў гумкі «Сціраць толькі маркер» сціраць вылучэнні і пакідае ваш тэкст.",
+  "notebooks.tips.eraseHighlightOnly.body": "У «Што сцірае гумка» пакіньце ўключаным толькі Маркер: яна сатрэ вылучэнні, а не ваш почырк.",
   "notebooks.tips.hideOptions.title": "Чыстая панэль падчас пісьма",
   "notebooks.tips.hideOptions.body": "Пад стрэлкай пяра ў «Наладах пяра» ёсць «Хаваць параметры пяра падчас пісьма». Спачатку выключана.",
   "notebooks.tips.backToPen.title": "Вяртанне да пяра",

@@ -3606,7 +3606,7 @@
   "notebooks.tips.shapeSnap.title": "Tvary sa prichytia k sebe",
   "notebooks.tips.shapeSnap.body": "Nakreslite čiaru nástrojom Tvary blízko iného tvaru: jej koniec sa prichytí k rohom a stredom.",
   "notebooks.tips.eraseHighlightOnly.title": "Gumovať len zvýraznenie",
-  "notebooks.tips.eraseHighlightOnly.body": "V zozname režimov gumy Gumovať len zvýrazňovač zotrie zvýraznenia a ponechá vaše písmo.",
+  "notebooks.tips.eraseHighlightOnly.body": "V ponuke Čo guma maže nechajte zapnutý len Zvýrazňovač: zmaže zvýraznenie, nie vaše písmo.",
   "notebooks.tips.hideOptions.title": "Čistý panel pri písaní",
   "notebooks.tips.hideOptions.body": "Pod šípkou pera sú v Nastaveniach pera Skryť možnosti pera pri písaní. Spočiatku vypnuté.",
   "notebooks.tips.backToPen.title": "Späť na pero",

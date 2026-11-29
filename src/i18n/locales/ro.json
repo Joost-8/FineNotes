@@ -3495,7 +3495,7 @@
   "notebooks.tips.shapeSnap.title": "Formele se lipesc între ele",
   "notebooks.tips.shapeSnap.body": "Desenează o linie cu instrumentul Forme lângă altă formă: capătul ei se aliniază la colțuri și la mijloace.",
   "notebooks.tips.eraseHighlightOnly.title": "Șterge doar evidențierile",
-  "notebooks.tips.eraseHighlightOnly.body": "În lista de moduri a radierei, Șterge doar evidențiatorul îndepărtează evidențierile și lasă scrisul.",
+  "notebooks.tips.eraseHighlightOnly.body": "În „Ce șterge radiera”, lasă pornit doar Evidențiatorul: șterge evidențierile, nu scrisul tău.",
   "notebooks.tips.hideOptions.title": "Bară curată cât scrii",
   "notebooks.tips.hideOptions.body": "Sub săgeata stiloului, Setările stiloului au Ascunde opțiunile stiloului în timpul scrisului. Dezactivat inițial.",
   "notebooks.tips.backToPen.title": "Revenire la stilou",

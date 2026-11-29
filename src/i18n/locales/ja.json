@@ -3273,7 +3273,7 @@
   "notebooks.tips.shapeSnap.title": "図形同士が吸着",
   "notebooks.tips.shapeSnap.body": "図形ツールで別の図形の近くに線を描くと、端が角や中点に吸着します。",
   "notebooks.tips.eraseHighlightOnly.title": "ハイライトだけ消す",
-  "notebooks.tips.eraseHighlightOnly.body": "消しゴムのモード一覧で「蛍光ペンのみ消去」を選ぶと、ハイライトだけ消して文字は残ります。",
+  "notebooks.tips.eraseHighlightOnly.body": "「消しゴムの対象」で蛍光ペンだけをオンにすると、文字を残してハイライトだけを消せます。",
   "notebooks.tips.hideOptions.title": "書いている間はバーをすっきり",
   "notebooks.tips.hideOptions.body": "ペンのシェブロンの下にあるペン設定に「書いている間ペンオプションを隠す」があります。最初はオフです。",
   "notebooks.tips.backToPen.title": "ペンに戻る",

@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Şekiller birbirine oturur",
   "notebooks.tips.shapeSnap.body": "Şekiller aracıyla başka bir şeklin yanında çizgi çiz: ucu köşelere ve orta noktalara oturur.",
   "notebooks.tips.eraseHighlightOnly.title": "Yalnızca vurguları sil",
-  "notebooks.tips.eraseHighlightOnly.body": "Silginin kip listesinde Yalnızca fosforlu kalemi sil vurguları siler, yazına dokunmaz.",
+  "notebooks.tips.eraseHighlightOnly.body": "Silginin sildikleri bölümünde yalnızca Fosforlu kalemi açık bırakın: yazınızı değil, vurguları siler.",
   "notebooks.tips.hideOptions.title": "Yazarken temiz çubuk",
   "notebooks.tips.hideOptions.body": "Kalemin ok işaretinin altında Kalem ayarları'nda Yazarken kalem seçeneklerini gizle var. Başta kapalı.",
   "notebooks.tips.backToPen.title": "Kaleme geri dön",

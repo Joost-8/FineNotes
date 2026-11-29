@@ -3384,7 +3384,7 @@
   "notebooks.tips.shapeSnap.title": "Le forme si agganciano tra loro",
   "notebooks.tips.shapeSnap.body": "Disegna una linea con lo strumento Forme vicino a un'altra forma: la sua estremità si aggancia ad angoli e punti medi.",
   "notebooks.tips.eraseHighlightOnly.title": "Cancella solo le evidenziazioni",
-  "notebooks.tips.eraseHighlightOnly.body": "Nell'elenco delle modalità della gomma, Cancella solo evidenziatore elimina le evidenziazioni e lascia la scrittura.",
+  "notebooks.tips.eraseHighlightOnly.body": "In «Cosa cancella la gomma» lascia attivo solo Evidenziatore: cancella le evidenziazioni, non la tua scrittura.",
   "notebooks.tips.hideOptions.title": "Barra libera mentre scrivi",
   "notebooks.tips.hideOptions.body": "Sotto la freccia della penna, Impostazioni penna ha Nascondi opzioni penna durante la scrittura. Disattivato all'inizio.",
   "notebooks.tips.backToPen.title": "Torna alla penna",
