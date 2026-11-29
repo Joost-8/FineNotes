@@ -351,6 +351,8 @@ import type { TextStyle } from "./model/text-style";
 import { errorMessage } from "./util/errors";
 import changelogMd from "../CHANGELOG.md";
 import { type PenInks } from "./model/pen-inks";
+import { penSaveKeysOf, refillSettings, usableSettings } from "./model/synced-pens";
+import { syncInlineEditors } from "./view/embed-inline-editor";
 import { type WidthPresets } from "./model/width-presets";
 import { type PenStabilization, penStabilizationOf } from "./model/pen-stabilization";
 import { type SavedPen, savedPensOf, withPenIds } from "./model/saved-pens";
@@ -1400,8 +1402,9 @@ export default class GoodObsidianPlugin extends Plugin {
 
   // --- Settings ---------------------------------------------------------------
 
-  async loadSettings(): Promise<void> {
-    const own = (await this.loadData()) as Partial<GoodObsidianSettings> | null;
+  /** `raw`: settings already read and checked (a sync's, #353); else read now. */
+  async loadSettings(raw?: Record<string, unknown>): Promise<void> {
+    const own = (raw ?? (await this.loadData())) as Partial<GoodObsidianSettings> | null;
     const saved = own ?? (await this.settingsFromPreviousId());
     this.firstInstall = saved === null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
@@ -1799,6 +1802,28 @@ export default class GoodObsidianPlugin extends Plugin {
     this.applySimpleLook();
     await this.saveData(this.settings);
     this.syncExplorerNotebookButton();
+  }
+
+  /**
+   * A sync replaced the settings file (#353): read it again, so the next save
+   * here does not write this device's old copy over the other's. A pen change
+   * here still waiting to be saved stays over it; a half-written file is
+   * skipped. The settings object stays the same one (`refillSettings`).
+   */
+  override async onExternalSettingsChange(): Promise<void> {
+    const kept = this.settings;
+    const local = this.lastPenTimer ? penSaveKeysOf(kept) : {};
+    try {
+      const raw: unknown = await this.loadData();
+      if (!usableSettings(raw)) return;
+      await this.loadSettings(raw);
+    } catch {
+      return; // Mid-write: the sync's next change reads it again.
+    }
+    this.settings = refillSettings(kept, this.settings, local);
+    this.applySimpleLook();
+    for (const view of this.openNotebooks()) view.takeSyncedPens();
+    syncInlineEditors();
   }
 
   /**

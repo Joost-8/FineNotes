@@ -186,6 +186,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- FineNotes settings synced from another device (Syncthing, or Obsidian Sync with plugin settings on) are no longer written over by this device's old copy at its next change; open notebooks and Handwrite here blocks take the synced pen colours, widths and eraser sizes at once ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)).
 - Search this notebook no longer lags on a big book ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)): while a 700-page PDF's text was read the list was worked out again from scratch every few pages, and every keystroke and tap on a result did the same; each page's text is now prepared once.
 - On Android, copied text boxes paste as text again, a FineNotes copy pastes back after leaving the app, and copying a whole page no longer takes seconds (Android cannot paste copied ink as a picture into other apps).
 - On Android, dragging a tool from ⋯ to the bar, or a pen from its options onto the bar, no longer stops or sticks part-way; a bar docked left or right can be held by its sides to move it.
