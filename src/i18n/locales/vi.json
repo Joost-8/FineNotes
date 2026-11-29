@@ -1702,7 +1702,7 @@
   "settings.lassoTouches.name": "Lasso lấy những gì nó chạm vào",
   "settings.lassoTouches.info": "Khi bật (mặc định), lasso lấy một nét hoặc hình khi có bất kỳ phần nào của nó nằm trong vòng hoặc chạm vào đường vòng, như Notability. Khi tắt, ít nhất một nửa của nó phải nằm bên trong, như Goodnotes. Ảnh và khung văn bản luôn được lấy theo phần giữa trong cả hai trường hợp.",
   "settings.penCursor.name": "Con trỏ trên trang",
-  "settings.penCursor.info": "Trên máy tính, con trỏ hiển thị trên trang khi đang cầm bút, bút dạ quang hoặc bút laser: một chấm cùng màu mực và rộng bằng nét bút, một dấu thập nhỏ, mũi tên, hoặc không có gì (bút laser giữ lại điểm của nó).",
+  "settings.penCursor.info": "Con trỏ hiển thị trên trang khi đang cầm bút, bút dạ quang hoặc bút laser, trên máy tính hoặc khi Apple Pencil lơ lửng ngay phía trên iPad (trên iPad và Pencil hỗ trợ): một chấm cùng màu mực và rộng bằng nét bút, một dấu thập nhỏ, mũi tên (không có gì trên iPad), hoặc không có gì (bút laser giữ lại điểm của nó).",
   "settings.penCursor.ink": "Chấm mực",
   "settings.penCursor.crosshair": "Dấu thập",
   "settings.penCursor.arrow": "Mũi tên",

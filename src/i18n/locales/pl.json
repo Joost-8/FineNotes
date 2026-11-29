@@ -1963,7 +1963,7 @@
   "settings.lassoTouches.name": "Lasso zabiera to, czego dotyka",
   "settings.lassoTouches.info": "Włączone (domyślnie): lasso zabiera pociągnięcie lub kształt, gdy jakakolwiek jego część jest wewnątrz pętli albo dotyka jej linii, jak w Notability. Wyłączone: co najmniej połowa musi być w środku, jak w Goodnotes. Obrazy i pola tekstowe są zabierane za środek w obu przypadkach.",
   "settings.penCursor.name": "Kursor nad stroną",
-  "settings.penCursor.info": "Na komputerze: wskaźnik nad stroną, gdy w ręku jest pióro, zakreślacz lub laser: kropka w kolorze atramentu o szerokości linii pióra, mały celownik, strzałka albo nic (laser zachowuje swój punkt).",
+  "settings.penCursor.info": "Wskaźnik nad stroną, gdy w ręku jest pióro, zakreślacz lub laser, na komputerze lub gdy Apple Pencil unosi się tuż nad iPadem (na iPadach i Pencilach, które to potrafią): kropka w kolorze atramentu o szerokości linii pióra, mały celownik, strzałka (na iPadzie nic) albo nic (laser zachowuje swój punkt).",
   "settings.penCursor.ink": "Kropka atramentu",
   "settings.penCursor.crosshair": "Celownik",
   "settings.penCursor.arrow": "Strzałka",

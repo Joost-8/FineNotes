@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "A lasszó azt jelöli ki, amit érint",
   "settings.lassoTouches.info": "Bekapcsolva (alapértelmezett) a lasszó kijelöl egy vonást vagy alakzatot, ha bármely része a hurkon belül van vagy érinti a vonalát, mint a Notability. Kikapcsolva legalább a felének belül kell lennie, mint a Goodnotesban. A képeket és a szövegdobozokat mindkét esetben a közepük alapján jelöli ki.",
   "settings.penCursor.name": "Kurzor az oldal fölött",
-  "settings.penCursor.info": "Számítógépen az egérmutató az oldal fölött, miközben toll, szövegkiemelő vagy lézer van kézben: a tinta színű pont akkora, amilyen vastagon a toll ír, kis célkereszt, nyíl vagy semmi (a lézer megtartja a pontját).",
+  "settings.penCursor.info": "Az egérmutató az oldal fölött, miközben toll, szövegkiemelő vagy lézer van kézben, számítógépen vagy úgy, hogy az Apple Pencil közvetlenül az iPad fölött lebeg (a lebegést támogató iPadeken és Pencileken): a tinta színű pont akkora, amilyen vastagon a toll ír, kis célkereszt, nyíl (iPaden semmi) vagy semmi (a lézer megtartja a pontját).",
   "settings.penCursor.ink": "Tintapont",
   "settings.penCursor.crosshair": "Célkereszt",
   "settings.penCursor.arrow": "Nyíl",

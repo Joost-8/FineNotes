@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Lasso ottaa sen, mihin koskee",
   "settings.lassoTouches.info": "Päällä (oletus) lasso ottaa viivan tai muodon, kun mikä tahansa osa siitä on silmukan sisällä tai koskettaa sen linjaa, kuten Notability. Pois päältä vähintään puolet siitä on oltava sisällä, kuten Goodnotesissa. Kuvat ja tekstiruudut otetaan keskikohdasta kummassakin tapauksessa.",
   "settings.penCursor.name": "Osoitin sivun päällä",
-  "settings.penCursor.info": "Tietokoneella osoitin sivun päällä, kun kynä, korostuskynä tai laser on kädessä: mustevärinen piste yhtä leveä kuin kynä kirjoittaa, pieni hiusristi, nuoli tai ei mitään (laser pitää pisteensä).",
+  "settings.penCursor.info": "Osoitin sivun päällä, kun kynä, korostuskynä tai laser on kädessä, tietokoneella tai kun Apple Pencil leijuu aivan iPadin yläpuolella (iPadeilla ja Pencileillä, jotka tukevat leijuntaa): mustevärinen piste yhtä leveä kuin kynä kirjoittaa, pieni hiusristi, nuoli (iPadilla ei mitään) tai ei mitään (laser pitää pisteensä).",
   "settings.penCursor.ink": "Mustepiste",
   "settings.penCursor.crosshair": "Hiusristi",
   "settings.penCursor.arrow": "Nuoli",

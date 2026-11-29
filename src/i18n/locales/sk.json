@@ -1963,7 +1963,7 @@
   "settings.lassoTouches.name": "Laso vezme, čoho sa dotkne",
   "settings.lassoTouches.info": "Zapnuté (predvolené): laso vezme ťah alebo tvar, keď je ktorákoľvek jeho časť vo vnútri slučky alebo sa dotýka jej čiary, ako v Notability. Vypnuté: aspoň polovica musí byť vo vnútri, ako v Goodnotes. Obrázky a textové polia sa berú podľa stredu v oboch prípadoch.",
   "settings.penCursor.name": "Kurzor nad stranou",
-  "settings.penCursor.info": "Na počítači ukazovateľ nad stranou, keď je v ruke pero, zvýrazňovač alebo laser: bodka vo farbe atramentu tak široká, ako pero píše, malý kríž, šípka alebo nič (laser si ponechá svoj bod).",
+  "settings.penCursor.info": "Ukazovateľ nad stranou, keď je v ruke pero, zvýrazňovač alebo laser, na počítači alebo s Apple Pencil vznášajúcim sa tesne nad iPadom (na iPadoch a Pencilách, ktoré to vedia): bodka vo farbe atramentu tak široká, ako pero píše, malý kríž, šípka (na iPade nič) alebo nič (laser si ponechá svoj bod).",
   "settings.penCursor.ink": "Bodka atramentu",
   "settings.penCursor.crosshair": "Kríž",
   "settings.penCursor.arrow": "Šípka",

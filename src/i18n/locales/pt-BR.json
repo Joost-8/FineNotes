@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "O laço pega o que toca",
   "settings.lassoTouches.info": "Ativado (o padrão), o laço pega um traço ou forma quando qualquer parte dele está dentro do laço ou toca a linha, como no Notability. Desativado, pelo menos metade precisa estar dentro, como no Goodnotes. Imagens e caixas de texto são pegas pelo centro nos dois casos.",
   "settings.penCursor.name": "Cursor sobre a página",
-  "settings.penCursor.info": "No computador, o ponteiro sobre a página enquanto uma caneta, o marca-texto ou o laser está em uso: um ponto na cor da tinta, com a largura que a caneta escreve, uma pequena mira, a seta, ou nada (o laser mantém o seu ponto).",
+  "settings.penCursor.info": "O ponteiro sobre a página enquanto uma caneta, o marca-texto ou o laser está em uso, no computador ou com a Apple Pencil pairando logo acima do iPad (em iPads e Pencils que oferecem esse recurso): um ponto na cor da tinta, com a largura que a caneta escreve, uma pequena mira, a seta (nada no iPad), ou nada (o laser mantém o seu ponto).",
   "settings.penCursor.ink": "Ponto de tinta",
   "settings.penCursor.crosshair": "Mira",
   "settings.penCursor.arrow": "Seta",

@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Lassoen tar det den berører",
   "settings.lassoTouches.info": "På (standard): lassoen tar en strek eller form når en hvilken som helst del av den er inne i løkken eller berører linjen, som i Notability. Av: minst halvparten må være inne, som i Goodnotes. Bilder og tekstbokser tas på midten uansett.",
   "settings.penCursor.name": "Peker over siden",
-  "settings.penCursor.info": "På en datamaskin: pekeren over siden mens en penn, merkepennen eller laseren er i hånden: en prikk i blekkfargen like bred som pennen skriver, et lite trådkors, pilen eller ingenting (laseren beholder punktet sitt).",
+  "settings.penCursor.info": "Pekeren over siden mens en penn, merkepennen eller laseren er i hånden, på en datamaskin eller med Apple Pencil svevende rett over iPaden (på iPader og Pencils som kan sveve): en prikk i blekkfargen like bred som pennen skriver, et lite trådkors, pilen (ingenting på iPaden) eller ingenting (laseren beholder punktet sitt).",
   "settings.penCursor.ink": "Blekkprikk",
   "settings.penCursor.crosshair": "Trådkors",
   "settings.penCursor.arrow": "Pil",

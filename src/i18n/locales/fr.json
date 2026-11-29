@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Le lasso prend ce qu'il touche",
   "settings.lassoTouches.info": "Activé (par défaut), le lasso prend un trait ou une forme dès qu'une partie se trouve dans la boucle ou touche son tracé, comme Notability. Désactivé, au moins la moitié doit être à l'intérieur, comme dans Goodnotes. Les images et les zones de texte sont prises par leur milieu dans les deux cas.",
   "settings.penCursor.name": "Curseur sur la page",
-  "settings.penCursor.info": "Sur un ordinateur, le pointeur au-dessus de la page quand un stylo, le surligneur ou le laser est en main : un point de la couleur de l'encre aussi large que le trait du stylo, un petit réticule, la flèche, ou rien du tout (le laser garde son point).",
+  "settings.penCursor.info": "Le pointeur au-dessus de la page quand un stylo, le surligneur ou le laser est en main, sur un ordinateur ou avec l'Apple Pencil qui survole l'iPad (sur les iPad et Pencil qui le permettent) : un point de la couleur de l'encre aussi large que le trait du stylo, un petit réticule, la flèche (rien sur l'iPad), ou rien du tout (le laser garde son point).",
   "settings.penCursor.ink": "Point d'encre",
   "settings.penCursor.crosshair": "Réticule",
   "settings.penCursor.arrow": "Flèche",

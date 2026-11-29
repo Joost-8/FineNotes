@@ -3147,7 +3147,7 @@ export class InkSurface {
         }),
     );
     this.scrollEl = this.surfaceEl.createDiv({ cls: "goodobsidian-scroll" });
-    if (drawsPenHoverCursor({ isLinux: Platform.isLinux, isMobile: Platform.isMobile })) {
+    if (drawsPenHoverCursor(Platform)) {
       this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
     }
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where

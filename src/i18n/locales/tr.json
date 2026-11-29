@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Kement dokunduğunu alır",
   "settings.lassoTouches.info": "Açıkken (varsayılan) kement, bir çizginin veya şeklin herhangi bir parçası halkanın içinde olduğunda ya da çizgisine dokunduğunda onu alır, Notability'deki gibi. Kapalıyken en az yarısı içeride olmalıdır, Goodnotes'taki gibi. Resimler ve metin kutuları her iki durumda da ortalarından alınır.",
   "settings.penCursor.name": "Sayfa üzerindeki imleç",
-  "settings.penCursor.info": "Bilgisayarda, elde kalem, fosforlu kalem veya lazer varken sayfanın üzerindeki işaretçi: kalemin yazdığı kalınlıkta mürekkep renginde bir nokta, küçük bir artı, ok ya da hiçbiri (lazer noktasını korur).",
+  "settings.penCursor.info": "Elde kalem, fosforlu kalem veya lazer varken sayfanın üzerindeki işaretçi, bilgisayarda veya Apple Pencil iPad'in hemen üzerinde süzülürken (süzülmeyi destekleyen iPad ve Pencil'larda): kalemin yazdığı kalınlıkta mürekkep renginde bir nokta, küçük bir artı, ok (iPad'de hiçbiri) ya da hiçbiri (lazer noktasını korur).",
   "settings.penCursor.ink": "Mürekkep noktası",
   "settings.penCursor.crosshair": "Artı imleç",
   "settings.penCursor.arrow": "Ok",

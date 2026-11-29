@@ -1702,7 +1702,7 @@
   "settings.lassoTouches.name": "套索會選取碰到的內容",
   "settings.lassoTouches.info": "開啟時（預設），只要筆畫或形狀的任何部分在圈內或碰到圈線，套索就會選取它，與 Notability 相同。關閉時，至少一半要在圈內，與 Goodnotes 相同。圖片和文字方塊則一律以中心點判斷。",
   "settings.penCursor.name": "頁面上的游標",
-  "settings.penCursor.info": "在電腦上，使用筆、螢光筆或雷射筆時，指標在頁面上的外觀：與筆寬相同的墨水色圓點、小十字線、箭頭，或完全不顯示（雷射筆會保留它的光點）。",
+  "settings.penCursor.info": "使用筆、螢光筆或雷射筆時，指標在頁面上的外觀，在電腦上，或 Apple Pencil 懸停在 iPad 正上方時（支援懸停的 iPad 與 Pencil）：與筆寬相同的墨水色圓點、小十字線、箭頭（iPad 上不顯示），或完全不顯示（雷射筆會保留它的光點）。",
   "settings.penCursor.ink": "墨水圓點",
   "settings.penCursor.crosshair": "十字線",
   "settings.penCursor.arrow": "箭頭",

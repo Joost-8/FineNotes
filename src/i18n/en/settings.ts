@@ -70,7 +70,7 @@ export const settings = {
     "On (the default), the lasso takes a stroke or shape when any part of it is inside the loop or touches its line, as Notability does. Off, at least half of it must be inside, as in Goodnotes. Pictures and text boxes are taken by their middle either way.",
   "settings.penCursor.name": "Cursor over the page",
   "settings.penCursor.info":
-    "On a computer, the pointer over the page while a pen, the highlighter or the laser is in hand: a dot in the ink colour as wide as the pen writes, a small crosshair, the arrow, or none at all (the laser keeps its point).",
+    "The pointer over the page while a pen, the highlighter or the laser is in hand, on a computer or with the Apple Pencil hovering just above the iPad (on iPads and Pencils that can hover): a dot in the ink colour as wide as the pen writes, a small crosshair, the arrow (nothing on the iPad), or none at all (the laser keeps its point).",
   "settings.penCursor.ink": "Ink dot",
   "settings.penCursor.crosshair": "Crosshair",
   "settings.penCursor.arrow": "Arrow",

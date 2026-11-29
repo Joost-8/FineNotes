@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "El llaç agafa el que toca",
   "settings.lassoTouches.info": "Activat (per defecte), el llaç agafa un traç o una forma quan qualsevol part és dins del bucle o toca la seva línia, com fa Notability. Desactivat, almenys la meitat ha de ser a dins, com a Goodnotes. Les imatges i els quadres de text s'agafen pel mig en tots dos casos.",
   "settings.penCursor.name": "Cursor sobre la pàgina",
-  "settings.penCursor.info": "En un ordinador, el punter sobre la pàgina mentre tens a la mà un bolígraf, el ressaltador o el làser: un punt del color de la tinta tan ample com escriu el bolígraf, una petita creu, la fletxa, o res (el làser conserva el seu punt).",
+  "settings.penCursor.info": "El punter sobre la pàgina mentre tens a la mà un bolígraf, el ressaltador o el làser, en un ordinador o amb l'Apple Pencil planant just per sobre de l'iPad (en els iPad i Pencil que ho admeten): un punt del color de la tinta tan ample com escriu el bolígraf, una petita creu, la fletxa (res a l'iPad), o res (el làser conserva el seu punt).",
   "settings.penCursor.ink": "Punt de tinta",
   "settings.penCursor.crosshair": "Creu",
   "settings.penCursor.arrow": "Fletxa",

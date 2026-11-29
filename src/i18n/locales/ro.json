@@ -1876,7 +1876,7 @@
   "settings.lassoTouches.name": "Lasoul ia ce atinge",
   "settings.lassoTouches.info": "Activat (implicit), lasoul ia o linie sau o formă când orice parte din ea este în buclă sau atinge conturul, ca în Notability. Dezactivat, cel puțin jumătate din ea trebuie să fie înăuntru, ca în Goodnotes. Imaginile și casetele de text sunt luate oricum după mijloc.",
   "settings.penCursor.name": "Cursor deasupra paginii",
-  "settings.penCursor.info": "Pe un computer, indicatorul deasupra paginii cât timp ai în mână un stilou, evidențiatorul sau laserul: un punct în culoarea cernelii, la fel de lat cât scrie stiloul, o cruce mică, săgeata sau nimic (laserul își păstrează punctul).",
+  "settings.penCursor.info": "Indicatorul deasupra paginii cât timp ai în mână un stilou, evidențiatorul sau laserul, pe un computer sau cu Apple Pencil plutind chiar deasupra iPad-ului (pe iPad-urile și Pencil-urile care pot face asta): un punct în culoarea cernelii, la fel de lat cât scrie stiloul, o cruce mică, săgeata (nimic pe iPad) sau nimic (laserul își păstrează punctul).",
   "settings.penCursor.ink": "Punct de cerneală",
   "settings.penCursor.crosshair": "Cruce",
   "settings.penCursor.arrow": "Săgeată",

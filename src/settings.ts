@@ -163,7 +163,7 @@ import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { StylusClickAction } from "./input/stylus-click";
-import { type PenCursorStyle, penCursorStyleOf } from "./view/pen-cursor";
+import { type PenCursorStyle, drawsPenHoverCursor, penCursorStyleOf } from "./view/pen-cursor";
 import { learnWindow } from "./recognition/hwr/learn-window-model";
 import { lookPaletteNames, lookPaletteOf, lookStyleNames, lookStyleOf } from "./model/look";
 import { EINK_CHOICES, type EinkChoice, parseEinkChoice } from "./model/eink";
@@ -1332,7 +1332,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
               ),
               "cursor",
             ),
-            visible: !Platform.isMobile,
+            visible: !Platform.isMobile || drawsPenHoverCursor(Platform),
           },
           // No iPad or iPhone has an e-ink screen; an Android tablet or a
           // desktop's e-ink monitor may.

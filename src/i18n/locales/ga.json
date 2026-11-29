@@ -2050,7 +2050,7 @@
   "settings.lassoTouches.name": "Glacann an lasó an rud a dtadhlaíonn sé leis",
   "settings.lassoTouches.info": "Air (an réamhshocrú), glacann an lasó stríoc nó cruth nuair atá cuid ar bith de laistigh den lúb nó nuair a bhaineann sé lena líne, mar a dhéanann Notability. As, caithfidh leath de ar a laghad a bheith istigh, mar i Goodnotes. Glactar pictiúir agus boscaí téacs de réir a lár ar aon nós.",
   "settings.penCursor.name": "Cúrsóir ar an leathanach",
-  "settings.penCursor.info": "Ar ríomhaire, an pointeoir os cionn an leathanaigh agus peann, an t-aibhsitheoir nó an léasar á úsáid: ponc i ndath an dúigh chomh leathan agus a scríobhann an peann, crosghruaig bheag, an tsaighead, nó rud ar bith (coinníonn an léasar a phointe).",
+  "settings.penCursor.info": "An pointeoir os cionn an leathanaigh agus peann, an t-aibhsitheoir nó an léasar á úsáid, ar ríomhaire nó le Apple Pencil ag foluain díreach os cionn an iPad (ar iPads agus Pencils ar féidir leo foluain): ponc i ndath an dúigh chomh leathan agus a scríobhann an peann, crosghruaig bheag, an tsaighead (rud ar bith ar an iPad), nó rud ar bith (coinníonn an léasar a phointe).",
   "settings.penCursor.ink": "Ponc dúigh",
   "settings.penCursor.crosshair": "Crosghruaig",
   "settings.penCursor.arrow": "Saighead",

@@ -644,7 +644,7 @@ import {
   deskColorOf,
   shownPaperTheme,
 } from "../settings-data";
-import { penCursorStyleOf } from "./pen-cursor";
+import { penCursorStyleFor } from "./pen-cursor";
 import { english, t, tn } from "../i18n/translate";
 import { errorMessage } from "../util/errors";
 import { writeSystemText } from "./system-clipboard";
@@ -2247,7 +2247,7 @@ export class InkView extends TextFileView {
   }
 
   setPenCursor(style: unknown): void {
-    this.surface?.setPenCursor(Platform.isMobile ? "arrow" : penCursorStyleOf(style));
+    this.surface?.setPenCursor(penCursorStyleFor(style, Platform));
   }
 
   /** Keep the pen in hand for the next notebook, and the next start (FineNotes#24). */

@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "El lazo toma lo que toca",
   "settings.lassoTouches.info": "Activado (lo predeterminado), el lazo toma un trazo o una forma cuando cualquier parte queda dentro del bucle o toca su línea, como hace Notability. Desactivado, al menos la mitad debe quedar dentro, como en Goodnotes. Las imágenes y los cuadros de texto se toman por su centro en ambos casos.",
   "settings.penCursor.name": "Cursor sobre la página",
-  "settings.penCursor.info": "En un ordenador, el puntero sobre la página mientras tienes en la mano una pluma, el resaltador o el láser: un punto del color de la tinta tan ancho como escribe la pluma, una pequeña cruz, la flecha o nada (el láser conserva su punto).",
+  "settings.penCursor.info": "El puntero sobre la página mientras tienes en la mano una pluma, el resaltador o el láser, en un ordenador o con el Apple Pencil flotando justo encima del iPad (en los iPad y Pencil que lo permiten): un punto del color de la tinta tan ancho como escribe la pluma, una pequeña cruz, la flecha (nada en el iPad) o nada (el láser conserva su punto).",
   "settings.penCursor.ink": "Punto de tinta",
   "settings.penCursor.crosshair": "Cruz",
   "settings.penCursor.arrow": "Flecha",

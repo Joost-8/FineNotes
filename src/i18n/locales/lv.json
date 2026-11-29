@@ -1758,7 +1758,7 @@
   "settings.lassoTouches.name": "Laso paņem visu, kam pieskaras",
   "settings.lassoTouches.info": "Ieslēgts (noklusējums): laso paņem svītru vai formu, ja jebkura tās daļa ir cilpas iekšpusē vai pieskaras tās līnijai, kā Notability. Izslēgts: vismaz pusei jābūt iekšpusē, kā Goodnotes. Attēlus un teksta lodziņus abos gadījumos paņem pēc to vidus.",
   "settings.penCursor.name": "Kursors virs lappuses",
-  "settings.penCursor.info": "Datorā: rādītājs virs lappuses, kamēr rokā ir pildspalva, marķieris vai lāzers: tintes krāsas punkts tikpat plats kā pildspalvas svītra, neliels krustiņš, bultiņa vai nekas (lāzers saglabā savu punktu).",
+  "settings.penCursor.info": "Rādītājs virs lappuses, kamēr rokā ir pildspalva, marķieris vai lāzers, datorā vai ar Apple Pencil, kas karājas tieši virs iPad (iPad un Pencil, kas to atbalsta): tintes krāsas punkts tikpat plats kā pildspalvas svītra, neliels krustiņš, bultiņa (iPad nekā) vai nekas (lāzers saglabā savu punktu).",
   "settings.penCursor.ink": "Tintes punkts",
   "settings.penCursor.crosshair": "Krustiņš",
   "settings.penCursor.arrow": "Bultiņa",

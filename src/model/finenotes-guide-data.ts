@@ -288,7 +288,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "cursor, pointer, mouse pointer, crosshair, ink dot",
     what: "The pointer shown over the page while a pen is in hand: Ink dot (default), Crosshair, Arrow or None.",
     where: "Settings › Writing › Cursor over the page",
-    notes: "Desktop only: there is no pointer on a tablet.",
+    notes: "On a computer, and on the iPad while an Apple Pencil that can hover (iPad Pro M2 and later, Pencil 2 or Pro) is held just above the page. Not on Android, which draws its own hover dot.",
     seen: "cursor not showing, arrow instead of pen cursor, no dot under the pen",
     settings: ["penCursor"],
   },
@@ -1606,11 +1606,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "penCursor",
     area: "toolbar",
-    title: "Pen cursor (desktop)",
+    title: "Pen cursor (desktop, iPad hover)",
     words: "cursor, mouse pointer, crosshair, ink dot",
     what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
     where: "Settings › Cursor over the page",
-    notes: "desktop only",
+    notes: "desktop; on the iPad while a Pencil that can hover is above the page",
     settings: ["penCursor"],
   },
   {

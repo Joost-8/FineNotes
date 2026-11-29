@@ -43,6 +43,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **The pen's cursor on the iPad** ([#353](https://github.com/Joost-8/FineNotes/discussions/353)): with an Apple Pencil that can hover (iPad Pro M2 and later, Pencil 2 or Pro), holding it just above the page shows where it will write: a dot in the ink colour as wide as the pen writes. Settings › Cursor over the page picks the dot, a crosshair, or none.
 - **Writing guides** ([#335](https://github.com/Joost-8/FineNotes/pull/335), thanks @koltensaccount): lines, a grid or dots over a notebook's pages to write along, never printed or exported. Each notebook has its own; turn them on from More tools; on the bar, the button's arrow sets their look, as the ruler's does. Inline Handwrite here blocks show their notebook's guides.
 - **Move tools and the toolbar by holding them** ([#337](https://github.com/Joost-8/FineNotes/pull/337), thanks @koltensaccount): hold a tool to drag it along the bar, into ⋯ or back; hold a pen in its options to pin it to the bar; hold the bar's empty space and drag it to another edge. **Lock toolbar** (the lock in Customize toolbar) turns these off, so the bar changes only in Customize.
 - **Keep tool options open or closed** ([#338](https://github.com/Joost-8/FineNotes/pull/338), thanks @koltensaccount): a setting in General, off by default. On, switching tools keeps the options open or closed as they were, the pen's included. Off, each tool remembers its own and the pen's start closed, as before.

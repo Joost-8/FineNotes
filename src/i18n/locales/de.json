@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Lasso nimmt, was es berührt",
   "settings.lassoTouches.info": "An (Standard): Das Lasso nimmt einen Strich oder eine Form, sobald ein Teil davon in der Schlinge liegt oder ihre Linie berührt, wie in Notability. Aus: Mindestens die Hälfte muss innen liegen, wie in Goodnotes. Bilder und Textfelder werden in beiden Fällen an ihrer Mitte genommen.",
   "settings.penCursor.name": "Cursor über der Seite",
-  "settings.penCursor.info": "Am Computer der Zeiger über der Seite, solange ein Stift, der Textmarker oder der Laser in der Hand ist: ein Punkt in der Tintenfarbe so breit wie die Strichstärke, ein kleines Fadenkreuz, der Pfeil oder gar nichts (der Laser behält seinen Punkt).",
+  "settings.penCursor.info": "Der Zeiger über der Seite, solange ein Stift, der Textmarker oder der Laser in der Hand ist, am Computer oder mit dem Apple Pencil knapp über dem iPad schwebend (bei iPads und Pencils, die das können): ein Punkt in der Tintenfarbe so breit wie die Strichstärke, ein kleines Fadenkreuz, der Pfeil (auf dem iPad nichts) oder gar nichts (der Laser behält seinen Punkt).",
   "settings.penCursor.ink": "Tintenpunkt",
   "settings.penCursor.crosshair": "Fadenkreuz",
   "settings.penCursor.arrow": "Pfeil",

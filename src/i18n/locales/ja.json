@@ -1702,7 +1702,7 @@
   "settings.lassoTouches.name": "投げ縄は触れたものを取る",
   "settings.lassoTouches.info": "オン(初期値)では、Notabilityのように、線や図形の一部が輪の内側にあるか輪の線に触れていれば選択します。オフでは、Goodnotesのように半分以上が内側にある必要があります。画像とテキストボックスは、どちらの設定でも中心で判定されます。",
   "settings.penCursor.name": "ページ上のカーソル",
-  "settings.penCursor.info": "コンピュータで、ペン、蛍光ペン、レーザーを持っているときにページ上に表示されるポインターです。ペンの太さと同じ大きさのインク色の点、小さな十字、矢印、または表示なしから選べます(レーザーは先端の点が残ります)。",
+  "settings.penCursor.info": "ペン、蛍光ペン、レーザーを持っているときにページ上に表示されるポインターです。コンピュータ上、またはApple PencilをiPadのすぐ上にかざしたとき(ホバーに対応したiPadとPencilの場合)に表示されます。ペンの太さと同じ大きさのインク色の点、小さな十字、矢印(iPadでは表示なし)、または表示なしから選べます(レーザーは先端の点が残ります)。",
   "settings.penCursor.ink": "インクの点",
   "settings.penCursor.crosshair": "十字",
   "settings.penCursor.arrow": "矢印",

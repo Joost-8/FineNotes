@@ -1789,7 +1789,7 @@
   "settings.lassoTouches.name": "Lasso neemt mee wat hij raakt",
   "settings.lassoTouches.info": "Aan (standaard): de lasso neemt een lijn of vorm mee zodra een deel ervan binnen de lus ligt of de lijn raakt, zoals Notability. Uit: minstens de helft moet binnen de lus liggen, zoals in Goodnotes. Afbeeldingen en tekstvakken worden hoe dan ook op hun midden geselecteerd.",
   "settings.penCursor.name": "Cursor boven de pagina",
-  "settings.penCursor.info": "Op een computer: de aanwijzer boven de pagina terwijl je een pen, de markeerstift of de laser vasthoudt. Een stip in de inktkleur zo breed als de pen schrijft, een klein kruis, de pijl, of niets (de laser houdt zijn punt).",
+  "settings.penCursor.info": "De aanwijzer boven de pagina terwijl je een pen, de markeerstift of de laser vasthoudt, op een computer of met de Apple Pencil vlak boven de iPad zwevend (op iPads en Pencils die dat kunnen). Een stip in de inktkleur zo breed als de pen schrijft, een klein kruis, de pijl (niets op de iPad), of niets (de laser houdt zijn punt).",
   "settings.penCursor.ink": "Inktstip",
   "settings.penCursor.crosshair": "Kruis",
   "settings.penCursor.arrow": "Pijl",

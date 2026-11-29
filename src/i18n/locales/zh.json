@@ -1702,7 +1702,7 @@
   "settings.lassoTouches.name": "套索选中触及的内容",
   "settings.lassoTouches.info": "开启（默认）时，只要笔画或形状有任何部分在圈内或碰到圈线，套索就会选中它，与 Notability 相同。关闭时，至少有一半在圈内才会被选中，与 Goodnotes 相同。无论开关，图片和文本框都按其中心判断。",
   "settings.penCursor.name": "页面上的光标",
-  "settings.penCursor.info": "在电脑上，手持笔、荧光笔或激光笔时页面上方的指针：与笔迹同色、与笔画等宽的圆点，小十字准星，箭头，或不显示（激光笔保留其光点）。",
+  "settings.penCursor.info": "手持笔、荧光笔或激光笔时页面上方的指针，在电脑上，或 Apple Pencil 悬停在 iPad 正上方时（支持悬停的 iPad 与 Pencil）：与笔迹同色、与笔画等宽的圆点，小十字准星，箭头（iPad 上不显示），或不显示（激光笔保留其光点）。",
   "settings.penCursor.ink": "墨点",
   "settings.penCursor.crosshair": "十字准星",
   "settings.penCursor.arrow": "箭头",

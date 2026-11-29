@@ -14,6 +14,7 @@ import {
   crosshairCursor,
   cursorToolOf,
   drawsPenHoverCursor,
+  penCursorStyleFor,
   escapeSvg,
   hoverCursorOffset,
   penCursorStyleOf,
@@ -217,6 +218,16 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(drawsPenHoverCursor({ isLinux: false, isMobile: false })).toBe(false);
     // Android reports Linux too; its pen hover keeps its own.
     expect(drawsPenHoverCursor({ isLinux: true, isMobile: true })).toBe(false);
+  });
+
+  it("is drawn on the iPad too, where a hovering Pencil shows nothing (#353)", () => {
+    const iPad = { isLinux: false, isMobile: true, isIosApp: true };
+    expect(drawsPenHoverCursor(iPad)).toBe(true);
+    expect(penCursorStyleFor("crosshair", iPad)).toBe("crosshair");
+    expect(penCursorStyleFor(undefined, iPad)).toBe("ink");
+    // Android keeps the arrow: its system draws the hover dot.
+    expect(penCursorStyleFor("ink", { isLinux: true, isMobile: true })).toBe("arrow");
+    expect(penCursorStyleFor("none", { isLinux: false, isMobile: false })).toBe("none");
   });
 
   it("shows for a hovering pen and hides when it touches down or leaves", () => {
