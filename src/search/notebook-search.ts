@@ -24,8 +24,6 @@ import type { Page } from "../model/document";
 import { isFolderNotebook } from "../model/folder-notebook";
 import { OWN_FOLDER_TRANSCRIPTS, inkFileSuffix } from "../model/new-notebook";
 import { pageKeys, parsePageTranscripts } from "../recognition/page-transcripts";
-import { FoldCache } from "./fold-cache";
-
 export type SourceKind = "handwriting" | "text" | "pdf";
 
 export interface PageSource {
@@ -296,18 +294,16 @@ export function searchPages(index: readonly PageText[], query: string): SearchHi
  * Each source's folded text, made the first time it is searched. The search
  * box searches on every keystroke, and folding every page again each time
  * took ~230 ms a key in a 1,000-page notebook (research/SCALE.md). Keyed on
- * the source object, so it lives as long as the index that holds it; and
- * behind that on the text itself (`fold-cache.ts`), since a notebook's
- * index is made again, with new sources, while its PDF text is read (#353).
+ * the source object, so it lives as long as the index that holds it; an
+ * index made again keeps the unchanged ones (`reuse-sources.ts`, #353).
  */
 const foldedSources = new WeakMap<PageSource, { of: string; text: string; map: number[] }>();
-const foldedTexts = new FoldCache(fold);
 
 export function foldedOf(source: PageSource): { text: string; map: number[] } {
   let folded = foldedSources.get(source);
   // A source given new text is folded again.
   if (folded?.of !== source.text) {
-    folded = { of: source.text, ...foldedTexts.get(source.text) };
+    folded = { of: source.text, ...fold(source.text) };
     foldedSources.set(source, folded);
   }
   return folded;
