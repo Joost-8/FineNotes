@@ -184,6 +184,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- On Android, copied text boxes paste as text again, a FineNotes copy pastes back after leaving the app, and copying a whole page no longer takes seconds (Android cannot paste copied ink as a picture into other apps).
+- On Android, dragging a tool from ⋯ to the bar, or a pen from its options onto the bar, no longer stops or sticks part-way; a bar docked left or right can be held by its sides to move it.
 - Picking another pinned pen while "Until the pen lifts" was waiting no longer reopens the options ([#338](https://github.com/Joost-8/FineNotes/pull/338)).
 - **Toolbar details** ([#336](https://github.com/Joost-8/FineNotes/pull/336), thanks @koltensaccount): no tooltip over the toolbar's empty space; the page shows the desk colour while thumbnails slide; the page selection bar and the strip under a bottom toolbar take the toolbar's look.
 - **Beautify on a slanted line.** Words Beautify left alone no longer end up
@@ -198,6 +200,12 @@ extracted from the matching section of this file by `release.yml`.
   FineNotes ready for the pen touching down with the button held, so that
   holding the button and writing erases. "Copy shape diagnostics" now says
   whether your tablet reports the hovering pen (`penSeen`).
+- **S Pen: no Paste / Text box / Select all menu from the side button**
+  ([discussion #209](https://github.com/Joost-8/FineNotes/discussions/209)).
+  On those tablets, pressing the side button in the air no longer opens the
+  page's menu, and erasing with the button held should no longer leave
+  Android's selection handles on the page. The diagnostics no longer count
+  the pen on the glass as hovering, and say what the eraser made of it.
 - **Home deletes a folder a notebook left behind.** A notebook deleted
   without its folder left its pages there, and Delete on that folder did
   nothing; now it goes to the trash. And a long press on a notebook or
