@@ -2594,6 +2594,12 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
+  /** A colour picked over the default colour's swatch is the default colour now (#353). */
+  saveDefaultColor(color: string): void {
+    this.settings.defaultColor = color;
+    void this.saveSettings();
+  }
+
   /** Remember the pen row's picked colours, for every notebook. */
   savePenColors(colors: readonly string[]): void {
     this.settings.penColors = [...colors];

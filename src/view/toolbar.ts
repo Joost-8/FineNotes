@@ -202,6 +202,7 @@ import {
   reservedPenColors,
   sameColor,
 } from "../model/colors";
+import { defaultSwatchSwap } from "../model/default-swatch";
 import { bindSwatchDrag } from "./swatch-drag";
 import { shownColor } from "../canvas/backdrop";
 import { nightHighlighter } from "../canvas/night";
@@ -984,6 +985,8 @@ export interface ToolbarCallbacks {
   onPickFromPage?: (done: (color: string | null) => void) => void;
   /** The pen row's picked slots changed. Hosts persist them. */
   onPenColors?: (colors: string[]) => void;
+  /** A colour was picked over the default colour's swatch: the new default (#353). */
+  onDefaultColor?: (color: string) => void;
   /** The pen types were put in another order in the pen's row; the host keeps it. */
   onPenTypeOrder?: (order: PenType[]) => void;
   /** A pen type's own colour or row changed (`ToolbarState.penInks`). Hosts persist them. */
@@ -3806,6 +3809,13 @@ export class Toolbar {
    * picked slot, and stays until another pick needs the room.
    */
   private setPenColor(color: string, replace?: string): void {
+    const swap = defaultSwatchSwap(this.quickColors(), this.options.reservedColors, color, replace);
+    if (swap) {
+      this.options.reservedColors = swap.defined;
+      this.state.penColors = swap.picked;
+      this.callbacks.onPenColors?.(swap.picked);
+      this.callbacks.onDefaultColor?.(swap.color);
+    }
     const reserved = this.reservedColors();
     const picked = pickPenColor(this.quickColors(), reserved.length, color, replace);
     const before = this.state.penColors;
