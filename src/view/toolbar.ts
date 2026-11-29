@@ -59,7 +59,7 @@
  */
 
 import { penGlyph } from "./pen-glyph-svg";
-import { PEN_CURSOR_STYLES, type PenCursorStyle } from "./pen-cursor";
+import { PEN_CURSOR_STYLES, type PenCursorStyle, drawsPenHoverCursor } from "./pen-cursor";
 import { rulerGlyph } from "./ruler-glyphs";
 import {
   DEFAULT_RULER_SNAP,
@@ -129,7 +129,7 @@ import {
   tapeModeOf,
 } from "../model/cover-tape";
 import { magnifierTap, zoomButtonState } from "../model/zoom-box";
-import { Notice, setIcon } from "obsidian";
+import { Notice, Platform, setIcon } from "obsidian";
 import { t } from "../i18n/translate";
 
 import { deviceFamilies, hasFamily } from "./device-fonts";
@@ -6923,9 +6923,18 @@ export class Toolbar {
         id,
         t(`settings.penCursor.${id}`),
       ]);
-      this.choiceMenu(body, t("settings.penCursor.name"), names, prefs.cursor, (cursor) =>
-        save({ cursor }),
+      const row = this.choiceMenu(
+        body,
+        t("settings.penCursor.name"),
+        names,
+        prefs.cursor,
+        (cursor) => save({ cursor }),
       );
+      // The dot the page draws under a hovering pen (the iPad, Linux) is new: marked Beta.
+      if (drawsPenHoverCursor(Platform)) {
+        const label = row.querySelector<HTMLElement>(".goodobsidian-popover-label");
+        label?.createSpan({ cls: "goodobsidian-beta-tag", text: t("notebooks.importModal.beta") });
+      }
     }
     this.choiceMenu<PenOptionsOnWrite>(
       body,
@@ -7006,7 +7015,7 @@ export class Toolbar {
     choices: ReadonlyArray<[T, string]>,
     current: T,
     pick: (choice: T) => void,
-  ): void {
+  ): HTMLElement {
     const row = body.createDiv({ cls: "goodobsidian-choice-row" });
     row.createDiv({ cls: "goodobsidian-popover-label", text: label });
     const select = row.createEl("select", {
@@ -7021,6 +7030,7 @@ export class Toolbar {
       const picked = choices.find(([choice]) => choice === select.value);
       if (picked) pick(picked[0]);
     });
+    return row;
   }
 
   /**

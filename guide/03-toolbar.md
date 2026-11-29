@@ -878,6 +878,6 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Id:** `penCursor`
 - **What:** Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).
 - **Where:** The pen's options › Pen settings › Cursor over the page
-- **Notes:** desktop; on the iPad while a Pencil that can hover is above the page
+- **Notes:** desktop; on the iPad (in beta) while a Pencil that can hover is above the page
 - **Words:** cursor, mouse pointer, crosshair, ink dot
 - **Settings:** `penCursor`

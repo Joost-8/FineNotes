@@ -1599,7 +1599,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "cursor, mouse pointer, crosshair, ink dot",
     what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
     where: "The pen's options › Pen settings › Cursor over the page",
-    notes: "desktop; on the iPad while a Pencil that can hover is above the page",
+    notes: "desktop; on the iPad (in beta) while a Pencil that can hover is above the page",
     settings: ["penCursor"],
   },
   {
