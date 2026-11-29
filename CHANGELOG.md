@@ -184,6 +184,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Pen colours and other FineNotes settings synced from another device (Syncthing, or Obsidian Sync with plugin settings on) are taken up at once, also by an open notebook's pen row, instead of being written over by this device's old copy at its next change ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)).
 - On Android, copied text boxes paste as text again, a FineNotes copy pastes back after leaving the app, and copying a whole page no longer takes seconds (Android cannot paste copied ink as a picture into other apps).
 - On Android, dragging a tool from ⋯ to the bar, or a pen from its options onto the bar, no longer stops or sticks part-way; a bar docked left or right can be held by its sides to move it.
 - Picking another pinned pen while "Until the pen lifts" was waiting no longer reopens the options ([#338](https://github.com/Joost-8/FineNotes/pull/338)).

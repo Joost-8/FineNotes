@@ -351,6 +351,7 @@ import type { TextStyle } from "./model/text-style";
 import { errorMessage } from "./util/errors";
 import changelogMd from "../CHANGELOG.md";
 import { type PenInks } from "./model/pen-inks";
+import { usableSettings } from "./model/synced-pens";
 import { type WidthPresets } from "./model/width-presets";
 import { type PenStabilization, penStabilizationOf } from "./model/pen-stabilization";
 import { type SavedPen, savedPensOf, withPenIds } from "./model/saved-pens";
@@ -1799,6 +1800,23 @@ export default class GoodObsidianPlugin extends Plugin {
     this.applySimpleLook();
     await this.saveData(this.settings);
     this.syncExplorerNotebookButton();
+  }
+
+  /**
+   * A sync replaced the settings file (#353): read it again, so the next save
+   * here does not write this device's old copy over the other's. A change
+   * here still waiting to be saved wins; a half-written file is skipped.
+   */
+  override async onExternalSettingsChange(): Promise<void> {
+    if (this.lastPenTimer) return;
+    try {
+      if (!usableSettings(await this.loadData())) return;
+      await this.loadSettings();
+    } catch {
+      return; // Mid-write: the sync's next change reads it again.
+    }
+    this.applySimpleLook();
+    for (const view of this.openNotebooks()) view.takeSyncedPens();
   }
 
   /**
