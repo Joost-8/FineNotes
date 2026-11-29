@@ -736,9 +736,10 @@ import { edgeScrollSpeed } from "./page-drag-model";
 import { CalcCard, type CalcCardActions, type CalcCardContent } from "./calc-card";
 import { CalcGlow } from "./calc-glow";
 import { FINGER_HOLD_MS, FingerHold } from "../input/finger-hold";
-import { cleanPastedText, inkFirst, isPictureFile, pastedTextOrigin } from "./paste-choice";
+import { cleanPastedText, imageFileOf, inkFirst, pastedTextOrigin } from "./paste-choice";
 import {
   canReadSystemClipboard,
+  clearSystemClipboard,
   onSystemTextWritten,
   writeSelectionText,
   readSystemClipboard,
@@ -3602,18 +3603,9 @@ export class InkSurface {
         return;
       }
       const type = (event as Partial<PointerEvent>).pointerType;
-      // A WebView that sends no hovering moves: this may be the side button in the air (#209).
-      this.pointerInput?.airMenu({
-        pointerType: type,
-        clientX: event.clientX,
-        clientY: event.clientY,
-        timeStamp: event.timeStamp,
-      });
-      if (type === "pen") {
-        const { buttons, button, timeStamp } = event;
-        const pressure = (event as Partial<PointerEvent>).pressure ?? 0;
-        this.pointerInput?.logPen("contextmenu", { buttons, button, pressure, timeStamp });
-      }
+      // Logged for the pen; on a WebView that sends no hovering moves, the side
+      // button in the air (#209) gets the eraser ready. As a mouse's, it opens no menu.
+      if (this.pointerInput?.airMenu(event) && type !== "pen") return;
       // Android's WebView: the pen touching down with its side button held is
       // this alone, as a mouse's. It is no click of the button, and no menu.
       if (type !== "touch" && this.pointerInput?.stylusTouched()) return;
@@ -16959,9 +16951,16 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
         const version = clipboard.version;
         const rich = selectionText(copied);
         if (rich) {
-          void writeSelectionText(rich, () => clipboard.version === version).then((written) => {
-            if (written) clipboard.noteOwnText(cleanPastedText(rich.text), version);
-          });
+          const android = Platform.isAndroidApp; // a rich write pastes as nothing there
+          void writeSelectionText(rich, () => clipboard.version === version, android).then(
+            (written) => {
+              if (written) clipboard.noteOwnText(cleanPastedText(rich.text), version);
+            },
+          );
+        } else if (Platform.isAndroidApp) {
+          // Android pastes every clipboard picture empty, so no 13 s render for
+          // nothing; emptied, the clipboard cannot paste an older app's text.
+          void clearSystemClipboard();
         } else {
           copySelectionPngToSystemClipboard(clipboard, version, () =>
             this.selectionPicture({ ...group, images: copied.images }, null).then(
@@ -23709,23 +23708,6 @@ function isEditable(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || typeof el.tagName !== "string") return false;
   return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
-}
-
-/**
- * The first picture file a paste carries, or `null`. Looked for in `files`
- * and then among the items, since engines fill one or the other.
- */
-function imageFileOf(data: DataTransfer | null): File | null {
-  if (!data) return null;
-  for (const file of Array.from(data.files)) {
-    if (isPictureFile(file.type, file.name)) return file;
-  }
-  for (const item of Array.from(data.items)) {
-    if (item.kind !== "file") continue;
-    const file = item.getAsFile();
-    if (file && isPictureFile(file.type || item.type, file.name)) return file;
-  }
-  return null;
 }
 
 /** `setIcon`, with a text fallback for mobile builds where an icon comes up blank. */
