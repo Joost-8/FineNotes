@@ -90,6 +90,20 @@ export function isBarUpright(dock: BarDock): boolean {
 }
 
 /**
+ * Whether a tap at (`x`, `y`) lands on a button's caret, the `strip` px at
+ * its end: the right edge on a level bar, the bottom edge on an upright one.
+ */
+export function onCaretStrip(
+  dock: BarDock,
+  box: { right: number; bottom: number },
+  x: number,
+  y: number,
+  strip: number,
+): boolean {
+  return isBarUpright(dock) ? y >= box.bottom - strip : x >= box.right - strip;
+}
+
+/**
  * The tallest a menu can be that opens on `side` of a button at `anchor`,
  * in a window `room` high: from the button to the window's edge, `gap` from
  * the one and `margin` from the other; the whole window, less its margins,

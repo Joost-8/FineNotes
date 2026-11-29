@@ -6,6 +6,7 @@ import {
   barMenuSide,
   dockCandidate,
   isBarUpright,
+  onCaretStrip,
   menuPlace,
   menuRoom,
   menuAnchor,
@@ -367,5 +368,15 @@ describe("dockCandidate", () => {
     expect(dockCandidate(40, 680, host, "left", 40, 400)).toBe("bottom");
     expect(dockCandidate(960, 120, host, "right", 960, 400)).toBe("top");
     expect(dockCandidate(960, 680, host, "right", 960, 400)).toBe("bottom");
+  });
+});
+
+describe("onCaretStrip", () => {
+  const box = { right: 58, bottom: 58 };
+  it("is the right edge on a level bar and the bottom edge on an upright one", () => {
+    expect(onCaretStrip("top", box, 52, 20, 22)).toBe(true);
+    expect(onCaretStrip("top", box, 20, 52, 22)).toBe(false);
+    expect(onCaretStrip("left", box, 20, 52, 22)).toBe(true);
+    expect(onCaretStrip("right", box, 52, 20, 22)).toBe(false);
   });
 });
