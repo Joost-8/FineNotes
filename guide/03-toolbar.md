@@ -487,10 +487,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Stickers
 
 - **Id:** `stickers`
-- **What:** A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture.
+- **What:** A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture. The star in a sticker's corner adds it to Favorites; Recent keeps the last 12 placed. Both tabs come first once they hold anything.
 - **Where:** Toolbar › More tools › Stickers.
-- **Words:** stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack
-- **Settings:** `stickerFolder`
+- **Words:** stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack, favorite stickers, recent stickers, star a sticker
+- **Settings:** `stickerFolder`, `stickerFavourites`, `stickerRecent`
 - **Tip:** `saveSticker`
 
 ### Sticky notes

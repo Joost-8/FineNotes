@@ -304,6 +304,10 @@ export interface GoodObsidianSettings {
    * default follows {@link GoodObsidianSettings.assetsFolder}.
    */
   stickerFolder: string;
+  /** The sticker picker's Favourites, as refs (`model/sticker-shelf.ts`), first shown first. */
+  stickerFavourites: string[];
+  /** The stickers placed last, newest first, as refs. */
+  stickerRecent: string[];
   /**
    * Where notebooks without a folder of their own save new files, by kind;
    * "" keeps each kind's own default (Obsidian's attachment setting, next to
@@ -680,6 +684,8 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   penGestures: { ...DEFAULT_PEN_GESTURES },
   shapeColor: DEFAULT_SHAPE_COLOR,
   stickerFolder: DEFAULT_STICKER_FOLDER,
+  stickerFavourites: [],
+  stickerRecent: [],
   imagesFolder: "",
   recordingsFolder: "",
   transcriptsFolder: "",

@@ -13035,6 +13035,12 @@ button.goodobsidian-sticker-swatch.is-active .goodobsidian-sticker-swatch-disc {
   overflow-y: auto;
 }
 
+/* A sticker and its star (Home's, top right). */
+.goodobsidian-sticker-slot {
+  position: relative;
+  display: grid;
+}
+
 /* Previews on paper white whatever the theme: that is where they go. */
 button.goodobsidian-sticker-cell.clickable-icon {
   position: relative;

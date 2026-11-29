@@ -1,13 +1,16 @@
 /**
  * The sticker picker: the built-in pack (`model/stickers`), recoloured from
  * one row of swatches, and the user's own collections — the subfolders of
- * the stickers folder in the vault, each a set of pictures.
+ * the stickers folder in the vault, each a set of pictures. Before them,
+ * once they hold anything, Favorites and Recent (`model/sticker-shelf`,
+ * discussion #342): every sticker has Home's star in its corner, and the
+ * stickers placed last are kept newest first.
  *
  *   Stickers
- *   (Arrows) (Labels) (Tape) (Icons) (Doodles) (My stickers) (Travel) …
- *   ● ● ● ● ● ● ●                       ← colour, built-in pack only
- *   ┌───┐ ┌───┐ ┌───┐ ┌───┐
- *   │ ↗ │ │ ⟳ │ │ → │ │ ↔ │             ← tap one to place it
+ *   (Favorites) (Recent) (Arrows) (Labels) … (My stickers) (Travel) …
+ *   ● ● ● ● ● ● ●                       ← colour, built-in stickers only
+ *   ┌──☆┐ ┌──★┐ ┌──☆┐ ┌──☆┐
+ *   │ ↗ │ │ ⟳ │ │ → │ │ ↔ │             ← tap one to place it, ☆ to keep it
  *   └───┘ └───┘ └───┘ └───┘
  *
  * A tap closes the picker and hands the choice to the host, which saves it
@@ -16,7 +19,7 @@
  * plugin or on the stickers folder staying as it is.
  */
 
-import { type App, Modal, TFile, TFolder } from "obsidian";
+import { type App, Modal, TFile, TFolder, setIcon } from "obsidian";
 import { PALETTE } from "../constants";
 import { isImagePath } from "../canvas/image-raster";
 import {
@@ -26,31 +29,64 @@ import {
   type StickerCategory,
   stickerSvg,
 } from "../model/stickers";
+import {
+  FAVOURITE_STICKERS_MAX,
+  RECENT_STICKERS_MAX,
+  builtinRef,
+  fileRef,
+  parseStickerRef,
+  stickerRefsOf,
+  toggledFavourite,
+  withRecentSticker,
+} from "../model/sticker-shelf";
 import { t } from "../i18n/translate";
 
 /** What the user picked: a built-in sticker in a colour, or a file of theirs. */
 export type StickerChoice =
   { kind: "builtin"; sticker: Sticker; color: string } | { kind: "file"; file: TFile };
 
+/** The user's Favorites and Recent as stored, and where a change goes. */
+export interface StickerShelves {
+  favourites: unknown;
+  recent: unknown;
+  save: (favourites: string[], recent: string[]) => void;
+}
+
 /** The collection stickers saved from a selection go into. */
 export const SAVED_STICKERS_COLLECTION = "My stickers";
 
+const FAVOURITES_TAB = "favourites";
+const RECENT_TAB = "recent";
+
 /** The colour the picker opens with, remembered for the session. */
 let lastColor: string = PALETTE[3];
-/** The tab it opens on, remembered for the session. */
-let lastTab = "arrows";
+/** The tab it opens on, remembered for the session; none yet opens Recent, else Arrows. */
+let lastTab = "";
+
+/** A sticker as a cell shows it. */
+interface StickerCell {
+  ref: string;
+  label: string;
+  src: string;
+  choice: StickerChoice;
+}
 
 export class StickerModal extends Modal {
   private tab = lastTab;
   private color = lastColor;
+  private favourites: string[];
+  private recent: string[];
 
   constructor(
     app: App,
     /** Vault folder of the user's collections; may not exist yet. */
     private readonly folder: string,
     private readonly pick: (choice: StickerChoice) => void,
+    private readonly shelves?: StickerShelves,
   ) {
     super(app);
+    this.favourites = stickerRefsOf(shelves?.favourites, FAVOURITE_STICKERS_MAX);
+    this.recent = stickerRefsOf(shelves?.recent, RECENT_STICKERS_MAX);
   }
 
   override onOpen(): void {
@@ -82,14 +118,56 @@ export class StickerModal extends Modal {
     return out.filter((c) => c.files.length > 0).sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /** A built-in sticker's cell, in the colour picked. */
+  private builtinCell(sticker: Sticker): StickerCell {
+    const svg = stickerSvg(sticker, this.color);
+    return {
+      ref: builtinRef(sticker.id),
+      label: sticker.name,
+      src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+      choice: { kind: "builtin", sticker, color: this.color },
+    };
+  }
+
+  private fileCell(file: TFile): StickerCell {
+    return {
+      ref: fileRef(file.path),
+      label: file.basename,
+      src: this.app.vault.getResourcePath(file),
+      choice: { kind: "file", file },
+    };
+  }
+
+  /** The cells of a shelf, skipping stickers that are gone (a renamed file). */
+  private shelfCells(refs: readonly string[]): StickerCell[] {
+    const out: StickerCell[] = [];
+    for (const ref of refs) {
+      const target = parseStickerRef(ref);
+      if (target?.kind === "builtin") {
+        const sticker = STICKERS.find((s) => s.id === target.id);
+        if (sticker) out.push(this.builtinCell(sticker));
+      } else if (target?.kind === "file") {
+        const file = this.app.vault.getAbstractFileByPath(target.path);
+        if (file instanceof TFile && isImagePath(file.path)) out.push(this.fileCell(file));
+      }
+    }
+    return out;
+  }
+
   private render(): void {
     const body = this.contentEl;
+    const scrolled = body.querySelector(".goodobsidian-sticker-grid")?.scrollTop ?? 0;
     body.empty();
     const collections = this.collections();
+    const favourites = this.shelfCells(this.favourites);
+    const recent = this.shelfCells(this.recent);
     const tabs: Array<{ id: string; label: string }> = [
+      ...(favourites.length ? [{ id: FAVOURITES_TAB, label: t("notebooks.home.favorites") }] : []),
+      ...(recent.length ? [{ id: RECENT_TAB, label: t("notebooks.home.recent") }] : []),
       ...STICKER_CATEGORIES.map((c) => ({ id: c.id, label: c.label })),
       ...collections.map((c) => ({ id: `mine:${c.name}`, label: c.name })),
     ];
+    if (this.tab === "" && recent.length) this.tab = RECENT_TAB;
     if (!tabs.some((entry) => entry.id === this.tab)) this.tab = "arrows";
 
     const chips = body.createDiv({ cls: "goodobsidian-sticker-tabs", attr: { role: "tablist" } });
@@ -108,25 +186,21 @@ export class StickerModal extends Modal {
     }
 
     const mine = collections.find((c) => `mine:${c.name}` === this.tab);
-    if (!mine) this.renderColors(body);
+    const cells =
+      this.tab === FAVOURITES_TAB
+        ? favourites
+        : this.tab === RECENT_TAB
+          ? recent
+          : mine
+            ? mine.files.map((file) => this.fileCell(file))
+            : STICKERS.filter((s) => s.category === (this.tab as StickerCategory)).map((s) =>
+                this.builtinCell(s),
+              );
+    // The colours recolour the built-in stickers; a shelf of files alone has none.
+    if (cells.some((cell) => cell.choice.kind === "builtin")) this.renderColors(body);
     const grid = body.createDiv({ cls: "goodobsidian-sticker-grid" });
-    if (mine) {
-      for (const file of mine.files) {
-        this.cell(grid, file.basename, this.app.vault.getResourcePath(file), () =>
-          this.choose({ kind: "file", file }),
-        );
-      }
-    } else {
-      for (const sticker of STICKERS.filter((s) => s.category === (this.tab as StickerCategory))) {
-        const svg = stickerSvg(sticker, this.color);
-        this.cell(
-          grid,
-          sticker.name,
-          `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-          () => this.choose({ kind: "builtin", sticker, color: this.color }),
-        );
-      }
-    }
+    for (const cell of cells) this.cell(grid, cell);
+    grid.scrollTop = scrolled;
     body.createDiv({
       cls: "goodobsidian-sticker-hint",
       text: collections.length
@@ -158,16 +232,42 @@ export class StickerModal extends Modal {
     }
   }
 
-  private cell(grid: HTMLElement, label: string, src: string, onPick: () => void): void {
-    const button = grid.createEl("button", {
+  /** A sticker to tap, with Home's star in its corner (a sibling: buttons do not nest). */
+  private cell(grid: HTMLElement, cell: StickerCell): void {
+    const slot = grid.createDiv({ cls: "goodobsidian-sticker-slot" });
+    const button = slot.createEl("button", {
       cls: "goodobsidian-sticker-cell clickable-icon",
-      attr: { "aria-label": label, title: label },
+      attr: { "aria-label": cell.label, title: cell.label },
     });
-    button.createEl("img", { attr: { src, alt: "", draggable: "false" } });
-    button.addEventListener("click", onPick);
+    button.createEl("img", { attr: { src: cell.src, alt: "", draggable: "false" } });
+    button.addEventListener("click", () => this.choose(cell.ref, cell.choice));
+    const on = this.favourites.includes(cell.ref);
+    const star = slot.createEl("button", {
+      cls: "clickable-icon goodobsidian-library-star",
+      attr: {
+        type: "button",
+        "aria-label": on
+          ? t("notebooks.home.starRemove", { name: cell.label })
+          : t("notebooks.home.starAdd", { name: cell.label }),
+        "aria-pressed": String(on),
+      },
+    });
+    star.toggleClass("is-on", on);
+    setIcon(star, "star");
+    star.addEventListener("click", () => {
+      this.favourites = toggledFavourite(this.favourites, cell.ref);
+      this.save();
+      this.render();
+    });
   }
 
-  private choose(choice: StickerChoice): void {
+  private save(): void {
+    this.shelves?.save([...this.favourites], [...this.recent]);
+  }
+
+  private choose(ref: string, choice: StickerChoice): void {
+    this.recent = withRecentSticker(this.recent, ref);
+    this.save();
     this.close();
     this.pick(choice);
   }
