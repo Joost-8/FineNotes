@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Ombordan PDF qidirish…",
   "notebooks.pdfImport.none": "Bu yerda PDF yoʻq",
   "notebooks.stickerModal.title": "Stikerlar",
-  "notebooks.stickerModal.hintOwn": "Oʻzingizning stikerlaringiz «{folder}» papkasida turadi: har bir toʻplam uchun bitta papka.",
-  "notebooks.stickerModal.hintStart": "Biror narsani lasso bilan belgilab, «Stiker sifatida saqlash» ni tanlang va «{folder}» papkasida oʻz toʻplamingizni boshlang.",
   "notebooks.stickerModal.colour": "Rang {color}",
   "notebooks.export.summary.pages.one": "1 ta sahifa",
   "notebooks.export.summary.pages.other": "{count} ta sahifa",

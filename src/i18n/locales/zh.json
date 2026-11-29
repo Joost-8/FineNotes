@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "在库中查找 PDF…",
   "notebooks.pdfImport.none": "这里没有 PDF",
   "notebooks.stickerModal.title": "贴纸",
-  "notebooks.stickerModal.hintOwn": "你自己的贴纸保存在“{folder}”中：每个贴纸集一个文件夹。",
-  "notebooks.stickerModal.hintStart": "用套索选中任意内容并选择“存为贴纸”，即可在“{folder}”中开始你自己的贴纸集。",
   "notebooks.stickerModal.colour": "颜色 {color}",
   "notebooks.export.summary.pages.other": "{count} 页",
   "notebooks.export.summary.which": "（{range}）",

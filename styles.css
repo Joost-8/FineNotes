@@ -13066,10 +13066,10 @@ button.goodobsidian-sticker-cell.clickable-icon:hover {
   pointer-events: none;
 }
 
-.goodobsidian-sticker-hint {
-  margin-top: 12px;
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+/* Add a picture: the theme's own surface, not paper, so its icon shows. */
+button.goodobsidian-sticker-cell.goodobsidian-sticker-add.clickable-icon {
+  background: var(--background-modifier-hover);
+  color: var(--icon-color);
 }
 
 /* ------------------------------------------------------- frosted chrome */

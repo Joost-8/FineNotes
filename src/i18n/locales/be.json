@@ -1444,8 +1444,6 @@
   "notebooks.pdfImport.find": "Знайсці PDF у сховішчы…",
   "notebooks.pdfImport.none": "PDF няма",
   "notebooks.stickerModal.title": "Налепкі",
-  "notebooks.stickerModal.hintOwn": "Вашы ўласныя налепкі ляжаць у «{folder}»: па тэчцы на калекцыю.",
-  "notebooks.stickerModal.hintStart": "Вылучыце што-небудзь ласо і абярыце «Захаваць як налепку», каб пачаць сваю калекцыю ў «{folder}».",
   "notebooks.stickerModal.colour": "Колер {color}",
   "notebooks.export.summary.pages.one": "{count} старонка",
   "notebooks.export.summary.pages.few": "{count} старонкі",

@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "भल्टमा PDF खोज्नुहोस्…",
   "notebooks.pdfImport.none": "यहाँ कुनै PDF छैन",
   "notebooks.stickerModal.title": "स्टिकरहरू",
-  "notebooks.stickerModal.hintOwn": "तपाईंका आफ्नै स्टिकर “{folder}” मा रहन्छन्: हरेक सङ्ग्रहका लागि एउटा फोल्डर।",
-  "notebooks.stickerModal.hintStart": "जुनसुकै कुरा ल्यासोले घेर्नुहोस् र “{folder}” मा आफ्नै सङ्ग्रह सुरु गर्न “स्टिकरका रूपमा सुरक्षित गर्नुहोस्” छान्नुहोस्।",
   "notebooks.stickerModal.colour": "रङ {color}",
   "notebooks.export.summary.pages.one": "१ पृष्ठ",
   "notebooks.export.summary.pages.other": "{count} पृष्ठ",

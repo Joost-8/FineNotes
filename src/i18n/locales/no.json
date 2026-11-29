@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Finn en PDF i hvelvet…",
   "notebooks.pdfImport.none": "Ingen PDF her",
   "notebooks.stickerModal.title": "Klistremerker",
-  "notebooks.stickerModal.hintOwn": "Dine egne klistremerker ligger i «{folder}»: én mappe per samling.",
-  "notebooks.stickerModal.hintStart": "Bruk lassoen på noe og velg «Lagre som klistremerke» for å starte din egen samling i «{folder}».",
   "notebooks.stickerModal.colour": "Farge {color}",
   "notebooks.export.summary.pages.one": "1 side",
   "notebooks.export.summary.pages.other": "{count} sider",

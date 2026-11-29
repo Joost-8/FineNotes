@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Een PDF in de kluis zoeken…",
   "notebooks.pdfImport.none": "Geen pdf hier",
   "notebooks.stickerModal.title": "Stickers",
-  "notebooks.stickerModal.hintOwn": "Je eigen stickers staan in „{folder}”: één map per collectie.",
-  "notebooks.stickerModal.hintStart": "Selecteer iets met de lasso en kies „Als sticker opslaan” om je eigen collectie in „{folder}” te beginnen.",
   "notebooks.stickerModal.colour": "Kleur {color}",
   "notebooks.export.summary.pages.one": "1 pagina",
   "notebooks.export.summary.pages.other": "{count} pagina's",

@@ -1444,8 +1444,6 @@
   "notebooks.pdfImport.find": "Nájsť PDF v trezore…",
   "notebooks.pdfImport.none": "Žiadne PDF",
   "notebooks.stickerModal.title": "Nálepky",
-  "notebooks.stickerModal.hintOwn": "Vaše vlastné nálepky sú v „{folder}“: jeden priečinok na zbierku.",
-  "notebooks.stickerModal.hintStart": "Vyberte lasom čokoľvek a zvoľte „Uložiť ako nálepku“, aby ste začali vlastnú zbierku v „{folder}“.",
   "notebooks.stickerModal.colour": "Farba {color}",
   "notebooks.export.summary.pages.one": "1 strana",
   "notebooks.export.summary.pages.few": "{count} strany",

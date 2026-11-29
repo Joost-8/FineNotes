@@ -1444,8 +1444,6 @@
   "notebooks.pdfImport.find": "Najít PDF v trezoru…",
   "notebooks.pdfImport.none": "Žádné PDF",
   "notebooks.stickerModal.title": "Nálepky",
-  "notebooks.stickerModal.hintOwn": "Vaše vlastní nálepky jsou v „{folder}“: jedna složka na sbírku.",
-  "notebooks.stickerModal.hintStart": "Označte cokoli lasem a zvolte „Uložit jako nálepku“, abyste začali vlastní sbírku v „{folder}“.",
   "notebooks.stickerModal.colour": "Barva {color}",
   "notebooks.export.summary.pages.one": "1 stránka",
   "notebooks.export.summary.pages.few": "{count} stránky",

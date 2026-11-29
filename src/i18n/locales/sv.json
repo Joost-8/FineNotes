@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Sök efter en PDF i valvet…",
   "notebooks.pdfImport.none": "Ingen PDF här",
   "notebooks.stickerModal.title": "Klistermärken",
-  "notebooks.stickerModal.hintOwn": "Dina egna klistermärken finns i ”{folder}”: en mapp per samling.",
-  "notebooks.stickerModal.hintStart": "Ringa in vad som helst med lasson och välj ”Spara som klistermärke” för att starta din egen samling i ”{folder}”.",
   "notebooks.stickerModal.colour": "Färg {color}",
   "notebooks.export.summary.pages.one": "1 sida",
   "notebooks.export.summary.pages.other": "{count} sidor",

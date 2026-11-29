@@ -1444,8 +1444,6 @@
   "notebooks.pdfImport.find": "Znajdź PDF w skarbcu…",
   "notebooks.pdfImport.none": "Brak plików PDF",
   "notebooks.stickerModal.title": "Naklejki",
-  "notebooks.stickerModal.hintOwn": "Twoje własne naklejki leżą w „{folder}”: jeden folder na kolekcję.",
-  "notebooks.stickerModal.hintStart": "Zaznacz cokolwiek lassem i wybierz „Zapisz jako naklejkę”, aby zacząć własną kolekcję w „{folder}”.",
   "notebooks.stickerModal.colour": "Kolor {color}",
   "notebooks.export.summary.pages.one": "1 strona",
   "notebooks.export.summary.pages.few": "{count} strony",

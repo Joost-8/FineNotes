@@ -4,10 +4,12 @@
  * the stickers folder in the vault, each a set of pictures. Before them,
  * once they hold anything, Favorites and Recent (`model/sticker-shelf`,
  * discussion #342): every sticker has Home's star in its corner, and the
- * stickers placed last are kept newest first.
+ * stickers placed last are kept newest first. The + after the tabs makes a
+ * new collection, and a collection's first cell adds pictures to it from the
+ * device (Photos or Files).
  *
  *   Stickers
- *   (Favorites) (Recent) (Arrows) (Labels) … (My stickers) (Travel) …
+ *   (Favorites) (Recent) (Arrows) (Labels) … (My stickers) (Travel) … (+)
  *   ● ● ● ● ● ● ●                       ← colour, built-in stickers only
  *   ┌──☆┐ ┌──★┐ ┌──☆┐ ┌──☆┐
  *   │ ↗ │ │ ⟳ │ │ → │ │ ↔ │             ← tap one to place it, ☆ to keep it
@@ -19,9 +21,10 @@
  * plugin or on the stickers folder staying as it is.
  */
 
-import { type App, Modal, TFile, TFolder, setIcon } from "obsidian";
+import { type App, Modal, Notice, TFile, TFolder, setIcon } from "obsidian";
 import { PALETTE } from "../constants";
-import { isImagePath } from "../canvas/image-raster";
+import { availablePath, isImagePath } from "../canvas/image-raster";
+import { cleanName } from "../model/library-style";
 import {
   STICKERS,
   STICKER_CATEGORIES,
@@ -40,6 +43,9 @@ import {
   withRecentSticker,
 } from "../model/sticker-shelf";
 import { t } from "../i18n/translate";
+import { errorMessage } from "../util/errors";
+import { pickImageFiles } from "./image-import";
+import { RenameModal } from "./rename-modal";
 
 /** What the user picked: a built-in sticker in a colour, or a file of theirs. */
 export type StickerChoice =
@@ -99,23 +105,28 @@ export class StickerModal extends Modal {
     this.contentEl.empty();
   }
 
-  /** The user's collections: one per subfolder, then loose files as "My stickers". */
-  private collections(): Array<{ name: string; files: TFile[] }> {
+  /**
+   * The user's collections: one per subfolder, an empty one too (just made
+   * here, it waits for its first picture), then loose files as "My stickers".
+   */
+  private collections(): Array<{ name: string; path: string; files: TFile[] }> {
     const root = this.app.vault.getFolderByPath(this.folder);
     if (!(root instanceof TFolder)) return [];
     const images = (folder: TFolder): TFile[] =>
       folder.children
         .filter((c): c is TFile => c instanceof TFile && isImagePath(c.path))
         .sort((a, b) => a.basename.localeCompare(b.basename));
-    const out: Array<{ name: string; files: TFile[] }> = [];
+    const out: Array<{ name: string; path: string; files: TFile[] }> = [];
     const loose = images(root);
     for (const child of root.children) {
-      if (child instanceof TFolder) out.push({ name: child.name, files: images(child) });
+      if (child instanceof TFolder) {
+        out.push({ name: child.name, path: child.path, files: images(child) });
+      }
     }
     if (loose.length > 0 && !out.some((c) => c.name === SAVED_STICKERS_COLLECTION)) {
-      out.push({ name: SAVED_STICKERS_COLLECTION, files: loose });
+      out.push({ name: SAVED_STICKERS_COLLECTION, path: root.path, files: loose });
     }
-    return out.filter((c) => c.files.length > 0).sort((a, b) => a.name.localeCompare(b.name));
+    return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
   /** A built-in sticker's cell, in the colour picked. */
@@ -186,6 +197,12 @@ export class StickerModal extends Modal {
         this.render();
       });
     }
+    const add = chips.createEl("button", {
+      cls: "goodobsidian-sticker-tab clickable-icon",
+      attr: { "aria-label": t("notebooks.home.newFolder") },
+    });
+    setIcon(add, "folder-plus");
+    add.addEventListener("click", () => this.newCollection());
 
     const mine = collections.find((c) => `mine:${c.name}` === this.tab);
     const cells =
@@ -201,14 +218,80 @@ export class StickerModal extends Modal {
     // The colours recolour the built-in stickers; a shelf of files alone has none.
     if (cells.some((cell) => cell.choice.kind === "builtin")) this.renderColors(body);
     const grid = body.createDiv({ cls: "goodobsidian-sticker-grid" });
+    if (mine) this.addCell(grid, mine.path);
     for (const cell of cells) this.cell(grid, cell);
     grid.scrollTop = scrolled;
-    body.createDiv({
-      cls: "goodobsidian-sticker-hint",
-      text: collections.length
-        ? t("notebooks.stickerModal.hintOwn", { folder: this.folder })
-        : t("notebooks.stickerModal.hintStart", { folder: this.folder }),
+  }
+
+  /** A new collection, named as Home names a new folder, opened at once. */
+  private newCollection(): void {
+    new RenameModal(
+      this.app,
+      t("notebooks.home.newFolder"),
+      (typed) => {
+        const name = cleanName(typed);
+        if (name === "") return;
+        const path = this.folder ? `${this.folder}/${name}` : name;
+        if (this.app.vault.getAbstractFileByPath(path)) {
+          new Notice(t("notebooks.home.existsHere", { name }));
+          return;
+        }
+        void this.makeFolder(path).then((made) => {
+          if (!made) return;
+          this.tab = `mine:${name}`;
+          lastTab = this.tab;
+          this.render();
+        });
+      },
+      t("notebooks.home.newFolder"),
+      t("notebooks.newNotebook.create"),
+    ).open();
+  }
+
+  /** The stickers folder if it is not there yet, then `path` in it. */
+  private async makeFolder(path: string): Promise<boolean> {
+    try {
+      if (this.folder && !this.app.vault.getFolderByPath(this.folder)) {
+        await this.app.vault.createFolder(this.folder);
+      }
+      await this.app.vault.createFolder(path);
+      return true;
+    } catch (error) {
+      new Notice(errorMessage(error));
+      return false;
+    }
+  }
+
+  /** A collection's first cell: pictures from the device, copied into its folder. */
+  private addCell(grid: HTMLElement, folder: string): void {
+    const slot = grid.createDiv({ cls: "goodobsidian-sticker-slot" });
+    const button = slot.createEl("button", {
+      cls: "goodobsidian-sticker-cell goodobsidian-sticker-add clickable-icon",
+      attr: { "aria-label": t("notebooks.home.addImage") },
     });
+    setIcon(button, "image-plus");
+    // Opened inside the tap: iPadOS shows a picker only for a click made in a gesture.
+    button.addEventListener("click", () => {
+      void pickImageFiles(this.contentEl, false).then((files) => this.addFiles(folder, files));
+    });
+  }
+
+  private async addFiles(folder: string, files: readonly File[]): Promise<void> {
+    if (files.length === 0) return;
+    const exists = (path: string): boolean => this.app.vault.getAbstractFileByPath(path) !== null;
+    try {
+      for (const file of files) {
+        const dot = file.name.lastIndexOf(".");
+        const ext = dot > 0 ? file.name.slice(dot + 1).toLowerCase() : "png";
+        const base = cleanName(dot > 0 ? file.name.slice(0, dot) : file.name) || "Sticker";
+        const path = availablePath(folder, base, ext, exists);
+        if (!isImagePath(path)) continue;
+        await this.app.vault.createBinary(path, await file.arrayBuffer());
+      }
+    } catch (error) {
+      new Notice(errorMessage(error));
+    }
+    this.render(true);
   }
 
   private renderColors(body: HTMLElement): void {

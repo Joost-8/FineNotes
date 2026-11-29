@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "በቮልቱ ውስጥ PDF ፈልግ…",
   "notebooks.pdfImport.none": "እዚህ ምንም PDF የለም",
   "notebooks.stickerModal.title": "ተለጣፊዎች",
-  "notebooks.stickerModal.hintOwn": "የራስዎ ተለጣፊዎች በ«{folder}» ውስጥ ይኖራሉ፦ ለእያንዳንዱ ስብስብ አንድ አቃፊ።",
-  "notebooks.stickerModal.hintStart": "በ«{folder}» ውስጥ የራስዎን ስብስብ ለመጀመር ማንኛውንም ነገር በላሶ ይምረጡ እና «እንደ ተለጣፊ አስቀምጥ» ን ይምረጡ።",
   "notebooks.stickerModal.colour": "ቀለም {color}",
   "notebooks.export.summary.pages.one": "{count} ገጽ",
   "notebooks.export.summary.pages.other": "{count} ገጾች",

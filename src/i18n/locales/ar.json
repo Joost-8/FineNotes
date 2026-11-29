@@ -1578,8 +1578,6 @@
   "notebooks.pdfImport.find": "ابحث عن PDF في المخزن…",
   "notebooks.pdfImport.none": "لا يوجد PDF هنا",
   "notebooks.stickerModal.title": "الملصقات",
-  "notebooks.stickerModal.hintOwn": "ملصقاتك الخاصة في «{folder}»: مجلد لكل مجموعة.",
-  "notebooks.stickerModal.hintStart": "حدّد أي شيء بالتحديد الحر واختر «حفظ كملصق» لتبدأ مجموعتك الخاصة في «{folder}».",
   "notebooks.stickerModal.colour": "اللون {color}",
   "notebooks.export.summary.pages.one": "صفحة واحدة",
   "notebooks.export.summary.pages.zero": "{count} صفحة",

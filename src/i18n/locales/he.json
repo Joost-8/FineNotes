@@ -1377,8 +1377,6 @@
   "notebooks.pdfImport.find": "חיפוש PDF בכספת…",
   "notebooks.pdfImport.none": "אין כאן PDF",
   "notebooks.stickerModal.title": "מדבקות",
-  "notebooks.stickerModal.hintOwn": "המדבקות שלכם נמצאות ב-“{folder}”: תיקייה אחת לכל אוסף.",
-  "notebooks.stickerModal.hintStart": "סמנו משהו בלאסו ובחרו “שמירה כמדבקה” כדי להתחיל אוסף משלכם ב-“{folder}”.",
   "notebooks.stickerModal.colour": "צבע {color}",
   "notebooks.export.summary.pages.one": "עמוד אחד",
   "notebooks.export.summary.pages.two": "שני עמודים",

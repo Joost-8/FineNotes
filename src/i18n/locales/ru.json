@@ -1444,8 +1444,6 @@
   "notebooks.pdfImport.find": "Найти PDF в хранилище…",
   "notebooks.pdfImport.none": "PDF нет",
   "notebooks.stickerModal.title": "Стикеры",
-  "notebooks.stickerModal.hintOwn": "Ваши собственные стикеры лежат в «{folder}»: по папке на коллекцию.",
-  "notebooks.stickerModal.hintStart": "Обведите лассо что угодно и выберите «Сохранить как стикер», чтобы начать свою коллекцию в «{folder}».",
   "notebooks.stickerModal.colour": "Цвет {color}",
   "notebooks.export.summary.pages.one": "{count} страница",
   "notebooks.export.summary.pages.few": "{count} страницы",

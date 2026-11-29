@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "រក PDF ក្នុងឃ្លាំង…",
   "notebooks.pdfImport.none": "គ្មាន PDF នៅទីនេះទេ",
   "notebooks.stickerModal.title": "ស្ទីកគ័រ",
-  "notebooks.stickerModal.hintOwn": "ស្ទីកគ័រផ្ទាល់ខ្លួនរបស់អ្នកនៅក្នុង «{folder}»៖ មួយថតក្នុងមួយបណ្តុំ។",
-  "notebooks.stickerModal.hintStart": "ជ្រើសអ្វីមួយដោយឡាសូ ហើយជ្រើស «រក្សាទុកជាស្ទីកគ័រ» ដើម្បីចាប់ផ្តើមបណ្តុំផ្ទាល់ខ្លួនរបស់អ្នកក្នុង «{folder}»។",
   "notebooks.stickerModal.colour": "ពណ៌ {color}",
   "notebooks.export.summary.pages.other": "{count} ទំព័រ",
   "notebooks.export.summary.which": "({range})",

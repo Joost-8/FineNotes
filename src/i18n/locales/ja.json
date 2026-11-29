@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "保管庫からPDFを探す…",
   "notebooks.pdfImport.none": "ここにPDFはありません",
   "notebooks.stickerModal.title": "ステッカー",
-  "notebooks.stickerModal.hintOwn": "自分のステッカーは「{folder}」にあります。コレクションごとに1つのフォルダです。",
-  "notebooks.stickerModal.hintStart": "何かを投げ縄で選んで「ステッカーとして保存」を選ぶと、「{folder}」に自分のコレクションが作られます。",
   "notebooks.stickerModal.colour": "色 {color}",
   "notebooks.export.summary.pages.other": "{count}ページ",
   "notebooks.export.summary.which": "({range})",

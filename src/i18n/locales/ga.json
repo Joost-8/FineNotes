@@ -1511,8 +1511,6 @@
   "notebooks.pdfImport.find": "Aimsigh PDF sa stór…",
   "notebooks.pdfImport.none": "Níl PDF anseo",
   "notebooks.stickerModal.title": "Greamáin",
-  "notebooks.stickerModal.hintOwn": "Tá do ghreamáin féin i “{folder}”: fillteán amháin an bailiúchán.",
-  "notebooks.stickerModal.hintStart": "Cuir lasó ar rud ar bith agus roghnaigh “Sábháil mar ghreamán” chun do bhailiúchán féin a thosú i “{folder}”.",
   "notebooks.stickerModal.colour": "Dath {color}",
   "notebooks.export.summary.pages.one": "1 leathanach",
   "notebooks.export.summary.pages.two": "{count} leathanach",

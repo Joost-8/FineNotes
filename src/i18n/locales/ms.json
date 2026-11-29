@@ -1243,8 +1243,6 @@
   "notebooks.pdfImport.find": "Cari PDF dalam vault…",
   "notebooks.pdfImport.none": "Tiada PDF di sini",
   "notebooks.stickerModal.title": "Pelekat",
-  "notebooks.stickerModal.hintOwn": "Pelekat anda sendiri disimpan dalam “{folder}”: satu folder bagi setiap koleksi.",
-  "notebooks.stickerModal.hintStart": "Lasso apa-apa dan pilih “Simpan sebagai pelekat” untuk memulakan koleksi anda sendiri dalam “{folder}”.",
   "notebooks.stickerModal.colour": "Warna {color}",
   "notebooks.export.summary.pages.other": "{count} halaman",
   "notebooks.export.summary.which": "({range})",

@@ -1310,8 +1310,6 @@
   "notebooks.pdfImport.find": "Buscar un PDF en la bóveda…",
   "notebooks.pdfImport.none": "No hay ningún PDF aquí",
   "notebooks.stickerModal.title": "Pegatinas",
-  "notebooks.stickerModal.hintOwn": "Tus propias pegatinas viven en «{folder}»: una carpeta por colección.",
-  "notebooks.stickerModal.hintStart": "Rodea cualquier cosa con el lazo y elige «Guardar como pegatina» para empezar tu propia colección en «{folder}».",
   "notebooks.stickerModal.colour": "Color {color}",
   "notebooks.export.summary.pages.one": "1 página",
   "notebooks.export.summary.pages.other": "{count} páginas",

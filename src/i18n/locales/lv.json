@@ -1273,8 +1273,6 @@
   "notebooks.pdfImport.find": "Atrast PDF glabātuvē…",
   "notebooks.pdfImport.none": "Šeit nav PDF",
   "notebooks.stickerModal.title": "Uzlīmes",
-  "notebooks.stickerModal.hintOwn": "Tavas uzlīmes atrodas mapē „{folder}“: viena mape katrai kolekcijai.",
-  "notebooks.stickerModal.hintStart": "Atlasi jebko ar laso un izvēlies „Saglabāt kā uzlīmi“, lai sāktu savu kolekciju mapē „{folder}“.",
   "notebooks.stickerModal.colour": "Krāsa {color}",
   "notebooks.export.summary.pages.one": "{count} lappuse",
   "notebooks.export.summary.pages.zero": "{count} lappušu",

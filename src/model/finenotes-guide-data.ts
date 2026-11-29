@@ -1156,8 +1156,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Stickers",
     words:
-      "stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack, favorite stickers, recent stickers, star a sticker",
-    what: "A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture. The star in a sticker's corner adds it to Favorites; Recent keeps the last 12 placed. Both tabs come first once they hold anything.",
+      "stickers, emoji, stamp, sticker picker, washi tape, decorations, arrows pack, favorite stickers, recent stickers, star a sticker, new sticker collection, sticker folder, upload stickers, add pictures as stickers",
+    what: "A picker with built-in packs (arrows, labels, tape, icons, doodles) recoloured from one row of swatches, and your own collections from the stickers folder. A tap places one as a picture. The star in a sticker's corner adds it to Favorites; Recent keeps the last 12 placed. Both tabs come first once they hold anything. The folder-plus after the tabs makes a new collection; a collection's first cell adds pictures to it from the device.",
     where: "Toolbar › More tools › Stickers.",
     settings: ["stickerFolder", "stickerFavourites", "stickerRecent"],
     feature: "saveSticker",
