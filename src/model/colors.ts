@@ -281,6 +281,14 @@ export function sameColor(a: string | null | undefined, b: string | null | undef
   return x !== null && x === parseHexColor(b);
 }
 
+function relativeLuminance(rgb: Rgb): number {
+  const linear = (v: number): number => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
+}
+
 /**
  * A mark that reads on a swatch of `color`: near-black on a light colour,
  * white on a dark one (WCAG relative luminance, split where the two contrast
@@ -289,10 +297,42 @@ export function sameColor(a: string | null | undefined, b: string | null | undef
 export function contrastMark(color: string): "#1a1a1a" | "#ffffff" {
   const rgb = hexToRgb(color);
   if (!rgb) return "#1a1a1a";
-  const linear = (v: number): number => {
-    const c = v / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  return relativeLuminance(rgb) > 0.179 ? "#1a1a1a" : "#ffffff";
+}
+
+/** Parse computed RGB, including the sRGB form emitted by color-mix(). */
+export function parseCssRgb(css: string): (Rgb & { a: number }) | null {
+  const srgb = css.match(
+    /^color\(srgb\s+([^\s/]+)\s+([^\s/]+)\s+([^\s/]+?)(?:\s*\/\s*([^\s)]+))?\s*\)$/i,
+  );
+  if (srgb) {
+    const [r, g, b, a] = [srgb[1], srgb[2], srgb[3], srgb[4] ?? "1"].map(Number);
+    if (![r, g, b, a].every(Number.isFinite)) return null;
+    const unit = (value: number): number => Math.min(1, Math.max(0, value));
+    return { r: 255 * unit(r), g: 255 * unit(g), b: 255 * unit(b), a: unit(a) };
+  }
+  const m = css.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+))?\s*\)/i);
+  if (!m) return null;
+  return {
+    r: Number(m[1]),
+    g: Number(m[2]),
+    b: Number(m[3]),
+    a: m[4] === undefined ? 1 : Number(m[4]),
   };
-  const luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
-  return luminance > 0.179 ? "#1a1a1a" : "#ffffff";
+}
+
+/**
+ * Whether a colour swatch blends into the menu background `bg` it sits on:
+ * returns `"light"` for a subtle light rim on dark menus, `"dark"` for a
+ * subtle dark rim on light menus, or `null` when contrast is already clear.
+ */
+export function swatchRim(color: string, bg: Rgb): "light" | "dark" | null {
+  const rgb = hexToRgb(color);
+  if (!rgb) return null;
+  const ls = relativeLuminance(rgb);
+  const lb = relativeLuminance(bg);
+  const ratio = (Math.max(ls, lb) + 0.05) / (Math.min(ls, lb) + 0.05);
+  const dist = Math.hypot(rgb.r - bg.r, rgb.g - bg.g, rgb.b - bg.b);
+  if (ratio >= 1.6 || dist >= 76) return null;
+  return lb < 0.22 ? "light" : "dark";
 }

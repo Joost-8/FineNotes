@@ -11892,6 +11892,48 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
     0 0 0 4px var(--interactive-accent);
 }
 
+.goodobsidian-color-swatch .goodobsidian-color-disc {
+  transition:
+    transform 0.14s var(--gob-ease),
+    box-shadow 0.14s var(--gob-ease);
+}
+
+.goodobsidian-color-swatch:hover .goodobsidian-color-disc {
+  transform: scale(1.1);
+}
+
+/* Subtle rim on colour swatches whose fill blends into the menu/pill background behind them. */
+.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before,
+.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active)::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+
+.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active):hover::before,
+.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active):hover::before {
+  inset: 0;
+}
+
+.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.34);
+}
+
+.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active)::before {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.26);
+}
+
+.goodobsidian-color-swatch.is-rim-light:not(.is-active) .goodobsidian-color-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.34);
+}
+
+.goodobsidian-color-swatch.is-rim-dark:not(.is-active) .goodobsidian-color-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.26);
+}
+
 /* "None": a white disc struck through in red. */
 .goodobsidian-color-swatch.is-none .goodobsidian-color-disc {
   background: linear-gradient(
