@@ -8691,19 +8691,24 @@ function shapeGlyph(mode: ShapeMode): SVGElement {
 }
 
 /**
- * A lasso type card's picture, after GoodNotes': a dashed square for the
- * rectangular lasso, a dashed freehand blob for the freehand one. The lasso
- * tool's own button draws the same picture for the type in use.
+ * The lasso card uses a larger, centered preview. The toolbar and docked
+ * row request their own icon size and keep the icon pack's standard framing.
  */
-function lassoGlyph(mode: LassoMode, size = 30): SVGElement {
+function lassoGlyph(mode: LassoMode, size?: number): SVGElement {
+  const pixels = size ?? 32;
   if (mode === "freehand" || mode === "rect") {
-    const packed = svgFromPack(mode === "rect" ? "lasso-rect" : "lasso-freehand", size);
-    if (packed) return packed;
+    const packed = svgFromPack(mode === "rect" ? "lasso-rect" : "lasso-freehand", pixels);
+    if (packed) {
+      if (size === undefined) {
+        packed.setAttribute("viewBox", mode === "rect" ? "1.5 1.5 21 21" : "1.5 1 21 21");
+      }
+      return packed;
+    }
   }
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 32 32");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
+  svg.setAttribute("width", String(pixels));
+  svg.setAttribute("height", String(pixels));
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("fill", "none");
   svg.setAttribute("stroke", "currentColor");
