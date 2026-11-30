@@ -466,6 +466,15 @@ export function homeCardKind(hasNews: boolean, offerDue: boolean): HomeCardKind 
 }
 
 /**
+ * Whether Home shows its card: in whichever folder Home has open, never over
+ * search results. Home with the rail reopens in the last folder used, so a card
+ * kept to the top level was never seen after an update (3.0.0, on the iPad).
+ */
+export function homeCardShown(query: string): boolean {
+  return query.trim() === "";
+}
+
+/**
  * The toolbar button a highlighted tip's feature sits behind (a bar item's
  * id, toolbar-layout.ts). After an update that button carries a dot until
  * it is used, so the news is where the change is, not only on Home.

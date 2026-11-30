@@ -74,7 +74,7 @@ import {
   simplePartClass,
   toggleSimplePart,
 } from "../model/simple-mode";
-import type { HomeCardKind, Tip } from "../model/tips";
+import { type HomeCardKind, type Tip, homeCardShown } from "../model/tips";
 import { tipScene } from "../model/tip-scenes";
 import { TipVisual } from "./tip-visual";
 import type { TipsPage } from "./tips-modal";
@@ -1092,7 +1092,8 @@ export class LibraryView extends ItemView {
     // Home's card stays where it is. Taken out and put back between a press and
     // its release, a button never gets its click: the card's X and pictures
     // went dead whenever Home repainted under the pointer.
-    const kept = !searching && this.folder === "" ? this.cardEl : null;
+    const cardShown = homeCardShown(this.query);
+    const kept = cardShown ? this.cardEl : null;
     for (const child of Array.from(this.bodyEl.childNodes)) {
       if (child !== kept) child.remove();
     }
@@ -1113,7 +1114,7 @@ export class LibraryView extends ItemView {
     else this.railEl.empty();
     if (this.previewPath !== null && !all.some((e) => e.path === this.previewPath))
       this.hidePreview();
-    if (!searching && this.folder === "") this.paintHomeCard();
+    if (cardShown) this.paintHomeCard();
     if (all.length === 0) {
       const empty = this.bodyEl.createDiv({ cls: "goodobsidian-library-empty" });
       empty.createDiv({ text: t("notebooks.home.empty") });
