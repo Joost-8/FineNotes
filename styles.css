@@ -3566,25 +3566,12 @@ button.goodobsidian-nav-back.clickable-icon {
   stroke-dasharray: 3 3;
 }
 
-.goodobsidian-art-svg :is(.ga-line, .ga-folder, .ga-text) {
+.goodobsidian-art-svg :is(.ga-line, .ga-text) {
   fill: none;
   stroke: var(--text-faint);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2;
-}
-
-.goodobsidian-art-svg .ga-folder-off {
-  fill: none;
-  stroke: var(--text-faint);
-  stroke-dasharray: 3 3;
-  stroke-linejoin: round;
-  stroke-width: 1.5;
-  opacity: 0.45;
-}
-
-.goodobsidian-art-svg .ga-folder-off.ga-when:not(.is-on) {
-  opacity: 0;
 }
 
 .goodobsidian-art-svg :is(.ga-accent-line, .ga-accent-box, .ga-accent-thin, .ga-accent-crisp) {
@@ -3733,14 +3720,6 @@ button.goodobsidian-nav-back.clickable-icon {
   fill: var(--interactive-accent);
 }
 
-.goodobsidian-art-svg .ga-finger-off {
-  fill: var(--text-faint);
-}
-
-.goodobsidian-art-svg .ga-finger-off.is-on {
-  opacity: 0.35;
-}
-
 .goodobsidian-art-svg .ga-text-box {
   fill: hsla(var(--interactive-accent-hsl), 0.08);
   stroke: var(--text-faint);
@@ -3766,12 +3745,17 @@ button.goodobsidian-nav-back.clickable-icon {
   fill-opacity: 0.25;
 }
 
-.goodobsidian-art-svg .ga-outline {
+.goodobsidian-art-svg :is(.ga-outline, .ga-hand-outline) {
   fill: none;
   stroke: var(--text-muted);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
+}
+
+/* The hand sits on the page, which keeps its own colour in a dark theme. */
+.goodobsidian-art-svg .ga-hand-outline {
+  stroke: var(--art-ink, currentColor);
 }
 
 .goodobsidian-art-svg .ga-tilt-pen {
@@ -3822,13 +3806,6 @@ button.goodobsidian-nav-back.clickable-icon {
 
 .goodobsidian-art-svg .ga-pop-in.is-on {
   transform: none;
-}
-
-.goodobsidian-art-svg .ga-spine {
-  fill: none;
-  stroke: var(--text-on-accent);
-  stroke-opacity: 0.6;
-  stroke-width: 1.5;
 }
 
 .goodobsidian-art-svg .ga-spine-thin {
