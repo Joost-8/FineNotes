@@ -74,7 +74,7 @@ import {
   simplePartClass,
   toggleSimplePart,
 } from "../model/simple-mode";
-import type { HomeCardKind, Tip } from "../model/tips";
+import { type HomeCardKind, type Tip, homeCardShown } from "../model/tips";
 import { tipScene } from "../model/tip-scenes";
 import { TipVisual } from "./tip-visual";
 import type { TipsPage } from "./tips-modal";
@@ -1092,7 +1092,8 @@ export class LibraryView extends ItemView {
     // Home's card stays where it is. Taken out and put back between a press and
     // its release, a button never gets its click: the card's X and pictures
     // went dead whenever Home repainted under the pointer.
-    const kept = !searching && this.folder === "" ? this.cardEl : null;
+    const cardShown = homeCardShown(this.query, this.folder, this.host.homeCard()?.kind ?? null);
+    const kept = cardShown ? this.cardEl : null;
     for (const child of Array.from(this.bodyEl.childNodes)) {
       if (child !== kept) child.remove();
     }
@@ -1113,7 +1114,7 @@ export class LibraryView extends ItemView {
     else this.railEl.empty();
     if (this.previewPath !== null && !all.some((e) => e.path === this.previewPath))
       this.hidePreview();
-    if (!searching && this.folder === "") this.paintHomeCard();
+    if (cardShown) this.paintHomeCard();
     if (all.length === 0) {
       const empty = this.bodyEl.createDiv({ cls: "goodobsidian-library-empty" });
       empty.createDiv({ text: t("notebooks.home.empty") });
@@ -1741,7 +1742,17 @@ export class LibraryView extends ItemView {
 
   /** Paint Home again after its card changed from outside. */
   refreshCard(): void {
+    // Asked for (Tips › What's new): a search typed in Home would hide the card.
+    this.clearSearch();
     this.paintNow();
+  }
+
+  private clearSearch(): void {
+    this.query = "";
+    const input = this.contentEl.querySelector<HTMLInputElement>(
+      ".goodobsidian-library-search input",
+    );
+    if (input) input.value = "";
   }
 
   /** Kept across repaints, so its pictures keep playing while the list refreshes. */
@@ -2575,11 +2586,7 @@ export class LibraryView extends ItemView {
 
   private openFolder(folder: string): void {
     this.folder = folder;
-    this.query = "";
-    const input = this.contentEl.querySelector<HTMLInputElement>(
-      ".goodobsidian-library-search input",
-    );
-    if (input) input.value = "";
+    this.clearSearch();
     this.paintNow(true);
     this.app.workspace.requestSaveLayout();
   }

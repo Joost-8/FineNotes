@@ -50,6 +50,18 @@ that repository instead.
      Translate those and run it again; no language should lack a key. The
      plugin fetches its tables at the tag of the version it is running, so a
      translation added after the tag does not reach that version.
+   - **See What's new in real Obsidian.** Last, on `main` as it will be
+     tagged, play the update in the rig:
+     ```bash
+     node .claude/tools/lock.mjs take rig
+     RIG_PORT=<a port of your own> node scripts/ui-gallery/real-obsidian/whats-new-check.mjs x.y.z
+     ```
+     It plays the update from the previous release and checks that Home's
+     card is on screen at the top level and inside a folder: it says "New in
+     x.y.z", every picture is drawn, every new sponsor is thanked, and
+     Tips › What's new brings it back. The preflight refuses the release
+     without a pass for this commit. (3.0.0's first build showed a card nobody saw:
+     Home reopened in a folder, where the card was never drawn.)
 5. Bump the version:
    ```bash
    npm version patch   # or minor / major, or an explicit x.y.z

@@ -264,6 +264,10 @@ own hand. Notebooks now sync page by page.
 
 ### Fixed
 
+- **What's new shows in every folder.** Home with the side rail reopens in
+  the last folder you used, and an update's card, with its thanks to
+  sponsors, was drawn only at the top level; Tips › What's new did nothing
+  there either. The card now sits at the top of Home in any folder.
 - **Ink no longer vanishes when the notebook's file changes while you write**
   ([#273](https://github.com/Joost-8/FineNotes/issues/273)). When the file
   changed on disk before your newest strokes were saved (a sync landing,
