@@ -181,6 +181,70 @@ describe("saved pens on the toolbar (FineNotes#24, #25)", () => {
     expect(state.laserPen).toBeNull();
   });
 
+  /** A bar with saved pen `pen1` and saved laser `las1`, both pinned (FineNotes#374). */
+  async function pinnedLaserBar(handButton: string | null) {
+    const { defaultLayout, setPenSlot } = await import("../../src/view/toolbar-layout");
+    const pen1 = { type: "ball" as const, color: "#1971c2", size: 2, id: "pen1" };
+    const las1 = { type: "laser" as const, color: "#34c759", size: 3.6, hold: true, id: "las1" };
+    const layout = setPenSlot(
+      setPenSlot(defaultLayout(), "saved:pen1" as never, true),
+      "saved:las1" as never,
+      true,
+    );
+    const made = await toolbar("pen");
+    Object.assign(made.state, { penType: "fountain" });
+    Object.assign(made.bar, {
+      layoutNow: layout,
+      handButton,
+      mainPen: { type: "fountain", color: "#000000", size: 3 },
+      penButtonRecent: ["fountain"],
+      closePopover: () => undefined,
+    });
+    (made.bar as unknown as { callbacks: Record<string, unknown> }).callbacks.savedPens = () => [
+      pen1,
+      las1,
+    ];
+    const bar = made.bar as unknown as {
+      tapPenSlot(slot: string, button: null): void;
+      penSlotInHand(): string | null;
+      penButtonPen(): unknown;
+      pressPenKey(key: { saved: string }, saved: unknown): void;
+      applySavedPen(pen: unknown): void;
+      handButton: string | null;
+    };
+    return { ...made, bar, las1 };
+  }
+
+  it("a pinned laser's button never takes over the pen's button (FineNotes#374)", async () => {
+    const { bar, state } = await pinnedLaserBar(null);
+    bar.tapPenSlot("saved:las1", null);
+    expect(state.tool).toBe("laser");
+    expect(bar.penSlotInHand()).toBe("saved:las1");
+    // The pen's own button still holds the fountain pen in hand before.
+    expect(bar.handButton).toBeNull();
+    expect(bar.penButtonPen()).toBeNull();
+  });
+
+  it("marks the laser's own button, whichever way it came in hand (FineNotes#374)", async () => {
+    const { bar, las1 } = await pinnedLaserBar("saved:pen1");
+    // From the saved pens popover, with pinned pen 1 in hand before.
+    bar.applySavedPen(las1);
+    expect(bar.penSlotInHand()).toBe("saved:las1");
+    // So pen 1's button gives pen 1 back, not a tuck of the laser's pill.
+    bar.tapPenSlot("saved:pen1", null);
+    expect(bar.penSlotInHand()).toBe("saved:pen1");
+  });
+
+  it("a saved laser's key in hand changes nothing (FineNotes#374)", async () => {
+    const { bar, las1, calls } = await pinnedLaserBar(null);
+    bar.tapPenSlot("saved:las1", null);
+    const shown = (bar as unknown as { optionsVisible: boolean }).optionsVisible;
+    calls.length = 0;
+    bar.pressPenKey({ saved: "las1" }, las1);
+    expect(calls).toEqual([]);
+    expect((bar as unknown as { optionsVisible: boolean }).optionsVisible).toBe(shown);
+  });
+
   it("names the pen in hand as a saved pen would hold it", async () => {
     const { penOfState } = await import("../../src/view/toolbar");
     expect(penOfState({ tool: "highlighter", color: "#ff0000", size: 8 } as never)).toEqual({

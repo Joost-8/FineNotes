@@ -5411,7 +5411,8 @@ export class InkSurface {
   private putToolInHand(tool: ActiveTool): void {
     if ((tool === "pen" || tool === "highlighter") && this.callbacks.onPenShortcut?.(tool) === true)
       return;
-    if (tool === "laser") this.toolState.laserFromTool = null;
+    // A key, a held key or Present: the default laser, not a saved one (FineNotes#374).
+    if (tool === "laser") this.toolState.laserFromTool = this.toolState.laserPen = null;
     this.setTool(tool);
     this.callbacks.onToolChange?.(tool);
   }

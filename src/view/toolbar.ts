@@ -208,7 +208,7 @@ import { nightHighlighter } from "../canvas/night";
 import { bindPenTypeDrag } from "./pen-type-drag";
 import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
-import { savedPenGlyph } from "./laser-pen-ui";
+import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
 import { movePenType, penTypeOrderOf, shownPenTypes } from "../model/pen-type-order";
 import { bindPillDrag } from "./pill-drag";
 import {
@@ -2615,7 +2615,8 @@ export class Toolbar {
    */
   private tapPenSlot(slot: PenSlotId, button: HTMLElement | null): void {
     const was = this.penSlotInHand();
-    this.handButton = slot;
+    // A laser's button never holds the ink pen's state (FineNotes#374).
+    if (!isLaserPen(slotSavedId(slot) === null ? null : this.slotPen(slot))) this.handButton = slot;
     if (was === slot) {
       this.closePopover();
       this.tuckedByStroke = false;
@@ -4668,8 +4669,9 @@ export class Toolbar {
 
   /** The bar's button the saved laser in hand came from, or `null` (the default laser's is the pen's). */
   private laserSlotInHand(): PenSlotId | null {
-    const slot = this.handButton;
-    if (!this.state.laserPen || !slot || slot === "main") return null;
+    const id = this.state.laserPen?.id;
+    if (!id) return null;
+    const slot: PenSlotId = `saved:${id}`;
     return penSlotsOf(this.laid()).includes(slot) ? slot : null;
   }
 
@@ -6090,7 +6092,7 @@ export class Toolbar {
     }
     if (typeof key === "object") {
       if (!saved) return;
-      this.handButton = "main";
+      if (!isLaserPen(saved)) this.handButton = "main";
       this.applySavedPen(saved);
       return;
     }
@@ -6763,8 +6765,9 @@ export class Toolbar {
       cls: "goodobsidian-wide goodobsidian-pen-row goodobsidian-laser-row",
     });
     laser.toggleClass("is-active", this.state.tool === "laser");
-    const laserIcon = laser.createSpan({ cls: "goodobsidian-laser-row-icon" });
-    iconOrText(laserIcon, "pointer", "");
+    laser
+      .createSpan({ cls: "goodobsidian-laser-row-icon" })
+      .append(laserGlyph(this.laserPill.color(), body.ownerDocument));
     laser.createSpan({ text: t("toolbar.tool.laserPointer") });
     laser.createEl("kbd", { cls: "goodobsidian-saved-pen-key", text: "L" });
     laser.addEventListener("click", () => {

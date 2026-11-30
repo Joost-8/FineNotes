@@ -111,7 +111,8 @@ export function keyPenTarget(
   inHand: PenSlotId | null,
   lastPen: PenSlotId | "main" | null,
 ): PenSlotId | "main" | null {
-  const penInHand = tool === "pen" || tool === "highlighter";
+  // A saved laser is a saved pen too: its key in hand changes nothing (FineNotes#374).
+  const penInHand = tool === "pen" || tool === "highlighter" || tool === "laser";
   if (key === "pen") {
     if (tool === "pen") return null;
     return lastPen !== null && lastPen !== "main" && onBar.includes(lastPen) ? lastPen : "main";

@@ -1,6 +1,6 @@
 /**
  * How a saved laser pointer looks where a saved pen shows (FineNotes#374):
- * its glyph (the laser's own pointer, with a dot of its colour at the tip)
+ * its glyph (a pointer drawn like the pens, its beam in the laser's colour)
  * for the bar, the saved pens' popover and the pen dialog; its sample (a
  * glowing line with a white core, as the page draws it) for the dialog's
  * preview and the settings' list; and the Hold switch the dialog shows for
@@ -9,29 +9,18 @@
 
 import { setIcon } from "obsidian";
 import { t } from "../i18n/translate";
-import { LASER_DEFAULT_WIDTH, isLaserPen } from "../model/saved-laser";
+import { LASER_DEFAULT_WIDTH, LASER_PEN, isLaserPen } from "../model/saved-laser";
 import { type SavedPen, sampleThickness } from "../model/saved-pens";
 import { penGlyph, penSample } from "./pen-glyph-svg";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** The laser's own icon, as the pen menu's laser row has it. */
-export const LASER_ICON = "pointer";
-
 /**
- * The laser's glyph: the pointer icon, with a dot of `color` at its tip,
- * the colour the trail is drawn in (the icon itself stays the theme's).
+ * The laser's glyph: a slim pointer drawn like the pens' outlines, its beam
+ * in `color`, the colour the trail is drawn in (pen-glyphs.ts, "laser").
  */
-export function laserGlyph(color: string): HTMLElement {
-  const glyph = createSpan({
-    cls: "goodobsidian-laser-glyph",
-    attr: { "aria-hidden": "true" },
-  });
-  setIcon(glyph, LASER_ICON);
-  glyph
-    .createSpan({ cls: "goodobsidian-laser-glyph-dot" })
-    .setCssStyles({ backgroundColor: color });
-  return glyph;
+export function laserGlyph(color: string, doc: Document = activeDocument): SVGElement {
+  return penGlyph(LASER_PEN, color, doc);
 }
 
 /**
@@ -82,7 +71,7 @@ export function savedPenGlyph(
   color = pen.color,
   doc: Document = activeDocument,
 ): Element {
-  return isLaserPen(pen) ? laserGlyph(pen.color) : penGlyph(pen.type, color, doc);
+  return isLaserPen(pen) ? laserGlyph(pen.color, doc) : penGlyph(pen.type, color, doc);
 }
 
 /** A saved pen's sample stroke on a `boxW` × `boxH` strip, a laser's glowing trail included. */

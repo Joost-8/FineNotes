@@ -79,6 +79,38 @@ export function penIconParts(pen: string): GlyphPart[] {
         path("M9.8 11h4.4v2.5H9.8z"),
         inkFill("M9.2 13.5h5.6l-.4 6.5-4.8 2z"),
       ];
+    case "laser":
+      return [
+        // A slim pointer: the body with its button, the lens cap, then the
+        // beam in the laser's colour, a dot in a soft glow (FineNotes#374).
+        path("M10.4 1h3.2v11.5h-3.2z"),
+        path("M12 3.8v2.4"),
+        path("M10.8 12.5h2.4l-.3 2h-1.8z"),
+        {
+          tag: "circle",
+          attrs: {
+            cx: "12",
+            cy: "20.2",
+            r: "3.6",
+            transform: TILT,
+            stroke: "none",
+            opacity: "0.3",
+          },
+          ink: true,
+          fill: true,
+        },
+        {
+          tag: "path",
+          attrs: { d: "M12 15.6v3.4", transform: TILT, "stroke-width": "1.5" },
+          ink: true,
+        },
+        {
+          tag: "circle",
+          attrs: { cx: "12", cy: "20.2", r: "1.8", transform: TILT, stroke: "none" },
+          ink: true,
+          fill: true,
+        },
+      ];
     case "highlighter":
       return [
         path("M8.5 1.5h7v10h-7z"),

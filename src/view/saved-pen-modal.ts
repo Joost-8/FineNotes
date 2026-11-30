@@ -38,7 +38,7 @@ import { renderColorPicker } from "./color-picker";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
 import { penGlyph } from "./pen-glyph-svg";
-import { laserGlyph, laserHoldSwitch, savedPenSample } from "./laser-pen-ui";
+import { laserHoldSwitch, savedPenSample } from "./laser-pen-ui";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 
@@ -216,11 +216,7 @@ export class SavedPenModal extends Modal {
       preview.toggleClass("is-light-ink", laser || relativeLuminance(pen.color) > 0.75);
       for (const { type, button } of typeButtons) {
         button.empty();
-        button.append(
-          type === LASER_PEN
-            ? laserGlyph(pen.color)
-            : penGlyph(type, pen.color, body.ownerDocument),
-        );
+        button.append(penGlyph(type, pen.color, body.ownerDocument));
         const on = type === pen.type;
         button.toggleClass("is-active", on);
         button.setAttribute("aria-checked", String(on));
