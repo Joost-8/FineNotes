@@ -2022,6 +2022,8 @@
   "notebooks.home.openInTab": "فتح في علامة تبويب جديدة",
   "notebooks.home.customizeColor": "تخصيص اللون…",
   "notebooks.home.setIcon": "تعيين أيقونة…",
+  "notebooks.home.style": "النمط…",
+  "notebooks.home.icon": "أيقونة",
   "notebooks.home.nameField": "الاسم",
   "notebooks.home.imageUnreadable": "FineNotes: تعذّرت قراءة الصورة — {reason}",
   "notebooks.home.pictureName": "صورة",

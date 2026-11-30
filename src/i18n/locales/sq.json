@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Hape në skedë të re",
   "notebooks.home.customizeColor": "Përshtat ngjyrën…",
   "notebooks.home.setIcon": "Vendos ikonën…",
+  "notebooks.home.style": "Stili…",
+  "notebooks.home.icon": "Ikona",
   "notebooks.home.nameField": "Emri",
   "notebooks.home.imageUnreadable": "FineNotes: nuk e lexova dot figurën — {reason}",
   "notebooks.home.pictureName": "Figurë",

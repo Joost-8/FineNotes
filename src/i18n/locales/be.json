@@ -1858,6 +1858,8 @@
   "notebooks.home.openInTab": "Адкрыць у новай укладцы",
   "notebooks.home.customizeColor": "Змяніць колер…",
   "notebooks.home.setIcon": "Выбраць значок…",
+  "notebooks.home.style": "Стыль…",
+  "notebooks.home.icon": "Значок",
   "notebooks.home.nameField": "Назва",
   "notebooks.home.imageUnreadable": "FineNotes: не ўдалося прачытаць выяву — {reason}",
   "notebooks.home.pictureName": "Выява",

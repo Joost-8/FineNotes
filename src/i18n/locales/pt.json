@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Abrir num novo separador",
   "notebooks.home.customizeColor": "Personalizar cor…",
   "notebooks.home.setIcon": "Definir ícone…",
+  "notebooks.home.style": "Estilo…",
+  "notebooks.home.icon": "Ícone",
   "notebooks.home.nameField": "Nome",
   "notebooks.home.imageUnreadable": "FineNotes: não foi possível ler a imagem — {reason}",
   "notebooks.home.pictureName": "Imagem",

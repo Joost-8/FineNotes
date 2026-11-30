@@ -1612,6 +1612,8 @@
   "notebooks.home.openInTab": "Buka dalam tab baharu",
   "notebooks.home.customizeColor": "Sesuaikan warna…",
   "notebooks.home.setIcon": "Tetapkan ikon…",
+  "notebooks.home.style": "Gaya…",
+  "notebooks.home.icon": "Ikon",
   "notebooks.home.nameField": "Nama",
   "notebooks.home.imageUnreadable": "FineNotes: tidak dapat membaca gambar — {reason}",
   "notebooks.home.pictureName": "Gambar",

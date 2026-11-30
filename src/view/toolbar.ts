@@ -177,7 +177,7 @@ import {
 } from "../model/text-style";
 import type { ListKind } from "../model/text-list";
 import { keyboardHeight } from "./keyboard";
-import { renderColorPicker } from "./color-picker";
+import { applySwatchRim, renderColorPicker } from "./color-picker";
 import { type PenInk, type PenInks, penInkFor, switchPenInk, withPenInk } from "../model/pen-inks";
 import {
   SWOOSH_HEIGHT,
@@ -4123,6 +4123,7 @@ export class Toolbar {
     // On dark pages it is the colour the ink is shown in, as on the page.
     const shown = this.shown(color);
     swatch.setCssStyles({ backgroundColor: shown });
+    applySwatchRim(swatch, shown, parent);
     // The chosen swatch wears a ▾ in whichever of dark or white reads on it.
     swatch.setCssProps({ "--gob-swatch-mark": contrastMark(shown) });
     iconOrText(swatch.createSpan({ cls: "goodobsidian-swatch-mark" }), "chevron-down", "▾");

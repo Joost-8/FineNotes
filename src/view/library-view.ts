@@ -52,8 +52,7 @@ import { coverPalette } from "../model/cover";
 import {
   DEFAULT_FOLDER_COLOR,
   DEFAULT_FOLDER_ICON,
-  FOLDER_COLORS,
-  FOLDER_ICONS,
+  type FolderStyle,
   type FolderStyles,
   cleanName,
   withFolderStyle,
@@ -84,6 +83,7 @@ import { coverUrlNow, loadCover, loadEntries, saveCover, saveEntries } from "./h
 import { acquirePdfWorker, releasePdfWorker } from "./pdf-worker";
 import { thumbnailRasterScale } from "./page-sidebar";
 import { FolderSuggestModal } from "./folder-suggest";
+import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
 import { bindCardHold } from "./card-hold";
 import { RenameModal } from "./rename-modal";
@@ -362,6 +362,7 @@ export class LibraryView extends ItemView {
   /** Each notebook's cards on the page now, to draw one again where it stands. */
   private cards = new Map<string, { el: HTMLElement; leftAt?: number }[]>();
   private pdf: PdfBackdropCache | null = null;
+  private folderStylePopover: FolderStylePopover | null = null;
   private workerHeld = false;
   private refreshTimer = 0;
   private upEl!: HTMLElement;
@@ -766,6 +767,8 @@ export class LibraryView extends ItemView {
   override async onClose(): Promise<void> {
     window.clearTimeout(this.checkTimer);
     this.closed = true;
+    this.folderStylePopover?.close();
+    this.folderStylePopover = null;
     this.unloadPreviews();
     this.pagesOf?.dispose();
     this.pagesOf = null;
@@ -1333,7 +1336,8 @@ export class LibraryView extends ItemView {
       },
     });
     const front = art.createDiv({ cls: "goodobsidian-library-folder-front" });
-    setIcon(front, style.icon ?? DEFAULT_FOLDER_ICON);
+    const icon = style.icon ?? DEFAULT_FOLDER_ICON;
+    if (icon !== "folder") setIcon(front, icon);
     this.starButton(art, folder.path, folder.name);
     const caption = card.createDiv({ cls: "goodobsidian-library-caption" });
     this.nameRow(caption, folder.name, (event) => this.openFolderMenu(event, folder));
@@ -1923,6 +1927,7 @@ export class LibraryView extends ItemView {
       });
       el.toggleClass("is-on", on);
       el.style.setProperty("--gob-depth", String(depth));
+      if (folder !== "") el.dataset.folderPath = folder;
       if (icon) setIcon(el.createSpan({ cls: "goodobsidian-library-rail-icon" }), icon);
       else
         el.createSpan({ cls: "goodobsidian-library-rail-dot" }).style.setProperty(
@@ -3014,18 +3019,14 @@ export class LibraryView extends ItemView {
   private openFolderMenu(event: MouseEvent | KeyboardEvent, folder: FolderTile): void {
     const target = this.app.vault.getFolderByPath(folder.path);
     if (!target) return;
+    const anchor = this.anchorOf(event);
+    const anchorEl = this.anchorCardOf(event, folder.path);
     const menu = this.newMenu();
     menu.addItem((item) =>
       item
-        .setTitle(t("notebooks.home.customizeColor"))
+        .setTitle(t("notebooks.home.style"))
         .setIcon("palette")
-        .onClick(() => this.chooseColor(event, folder.path)),
-    );
-    menu.addItem((item) =>
-      item
-        .setTitle(t("notebooks.home.setIcon"))
-        .setIcon("smile")
-        .onClick(() => this.chooseIcon(event, folder.path)),
+        .onClick(() => this.openFolderStyle(folder, anchor, anchorEl)),
     );
     menu.addSeparator();
     menu.addItem((item) =>
@@ -3096,42 +3097,94 @@ export class LibraryView extends ItemView {
     );
   }
 
-  /** The colours as a menu of their own, the current one ticked. */
-  private chooseColor(event: MouseEvent | KeyboardEvent, path: string): void {
-    const now = this.host.folderStyles()[path]?.color ?? DEFAULT_FOLDER_COLOR;
-    const menu = this.newMenu();
-    for (const option of FOLDER_COLORS) {
-      menu.addItem((item) => {
-        item
-          .setTitle(t(option.name))
-          .setChecked(option.color === now)
-          .onClick(() => this.styleFolder(path, { color: option.color }));
-        const swatch = createSpan({ cls: "goodobsidian-library-swatch" });
-        swatch.style.background = option.color;
-        (item as unknown as { dom: HTMLElement }).dom.prepend(swatch);
-      });
+  /** Viewport coordinates near the button or pointer that opened a menu. */
+  private anchorOf(event: MouseEvent | KeyboardEvent): { x: number; y: number } {
+    const target = event.currentTarget;
+    if (event.type !== "contextmenu" && target instanceof HTMLElement) {
+      const rect = target.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return { x: rect.left + rect.width / 2, y: rect.bottom };
+      }
     }
-    this.show(menu, event);
+    if (event instanceof MouseEvent) return { x: event.clientX, y: event.clientY };
+    return { x: 160, y: 120 };
   }
 
-  private chooseIcon(event: MouseEvent | KeyboardEvent, path: string): void {
-    const now = this.host.folderStyles()[path]?.icon ?? DEFAULT_FOLDER_ICON;
-    const menu = this.newMenu();
-    for (const option of FOLDER_ICONS) {
-      menu.addItem((item) =>
-        item
-          .setTitle(t(option.name))
-          .setIcon(option.id)
-          .setChecked(option.id === now)
-          .onClick(() => this.styleFolder(path, { icon: option.id })),
+  /** Folder card or rail row associated with a menu trigger, so popovers sit beside it. */
+  private anchorCardOf(event: MouseEvent | KeyboardEvent, path: string): HTMLElement | null {
+    const target = event.currentTarget;
+    if (target instanceof HTMLElement) {
+      const card = target.closest<HTMLElement>(
+        ".goodobsidian-library-card, .goodobsidian-library-rail-row",
       );
+      if (card) return card;
     }
-    this.show(menu, event);
+    if (this.bodyEl) {
+      for (const card of Array.from(
+        this.bodyEl.querySelectorAll<HTMLElement>(".goodobsidian-library-card"),
+      )) {
+        if (card.dataset.holdKey === path) return card;
+      }
+    }
+    return null;
+  }
+
+  /** Combined colour-and-icon popover for a folder; changes apply live without closing. */
+  private openFolderStyle(
+    folder: FolderTile,
+    anchor: { x: number; y: number },
+    anchorEl: HTMLElement | null,
+  ): void {
+    this.folderStylePopover?.close();
+    const current = this.host.folderStyles()[folder.path] ?? {};
+    const popover = new FolderStylePopover({
+      name: folder.name,
+      color: current.color,
+      icon: current.icon,
+      anchorEl,
+      anchor,
+      doc: this.containerEl.ownerDocument,
+      onChange: (change) => this.styleFolder(folder.path, change),
+      onClose: () => {
+        if (this.folderStylePopover === popover) this.folderStylePopover = null;
+      },
+    });
+    this.folderStylePopover = popover;
   }
 
   private styleFolder(path: string, change: { color?: string; icon?: string }): void {
-    this.host.setFolderStyles(withFolderStyle(this.host.folderStyles(), path, change));
-    this.paintNow();
+    const next = withFolderStyle(this.host.folderStyles(), path, change);
+    this.host.setFolderStyles(next);
+    this.applyFolderStyleInPlace(path, next[path]);
+  }
+
+  /** Update matching folder cards and rail rows in place so styling never rebuilds or scrolls Home. */
+  private applyFolderStyleInPlace(path: string, style: FolderStyle | undefined): void {
+    const color = style?.color ?? DEFAULT_FOLDER_COLOR;
+    const icon = style?.icon ?? DEFAULT_FOLDER_ICON;
+    if (this.bodyEl) {
+      for (const card of Array.from(
+        this.bodyEl.querySelectorAll<HTMLElement>(".goodobsidian-library-card"),
+      )) {
+        if (card.dataset.holdKey !== path) continue;
+        const cover = card.querySelector<HTMLElement>(".goodobsidian-library-cover.is-folder");
+        if (cover) cover.style.setProperty("--gob-folder", color);
+        const front = card.querySelector<HTMLElement>(".goodobsidian-library-folder-front");
+        if (front) {
+          front.empty();
+          if (icon !== "folder") setIcon(front, icon);
+        }
+      }
+    }
+    if (this.railEl) {
+      for (const row of Array.from(
+        this.railEl.querySelectorAll<HTMLElement>(".goodobsidian-library-rail-row"),
+      )) {
+        if (row.dataset.folderPath !== path) continue;
+        const dot = row.querySelector<HTMLElement>(".goodobsidian-library-rail-dot");
+        if (dot) dot.style.setProperty("--gob-folder", color);
+      }
+    }
   }
 
   // --- Changing files ---------------------------------------------------------
