@@ -1113,7 +1113,9 @@ class PageSlot {
         embedPageLabel(embed.file.basename, embed.target, number, count),
       );
     }
-    if (page) this.el.setCssStyles({ aspectRatio: aspectOf(crop ?? page.geometry) });
+    if (page && !this.inlineOpen) {
+      this.el.setCssStyles({ aspectRatio: aspectOf(crop ?? page.geometry) });
+    }
     this.el.toggleClass(
       "is-transparent",
       Boolean(page && page.backdrop.kind !== "pdf" && page.backdrop.paperColor === "transparent"),
