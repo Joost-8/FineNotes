@@ -3766,19 +3766,8 @@ button.goodobsidian-nav-back.clickable-icon {
   vector-effect: non-scaling-stroke;
 }
 
-/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- settings preview reacts to its own switch; scoped to the settings tab */
-.goodobsidian-settings:has(.ga-handle.is-on) .ga-text-box {
-  stroke: var(--interactive-accent);
-  transform: scaleX(2.3);
-}
-
 .goodobsidian-art-svg .ga-handle {
   fill: var(--interactive-accent);
-  transform: translateX(0);
-}
-
-.goodobsidian-art-svg .ga-handle.is-on {
-  transform: translateX(28px);
 }
 
 .goodobsidian-art-svg .ga-tilt-pen {
@@ -26354,3 +26343,55 @@ button.goodobsidian-library-star.is-on .svg-icon g,
   fill: none;
   stroke: var(--gob-ribbon-outline);
 }
+
+/* --- Polished Settings Art (v2.10 Master Rebrand) --- */
+.goodobsidian-art-svg g[transform] {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.goodobsidian-art-svg .ga-accent-solid { fill: var(--interactive-accent, #7c3aed); stroke: none; }
+.goodobsidian-art-svg .ga-accent-facet { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.80; stroke: none; }
+.goodobsidian-art-svg .ga-accent-soft { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.34; stroke: none; }
+.goodobsidian-art-svg .ga-accent-tint { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.18; stroke: none; }
+.goodobsidian-art-svg .ga-accent-thin { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-accent-crisp { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-accent-line { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-accent-noscale { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-accent-noscale-sm { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-line-noscale { fill: none; stroke: var(--text-muted, #8b92a5); stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-line-thin { fill: none; stroke: var(--text-muted, #8b92a5); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-arrow-muted { fill: none; stroke: #9aa2b8; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-hover-dash { fill: none; stroke: #a8b1c7; stroke-width: 1.25; stroke-dasharray: 2.6 2.2; stroke-linecap: round; }
+.goodobsidian-art-svg .ga-rule-dark { fill: none; stroke: var(--background-modifier-border, #3c4252); stroke-width: 1; }
+.goodobsidian-art-svg .ga-body { fill: #3c4252; stroke: none; }
+.goodobsidian-art-svg .ga-body-facet { fill: #3c4252; fill-opacity: 0.78; stroke: none; }
+.theme-light .goodobsidian-art-svg .ga-body { fill: #2f3545; }
+.theme-light .goodobsidian-art-svg .ga-body-facet { fill: #2f3545; fill-opacity: 0.78; }
+.goodobsidian-art-svg .ga-folder-tab { fill: var(--text-muted, #8b92a5); fill-opacity: 0.22; stroke: none; }
+.goodobsidian-art-svg .ga-hand-fill { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.14; stroke: none; }
+.goodobsidian-art-svg .ga-hand-line { fill: none; stroke: #3c4252; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-finger-ring { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 1.5; stroke-linecap: round; }
+.goodobsidian-art-svg .ga-ink-fill { fill: #1b2a6b; stroke: none; }
+.goodobsidian-art-svg .ga-ink-even { fill: none; stroke: #1b2a6b; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-ink-thin { fill: none; stroke: #1b2a6b; stroke-width: 2; stroke-linecap: round; }
+.goodobsidian-art-svg .ga-ink-broad { fill: none; stroke: #1b2a6b; stroke-width: 5.5; stroke-linecap: round; }
+.goodobsidian-art-svg .ga-handwrite-ink { fill: none; stroke: #1b2a6b; stroke-width: 2.15; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-handwrite-ans { fill: none; stroke: var(--interactive-accent, #7c3aed); stroke-width: 2.35; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-text-box { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.08; stroke: var(--interactive-accent, #7c3aed); stroke-width: 1.6; stroke-dasharray: 3.5 2.5; }
+.goodobsidian-art-svg .ga-text { fill: none; stroke: #6c7385; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-handle { fill: var(--interactive-accent, #7c3aed); stroke: none; }
+.goodobsidian-art-svg .ga-spine-thin { fill: none; stroke: #ffffff; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+.goodobsidian-art-svg .ga-rec-txt { fill: var(--interactive-accent, #7c3aed); }
+.goodobsidian-art-svg .ga-chrome-part { fill: var(--text-faint, #5b6275); fill-opacity: 0.65; stroke: none; }
+.goodobsidian-art-svg .ga-tab-active { fill: var(--interactive-accent, #7c3aed); fill-opacity: 0.60; stroke: none; }
+.goodobsidian-art-svg .ga-marked { fill: rgba(124, 58, 237, 0.20); }
+.goodobsidian-art-svg .ga-menu-card { fill: #1d2027; stroke: #3c4252; stroke-width: 1.1; stroke-linejoin: round; }
+.theme-light .goodobsidian-art-svg .ga-menu-card { fill: #ffffff; stroke: #cbd5e1; }
+.goodobsidian-art-svg .ga-tap-dot { fill: var(--interactive-accent, #7c3aed); stroke: none; }
+.goodobsidian-art-svg .ga-bar-glass-new { fill: #ffffff; fill-opacity: 0.13; stroke: #ffffff; stroke-opacity: 0.52; stroke-width: 1.15; }
+.theme-light .goodobsidian-art-svg .ga-bar-glass-new { fill: #ffffff; fill-opacity: 0.62; stroke: #94a3b8; stroke-opacity: 0.65; }
+.goodobsidian-art-svg .ga-glass-band { fill: #ffffff; fill-opacity: 0.15; stroke: none; }
+.goodobsidian-art-svg .ga-glass-band-thin { fill: #ffffff; fill-opacity: 0.10; stroke: none; }
+.theme-light .goodobsidian-art-svg .ga-glass-band { fill: #cbd5e1; fill-opacity: 0.35; }
+.theme-light .goodobsidian-art-svg .ga-glass-band-thin { fill: #cbd5e1; fill-opacity: 0.22; }
+.goodobsidian-art-svg .ga-glass-rim { fill: none; stroke: #ffffff; stroke-opacity: 0.82; stroke-width: 1; stroke-linecap: round; }
