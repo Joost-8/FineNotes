@@ -34,7 +34,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * what was chosen; the host does it.
  */
 
-
 import { t } from "../i18n/translate";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";

@@ -23,7 +23,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * Obsidian's keyboard cap, keeping the cell above the keyboard).
  */
 
-
 import { fontFamilyOf } from "../model/text-style";
 import type { TextStyle } from "../model/text-style";
 import { lineHeightOf } from "../model/text-style";

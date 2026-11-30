@@ -22,7 +22,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * stays current.
  */
 
-
 import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
 import {

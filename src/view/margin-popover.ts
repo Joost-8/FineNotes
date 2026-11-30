@@ -21,7 +21,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * It only reports what was chosen; the host does it.
  */
 
-
 import {
   MARGIN_MAX_PERCENT,
   MARGIN_MIN_PERCENT,

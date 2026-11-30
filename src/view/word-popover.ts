@@ -13,7 +13,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * - Then rows, each an icon, a label and an optional sub-line.
  */
 
-
 import { t } from "../i18n/translate";
 import { docOf, shownDoc, winOf } from "./host-window";
 

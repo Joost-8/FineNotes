@@ -28,7 +28,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * the view is still.
  */
 
-
 import { paintGraphGeometry, pointLabel, preparedOf } from "../canvas/graph-painter";
 import { type TextKey, t } from "../i18n/translate";
 import type { AngleMode } from "../model/calculator";

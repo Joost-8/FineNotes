@@ -7,7 +7,17 @@ import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
  * `import/import-notebook.ts`; this file only reads, writes and shows.
  */
 
-import { type App, FuzzySuggestModal, Modal, normalizePath, Notice, Platform, Setting, type TFile, TFolder } from "obsidian";
+import {
+  type App,
+  FuzzySuggestModal,
+  Modal,
+  normalizePath,
+  Notice,
+  Platform,
+  Setting,
+  type TFile,
+  TFolder,
+} from "obsidian";
 import {
   IMPORT_EXTENSIONS,
   importNotebooks,

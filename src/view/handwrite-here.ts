@@ -1,4 +1,3 @@
-import { fnIconId } from "./icon-pack";
 /**
  * "Handwrite here" for Markdown notes:
  * 1. The note's notebook: the one its blocks already use, else the notebook
@@ -9,7 +8,7 @@ import { fnIconId } from "./icon-pack";
  * 3. `![[Notebook#id=hw-…]]` goes in at the cursor, and opens for writing.
  */
 
-import { type Editor, MarkdownView, Notice, TFile, addIcon, normalizePath } from "obsidian";
+import { type Editor, MarkdownView, Notice, TFile, normalizePath } from "obsidian";
 import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
 import { emptyDocument, type Page } from "../model/document";
@@ -28,22 +27,7 @@ import { editClosedNotebook, notebookIsOpen, readClosedNotebook } from "./notebo
 import { EmbedInlineEditor, type EmbedInlineEditRequest } from "./embed-inline-editor";
 import { closeAnyInlineEditor, closeInlineEditorIn } from "./inline-editor-registry";
 
-const HANDWRITE_HERE_ICON = "finenotes-handwrite-here";
-const HANDWRITE_HERE_SVG =
-  '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M4 5.5H10M4 19H20"/>' +
-  '<path d="M8 15.5L8.9 12.2L15.4 5.7A1.7 1.7 0 0 1 17.8 8.1L11.3 14.6Z"/>' +
-  "</g>";
-
-import { FINE_NOTES_CUSTOM_SVGS } from "./icon-pack";
-
-let iconRegistered = false;
-
-function ensureHandwriteIcon(): void {
-  if (iconRegistered || typeof addIcon !== "function") return;
-  iconRegistered = true;
-  addIcon(HANDWRITE_HERE_ICON, FINE_NOTES_CUSTOM_SVGS[HANDWRITE_HERE_ICON] ?? HANDWRITE_HERE_SVG);
-}
+import { HANDWRITE_HERE_ICON } from "./icon-pack";
 
 function newSketchId(): string {
   const bytes = new Uint8Array(4);
@@ -277,7 +261,6 @@ export function inlineEditorHost(plugin: GoodObsidianPlugin): {
 }
 
 export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
-  ensureHandwriteIcon();
   let inserting = false;
   const run = (editor: Editor, file: TFile, pick: boolean): void => {
     if (inserting) return;
@@ -339,7 +322,7 @@ export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.handwrite.command"))
-          .setIcon(fnIconId(HANDWRITE_HERE_ICON))
+          .setIcon(HANDWRITE_HERE_ICON)
           .onClick(() => run(editor, file, false)),
       );
     }),

@@ -13,7 +13,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * Pencil works as well as a finger.
  */
 
-
 import { equationFrameSize, equationLayout, paintLayout } from "../canvas/equation-paint";
 import { t } from "../i18n/translate";
 import type { NoteFunction } from "../model/calc-note";

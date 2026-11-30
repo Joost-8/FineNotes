@@ -114,7 +114,7 @@ import {
   slotPenType,
   slotSavedId,
 } from "./toolbar-layout";
-import { WRITING_GUIDES_ICON, ensureWritingGuidesIcon } from "./writing-guides";
+import { WRITING_GUIDES_ICON } from "./writing-guides";
 import { ToolbarEditor } from "./toolbar-edit";
 import { DEFAULT_STICKY_COLOR, STICKY_COLORS } from "../model/sticky-notes";
 import {
@@ -2932,7 +2932,6 @@ export class Toolbar {
    * are on a chevron shows, and a tap there opens their look.
    */
   private addGuidesButton(parent: HTMLElement): HTMLButtonElement {
-    ensureWritingGuidesIcon();
     const label = t("toolbar.tool.guides");
     const button = parent.createEl("button", { cls: "goodobsidian-tool has-caret" });
     iconOrText(button, WRITING_GUIDES_ICON, label);
@@ -8637,7 +8636,8 @@ function shapeGlyph(mode: ShapeMode): SVGElement {
     arrow: "shape-arrow",
     table: "shape-table",
   };
-  const packed = packKey[mode] ? svgFromPack(packKey[mode]!, 22) : null;
+  const key = packKey[mode];
+  const packed = key ? svgFromPack(key, 22) : null;
   if (packed) return packed;
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -9174,7 +9174,7 @@ function eraserModeIcon(el: HTMLElement, mode: EraserMode, label: string): void 
     "svg-icon goodobsidian-eraser-glyph",
   );
   if (packed) {
-    el.appendChild(packed);
+    el.append(packed);
     return;
   }
   const svg = activeDocument.createElementNS(SVG_NS, "svg");

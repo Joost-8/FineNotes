@@ -91,8 +91,7 @@ describe("pen icons", () => {
       for (const part of penIconParts(pen)) {
         expect(part.attrs.transform, pen).toBe("rotate(45 12 12)");
         // A filled ink part is outlined in the icon's colour or not at all, never in ink.
-        if (part.ink && part.fill)
-          expect(["none", "currentColor"], pen).toContain(part.attrs.stroke);
+        if (part.ink) expect(["none", "currentColor"], pen).toContain(part.attrs.stroke);
       }
     }
   });

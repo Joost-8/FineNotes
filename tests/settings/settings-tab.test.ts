@@ -868,8 +868,8 @@ describe("which rows show", () => {
     try {
       const row = renderRow(named(rows(makeTab(makePlugin()).tab), "Shortcuts app"));
       expect(row.extras.map((b) => [b.icon, b.tooltip])).toEqual([
-        ["notebook-pen", "Add the New notebook shortcut"],
-        ["file-input", "Add the PDF to notebook shortcut"],
+        ["fn-icon-notebook-pen", "Add the New notebook shortcut"],
+        ["fn-icon-file-input", "Add the PDF to notebook shortcut"],
       ]);
       for (const button of row.extras) await button.click();
       expect(opened).toEqual([
@@ -1526,7 +1526,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     plugin.settings.lastPen = { type: "brush", color: "#e03131", size: 3 };
     const row = renderRow(named(rows(makeTab(plugin).tab), "Saved pens"));
     expect(row.descEl.text).toBeTruthy();
-    expect(row.extras.map((b) => b.icon)).toEqual(["plus", "rotate-ccw"]);
+    expect(row.extras.map((b) => b.icon)).toEqual(["fn-icon-plus", "fn-icon-rotate-ccw"]);
     row.extras[0].click();
     const dialog = dialogs.penModals.at(-1);
     expect(dialog?.index).toBeNull();
@@ -1576,7 +1576,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     const plugin = makePlugin();
     const [first, second] = plugin.settings.savedPens;
     const pens = penRows(plugin);
-    expect(pens[0].extras.map((b) => b.icon)).toEqual(["trash-2"]);
+    expect(pens[0].extras.map((b) => b.icon)).toEqual(["fn-icon-trash-2"]);
     await pens[0].extras[0].click();
     expect(plugin.settings.savedPens).toHaveLength(7);
     expect(plugin.settings.savedPens[0]).toEqual(second);
@@ -1598,7 +1598,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     const plugin = makePlugin();
     plugin.settings.savedPens = plugin.settings.savedPens.slice(0, 4);
     const row = renderRow(named(rows(makeTab(plugin).tab), "Saved pens"));
-    expect(row.extras[1].icon).toBe("rotate-ccw");
+    expect(row.extras[1].icon).toBe("fn-icon-rotate-ccw");
     dialogs.confirmAnswer = false;
     await row.extras[1].click();
     expect(plugin.settings.savedPens).toHaveLength(4);
@@ -1715,7 +1715,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     expect(slot?.find("goodobsidian-shortcut-sep")?.text).toBe("or");
     expect(slot?.attrs["aria-label"]).toBe("Pen: P or W");
     // Hold is one icon, off; nothing to reset yet; no dropdown.
-    expect(pen.extras.map((extra) => extra.icon)).toEqual(["hand-grab"]);
+    expect(pen.extras.map((extra) => extra.icon)).toEqual(["fn-icon-hand-grab"]);
     expect(pen.dropdowns).toEqual([]);
     // A row with no key shows a dash, and its name says the rest.
     const fit = renderRow(named(all, "Fit the page"));
@@ -1727,7 +1727,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     const all = rows(makeTab(plugin).tab);
     // The hand's built-in way is held, as Space has always been.
     const hand = renderRow(named(all, "Hand"));
-    expect(hand.extras.map((extra) => extra.icon)).toEqual(["hand-grab"]);
+    expect(hand.extras.map((extra) => extra.icon)).toEqual(["fn-icon-hand-grab"]);
     expect(hand.extras[0]?.extraSettingsEl.hasClass("is-active")).toBe(true);
     expect(hand.extras[0]?.extraSettingsEl.attrs["aria-pressed"]).toBe("true");
     const eraser = renderRow(named(all, "Eraser"));
@@ -1746,7 +1746,7 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     const plugin = makePlugin();
     plugin.shortcuts.set("edit.undo", { type: "key", key: "u", mods: [] }, "press");
     const undo = renderRow(named(rows(makeTab(plugin).tab), "Undo"));
-    expect(undo.extras.map((extra) => extra.icon)).toEqual(["rotate-ccw"]);
+    expect(undo.extras.map((extra) => extra.icon)).toEqual(["fn-icon-rotate-ccw"]);
     await undo.extras[0]?.click();
     expect(plugin.shortcuts.customized).toBe(0);
   });
@@ -1997,7 +1997,7 @@ describe("Models on this device", () => {
     const setting = renderRow(named(rows(makeTab(plugin).tab), GRAPE));
     expect(current(setting)).toHaveLength(0);
     const [more] = menuButtons(setting);
-    expect(more.icon).toBe("more-horizontal");
+    expect(more.icon).toBe("fn-icon-more-horizontal");
     await more.click();
     const menu = Menu.shown.at(-1);
     expect(menu?.items.map((i) => [i.title, i.warning])).toEqual([

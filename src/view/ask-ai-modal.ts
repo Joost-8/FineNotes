@@ -25,7 +25,16 @@ import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
  * stays in view.
  */
 
-import { type App, Component, FuzzySuggestModal, MarkdownRenderer, Menu, Modal, Notice, type TFile } from "obsidian";
+import {
+  type App,
+  Component,
+  FuzzySuggestModal,
+  MarkdownRenderer,
+  Menu,
+  Modal,
+  Notice,
+  type TFile,
+} from "obsidian";
 import { t, tn } from "../i18n/translate";
 import {
   ASK_MAX_PAGES,

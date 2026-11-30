@@ -22,8 +22,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * the screen has no note behind it to read a stored colour from.
  */
 
-
-
 import type { EyedropResult } from "../canvas/eyedropper";
 import { t } from "../i18n/translate";
 import { parseHexColor } from "../model/colors";

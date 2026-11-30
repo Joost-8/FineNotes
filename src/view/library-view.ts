@@ -29,7 +29,19 @@ import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
  * opening its notebook on that page with the words lit.
  */
 
-import { Component, ItemView, MarkdownRenderer, Menu, Notice, type TAbstractFile, TFile, TFolder, ToggleComponent, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import {
+  Component,
+  ItemView,
+  MarkdownRenderer,
+  Menu,
+  Notice,
+  type TAbstractFile,
+  TFile,
+  TFolder,
+  ToggleComponent,
+  type ViewStateResult,
+  type WorkspaceLeaf,
+} from "obsidian";
 import {
   ICON_IMPORT_NOTEBOOK,
   PRACTICE_FILE_SUFFIX,

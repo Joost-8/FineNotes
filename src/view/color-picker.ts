@@ -19,8 +19,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * others, so it takes no focus either.
  */
 
-
-
 import { t } from "../i18n/translate";
 import {
   COMMON_COLORS,

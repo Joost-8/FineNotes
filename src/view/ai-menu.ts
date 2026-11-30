@@ -19,7 +19,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * neatness slider ends the menu (`neatness-row.ts`).
  */
 
-
 import { t } from "../i18n/translate";
 import type { AiMenuItem } from "../recognition/ai-menu-model";
 import { menuAnchor, menuPlace } from "./bar-dock-model";

@@ -26,7 +26,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * The model is `toolbar-layout.ts` (pure); this file is the DOM around it.
  */
 
-
 import { type TextKey, t } from "../i18n/translate";
 import { type BarDock, isBarUpright } from "./bar-dock-model";
 import { setToolbarLocked, toolbarLocked } from "./toolbar-lock";

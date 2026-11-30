@@ -15,7 +15,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * (`VaultPaperLibrary.saveDesign`).
  */
 
-
 import { LIGHT_PAPER, drawSynthetic } from "../canvas/backdrop";
 import { PAPER_SWATCHES, RULE_SWATCHES } from "../canvas/paper-style";
 import type { PaperSide } from "../model/document";

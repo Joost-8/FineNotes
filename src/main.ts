@@ -1,4 +1,4 @@
-import { fnIconId, registerFineNotesIcons } from "./view/icon-pack";
+import { fnIconId, registerFineNotesIcons, toolbarIconMarkup } from "./view/icon-pack";
 import { NotebooksSidebar, VIEW_TYPE_NOTEBOOKS } from "./view/notebooks-sidebar";
 import {
   DEFAULT_GALLERY_URL,
@@ -47,8 +47,6 @@ import {
   MarkdownView,
   apiVersion,
   Notice,
-  addIcon,
-  getIcon,
   Platform,
   Plugin,
   type RequestUrlResponse,
@@ -65,12 +63,8 @@ import { type OsFacts, bugFormDevice, bugReportUrl, osName } from "./model/bug-r
 import { readOsFacts } from "./view/os-facts";
 import {
   ICON_IMPORT_NOTEBOOK,
-  ICON_IMPORT_NOTEBOOK_SVG,
   ICON_LIBRARY,
-  ICON_LIBRARY_SVG,
   ICON_NEW_NOTEBOOK,
-  ICON_STYLUS_ONLY,
-  ICON_STYLUS_ONLY_SVG,
   PREVIOUS_PLUGIN_ID,
   VIEW_TYPE_INK,
   VIEW_TYPE_NOTE,
@@ -817,9 +811,6 @@ export default class GoodObsidianPlugin extends Plugin {
       void this.app.workspace.getLeftLeaf(false)?.setViewState({ type: VIEW_TYPE_NOTEBOOKS });
     });
     // FineNotes' own icons, before any button that uses them is made.
-    addIcon(ICON_IMPORT_NOTEBOOK, ICON_IMPORT_NOTEBOOK_SVG);
-    addIcon(ICON_LIBRARY, ICON_LIBRARY_SVG);
-    addIcon(ICON_STYLUS_ONLY, ICON_STYLUS_ONLY_SVG);
     registerFineNotesIcons();
     // The image menu's "Generate with AI" row: the same modal as the AI menu,
     // listed only when an image service is configured.
@@ -999,7 +990,8 @@ export default class GoodObsidianPlugin extends Plugin {
     // The library is the way in: notebooks are made there (its +), not from a ribbon icon of their own.
     // Obsidian keeps a ribbon icon's place (hidden, moved) by its title, so the
     // title stays English; the tooltip shows the language in use.
-    this.addRibbonIcon(fnIconId(ICON_LIBRARY),
+    this.addRibbonIcon(
+      fnIconId(ICON_LIBRARY),
       EN["notebooks.ribbon.library"],
       () => void this.openLibrary(),
     ).setAttribute("aria-label", t("notebooks.ribbon.library"));
@@ -3587,9 +3579,7 @@ export default class GoodObsidianPlugin extends Plugin {
    */
   private async saveWelcomeStickers(notePath: string): Promise<StickerPaths> {
     const paths: Record<string, string> = {};
-    // The toolbar's picture is drawn with Obsidian's own icons, as the bar shows them.
-    const icon = (id: string): string | null => getIcon(id)?.innerHTML ?? null;
-    for (const { key, name, svg } of welcomeStickerFiles(icon)) {
+    for (const { key, name, svg } of welcomeStickerFiles(toolbarIconMarkup)) {
       try {
         const bytes = new TextEncoder().encode(svg).buffer;
         const prepared = { bytes, mime: "image/svg+xml", ext: "svg", width: 0, height: 0 };

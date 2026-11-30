@@ -1,5 +1,4 @@
-import { PEN_ICON_BOX, inkNeedsRim, sampleStroke } from "./pen-glyphs";
-import { FINE_NOTES_PEN_SVGS } from "./icon-pack";
+import { PEN_ICON_BOX, inkNeedsRim, penIconParts, sampleStroke } from "./pen-glyphs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -40,51 +39,27 @@ export function penSample(
   return svg;
 }
 
-/**
- * A pen type's icon as an SVG element: an outline of the pen, its tip in the
- * ink it writes with (pen-glyphs.ts). Ink that would vanish into the surface
- * gets a rim in the icon's colour; its lines are drawn in the icon's colour
- * outright. The toolbar and the settings' saved pens share it.
- */
+/** The tilted pen and its split-facet tip, shared by the toolbar and saved pens. */
 export function penGlyph(pen: string, color: string, doc: Document = activeDocument): SVGElement {
-  const raw = FINE_NOTES_PEN_SVGS[pen] ?? FINE_NOTES_PEN_SVGS.fountain;
-  const host = doc.createElement("div");
-  host.innerHTML = raw;
-  const svg = host.firstElementChild as SVGElement | null;
-  if (!svg) {
-    const fallback = doc.createElementNS(SVG_NS, "svg");
-    fallback.setAttribute("viewBox", `0 0 ${PEN_ICON_BOX} ${PEN_ICON_BOX}`);
-    return fallback;
-  }
-  svg.setAttribute("width", "24");
-  svg.setAttribute("height", "24");
+  const svg = doc.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${PEN_ICON_BOX} ${PEN_ICON_BOX}`);
+  svg.setAttribute("width", String(PEN_ICON_BOX));
+  svg.setAttribute("height", String(PEN_ICON_BOX));
   svg.setAttribute("aria-hidden", "true");
-  const dark = doc.body.hasClass("theme-dark");
-  const rim = inkNeedsRim(color, dark);
-  svg.style.setProperty("--ink", color);
-  svg.style.setProperty("--hl", color);
-  svg.style.setProperty(
-    "--ink-facet",
-    rim && dark
-      ? `color-mix(in srgb, ${color}, #ffffff 14%)`
-      : dark
-        ? `color-mix(in srgb, ${color}, #181a20 12%)`
-        : `color-mix(in srgb, ${color}, #241c1a 16%)`,
-  );
-  svg.style.setProperty(
-    "--hl-facet",
-    dark
-      ? `color-mix(in srgb, ${color}, #181a20 12%)`
-      : `color-mix(in srgb, ${color}, #241c1a 12%)`,
-  );
-  if (rim) {
-    const tip = svg.querySelector<SVGElement>('[fill^="var(--ink"], [fill^="var(--hl"]');
-    if (tip) {
-      tip.setAttribute("stroke", "currentColor");
-      tip.setAttribute("stroke-width", "1.1");
-      tip.setAttribute("stroke-linejoin", "round");
-      tip.style.paintOrder = "stroke fill";
+  const darkInk = inkNeedsRim(color, true);
+  const lightInk = !darkInk && inkNeedsRim(color, false);
+  const rim = darkInk ? "goodobsidian-pen-rim-dark" : lightInk ? "goodobsidian-pen-rim-light" : "";
+  const facet = pen === "highlighter" ? " is-highlighter" : darkInk ? " is-dark-ink" : "";
+  for (const part of penIconParts(pen)) {
+    const path = doc.createElementNS(SVG_NS, "path");
+    for (const [name, value] of Object.entries(part.attrs)) path.setAttribute(name, value);
+    if (part.ink) path.setAttribute("fill", color);
+    if (part.ink === "base" && rim) path.setAttribute("class", rim);
+    if (part.ink === "facet") {
+      path.setAttribute("class", `goodobsidian-pen-ink-facet${facet}`);
+      path.setAttribute("color", color);
     }
+    svg.append(path);
   }
   return svg;
 }

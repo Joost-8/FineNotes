@@ -17,7 +17,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * - **Mouse:** the same hold, on pointer events.
  */
 
-
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { isElement, winOf } from "./host-window";
 

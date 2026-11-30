@@ -17,8 +17,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * `finish`): one sweep is one undo step.
  */
 
-
-
 import type { InkStyle } from "../model/format-painter";
 import { swallowGhostClick } from "./ghost-click";
 import { onTap } from "./selection-bar";

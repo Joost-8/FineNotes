@@ -401,7 +401,7 @@ describe("New notebook context menu", () => {
     expect(items).toHaveLength(3);
     expect(items[0]).toMatchObject({
       title: "New notebook",
-      icon: "notebook-pen",
+      icon: "fn-icon-notebook-pen",
       section: "action-primary",
     });
     items[0].click();
@@ -612,6 +612,14 @@ describe("registration", () => {
     const command = registered.commands.find((c) => c.id === "turn-selection-into-text");
     expect(command?.name).toBe("Turn selection into text");
     expect((command as { hotkeys?: unknown } | undefined)?.hotkeys).toBeUndefined();
+  });
+
+  it("registers FineNotes drawings under the IDs its controls use", async () => {
+    await load();
+    expect(addedIcons.get("finenotes-notebook-import")).toContain("M3.5 7.5H7.2M3.5 16.5H7.2");
+    expect(addedIcons.get("fn-icon-notebook-pen")).toContain("<path");
+    expect(addedIcons.has("notebook-pen")).toBe(false);
+    expect(addedIcons.has("finenotes-import-notebook")).toBe(false);
   });
 
   it("registers the notebook view, the ribbon button and the two link handlers", async () => {

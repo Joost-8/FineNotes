@@ -11,7 +11,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * are, so they scroll and zoom with it.
  */
 
-
 import type { Page, PageRegion } from "../model/document";
 import { onTap } from "./selection-bar";
 

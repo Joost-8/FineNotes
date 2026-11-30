@@ -4,7 +4,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * practised without touching a notebook.
  */
 
-
 import { recognizeShape } from "../ink/shape-recognizer";
 import { detectScribble } from "../ink/scribble";
 import { SCENE_HEIGHT, SCENE_WIDTH, scrawl } from "../model/tip-scenes";

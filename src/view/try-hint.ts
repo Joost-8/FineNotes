@@ -5,7 +5,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * the ✓ fills with the accent, and the try ends by itself a moment later.
  */
 
-
 import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
 import { tipScene } from "../model/tip-scenes";

@@ -39,7 +39,17 @@ import { INTERFACE_LANGUAGES, resolveLanguage } from "./i18n/languages";
 import { LANGUAGE_ALIASES, drawLanguageRow } from "./view/language-row";
 import { obsidianLanguage } from "./view/interface-language";
 import { type ArtId, artStateOf, drawArt, paintArt } from "./view/settings-art";
-import { type App, Menu, Platform, PluginSettingTab, type Setting, type SettingControl, type SettingDefinition, type SettingDefinitionGroup, type SettingDefinitionItem } from "obsidian";
+import {
+  type App,
+  Menu,
+  Platform,
+  PluginSettingTab,
+  type Setting,
+  type SettingControl,
+  type SettingDefinition,
+  type SettingDefinitionGroup,
+  type SettingDefinitionItem,
+} from "obsidian";
 import { ICON_NEW_NOTEBOOK, SIZES } from "./constants";
 import {
   SIMPLE_PARTS,

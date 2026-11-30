@@ -13,95 +13,85 @@ import { relativeLuminance } from "../model/cover";
 /** The pen types a glyph exists for (`PenTypeSpec.id`). */
 export type GlyphPen = "fountain" | "ball" | "brush" | "calligraphy" | "highlighter";
 
-/**
- * One SVG element of a glyph. `ink`: painted in the pen's ink colour, not the
- * icon's. An `attrs.stroke` of "none" keeps a filled part unoutlined.
- */
+/** A filled piece of a pen. Ink faces can follow the selected ink colour. */
 export interface GlyphPart {
-  tag: "path" | "circle";
   attrs: Record<string, string>;
-  ink?: boolean;
-  /** Filled rather than outlined. */
-  fill?: boolean;
+  ink?: "base" | "facet";
 }
 
-/** The pen icons' view box: 24 × 24, outlined at 1.6 like the rest of the bar. */
+/** The pen icons' view box. */
 export const PEN_ICON_BOX = 24;
 
-/**
- * The pens lean 45° like a pen in the hand, tip at the lower left. Each is
- * drawn upright (tip down) and turned about the box's centre.
- */
+/** The pens are drawn upright, then tilted around the centre. */
 const TILT = "rotate(45 12 12)";
 
-const path = (d: string, extra: Partial<GlyphPart> = {}): GlyphPart => ({
-  tag: "path",
-  attrs: { d, transform: TILT },
-  ...extra,
-});
+type Faces = readonly [face: string, facet: string];
 
-/** A tip filled with ink, unoutlined so it keeps its drawn size. */
-const inkFill = (d: string): GlyphPart => ({
-  tag: "path",
-  attrs: { d, transform: TILT, stroke: "none" },
-  ink: true,
-  fill: true,
-});
+const COLLAR: Faces = [
+  "M7.2 3.1A1.5 1.5 0 0 1 8.7 1.6H15.3A1.5 1.5 0 0 1 16.8 3.1V4.9Q16.8 5.4 16.3 5.4H7.7Q7.2 5.4 7.2 4.9Z",
+  "M12 1.6H15.3A1.5 1.5 0 0 1 16.8 3.1V4.9Q16.8 5.4 16.3 5.4H12Z",
+];
+const HIGHLIGHTER_COLLAR: Faces = [
+  "M6.4 3.1A1.5 1.5 0 0 1 7.9 1.6H16.1A1.5 1.5 0 0 1 17.6 3.1V4.9Q17.6 5.4 17.1 5.4H6.9Q6.4 5.4 6.4 4.9Z",
+  "M12 1.6H16.1A1.5 1.5 0 0 1 17.6 3.1V4.9Q17.6 5.4 17.1 5.4H12Z",
+];
+const GRIPS: Partial<Record<GlyphPen, Faces>> = {
+  ball: [
+    "M7.9 6.8H16.1Q16.7 6.8 16.6 7.45L15.55 11.65Q15.4 12.15 14.9 12.15H9.1Q8.6 12.15 8.45 11.65L7.4 7.45Q7.3 6.8 7.9 6.8Z",
+    "M12 6.8H16.1Q16.7 6.8 16.6 7.45L15.55 11.65Q15.4 12.15 14.9 12.15H12Z",
+  ],
+  highlighter: [
+    "M7.7 6.8H16.3Q16.82 6.8 16.64 7.33L16.03 9.03Q15.9 9.45 15.45 9.45H8.55Q8.1 9.45 7.97 9.03L7.36 7.33Q7.18 6.8 7.7 6.8Z",
+    "M12 6.8H16.3Q16.82 6.8 16.64 7.33L16.03 9.03Q15.9 9.45 15.45 9.45H12Z",
+  ],
+};
+const TIPS: Record<GlyphPen, Faces> = {
+  ball: [
+    "M9.66 13.55H14.34Q14.96 13.55 14.82 14.16L13.19 20.08Q13.14 20.25 13.14 20.45V20.75A1.14 1.14 0 0 1 10.86 20.75V20.45Q10.86 20.25 10.81 20.08L9.18 14.16Q9.04 13.55 9.66 13.55Z",
+    "M12 13.55H14.34Q14.96 13.55 14.82 14.16L13.19 20.08Q13.14 20.25 13.14 20.45V20.75A1.14 1.14 0 0 1 12 21.89Z",
+  ],
+  brush: [
+    "M8.15 6.8H15.85Q16.3 6.8 16.45 7.25C18.45 12.65 15.5 18.6 9.9 21.9C10.6 17.95 7.1 13.65 7.6 7.35Q7.65 6.8 8.15 6.8Z",
+    "M12 6.8H15.85Q16.3 6.8 16.45 7.25C18.45 12.65 15.5 18.6 9.9 21.9C12.25 17.7 12.95 12.15 12 6.8Z",
+  ],
+  calligraphy: [
+    "M8.25 6.8H15.75Q16.2 6.8 16.34 7.22L17.4 11.9Q17.54 12.45 17.39 13L16.48 17.3Q16.41 17.64 16.1 17.77L8.2 21.52Q7.68 21.76 7.62 21.19L6.59 12.95Q6.5 12.35 6.64 11.8L7.68 7.25Q7.79 6.8 8.25 6.8Z M12 10.04A1.12 1.12 0 1 0 12 12.28A1.12 1.12 0 1 0 12 10.04Z",
+    "M12 6.8H15.75Q16.2 6.8 16.34 7.22L17.4 11.9Q17.54 12.45 17.39 13L16.48 17.3Q16.41 17.64 16.1 17.77L12 19.72V12.28A1.12 1.12 0 0 0 12 10.04Z",
+  ],
+  fountain: [
+    "M8.3 6.8H15.7Q16.1 6.8 16.35 7.25C18.2 9.8 18.55 12.5 17.2 15.1C16 17.45 14.4 19.6 12.65 21.9V14.45A1.5 1.5 0 1 0 11.35 14.45V21.9C9.6 19.6 8 17.45 6.8 15.1C5.45 12.5 5.8 9.8 7.65 7.25Q7.9 6.8 8.3 6.8Z",
+    "M12 6.8H15.7Q16.1 6.8 16.35 7.25C18.2 9.8 18.55 12.5 17.2 15.1C16 17.45 14.4 19.6 12.65 21.9V14.45A1.5 1.5 0 0 0 12 11.6Z",
+  ],
+  highlighter: [
+    "M8.37 10.85H15.63Q16.15 10.85 16.15 11.37V18.35Q16.15 18.65 15.86 18.77L8.46 21.69Q7.85 21.93 7.85 21.27V11.37Q7.85 10.85 8.37 10.85Z",
+    "M12 10.85H15.63Q16.15 10.85 16.15 11.37V18.35Q16.15 18.65 15.86 18.77L12 20.3Z",
+  ],
+};
 
-/** Each pen type's outline icon, its tip in ink. Unknown types get the fountain pen's. */
+function body([face, facet]: Faces): GlyphPart[] {
+  return [
+    { attrs: { d: face, transform: TILT, fill: "currentColor" } },
+    {
+      attrs: {
+        d: facet,
+        transform: TILT,
+        fill: "var(--gob-icon-body-facet, rgba(128,128,128,0.22))",
+      },
+    },
+  ];
+}
+
+/** The two faces of each piece, from collar to tip. Unknown pens use fountain. */
 export function penIconParts(pen: string): GlyphPart[] {
-  switch (pen) {
-    case "ball":
-      return [
-        path("M9.8 1.5h4.4v11H9.8z"),
-        // The clip.
-        path("M14.2 3h1.3v6.5"),
-        // The cone in ink, then the ball.
-        inkFill("M9.4 12.5h5.2l-1.8 7.4h-1.6z"),
-        {
-          tag: "circle",
-          attrs: { cx: "12", cy: "21.4", r: "1.2", transform: TILT, stroke: "none" },
-          ink: true,
-          fill: true,
-        },
-      ];
-    case "brush":
-      return [
-        path("M10.6 1.5h2.8l.4 9h-3.6z"),
-        // The ferrule, then the bristles.
-        path("M9.6 10.5h4.8v3H9.6z"),
-        inkFill("M9.6 13.5h4.8c0 3.6-1.4 6.2-2.4 9-1-2.8-2.4-5.4-2.4-9z"),
-      ];
-    case "calligraphy":
-      return [
-        // The holder, then the broad, square-cut nib.
-        path("M10.6 1.5h2.8v9.5h-2.8z"),
-        path("M9.8 11h4.4v2.5H9.8z"),
-        inkFill("M9.2 13.5h5.6l-.4 6.5-4.8 2z"),
-      ];
-    case "highlighter":
-      return [
-        path("M8.5 1.5h7v10h-7z"),
-        path("M9.2 11.5h5.6l-.6 3H9.8z"),
-        // The chisel tip.
-        inkFill("M9.8 14.5h4.4v3.2l-4.4 3.3z"),
-      ];
-    default:
-      return [
-        path("M10.2 1.5h3.6v7.5h-3.6z"),
-        // The grip, then the nib in ink, its breather hole and slit in the icon's colour.
-        path("M9.6 9h4.8v2.4H9.6z"),
-        inkFill(
-          "M12 22.5c-1.9-3.8-3-6.6-3-8.9 0-.9.3-1.6.8-2.2h4.4c.5.6.8 1.3.8 2.2 0 2.3-1.1 5.1-3 8.9z",
-        ),
-        {
-          tag: "circle",
-          attrs: { cx: "12", cy: "14.8", r: "0.75", transform: TILT, stroke: "none" },
-          fill: true,
-        },
-        { tag: "path", attrs: { d: "M12 16.3v3.8", transform: TILT, "stroke-width": "0.9" } },
-      ];
-  }
+  const type = Object.prototype.hasOwnProperty.call(TIPS, pen) ? (pen as GlyphPen) : "fountain";
+  const grip = GRIPS[type];
+  const [face, facet] = TIPS[type];
+  return [
+    ...body(type === "highlighter" ? HIGHLIGHTER_COLLAR : COLLAR),
+    ...(grip ? body(grip) : []),
+    { attrs: { d: face, transform: TILT, stroke: "none" }, ink: "base" },
+    { attrs: { d: facet, transform: TILT, stroke: "none" }, ink: "facet" },
+  ];
 }
 
 /**

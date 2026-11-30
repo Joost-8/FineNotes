@@ -14,7 +14,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * instead. The host puts the pages, the tool and the zoom back on `onEnd`.
  */
 
-
 import { t } from "../i18n/translate";
 import { swallowGhostClick } from "./ghost-click";
 import { docOf, winOf } from "./host-window";

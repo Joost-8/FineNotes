@@ -14,7 +14,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * frame's top-right handle, where it took presses meant for a resize.
  */
 
-
 import type { ImageElement, Page, SlideRef } from "../model/document";
 import type { PageBox } from "../canvas/page-layout";
 import { fromImageLocal, transformOf } from "../canvas/image-geometry";

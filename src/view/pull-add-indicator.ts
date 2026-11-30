@@ -12,7 +12,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * takes a pointer. The surface drives it every frame of a drag.
  */
 
-
 import type { ScrollDirection } from "../model/document";
 import { t } from "../i18n/translate";
 

@@ -13,7 +13,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * and the settings are written once, when the slider is let go.
  */
 
-import { addIcon } from "obsidian";
 import { t } from "../i18n/translate";
 import type { GoodObsidianSettings } from "../settings-data";
 import { dragRange } from "./range-drag";
@@ -31,23 +30,6 @@ import {
 import { renderColorPicker } from "./color-picker";
 
 export { WRITING_GUIDES_ICON };
-const WRITING_GUIDES_SVG =
-  '<g transform="scale(4.1667)" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
-  '<rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/>' +
-  '<path d="M3.5 9h17M3.5 14.5h17"/>' +
-  '<path d="M9.5 3.5v17M15 3.5v17" stroke-opacity="0.38" stroke-dasharray="2 2"/>' +
-  "</g>";
-
-import { FINE_NOTES_CUSTOM_SVGS } from "./icon-pack";
-
-let guideIconRegistered = false;
-
-export function ensureWritingGuidesIcon(): void {
-  if (guideIconRegistered || typeof addIcon !== "function") return;
-  guideIconRegistered = true;
-  addIcon(WRITING_GUIDES_ICON, FINE_NOTES_CUSTOM_SVGS[WRITING_GUIDES_ICON] ?? WRITING_GUIDES_SVG);
-}
-
 /** Every binding over one settings object hears a change to any notebook's guides. */
 const listenersBySettings = new WeakMap<GoodObsidianSettings, Set<(path: string) => void>>();
 

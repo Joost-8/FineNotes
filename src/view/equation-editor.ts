@@ -7,7 +7,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * (`floating-window.ts`), so it moves and closes the same way.
  */
 
-
 import type { WindowPlace } from "../model/calculator-store";
 import { equationFrameSize, equationLayout, paintLayout } from "../canvas/equation-paint";
 import { FloatingWindow } from "./floating-window";

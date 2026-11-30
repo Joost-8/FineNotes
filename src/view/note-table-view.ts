@@ -10,7 +10,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * back; Return goes to the cell below, adding a row at the foot.
  */
 
-
 import {
   addColumn,
   addRow,

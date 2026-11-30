@@ -12,7 +12,15 @@ import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
  * on any side of the note, and where pictures are kept.
  */
 
-import { Notice, Scope, TextFileView, type App, type Modifier, type TFile, type WorkspaceLeaf } from "obsidian";
+import {
+  Notice,
+  Scope,
+  TextFileView,
+  type App,
+  type Modifier,
+  type TFile,
+  type WorkspaceLeaf,
+} from "obsidian";
 import { nightColor } from "../canvas/night";
 import { VIEW_TYPE_NOTE } from "../constants";
 import { t, type TextKey } from "../i18n/translate";

@@ -28,7 +28,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * Obsidian's variables, dark flavour, whatever the app theme is.
  */
 
-
 import { renderColorMixer, renderColorPicker } from "./color-picker";
 import type { Bounds } from "../model/document";
 import { FILL_OPACITIES, nearestFillOpacity } from "../model/shape-style";

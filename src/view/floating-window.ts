@@ -19,7 +19,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * window keeps its own styles.
  */
 
-
 import {
   WINDOW_MIN,
   WINDOW_PILL,

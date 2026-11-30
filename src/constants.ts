@@ -202,46 +202,6 @@ export const ICON_NEW_NOTEBOOK = "notebook-pen";
  */
 export const ICON_IMPORT_NOTEBOOK = "finenotes-notebook-import";
 
-/**
- * The import icon's drawing for `addIcon`, whose box is 100 × 100: Lucide's
- * 24 × 24 paths in a group scaled up, so the stroke Obsidian sets on every
- * icon (`--icon-stroke`, in 24-unit terms) scales with them and the line
- * weight matches the built-in icons.
- */
-export const ICON_IMPORT_NOTEBOOK_SVG =
-  '<g transform="scale(4.1667)" fill="none" stroke="currentColor" ' +
-  'stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>' +
-  '<path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/>' +
-  '<path d="M21 3l-8 8"/><path d="M13 6v5h5"/>' +
-  "</g>";
-
-/**
- * "Stylus only": FineNotes' own icon, registered with `addIcon` on load.
- * Lucide's hand with a slash through it, so it reads as "the hand does
- * nothing" on a tablet, where Lucide's touchpad icons look like a laptop's
- * trackpad. The hand's paths are Lucide's; the slash is the one its "off"
- * icons use. Drawn in the same 100 × 100 box as the import icon.
- */
+/** The FineNotes-owned icons registered on load. */
 export const ICON_STYLUS_ONLY = "finenotes-stylus-only";
-
-export const ICON_STYLUS_ONLY_SVG =
-  '<g transform="scale(4.1667)" fill="none" stroke="currentColor" ' +
-  'stroke-linecap="round" stroke-linejoin="round">' +
-  '<path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/>' +
-  '<path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/>' +
-  '<path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/>' +
-  '<path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>' +
-  '<path d="m2 2 20 20"/>' +
-  "</g>";
-
-/** The library's own ribbon icon: books on a shelf, filled so it reads heavier than the outline icons round it. */
 export const ICON_LIBRARY = "finenotes-library";
-export const ICON_LIBRARY_SVG =
-  '<g transform="scale(4.1667)" stroke-linecap="round" stroke-linejoin="round">' +
-  '<rect x="3" y="4" width="5" height="16" rx="1.2" fill="currentColor"/>' +
-  '<rect x="9.5" y="2.5" width="5" height="17.5" rx="1.2" fill="currentColor" opacity="0.55"/>' +
-  '<rect x="16" y="5" width="5" height="15" rx="1.2" fill="none" stroke="currentColor" ' +
-  'stroke-width="2" transform="rotate(-12 18.5 12.5)"/>' +
-  '<path d="M2 21.5h20" fill="none" stroke="currentColor" stroke-width="2"/>' +
-  "</g>";

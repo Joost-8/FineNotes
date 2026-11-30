@@ -54,6 +54,39 @@ describe("the drawings", () => {
     expect(shown("erase-hover")).not.toEqual(shown("erase"));
   });
 
+  it("draws a toolbar body for Compact", () => {
+    const on = state({ lookStyle: "compact" }).on;
+    expect(
+      parts(ART.style).some((part) => part.cls === "ga-bar" && artPartOn(part.when ?? "", on)),
+    ).toBe(true);
+  });
+
+  it("shows each optional Simple Look part only when it is selected", () => {
+    const partsBySetting = [
+      ["ribbon", "sribbon"],
+      ["leftSidebar", "sleft"],
+      ["rightSidebar", "sright"],
+      ["statusBar", "sstatus"],
+    ] as const;
+    for (const [setting, key] of partsBySetting) {
+      const part = parts(ART.simpleLook).find((shape) => shape.when === `${key}=on`);
+      expect(part, setting).toBeDefined();
+      const visible = (simpleLookShow: GoodObsidianSettings["simpleLookShow"]) =>
+        artPartOn(part?.when ?? "", state({ simpleLook: true, simpleLookShow }).on);
+      expect(visible([setting])).toBe(true);
+      expect(visible([])).toBe(false);
+    }
+  });
+
+  it("widens the text resize drawing when dragging is enabled", () => {
+    const width = (textDragSize: boolean) =>
+      parts(ART.textDrag).find(
+        (part) =>
+          part.cls === "ga-text-box" && artPartOn(part.when ?? "", state({ textDragSize }).on),
+      )?.attrs?.width;
+    expect(Number(width(true))).toBeGreaterThan(Number(width(false)));
+  });
+
   it("draw Colours inside the Looks preview, so the chosen palette reaches Obsidian's settings window", () => {
     const [outer] = ART.palette;
     expect(outer?.tag).toBe("g");

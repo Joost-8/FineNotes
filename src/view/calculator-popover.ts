@@ -37,7 +37,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * and what is remembered `model/calculator-store.ts`.
  */
 
-
 import { type MathBox, layoutWithEnding } from "../model/calc-display";
 import {
   type AngleMode,

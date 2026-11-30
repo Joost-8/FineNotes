@@ -12,7 +12,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * Both only report a choice; the host turns it into a command.
  */
 
-
 import {
   type CoverRuling,
   type PageGeometry,

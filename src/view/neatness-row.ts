@@ -9,8 +9,6 @@ import { setFineNotesIcon as setIcon } from "./icon-pack";
  * ("with explanation").
  */
 
-
-
 import { t } from "../i18n/translate";
 import { NEATNESS_STEPS, neatnessOf } from "../recognition/writer/neatness";
 import { dragRange } from "./range-drag";

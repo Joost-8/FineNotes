@@ -1621,7 +1621,10 @@ export class PageSidebar {
     );
     this.addLevelItems(menu, at);
     menu.addItem((item) =>
-      item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
+      item
+        .setTitle(t("view.contents.remove"))
+        .setIcon(fnIconId("list-x"))
+        .onClick(act("contents-remove")),
     );
     menu.showAtMouseEvent(event);
   }
@@ -2131,7 +2134,10 @@ export class PageSidebar {
     );
     if (titled) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
+        item
+          .setTitle(t("view.contents.remove"))
+          .setIcon(fnIconId("list-x"))
+          .onClick(act("contents-remove")),
       );
     }
     if (!this.single) {
@@ -2157,14 +2163,23 @@ export class PageSidebar {
       menu.addSeparator();
     } else {
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.addBefore")).setIcon(fnIconId("file-plus")).onClick(act("add-before")),
+        item
+          .setTitle(t("view.sidebar.addBefore"))
+          .setIcon(fnIconId("file-plus"))
+          .onClick(act("add-before")),
       );
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.addAfter")).setIcon(fnIconId("file-plus-2")).onClick(act("add-after")),
+        item
+          .setTitle(t("view.sidebar.addAfter"))
+          .setIcon(fnIconId("file-plus-2"))
+          .onClick(act("add-after")),
       );
       menu.addSeparator();
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.duplicatePage")).setIcon(fnIconId("copy")).onClick(act("duplicate")),
+        item
+          .setTitle(t("view.sidebar.duplicatePage"))
+          .setIcon(fnIconId("copy"))
+          .onClick(act("duplicate")),
       );
     }
     // A cover is not paper: it changes design and colour, not template.
@@ -2241,7 +2256,10 @@ export class PageSidebar {
     );
     if (titled) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
+        item
+          .setTitle(t("view.contents.remove"))
+          .setIcon(fnIconId("list-x"))
+          .onClick(act("contents-remove")),
       );
     }
     menu.addItem((item) =>
