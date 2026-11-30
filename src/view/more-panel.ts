@@ -160,6 +160,7 @@ export class MorePanel {
     private readonly actions: MorePanelActions,
   ) {
     this.el = shownDoc().body.createDiv({ cls: "goodobsidian-more" });
+    this.el.dataset.ignoreSwipe = "true";
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-labelledby", this.titleId);
     this.body = this.el.createDiv({ cls: "goodobsidian-more-body" });

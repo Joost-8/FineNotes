@@ -10896,6 +10896,7 @@ input[type="range"].goodobsidian-player-scrubber {
   flex-direction: column;
   gap: 6px;
   padding: 2px 14px 6px;
+  touch-action: pan-y;
 }
 
 .goodobsidian-more-body::-webkit-scrollbar-track,
@@ -10946,7 +10947,7 @@ input[type="range"].goodobsidian-player-scrubber {
 
 /* The panel scrolls when it is taller than the screen. Its cards must not
    shrink to fit instead: a shrunk card hides its last rows (seen on the iPad). */
-.goodobsidian-more > * {
+.goodobsidian-more-body > * {
   flex-shrink: 0;
 }
 

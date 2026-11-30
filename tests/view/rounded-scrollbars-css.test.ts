@@ -37,6 +37,11 @@ describe("rounded container scrollbars", () => {
     expect(shell).not.toMatch(/overflow-y:\s*auto/);
     const inner = ruleBody(".goodobsidian-more-body");
     expect(inner).toMatch(/overflow-y:\s*auto/);
+    expect(inner).toMatch(/flex:\s*1 1 auto/);
+    expect(inner).toMatch(/min-height:\s*0/);
+    expect(inner).toMatch(/touch-action:\s*pan-y/);
+    expect(ruleBody(".goodobsidian-more > *")).not.toMatch(/flex-shrink:\s*0/);
+    expect(ruleBody(".goodobsidian-more-body > *")).toMatch(/flex-shrink:\s*0/);
   });
 
   it("insets popover and search list scroll containers away from rounded corners", () => {
