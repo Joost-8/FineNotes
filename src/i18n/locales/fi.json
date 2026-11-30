@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Avaa uudessa välilehdessä",
   "notebooks.home.customizeColor": "Muokkaa väriä…",
   "notebooks.home.setIcon": "Aseta kuvake…",
+  "notebooks.home.style": "Tyyli…",
+  "notebooks.home.icon": "Kuvake",
   "notebooks.home.nameField": "Nimi",
   "notebooks.home.imageUnreadable": "FineNotes: kuvaa ei voitu lukea – {reason}",
   "notebooks.home.pictureName": "Kuva",
