@@ -38,12 +38,18 @@ import {
   type PaperTheme,
 } from "../canvas/backdrop";
 import { paintWritingGuides } from "../canvas/writing-guides";
+import { extensionBackdrop } from "../canvas/paper-extension";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { inlineKeyVerdict } from "./inline-editor-keys";
 import { WriteHold } from "./write-hold";
 import { TemplatePickerModal } from "./template-picker";
 import { ConfirmModal } from "../ui/confirm-modal";
-import { pickImageFiles, prepareImageBytes, saveImageAttachment } from "./image-import";
+import {
+  pickImageFiles,
+  prepareImageBytes,
+  releaseCanvas,
+  saveImageAttachment,
+} from "./image-import";
 import { copyPictureToSystemClipboard } from "./picture-clipboard";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { VaultImageCache } from "./image-cache";
@@ -116,6 +122,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private fauxBgEl: HTMLElement | null = null;
   private fauxHeaderEl: HTMLElement | null = null;
   private fauxCanvasEl: HTMLCanvasElement | null = null;
+  /** Ends an open bottom-resize drag (commit its height or not); null when none is open. */
+  private resizeFinish: ((commit: boolean) => void) | null = null;
   private fauxHeaderPx = 0;
   private mountedPillRow = false;
   private guidesStyle: WritingGuideStyle | null = null;
@@ -908,13 +916,29 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     ctx.clearRect(0, 0, pxW, pxH);
     const scale = cssW / page.geometry.width;
     const headerPageH = paintH / scale;
-    const theme = this.effectivePaperTheme();
-    const geom = { width: page.geometry.width, height: headerPageH };
     ctx.save();
     ctx.scale(scale * dpr, scale * dpr);
-    const phase = { x: 0, y: -headerPageH };
+    this.paintPaperBlock(ctx, page, headerPageH, scale, scale * dpr, { x: 0, y: -headerPageH });
+    ctx.restore();
+  }
+
+  /**
+   * Paper (and writing guides) for a block of `pageH` page px that lies beside the page:
+   * the faux header above it and the resize extension below it. Designed paper that would
+   * repeat at the seam extends as plain paper (`canvas/paper-extension.ts`).
+   */
+  private paintPaperBlock(
+    ctx: CanvasRenderingContext2D,
+    page: Page,
+    pageH: number,
+    cssPerPage: number,
+    pixelScale: number,
+    phase: { x: number; y: number },
+  ): void {
+    const theme = this.effectivePaperTheme();
+    const geom = { width: page.geometry.width, height: pageH };
     if (page.backdrop.kind !== "pdf") {
-      drawSynthetic(ctx, page.backdrop, geom, theme, 1, undefined, phase);
+      drawSynthetic(ctx, extensionBackdrop(page.backdrop, geom), geom, theme, 1, undefined, phase);
     }
     if (this.guidesStyle) {
       const look = pageLook(page.backdrop, theme);
@@ -925,12 +949,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         { minX: 0, minY: 0, maxX: geom.width, maxY: geom.height },
         this.guidesStyle,
         look.paper,
-        scale,
-        scale * dpr,
+        cssPerPage,
+        pixelScale,
         phase,
       );
     }
-    ctx.restore();
   }
 
   private syncStageAspect(): void {
@@ -970,7 +993,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     const win = this.stageEl.ownerDocument?.defaultView ?? window;
     const startCssH = Math.max(40, Math.ceil(startH * cssPerPage));
     const fauxCssH = Math.max(600, Math.min(1600, Math.ceil((win.innerHeight || 1000) * 1.5)));
-    const dpr = Math.max(1, win.devicePixelRatio || 1);
+    const dpr = Math.min(3, Math.max(1, win.devicePixelRatio || 1));
     const canvas = this.stageEl.createEl("canvas", { cls: "goodobsidian-inline-faux-canvas" });
     canvas.setAttribute("aria-hidden", "true");
     canvas.width = Math.max(1, Math.round(cssW * dpr));
@@ -986,29 +1009,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     });
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      const fauxPageH = fauxCssH / cssPerPage;
-      const theme = this.effectivePaperTheme();
-      const geom = { width: page.geometry.width, height: fauxPageH };
-      const phase = { x: 0, y: startH };
       ctx.save();
       ctx.scale(cssPerPage * dpr, cssPerPage * dpr);
-      if (page.backdrop.kind !== "pdf") {
-        drawSynthetic(ctx, page.backdrop, geom, theme, 1, undefined, phase);
-      }
-      if (this.guidesStyle) {
-        const look = pageLook(page.backdrop, theme);
-        const fauxPage: Page = { ...page, geometry: geom };
-        paintWritingGuides(
-          ctx,
-          fauxPage,
-          { minX: 0, minY: 0, maxX: geom.width, maxY: geom.height },
-          this.guidesStyle,
-          look.paper,
-          cssPerPage,
-          cssPerPage * dpr,
-          phase,
-        );
-      }
+      this.paintPaperBlock(ctx, page, fauxCssH / cssPerPage, cssPerPage, cssPerPage * dpr, {
+        x: 0,
+        y: startH,
+      });
       ctx.restore();
     }
     return canvas;
@@ -1038,6 +1044,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       e.preventDefault();
       e.stopPropagation();
       pointerId = e.pointerId;
+      this.resizeFinish = finish;
       startY = e.clientY;
       startH = page.geometry.height;
       pendingH = startH;
@@ -1051,6 +1058,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         : pageLook(page.backdrop, this.effectivePaperTheme()).paper;
       this.req.slotEl.setCssStyles({ aspectRatio: "" });
       this.stageEl.setCssStyles({ backgroundColor: fill });
+      if (fauxCanvas) releaseCanvas(fauxCanvas);
       fauxCanvas?.remove();
       fauxCanvas = this.mountResizeFaux(page, startH, cssW, cssPerPage);
       this.stageEl.addClass("is-resizing");
@@ -1070,29 +1078,41 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         flushPreview();
       }
     };
-    const onUp = (e: PointerEvent): void => {
-      if (pointerId === null || e.pointerId !== pointerId) return;
+    const finish = (commit: boolean): void => {
+      if (pointerId === null) return;
       if (rafId && typeof win.cancelAnimationFrame === "function") {
         win.cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      try {
+        if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);
+      } catch {
+        // The handle may already be gone with the block.
+      }
       pointerId = null;
+      this.resizeFinish = null;
       this.stageEl?.removeClass("is-resizing");
       this.stageEl?.setCssStyles({ backgroundColor: "" });
       const page = this.doc?.pages[0];
-      if (page && pendingH !== page.geometry.height) {
+      if (commit && page && pendingH !== page.geometry.height) {
         page.geometry = { ...page.geometry, height: pendingH };
         this.manualHeight = pendingH;
         this.revision++;
         this.syncStageAspect();
         this.surface?.refreshInlinePage(page.id);
         this.scheduleSave();
-      } else {
+      } else if (commit) {
         this.syncStageAspect();
       }
-      fauxCanvas?.remove();
+      if (fauxCanvas) {
+        releaseCanvas(fauxCanvas);
+        fauxCanvas.remove();
+      }
       fauxCanvas = null;
+    };
+    const onUp = (e: PointerEvent): void => {
+      if (pointerId === null || e.pointerId !== pointerId) return;
+      finish(true);
     };
     handle.addEventListener("pointerdown", onDown);
     handle.addEventListener("pointermove", onMove);
@@ -1202,6 +1222,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   close(force = false): Promise<boolean> {
     if (this.closing) return this.closing;
     this.closing = (async () => {
+      // A drag still open: its new height is part of what is saved.
+      this.resizeFinish?.(true);
       if (this.saveTimer !== null) {
         window.clearTimeout(this.saveTimer);
         this.saveTimer = null;
@@ -1231,6 +1253,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     if (this.disposed) return;
     this.disposed = true;
     this.closed = true;
+    this.resizeFinish?.(false);
     this.guides?.dispose();
     this.guides = null;
     if (this.saveTimer !== null) {
