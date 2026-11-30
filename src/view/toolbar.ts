@@ -3160,10 +3160,7 @@ export class Toolbar {
         child.remove();
     }
     button.removeClass("goodobsidian-icon-fallback");
-    const glyph = lassoGlyph(mode, 22);
-    // Less margin than the card's, so it is as large as the icons beside it.
-    glyph.setAttribute("viewBox", "2.5 2.5 27 27");
-    button.prepend(glyph);
+    button.prepend(lassoGlyph(mode, "toolbar"));
     button.setAttribute("aria-label", LASSO_SELECT_TIPS[mode]);
   }
 
@@ -5301,7 +5298,7 @@ export class Toolbar {
         cls: "goodobsidian-shape goodobsidian-lasso-mode clickable-icon",
         attr: { type: "button", "aria-label": LASSO_MODE_LABELS[option] },
       });
-      button.append(lassoGlyph(option, 24));
+      button.append(lassoGlyph(option, "row"));
       button.toggleClass("is-active", option === mode);
       button.setAttribute("aria-pressed", String(option === mode));
       button.addEventListener("click", () => {
@@ -8691,22 +8688,22 @@ function shapeGlyph(mode: ShapeMode): SVGElement {
 }
 
 /**
- * The lasso card uses a larger, centered preview. The toolbar and docked
- * row request their own icon size and keep the icon pack's standard framing.
+ * Lasso icons share their artwork across the card, toolbar and docked row.
+ * Frame the packed 24-unit and inline 32-unit artwork in their own units.
  */
-function lassoGlyph(mode: LassoMode, size?: number): SVGElement {
-  const pixels = size ?? 32;
+function lassoGlyph(mode: LassoMode, placement: "card" | "toolbar" | "row" = "card"): SVGElement {
+  const pixels = placement === "card" ? 30 : placement === "toolbar" ? 22 : 24;
   if (mode === "freehand" || mode === "rect") {
     const packed = svgFromPack(mode === "rect" ? "lasso-rect" : "lasso-freehand", pixels);
     if (packed) {
-      if (size === undefined) {
+      if (placement === "toolbar") {
         packed.setAttribute("viewBox", mode === "rect" ? "1.5 1.5 21 21" : "1.5 1 21 21");
       }
       return packed;
     }
   }
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", "0 0 32 32");
+  svg.setAttribute("viewBox", placement === "toolbar" ? "2.5 2.5 27 27" : "0 0 32 32");
   svg.setAttribute("width", String(pixels));
   svg.setAttribute("height", String(pixels));
   svg.setAttribute("aria-hidden", "true");
