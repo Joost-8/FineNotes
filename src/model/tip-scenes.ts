@@ -4,8 +4,8 @@
  * A picture is a little loop drawn on a 320 x 180 sheet: shapes, each with
  * tracks saying how it moves over one loop (offset 0 to 1). The plugin ships
  * no image files, so a scene is ink and marks, and costs a few hundred bytes.
- * The pages in them are a student's biology notes, written by a single-stroke
- * hand so the pen can write them as it does ink.
+ * The pages in them are a student's biology notes, in a print hand of
+ * separate letters, so the pen can write them as it does ink.
  */
 
 export const SCENE_WIDTH = 320;
@@ -233,59 +233,45 @@ function humps(x: number, y: number, width: number, seed: number, height: number
 }
 
 /**
- * A single-stroke handwriting: each letter a pen path from the last letter's
- * end to its own, so the words write themselves like ink. x-height 9, baseline
- * 0, y down. `[advance, path]`; a path's first segment joins from the pen.
+ * A print hand: each letter its own strokes, the pen lifting between them and
+ * between letters, so the words write themselves like ink, letter by letter.
+ * x-height 9, ascenders 17, baseline 0, y down. `[advance, path]`; every path
+ * starts with a move, so nothing joins one letter to the next.
  */
 export const LETTERS: Readonly<Record<string, readonly [number, string]>> = {
-  a: [12, "C3 -5 6 -9 9 -9C5 -11 1 -8 1 -4C1 0 6 0 9 -9C8 -5 8 0 12 -2"],
-  b: [12, "C3 -3 8 -12 8 -17C8 -21 5 -20 4 -15L3 -1C4 -6 8 -9 9 -8C11 -6 8 0 4 -1C6 -2 9 -3 12 -3"],
-  c: [10, "C0.5 -4 3 -9 7 -9C4.5 -10 1.2 -8 1.2 -4C1.2 0 6 1 10 -2"],
-  d: [13, "C3 -5 6 -9 9 -9C5 -11 1 -8 1 -4C1 0 6 0 9 -9L10 -19C9 -12 8 -1 13 -2"],
-  e: [10, "C5 -2 9 -5 8 -8C7 -10 3 -9 2 -5C1 -1 5 1 10 -2"],
-  f: [10, "C3 -3 8 -12 8 -17C8 -21 5 -20 4 -15C3 -8 3 0 3 6C3 9 6 6 5 3C4 0 8 -1 10 -3"],
-  g: [12, "C3 -5 6 -9 9 -9C5 -11 1 -8 1 -4C1 0 6 0 9 -9C9 -3 9 4 7 7C5 10 1 8 4 3C6 0 10 -1 12 -2"],
-  h: [
-    14,
-    "C3 -3 8 -12 8 -17C8 -21 5 -20 4 -15L3 0C4 -5 7 -9 9 -9C11 -9 10 -4 10 -2C10 -1 12 -1 14 -3",
-  ],
-  i: [8, "C2 -3 3 -7 4 -9C3 -5 3 -1 5 -1C6 -1 7 -2 8 -3M4 -13L4.3 -12.5M8 -3"],
-  j: [8, "C2 -3 3 -7 4 -9C4 -3 4 4 2 7C0 10 -2 7 2 3C4 1 7 -1 8 -3M4 -13L4.3 -12.5M8 -3"],
-  k: [
-    13,
-    "C3 -3 8 -12 8 -17C8 -21 5 -20 4 -15L3 0C4 -5 8 -10 9 -8C10 -6 6 -5 4 -5C7 -4 8 -1 10 -1C11 -1 12 -2 13 -3",
-  ],
-  l: [10, "C3 -3 8 -12 8 -17C8 -21 5 -20 4 -15C3 -9 3 -1 6 -1C8 -1 9 -2 10 -3"],
-  m: [
-    19,
-    "C1 -3 3 -7 3 -9L3 0C4 -5 6 -9 8 -9C10 -9 9 -4 9 0C10 -5 12 -9 14 -9C16 -9 15 -4 15 -2C15 -1 17 -1 19 -3",
-  ],
-  n: [14, "C1 -3 3 -7 3 -9L3 0C4 -5 7 -9 9 -9C11 -9 10 -4 10 -2C10 -1 12 -1 14 -3"],
-  o: [12, "C3 -5 6 -9 8 -9C4 -10 1 -7 1 -4C1 0 7 1 8 -5C8 -8 6 -9 5 -8C7 -6 10 -3 12 -3"],
-  p: [12, "C2 -3 3 -7 4 -9L2 8C3 -3 6 -9 9 -9C12 -8 9 0 5 -1C7 -2 10 -3 12 -3"],
-  q: [12, "C3 -5 6 -9 9 -9C5 -11 1 -8 1 -4C1 0 6 0 9 -9L8 8C9 2 10 -1 12 -3"],
-  r: [12, "C2 -3 3 -6 4 -9C5 -8 7 -8 8 -9C7 -6 7 -2 9 -2C10 -2 11 -2.5 12 -3"],
-  s: [10, "C2 -3 4 -6 6 -10C8 -6 9 -2 6 0C4 1 2 0 2 -1C4 -1 7 -2 10 -3"],
-  t: [10, "C2 -3 4 -10 5 -17C4 -10 3 -1 6 -1C8 -1 9 -2 10 -3M1 -10L9 -11M10 -3"],
-  u: [14, "C2 -3 3 -7 3 -9C2 -4 2 -1 5 -1C7 -1 9 -6 10 -9C9 -5 9 -1 11 -1C12 -1 13 -2 14 -3"],
-  v: [14, "C2 -3 3 -7 4 -9C4 -5 5 -1 7 -1C9 -2 11 -6 10 -9C12 -7 13 -6 14 -6"],
-  w: [
-    18,
-    "C2 -3 3 -7 3 -9C2 -4 3 -1 5 -1C7 -1 8 -5 9 -8C8 -4 9 -1 11 -1C13 -2 15 -6 14 -9C16 -7 17 -6 18 -6",
-  ],
-  x: [11, "C2 -4 6 -9 8 -9C6 -6 7 0 11 -2M10 -8L3 -0.5M11 -2"],
-  y: [
-    12,
-    "C2 -3 3 -7 3 -9C2 -4 2 -1 5 -1C7 -1 9 -6 10 -9C10 -3 10 4 8 7C6 10 2 8 5 3C7 0 10 -1 12 -3",
-  ],
-  z: [11, "C3 -4 5 -9 8 -9L2 0C5 -2 8 0 11 -3"],
-  A: [16, "M0 0L7 -18L14 0M3 -7L11 -7M16 0"],
-  D: [15, "M1 0L1 -18C12 -18 14 -4 1 0M15 0"],
-  N: [16, "M0 0L1 -18L12 0L13 -18M16 0"],
-  P: [12, "M1 0L1 -18C11 -19 11 -8 1 -9M12 0"],
-  R: [13, "M1 0L1 -18C10 -19 10 -9 1 -9L11 0M13 0"],
-  T: [15, "M0 -18L14 -18M7 -18L7 0M15 0"],
-  " ": [7, "M7 -2"],
+  a: [10.5, "M7 -7C5.5 -9.8 0 -9.5 0 -4.5C0 0.5 5.5 0.8 7 -2.5M7 -9L7 0"],
+  b: [10.5, "M0 -17L0 0M0 -5C1 -10 7 -10 7 -4.5C7 1 1 1 0 -3"],
+  c: [10, "M7 -7.5C5.5 -9.8 0 -9.5 0 -4.5C0 0.5 5.5 0.8 7 -1.5"],
+  d: [10.5, "M7 -7C5.5 -9.8 0 -9.5 0 -4.5C0 0.5 5.5 0.8 7 -2.5M7 -17L7 0"],
+  e: [10, "M0.3 -4.5L7 -4.5C7.3 -9.5 0.5 -10.5 0 -5C-0.4 0.3 5 1.2 7 -1.5"],
+  f: [8, "M6 -15.5C4.5 -17.8 2 -17 2 -14L2 0M0 -9L5.5 -9"],
+  g: [10.5, "M7 -7C5.5 -9.8 0 -9.5 0 -4.5C0 0.5 5.5 0.8 7 -2.5M7 -9L7 4C7 8 2 8.5 0.5 5"],
+  h: [10.5, "M0 -17L0 0M0 -5C1 -10 7 -10 7 -5L7 0"],
+  i: [5, "M1 -9L1 0M1 -13L1 -12.4"],
+  j: [6, "M3 -9L3 4C3 7.5 0 7.5 -1 5M3 -13L3 -12.4"],
+  k: [9.5, "M0 -17L0 0M6.5 -9L0.5 -4L6.5 0"],
+  l: [5, "M1 -17L1 0"],
+  m: [14, "M0 -9L0 0M0 -5C0.5 -10 5 -10 5 -5L5 0M5 -5C5.5 -10 10 -10 10 -5L10 0"],
+  n: [10.5, "M0 -9L0 0M0 -5C1 -10 7 -10 7 -5L7 0"],
+  o: [10.5, "M3.5 -9C-1 -9 -1 0 3.5 0C8 0 8 -9 3.5 -9"],
+  p: [10.5, "M0 -9L0 7M0 -5C1 -10 7 -10 7 -4.5C7 1 1 1 0 -3"],
+  q: [10.5, "M7 -7C5.5 -9.8 0 -9.5 0 -4.5C0 0.5 5.5 0.8 7 -2.5M7 -9L7 7"],
+  r: [8, "M0 -9L0 0M0 -5C1 -9 4 -10 6 -8.5"],
+  s: [9, "M6 -8C4.5 -10 0 -9.5 0.5 -6.8C1 -4.5 6 -5 6 -2.2C6 1 1 0.8 0 -1"],
+  t: [7, "M2 -14L2 -1.5C2 0 4 0.5 5 -0.5M0 -9L5 -9"],
+  u: [10.5, "M0 -9L0 -4C0 1 7 1 7 -4M7 -9L7 0"],
+  v: [10.5, "M0 -9L3.5 0L7 -9"],
+  w: [13.5, "M0 -9L2.5 0L5 -7L7.5 0L10 -9"],
+  x: [10, "M0 -9L7 0M7 -9L0 0"],
+  y: [10.5, "M0 -9L3.5 0M7 -9L2 7"],
+  z: [10, "M0 -9L7 -9L0 0L7 0"],
+  A: [15, "M0 0L6 -17L12 0M2.5 -6L9.5 -6"],
+  D: [13, "M0 0L0 -17C11 -17 11 0 0 0"],
+  N: [13.5, "M0 0L0 -17L10 0L10 -17"],
+  P: [11.5, "M0 0L0 -17C9 -17 9 -8 0 -8"],
+  R: [12, "M0 0L0 -17C9 -17 9 -8 0 -8L8 0"],
+  T: [14, "M0 -17L12 -17M6 -17L6 0"],
+  " ": [6, "M6 0"],
 };
 
 /** What the pictures' pages say. Their lengths cover the widths scenes ask for. */
@@ -3522,10 +3508,11 @@ const SCENES = {
     typed("The cell is the unit of life.", 56, 40, 168, "print", { opacity: shownFrom(0.14) }),
     // The pen touches below: a handwriting section opens across the note.
     frame(52, 62, 216, 62, "soft", 6, { opacity: shownFrom(0.34) }, true),
-    written(handwrite("nucleus", 70, 96, 70, 11), 0.4, 0.58),
-    line("M160 90L200 80", "ink", 2, { opacity: shownFrom(0.62) }),
-    ink(ellipsePath(222, 78, 22, 12), { opacity: shownFrom(0.64) }),
-    typed("It holds the DNA.", 56, 134, 104, "print", { opacity: shownFrom(0.76) }),
+    ink(ellipsePath(110, 93, 40, 22), { opacity: shownFrom(0.44) }),
+    dot(116, 95, 7, "ink", { opacity: shownFrom(0.5) }),
+    line("M124 92L170 86", "ink", 1.5, { opacity: shownFrom(0.54) }),
+    written(handwrite("nucleus", 176, 92, 66, 11), 0.56, 0.72),
+    typed("It holds the DNA.", 56, 134, 104, "print", { opacity: shownFrom(0.78) }),
   ),
   handwriteHere: sc(
     0.88,
@@ -3552,16 +3539,41 @@ const SCENES = {
     0.86,
     desk(),
     box(20, 12, 280, 156, "page", 8),
-    // Shaky lines, lassoed, then written again neater in the same hand.
+    group({ opacity: shownFrom(0.58) }, line("M36 60H284M36 96H284M36 132H284", "rule", 1)),
+    // Uneven lines, lassoed, then written again neater in the same hand.
     group(
       { opacity: shownUntil(0.56) },
-      ink(humps(40, 56, 150, 41, 12)),
-      ink(humps(44, 92, 190, 42, 13)),
-      ink(humps(38, 130, 120, 43, 11)),
+      group(
+        {
+          rotate: [
+            [0, -4],
+            [1, -4],
+          ],
+        },
+        ink(handwrite("the cell cycle", 46, 58, 120, 13)),
+      ),
+      group(
+        {
+          rotate: [
+            [0, 3],
+            [1, 3],
+          ],
+        },
+        ink(handwrite("cells divide by mitosis", 36, 98, 220, 11)),
+      ),
+      group(
+        {
+          rotate: [
+            [0, -2],
+            [1, -2],
+          ],
+        },
+        ink(handwrite("gene expression", 52, 134, 150, 14)),
+      ),
     ),
     {
       kind: "path",
-      d: ellipsePath(140, 92, 116, 60),
+      d: ellipsePath(150, 96, 126, 62),
       tone: "accent",
       width: 1.8,
       dashed: true,
@@ -3574,8 +3586,7 @@ const SCENES = {
       typed("Beautify", 210, 24, 56, "ink"),
     ),
     taps(240, 33, [0.48]),
-    group({ opacity: shownFrom(0.58) }, line("M36 60H284M36 96H284M36 132H284", "rule", 1)),
-    written(handwrite("the cell cycle", 40, 58, 150, 12), 0.58, 0.7, false),
+    written(handwrite("the cell cycle", 40, 58, 130, 12), 0.58, 0.7, false),
     written(handwrite("cells divide by mitosis", 40, 94, 200, 12), 0.68, 0.8, false),
     written(handwrite("gene expression", 40, 130, 140, 12), 0.78, 0.9, false),
   ),
@@ -3675,32 +3686,52 @@ const SCENES = {
     box(254, 18, 24, 24, "accent", 6, { opacity: shownFrom(0.14) }),
     line("M259 25h14M259 30h14M259 35h14", "page", 1.5, { opacity: shownFrom(0.14) }),
     taps(266, 30, [0.12]),
-    written(handwrite("the krebs cycle", 44, 50, 140, 12), 0.3, 0.5),
-    written(handwrite("cellular respiration", 44, 82, 180, 12), 0.52, 0.74),
-    written(handwrite("chloroplast", 44, 114, 110, 12), 0.76, 0.92),
+    written(handwrite("the krebs cycle", 44, 50, 140, 12), 0.3, 0.48),
+    written(handwrite("cellular respiration", 44, 82, 180, 12), 0.54, 0.72),
+    written(handwrite("chloroplast", 44, 114, 110, 12), 0.78, 0.92),
   ),
   holdToolbar: sc(
-    0.7,
+    0.4,
     desk(),
-    box(24, 12, 272, 36, "page", 18),
-    frame(24, 12, 272, 36, "soft", 18),
-    icon("lasso", 50, 30, "print", 18),
-    icon("penTool", 84, 30, "print", 18),
-    icon("eraserTool", 118, 30, "print", 18),
-    icon("type", 152, 30, "print", 18),
-    // Held, the Shapes button lifts and slides to the front of the bar.
+    // The bar along the top, until it is held by its empty space and moved.
     group(
-      { x: movedTo(-152, 0.3, 0.56), y: movedTo(-2, 0.24, 0.3) },
-      box(175, 19, 22, 22, "soft", 6, { opacity: between(0.2, 0.6) }),
-      icon("shapes", 186, 30, "accent", 18),
+      { opacity: shownUntil(0.6) },
+      box(24, 12, 272, 36, "page", 18),
+      frame(24, 12, 272, 36, "soft", 18),
+      // The other tools make room as Shapes is dragged to the front.
+      group(
+        { x: movedTo(34, 0.24, 0.42) },
+        icon("lasso", 50, 30, "print", 18),
+        icon("penTool", 84, 30, "print", 18),
+        icon("eraserTool", 118, 30, "print", 18),
+        icon("type", 152, 30, "print", 18),
+      ),
+      group(
+        { x: movedTo(-136, 0.24, 0.42), y: movedTo(-3, 0.18, 0.22) },
+        box(175, 19, 22, 22, "soft", 6, { opacity: between(0.16, 0.44) }),
+        icon("shapes", 186, 30, "accent", 18),
+      ),
+      box(24, 58, 272, 110, "page", 8),
+      word(40, 100, 160, 61, 12),
+      word(40, 136, 120, 62, 12),
     ),
-    holdRing(186, 30, 0.06, 0.26),
-    // Then the whole bar is held by its empty space and dropped on the left.
-    frame(10, 56, 36, 116, "accent", 18, { opacity: between(0.66, 0.92) }, true),
-    holdRing(260, 30, 0.6, 0.72),
-    box(24, 76, 272, 92, "page", 8),
-    word(40, 112, 160, 61, 12),
-    word(40, 146, 120, 62, 12),
+    holdRing(186, 30, 0.04, 0.18),
+    holdRing(250, 30, 0.46, 0.56),
+    frame(10, 12, 36, 156, "accent", 18, { opacity: between(0.5, 0.6) }, true),
+    // Docked on the left, in its new order.
+    group(
+      { opacity: shownFrom(0.62) },
+      box(10, 12, 36, 156, "page", 18),
+      frame(10, 12, 36, 156, "soft", 18),
+      icon("shapes", 28, 36, "print", 18),
+      icon("lasso", 28, 64, "print", 18),
+      icon("penTool", 28, 92, "print", 18),
+      icon("eraserTool", 28, 120, "print", 18),
+      icon("type", 28, 148, "print", 18),
+      box(56, 12, 256, 156, "page", 8),
+      word(72, 60, 160, 61, 12),
+      word(72, 96, 120, 62, 12),
+    ),
   ),
   eraseKinds: sc(
     0.82,
@@ -3748,27 +3779,35 @@ const SCENES = {
         icon("star", x + 38, y + 8, "soft", 11),
       ];
     }),
-    // A star tapped: the sticker joins Favorites.
+    // A star tapped: the sticker joins Favorites, which then holds only it.
     icon("star", 146, 64, "accent", 11, { opacity: shownFrom(0.3) }),
     taps(146, 64, [0.28]),
     taps(72, 32, [0.54]),
+    group(
+      { opacity: shownFrom(0.58) },
+      box(40, 50, 240, 112, "page", 0),
+      box(50, 56, 46, 46, "desk", 8),
+      dot(73, 79, 12, "green"),
+      icon("star", 88, 64, "accent", 11),
+    ),
   ),
   spelling: sc(
     0.84,
     desk(),
     box(20, 12, 280, 156, "page", 8),
     word(40, 50, 90, 81, 12),
-    ink(handwrite("protien", 140, 50, 76, 12)),
+    ink(handwrite("protien", 140, 50, 76, 12), { opacity: shownUntil(0.64) }),
+    written(handwrite("protein", 140, 50, 76, 12), 0.66, 0.8),
     {
       kind: "path",
       d: "M140 58q3 3 6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t6 0t4 0",
       tone: "red",
       width: 1.4,
-      motion: { opacity: shownFrom(0.12) },
+      motion: { opacity: between(0.12, 0.62) },
     },
     taps(176, 46, [0.3]),
     group(
-      { opacity: shownFrom(0.34) },
+      { opacity: between(0.34, 0.62) },
       box(110, 70, 150, 74, "page", 10),
       frame(110, 70, 150, 74, "soft", 10),
       typed("You wrote protien", 122, 78, 110, "print"),
