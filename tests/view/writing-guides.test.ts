@@ -183,3 +183,174 @@ it.each([
     expect(upright.toggleGuidesPopover).toHaveBeenCalledOnce();
   },
 );
+
+it("opens the Writing Guides menu sheet with an on/off switch and keeps it open when toggled off", () => {
+  interface SwitchEl {
+    tag: string;
+    classes: Set<string>;
+    attrs: Map<string, string>;
+    children: SwitchEl[];
+    listeners: Map<string, Array<() => void>>;
+    createDiv: (opts?: { cls?: string }) => SwitchEl;
+    createEl: (tag: string, opts?: { cls?: string; attr?: Record<string, string> }) => SwitchEl;
+    createSpan: (opts?: { cls?: string; text?: string }) => SwitchEl;
+    addClass: (...c: string[]) => void;
+    toggleClass: (c: string, on: boolean) => void;
+    hasClass: (c: string) => boolean;
+    setAttribute: (k: string, v: string) => void;
+    addEventListener: (t: string, fn: () => void) => void;
+    click: () => void;
+  }
+  const makeNode = (tag = "div", opts?: { cls?: string; attr?: Record<string, string> }) => {
+    const classes = new Set<string>((opts?.cls ?? "").split(/\s+/).filter(Boolean));
+    const attrs = new Map<string, string>(Object.entries(opts?.attr ?? {}));
+    const listeners = new Map<string, Array<() => void>>();
+    const children: SwitchEl[] = [];
+    const el: SwitchEl = {
+      tag,
+      classes,
+      attrs,
+      children,
+      listeners,
+      createDiv: (o) => {
+        const c = makeNode("div", o);
+        children.push(c);
+        return c;
+      },
+      createEl: (t, o) => {
+        const c = makeNode(t, o);
+        children.push(c);
+        return c;
+      },
+      createSpan: (o) => {
+        const c = makeNode("span", o);
+        children.push(c);
+        return c;
+      },
+      addClass: (...cs) => {
+        for (const c of cs) classes.add(c);
+      },
+      toggleClass: (c, on) => {
+        if (on) classes.add(c);
+        else classes.delete(c);
+      },
+      hasClass: (c) => classes.has(c),
+      setAttribute: (k, v) => {
+        attrs.set(k, v);
+      },
+      addEventListener: (t, fn) => {
+        const list = listeners.get(t) ?? [];
+        list.push(fn);
+        listeners.set(t, list);
+      },
+      click: () => {
+        for (const fn of listeners.get("click") ?? []) fn();
+      },
+    };
+    return el;
+  };
+
+  let enabled = true;
+  const onWritingGuides = vi.fn(() => {
+    enabled = !enabled;
+  });
+  const renderWritingGuides = vi.fn(() => vi.fn());
+  const closePopover = vi.fn();
+  const keepPopoverInside = vi.fn();
+  const popover = makeNode("div");
+  const body = makeNode("div");
+  const guidesButton = makeNode("button");
+  guidesButton.addClass("is-on");
+
+  const bar = Object.assign(Object.create(Toolbar.prototype), {
+    popoverKind: null as string | null,
+    popover,
+    guidesButton,
+    state: { tool: "pen" },
+    callbacks: {
+      onWritingGuides,
+      writingGuidesEnabled: () => enabled,
+      renderWritingGuides,
+    },
+    openPopover: vi.fn((kind: string) => {
+      bar.popoverKind = kind;
+      return body;
+    }),
+    closePopover,
+    keepPopoverInside,
+    syncAccessoriesMark: vi.fn(),
+    fitBar: vi.fn(),
+    placeIndicator: vi.fn(),
+  });
+
+  const anchor = makeNode("button");
+  (
+    Toolbar.prototype as unknown as { openGuidesFromMenu: (a: unknown) => void }
+  ).openGuidesFromMenu.call(bar, anchor);
+
+  expect(bar.popoverKind).toBe("guides-menu");
+  expect(renderWritingGuides).toHaveBeenCalledOnce();
+  const switchList = body.children.find((c) => c.classes.has("goodobsidian-switch-list"));
+  expect(switchList).toBeDefined();
+  const switchBtn = switchList?.children[0];
+  expect(switchBtn?.attrs.get("role")).toBe("switch");
+  expect(switchBtn?.attrs.get("aria-checked")).toBe("true");
+
+  // Flipping the switch off toggles guides, updates aria-checked, and keeps the menu sheet open.
+  switchBtn?.click();
+  expect(onWritingGuides).toHaveBeenCalledOnce();
+  expect(switchBtn?.attrs.get("aria-checked")).toBe("false");
+  bar.syncWritingGuides();
+  expect(closePopover).not.toHaveBeenCalled();
+
+  // External state sync (e.g. another view of the same notebook) keeps the switch accurate
+  // and prevents the next tap from inverting.
+  enabled = true;
+  bar.syncWritingGuides();
+  expect(switchBtn?.hasClass("is-on")).toBe(true);
+  expect(switchBtn?.attrs.get("aria-checked")).toBe("true");
+  switchBtn?.click();
+  expect(enabled).toBe(false);
+  expect(switchBtn?.hasClass("is-on")).toBe(false);
+  expect(switchBtn?.attrs.get("aria-checked")).toBe("false");
+
+  // Falling back when renderWritingGuides is absent toggles directly.
+  bar.callbacks.renderWritingGuides = undefined;
+  (
+    Toolbar.prototype as unknown as { openGuidesFromMenu: (a: unknown) => void }
+  ).openGuidesFromMenu.call(bar, anchor);
+  expect(onWritingGuides).toHaveBeenCalledTimes(3);
+});
+
+it("routes folded Writing Guides taps in the overflow menu through openGuidesFromMenu", () => {
+  const fold = vi.fn();
+  const openGuidesFromMenu = vi.fn();
+  const makeEl = () => {
+    const el: Record<string, unknown> = {
+      createEl: () => makeEl(),
+      createSpan: () => makeEl(),
+      setAttr: () => undefined,
+      setAttribute: () => undefined,
+      addClass: () => undefined,
+      addEventListener: () => undefined,
+      querySelector: () => null,
+      empty: () => undefined,
+      setText: () => undefined,
+    };
+    return el;
+  };
+  const bar = Object.assign(Object.create(Toolbar.prototype), {
+    fold,
+    openGuidesFromMenu,
+    callbacks: { onWritingGuides: vi.fn() },
+  });
+  (Toolbar.prototype as unknown as { addGuidesButton: (p: unknown) => void }).addGuidesButton.call(
+    bar,
+    makeEl(),
+  );
+  expect(fold).toHaveBeenCalledOnce();
+  const foldHandler = fold.mock.calls[0]?.[4] as (anchor: unknown) => void;
+  const moreAnchor = { id: "more" };
+  foldHandler(moreAnchor);
+  expect(openGuidesFromMenu).toHaveBeenCalledWith(moreAnchor);
+});

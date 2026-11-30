@@ -1708,7 +1708,7 @@ export class Toolbar {
       });
     }
     if (cb.onWritingGuides) {
-      item("guides", this.addGuidesButton(tools), () => this.callbacks.onWritingGuides?.());
+      item("guides", this.addGuidesButton(tools), (anchor) => this.openGuidesFromMenu(anchor));
       this.syncWritingGuides();
     }
     const action = (
@@ -2951,8 +2951,8 @@ export class Toolbar {
       this.closePopover();
       this.callbacks.onWritingGuides?.();
     });
-    this.fold(FOLD_RANK.guides, button, WRITING_GUIDES_ICON, label, () =>
-      this.callbacks.onWritingGuides?.(),
+    this.fold(FOLD_RANK.guides, button, WRITING_GUIDES_ICON, label, (anchor) =>
+      this.openGuidesFromMenu(anchor),
     );
     this.guidesButton = button;
     return button;
@@ -2960,6 +2960,7 @@ export class Toolbar {
 
   /** The guides were turned on or off: the button's mark and chevron follow. */
   syncWritingGuides(): void {
+    if (this.popoverKind === "guides-menu") this.popoverRender?.();
     const button = this.guidesButton;
     const on = this.callbacks.writingGuidesEnabled?.() === true;
     if (!button || button.hasClass("is-on") === on) return;
@@ -2979,15 +2980,40 @@ export class Toolbar {
     return onCaretStrip(this.barDock, box, event.clientX, event.clientY, RULER_CARET_STRIP);
   }
 
-  private toggleGuidesPopover(anchor: HTMLElement): void {
+  private openGuidesFromMenu(anchor: HTMLElement): void {
+    if (this.callbacks.renderWritingGuides) this.toggleGuidesPopover(anchor, true);
+    else this.callbacks.onWritingGuides?.();
+  }
+
+  private toggleGuidesPopover(anchor: HTMLElement, fromMenu = false): void {
+    const kind = fromMenu ? "guides-menu" : "guides";
     const render = this.callbacks.renderWritingGuides;
-    if (this.popoverKind === "guides" || !render) {
+    if (this.popoverKind === kind || !render) {
       this.closePopover();
       return;
     }
-    const body = this.openPopover("guides", anchor);
+    const body = this.openPopover(kind, anchor);
     this.popover?.addClass("has-arrow");
     body.addClass("goodobsidian-shape-panel");
+    if (fromMenu) {
+      const list = body.createDiv({ cls: "goodobsidian-switch-list" });
+      const sync = (row: HTMLButtonElement): void => {
+        if (!this.callbacks.writingGuidesEnabled) return;
+        const on = this.callbacks.writingGuidesEnabled() === true;
+        row.toggleClass("is-on", on);
+        row.setAttribute("aria-checked", String(on));
+      };
+      const row = this.switchRow(
+        list,
+        t("toolbar.tool.guides"),
+        this.callbacks.writingGuidesEnabled?.() === true,
+        () => {
+          this.callbacks.onWritingGuides?.();
+          sync(row);
+        },
+      );
+      this.popoverRender = () => sync(row);
+    }
     this.popoverCleanup = render(body, () => this.keepPopoverInside(anchor));
     this.keepPopoverInside(anchor);
   }
