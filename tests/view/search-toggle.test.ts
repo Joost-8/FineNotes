@@ -57,3 +57,21 @@ describe("SearchOpenGate & InkView.openSearch", () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("syncDockedInsets search mark", () => {
+  it("marks the search button while the sidebar is open and clears it on close", async () => {
+    const { syncDockedInsets } = await import("../../src/view/search-panel");
+    const toolbar = {
+      setThumbnailsOpen: vi.fn(),
+      setSideInset: vi.fn(),
+      setSearchOpen: vi.fn(),
+    };
+    const el = { offsetWidth: 300, ownerDocument: {} } as unknown as HTMLElement;
+    syncDockedInsets(toolbar, null, null, { isOpen: true, el });
+    expect(toolbar.setSearchOpen).toHaveBeenLastCalledWith(true);
+    syncDockedInsets(toolbar, null, null, { isOpen: false, el });
+    expect(toolbar.setSearchOpen).toHaveBeenLastCalledWith(false);
+    syncDockedInsets(toolbar, null, null, null);
+    expect(toolbar.setSearchOpen).toHaveBeenLastCalledWith(false);
+  });
+});
