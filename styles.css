@@ -4112,8 +4112,27 @@ button.goodobsidian-pen-modal-type.clickable-icon.is-active {
   font-size: var(--font-ui-small);
 }
 
-.goodobsidian-pen-modal-hint.is-hidden {
+.goodobsidian-pen-modal-hint.is-hidden,
+.goodobsidian-pen-modal-width .goodobsidian-width-readout.is-hidden,
+.goodobsidian-pen-modal-width:not(.is-laser) button.goodobsidian-pen-modal-hold {
   display: none;
+}
+
+/* A saved laser (FineNotes#374): the pointer, a dot of its colour at its tip. */
+.goodobsidian-laser-glyph {
+  position: relative;
+  display: inline-flex;
+}
+
+/* On the pointer's fingertip (Lucide's `pointer`: x 10.5 of 24), where the laser's point is. */
+.goodobsidian-laser-glyph-dot {
+  position: absolute;
+  top: -3px;
+  left: calc(44% - 3.5px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--background-primary);
 }
 
 .goodobsidian-saved-pen-key {

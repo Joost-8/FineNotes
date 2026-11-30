@@ -145,7 +145,8 @@ import {
 import type { AssetStore } from "./downloads/model-store";
 import { OCR_TIERS, effectiveOcrTier } from "./recognition/ocr/ocr-model";
 import { FolderInputSuggest } from "./view/folder-suggest";
-import { penGlyph, penSample } from "./view/pen-glyph-svg";
+import { savedPenGlyph, savedPenSample } from "./view/laser-pen-ui";
+import { isLaserPen } from "./model/saved-laser";
 import {
   MAX_SAVED_PENS,
   type SavedPen,
@@ -154,7 +155,6 @@ import {
   newPenDraft,
   putSavedPen,
   removeSavedPen,
-  sampleThickness,
   savedPenLabel,
   savedPensOf,
 } from "./model/saved-pens";
@@ -1425,19 +1425,18 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     mark.setAttribute("aria-label", label);
     mark.setAttribute("title", label);
     mark.createSpan({ cls: "goodobsidian-saved-pen-key", text: String(index + 1) });
-    mark.append(penGlyph(pen.type, pen.color, doc));
+    mark.append(savedPenGlyph(pen, pen.color, doc));
     mark.createSpan({ cls: "goodobsidian-saved-pen-name", text: savedPenLabel(pen) });
     removeOwn(setting.settingEl, "goodobsidian-pen-art");
     const art = setting.settingEl.createDiv({ cls: "goodobsidian-mark goodobsidian-pen-art" });
     setting.settingEl.prepend(art);
     const paper = art.createSpan({ cls: "goodobsidian-size-preview goodobsidian-pen-sample" });
     paper.toggleClass("is-highlighter", pen.type === "highlighter");
-    paper.toggleClass("is-light-ink", relativeLuminance(pen.color) > 0.75);
+    // A laser glows over dark paper, as in the pen dialog.
+    paper.toggleClass("is-light-ink", isLaserPen(pen) || relativeLuminance(pen.color) > 0.75);
     paper.append(
-      penSample(
-        pen.type,
-        pen.color,
-        sampleThickness(pen),
+      savedPenSample(
+        pen,
         PEN_SAMPLE.width,
         PEN_SAMPLE.height,
         this.plugin.settings.highlighterAlpha,

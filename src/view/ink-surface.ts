@@ -711,6 +711,7 @@ import {
 } from "../input/pen-modifiers";
 import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/laser-trail";
 import { LaserPainter } from "../canvas/laser-paint";
+import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
@@ -11463,6 +11464,15 @@ export class InkSurface {
     }
   }
 
+  /** How the laser in hand draws: a saved laser's own look (FineNotes#374), else the settings'. */
+  private laserNow(): LaserLook {
+    return laserLook(this.toolState.laserPen, {
+      color: this.options.laserColor?.() ?? LASER_COLOR,
+      width: LASER_DEFAULT_WIDTH,
+      hold: this.options.laserSustain?.() ?? true,
+    });
+  }
+
   clearLaser(): void {
     if (this.laserFrame) {
       this.boundWin?.cancelAnimationFrame(this.laserFrame);
@@ -11476,7 +11486,7 @@ export class InkSurface {
   /** The laser pointer: a fading neon trail behind the pen, never part of the notebook. */
   private readonly laserGesture: PenGesture = {
     down: (_box, _at, sample) => {
-      const sustain = this.options.laserSustain?.() ?? true;
+      const sustain = this.laserNow().hold;
       if (this.lastLaserSustain !== null && this.lastLaserSustain !== sustain) {
         this.clearLaser();
       }
@@ -11485,7 +11495,7 @@ export class InkSurface {
       this.requestLaser();
     },
     move: (_box, samples) => {
-      this.laser.move(samples, now(), this.options.laserSustain?.() ?? true);
+      this.laser.move(samples, now(), this.laserNow().hold);
       this.requestLaser();
     },
     up: () => this.endLaser(),
@@ -11493,7 +11503,7 @@ export class InkSurface {
   };
 
   private endLaser(): void {
-    this.laser.up(now(), this.options.laserSustain?.() ?? true);
+    this.laser.up(now(), this.laserNow().hold);
     this.activePage = null;
     this.requestLaser();
   }
@@ -11509,7 +11519,8 @@ export class InkSurface {
   /** Draw the laser's neon trail in layout space and keep animating while visible. */
   private paintLaser(): void {
     const canvas = this.laserCanvas;
-    const sustain = this.options.laserSustain?.() ?? true;
+    const look = this.laserNow();
+    const sustain = look.hold;
     if (this.lastLaserSustain !== null && this.lastLaserSustain !== sustain) {
       this.clearLaser();
       this.lastLaserSustain = sustain;
@@ -11533,7 +11544,8 @@ export class InkSurface {
     }
     canvas.setCssStyles({ opacity: frame.sustain ? String(frame.alpha) : "" });
     this.laserPainter.paint(ctx, frame, {
-      color: this.options.laserColor?.() ?? LASER_COLOR,
+      color: look.color,
+      width: look.width,
       ratio,
       scale: this.unitScale,
       offsetX: this.offsetX,

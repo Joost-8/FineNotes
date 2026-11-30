@@ -15,6 +15,14 @@ import { SIZES } from "../constants";
 import { t } from "../i18n/translate";
 import { parseHexColor } from "./colors";
 import { FINE_PEN_MIN, chosenWidth, widthStops } from "./pen-widths";
+import {
+  LASER_DEFAULT_WIDTH,
+  LASER_PEN,
+  isLaserPen,
+  laserHolds,
+  savedLaserLabel,
+  savedLaserOf,
+} from "./saved-laser";
 import { formatMm, mmToPage, pageToMm } from "./units";
 
 /** The pen types, as `toolbar.ts` names them. */
@@ -58,15 +66,28 @@ export const HIGHLIGHTER_MIN_WIDTH = Math.min(...SIZES);
 
 /** A pen: its type, its ink as `#rrggbb`, and its width in page px before the type's multiplier. */
 export interface SavedPen {
-  type: SavedPenType;
+  /** A pen type, or `"laser"`: a saved laser pointer (`saved-laser.ts`, FineNotes#374). */
+  type: SavedPenType | typeof LASER_PEN;
   color: string;
+  /** Page px before the type's multiplier; a laser's core width in screen px. */
   size: number;
+  /** A laser's only: whether its trail holds before fading (`saved-laser.ts`). */
+  hold?: boolean;
   /**
    * Its name for the tool bar, which can hold a saved pen as a button of its
    * own (`saved:<id>` in the layout, FineNotes#211): kept through a reorder
    * or an edit, so the button follows the pen. A pen in hand has none.
    */
   id?: string;
+}
+
+/** A saved pen that writes ink: any but a laser. The pen in hand is always one. */
+export type InkPen = SavedPen & { type: SavedPenType };
+
+/** A stored pen that writes ink, or `null` (not a pen, or a laser): the pen last written with. */
+export function inkPenOf(value: unknown): InkPen | null {
+  const pen = savedPenOf(value);
+  return pen && isPenType(pen.type) ? (pen as InkPen) : null;
 }
 
 /** How many saved pens there can be: one per number key, 1 to 8. */
@@ -121,6 +142,8 @@ export function isPenWidth(size: unknown): size is number {
 export function savedPenOf(value: unknown): SavedPen | null {
   if (typeof value !== "object" || value === null) return null;
   const { type, color, size, id } = value as Record<string, unknown>;
+  if (type === LASER_PEN)
+    return savedLaserOf(value as Record<string, unknown>, isPenId(id) ? id : null);
   if (!isPenType(type) || typeof color !== "string" || !isPenWidth(size)) return null;
   const hex = parseHexColor(color);
   if (!hex) return null;
@@ -190,7 +213,8 @@ export function samePen(a: SavedPen, b: SavedPen): boolean {
   return (
     a.type === b.type &&
     a.color.toLowerCase() === b.color.toLowerCase() &&
-    Math.abs(a.size - b.size) < 0.005
+    Math.abs(a.size - b.size) < 0.005 &&
+    (!isLaserPen(a) || !isLaserPen(b) || laserHolds(a) === laserHolds(b))
   );
 }
 
@@ -272,6 +296,7 @@ export function defaultWidthText(tool: string, size: number): string {
 
 /** What a pen is called in a list, by the width of its ink: "Highlighter, 4.10 mm". */
 export function savedPenLabel(pen: SavedPen): string {
+  if (pen.type === LASER_PEN) return savedLaserLabel(pen);
   return t("toolbar.savedPen.label", {
     name: SAVED_PEN_NAMES[pen.type],
     mm: mmText(pen.size, SAVED_PEN_SCALE[pen.type]),
@@ -284,6 +309,8 @@ export function savedPenLabel(pen: SavedPen): string {
  * its thinnest preset) times the type's multiplier.
  */
 export function laidWidth(pen: SavedPen): number {
+  // A laser is drawn in screen px: its width is its own.
+  if (pen.type === LASER_PEN) return pen.size;
   const floor = pen.type === "highlighter" ? HIGHLIGHTER_MIN_WIDTH : 0;
   return Math.max(0.5, chosenWidth(pen.size, floor) * SAVED_PEN_SCALE[pen.type]);
 }
@@ -305,17 +332,27 @@ export const SAMPLE_MAX_THICKNESS = 24;
  * broadest. Never under 1 px, or the finest pens would not show.
  */
 export function sampleThickness(pen: SavedPen): number {
+  // A laser's core as the page shows it; its glow is drawn around it.
+  if (isLaserPen(pen)) return pen.size;
   const px = (laidWidth(pen) * SAMPLE_MAX_THICKNESS) / MAX_PEN_WIDTH;
   return Math.round(Math.max(1, Math.min(SAMPLE_MAX_THICKNESS, px)) * 100) / 100;
 }
 
 /**
  * `pen` as a pen of type `type`. A highlighter keeps at least its thinnest
- * preset, so the width the dialog shows is the width it is saved with.
+ * preset, so the width the dialog shows is the width it is saved with. A
+ * laser's width is screen px, a pen's page px: across the two, each starts
+ * at its default, and only a laser keeps `hold`.
  */
-export function withPenType(pen: SavedPen, type: SavedPenType): SavedPen {
-  const size = type === "highlighter" ? Math.max(HIGHLIGHTER_MIN_WIDTH, pen.size) : pen.size;
-  return { ...pen, type, size };
+export function withPenType(pen: SavedPen, type: SavedPenType | typeof LASER_PEN): SavedPen {
+  const { hold, ...rest } = pen;
+  if (type === LASER_PEN) {
+    const size = isLaserPen(pen) ? pen.size : LASER_DEFAULT_WIDTH;
+    return { ...rest, type, size, hold: hold ?? true };
+  }
+  const from = isLaserPen(pen) ? NEW_PEN.size : pen.size;
+  const size = type === "highlighter" ? Math.max(HIGHLIGHTER_MIN_WIDTH, from) : from;
+  return { ...rest, type, size };
 }
 
 /** The index of another saved pen than the one at `except` that draws as `pen` does, or -1. */
@@ -348,8 +385,11 @@ export function putSavedPen(
 
 /** What a new pen starts as: the pen last written with, or a black ball pen. */
 export function newPenDraft(last: unknown): SavedPen {
-  return savedPenOf(last) ?? { type: "ball", color: "#1a1a1a", size: 2 };
+  return savedPenOf(last) ?? { ...NEW_PEN };
 }
+
+/** A new pen with nothing to start from: a black ball pen. */
+const NEW_PEN: SavedPen = { type: "ball", color: "#1a1a1a", size: 2 };
 
 /**
  * The tool a notebook opens with when the settings' default tool is

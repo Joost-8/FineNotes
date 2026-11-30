@@ -169,6 +169,18 @@ describe("saved pens on the toolbar (FineNotes#24, #25)", () => {
     expect(practice.calls).toEqual([]);
   });
 
+  it("puts a saved laser in hand as the laser, with its own look (FineNotes#374)", async () => {
+    const { bar, state, calls } = await toolbar("pen");
+    const laser = { type: "laser" as const, color: "#34c759", size: 5.2, hold: false };
+    bar.applySavedPen(laser);
+    expect(state).toMatchObject({ tool: "laser", laserFromTool: null, laserPen: laser });
+    expect(state.laserPen).not.toBe(laser);
+    expect(calls).toEqual(["tool(laser)", "build"]);
+    // Leaving the laser puts the saved one down.
+    (bar as unknown as { leaveToolFor(t: string): void }).leaveToolFor("pen");
+    expect(state.laserPen).toBeNull();
+  });
+
   it("names the pen in hand as a saved pen would hold it", async () => {
     const { penOfState } = await import("../../src/view/toolbar");
     expect(penOfState({ tool: "highlighter", color: "#ff0000", size: 8 } as never)).toEqual({
@@ -232,14 +244,14 @@ describe("the laser pointer's pill", () => {
   const globals = globalThis as unknown as Record<string, unknown>;
 
   /** The pill's elements, built with a document standing in for Obsidian's. */
-  function laserPill(laserColor = "#ff3b30", laserSustain = true) {
+  function laserPill(laserColor = "#ff3b30", laserSustain = true, laserPen: unknown = null) {
     const optionsEl = new Element("div");
     const changes: string[] = [];
     const sustainChanges: boolean[] = [];
     const opened: Array<{ kind: string; current: string }> = [];
     const bar = Object.assign(Object.create(Toolbar.prototype) as object, {
       optionsEl,
-      state: { tool: "laser", color: "#1a1a1a", size: 3, recentColors: [] },
+      state: { tool: "laser", color: "#1a1a1a", size: 3, recentColors: [], laserPen },
       callbacks: {
         onLaserColorChange: (color: string) => changes.push(color),
         onLaserSustainChange: (on: boolean) => sustainChanges.push(on),
@@ -256,17 +268,17 @@ describe("the laser pointer's pill", () => {
       ) => opened.push({ kind, current }),
       buildOptions: () => undefined,
       syncActive: () => undefined,
-    }) as unknown as { buildLaserOptions(): void };
+    }) as unknown as { laserPill: { build(): void } };
     globals.activeDocument = {
       createElementNS: () => new Element("svg"),
       body: { hasClass: () => false },
     };
     try {
-      bar.buildLaserOptions();
+      bar.laserPill.build();
     } finally {
       delete globals.activeDocument;
     }
-    return { optionsEl, changes, sustainChanges, opened };
+    return { bar, optionsEl, changes, sustainChanges, opened };
   }
 
   function all(el: FakeEl): FakeEl[] {
@@ -338,6 +350,23 @@ describe("the laser pointer's pill", () => {
     expect(
       offNodes.some((n) => !n.classes.has("is-ghost") && n.text.includes("fades behind the pen")),
     ).toBe(true);
+  });
+
+  it("shows a saved laser in hand, and changes it in hand, never the default (FineNotes#374)", () => {
+    const blue = { type: "laser", color: "#0a84ff", size: 3.6, hold: false, id: "las1" };
+    const { bar, optionsEl, sustainChanges, opened } = laserPill("#ff3b30", true, blue);
+    const nodes = all(optionsEl);
+    const button = nodes.find((node) => node.classes.has("goodobsidian-shape-color"));
+    expect(button?.attrs["aria-label"]).toBe("Laser colour #0a84ff");
+    button?.dispatch("click");
+    expect(opened).toEqual([{ kind: "laser-color", current: "#0a84ff" }]);
+    const hold = nodes.find((n) => n.attrs["aria-label"] === "Hold laser trail before fading");
+    expect(hold?.attrs["aria-pressed"]).toBe("false");
+    hold?.dispatch("click");
+    expect(sustainChanges).toEqual([]);
+    const state = (bar as unknown as { state: { laserPen: unknown } }).state;
+    expect(state.laserPen).toEqual({ ...blue, hold: true });
+    expect(hold?.attrs["aria-pressed"]).toBe("true");
   });
 
   it("is not one of the pen types in the pen's row", () => {

@@ -20,7 +20,7 @@ import {
   slotPenType,
   slotSavedId,
 } from "../../src/view/toolbar-layout";
-import type { SavedPen, SavedPenType } from "../../src/model/saved-pens";
+import type { InkPen, SavedPen, SavedPenType } from "../../src/model/saved-pens";
 
 /** The default bar with `slots` right after the pen's button. */
 function withSlots(...slots: string[]): ToolbarLayout {
@@ -146,19 +146,19 @@ describe("which pen button the pen in hand belongs to", () => {
 
   it("is a saved pen it draws exactly as, before its type's own button", () => {
     const layout = withSlots("pen:ball", "saved:pen1");
-    const inHand: SavedPen = { type: "ball", color: "#1971C2", size: 2 };
+    const inHand: InkPen = { type: "ball", color: "#1971C2", size: 2 };
     expect(penSlotInHand(layout, inHand, saved)).toBe("saved:pen1");
   });
 
   it("is its type's button once it draws otherwise", () => {
     const layout = withSlots("pen:ball", "saved:pen1");
-    const inHand: SavedPen = { type: "ball", color: "#e03131", size: 2 };
+    const inHand: InkPen = { type: "ball", color: "#e03131", size: 2 };
     expect(penSlotInHand(layout, inHand, saved)).toBe("pen:ball");
   });
 
   it("is the pen's own button for a type without one", () => {
     const layout = withSlots("pen:ball", "saved:pen1");
-    const inHand: SavedPen = { type: "fountain", color: "#1971c2", size: 2 };
+    const inHand: InkPen = { type: "fountain", color: "#1971c2", size: 2 };
     expect(penSlotInHand(layout, inHand, saved)).toBeNull();
   });
 });

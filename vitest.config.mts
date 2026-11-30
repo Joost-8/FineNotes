@@ -37,6 +37,7 @@ export default defineConfig({
         "src/model/sponsors.ts",
         "src/model/reserved-swatch.ts",
         "src/model/synced-pens.ts",
+        "src/model/saved-laser.ts",
         "src/model/sticker-shelf.ts",
         "src/model/note-merge.ts",
         "src/settings-data.ts",

@@ -30,6 +30,8 @@ export interface LaserPaintOptions {
   scrollY: number;
   cssW: number;
   cssH: number;
+  /** The white core's width, CSS px; the glow grows with it. Default {@link LASER_WIDTH_PX} (a saved laser's own, FineNotes#374). */
+  width?: number;
 }
 
 /** Offscreen half-resolution scale for the Gaussian neon glow (1/16th Retina pixels). */
@@ -51,6 +53,8 @@ interface CachedRuns {
 /** Stateful painter holding one reusable half-res offscreen glow canvas and run cache. */
 export class LaserPainter {
   private glowCanvas: HTMLCanvasElement | null = null;
+  /** The core width of the frame being painted, CSS px. */
+  private core = LASER_WIDTH_PX;
   private glowDoc: Document | null = null;
   private lastPaintKey = "";
   private readonly runCache = new WeakMap<LaserStroke, CachedRuns>();
@@ -70,6 +74,7 @@ export class LaserPainter {
   }
 
   paint(ctx: CanvasRenderingContext2D, frame: LaserFrame, opts: LaserPaintOptions): void {
+    this.core = opts.width ?? LASER_WIDTH_PX;
     const { strokes, alpha, tip, sustain } = frame;
     if (!(alpha > 0) || strokes.length === 0) {
       if (this.lastPaintKey !== "") {
@@ -80,7 +85,7 @@ export class LaserPainter {
     }
 
     if (sustain) {
-      const key = `${frame.version}|${opts.color}|${opts.ratio}|${opts.scale}|${opts.offsetX}|${opts.scrollY}|${opts.cssW}|${opts.cssH}`;
+      const key = `${frame.version}|${opts.color}|${opts.ratio}|${opts.scale}|${opts.offsetX}|${opts.scrollY}|${opts.cssW}|${opts.cssH}|${this.core}`;
       if (key === this.lastPaintKey) return;
       this.lastPaintKey = key;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
@@ -137,7 +142,8 @@ export class LaserPainter {
 
       const byHalo = new Map<number, LaserPoint[][]>();
       for (const { stroke } of prepared) {
-        const haloW = Math.round(consistentHaloWidthPx(stroke, scale) * GLOW_SCALE * 2) / 2;
+        const haloW =
+          Math.round(consistentHaloWidthPx(stroke, scale, this.core) * GLOW_SCALE * 2) / 2;
         let list = byHalo.get(haloW);
         if (!list) {
           list = [];
@@ -147,7 +153,7 @@ export class LaserPainter {
       }
 
       for (const [blurPx, minExtraPx, ratioExtra, passAlpha] of [
-        [LASER_GLOW_PX, 5.5, 0.28, 0.72],
+        [(LASER_GLOW_PX * this.core) / LASER_WIDTH_PX, 5.5, 0.28, 0.72],
         [5.5, 3.2, 0.16, 0.92],
       ] as const) {
         gctx.globalAlpha = passAlpha;
@@ -241,8 +247,11 @@ export class LaserPainter {
         for (const [step, items] of ordered) {
           gctx.globalAlpha = (step / FADE_BUCKETS) * passStrength;
           for (const { stroke, pts } of items) {
-            const haloW = consistentHaloWidthPx(stroke, scale);
-            gctx.lineWidth = Math.max(1, (haloW + extraPx) * GLOW_SCALE);
+            const haloW = consistentHaloWidthPx(stroke, scale, this.core);
+            gctx.lineWidth = Math.max(
+              1,
+              (haloW + (extraPx * this.core) / LASER_WIDTH_PX) * GLOW_SCALE,
+            );
             strokeSmoothBatch(gctx, [pts], gx, gy);
           }
         }
@@ -315,9 +324,7 @@ export class LaserPainter {
       }
       return;
     }
-    const w = stroke.pen
-      ? Math.max(0.5, stroke.pen.size * pxPerLayout)
-      : LASER_WIDTH_PX * targetRatio;
+    const w = stroke.pen ? Math.max(0.5, stroke.pen.size * pxPerLayout) : this.core * targetRatio;
     ctx.lineWidth = Math.max(0.5, w);
     strokeSmoothBatch(ctx, [stroke.points], sx, sy);
   }
@@ -360,7 +367,7 @@ export class LaserPainter {
   ): void {
     const r = tip.pen
       ? radiusAt(tip.point.p ?? 0.5, tip.pen) * pxPerLayout + extraRadiusPx
-      : LASER_WIDTH_PX * 0.5 * targetRatio + extraRadiusPx;
+      : this.core * 0.5 * targetRatio + extraRadiusPx;
     ctx.beginPath();
     ctx.arc(sx(tip.point.x), sy(tip.point.y), Math.max(0.5, r), 0, Math.PI * 2);
     ctx.fill();
@@ -406,10 +413,10 @@ function blitGlow(ctx: CanvasRenderingContext2D, glow: HTMLCanvasElement): void 
  * Consistent halo width (CSS px) for a stroke: steady across nib angles and
  * pressure changes so the glow never flickers or slows down on iPad.
  */
-function consistentHaloWidthPx(stroke: LaserStroke, scale: number): number {
-  if (!stroke.pen) return LASER_WIDTH_PX;
+function consistentHaloWidthPx(stroke: LaserStroke, scale: number, core: number): number {
+  if (!stroke.pen) return core;
   const nominal = stroke.pen.thinning > 0 ? stroke.pen.size * 1.15 : stroke.pen.size;
-  return Math.max(LASER_WIDTH_PX, nominal * scale);
+  return Math.max(core, nominal * scale);
 }
 
 function bucketOf(alpha: number): number {
