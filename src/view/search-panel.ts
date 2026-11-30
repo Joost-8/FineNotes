@@ -31,8 +31,11 @@ import {
   queryTerms,
 } from "../search/notebook-search";
 import { type SearchResult, keepCurrent, listResults, stepResult } from "../search/search-results";
+import { afterPainted } from "./after-painted";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { type FeatureHost, featureHits, featureRow } from "./feature-rows";
+import { winOf } from "./host-window";
+import { PANEL_SLIDE_MS, prefersReducedMotion } from "./motion";
 import { onTap } from "./selection-bar";
 
 export interface SearchPanelHost {
@@ -44,8 +47,12 @@ export interface SearchPanelHost {
   goTo(result: SearchResult, query: string): void;
   /** The query as typed, so searching again carries on where it left off. */
   onQuery(query: string): void;
-  /** The sidebar came or went, or the panel closed: the page lays itself out again. */
-  onLayout(): void;
+  /**
+   * The sidebar came or went, or the panel closed: the page lays itself out again.
+   * When `mutate` is passed, the host captures page geometry before running it so
+   * the page can glide from its previous position.
+   */
+  onLayout(mutate?: () => void): void;
   /** The panel closed. */
   onClose(): void;
   /** Open a feature the words meant: its tip, or its switch. */
@@ -128,6 +135,23 @@ export function syncDockedInsets(
   toolbar?.setSearchOpen?.(searchPanel?.isOpen ?? false);
 }
 
+/** Read the panel's current rendered horizontal translation (px) from its computed transform. */
+export function currentTranslateX(el: HTMLElement): number {
+  const transform = el.ownerDocument.defaultView?.getComputedStyle(el).transform;
+  if (!transform || transform === "none") return 0;
+  const m2d = transform.match(/^matrix\(([^)]+)\)$/);
+  if (m2d) {
+    const parts = m2d[1].split(",").map(Number);
+    return Number.isFinite(parts[4]) ? parts[4] : 0;
+  }
+  const m3d = transform.match(/^matrix3d\(([^)]+)\)$/);
+  if (m3d) {
+    const parts = m3d[1].split(",").map(Number);
+    return Number.isFinite(parts[12]) ? parts[12] : 0;
+  }
+  return 0;
+}
+
 export class SearchPanel {
   /** The panel, docked in the notebook's body while open. */
   readonly el: HTMLElement;
@@ -148,6 +172,8 @@ export class SearchPanel {
   private current: number | null = null;
   private rows: HTMLElement[] = [];
   private open = false;
+  private slide: Animation | null = null;
+  private stopWait: (() => void) | null = null;
 
   constructor(private readonly host: SearchPanelHost) {
     this.el = createDiv({ cls: "goodobsidian-searchpanel" });
@@ -209,14 +235,26 @@ export class SearchPanel {
   show(index: readonly PageText[], query: string): void {
     this.index = index;
     if (!this.open) {
+      const resuming = this.slide !== null;
+      const fromX = resuming ? currentTranslateX(this.el) : null;
+      this.stopWait?.();
+      this.stopWait = null;
+      this.slide?.cancel();
+      this.slide = null;
       this.open = true;
-      this.mount();
+      this.host.onLayout(() => {
+        this.el.removeClass("is-closing");
+        this.mount();
+      });
       this.field.value = query;
       this.search();
-    } else {
-      this.setIndex(index);
+      this.field.focus({ preventScroll: true });
+      this.field.select();
+      this.animateOpen(fromX);
+      return;
     }
-    this.field.focus();
+    this.setIndex(index);
+    this.field.focus({ preventScroll: true });
     this.field.select();
   }
 
@@ -232,14 +270,54 @@ export class SearchPanel {
 
   close(): void {
     if (!this.open) return;
-    this.open = false;
+    // Dismiss the iPadOS keyboard before sliding out so the page does not resize twice.
+    this.field.blur();
     this.keyboard.end();
-    this.unmount();
-    this.host.onLayout();
+    const pendingOpen = this.slide?.playState === "paused";
+    const fromX = this.slide ? currentTranslateX(this.el) : 0;
+    this.stopWait?.();
+    this.stopWait = null;
+    this.slide?.cancel();
+    this.slide = null;
+    this.open = false;
+    const motion =
+      !pendingOpen &&
+      !prefersReducedMotion(winOf(this.el)) &&
+      typeof this.el.animate === "function";
+    if (!motion) {
+      this.host.onLayout(() => {
+        this.el.removeClass("is-closing");
+        this.unmount();
+      });
+      this.host.onClose();
+      return;
+    }
+    this.host.onLayout(() => {
+      this.el.addClass("is-closing");
+    });
+    const slide = this.el.animate(
+      [{ transform: `translateX(${fromX}px)` }, { transform: "translateX(100%)" }],
+      { duration: PANEL_SLIDE_MS, easing: "ease", fill: "forwards" },
+    );
+    this.slide = slide;
+    slide.onfinish = () => {
+      if (this.slide !== slide) return;
+      this.slide = null;
+      this.el.removeClass("is-closing");
+      this.unmount();
+      // Let go of the held transform, or it would outlive the next opening.
+      slide.cancel();
+    };
     this.host.onClose();
   }
 
   destroy(): void {
+    this.stopWait?.();
+    this.stopWait = null;
+    this.slide?.cancel();
+    this.slide = null;
+    this.el.removeClass("is-closing");
+    this.field.blur();
     this.keyboard.end();
     this.unmount();
     this.open = false;
@@ -251,10 +329,30 @@ export class SearchPanel {
     if (at !== null) this.choose(at);
   }
 
+  private animateOpen(fromX: number | null): void {
+    if (prefersReducedMotion(winOf(this.el)) || typeof this.el.animate !== "function") return;
+    const start = fromX !== null ? `translateX(${fromX}px)` : "translateX(100%)";
+    const slide = this.el.animate([{ transform: start }, { transform: "translateX(0)" }], {
+      duration: PANEL_SLIDE_MS,
+      easing: "ease",
+    });
+    this.slide = slide;
+    slide.onfinish = () => {
+      if (this.slide === slide) this.slide = null;
+    };
+    // Fresh open: wait until the panel is drawn so the slide plays from its first frame (#207).
+    if (fromX === null) {
+      slide.pause();
+      this.stopWait = afterPainted(winOf(this.el), () => {
+        this.stopWait = null;
+        if (this.slide === slide) slide.play();
+      });
+    }
+  }
+
   private mount(): void {
     this.el.addClass("is-sidebar");
-    this.host.dock.appendChild(this.el);
-    this.host.onLayout();
+    if (this.el.parentElement !== this.host.dock) this.host.dock.appendChild(this.el);
   }
 
   private unmount(): void {

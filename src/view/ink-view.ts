@@ -6227,7 +6227,7 @@ export class InkView extends TextFileView {
         switchToOriginal: (query) => this.switchSearchLayout("original", query),
         goTo: (result, query) => void this.showSearchHits(result.pageIndex, query, result),
         onQuery: (query) => (this.lastSearch = query),
-        onLayout: () => this.relayoutForSearch(),
+        onLayout: (mutate) => this.relayoutForSearch(mutate),
         onClose: () => {
           this.searchGate.cancel();
           this.surface?.setSearchHits(null);
@@ -6256,11 +6256,12 @@ export class InkView extends TextFileView {
   }
 
   /** Search's sidebar came or went: the page narrows or widens beside it, gliding. */
-  private relayoutForSearch(): void {
-    this.syncSidebarInset();
+  private relayoutForSearch(mutate?: () => void): void {
     const surface = this.surface;
+    const before = surface?.pageClientRect() ?? null;
+    mutate?.();
+    this.syncSidebarInset();
     if (!surface) return;
-    const before = surface.pageClientRect();
     surface.keepScaleOnResize();
     surface.layout();
     if (before) surface.glideFrom(before, PANEL_SLIDE_MS);
