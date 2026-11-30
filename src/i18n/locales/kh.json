@@ -1612,6 +1612,8 @@
   "notebooks.home.openInTab": "បើកក្នុងផ្ទាំងថ្មី",
   "notebooks.home.customizeColor": "ប្តូរពណ៌តាមបំណង…",
   "notebooks.home.setIcon": "កំណត់រូបតំណាង…",
+  "notebooks.home.style": "រចនាប័ទ្ម…",
+  "notebooks.home.icon": "រូបតំណាង",
   "notebooks.home.nameField": "ឈ្មោះ",
   "notebooks.home.imageUnreadable": "FineNotes៖ មិនអាចអានរូបភាពបានទេ — {reason}",
   "notebooks.home.pictureName": "រូបភាព",

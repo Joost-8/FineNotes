@@ -1858,6 +1858,8 @@
   "notebooks.home.openInTab": "Otwórz w nowej karcie",
   "notebooks.home.customizeColor": "Zmień kolor…",
   "notebooks.home.setIcon": "Ustaw ikonę…",
+  "notebooks.home.style": "Styl…",
+  "notebooks.home.icon": "Ikona",
   "notebooks.home.nameField": "Nazwa",
   "notebooks.home.imageUnreadable": "FineNotes: nie udało się odczytać obrazu — {reason}",
   "notebooks.home.pictureName": "Obraz",

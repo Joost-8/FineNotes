@@ -1612,6 +1612,8 @@
   "notebooks.home.openInTab": "新規タブで開く",
   "notebooks.home.customizeColor": "色をカスタマイズ…",
   "notebooks.home.setIcon": "アイコンを設定…",
+  "notebooks.home.style": "スタイル…",
+  "notebooks.home.icon": "アイコン",
   "notebooks.home.nameField": "名前",
   "notebooks.home.imageUnreadable": "FineNotes: 画像を読み込めませんでした — {reason}",
   "notebooks.home.pictureName": "画像",

@@ -1612,6 +1612,8 @@
   "notebooks.home.openInTab": "在新分頁中開啟",
   "notebooks.home.customizeColor": "自訂顏色…",
   "notebooks.home.setIcon": "設定圖示…",
+  "notebooks.home.style": "樣式…",
+  "notebooks.home.icon": "圖示",
   "notebooks.home.nameField": "名稱",
   "notebooks.home.imageUnreadable": "FineNotes：無法讀取圖片：{reason}",
   "notebooks.home.pictureName": "圖片",

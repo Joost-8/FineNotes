@@ -12,16 +12,20 @@ import {
 } from "../../src/model/library-style";
 
 describe("folderStylesOf", () => {
-  it("keeps known colours and icons and drops the rest", () => {
+  it("keeps valid hex colours and known icons and drops the rest", () => {
     const sky = FOLDER_COLORS[0].color;
     expect(
       folderStylesOf({
         a: { color: sky, icon: "code" },
         b: { color: "#123456", icon: "nope" },
+        bad: { color: "not-a-color", icon: "nope" },
         c: 4,
         "": { icon: "code" },
       }),
-    ).toEqual({ a: { color: sky, icon: "code" } });
+    ).toEqual({
+      a: { color: sky, icon: "code" },
+      b: { color: "#123456" },
+    });
   });
 
   it("reads anything else as no looks", () => {

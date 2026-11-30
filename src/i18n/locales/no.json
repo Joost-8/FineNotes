@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Åpne i ny fane",
   "notebooks.home.customizeColor": "Tilpass farge…",
   "notebooks.home.setIcon": "Velg ikon…",
+  "notebooks.home.style": "Stil…",
+  "notebooks.home.icon": "Ikon",
   "notebooks.home.nameField": "Navn",
   "notebooks.home.imageUnreadable": "FineNotes: kunne ikke lese bildet — {reason}",
   "notebooks.home.pictureName": "Bilde",

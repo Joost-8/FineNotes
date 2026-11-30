@@ -1776,6 +1776,8 @@
   "notebooks.home.openInTab": "Deschide într-o filă nouă",
   "notebooks.home.customizeColor": "Personalizează culoarea…",
   "notebooks.home.setIcon": "Alege pictograma…",
+  "notebooks.home.style": "Stil…",
+  "notebooks.home.icon": "Pictogramă",
   "notebooks.home.nameField": "Nume",
   "notebooks.home.imageUnreadable": "FineNotes: nu s-a putut citi imaginea — {reason}",
   "notebooks.home.pictureName": "Imagine",

@@ -1776,6 +1776,8 @@
   "notebooks.home.openInTab": "Отвори у новој картици",
   "notebooks.home.customizeColor": "Промени боју…",
   "notebooks.home.setIcon": "Постави иконицу…",
+  "notebooks.home.style": "Стил…",
+  "notebooks.home.icon": "Икона",
   "notebooks.home.nameField": "Назив",
   "notebooks.home.imageUnreadable": "FineNotes: није могуће прочитати слику — {reason}",
   "notebooks.home.pictureName": "Слика",

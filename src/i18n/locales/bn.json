@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "নতুন ট্যাবে খুলুন",
   "notebooks.home.customizeColor": "রং বদলান…",
   "notebooks.home.setIcon": "আইকন বাছুন…",
+  "notebooks.home.style": "শৈলী…",
+  "notebooks.home.icon": "আইকন",
   "notebooks.home.nameField": "নাম",
   "notebooks.home.imageUnreadable": "FineNotes: ছবি পড়া যায়নি — {reason}",
   "notebooks.home.pictureName": "ছবি",

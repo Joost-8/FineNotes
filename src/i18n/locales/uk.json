@@ -1720,6 +1720,8 @@
   "notebooks.home.openInTab": "Відкрити в новій вкладці",
   "notebooks.home.customizeColor": "Змінити колір…",
   "notebooks.home.setIcon": "Вибрати значок…",
+  "notebooks.home.style": "Стиль…",
+  "notebooks.home.icon": "Значок",
   "notebooks.home.nameField": "Назва",
   "notebooks.home.imageUnreadable": "FineNotes: не вдалося прочитати зображення — {reason}",
   "notebooks.home.pictureName": "Зображення",

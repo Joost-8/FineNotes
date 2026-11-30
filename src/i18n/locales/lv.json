@@ -1658,6 +1658,8 @@
   "notebooks.home.openInTab": "Atvērt jaunā cilnē",
   "notebooks.home.customizeColor": "Pielāgot krāsu…",
   "notebooks.home.setIcon": "Iestatīt ikonu…",
+  "notebooks.home.style": "Stils…",
+  "notebooks.home.icon": "Ikona",
   "notebooks.home.nameField": "Nosaukums",
   "notebooks.home.imageUnreadable": "FineNotes: neizdevās nolasīt attēlu — {reason}",
   "notebooks.home.pictureName": "Attēls",

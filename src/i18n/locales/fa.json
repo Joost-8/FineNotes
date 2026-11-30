@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "باز کردن در زبانهٔ جدید",
   "notebooks.home.customizeColor": "سفارشی‌سازی رنگ…",
   "notebooks.home.setIcon": "تعیین نماد…",
+  "notebooks.home.style": "سبک…",
+  "notebooks.home.icon": "نماد",
   "notebooks.home.nameField": "نام",
   "notebooks.home.imageUnreadable": "FineNotes: تصویر خوانده نشد — {reason}",
   "notebooks.home.pictureName": "تصویر",

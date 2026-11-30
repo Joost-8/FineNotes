@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Yeni sekmede aç",
   "notebooks.home.customizeColor": "Rengi özelleştir…",
   "notebooks.home.setIcon": "Simge seç…",
+  "notebooks.home.style": "Stil…",
+  "notebooks.home.icon": "Simge",
   "notebooks.home.nameField": "Ad",
   "notebooks.home.imageUnreadable": "FineNotes: resim okunamadı — {reason}",
   "notebooks.home.pictureName": "Resim",

@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Megnyitás új lapon",
   "notebooks.home.customizeColor": "Szín testreszabása…",
   "notebooks.home.setIcon": "Ikon beállítása…",
+  "notebooks.home.style": "Stílus…",
+  "notebooks.home.icon": "Ikon",
   "notebooks.home.nameField": "Név",
   "notebooks.home.imageUnreadable": "FineNotes: a képet nem sikerült beolvasni — {reason}",
   "notebooks.home.pictureName": "Kép",
