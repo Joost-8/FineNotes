@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The on-screen parts of audio recording (0.5):
  *
@@ -13,7 +14,7 @@
  * Pencil's touchstart, and a Pencil tap then never becomes a click.
  */
 
-import { type App, FuzzySuggestModal, setIcon } from "obsidian";
+import { type App, FuzzySuggestModal } from "obsidian";
 import { t } from "../i18n/translate";
 import {
   type TranscriptParagraph,

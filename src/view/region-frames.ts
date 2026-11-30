@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The frames of a notebook's named regions (discussion #167; `model/regions`)
  * on the surface: a thin dashed outline round each, its name in a small tab
@@ -10,7 +11,7 @@
  * are, so they scroll and zoom with it.
  */
 
-import { setIcon } from "obsidian";
+
 import type { Page, PageRegion } from "../model/document";
 import { onTap } from "./selection-bar";
 

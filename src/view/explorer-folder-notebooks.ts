@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The file explorer shows a notebook's own folder as the notebook
  * (`model/folder-notebook.ts`): the notebook file is not listed inside it, a
@@ -17,7 +18,7 @@
  * view object, so removing it brings back Obsidian's own method.
  */
 
-import { Keymap, TFile, TFolder, setIcon } from "obsidian";
+import { Keymap, TFile, TFolder } from "obsidian";
 import {
   NOTEBOOK_ICON,
   type FolderEntry,

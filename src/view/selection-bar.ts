@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The selection's floating action bar and its "…" menu (0.5), drawn from a
  * list of {@link SelectionAction} entries. `selection-bar-model.ts` decides
@@ -27,7 +28,7 @@
  * Obsidian's variables, dark flavour, whatever the app theme is.
  */
 
-import { setIcon } from "obsidian";
+
 import { renderColorMixer, renderColorPicker } from "./color-picker";
 import type { Bounds } from "../model/document";
 import { FILL_OPACITIES, nearestFillOpacity } from "../model/shape-style";

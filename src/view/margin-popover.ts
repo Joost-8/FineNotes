@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The Margin popover, opened from the ⋯ panel's Margin row: where the
  * margin goes (none, left, right, both), how wide it is, its paper, and
@@ -20,7 +21,7 @@
  * It only reports what was chosen; the host does it.
  */
 
-import { setIcon } from "obsidian";
+
 import {
   MARGIN_MAX_PERCENT,
   MARGIN_MIN_PERCENT,

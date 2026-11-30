@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The eyedropper over the page. A colour picker arms it; the next press on
  * the page picks the colour there and hands it back, and the page does
@@ -21,7 +22,7 @@
  * the screen has no note behind it to read a stored colour from.
  */
 
-import { setIcon } from "obsidian";
+
 
 import type { EyedropResult } from "../canvas/eyedropper";
 import { t } from "../i18n/translate";

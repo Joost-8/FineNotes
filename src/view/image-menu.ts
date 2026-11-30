@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The "Insert image" menu: the popover the toolbar's image button opens,
  * after GoodNotes' — Photos, Take photo, From vault — and the vault picker
@@ -27,7 +28,7 @@
  * opens, so an entry registered late still shows up.
  */
 
-import { type App, Notice, Platform, type TFile, setIcon } from "obsidian";
+import { type App, Notice, Platform, type TFile } from "obsidian";
 import { isImagePath } from "../canvas/image-raster";
 import type { ImageElement } from "../model/document";
 import { pickImageFiles } from "./image-import";

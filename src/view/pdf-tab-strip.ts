@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The PDF tabs of a notebook (`model/beside-pdfs.ts`): a strip under the
  * tool bar, shown only once a PDF is attached, and the + list it opens.
@@ -22,7 +23,7 @@
  * It only shows and reports; the notebook view does the rest.
  */
 
-import { Menu, setIcon } from "obsidian";
+import { Menu } from "obsidian";
 import { t } from "../i18n/translate";
 import { NOTES_TAB, type PlusList } from "../model/pdf-tabs-list";
 import { DialogKeyboard } from "./dialog-keyboard";
@@ -270,19 +271,19 @@ export class PdfTabStrip {
       menu.addItem((item) =>
         item
           .setTitle(t("view.pdfTabs.findFile"))
-          .setIcon("file-search")
+          .setIcon(fnIconId("file-search"))
           .onClick(() => this.callbacks.onFindFile(tab.id)),
       );
     menu.addItem((item) =>
       item
         .setTitle(t("common.rename"))
-        .setIcon("pencil")
+        .setIcon(fnIconId("pencil"))
         .onClick(() => this.callbacks.onRename(tab.id)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("view.pdfTabs.closeTab"))
-        .setIcon("x")
+        .setIcon(fnIconId("x"))
         .onClick(() => this.callbacks.onClose(tab.id)),
     );
     menu.showAtPosition({ x, y }, docOf(this.el));

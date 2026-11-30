@@ -1,3 +1,4 @@
+import { fnIconId } from "./icon-pack";
 /**
  * The text note's Share button (Apple Notes' share icon, in the bar's right
  * group): one control, its choices in its menu.
@@ -69,20 +70,20 @@ export function shareMenu(anchor: HTMLElement, host: NoteExportHost): void {
   menu.addItem((item) =>
     item
       .setTitle(t("notebooks.note.exportPdf"))
-      .setIcon("file-text")
+      .setIcon(fnIconId("file-text"))
       .onClick(() => void openExport(host, "pdf")),
   );
   menu.addItem((item) =>
     item
       .setTitle(t("notebooks.note.exportMarkdown"))
-      .setIcon("file-code-2")
+      .setIcon(fnIconId("file-code-2"))
       .onClick(() => void openExport(host, "md")),
   );
   menu.addSeparator();
   menu.addItem((item) =>
     item
       .setTitle(t("notebooks.note.copyText"))
-      .setIcon("copy")
+      .setIcon(fnIconId("copy"))
       .onClick(() => void copyText(host)),
   );
   const at = anchor.getBoundingClientRect();

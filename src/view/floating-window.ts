@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * A window floating over the notebook: a title bar to drag it by, buttons
  * on the bar (always a close cross), a corner to resize it from, and an
@@ -18,7 +19,7 @@
  * window keeps its own styles.
  */
 
-import { setIcon } from "obsidian";
+
 import {
   WINDOW_MIN,
   WINDOW_PILL,

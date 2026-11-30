@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /* global __FINENOTES_SHARING_ENDPOINT__ -- defined by esbuild.config.mjs (SHARING_ENDPOINT) */
 /**
  * "Help improve Grape": the settings row, the consent sheet, the review
@@ -13,16 +14,7 @@
  * GRAPE_INK_OPEN is off.
  */
 
-import {
-  Menu,
-  Modal,
-  Notice,
-  Platform,
-  type Setting,
-  normalizePath,
-  requestUrl,
-  setIcon,
-} from "obsidian";
+import { Menu, Modal, Notice, Platform, type Setting, normalizePath, requestUrl } from "obsidian";
 import { HANDWRITING_FOLDER } from "../model/vault-folders";
 import { practiceLines, practiceSetOfDoc } from "../recognition/practice";
 import {
@@ -299,7 +291,7 @@ export class GrapeSharing implements SharingFeature {
     const canDelete = ledger.sent.length > 0 || ledger.pendingDelete !== null;
     if (on || canDelete) {
       setting.addExtraButton((b) => {
-        b.setIcon("more-horizontal").setTooltip(st("more"));
+        b.setIcon(fnIconId("more-horizontal")).setTooltip(st("more"));
         b.extraSettingsEl.addClass("clickable-icon");
         b.onClick(() => {
           const menu = new Menu();
@@ -307,7 +299,7 @@ export class GrapeSharing implements SharingFeature {
             menu.addItem((i) =>
               i
                 .setTitle(st("review"))
-                .setIcon("eye")
+                .setIcon(fnIconId("eye"))
                 .onClick(() => this.review(redraw)),
             );
           }
@@ -316,21 +308,21 @@ export class GrapeSharing implements SharingFeature {
             menu.addItem((i) =>
               i
                 .setTitle(st("auto"))
-                .setIcon("refresh-cw")
+                .setIcon(fnIconId("refresh-cw"))
                 .setChecked(ledger.auto.on)
                 .onClick(() => void this.toggleAuto(redraw)),
             );
             menu.addItem((i) =>
               i
                 .setTitle(st("stop"))
-                .setIcon("pause")
+                .setIcon(fnIconId("pause"))
                 .onClick(() => void this.stop(redraw)),
             );
           }
           if (canDelete) {
             menu.addItem((i) => {
               i.setTitle(st("delete"))
-                .setIcon("trash-2")
+                .setIcon(fnIconId("trash-2"))
                 .onClick(() => this.confirmDelete(redraw));
               i.setWarning(true);
             });

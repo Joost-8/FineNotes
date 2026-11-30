@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Choosing a notebook cover: a design (or none) and a colour, each design
  * previewed with the real painter in the chosen colour.
@@ -11,7 +12,7 @@
  * Both only report a choice; the host turns it into a command.
  */
 
-import { setIcon } from "obsidian";
+
 import {
   type CoverRuling,
   type PageGeometry,

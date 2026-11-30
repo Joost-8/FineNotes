@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Learning the user's handwriting: the practice files, a tuning run in the
  * background, and the learned model's file (research/
@@ -18,7 +19,7 @@
  * learned model to a "Use Grape" button that deleted it, 2026-10-21).
  */
 
-import { type App, Notice, type TFile, normalizePath, setIcon } from "obsidian";
+import { type App, Notice, type TFile, normalizePath } from "obsidian";
 import { t } from "../i18n/translate";
 import {
   type CorrectionsFile,

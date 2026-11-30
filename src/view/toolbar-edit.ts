@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Customize toolbar (discussion #43): the bar's own edit mode, opened from
  * the More tools menu or the command palette.
@@ -25,7 +26,7 @@
  * The model is `toolbar-layout.ts` (pure); this file is the DOM around it.
  */
 
-import { setIcon } from "obsidian";
+
 import { type TextKey, t } from "../i18n/translate";
 import { type BarDock, isBarUpright } from "./bar-dock-model";
 import { setToolbarLocked, toolbarLocked } from "./toolbar-lock";

@@ -1,4 +1,5 @@
-import { setIcon } from "obsidian";
+import { setFineNotesIcon as setIcon } from "./icon-pack";
+
 import { ICON_LIBRARY } from "../constants";
 import { t } from "../i18n/translate";
 

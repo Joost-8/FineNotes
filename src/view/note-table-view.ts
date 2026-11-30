@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * A table on a text note's page. The page treats it as one section (an
  * island, like a picture); inside it each cell is a small editable field of
@@ -9,7 +10,7 @@
  * back; Return goes to the cell below, adding a row at the foot.
  */
 
-import { setIcon } from "obsidian";
+
 import {
   addColumn,
   addRow,

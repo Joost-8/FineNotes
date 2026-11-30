@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * "Link to…" for ink selected with the lasso (FineNotes#20): Obsidian's own
  * search list, so it types like the quick switcher, with the field at the
@@ -15,7 +16,7 @@
  * The host applies it as an undoable command.
  */
 
-import { type App, SuggestModal, setIcon } from "obsidian";
+import { type App, SuggestModal } from "obsidian";
 import { type LinkChoice, type LinkableNote, linkChoices } from "../search/link-choices";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";

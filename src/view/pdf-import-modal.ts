@@ -1,4 +1,5 @@
-import { type App, Modal, Notice, Setting, type TFile, setIcon } from "obsidian";
+import { setFineNotesIcon as setIcon } from "./icon-pack";
+import { type App, Modal, Notice, Setting, type TFile } from "obsidian";
 import { allPages, parsePageRange } from "../export/page-range";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { VaultFilePicker } from "./vault-file-picker";

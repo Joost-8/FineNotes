@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The notebook library: every notebook in the vault as a cover, in the
  * vault's own folders, newest first. A grid of covers with a "Continue"
@@ -28,20 +29,7 @@
  * opening its notebook on that page with the words lit.
  */
 
-import {
-  Component,
-  ItemView,
-  MarkdownRenderer,
-  Menu,
-  Notice,
-  type TAbstractFile,
-  TFile,
-  TFolder,
-  ToggleComponent,
-  type ViewStateResult,
-  type WorkspaceLeaf,
-  setIcon,
-} from "obsidian";
+import { Component, ItemView, MarkdownRenderer, Menu, Notice, type TAbstractFile, TFile, TFolder, ToggleComponent, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import {
   ICON_IMPORT_NOTEBOOK,
   PRACTICE_FILE_SUFFIX,
@@ -307,7 +295,7 @@ function stampOf(stat: FileStamp): string {
 }
 
 export class LibraryView extends ItemView {
-  override icon = "house";
+  override icon = fnIconId("house");
   private folder = "";
   private sort: LibrarySort = "edited";
   /** "All notebooks" folded away (this device remembers). */
@@ -1329,11 +1317,12 @@ export class LibraryView extends ItemView {
     });
     back.createSvg("path", {
       attr: {
-        d: "M 0 12 Q 0 0 12 0 L 34 0 C 41 0 43 11 51 11 L 96 11 Q 108 11 108 23 L 108 76 Q 108 88 96 88 L 12 88 Q 0 88 0 76 Z",
+        d: "M 0 12 A 12 12 0 0 1 12 0 L 34 0 C 41 0 43.5 11 51 11 L 96 11 A 12 12 0 0 1 108 23 L 108 76 A 12 12 0 0 1 96 88 L 12 88 A 12 12 0 0 1 0 76 Z",
       },
     });
     const front = art.createDiv({ cls: "goodobsidian-library-folder-front" });
-    setIcon(front, style.icon ?? DEFAULT_FOLDER_ICON);
+    const icon = style.icon ?? DEFAULT_FOLDER_ICON;
+    if (icon !== "folder") setIcon(front, icon);
     this.starButton(art, folder.path, folder.name);
     const caption = card.createDiv({ cls: "goodobsidian-library-caption" });
     this.nameRow(caption, folder.name, (event) => this.openFolderMenu(event, folder));
@@ -2585,7 +2574,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t(this.selecting ? "notebooks.home.stopSelecting" : "notebooks.home.selectItems"))
-        .setIcon("circle-check")
+        .setIcon(fnIconId("circle-check"))
         .onClick(() => this.setSelecting(!this.selecting)),
     );
     menu.addSeparator();
@@ -2596,7 +2585,7 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(label)
-          .setIcon(icon)
+          .setIcon(fnIconId(icon))
           .setChecked(this.layout === layout)
           .onClick(() => {
             this.layout = layout;
@@ -2615,7 +2604,7 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(t(label))
-          .setIcon(icon)
+          .setIcon(fnIconId(icon))
           .setChecked(this.showKind === show)
           .onClick(() => {
             this.showKind = show;
@@ -2629,7 +2618,7 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.home.showHidden"))
-          .setIcon("eye")
+          .setIcon(fnIconId("eye"))
           .setChecked(this.showHidden)
           .onClick(() => {
             this.showHidden = !this.showHidden;
@@ -2641,7 +2630,7 @@ export class LibraryView extends ItemView {
       const current = this.sort === option.by;
       menu.addItem((item) => {
         item.setTitle(t(option.label)).setChecked(current);
-        if (current) item.setIcon(this.reverse ? "chevron-up" : "chevron-down");
+        if (current) item.setIcon(fnIconId(this.reverse ? "chevron-up" : "chevron-down"));
         item.onClick(() => {
           this.reverse = current ? !this.reverse : false;
           this.sort = option.by;
@@ -2840,31 +2829,31 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.menu.newNotebook"))
-        .setIcon("notebook-pen")
+        .setIcon(fnIconId("notebook-pen"))
         .onClick(() => this.host.newNotebook(this.folder)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.note.new"))
-        .setIcon("notepad-text")
+        .setIcon(fnIconId("notepad-text"))
         .onClick(() => this.host.newNote(this.folder)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.newNotebook.board"))
-        .setIcon("infinity")
+        .setIcon(fnIconId("infinity"))
         .onClick(() => this.host.newBoard(this.folder)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.command.importPdf"))
-        .setIcon("file-up")
+        .setIcon(fnIconId("file-up"))
         .onClick(() => this.choosePdf(event)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.addImage"))
-        .setIcon("image-plus")
+        .setIcon(fnIconId("image-plus"))
         .onClick(() => {
           void pickImageFile(this.contentEl, false).then((file) => {
             if (file) this.host.importImage(file, this.folder);
@@ -2874,13 +2863,13 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.newNotebook.importApp"))
-        .setIcon(ICON_IMPORT_NOTEBOOK)
+        .setIcon(fnIconId(ICON_IMPORT_NOTEBOOK))
         .onClick(() => this.host.importFromApp(this.folder)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.newFolder"))
-        .setIcon("folder-plus")
+        .setIcon(fnIconId("folder-plus"))
         .onClick(() => this.newFolder()),
     );
     this.show(menu, event);
@@ -2892,7 +2881,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.newNotebook.fromFiles"))
-        .setIcon("file-text")
+        .setIcon(fnIconId("file-text"))
         .onClick(() => {
           void pickImageFile(this.contentEl, false, "application/pdf,.pdf").then((file) => {
             if (file) this.host.importPdf({ kind: "file", file }, this.folder);
@@ -2902,7 +2891,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.newNotebook.fromVault"))
-        .setIcon("folder-open")
+        .setIcon(fnIconId("folder-open"))
         .onClick(() => {
           new VaultPdfSuggestModal(this.app, (file) =>
             this.host.importPdf({ kind: "vault", file }, this.folder),
@@ -2959,7 +2948,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("common.rename"))
-        .setIcon("pencil")
+        .setIcon(fnIconId("pencil"))
         .onClick(() =>
           this.rename(
             file,
@@ -2974,20 +2963,20 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(t("common.duplicate"))
-          .setIcon("copy-plus")
+          .setIcon(fnIconId("copy-plus"))
           .onClick(() => void this.actions.duplicate(file.path)),
       );
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.home.exportPdf"))
-          .setIcon("file-up")
+          .setIcon(fnIconId("file-up"))
           .onClick(() => void this.host.exportPdf(file)),
       );
     }
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.move"))
-        .setIcon("folder-input")
+        .setIcon(fnIconId("folder-input"))
         .onClick(() => this.move(file)),
     );
     this.hideItem(menu, file.path);
@@ -2995,13 +2984,13 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.openInTab"))
-        .setIcon("file-plus")
+        .setIcon(fnIconId("file-plus"))
         .onClick(() => void this.app.workspace.getLeaf("tab").openFile(file)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("common.delete"))
-        .setIcon("trash-2")
+        .setIcon(fnIconId("trash-2"))
         .onClick(() => {
           void this.actions.trash([{ path: file.path, folder: false }]).then((gone) => {
             if (gone) this.refreshSoon();
@@ -3018,26 +3007,26 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.customizeColor"))
-        .setIcon("palette")
+        .setIcon(fnIconId("palette"))
         .onClick(() => this.chooseColor(event, folder.path)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.setIcon"))
-        .setIcon("smile")
+        .setIcon(fnIconId("smile"))
         .onClick(() => this.chooseIcon(event, folder.path)),
     );
     menu.addSeparator();
     menu.addItem((item) =>
       item
         .setTitle(t("common.rename"))
-        .setIcon("pencil")
+        .setIcon(fnIconId("pencil"))
         .onClick(() => this.rename(target, folder.name, "")),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.move"))
-        .setIcon("folder-input")
+        .setIcon(fnIconId("folder-input"))
         .onClick(() => this.move(target)),
     );
     this.hideItem(menu, target.path);
@@ -3045,7 +3034,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t("common.delete"))
-        .setIcon("trash-2")
+        .setIcon(fnIconId("trash-2"))
         .onClick(() => {
           // Its notebooks go; the folder too only when nothing of the user's is left in it.
           void this.actions.trash([{ path: target.path, folder: true }]).then((gone) => {
@@ -3065,7 +3054,7 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(t(SIMPLE_PART_NAMES[part]))
-          .setIcon(SIMPLE_PART_ICONS[part])
+          .setIcon(fnIconId(SIMPLE_PART_ICONS[part]))
           .setChecked(shown.includes(part))
           .onClick(() => {
             this.host.setSimpleParts(toggleSimplePart(this.host.simpleParts(), part));
@@ -3083,7 +3072,7 @@ export class LibraryView extends ItemView {
     menu.addItem((item) =>
       item
         .setTitle(t(by === null ? "notebooks.home.hide" : "notebooks.home.unhide"))
-        .setIcon(by === null ? "eye-off" : "eye")
+        .setIcon(fnIconId(by === null ? "eye-off" : "eye"))
         .onClick(() => {
           if (by === null) {
             this.host.setHidden(hide(hidden, path));
@@ -3121,7 +3110,7 @@ export class LibraryView extends ItemView {
       menu.addItem((item) =>
         item
           .setTitle(t(option.name))
-          .setIcon(option.id)
+          .setIcon(fnIconId(option.id === "folder" ? "ban" : option.id))
           .setChecked(option.id === now)
           .onClick(() => this.styleFolder(path, { icon: option.id })),
       );

@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The "New notebook" dialog, after GoodNotes' "Create notebook" sheet:
  *
@@ -21,7 +22,7 @@
  * It only reports the choice; the plugin writes the file.
  */
 
-import { type App, Menu, Modal, Platform, type TFile, setIcon } from "obsidian";
+import { type App, Menu, Modal, Platform, type TFile } from "obsidian";
 import { ICON_IMPORT_NOTEBOOK } from "../constants";
 import { onEnterKey } from "./enter-key";
 import { BOARD_RULINGS } from "../model/board";
@@ -421,7 +422,7 @@ export class NewNotebookModal extends Modal {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.newNotebook.fromFiles"))
-          .setIcon("file-text")
+          .setIcon(fnIconId("file-text"))
           .onClick(() => {
             void pickImageFile(this.contentEl, false, "application/pdf,.pdf").then((file) => {
               if (file) done({ kind: "file", file });
@@ -431,7 +432,7 @@ export class NewNotebookModal extends Modal {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.newNotebook.fromVault"))
-          .setIcon("folder-open")
+          .setIcon(fnIconId("folder-open"))
           .onClick(() => {
             new VaultPdfSuggestModal(this.app, (file) => done({ kind: "vault", file })).open();
           }),

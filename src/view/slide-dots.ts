@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The slide chip on a snippet (`ImageElement.slide`, `model/snippet.ts`): a
  * small accent chip at the picture's top-right corner, turning with it, with
@@ -13,7 +14,7 @@
  * frame's top-right handle, where it took presses meant for a resize.
  */
 
-import { setIcon } from "obsidian";
+
 import type { ImageElement, Page, SlideRef } from "../model/document";
 import type { PageBox } from "../canvas/page-layout";
 import { fromImageLocal, transformOf } from "../canvas/image-geometry";

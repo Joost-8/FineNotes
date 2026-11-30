@@ -1,9 +1,10 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The notebook picker of "Handwrite here (choose notebook…)": Obsidian's fuzzy
  * picker over the vault's notebooks, with a new notebook for the note first.
  */
 
-import { type App, FuzzySuggestModal, type FuzzyMatch, Modal, type TFile, setIcon } from "obsidian";
+import { type App, FuzzySuggestModal, type FuzzyMatch, Modal, type TFile } from "obsidian";
 import { HANDWRITE_BLOCKS, type HandwriteBlocks } from "../model/handwrite-blocks";
 import { NOTEBOOK_FILE_SUFFIX } from "../constants";
 import { t } from "../i18n/translate";

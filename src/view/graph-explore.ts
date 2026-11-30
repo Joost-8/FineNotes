@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Explore: a live canvas laid over one graph on the page, where the curve
  * can be dragged, pinched and traced, as in Desmos. While it is open the
@@ -40,7 +41,7 @@ import {
   VelocityTracker,
 } from "../canvas/scroll-physics";
 import { onTap } from "./selection-bar";
-import { setIcon } from "obsidian";
+
 import { winOf } from "./host-window";
 
 export interface GraphExploreOptions {

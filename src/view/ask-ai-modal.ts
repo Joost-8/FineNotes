@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * "Ask", laid out as a chat: the pages to send and the chat's controls on
  * top (New chat), the conversation in the middle (your
@@ -24,17 +25,7 @@
  * stays in view.
  */
 
-import {
-  type App,
-  Component,
-  FuzzySuggestModal,
-  MarkdownRenderer,
-  Menu,
-  Modal,
-  Notice,
-  type TFile,
-  setIcon,
-} from "obsidian";
+import { type App, Component, FuzzySuggestModal, MarkdownRenderer, Menu, Modal, Notice, type TFile } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import {
   ASK_MAX_PAGES,
@@ -380,7 +371,7 @@ export class AskChat {
       menu.addItem((item) =>
         item
           .setTitle(t(`ai.ask.reach.${choice}`))
-          .setIcon(REACH_ICON[choice])
+          .setIcon(fnIconId(REACH_ICON[choice]))
           .setChecked(choice === now)
           .onClick(() => {
             scope.set(choice);
@@ -588,7 +579,7 @@ export class AskChat {
     menu.addItem((item) =>
       item
         .setTitle(t("ai.ask.fromVault"))
-        .setIcon("vault")
+        .setIcon(fnIconId("vault"))
         .onClick(() => {
           new VaultFileModal(this.app, attachableFiles(this.app), (file) => {
             void this.attachVaultFile(file.path);
@@ -598,7 +589,7 @@ export class AskChat {
     menu.addItem((item) =>
       item
         .setTitle(t("ai.ask.fromFiles"))
-        .setIcon("folder-open")
+        .setIcon(fnIconId("folder-open"))
         .onClick(() => this.fileInput?.click()),
     );
     const anchor = this.attachButton?.getBoundingClientRect();

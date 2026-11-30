@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The calculator: a window floating over the notebook, as the graph window
  * does (`floating-window.ts`): moved by its title bar, resized from its
@@ -36,7 +37,7 @@
  * and what is remembered `model/calculator-store.ts`.
  */
 
-import { setIcon } from "obsidian";
+
 import { type MathBox, layoutWithEnding } from "../model/calc-display";
 import {
   type AngleMode,

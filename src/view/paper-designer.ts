@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The paper designer: make a paper of your own for My templates, with a live
  * preview drawn by the real painter.
@@ -14,7 +15,7 @@
  * (`VaultPaperLibrary.saveDesign`).
  */
 
-import { setIcon } from "obsidian";
+
 import { LIGHT_PAPER, drawSynthetic } from "../canvas/backdrop";
 import { PAPER_SWATCHES, RULE_SWATCHES } from "../canvas/paper-style";
 import type { PaperSide } from "../model/document";

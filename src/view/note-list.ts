@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The list beside a text note, as Apple Notes shows it on an iPad: the
  * notes of the note's folder, newest first; and while the bar's search
@@ -12,7 +13,7 @@
  * (`vaultSearchBooks`, `searchLibrary`), so a word is found here as on Home.
  */
 
-import { type App, Menu, TFile, setIcon } from "obsidian";
+import { type App, Menu, TFile } from "obsidian";
 import { VIEW_TYPE_NOTE } from "../constants";
 import { localeTag, t, tn } from "../i18n/translate";
 import { placeholderEntry, whenText } from "../model/library";
@@ -174,7 +175,7 @@ export class NoteList {
       menu.addItem((item) =>
         item
           .setTitle(t(label))
-          .setIcon(icon)
+          .setIcon(fnIconId(icon))
           .setChecked(this.kind === kind)
           .onClick(() => {
             this.kind = kind;

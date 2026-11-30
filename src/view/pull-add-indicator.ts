@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The "pull to add a page" ring GoodNotes shows past the last page: a page
  * icon inside a ring that fills as the page is dragged further past the end,
@@ -11,7 +12,7 @@
  * takes a pointer. The surface drives it every frame of a drag.
  */
 
-import { setIcon } from "obsidian";
+
 import type { ScrollDirection } from "../model/document";
 import { t } from "../i18n/translate";
 

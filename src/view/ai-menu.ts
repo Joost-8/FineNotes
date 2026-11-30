@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The AI menu: the sheet the toolbar's sparkles button opens. Same look and
  * behaviour as the Add Page popover (a card attached to <body>, below its
@@ -18,7 +19,7 @@
  * neatness slider ends the menu (`neatness-row.ts`).
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import type { AiMenuItem } from "../recognition/ai-menu-model";
 import { menuAnchor, menuPlace } from "./bar-dock-model";

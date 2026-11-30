@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The toolbar's settings button: this notebook's own settings, the ones that
  * belong to one notebook rather than to every one.
@@ -23,7 +24,7 @@
  * The text fields follow the iPad keyboard (`DialogKeyboard`).
  */
 
-import { type App, type EventRef, Modal, Notice, Setting, setIcon } from "obsidian";
+import { type App, type EventRef, Modal, Notice, Setting } from "obsidian";
 import type { ScrollDirection } from "../model/document";
 import type { NotebookFurniture } from "../model/furniture";
 import { formatFileSize } from "../model/notebook-info";

@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * "Notebooks": a view in Obsidian's left sidebar, beside Files, Search and
  * Bookmarks, that lists only the vault's notebooks in their folders. It is
@@ -11,7 +12,7 @@
  *       .tree-item.nav-folder … .tree-item.nav-file
  */
 
-import { ItemView, Menu, Platform, TFile, type WorkspaceLeaf, setIcon } from "obsidian";
+import { ItemView, Menu, Platform, TFile, type WorkspaceLeaf } from "obsidian";
 import { ICON_LIBRARY, VIEW_TYPE_INK } from "../constants";
 import { type TreeFolder, notebookTree } from "../model/notebook-tree";
 import { t } from "../i18n/translate";

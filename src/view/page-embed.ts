@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Notebook embeds: `![[Physics.notebook#page=3]]` (or `#Page 3`, `#p3`) in an
  * ordinary note shows that page of the notebook, read-only, at the note's
@@ -36,7 +37,7 @@
  * layout paints every page at once, in light paper, before it resolves.
  */
 
-import { type App, Component, Keymap, type TAbstractFile, TFile, setIcon } from "obsidian";
+import { type App, Component, Keymap, type TAbstractFile, TFile } from "obsidian";
 import { isInlineSketchId } from "../model/inline-sketch";
 import { DARK_PAPER, LIGHT_PAPER, type PaperTheme } from "../canvas/backdrop";
 import { VIEW_TYPE_INK } from "../constants";

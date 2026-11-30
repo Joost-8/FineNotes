@@ -1,3 +1,4 @@
+import { fnIconId } from "./icon-pack";
 /**
  * What a text note does besides being typed and drawn in: where its files
  * go (`model/note-files.ts`), its recordings (`note-recording.ts`) and Ask
@@ -75,13 +76,13 @@ export class NoteExtras {
   attachMenu(anchor: HTMLElement, pickPicture: () => void): void {
     const menu = new Menu();
     menu.addItem((item) =>
-      item.setTitle(t("notebooks.note.addPicture")).setIcon("image").onClick(pickPicture),
+      item.setTitle(t("notebooks.note.addPicture")).setIcon(fnIconId("image")).onClick(pickPicture),
     );
     const recording = this.recordings.isRecording;
     menu.addItem((item) =>
       item
         .setTitle(t(recording ? "ai.audio.stopRecording" : "ai.audio.recordAudio"))
-        .setIcon(recording ? "square" : "mic")
+        .setIcon(fnIconId(recording ? "square" : "mic"))
         .onClick(() => this.recordings.toggle()),
     );
     const at = anchor.getBoundingClientRect();

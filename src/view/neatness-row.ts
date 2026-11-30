@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Beautify's neatness slider, at the end of the AI menu, below everything
  * else there (Joost, 2026-11-25). A pen at the left end ("most like my
@@ -8,7 +9,7 @@
  * ("with explanation").
  */
 
-import { setIcon } from "obsidian";
+
 
 import { t } from "../i18n/translate";
 import { NEATNESS_STEPS, neatnessOf } from "../recognition/writer/neatness";

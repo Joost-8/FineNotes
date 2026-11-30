@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The calculator's graph pane, laid out as GeoGebra's: the canvas on top
  * and the list of lines under it, or the list on the left once the pane is
@@ -27,7 +28,7 @@
  * the view is still.
  */
 
-import { setIcon } from "obsidian";
+
 import { paintGraphGeometry, pointLabel, preparedOf } from "../canvas/graph-painter";
 import { type TextKey, t } from "../i18n/translate";
 import type { AngleMode } from "../model/calculator";

@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Inline handwriting editor mounted directly over a single-page FineNotes
  * embed (`page-embed.ts`) inside a Markdown note in Live Preview.
@@ -7,7 +8,7 @@
  * `TemplatePickerModal` so the UI matches normal notebooks 1-to-1.
  */
 
-import { type App, type TFile, Notice, Platform, Scope, setIcon } from "obsidian";
+import { type App, type TFile, Notice, Platform, Scope } from "obsidian";
 import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
 import { attachmentDefaults, penPreferencesOf, shownPaperTheme } from "../settings-data";

@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The format painter over the page: once a selection's style is copied
  * ("Copy style" in its menu), a Pencil or mouse that taps or sweeps over
@@ -16,7 +17,7 @@
  * `finish`): one sweep is one undo step.
  */
 
-import { setIcon } from "obsidian";
+
 
 import type { InkStyle } from "../model/format-painter";
 import { swallowGhostClick } from "./ghost-click";

@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Direct press-and-hold gestures on the main toolbar and More tools menu:
  *
@@ -19,7 +20,7 @@
  * Safari / WebKit pointer + touch protections.
  */
 
-import { Platform, setIcon } from "obsidian";
+import { Platform } from "obsidian";
 import { type BarDock, dockCandidate, isBarUpright } from "./bar-dock-model";
 import { isElement, onWindowMoved, winOf } from "./host-window";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";

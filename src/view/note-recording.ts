@@ -1,3 +1,4 @@
+import { fnIconId } from "./icon-pack";
 /**
  * Recordings in a text note: record from the note, a card for each
  * recording in the text (`AudioBlock`), the notebook's player, and the
@@ -319,13 +320,13 @@ export class NoteRecordings {
         menu.addItem((item) =>
           item
             .setTitle(t("notebooks.note.putTranscript"))
-            .setIcon("text-cursor-input")
+            .setIcon(fnIconId("text-cursor-input"))
             .onClick(() => void this.putTranscript(block, transcript)),
         );
         menu.addItem((item) =>
           item
             .setTitle(t("ai.audio.openTranscript"))
-            .setIcon("external-link")
+            .setIcon(fnIconId("external-link"))
             .onClick(() => {
               void this.host.app.workspace.openLinkText(
                 transcript.path,
@@ -337,7 +338,7 @@ export class NoteRecordings {
         menu.addItem((item) =>
           item
             .setTitle(t("ai.audio.transcribeAgain"))
-            .setIcon("rotate-ccw")
+            .setIcon(fnIconId("rotate-ccw"))
             .onClick(() => void this.transcribe(block, audio, true)),
         );
         const at = button.getBoundingClientRect();

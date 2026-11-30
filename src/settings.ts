@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./view/icon-pack";
 /**
  * The settings tab, built from Obsidian 1.13's setting definitions: Obsidian
  * draws the rows, searches them, and calls `getControlValue` /
@@ -38,18 +39,7 @@ import { INTERFACE_LANGUAGES, resolveLanguage } from "./i18n/languages";
 import { LANGUAGE_ALIASES, drawLanguageRow } from "./view/language-row";
 import { obsidianLanguage } from "./view/interface-language";
 import { type ArtId, artStateOf, drawArt, paintArt } from "./view/settings-art";
-import {
-  type App,
-  Menu,
-  Platform,
-  PluginSettingTab,
-  type Setting,
-  type SettingControl,
-  type SettingDefinition,
-  type SettingDefinitionGroup,
-  type SettingDefinitionItem,
-  setIcon,
-} from "obsidian";
+import { type App, Menu, Platform, PluginSettingTab, type Setting, type SettingControl, type SettingDefinition, type SettingDefinitionGroup, type SettingDefinitionItem } from "obsidian";
 import { ICON_NEW_NOTEBOOK, SIZES } from "./constants";
 import {
   SIMPLE_PARTS,
@@ -1379,7 +1369,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     const full = savedPensOf(this.plugin.settings.savedPens).length >= MAX_SAVED_PENS;
     setting.addExtraButton((button) =>
       button
-        .setIcon("plus")
+        .setIcon(fnIconId("plus"))
         .setTooltip(
           full
             ? t("settings.savedPens.full", { max: MAX_SAVED_PENS })
@@ -1392,7 +1382,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     );
     setting.addExtraButton((button) =>
       button
-        .setIcon("rotate-ccw")
+        .setIcon(fnIconId("rotate-ccw"))
         .setTooltip(t("settings.savedPens.restoreTip"))
         .onClick(async () => {
           const yes = await ConfirmModal.confirm(this.app, {
@@ -1459,7 +1449,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     art.addEventListener("click", () => this.openPenDialog(index));
     setting.addExtraButton((button) =>
       button
-        .setIcon("trash-2")
+        .setIcon(fnIconId("trash-2"))
         .setTooltip(t("common.delete"))
         .onClick(() =>
           this.savePens(removeSavedPen(savedPensOf(this.plugin.settings.savedPens), index)),
@@ -1607,7 +1597,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     if (row.customized) {
       setting.addExtraButton((button) =>
         button
-          .setIcon("rotate-ccw")
+          .setIcon(fnIconId("rotate-ccw"))
           .setTooltip(t("settings.shortcuts.resetTip"))
           .onClick(() => {
             this.plugin.shortcuts.reset(action.id);
@@ -1619,7 +1609,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       const hold = row.mode === "hold";
       setting.addExtraButton((button) => {
         button
-          .setIcon("hand-grab")
+          .setIcon(fnIconId("hand-grab"))
           .setTooltip(hold ? t("settings.shortcuts.holdOn") : t("settings.shortcuts.holdOff"))
           .onClick(() => {
             this.plugin.shortcuts.setMode(action.id, hold ? "press" : "hold");
@@ -2575,7 +2565,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
                       this.drawDownload(s, ocrStore);
                       s.addExtraButton((b) =>
                         b
-                          .setIcon("trash-2")
+                          .setIcon(fnIconId("trash-2"))
                           .setTooltip(t("settings.models.removeOtherOcr"))
                           .onClick(() => void this.plugin.removeOtherOcrModels()),
                       );
@@ -2811,7 +2801,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       menu.addItem((item) => {
         item
           .setTitle(entry.title)
-          .setIcon(entry.icon)
+          .setIcon(fnIconId(entry.icon))
           .onClick(() => void entry.run());
         if (entry.warning) item.setWarning(true);
       });
@@ -2824,7 +2814,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
   private addMenuButton(setting: Setting, label: string, entries: readonly MenuEntry[]): void {
     setting.addExtraButton((button) =>
       button
-        .setIcon("more-horizontal")
+        .setIcon(fnIconId("more-horizontal"))
         .setTooltip(label)
         .onClick(() => this.showMenu(button.extraSettingsEl, entries)),
     );
@@ -3159,13 +3149,13 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
   private drawShortcutLinks(setting: Setting): void {
     setting.addExtraButton((button) =>
       button
-        .setIcon(ICON_NEW_NOTEBOOK)
+        .setIcon(fnIconId(ICON_NEW_NOTEBOOK))
         .setTooltip(t("settings.shortcutsApp.addNotebook"))
         .onClick(() => window.open(SHORTCUT_NEW_NOTEBOOK_URL)),
     );
     setting.addExtraButton((button) =>
       button
-        .setIcon("file-input")
+        .setIcon(fnIconId("file-input"))
         .setTooltip(t("settings.shortcutsApp.addPdf"))
         .onClick(() => window.open(SHORTCUT_PDF_URL)),
     );

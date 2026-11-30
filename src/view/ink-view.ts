@@ -1,3 +1,4 @@
+import { fnIconId } from "./icon-pack";
 /**
  * The notebook view: one ink note (`.notebook.md`, `.page.md`, or the older
  * `.ink.md`) open in a tab. Obsidian reads and writes the file; this view
@@ -1184,7 +1185,7 @@ export class InkView extends TextFileView {
   }
 
   override getIcon(): string {
-    return ICON_INK_VIEW;
+    return fnIconId(ICON_INK_VIEW);
   }
 
   override getDisplayText(): string {
@@ -7999,20 +8000,20 @@ export class InkView extends TextFileView {
     menu.addItem((item) =>
       item
         .setTitle(t("view.region.copyLink"))
-        .setIcon("link")
+        .setIcon(fnIconId("link"))
         .onClick(() => this.copyRegionLink(region.name)),
     );
     if (!this.isProtected()) {
       menu.addItem((item) =>
         item
           .setTitle(t("view.region.rename"))
-          .setIcon("pencil")
+          .setIcon(fnIconId("pencil"))
           .onClick(() => this.renameRegion(page, region.id)),
       );
       menu.addItem((item) =>
         item
           .setTitle(t("view.region.delete"))
-          .setIcon("trash-2")
+          .setIcon(fnIconId("trash-2"))
           .setWarning(true)
           .onClick(() => {
             if (this.isProtected() || this.surface !== surface) return;

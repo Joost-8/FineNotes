@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The card a tapped underlined word opens (word-check.ts says what is in
  * it): a FineNotes popover on <body>, below the tap, closed by a tap
@@ -12,7 +13,7 @@
  * - Then rows, each an icon, a label and an optional sub-line.
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import { docOf, shownDoc, winOf } from "./host-window";
 

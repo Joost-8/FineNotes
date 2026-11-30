@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Present mode (⋯ › Present): the notebook as slides, for a lecture or a
  * screen share. The toolbar, pills and page counter go; the page being read
@@ -13,7 +14,7 @@
  * instead. The host puts the pages, the tool and the zoom back on `onEnd`.
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import { swallowGhostClick } from "./ghost-click";
 import { docOf, winOf } from "./host-window";

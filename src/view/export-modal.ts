@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The toolbar's share button: "Export", as in GoodNotes, as one PDF or as a
  * picture per page (PNG or JPG; the format control beside the actions,
@@ -26,7 +27,7 @@
  * opened in Obsidian, and any of them handed to the system share sheet.
  */
 
-import { type App, Modal, setIcon } from "obsidian";
+import { type App, Modal } from "obsidian";
 import { holdForHint } from "./hold-hint";
 import {
   EXPORT_FORMATS,

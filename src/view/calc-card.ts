@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Calculation notes, the maths card (FineNotes#178, design 2 of
  * `research/review/calc-menu-designs.html`): what a tap on a glowing sum
@@ -12,7 +13,7 @@
  * Pencil works as well as a finger.
  */
 
-import { setIcon } from "obsidian";
+
 import { equationFrameSize, equationLayout, paintLayout } from "../canvas/equation-paint";
 import { t } from "../i18n/translate";
 import type { NoteFunction } from "../model/calc-note";

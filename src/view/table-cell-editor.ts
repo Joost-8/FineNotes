@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Typing in a table cell (DOM). One `<textarea>` lies over the cell being
  * edited, styled as a page text box's is — the same font stack, the size the
@@ -22,7 +23,7 @@
  * Obsidian's keyboard cap, keeping the cell above the keyboard).
  */
 
-import { setIcon } from "obsidian";
+
 import { fontFamilyOf } from "../model/text-style";
 import type { TextStyle } from "../model/text-style";
 import { lineHeightOf } from "../model/text-style";

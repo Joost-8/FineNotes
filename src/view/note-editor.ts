@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The page of a text note: its paragraphs, typed straight into, with the
  * handwriting sections and pictures between them.
@@ -19,7 +20,7 @@
  * into while it draws.
  */
 
-import { Menu, setIcon } from "obsidian";
+import { Menu } from "obsidian";
 import { decodeNote } from "../model/text-note-file";
 import { relinkNotePaths } from "../model/note-files";
 import {
@@ -923,7 +924,7 @@ export class NoteEditor {
       menu.addItem((item) =>
         item
           .setTitle(this.host.paperName(paper))
-          .setIcon(icons[paper])
+          .setIcon(fnIconId(icons[paper]))
           .setChecked((block.paper ?? "blank") === paper)
           .onClick(() => this.setPaper(id, paper)),
       );

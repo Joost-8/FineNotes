@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The Translate window: a floating window over the notebook, like the
  * calculator's and the equation editor's (`floating-window.ts`): dragged by
@@ -17,7 +18,7 @@
  *   place shows a download card styled as the model download card is.
  */
 
-import { Notice, setIcon } from "obsidian";
+import { Notice } from "obsidian";
 import { formatSize, totalBytes } from "../downloads/model-manifest";
 import type { AssetStore } from "../downloads/model-store";
 import { currentLanguage, t } from "../i18n/translate";

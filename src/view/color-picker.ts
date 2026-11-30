@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The colour picker every colour choice opens: pen, highlighter, shapes,
  * text, a text box's fill, and the lasso's recolour. A grid of common
@@ -18,7 +19,7 @@
  * others, so it takes no focus either.
  */
 
-import { setIcon } from "obsidian";
+
 
 import { t } from "../i18n/translate";
 import {

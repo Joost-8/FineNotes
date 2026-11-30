@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The sticker picker: the built-in pack (`model/stickers`), recoloured from
  * one row of swatches, and the user's own collections — the subfolders of
@@ -21,7 +22,7 @@
  * plugin or on the stickers folder staying as it is.
  */
 
-import { type App, Modal, Notice, TFile, TFolder, setIcon } from "obsidian";
+import { type App, Modal, Notice, TFile, TFolder } from "obsidian";
 import { PALETTE } from "../constants";
 import { availablePath, isImagePath } from "../canvas/image-raster";
 import { cleanName } from "../model/library-style";

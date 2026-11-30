@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The models FineNotes downloads on first use, through Obsidian: one
  * `AssetStore` per registered model (downloads/model-store.ts), in
@@ -15,7 +16,7 @@
  *   by itself ("auto"); an offer the user asked for ("ask") always shows.
  */
 
-import { type App, normalizePath, requestUrl, setIcon } from "obsidian";
+import { type App, normalizePath, requestUrl } from "obsidian";
 import {
   type ModelAsset,
   failureText,

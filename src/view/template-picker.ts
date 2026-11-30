@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * Choosing a page template, after GoodNotes:
  *
@@ -26,7 +27,7 @@ import {
   styledBackdrop,
   typedSpacing,
 } from "../canvas/paper-style";
-import { type App, Menu, Modal, setIcon } from "obsidian";
+import { type App, Menu, Modal } from "obsidian";
 import { BOARD_RULINGS } from "../model/board";
 import { renderColorMixer } from "./color-picker";
 import { DialogKeyboard } from "./dialog-keyboard";
@@ -807,14 +808,14 @@ export class MyTemplatesSection {
       const menu = new Menu();
       if (edit) {
         menu.addItem((item) =>
-          item.setTitle(t("notebooks.picker.edit")).setIcon("pencil").onClick(edit),
+          item.setTitle(t("notebooks.picker.edit")).setIcon(fnIconId("pencil")).onClick(edit),
         );
       }
       if (share) {
         menu.addItem((item) =>
           item
             .setTitle(t("notebooks.picker.shareItem"))
-            .setIcon("share-2")
+            .setIcon(fnIconId("share-2"))
             .onClick(() => share(path)),
         );
       }
@@ -822,7 +823,7 @@ export class MyTemplatesSection {
         menu.addItem((item) =>
           item
             .setTitle(tn("notebooks.picker.deleteTemplate", pages))
-            .setIcon("trash-2")
+            .setIcon(fnIconId("trash-2"))
             .setWarning(true)
             .onClick(() => {
               void remove(path).then((gone) => {

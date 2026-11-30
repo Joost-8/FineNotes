@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * "Move to another notebook" (FineNotes#33): where the pages selected in the
  * page sidebar should go.
@@ -13,7 +14,7 @@
  * It only hands the choice back; the notebook view does the moving.
  */
 
-import { type App, Modal, setIcon } from "obsidian";
+import { type App, Modal } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import { type TransferTarget, orderTargets } from "../model/page-transfer";
 import { DialogKeyboard } from "./dialog-keyboard";

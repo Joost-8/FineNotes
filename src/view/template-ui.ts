@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The dialogs around FineNotes templates (`import/template-package.ts`):
  *
@@ -9,7 +10,7 @@
  * Saving, downloading and importing are the host's; these only ask.
  */
 
-import { type App, FuzzySuggestModal, Modal, Notice, Setting, type TFile, setIcon } from "obsidian";
+import { type App, FuzzySuggestModal, Modal, Notice, Setting, type TFile } from "obsidian";
 import {
   SHARE_CATEGORIES,
   type ShareDetails,

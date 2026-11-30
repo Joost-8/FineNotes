@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 import { paintWritingGuides } from "../canvas/writing-guides";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { bindScrollThumb } from "./scroll-thumb-drag";
@@ -50,7 +51,7 @@ import { t, tn } from "../i18n/translate";
  * bug quoted in research/RESEARCH.md).
  */
 
-import { Notice, Platform, setIcon } from "obsidian";
+import { Notice, Platform } from "obsidian";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 import {

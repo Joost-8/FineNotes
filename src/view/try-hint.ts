@@ -1,10 +1,11 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The hint over a tip's scratch page (Try it): the tip's moving picture, its
  * title and one line, and a ✓ that ends the try. When the gesture is done
  * the ✓ fills with the accent, and the try ends by itself a moment later.
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
 import { tipScene } from "../model/tip-scenes";

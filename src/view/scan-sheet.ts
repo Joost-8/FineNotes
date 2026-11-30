@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The scan sheet: a photo of a page, four corner handles to drag onto the
  * page's corners, and a live preview of the straightened, cleaned-up result
@@ -22,7 +23,7 @@
  * at least 44 px and works with a Pencil or a finger.
  */
 
-import { type App, Modal, Notice, Platform, setIcon } from "obsidian";
+import { type App, Modal, Notice, Platform } from "obsidian";
 import {
   type Quad,
   isUsableQuad,

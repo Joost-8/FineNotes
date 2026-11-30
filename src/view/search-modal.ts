@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The toolbar's search button: "Search this notebook". Obsidian's own
  * search list (the quick switcher's), so it looks and types like the rest
@@ -14,7 +15,7 @@
  * the field's end switches to it, as the sidebar's switches back here.
  */
 
-import { type App, SuggestModal, setIcon } from "obsidian";
+import { type App, SuggestModal } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import {
   type PageText,

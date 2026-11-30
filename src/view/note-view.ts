@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The text note view: a note you type into, as in Apple Notes, with
  * handwriting sections and pictures between the paragraphs.
@@ -11,16 +12,7 @@
  * on any side of the note, and where pictures are kept.
  */
 
-import {
-  Notice,
-  Scope,
-  TextFileView,
-  setIcon,
-  type App,
-  type Modifier,
-  type TFile,
-  type WorkspaceLeaf,
-} from "obsidian";
+import { Notice, Scope, TextFileView, type App, type Modifier, type TFile, type WorkspaceLeaf } from "obsidian";
 import { nightColor } from "../canvas/night";
 import { VIEW_TYPE_NOTE } from "../constants";
 import { t, type TextKey } from "../i18n/translate";
@@ -366,7 +358,7 @@ export class TextNoteView extends TextFileView {
   }
 
   override getIcon(): string {
-    return ICON_TEXT_NOTE;
+    return fnIconId(ICON_TEXT_NOTE);
   }
 
   override getDisplayText(): string {

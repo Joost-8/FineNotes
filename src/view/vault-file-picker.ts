@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Pick a file from the vault: its folders to browse, as Obsidian's file list
  * shows them, with the files of the kind asked for in each to tap; typing in
@@ -15,7 +16,7 @@
  * (styles.css, `.goodobsidian-file-pick`).
  */
 
-import { type App, SuggestModal, type TFile, setIcon } from "obsidian";
+import { type App, SuggestModal, type TFile } from "obsidian";
 import {
   type PickerFile,
   type PickerFolder,

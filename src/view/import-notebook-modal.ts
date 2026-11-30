@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The "Import notebook" dialog: pick notebooks from Goodnotes, Notability,
  * Noteful, Xournal++, Saber, reMarkable, Supernote or FreeNotes, or a PDF
@@ -6,18 +7,7 @@
  * `import/import-notebook.ts`; this file only reads, writes and shows.
  */
 
-import {
-  type App,
-  FuzzySuggestModal,
-  Modal,
-  normalizePath,
-  Notice,
-  Platform,
-  setIcon,
-  Setting,
-  type TFile,
-  TFolder,
-} from "obsidian";
+import { type App, FuzzySuggestModal, Modal, normalizePath, Notice, Platform, Setting, type TFile, TFolder } from "obsidian";
 import {
   IMPORT_EXTENSIONS,
   importNotebooks,
@@ -544,13 +534,13 @@ async function listMissingFonts(
       let busy = false;
       button.extraSettingsEl.addClass("goodobsidian-import-font-get");
       button
-        .setIcon("download")
+        .setIcon(fnIconId("download"))
         .setTooltip(label)
         .onClick(() => {
           if (busy) return;
           busy = true;
           button.extraSettingsEl.addClass("is-busy");
-          button.setIcon("loader");
+          button.setIcon(fnIconId("loader"));
           void fonts
             .fetch(family)
             .then(() => {
@@ -570,7 +560,7 @@ async function listMissingFonts(
               );
               busy = false;
               button.extraSettingsEl.removeClass("is-busy");
-              button.setIcon("download");
+              button.setIcon(fnIconId("download"));
             });
         });
     });

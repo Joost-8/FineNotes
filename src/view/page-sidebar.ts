@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * The page sidebar: GoodNotes' thumbnail panel, opened from the leftmost
  * toolbar button.
@@ -58,7 +59,7 @@
  * and are painted again if they return.
  */
 
-import { Menu, setIcon } from "obsidian";
+import { Menu } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import {
   FILE_KINDS,
@@ -1134,7 +1135,7 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(filterInfo(filter).label)
-          .setIcon(filterInfo(filter).icon)
+          .setIcon(fnIconId(filterInfo(filter).icon))
           .setChecked(this.filter === filter)
           .onClick(() => this.setFilter(filter)),
       );
@@ -1561,11 +1562,11 @@ export class PageSidebar {
       this.callbacks.onChapterAction?.(action, index, chapter);
     const menu = new Menu();
     menu.addItem((item) =>
-      item.setTitle(t("common.rename")).setIcon("pencil").onClick(act("rename")),
+      item.setTitle(t("common.rename")).setIcon(fnIconId("pencil")).onClick(act("rename")),
     );
     this.addLevelItems(menu, at);
     menu.addItem((item) =>
-      item.setTitle(t("view.contents.remove")).setIcon("list-x").onClick(act("remove")),
+      item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("remove")),
     );
     menu.showAtMouseEvent(event);
   }
@@ -1581,11 +1582,11 @@ export class PageSidebar {
       this.callbacks.onSectionAction?.(action, index, section, anchor);
     const menu = new Menu();
     menu.addItem((item) =>
-      item.setTitle(t("common.rename")).setIcon("pencil").onClick(act("rename")),
+      item.setTitle(t("common.rename")).setIcon(fnIconId("pencil")).onClick(act("rename")),
     );
     this.addLevelItems(menu, at);
     menu.addItem((item) =>
-      item.setTitle(t("view.contents.remove")).setIcon("list-x").onClick(act("remove")),
+      item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("remove")),
     );
     menu.showAtMouseEvent(event);
   }
@@ -1616,11 +1617,11 @@ export class PageSidebar {
     const act = (action: PageAction) => () => this.callbacks.onPageAction(action, index, anchor);
     const menu = new Menu();
     menu.addItem((item) =>
-      item.setTitle(t("common.rename")).setIcon("pencil").onClick(act("contents")),
+      item.setTitle(t("common.rename")).setIcon(fnIconId("pencil")).onClick(act("contents")),
     );
     this.addLevelItems(menu, at);
     menu.addItem((item) =>
-      item.setTitle(t("view.contents.remove")).setIcon("list-x").onClick(act("contents-remove")),
+      item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
     );
     menu.showAtMouseEvent(event);
   }
@@ -1632,12 +1633,12 @@ export class PageSidebar {
     const shift = (delta: 1 | -1) => () => this.callbacks.onContentsLevel?.(at, delta);
     if (levelShift(doc, at, -1)) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.outdent")).setIcon("outdent").onClick(shift(-1)),
+        item.setTitle(t("view.contents.outdent")).setIcon(fnIconId("outdent")).onClick(shift(-1)),
       );
     }
     if (levelShift(doc, at, 1)) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.indent")).setIcon("indent").onClick(shift(1)),
+        item.setTitle(t("view.contents.indent")).setIcon(fnIconId("indent")).onClick(shift(1)),
       );
     }
   }
@@ -1914,7 +1915,7 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(entry.title)
-          .setIcon(entry.section ? "heading" : "file-text")
+          .setIcon(fnIconId(entry.section ? "heading" : "file-text"))
           .onClick(() => this.goToEntry(entry)),
       );
     }
@@ -1989,14 +1990,14 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.moveToStart"))
-        .setIcon("arrow-up-to-line")
+        .setIcon(fnIconId("arrow-up-to-line"))
         .setDisabled(whole)
         .onClick(() => this.selectionAction("move-start", anchor)),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.moveToEnd"))
-        .setIcon("arrow-down-to-line")
+        .setIcon(fnIconId("arrow-down-to-line"))
         .setDisabled(whole)
         .onClick(() => this.selectionAction("move-end", anchor)),
     );
@@ -2004,7 +2005,7 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.toAnotherNotebook"))
-        .setIcon("folder-input")
+        .setIcon(fnIconId("folder-input"))
         .onClick(() => this.selectionAction("move-to", anchor)),
     );
     menu.showAtMouseEvent(event);
@@ -2099,7 +2100,7 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.clearPage"))
-          .setIcon("x-circle")
+          .setIcon(fnIconId("x-circle"))
           .setWarning(true)
           .onClick(act("clear")),
       );
@@ -2110,14 +2111,14 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(marked ? t("view.sidebar.removeBookmark") : t("view.sidebar.bookmarkPage"))
-        .setIcon(marked ? "bookmark-minus" : "bookmark")
+        .setIcon(fnIconId(marked ? "bookmark-minus" : "bookmark"))
         .onClick(act("bookmark")),
     );
     if (!this.single) {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.selectPages"))
-          .setIcon("check-circle")
+          .setIcon(fnIconId("check-circle"))
           .onClick(() => this.beginSelecting(index)),
       );
     }
@@ -2125,12 +2126,12 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(titled ? t("view.contents.rename") : t("view.contents.add"))
-        .setIcon(titled ? "pencil" : "list-plus")
+        .setIcon(fnIconId(titled ? "pencil" : "list-plus"))
         .onClick(act("contents")),
     );
     if (titled) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.remove")).setIcon("list-x").onClick(act("contents-remove")),
+        item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
       );
     }
     if (!this.single) {
@@ -2138,32 +2139,32 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(tabbed ? t("view.sidebar.removeTab") : t("view.sidebar.addTab"))
-          .setIcon("tag")
+          .setIcon(fnIconId("tag"))
           .onClick(act("tab")),
       );
     }
     menu.addItem((item) =>
-      item.setTitle(t("view.sidebar.copyLink")).setIcon("link").onClick(act("copy-link")),
+      item.setTitle(t("view.sidebar.copyLink")).setIcon(fnIconId("link")).onClick(act("copy-link")),
     );
     menu.addSeparator();
     if (this.single) {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.convert"))
-          .setIcon("book-open")
+          .setIcon(fnIconId("book-open"))
           .onClick(act("convert-to-notebook")),
       );
       menu.addSeparator();
     } else {
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.addBefore")).setIcon("file-plus").onClick(act("add-before")),
+        item.setTitle(t("view.sidebar.addBefore")).setIcon(fnIconId("file-plus")).onClick(act("add-before")),
       );
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.addAfter")).setIcon("file-plus-2").onClick(act("add-after")),
+        item.setTitle(t("view.sidebar.addAfter")).setIcon(fnIconId("file-plus-2")).onClick(act("add-after")),
       );
       menu.addSeparator();
       menu.addItem((item) =>
-        item.setTitle(t("view.sidebar.duplicatePage")).setIcon("copy").onClick(act("duplicate")),
+        item.setTitle(t("view.sidebar.duplicatePage")).setIcon(fnIconId("copy")).onClick(act("duplicate")),
       );
     }
     // A cover is not paper: it changes design and colour, not template.
@@ -2173,14 +2174,14 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.changeCover"))
-          .setIcon("palette")
+          .setIcon(fnIconId("palette"))
           .onClick(act("change-cover")),
       );
     } else {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.changeTemplate"))
-          .setIcon("layout-template")
+          .setIcon(fnIconId("layout-template"))
           .onClick(act("change-template")),
       );
     }
@@ -2188,14 +2189,14 @@ export class PageSidebar {
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.moveUp"))
-          .setIcon("arrow-up")
+          .setIcon(fnIconId("arrow-up"))
           .setDisabled(index <= 0)
           .onClick(act("move-up")),
       );
       menu.addItem((item) =>
         item
           .setTitle(t("view.sidebar.moveDown"))
-          .setIcon("arrow-down")
+          .setIcon(fnIconId("arrow-down"))
           .setDisabled(index >= total - 1)
           .onClick(act("move-down")),
       );
@@ -2204,14 +2205,14 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.clearPage"))
-        .setIcon("x-circle")
+        .setIcon(fnIconId("x-circle"))
         .setWarning(true)
         .onClick(act("clear")),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.deletePage"))
-        .setIcon("trash-2")
+        .setIcon(fnIconId("trash-2"))
         .setWarning(true)
         .setDisabled(total <= 1)
         .onClick(act("delete")),
@@ -2235,29 +2236,29 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(titled ? t("view.contents.rename") : t("view.contents.add"))
-        .setIcon(titled ? "pencil" : "list-plus")
+        .setIcon(fnIconId(titled ? "pencil" : "list-plus"))
         .onClick(act("contents")),
     );
     if (titled) {
       menu.addItem((item) =>
-        item.setTitle(t("view.contents.remove")).setIcon("list-x").onClick(act("contents-remove")),
+        item.setTitle(t("view.contents.remove")).setIcon(fnIconId("list-x")).onClick(act("contents-remove")),
       );
     }
     menu.addItem((item) =>
-      item.setTitle(t("view.sidebar.copyLink")).setIcon("link").onClick(act("copy-link")),
+      item.setTitle(t("view.sidebar.copyLink")).setIcon(fnIconId("link")).onClick(act("copy-link")),
     );
     menu.addSeparator();
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.moveUp"))
-        .setIcon("arrow-up")
+        .setIcon(fnIconId("arrow-up"))
         .setDisabled(index <= 0)
         .onClick(act("move-up")),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.moveDown"))
-        .setIcon("arrow-down")
+        .setIcon(fnIconId("arrow-down"))
         .setDisabled(index >= total - 1)
         .onClick(act("move-down")),
     );
@@ -2265,14 +2266,14 @@ export class PageSidebar {
     menu.addItem((item) =>
       item
         .setTitle(t("view.morePanel.clearBoard"))
-        .setIcon("x-circle")
+        .setIcon(fnIconId("x-circle"))
         .setWarning(true)
         .onClick(act("clear")),
     );
     menu.addItem((item) =>
       item
         .setTitle(t("view.sidebar.deleteBoard"))
-        .setIcon("trash-2")
+        .setIcon(fnIconId("trash-2"))
         .setWarning(true)
         .setDisabled(total <= 1)
         .onClick(act("delete")),

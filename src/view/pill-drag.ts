@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Picking the tool options pill up and putting it elsewhere, as in
  * GoodNotes: hold the pill for {@link HOLD_MS}, and it leaves its place and
@@ -16,7 +17,7 @@
  * - **Mouse:** the same hold, on pointer events.
  */
 
-import { setIcon } from "obsidian";
+
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { isElement, winOf } from "./host-window";
 

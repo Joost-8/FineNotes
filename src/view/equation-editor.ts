@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The equation window (discussion #166): the LaTeX source in a field, the
  * formula below it as the page will draw it (the page's own painter, on a
@@ -6,7 +7,7 @@
  * (`floating-window.ts`), so it moves and closes the same way.
  */
 
-import { setIcon } from "obsidian";
+
 import type { WindowPlace } from "../model/calculator-store";
 import { equationFrameSize, equationLayout, paintLayout } from "../canvas/equation-paint";
 import { FloatingWindow } from "./floating-window";

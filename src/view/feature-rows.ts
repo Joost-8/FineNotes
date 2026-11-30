@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Features as rows: what a search over the feature index shows, on Home, in
  * a notebook's search and in Tips. A row is the feature's name and where it
@@ -5,7 +6,7 @@
  * button that runs it. A tap on the row opens the feature's tip.
  */
 
-import { ToggleComponent, setIcon } from "obsidian";
+import { ToggleComponent } from "obsidian";
 import { t } from "../i18n/translate";
 import { type Feature, searchFeatures, searchableFeatures } from "../model/feature-index";
 

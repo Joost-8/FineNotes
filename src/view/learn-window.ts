@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * "Learn your handwriting": one window for the whole of it, opened from the
  * AI menu, the settings and the practice sheet's button. It shows the three
@@ -11,7 +12,7 @@
  */
 
 import type { SharingFeature } from "./sharing-feature";
-import { type App, Modal, setIcon } from "obsidian";
+import { type App, Modal } from "obsidian";
 import { t } from "../i18n/translate";
 import { PRACTICE_SETS } from "../recognition/practice";
 import {

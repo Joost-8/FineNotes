@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Search this notebook in its sidebar (discussion #112): the field, and
  * every match as a row to step through, docked at the right of the
@@ -21,7 +22,7 @@
  * stays current.
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
 import {

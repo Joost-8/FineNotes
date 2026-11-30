@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The ⋯ panel beside the toolbar's settings gear: GoodNotes' "More" sheet, from
  * the screen recording Joost supplied (2026-09-22), built from what this
@@ -33,7 +34,7 @@
  * what was chosen; the host does it.
  */
 
-import { setIcon } from "obsidian";
+
 import { t } from "../i18n/translate";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";

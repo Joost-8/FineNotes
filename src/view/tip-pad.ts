@@ -1,9 +1,10 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * "Try it": a small sheet that runs the real recognisers, so a gesture can be
  * practised without touching a notebook.
  */
 
-import { setIcon } from "obsidian";
+
 import { recognizeShape } from "../ink/shape-recognizer";
 import { detectScribble } from "../ink/scribble";
 import { SCENE_HEIGHT, SCENE_WIDTH, scrawl } from "../model/tip-scenes";

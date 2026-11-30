@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * The lasso's Screenshot (Joost on PR #59): a small dialog showing the
  * picture of what is selected, with two choices, Copy and Share.
@@ -23,7 +24,7 @@
  * one shown.
  */
 
-import { type App, Modal, setIcon } from "obsidian";
+import { type App, Modal } from "obsidian";
 import { t } from "../i18n/translate";
 import { errorMessage } from "../util/errors";
 import { SCREENSHOT_PARTS, SCREENSHOT_PART_ICONS, type ScreenshotPart } from "./screenshot-parts";

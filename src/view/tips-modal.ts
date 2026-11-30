@@ -1,9 +1,10 @@
+import { setFineNotesIcon as setIcon, fnIconId } from "./icon-pack";
 /**
  * Tips, like Apple's: collections of moving pictures, each paging through
  * tips. Also shows an update's highlights, with the same pager.
  */
 
-import { type App, Menu, Modal, Notice, Platform, setIcon } from "obsidian";
+import { type App, Menu, Modal, Notice, Platform } from "obsidian";
 import { t } from "../i18n/translate";
 import { TIP_COLLECTIONS, TIP_SECTIONS, type Tip, type TipCollection } from "../model/tips";
 import { tipScene } from "../model/tip-scenes";
@@ -404,7 +405,7 @@ export class TipsModal extends Modal {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.features.copyLink"))
-          .setIcon("link")
+          .setIcon(fnIconId("link"))
           .onClick(() => {
             void navigator.clipboard
               ?.writeText(featureLink(feature.id))
@@ -417,7 +418,7 @@ export class TipsModal extends Modal {
       menu.addItem((item) =>
         item
           .setTitle(t(hidden ? "notebooks.features.unhide" : "notebooks.features.hide"))
-          .setIcon(hidden ? "search" : "search-x")
+          .setIcon(fnIconId(hidden ? "search" : "search-x"))
           .onClick(() => host.hideFeature(feature.id, !hidden)),
       );
       menu.showAtMouseEvent(event);
