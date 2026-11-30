@@ -60,7 +60,7 @@ that repository instead.
      card is on screen at the top level and inside a folder: it says "New in
      x.y.z", every picture is drawn, every new sponsor is thanked, and
      Tips › What's new brings it back. The preflight refuses the release
-     without a pass for this commit. (3.0.0 went out with a card nobody saw:
+     without a pass for this commit. (3.0.0's first build showed a card nobody saw:
      Home reopened in a folder, where the card was never drawn.)
 5. Bump the version:
    ```bash

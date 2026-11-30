@@ -466,12 +466,14 @@ export function homeCardKind(hasNews: boolean, offerDue: boolean): HomeCardKind 
 }
 
 /**
- * Whether Home shows its card: in whichever folder Home has open, never over
- * search results. Home with the rail reopens in the last folder used, so a card
- * kept to the top level was never seen after an update (3.0.0, on the iPad).
+ * Whether Home shows its card, never over search results. An update's news
+ * shows in whichever folder Home has open: Home with the rail reopens in the
+ * last folder used, so news kept to the top level was never seen (3.0.0, on
+ * the iPad). The Simple look offer stays at the top level.
  */
-export function homeCardShown(query: string): boolean {
-  return query.trim() === "";
+export function homeCardShown(query: string, folder: string, kind: HomeCardKind | null): boolean {
+  if (kind === null || query.trim() !== "") return false;
+  return kind === "news" || folder === "";
 }
 
 /**
