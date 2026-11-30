@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Search slides in and out** ([#377](https://github.com/Joost-8/FineNotes/pull/377), thanks @koltensaccount): the Search sidebar glides in with the page and the tool bar, as the Pages sidebar does, and the keyboard goes down as it closes.
 - **Redrawn settings illustrations** ([#371](https://github.com/Joost-8/FineNotes/pull/371), thanks @koltensaccount): the undo, lasso and text-box gestures and the notebook-folder rows under Pages have new drawings (a hand and an undo arrow, a notebook and its folder, the library button).
 - **Handwrite here resizes smoothly.** Dragging the block's bottom handle
   shows ready-made paper below the page, so the drag stays smooth; designed
