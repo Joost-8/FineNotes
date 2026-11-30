@@ -54,6 +54,15 @@ describe("the drawings", () => {
     expect(shown("erase-hover")).not.toEqual(shown("erase"));
   });
 
+  it("widens the text resize drawing when dragging is enabled", () => {
+    const width = (textDragSize: boolean) =>
+      parts(ART.textDrag).find(
+        (part) =>
+          part.cls === "ga-text-box" && artPartOn(part.when ?? "", state({ textDragSize }).on),
+      )?.attrs?.width;
+    expect(Number(width(true))).toBeGreaterThan(Number(width(false)));
+  });
+
   it("draw Colours inside the Looks preview, so the chosen palette reaches Obsidian's settings window", () => {
     const [outer] = ART.palette;
     expect(outer?.tag).toBe("g");
