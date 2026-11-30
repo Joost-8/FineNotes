@@ -4098,7 +4098,9 @@ button.goodobsidian-pen-modal-type.clickable-icon.is-active {
   font-size: var(--font-ui-small);
 }
 
-.goodobsidian-pen-modal-hint.is-hidden {
+.goodobsidian-pen-modal-hint.is-hidden,
+.goodobsidian-pen-modal-width .goodobsidian-width-readout.is-hidden,
+.goodobsidian-pen-modal-width:not(.is-laser) button.goodobsidian-pen-modal-hold {
   display: none;
 }
 
