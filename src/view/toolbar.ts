@@ -84,6 +84,7 @@ import {
 import {
   BAR_ITEM_ICONS,
   BAR_ITEM_LABELS,
+  BAR_ITEMS,
   type BarItemId,
   type BarPreset,
   type CoreItemId,
@@ -96,7 +97,6 @@ import {
   hiddenOnPdfTab,
   isFoldedInPreset,
   isPenSlot,
-  menuItems,
   normalizeLayout,
   penButtonType,
   penMenuPin,
@@ -1703,7 +1703,10 @@ export class Toolbar {
       });
     }
     if (cb.onWritingGuides) {
-      item("guides", this.addGuidesButton(tools), () => this.callbacks.onWritingGuides?.());
+      item("guides", this.addGuidesButton(tools), (anchor) => {
+        if (this.callbacks.renderWritingGuides) this.toggleGuidesPopover(anchor, true);
+        else this.callbacks.onWritingGuides?.();
+      });
       this.syncWritingGuides();
     }
     const action = (
@@ -1906,6 +1909,11 @@ export class Toolbar {
     const along = this.barAxis();
     const box = along(bar.getBoundingClientRect());
     if (box.length === 0) return;
+    const openList = this.popoverKind === "accessories" ? this.menuListed.join() : null;
+    const refreshAccessories = (): void => {
+      this.syncAccessoriesMark();
+      if (openList !== null && openList !== this.menuListed.join()) this.popoverRender?.();
+    };
     for (const item of this.foldable) item.button.removeClass("is-overflowed");
     const upright = isBarUpright(this.barDock);
     // Upright, nothing folds (a tool added to the bar must show): the
@@ -1917,6 +1925,7 @@ export class Toolbar {
       this.moreButton?.removeClass("has-folded");
       this.moreButton?.removeClass("has-mark");
       this.moreButton?.removeAttribute("data-folded-count");
+      refreshAccessories();
       return;
     }
     const style = getComputedStyle(bar);
@@ -1957,6 +1966,7 @@ export class Toolbar {
       this.alignPillInBar();
     }
     this.settleFolds();
+    refreshAccessories();
   }
 
   /**
@@ -2377,7 +2387,7 @@ export class Toolbar {
 
   /** Light the accessories button while one of the items its menu lists is on. */
   private syncAccessoriesMark(): void {
-    const listed = menuItems(this.layout);
+    const listed = this.menuListed;
     const hiddenOn = (["ruler", "guides", "sticky", "stylus"] as const).some((id) => {
       const button = this.barItems.get(id);
       return button !== undefined && button.hasClass("is-on") && listed.includes(id);
@@ -2675,9 +2685,19 @@ export class Toolbar {
     this.setLayout(this.laid());
   }
 
-  /** The buttons its More tools menu lists now, in catalogue order. */
+  /** The tools parked in the menu or folded for lack of room, in catalogue order. */
   get menuListed(): readonly CoreItemId[] {
-    return menuItems(this.layout).filter((id) => this.itemRuns.has(id));
+    const layout = this.laid();
+    return BAR_ITEMS.filter((id) => {
+      if (!this.itemRuns.has(id)) return false;
+      const place = placeOf(layout, id);
+      if (place === "menu") return true;
+      if (place === "off" || (this.preset === "essentials" && isFoldedInPreset(layout, id))) {
+        return false;
+      }
+      const button = this.barItems.get(id);
+      return button?.hasClass("is-overflowed") === true && !button.hasClass("is-pdf-tab-off");
+    });
   }
 
   /** Where every button is now. */
@@ -2789,8 +2809,7 @@ export class Toolbar {
 
   /**
    * Goodnotes' accessories menu, hanging from the last button of the tools:
-   * every item taken off the bar and not hidden, which a tap runs as its
-   * button would, then "Customize toolbar".
+   * tools parked here or folded to fit the bar, then "Customize toolbar".
    */
   private toggleAccessories(anchor: HTMLElement): void {
     if (this.popoverKind === "accessories") {
@@ -2801,8 +2820,10 @@ export class Toolbar {
     this.popover?.addClass("has-arrow", "goodobsidian-accessories-popover");
     this.popover?.setAttribute("role", "menu");
     this.popoverRender = () => {
+      const scrollTop = body.scrollTop;
       body.empty();
       const hidden = this.menuListed;
+      const layout = this.laid();
       let rows = 0;
       for (const id of hidden) {
         const button = this.barItems.get(id);
@@ -2812,8 +2833,9 @@ export class Toolbar {
         if (this.pdfTab && hiddenOnPdfTab(id)) continue;
         const row = body.createEl("button", {
           cls: "goodobsidian-wide goodobsidian-pen-row goodobsidian-accessory-row",
-          attr: { role: "menuitem", "data-more-item": id },
+          attr: { role: "menuitem" },
         });
+        if (placeOf(layout, id) === "menu") row.setAttribute("data-more-item", id);
         iconOrText(row.createSpan({ cls: "goodobsidian-accessory-icon" }), BAR_ITEM_ICONS[id], "");
         row.createSpan({ text: BAR_ITEM_LABELS[id] });
         rows++;
@@ -2839,6 +2861,7 @@ export class Toolbar {
         });
       }
       this.keepPopoverInside(anchor);
+      body.scrollTop = scrollTop;
     };
     this.popoverRender();
     if (!this.practice && this.callbacks.onLayout) {
@@ -2974,15 +2997,24 @@ export class Toolbar {
     return onCaretStrip(this.barDock, box, event.clientX, event.clientY, RULER_CARET_STRIP);
   }
 
-  private toggleGuidesPopover(anchor: HTMLElement): void {
+  private toggleGuidesPopover(anchor: HTMLElement, fromMore = false): void {
+    const kind = fromMore ? "guides-menu" : "guides";
     const render = this.callbacks.renderWritingGuides;
-    if (this.popoverKind === "guides" || !render) {
+    if (this.popoverKind === kind || !render) {
       this.closePopover();
       return;
     }
-    const body = this.openPopover("guides", anchor);
+    const body = this.openPopover(kind, anchor);
     this.popover?.addClass("has-arrow");
     body.addClass("goodobsidian-shape-panel");
+    if (fromMore) {
+      this.switchRow(
+        body,
+        t("toolbar.tool.guides"),
+        this.callbacks.writingGuidesEnabled?.() === true,
+        () => this.callbacks.onWritingGuides?.(),
+      );
+    }
     this.popoverCleanup = render(body, () => this.keepPopoverInside(anchor));
     this.keepPopoverInside(anchor);
   }
