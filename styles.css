@@ -245,6 +245,25 @@ body,
    shade on mobile. */
 .theme-dark {
   --gob-seg-active-bg: var(--color-base-35);
+  --ink: var(--gob-ink, #68a7e0);
+  --ink-facet: #5e95c9;
+  --hl: var(--gob-ink, #f59f00);
+  --hl-facet: #db8f04;
+  --body-facet: color-mix(in srgb, currentColor, var(--gob-bar-bg, var(--background-secondary)) 19%);
+  --roll-face: color-mix(in srgb, currentColor 48%, var(--gob-bar-bg, var(--background-secondary)));
+  --bucket-wall: color-mix(in srgb, currentColor 28%, var(--gob-bar-bg, var(--background-secondary)));
+  --laser: #fa626c;
+}
+
+.theme-light {
+  --ink: var(--gob-ink, #1971c2);
+  --ink-facet: #1b63a7;
+  --hl: var(--gob-ink, #f59f00);
+  --hl-facet: #dc8f03;
+  --body-facet: color-mix(in srgb, currentColor, var(--gob-bar-bg, var(--background-secondary)) 22%);
+  --roll-face: color-mix(in srgb, currentColor 48%, var(--gob-bar-bg, var(--background-secondary)));
+  --bucket-wall: color-mix(in srgb, currentColor 43%, var(--gob-bar-bg, var(--background-secondary)));
+  --laser: #d6293d;
 }
 
 .goodobsidian-view {
@@ -26319,4 +26338,19 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 }
 .goodobsidian-dock-preview.is-dock-right {
   right: var(--gob-dock-edge, 0px);
+}
+
+/* Ensure active bookmark ribbons, starred stars, and stop icons fill solid with scoped addIcon <g> wrappers. */
+.goodobsidian-thumb-ribbon:not(.is-outline) svg g,
+.goodobsidian-page-embed-ribbon svg g,
+.goodobsidian-library-preview-ribbon svg g,
+.goodobsidian-section-ribbon svg g,
+button.goodobsidian-library-star.is-on .svg-icon g,
+.goodobsidian-rec-stop .goodobsidian-audio-button-icon svg g {
+  fill: currentColor;
+}
+
+.goodobsidian-thumb-ribbon.is-outline svg g {
+  fill: none;
+  stroke: var(--gob-ribbon-outline);
 }

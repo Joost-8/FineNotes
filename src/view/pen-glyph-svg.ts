@@ -1,4 +1,5 @@
-import { PEN_ICON_BOX, inkNeedsRim, penIconParts, sampleStroke } from "./pen-glyphs";
+import { PEN_ICON_BOX, inkNeedsRim, sampleStroke } from "./pen-glyphs";
+import { FINE_NOTES_PEN_SVGS } from "./icon-pack";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -46,29 +47,44 @@ export function penSample(
  * outright. The toolbar and the settings' saved pens share it.
  */
 export function penGlyph(pen: string, color: string, doc: Document = activeDocument): SVGElement {
-  const svg = doc.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("viewBox", `0 0 ${PEN_ICON_BOX} ${PEN_ICON_BOX}`);
+  const raw = FINE_NOTES_PEN_SVGS[pen] ?? FINE_NOTES_PEN_SVGS.fountain;
+  const host = doc.createElement("div");
+  host.innerHTML = raw;
+  const svg = host.firstElementChild as SVGElement | null;
+  if (!svg) {
+    const fallback = doc.createElementNS(SVG_NS, "svg");
+    fallback.setAttribute("viewBox", `0 0 ${PEN_ICON_BOX} ${PEN_ICON_BOX}`);
+    return fallback;
+  }
   svg.setAttribute("width", "24");
   svg.setAttribute("height", "24");
   svg.setAttribute("aria-hidden", "true");
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.6");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  const rim = inkNeedsRim(color, doc.body.hasClass("theme-dark"));
-  for (const part of penIconParts(pen)) {
-    const el = doc.createElementNS(SVG_NS, part.tag);
-    for (const [key, value] of Object.entries(part.attrs)) el.setAttribute(key, value);
-    const paint = part.ink && !(rim && !part.fill) ? color : "currentColor";
-    if (part.fill) el.setAttribute("fill", paint);
-    if ((part.fill || part.ink) && part.attrs.stroke === undefined)
-      el.setAttribute("stroke", paint);
-    if (rim && part.ink && part.fill) {
-      el.setAttribute("stroke", "currentColor");
-      el.setAttribute("stroke-width", "1");
+  const dark = doc.body.hasClass("theme-dark");
+  const rim = inkNeedsRim(color, dark);
+  svg.style.setProperty("--ink", color);
+  svg.style.setProperty("--hl", color);
+  svg.style.setProperty(
+    "--ink-facet",
+    rim && dark
+      ? `color-mix(in srgb, ${color}, #ffffff 14%)`
+      : dark
+        ? `color-mix(in srgb, ${color}, #181a20 12%)`
+        : `color-mix(in srgb, ${color}, #241c1a 16%)`,
+  );
+  svg.style.setProperty(
+    "--hl-facet",
+    dark
+      ? `color-mix(in srgb, ${color}, #181a20 12%)`
+      : `color-mix(in srgb, ${color}, #241c1a 12%)`,
+  );
+  if (rim) {
+    const tip = svg.querySelector<SVGElement>('[fill^="var(--ink"], [fill^="var(--hl"]');
+    if (tip) {
+      tip.setAttribute("stroke", "currentColor");
+      tip.setAttribute("stroke-width", "1.1");
+      tip.setAttribute("stroke-linejoin", "round");
+      tip.style.paintOrder = "stroke fill";
     }
-    svg.append(el);
   }
   return svg;
 }

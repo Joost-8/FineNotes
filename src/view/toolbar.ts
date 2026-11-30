@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon, svgFromPack } from "./icon-pack";
 /**
  * The two-tier toolbar of the ink note view.
  *
@@ -129,7 +130,7 @@ import {
   tapeModeOf,
 } from "../model/cover-tape";
 import { magnifierTap, zoomButtonState } from "../model/zoom-box";
-import { Notice, Platform, setIcon } from "obsidian";
+import { Notice, Platform } from "obsidian";
 import { t } from "../i18n/translate";
 
 import { deviceFamilies, hasFamily } from "./device-fonts";
@@ -8623,6 +8624,21 @@ const SVG_NS = "http://www.w3.org/2000/svg";
  * square and a circle overlapping, after the reference screenshot.
  */
 function shapeGlyph(mode: ShapeMode): SVGElement {
+  const packKey: Partial<Record<ShapeMode, string>> = {
+    auto: "shape-auto",
+    rect: "square",
+    ellipse: "circle",
+    triangle: "triangle",
+    diamond: "diamond",
+    roundrect: "shape-roundrect",
+    star: "star",
+    heart: "heart",
+    line: "shape-line",
+    arrow: "shape-arrow",
+    table: "shape-table",
+  };
+  const packed = packKey[mode] ? svgFromPack(packKey[mode]!, 22) : null;
+  if (packed) return packed;
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", "22");
@@ -8680,6 +8696,10 @@ function shapeGlyph(mode: ShapeMode): SVGElement {
  * tool's own button draws the same picture for the type in use.
  */
 function lassoGlyph(mode: LassoMode, size = 30): SVGElement {
+  if (mode === "freehand" || mode === "rect") {
+    const packed = svgFromPack(mode === "rect" ? "lasso-rect" : "lasso-freehand", size);
+    if (packed) return packed;
+  }
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 32 32");
   svg.setAttribute("width", String(size));
@@ -8999,6 +9019,8 @@ function textGlyph(
  * has shipped.
  */
 function alignGlyph(align: TextAlign): SVGElement {
+  const packed = svgFromPack(`align-${align}`, 22);
+  if (packed) return packed;
   const widths = align === "justify" ? [16, 16, 16, 9] : [16, 10, 16, 12];
   return textGlyph((add) => {
     widths.forEach((w, i) => {
@@ -9010,6 +9032,8 @@ function alignGlyph(align: TextAlign): SVGElement {
 
 /** Line spacing: a double arrow beside three lines. */
 function lineSpacingGlyph(): SVGElement {
+  const packed = svgFromPack("line-spacing", 22);
+  if (packed) return packed;
   return textGlyph((add) => {
     add("path", { d: "M6 4v16M3.5 6.5 6 4l2.5 2.5M3.5 17.5 6 20l2.5-2.5" });
     add("path", { d: "M11 6h9M11 12h9M11 18h9" });
@@ -9018,6 +9042,10 @@ function lineSpacingGlyph(): SVGElement {
 
 /** Box fill: a square, filled with the fill, or struck through for none (GoodNotes' glyph). */
 function fillGlyph(fill: string | undefined): SVGElement {
+  if (!fill) {
+    const packed = svgFromPack("fill-none", 22);
+    if (packed) return packed;
+  }
   return textGlyph((add) => {
     add("rect", {
       x: "4",
@@ -9072,6 +9100,10 @@ function cornerGlyph(radius: number): SVGElement {
 
 /** A list: three lines, each led by a dot or a number. */
 function listGlyph(kind: ListKind): SVGElement {
+  if (kind === "bullet" || kind === "number") {
+    const packed = svgFromPack(kind === "bullet" ? "list-bullet" : "list-ordered", 22);
+    if (packed) return packed;
+  }
   return textGlyph((add) => {
     add("path", { d: "M10 6h10M10 12h10M10 18h10" });
     if (kind === "bullet") {
@@ -9136,6 +9168,15 @@ function eraserModeIcon(el: HTMLElement, mode: EraserMode, label: string): void 
     return;
   }
   el.empty();
+  const packed = svgFromPack(
+    mode === "stroke" ? "eraser-whole-stroke" : "eraser-by-line",
+    24,
+    "svg-icon goodobsidian-eraser-glyph",
+  );
+  if (packed) {
+    el.appendChild(packed);
+    return;
+  }
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   for (const [key, value] of Object.entries({
     class: "svg-icon goodobsidian-eraser-glyph",

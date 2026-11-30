@@ -5,6 +5,7 @@
  */
 
 import type { RulerKind } from "../canvas/ruler-geometry";
+import { svgFromPack } from "./icon-pack";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -26,6 +27,8 @@ const DRAWINGS: Record<RulerKind, Array<[string, Record<string, string>]>> = {
 
 /** The tile drawing for `kind`, `size` px square. */
 export function rulerGlyph(kind: RulerKind, size = 24): SVGElement {
+  const packed = svgFromPack(`ruler-${kind}`, size);
+  if (packed) return packed;
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("width", String(size));

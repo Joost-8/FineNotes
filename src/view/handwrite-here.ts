@@ -1,3 +1,4 @@
+import { fnIconId } from "./icon-pack";
 /**
  * "Handwrite here" for Markdown notes:
  * 1. The note's notebook: the one its blocks already use, else the notebook
@@ -34,12 +35,14 @@ const HANDWRITE_HERE_SVG =
   '<path d="M8 15.5L8.9 12.2L15.4 5.7A1.7 1.7 0 0 1 17.8 8.1L11.3 14.6Z"/>' +
   "</g>";
 
+import { FINE_NOTES_CUSTOM_SVGS } from "./icon-pack";
+
 let iconRegistered = false;
 
 function ensureHandwriteIcon(): void {
   if (iconRegistered || typeof addIcon !== "function") return;
   iconRegistered = true;
-  addIcon(HANDWRITE_HERE_ICON, HANDWRITE_HERE_SVG);
+  addIcon(HANDWRITE_HERE_ICON, FINE_NOTES_CUSTOM_SVGS[HANDWRITE_HERE_ICON] ?? HANDWRITE_HERE_SVG);
 }
 
 function newSketchId(): string {
@@ -336,7 +339,7 @@ export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.handwrite.command"))
-          .setIcon(HANDWRITE_HERE_ICON)
+          .setIcon(fnIconId(HANDWRITE_HERE_ICON))
           .onClick(() => run(editor, file, false)),
       );
     }),

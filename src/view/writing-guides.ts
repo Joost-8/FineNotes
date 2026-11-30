@@ -1,3 +1,4 @@
+import { setFineNotesIcon as setIcon } from "./icon-pack";
 /**
  * Writing guides in a view: each notebook's own (`model/writing-guides.ts`),
  * kept in the plugin's settings by its path, shown on its surface and in its
@@ -12,7 +13,7 @@
  * and the settings are written once, when the slider is let go.
  */
 
-import { addIcon, setIcon } from "obsidian";
+import { addIcon } from "obsidian";
 import { t } from "../i18n/translate";
 import type { GoodObsidianSettings } from "../settings-data";
 import { dragRange } from "./range-drag";
@@ -37,12 +38,14 @@ const WRITING_GUIDES_SVG =
   '<path d="M9.5 3.5v17M15 3.5v17" stroke-opacity="0.38" stroke-dasharray="2 2"/>' +
   "</g>";
 
+import { FINE_NOTES_CUSTOM_SVGS } from "./icon-pack";
+
 let guideIconRegistered = false;
 
 export function ensureWritingGuidesIcon(): void {
   if (guideIconRegistered || typeof addIcon !== "function") return;
   guideIconRegistered = true;
-  addIcon(WRITING_GUIDES_ICON, WRITING_GUIDES_SVG);
+  addIcon(WRITING_GUIDES_ICON, FINE_NOTES_CUSTOM_SVGS[WRITING_GUIDES_ICON] ?? WRITING_GUIDES_SVG);
 }
 
 /** Every binding over one settings object hears a change to any notebook's guides. */

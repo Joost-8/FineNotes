@@ -1,3 +1,4 @@
+import { fnIconId, registerFineNotesIcons } from "./view/icon-pack";
 import { NotebooksSidebar, VIEW_TYPE_NOTEBOOKS } from "./view/notebooks-sidebar";
 import {
   DEFAULT_GALLERY_URL,
@@ -819,12 +820,13 @@ export default class GoodObsidianPlugin extends Plugin {
     addIcon(ICON_IMPORT_NOTEBOOK, ICON_IMPORT_NOTEBOOK_SVG);
     addIcon(ICON_LIBRARY, ICON_LIBRARY_SVG);
     addIcon(ICON_STYLUS_ONLY, ICON_STYLUS_ONLY_SVG);
+    registerFineNotesIcons();
     // The image menu's "Generate with AI" row: the same modal as the AI menu,
     // listed only when an image service is configured.
     this.register(
       registerImageMenuEntry({
         id: "generate-ai",
-        icon: "sparkles",
+        icon: fnIconId("sparkles"),
         label: t("notebooks.imageMenu.generateAi"),
         order: 50,
         isAvailable: () => this.imageAiConfig() !== null,
@@ -836,7 +838,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.register(
       registerImageMenuEntry({
         id: "scan",
-        icon: "scan-line",
+        icon: fnIconId("scan-line"),
         label: t("notebooks.imageMenu.scan"),
         order: 40,
         // A scan fills its page, and a board's page is metres across (FineNotes#46).
@@ -851,7 +853,7 @@ export default class GoodObsidianPlugin extends Plugin {
           menu.addItem((item) =>
             item
               .setTitle(t("notebooks.menu.newNotebook"))
-              .setIcon(ICON_NEW_NOTEBOOK)
+              .setIcon(fnIconId(ICON_NEW_NOTEBOOK))
               .setSection("action-primary")
               .onClick(() =>
                 this.openNewNotebookDialog(folder && !folder.isRoot() ? folder.path : ""),
@@ -861,7 +863,7 @@ export default class GoodObsidianPlugin extends Plugin {
           menu.addItem((item) =>
             item
               .setTitle(t("notebooks.menu.importNotebook"))
-              .setIcon(ICON_IMPORT_NOTEBOOK)
+              .setIcon(fnIconId(ICON_IMPORT_NOTEBOOK))
               .setSection("action-primary")
               .onClick(() =>
                 this.openImportNotebook(folder && !folder.isRoot() ? folder.path : ""),
@@ -871,7 +873,7 @@ export default class GoodObsidianPlugin extends Plugin {
           menu.addItem((item) =>
             item
               .setTitle(t("notebooks.note.new"))
-              .setIcon(ICON_TEXT_NOTE)
+              .setIcon(fnIconId(ICON_TEXT_NOTE))
               .setSection("action-primary")
               .onClick(
                 () => void this.createTextNote(folder && !folder.isRoot() ? folder.path : ""),
@@ -882,14 +884,14 @@ export default class GoodObsidianPlugin extends Plugin {
         menu.addItem((item) =>
           item
             .setTitle(t("notebooks.menu.newFromPdf"))
-            .setIcon(ICON_NEW_NOTEBOOK)
+            .setIcon(fnIconId(ICON_NEW_NOTEBOOK))
             .onClick(() => void this.createNotebookFromPdf(file)),
         );
         // Beside a notebook's notes, as a tab: the notebook is picked, opened on it.
         menu.addItem((item) =>
           item
             .setTitle(t("notebooks.menu.keepBeside"))
-            .setIcon("panel-top")
+            .setIcon(fnIconId("panel-top"))
             .onClick(() => this.keepPdfBesideNotebook(file)),
         );
         const view = this.app.workspace.getActiveViewOfType(InkView);
@@ -897,7 +899,7 @@ export default class GoodObsidianPlugin extends Plugin {
         menu.addItem((item) =>
           item
             .setTitle(t("notebooks.menu.importPdfInto"))
-            .setIcon("file-text")
+            .setIcon(fnIconId("file-text"))
             .onClick(() => void view.importVaultPdf(file.path)),
         );
       }),
@@ -997,8 +999,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // The library is the way in: notebooks are made there (its +), not from a ribbon icon of their own.
     // Obsidian keeps a ribbon icon's place (hidden, moved) by its title, so the
     // title stays English; the tooltip shows the language in use.
-    this.addRibbonIcon(
-      ICON_LIBRARY,
+    this.addRibbonIcon(fnIconId(ICON_LIBRARY),
       EN["notebooks.ribbon.library"],
       () => void this.openLibrary(),
     ).setAttribute("aria-label", t("notebooks.ribbon.library"));
