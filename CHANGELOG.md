@@ -10,6 +10,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Redrawn settings illustrations.** The undo, lasso and text-box gestures
+  and the notebook-folder rows under Pages have new drawings (a hand and an
+  undo arrow, a notebook and its folder, the library button). Drawings by
+  @koltensaccount (#371).
 - **The Search button toggles the sidebar.** Tapping it while Search is open
   closes it, and the button stays pressed while the sidebar is open, as the
   Pages button does.

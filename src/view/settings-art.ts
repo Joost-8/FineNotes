@@ -164,31 +164,51 @@ export const ART = {
   ],
   undo: [
     PAPER,
-    dot("ga-finger", 22, 28, 6.5, "undo=on"),
-    dot("ga-finger", 38, 22, 6.5, "undo=on"),
-    dot("ga-finger-off", 22, 28, 6.5, "undo=off"),
-    dot("ga-finger-off", 38, 22, 6.5, "undo=off"),
+    // A hand with two fingers down: the tap, and the arrow it undoes with.
+    path(
+      "ga-hand-fill",
+      "M16.5 19.2A2 2 0 0 1 20.5 19.2V25.5V18.2A2 2 0 0 1 24.5 18.2V26A1.8 1.8 0 0 1 28.1 26V27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6Z",
+    ),
+    path("ga-outline", "M16.5 27V19.2A2 2 0 0 1 20.5 19.2V25.8"),
+    path("ga-outline", "M20.5 25.5V18.2A2 2 0 0 1 24.5 18.2V26.2"),
+    path("ga-outline", "M24.5 26A1.8 1.8 0 0 1 28.1 26V28"),
+    path(
+      "ga-outline",
+      "M28.1 27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6V27",
+    ),
+    dot("ga-finger", 18.5, 14.2, 1.55, "undo=on"),
+    dot("ga-finger", 22.5, 13.2, 1.55, "undo=on"),
     group(
       "ga-undo-arrow",
       [
-        path("ga-accent-line", "M49 16v6h6"),
-        path("ga-accent-line", "M64 30a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L49 26"),
+        path("ga-accent-line", "M49 15L44 20L49 25"),
+        path("ga-accent-line", "M44 20H54.5A6.5 6.5 0 0 1 54.5 33H49"),
       ],
       "undo=on",
+    ),
+    group(
+      "ga-undo-arrow",
+      [
+        path("ga-line", "M49 15L44 20L49 25"),
+        path("ga-line", "M44 20H54.5A6.5 6.5 0 0 1 54.5 33H49"),
+      ],
+      "undo=off",
     ),
   ],
   lasso: [
     PAPER,
-    { tag: "ellipse", cls: "ga-dash", attrs: { cx: 30, cy: 24, rx: 22, ry: 15 } },
-    path("ga-accent-line", "M16 25c3-5 6 5 9 0s6 5 9 0"),
-    path("ga-accent-line", "M46 27c3-4 6 4 9 0s5 3 9 0", "lasso=on"),
-    path("ga-line", "M46 27c3-4 6 4 9 0s5 3 9 0", "lasso=off"),
+    { tag: "ellipse", cls: "ga-dash", attrs: { cx: 29, cy: 24, rx: 20, ry: 14 } },
+    path("ga-accent-line", "M16 24C19 19 22 28 26 24C29 20 32 28 36 24"),
+    path("ga-accent-line", "M42 26C46 21 50 29 54 25C57 22 60 27 63 24", "lasso=on"),
+    path("ga-line", "M42 26C46 21 50 29 54 25C57 22 60 27 63 24", "lasso=off"),
   ],
   textDrag: [
     PAPER,
-    rect("ga-text-box", 10, 14, 22, 20, 2),
-    path("ga-text", "M15 21v8M15 21h6M15 21h-3"),
-    dot("ga-handle", 32, 34, 3.5, "drag=on"),
+    rect("ga-text-box", 15, 11, 34, 24, 3, "drag=off"),
+    rect("ga-text-box", 15, 11, 44, 24, 3, "drag=on"),
+    path("ga-text", "M22 18.5V16.5H34V18.5M28 16.5V29.5M25.5 29.5H30.5"),
+    dot("ga-handle", 59, 35, 3.6, "drag=on"),
+    path("ga-accent-thin", "M62 36L67 41M67 37V41H63", "drag=on"),
   ],
   barrel: [
     PAPER,
@@ -284,29 +304,87 @@ export const ART = {
     path("ga-accent-thin", "M10 43h52M14 40l-4 3 4 3M58 40l4 3-4 3"),
   ],
   ownFolder: [
-    path("ga-folder", "M12 12h16l4 5h28v24H12z", "own=on"),
-    path("ga-folder-off", "M12 12h16l4 5h28v24H12z", "own=off"),
-    rect("ga-accent-solid", 27, 21, 15, 17, 2),
-    rect("ga-card ga-own-left", 15, 25, 9, 13, 1.5, "own=on"),
-    rect("ga-card ga-own-right", 46, 25, 10, 13, 1.5, "own=on"),
+    rect("ga-surface", 1, 1, 70, 46, 7),
+    // A notebook, and the folder it gets (or the one it shares).
+    rect("ga-accent-tint", 11.5, 15, 14, 18, 1.5),
+    rect("ga-accent-crisp", 11.5, 15, 14, 18, 1.5),
+    path("ga-accent-crisp", "M9.5 19.5H13.2M9.5 24H13.2M9.5 28.5H13.2"),
+    path("ga-accent-thin", "M29 24H37.5M34.5 21L37.5 24L34.5 27", "own=on"),
+    path(
+      "ga-folder-tab",
+      "M43.36 30.66V17.22A1.68 1.68 0 0 1 45.04 15.54H50.3L52.32 18.34H60.72A1.68 1.68 0 0 1 62.4 20.02V22.26H47.39A1.68 1.68 0 0 0 45.82 23.38Z",
+      "own=on",
+    ),
+    path(
+      "ga-outline",
+      "M43.36 30.66V17.22A1.68 1.68 0 0 1 45.04 15.54H50.3L52.32 18.34H60.72A1.68 1.68 0 0 1 62.4 20.02V22.26",
+      "own=on",
+    ),
+    path(
+      "ga-outline",
+      "M43.36 30.66L45.82 23.38A1.68 1.68 0 0 1 47.39 22.26H62.18A1.34 1.34 0 0 1 63.52 23.94L61.73 30.88A1.68 1.68 0 0 1 60.05 32.34H45.04A1.68 1.68 0 0 1 43.36 30.66Z",
+      "own=on",
+    ),
+    path(
+      "ga-folder-tab",
+      "M43.65 20.43V17.8A1.58 1.58 0 0 1 45.23 16.23H50.16L52.05 18.85H60.98A1.58 1.58 0 0 1 62.55 20.43Z",
+      "own=off",
+    ),
+    path(
+      "ga-outline",
+      "M43.65 17.8A1.58 1.58 0 0 1 45.23 16.23H50.16L52.05 18.85H60.98A1.58 1.58 0 0 1 62.55 20.43V30.4A1.58 1.58 0 0 1 60.98 31.98H45.23A1.58 1.58 0 0 1 43.65 30.4Z",
+      "own=off",
+    ),
   ],
   contextMenu: [
-    rect("ga-card", 14, 5, 44, 38, 6),
-    path("ga-line", "M21 14h22M21 23h28"),
-    path("ga-accent-line", "M21 32h8M34 32h16", "menu=on"),
+    rect("ga-card", 12, 5, 48, 38, 6),
+    path("ga-line", "M20 14h22M20 22h30"),
+    rect("ga-marked", 16, 27, 40, 11, 3, "menu=on"),
+    path("ga-accent-thin", "M22 30v5M19.5 32.5h5", "menu=on"),
+    path("ga-accent-line", "M29 32.5h21", "menu=on"),
   ],
   libraryButton: [
-    rect("ga-surface", 6, 6, 60, 36, 6),
-    path("ga-line", "M13 15h3M22 15h3M31 15h3"),
-    rect("ga-accent-solid ga-pop-in", 50, 10, 10, 10, 2.5, "library=on"),
-    path("ga-line", "M13 27h30M13 35h22"),
-  ],
-  folderNotebooks: [
-    path("ga-folder", "M18 12h14l4 5h18v22H18z", "folders=off"),
+    rect("ga-surface", 1, 1, 70, 46, 7),
+    path("ga-surface", "M1 20h70"),
+    rect("ga-chrome-part", 10, 7.5, 6, 6, 1.5),
+    rect("ga-chrome-part", 20, 7.5, 6, 6, 1.5),
+    rect("ga-chrome-part", 30, 7.5, 6, 6, 1.5),
+    // The Library button: three books on a shelf.
     group(
       "ga-pop-in",
-      [rect("ga-accent-solid", 24, 7, 26, 34, 3), path("ga-spine", "M29 7v34")],
+      [
+        path("ga-accent-tint", "M57.6 6.2L60.2 5.6L62.2 14.8L59.6 15.4Z"),
+        rect("ga-accent-crisp", 49.5, 5.4, 2.8, 10.2, 0.7),
+        rect("ga-accent-crisp", 53.5, 6.8, 2.8, 8.8, 0.7),
+        path(
+          "ga-accent-crisp",
+          "M57.6 6.2L59.8 5.6A0.7 0.7 0 0 1 60.6 6.2L62.4 14.4A0.7 0.7 0 0 1 61.8 15.2L59.6 15.7A0.7 0.7 0 0 1 58.8 15.1L57 6.9A0.7 0.7 0 0 1 57.6 6.2Z",
+        ),
+      ],
+      "library=on",
+    ),
+    path("ga-line", "M10 28.5h32M10 36.5h22"),
+  ],
+  folderNotebooks: [
+    rect("ga-surface", 1, 1, 70, 46, 7),
+    group(
+      "ga-pop-in",
+      [
+        rect("ga-accent-tint", 26.25, 10.5, 21, 27, 2.25),
+        rect("ga-accent-crisp", 26.25, 10.5, 21, 27, 2.25),
+        path("ga-accent-crisp", "M23.25 17.25H28.8M23.25 24H28.8M23.25 30.75H28.8"),
+      ],
       "folders=on",
+    ),
+    path(
+      "ga-folder-tab",
+      "M22.15 19.18V15.3A2.33 2.33 0 0 1 24.48 12.98H31.76L34.55 16.85H47.73A2.33 2.33 0 0 1 50.05 19.18Z",
+      "folders=off",
+    ),
+    path(
+      "ga-outline",
+      "M22.15 15.3A2.33 2.33 0 0 1 24.48 12.98H31.76L34.55 16.85H47.73A2.33 2.33 0 0 1 50.05 19.18V33.9A2.33 2.33 0 0 1 47.73 36.23H24.48A2.33 2.33 0 0 1 22.15 33.9Z",
+      "folders=off",
     ),
   ],
   readWith: [

@@ -3587,16 +3587,19 @@ button.goodobsidian-nav-back.clickable-icon {
   opacity: 0;
 }
 
-.goodobsidian-art-svg :is(.ga-accent-line, .ga-accent-box, .ga-accent-thin) {
+.goodobsidian-art-svg :is(.ga-accent-line, .ga-accent-box, .ga-accent-thin, .ga-accent-crisp) {
   fill: none;
   stroke: var(--interactive-accent);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.4;
 }
-
-.goodobsidian-art-svg .ga-accent-thin {
+.goodobsidian-art-svg :is(.ga-accent-thin, .ga-accent-crisp) {
   stroke-width: 1.6;
+}
+
+.goodobsidian-art-svg .ga-accent-crisp {
+  stroke-width: 1.35;
 }
 
 .goodobsidian-art-svg :is(.ga-accent-solid, .ga-fill) {
@@ -3739,27 +3742,36 @@ button.goodobsidian-nav-back.clickable-icon {
 }
 
 .goodobsidian-art-svg .ga-text-box {
-  fill: none;
+  fill: hsla(var(--interactive-accent-hsl), 0.08);
   stroke: var(--text-faint);
-  stroke-dasharray: 3 3;
+  stroke-dasharray: 3.5 2.5;
   stroke-width: 1.6;
-  transform-origin: left center;
   vector-effect: non-scaling-stroke;
 }
 
-/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- settings preview reacts to its own switch; scoped to the settings tab */
-.goodobsidian-settings:has(.ga-handle.is-on) .ga-text-box {
+.goodobsidian-art-svg .ga-text-box[data-when="drag=on"] {
   stroke: var(--interactive-accent);
-  transform: scaleX(2.3);
 }
 
 .goodobsidian-art-svg .ga-handle {
   fill: var(--interactive-accent);
-  transform: translateX(0);
 }
 
-.goodobsidian-art-svg .ga-handle.is-on {
-  transform: translateX(28px);
+.goodobsidian-art-svg :is(.ga-hand-fill, .ga-accent-tint) {
+  fill: hsla(var(--interactive-accent-hsl), 0.16);
+}
+
+.goodobsidian-art-svg .ga-folder-tab {
+  fill: var(--text-faint);
+  fill-opacity: 0.25;
+}
+
+.goodobsidian-art-svg .ga-outline {
+  fill: none;
+  stroke: var(--text-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .goodobsidian-art-svg .ga-tilt-pen {
