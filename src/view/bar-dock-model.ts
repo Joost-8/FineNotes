@@ -46,9 +46,10 @@ export interface Box {
  * view's page body runs: its sides inside the view's padding, its bottom
  * above Obsidian's foot padding and the keyboard, and its top (`view.top`,
  * 0 when not given) below what sits over the page, such as the PDF tab
- * strip; a bar along the top is cleared as well. A panel docked at the
- * page's left (the page sidebar, the Ask chat) `leftInset` wide is kept
- * clear of, unless a pill of `pillWidth` would not fit beside it.
+ * strip; a bar along the top is cleared as well. Panels docked at the
+ * page's left (the page sidebar, the Ask chat) `leftInset` wide or right
+ * (the search sidebar) `rightInset` wide are kept clear of, unless a pill
+ * of `pillWidth` would not fit between them.
  */
 export function pageArea(
   dock: BarDock,
@@ -57,13 +58,19 @@ export function pageArea(
   gap: number,
   leftInset: number,
   pillWidth: number,
+  rightInset = 0,
 ): PillArea {
   const left = dock === "left" ? bar.right : view.left;
   const right = dock === "right" ? bar.left : view.right;
+  const room = Math.max(0, right - left - pillWidth);
+  const wantLeft = Math.max(0, leftInset);
+  const wantRight = Math.max(0, rightInset);
+  const total = wantLeft + wantRight;
+  const scale = total > room && total > 0 ? room / total : 1;
   return {
-    left: left + Math.min(leftInset, Math.max(0, right - left - pillWidth)),
+    left: left + wantLeft * scale,
     top: Math.max(dock === "top" ? bar.bottom : 0, view.top ?? 0) + gap,
-    right,
+    right: right - wantRight * scale,
     // Under the iPad keyboard a bottom bar is covered, and the page ends above it.
     bottom: dock === "bottom" ? Math.min(bar.top, view.bottom) : view.bottom,
   };

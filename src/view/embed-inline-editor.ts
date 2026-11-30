@@ -170,6 +170,14 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     return this.req.notebookFile.path;
   }
 
+  /** Mirror `InkView.setPressureWidth` so live and mount-time pressure stay in sync. */
+  setPressureWidth(enabled: boolean): void {
+    const wet = enabled && penTypeFor(this.toolState).pressure;
+    this.toolState.pressureEnabled = wet;
+    this.surface?.setPressure(wet);
+    this.surface?.setInkPressure(enabled);
+  }
+
   async start(): Promise<void> {
     const { app, slotEl, notebookFile, pageId, plugin } = this.req;
     // Another block open: it saves and closes first; one that cannot save stays open.
@@ -727,6 +735,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       },
     );
     this.surface.setInlineWidthLocked(true);
+    this.setPressureWidth(plugin.settings.pressureWidth === true);
     this.syncStageAspect();
     this.syncFingerScroll();
     this.surface.setBackdropPainter(new VaultBackdropRenderer(null));
