@@ -19831,8 +19831,9 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
 .goodobsidian-tv-ink.is-fill {
   fill: var(--gob-tv-ink);
 }
-.goodobsidian-tv-print.is-fill {
+.goodobsidian-tv-print {
   fill: #4b4b55;
+  stroke: #4b4b55;
 }
 .goodobsidian-tv-accent.is-line {
   stroke: var(--gob-tv-accent);

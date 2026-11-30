@@ -24,6 +24,9 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Thank you, sponsors!**
 
+<a href="https://github.com/franz-rosenzweig" title="franz-rosenzweig"><img src="https://github.com/franz-rosenzweig.png?size=96" width="48" height="48" alt="franz-rosenzweig"></a>
+<a href="https://github.com/JaxonJJB" title="Jaxon Bluesky"><img src="https://github.com/JaxonJJB.png?size=96" width="48" height="48" alt="Jaxon Bluesky"></a>
+<a href="https://github.com/Antheseus" title="Antheseus"><img src="https://github.com/Antheseus.png?size=96" width="48" height="48" alt="Antheseus"></a>
 <a href="https://github.com/mcarter-astronautdev" title="Maria Carter"><img src="https://github.com/mcarter-astronautdev.png?size=96" width="48" height="48" alt="Maria Carter"></a>
 <a href="https://github.com/e-kartal" title="e-kartal"><img src="https://github.com/e-kartal.png?size=96" width="48" height="48" alt="e-kartal"></a>
 <a href="https://github.com/fariszyzy" title="Faris"><img src="https://github.com/fariszyzy.png?size=96" width="48" height="48" alt="Faris"></a>
@@ -38,14 +41,20 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 **Handwriting recognition on your device: Grape (handwriting recognizer model)**
 
 - FineNotes reads your handwriting with its own model, Grape, on your
-  device and offline. Grape is a one-time 3.5 MB download the first time
+  device and offline. Grape is a one-time 5.7 MB download the first time
   you use it; after that nothing leaves the device, and no account or key
   is needed.
+- Grape reads Dutch, German, French, Spanish, Portuguese and Italian too. The
+  first time you write in one, FineNotes offers that language's pack (1 to
+  2 MB, once).
 - Notebook search and Obsidian's search find your handwriting; lassoed
   headings and words fill in titles and links; a handwritten `[[Note]]`
   becomes a link with a tap.
 - Grape learns your handwriting from a practice file you copy once, on the
   device, and gets much better for it.
+- **Beautify** writes lasso-selected lines again, neater, in your own hand,
+  on the device, with the handwriting writer Dostoyev. **Turn into ›
+  Handwriting** does the same for a text box.
 
 **Notebooks and pages**
 
@@ -59,6 +68,8 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 - A notebook reopens on the page you left. Pull past the last page to add
   another.
 - Vertical scrolling, or one page at a time sideways.
+- A notebook syncs page by page: a save writes only the pages you changed, and
+  two devices can write in one notebook at once without losing ink.
 
 **Paper**
 
@@ -75,14 +86,19 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
   down as the pen moves and never redrawn, as in Goodnotes; pens can respond
   to pressure (an advanced setting).
 - An eraser that rubs out only what it passes over, or one that removes whole
-  strokes. Either can be set to erase only pen ink or only highlighter.
+  strokes. Either can be set to erase only one kind of ink: handwriting,
+  highlighter, shapes or arrows.
 - Tools for lined paper, after Stylus Labs Write: erase by line, select by
   line, and insert space between lines.
 - Handwritten links: lasso ink and link it to a note or a web address.
+- Writing guides: lines, a grid or dots to write along, for each notebook.
+  They are never printed or exported.
 - Pen gestures, as in Goodnotes:
   - scribble over something to erase it;
   - circle something and hold to select it.
 - Palm rejection: the Pencil writes, while fingers scroll and pinch.
+- A laser pointer with a Hold mode: what you point out stays until a second
+  after the pen lifts, then fades together.
 - Smooth scrolling and zooming, with momentum and a rubber-band edge.
 
 **Shapes**
@@ -110,6 +126,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 - Text boxes with colours, sizes, bold, italic, bullets and numbering.
 - Pictures from Photos, the camera or your vault. They can be cropped, rotated,
   flipped and locked in place.
+- Stickers, with a star to keep favourites and a list of the last 12 you used.
 - Scan a document with the camera.
 - Bring in a PDF, such as lecture slides or a worksheet: every PDF page becomes
   a page you can write on.
@@ -120,16 +137,33 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
   to select it. The _Scanned pages_ switch is in the AI menu. Printed text only;
   messy handwriting is left alone. How it works, its numbers and its limits:
   [docs/OCR.md](docs/OCR.md).
+- PDF tabs: keep lecture PDFs beside a notebook's notes, as tabs in the same
+  view. Each tab keeps its own place and undo.
+- Translate PDF text, a highlight or text boxes on the device, with no key and
+  nothing sent anywhere.
+
+**Text notes and notes in Markdown**
+
+- **Text notes:** a note you type into, in the manner of Apple Notes, with
+  handwriting sections between the paragraphs. It is a plain Markdown file,
+  `Title.note.md`.
+- **Handwrite here:** a command that puts a handwriting block in a Markdown
+  note, at the cursor, and opens it for the pen in place. The blocks show in
+  reading view and in exported PDFs.
 
 **Audio**
 
 - Record while you write.
+- Transcribe a recording on the device (Whisper), or with a service of your own.
 - Afterwards, tap any word you wrote to hear what was being said at that
   moment.
 
 **Sharing**
 
 - Export a notebook, or chosen pages, as a PDF, into a folder of your choice.
+  Give the PDF a name of your own and each export replaces the last one, so a
+  link to it always shows the newest version.
+- A companion PDF: a notebook can keep a PDF of itself up to date.
 
 **AI, optional and with your own key**
 
@@ -137,6 +171,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 - Ask questions about a page or a whole notebook.
 - Generate a picture.
 - Transcribe a recording.
+- Translate with an AI service instead of the on-device translator.
 
 ## Why I made FineNotes
 
@@ -416,7 +451,7 @@ find it. Nothing leaves the device. Switch it off under Settings → FineNotes
 Grape is kept in the plugin's `handwriting` folder, so vault sync brings it
 to your other devices. If you already used FineNotes, it puts its built-in
 copy there by itself. On a new install, the first time a handwriting
-feature needs it, FineNotes offers a one-time 3.5 MB download (with **Not
+feature needs it, FineNotes offers a one-time 5.7 MB download (with **Not
 now**). Settings → Models on this device shows it, with **Re-download**
 and **Remove**.
 
@@ -528,8 +563,18 @@ for you to type in.
 
 - A notebook is a Markdown file in your vault called `Title.notebook.md`. A
   single page is called `Title.page.md`.
-- The ink sits in a compressed block inside a `%%` comment, which Obsidian
-  hides when reading.
+- A notebook keeps its pages in a `Pages` folder beside it, with a folder of
+  its own inside for each notebook. Each page is a small file, one per page
+  per device, so a save writes only the pages you changed and two devices
+  never write the same file. The ink sits in a compressed block inside a `%%`
+  comment, which Obsidian hides when reading. A notebook made before 3.0
+  moves to this layout by itself, the first time it is saved.
+- An older FineNotes opens such a notebook read-only until it updates. For
+  it, the command **Export notebook as one file** makes a copy in the old
+  layout.
+- A text note is a Markdown file called `Title.note.md`. What you type is
+  plain Markdown; each handwriting section is a `%%` comment, hidden when
+  reading.
 - Transcribed text goes into a marked section of the same file, with one
   heading per page. Obsidian's search, links and backlinks all see it.
 - Pictures, recordings, PDFs and exports are ordinary files next to the note.
@@ -546,7 +591,7 @@ telemetry, no ads and no account. Your handwriting is read by Grape
 (handwriting recognizer model) on the device; practice files and what Grape
 learns from them stay in your vault.
 
-The network is used in five cases, all optional.
+The network is used in the cases below, all optional.
 
 **Grape (handwriting recognizer model).** It is downloaded rather than built
 into the plugin, to keep the plugin small:
@@ -566,6 +611,82 @@ into the plugin, to keep the plugin small:
   the file's size and SHA-256 checksum before using it, and a newer Grape
   arrives the same way, with a plugin update.
 - **What GitHub sees:** like any download, your IP address, once.
+
+**Grape language packs.** Reading a page in Dutch, German, French, Spanish,
+Portuguese or Italian is better with a pack for that language:
+
+- **What is downloaded:** one small file for the language (1 to 2 MB). Nothing
+  is uploaded.
+- **From where:** the `languages-v1.0` release of
+  [Joost-8/Grape](https://github.com/Joost-8/Grape/releases) on GitHub.
+- **When:** once per language, after you tap **Download** on the card shown
+  the first time a page in that language is read, or in Settings → Models on
+  this device. FineNotes checks the file's size and SHA-256 checksum.
+- **What GitHub sees:** your IP address, once.
+
+**Scanned-page reader (PaddleOCR).** It reads scanned PDF pages and the
+labels in PDF pictures on the device:
+
+- **What is downloaded:** the reader's model files and the engine that runs
+  them (about 24 MB for Fast; Accurate and Most accurate are larger). Nothing
+  is uploaded.
+- **From where:** the `ocr-1` release of
+  [Joost-8/FineNotes-templates](https://github.com/Joost-8/FineNotes-templates/releases)
+  on GitHub.
+- **When:** once, after you choose which reader to download, the first time
+  it is needed.
+- **What GitHub sees:** your IP address, once.
+
+**Recordings, on the device.** **Transcribe on this device** uses a Whisper
+speech model:
+
+- **What is downloaded:** the speech engine (1.7 MB) and one Whisper model of
+  your choice, from 44 MB (tiny) to 574 MB (large-v3-turbo). Nothing is
+  uploaded, and the audio never leaves the device.
+- **From where:** the `speech-1` release of
+  [Joost-8/FineNotes-templates](https://github.com/Joost-8/FineNotes-templates/releases)
+  on GitHub.
+- **When:** once per model, after you tap its download.
+- **What GitHub sees:** your IP address, once.
+
+**Translate on the device.** The translator is Mozilla's Bergamot engine with
+language detection:
+
+- **What is downloaded:** the engine (about 7 MB, once), then one file set per
+  language pair you use (about 20 to 40 MB each). The text you translate stays
+  on the device.
+- **From where:** the `translate-1` release of
+  [Joost-8/FineNotes-templates](https://github.com/Joost-8/FineNotes-templates/releases)
+  on GitHub.
+- **When:** the first time you translate, and again for each new language
+  pair, after you tap the download on the Translate window.
+- **What GitHub sees:** your IP address, once per download.
+
+**Dostoyev, the handwriting writer (Beautify).** The model that writes your
+words again in your own hand:
+
+- **What is downloaded:** the writer's model files (about 13 MB), and the
+  scanned-page reader's engine file (14 MB) if it is not there already.
+  Nothing is uploaded.
+- **From where:** the `v2.1` release of
+  [Joost-8/Dostoyev](https://github.com/Joost-8/Dostoyev/releases) on GitHub
+  (the engine file comes from the `ocr-1` release above).
+- **When:** once, after you tap **Download** the first time Beautify needs it.
+- **What GitHub sees:** your IP address, once.
+
+**Fonts.** A notebook or an import can name a font this device lacks. Only
+when you tap its download mark, FineNotes fetches that font's files from the
+`google/fonts` repository on GitHub (`raw.githubusercontent.com`), checks
+them against a fixed checksum and keeps them in `FineNotes assets/Fonts` in
+your vault. Nothing about you or your vault is sent; GitHub sees your IP
+address, as with any download.
+
+**Help improve Grape.** Off until you agree to it in Settings. If you do,
+the handwriting you labelled (practice lines, corrected words and
+calculation notes) is uploaded to the collection server of FineNotes'
+developer, only after your consent, and you can stop and delete what was
+shared at any time. What is sent, why, how it is kept, and the label check
+by an AI service are in the full terms: [PRIVACY.md](PRIVACY.md).
 
 **The template gallery.** It downloads only when you open it (Browse
 template gallery), from FineNotes' own gallery on GitHub
@@ -617,6 +738,10 @@ Then:
 - **Why:** these features need a model that reads handwriting, answers
   questions, generates pictures or transcribes speech. The service's own terms
   and pricing apply.
+- **Transcription service:** page transcription can use its own service and
+  model (Settings → AI → Transcribing), with a fallback model that takes over
+  when the first one hits its rate limit. Either goes only to a service you
+  picked above.
 - **Automatic transcription** (the **Recognize automatically** setting): this
   is off by default. When it is on, a page
   is only ever sent after you have agreed to the prompt.

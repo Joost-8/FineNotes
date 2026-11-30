@@ -246,6 +246,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Lasso something, choose Turn into, then Sticker. It joins My stickers in the Stickers tool.
 - **In the guide:** `stickers`, `saveSticker`, `assetFolders`
 
+### Favorite stickers
+
+- **Id:** `stickerFavorites`
+- **What:** Tap a sticker's star to keep it under Favorites. Recent holds the last 12 you placed.
+- **In the guide:** none
+
 ### Lock a worksheet
 
 - **Id:** `lockPicture`
@@ -344,6 +350,30 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In Pen settings, Back to the pen returns you to the pen after erasing or selecting. Off at first.
 - **In the guide:** `backToPen`
 
+### Writing guides
+
+- **Id:** `writingGuides`
+- **What:** Writing guides in More tools lays lines, a grid or dots over the page. They are never printed.
+- **In the guide:** none
+
+### Beautify your handwriting
+
+- **Id:** `beautify`
+- **What:** Lasso lines and tap Beautify, or hold a word. With practice sheets copied, it rewrites them in your hand.
+- **In the guide:** none
+
+### Text into your handwriting
+
+- **Id:** `writeInHand`
+- **What:** Lasso a text box, then Turn into › Handwriting: it is written out on the page in your own hand.
+- **In the guide:** none
+
+### Spelling marks
+
+- **Id:** `spelling`
+- **What:** A red wavy line marks a word Grape read surely but is not a word. Tap it: You wrote … offers the fix.
+- **In the guide:** none
+
 ## Pages and export
 
 ### Reorder pages
@@ -365,6 +395,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Drag a PDF or picture from the file list onto an open notebook to add it.
 - **Reach:** The command "FineNotes: Import PDF…".
 - **In the guide:** `insertPdf`, `dropPdf`
+
+### PDFs beside your notes
+
+- **Id:** `pdfTabs`
+- **What:** Import a PDF and pick Keep beside notes: it opens as a tab under the toolbar, beside your pages.
+- **In the guide:** none
 
 ### Bring your notebooks
 
@@ -431,6 +467,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Export also offers PNG and JPG: several pages become a folder with one picture each.
 - **Reach:** The command "FineNotes: Export…".
 - **In the guide:** `exportPictures`
+
+### A PDF that keeps up
+
+- **Id:** `companionPdf`
+- **What:** After exporting a whole notebook, tap Keep PDF updated: it is remade when the notebook closes.
+- **In the guide:** none
 
 ### Headers and numbers
 
@@ -542,7 +584,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Laser pointer
 
 - **Id:** `laser`
-- **What:** Tap the pen already in hand and choose Laser pointer. Its trail fades and is never saved.
+- **What:** Tap the pen in hand, choose Laser pointer. Its trail holds a moment, then fades; never saved.
 - **In the guide:** `laserPointer`
 
 ### Tape that finds lines
@@ -569,6 +611,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Id:** `askSelection`
 - **What:** With an AI service set up, lasso something and choose Ask AI to ask about just that.
 - **In the guide:** `aiButton`, `askAiSelection`, `askAboutSelection`
+
+### Translate
+
+- **Id:** `translate`
+- **What:** Select PDF text or a text box and tap Translate. It is translated on your device.
+- **In the guide:** none
 
 ### Transcript onto the page
 
@@ -610,6 +658,18 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In a note, type ![[Name.notebook#page=3]] to show that page. A tap opens the notebook there.
 - **Words:** embed markdown note
 - **In the guide:** `embedPages`
+
+### Text notes
+
+- **Id:** `textNote`
+- **What:** Home › New › New note: type, and touch the pen to the space under the note to add handwriting.
+- **In the guide:** none
+
+### Handwrite in any note
+
+- **Id:** `handwriteHere`
+- **What:** In a Markdown note, run Handwrite here: a handwriting block opens at the cursor for the pen.
+- **In the guide:** none
 
 ### Embed part of a board
 
@@ -757,6 +817,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Put Ruler on the bar; while it is out, its ⌄ picks set square, protractor and angle snapping.
 - **In the guide:** none
 
+### Erase one kind of ink
+
+- **Id:** `eraseKinds`
+- **What:** In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.
+- **In the guide:** none
+
 ## Make it yours
 
 ### Keep favourite pens
@@ -797,6 +863,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Reach:** The command "FineNotes: Customize toolbar".
 - **Words:** toolbar tools remove hide add rearrange
 - **In the guide:** `customizeToolbar`
+
+### Hold to move tools
+
+- **Id:** `holdToolbar`
+- **What:** Hold a tool and drag it along the bar or into ⋯. Hold the bar's empty space to move it to another edge.
+- **In the guide:** none
 
 ### Looks for FineNotes
 

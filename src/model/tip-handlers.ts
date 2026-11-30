@@ -133,7 +133,11 @@ export const TIP_HANDLERS = {
   holdWord: [`${SURFACE}#pressSelectsText`],
   hear: ["src/view/note-audio.ts#onStrokeTap"],
   onlineTranscribe: ["src/settings-data.ts#speechService"],
-  laser: [`${TOOLBAR}#renderPenMenu`, "src/canvas/laser-trail.ts#LaserTrail"],
+  laser: [
+    `${TOOLBAR}#renderPenMenu`,
+    "src/canvas/laser-trail.ts#LaserTrail",
+    `${TOOLBAR}#syncLaserSustainUi`,
+  ],
   tapeMagnet: [`${SURFACE}#tapeTextAt`],
   tapeExport: [`${EXPORT}#tapesSwitch`],
   copyHighlighted: ["src/main.ts#copy-highlighted-text", `${VIEW}#copyHighlightedText`],
@@ -195,6 +199,32 @@ export const TIP_HANDLERS = {
   // Shown in What's new only.
   textTurns: [`${SURFACE}#startTextTurn`],
   lineSpacing: ["src/canvas/paper-style.ts#typedSpacing"],
+
+  // 3.0.0.
+  textNote: ["src/main.ts#createTextNote"],
+  handwriteHere: [
+    "src/view/handwrite-here.ts#insertInlineHandwriting",
+    "src/view/handwrite-here.ts#registerHandwriteHere",
+  ],
+  beautify: [`${SURFACE}#beautifySelection`, `${SURFACE}#beautifyWordAction`],
+  writeInHand: ["src/view/write-in-hand.ts#turnTextBox"],
+  pdfTabs: ["src/model/beside-pdfs.ts#attachPdf", "src/view/pdf-tab-strip.ts#PdfTabStrip"],
+  translate: [`${SURFACE}#translateAction`],
+  writingGuides: [`${TOOLBAR}#addGuidesButton`],
+  holdToolbar: [
+    "src/view/bar-direct-gestures.ts#bindDirectBarGestures",
+    "src/view/toolbar-lock.ts#setToolbarLocked",
+  ],
+  eraseKinds: [
+    "src/ink/stroke-eraser.ts#ERASER_FILTER_KEYS",
+    "src/view/eraser-filter-ui.ts#renderEraserFilter",
+  ],
+  stickerFavorites: [
+    "src/view/sticker-modal.ts#StickerModal",
+    "src/model/sticker-shelf.ts#RECENT_STICKERS_MAX",
+  ],
+  spelling: [`${SURFACE}#setWordFlags`, "src/view/word-check.ts#spellingOf"],
+  companionPdf: ["src/view/companion-session.ts#keepUpdated"],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 /** A tip's id: only one with its code named here can be made (`tip` in tips.ts). */

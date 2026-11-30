@@ -1136,7 +1136,7 @@ export const notebooks = {
     "Every colour picker has an eyedropper: tap it, then tap ink or a picture to take its colour.",
   "notebooks.tips.laser.title": "Laser pointer",
   "notebooks.tips.laser.body":
-    "Tap the pen already in hand and choose Laser pointer. Its trail fades and is never saved.",
+    "Tap the pen in hand, choose Laser pointer. Its trail holds a moment, then fades; never saved.",
   "notebooks.tips.fillTool.title": "Fill with a bucket",
   "notebooks.tips.fillTool.body":
     "Open More tools, pick Fill and tap inside an outline. Tap a filled area again to recolour it.",
@@ -1296,6 +1296,42 @@ export const notebooks = {
   "notebooks.tips.shortcutSheet.title": "Every shortcut listed",
   "notebooks.tips.shortcutSheet.body":
     "Press ? in a notebook, or choose Keyboard shortcuts in More (⋯), to see every key.",
+  "notebooks.tips.textNote.title": "Text notes",
+  "notebooks.tips.textNote.body":
+    "Home › New › New note: type, and touch the pen to the space under the note to add handwriting.",
+  "notebooks.tips.handwriteHere.title": "Handwrite in any note",
+  "notebooks.tips.handwriteHere.body":
+    "In a Markdown note, run Handwrite here: a handwriting block opens at the cursor for the pen.",
+  "notebooks.tips.beautify.title": "Beautify your handwriting",
+  "notebooks.tips.beautify.body":
+    "Lasso lines and tap Beautify, or hold a word. With practice sheets copied, it rewrites them in your hand.",
+  "notebooks.tips.writeInHand.title": "Text into your handwriting",
+  "notebooks.tips.writeInHand.body":
+    "Lasso a text box, then Turn into › Handwriting: it is written out on the page in your own hand.",
+  "notebooks.tips.pdfTabs.title": "PDFs beside your notes",
+  "notebooks.tips.pdfTabs.body":
+    "Import a PDF and pick Keep beside notes: it opens as a tab under the toolbar, beside your pages.",
+  "notebooks.tips.translate.title": "Translate",
+  "notebooks.tips.translate.body":
+    "Select PDF text or a text box and tap Translate. It is translated on your device.",
+  "notebooks.tips.writingGuides.title": "Writing guides",
+  "notebooks.tips.writingGuides.body":
+    "Writing guides in More tools lays lines, a grid or dots over the page. They are never printed.",
+  "notebooks.tips.holdToolbar.title": "Hold to move tools",
+  "notebooks.tips.holdToolbar.body":
+    "Hold a tool and drag it along the bar or into ⋯. Hold the bar's empty space to move it to another edge.",
+  "notebooks.tips.eraseKinds.title": "Erase one kind of ink",
+  "notebooks.tips.eraseKinds.body":
+    "In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.",
+  "notebooks.tips.stickerFavorites.title": "Favorite stickers",
+  "notebooks.tips.stickerFavorites.body":
+    "Tap a sticker's star to keep it under Favorites. Recent holds the last 12 you placed.",
+  "notebooks.tips.spelling.title": "Spelling marks",
+  "notebooks.tips.spelling.body":
+    "A red wavy line marks a word Grape read surely but is not a word. Tap it: You wrote … offers the fix.",
+  "notebooks.tips.companionPdf.title": "A PDF that keeps up",
+  "notebooks.tips.companionPdf.body":
+    "After exporting a whole notebook, tap Keep PDF updated: it is remade when the notebook closes.",
   "notebooks.tips.spaceDrag.title": "Space to move",
   "notebooks.tips.spaceDrag.body":
     "On a keyboard, hold Space and drag with the pen or mouse to move the page.",

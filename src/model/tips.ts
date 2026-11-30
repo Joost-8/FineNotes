@@ -123,6 +123,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("correctWord", "correctWord"),
           tip("screenshotLasso", "screenshotLasso"),
           tip("saveSticker", "saveSticker"),
+          tip("stickerFavorites", "stickerFavorites"),
           tip("lockPicture", "lockPicture"),
           tip("pictureFront", "pictureFront"),
         ],
@@ -151,6 +152,10 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("chisel", "chisel"),
           tip("hideOptions", "hideOptions"),
           tip("backToPen", "backToPen"),
+          tip("writingGuides", "writingGuides"),
+          tip("beautify", "beautify"),
+          tip("writeInHand", "writeInHand"),
+          tip("spelling", "spelling"),
         ],
       },
       {
@@ -160,6 +165,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("reorder", "reorder"),
           tip("scan", "scan"),
           tip("dropPdf", "dropPdf"),
+          tip("pdfTabs", "pdfTabs"),
           tip("importBooks", "importBooks"),
           tip("pageGrid", "pageGrid"),
           tip("moveToNotebook", "moveToNotebook"),
@@ -170,6 +176,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("joinedPages", "joinedPages"),
           tip("plainExport", "plainExport"),
           tip("pictureExport", "pictureExport"),
+          tip("companionPdf", "companionPdf"),
           tip("pageNumbers", "pageNumbers"),
           tip("saveTemplate", "saveTemplate"),
           tip("designPaper", "designPaper"),
@@ -210,6 +217,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("tapeExport", "tapeExport"),
           tip("copyHighlighted", "copyHighlighted"),
           tip("askSelection", "askSelection"),
+          tip("translate", "translate"),
           tip("pasteTranscript", "pasteTranscript"),
         ],
       },
@@ -222,6 +230,8 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("linkTo", "linkTo"),
           tip("inkLink", "inkLink"),
           tip("embedPages", "embedPages"),
+          tip("textNote", "textNote"),
+          tip("handwriteHere", "handwriteHere"),
           tip("frameEmbed", "frameEmbed"),
           tip("pdfLinks", "pdfLinks"),
           tip("learnWriting", "learnWriting"),
@@ -269,6 +279,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("eraseLine", "eraseLine"),
           tip("rulerUse", "rulerUse"),
           tip("rulerKinds", "rulerKinds"),
+          tip("eraseKinds", "eraseKinds"),
         ],
       },
       {
@@ -281,6 +292,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("colourOff", "colourOff"),
           tip("pillDock", "pillDock"),
           tip("customizeBar", "customizeBar"),
+          tip("holdToolbar", "holdToolbar"),
           tip("looks", "looks"),
           tip("toolbarEdge", "toolbarEdge"),
           tip("dockOptions", "dockOptions"),
@@ -300,6 +312,23 @@ export const TIP_COLLECTIONS: readonly TipCollection[] = TIP_SECTIONS.flatMap((s
 
 /** Newest first. Every release with something to show adds an entry. */
 export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
+  {
+    version: "3.0.0",
+    tips: [
+      tip("textNote", "textNote"),
+      tip("handwriteHere", "handwriteHere"),
+      tip("beautify", "beautify"),
+      tip("pdfTabs", "pdfTabs"),
+      tip("translate", "translate"),
+      tip("writeInHand", "writeInHand"),
+      tip("writingGuides", "writingGuides"),
+      tip("holdToolbar", "holdToolbar"),
+      tip("eraseKinds", "eraseKinds"),
+      tip("spelling", "spelling"),
+      tip("stickerFavorites", "stickerFavorites"),
+      tip("companionPdf", "companionPdf"),
+    ],
+  },
   {
     version: "2.10.0",
     tips: [
@@ -453,6 +482,10 @@ export const TIP_CONTROLS: Readonly<Record<string, string>> = {
   lockFit: "more",
   margins: "more",
   tapeMagnet: "tape",
+  writingGuides: "accessories",
+  eraseKinds: "eraser",
+  stickerFavorites: "accessories",
+  translate: "accessories",
 };
 
 /** The buttons to dot for these highlights, each once, leaving out the ones used since. */

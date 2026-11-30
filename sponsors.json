@@ -2,16 +2,31 @@
   {
     "login": "fariszyzy",
     "name": "Faris",
-    "release": ""
+    "release": "3.0.0"
   },
   {
     "login": "e-kartal",
     "name": "",
-    "release": ""
+    "release": "3.0.0"
   },
   {
     "login": "mcarter-astronautdev",
     "name": "Maria Carter",
-    "release": ""
+    "release": "3.0.0"
+  },
+  {
+    "login": "Antheseus",
+    "name": "",
+    "release": "3.0.0"
+  },
+  {
+    "login": "JaxonJJB",
+    "name": "Jaxon Bluesky",
+    "release": "3.0.0"
+  },
+  {
+    "login": "franz-rosenzweig",
+    "name": "",
+    "release": "3.0.0"
   }
 ]

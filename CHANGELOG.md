@@ -8,7 +8,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
-### Changed
+## [3.0.0] - 2026-11-30
 
 - **Writing guides from ⋯ and More tools** ([#378](https://github.com/Joost-8/FineNotes/pull/378), thanks @koltensaccount): opened from there, Writing guides shows its options with an on/off switch, and stays open while you flip it.
 - **Search slides in and out** ([#377](https://github.com/Joost-8/FineNotes/pull/377), thanks @koltensaccount): the Search sidebar glides in with the page and the tool bar, as the Pages sidebar does, and the keyboard goes down as it closes.
@@ -282,27 +282,278 @@ extracted from the matching section of this file by `release.yml`.
 ## [2.10.0] - 2026-11-18
 
 ### Added
+FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
+inside your Markdown notes, lecture PDFs kept beside your notes, translation
+on the device, and Beautify, which writes your words again, neater, in your
+own hand. Notebooks now sync page by page.
+
+### Added
+
+#### New kinds of notes
 
 - **Text notes.** A second kind of note beside notebooks, in the manner
   of Apple Notes: you type into it, and handwriting and pictures sit in
   sections of their own between the paragraphs. New › New note on Home, the
   file list's right-click menu, or the command "New text note".
-  - Tap anywhere and type. The first line is the title; the Aa button has
-    Title, Heading, Subheading, Body and Monostyled, bold, italic, underline
-    and strikethrough, bulleted, numbered and check lists, and quotes.
-    Typing `- `, `1. `, `[] `, `> ` or `# ` at the start of a line makes the
-    list or heading, as in Markdown.
+  - Tap anywhere and type. The first line is the title. The bar has three
+    groups, as in Apple Notes; its Aa menu has the text styles, bold,
+    italic, underline, strikethrough and a highlight, and dashed, bulleted,
+    numbered, lettered and check lists, indent and quote. Typing `- `,
+    `1. `, `[] `, `> ` or `# ` at the start of a line makes the list or
+    heading, as in Markdown. Tables, highlight colours and folding headings
+    too.
   - The pen button, or simply the pen touching the space under the note,
-    starts a handwriting section. It grows as you write toward its foot,
-    its foot drags to size it, and Done trims it to what it holds. Fingers
-    scroll while the pen writes.
-  - A picture (the picture button, a paste or a drop) takes a line of its
-    own. Tap a picture or a handwriting section to select it: drag it to
-    move it between paragraphs, drag a picture's corner to size it.
+    starts a handwriting section across the note's width, on blank, lined,
+    squared or dotted paper. It grows as you write toward its foot, and a
+    held stroke snaps into a shape. The pen's palette docks on any side.
+  - Handwriting is read on your device: search finds it, and a section can
+    be turned into typed text. Search on the note's bar looks through every
+    text note and notebook. Typed and handwritten sums show their answer,
+    function lines offer their graph, and the calculator, recordings and
+    Ask AI are on the bar.
+  - `[[links]]` and `#tags` with suggestions, organising by tag, and a Share
+    button: Export as PDF (pick the pages), Export as Markdown, Copy as
+    text.
   - The file is ordinary Markdown, `Title.note.md`, named after the note's
     title: it reads in any Markdown editor, and Obsidian's search, links and
-    sync treat it as a note. Handwriting is kept in a comment Obsidian's
-    reading view hides.
+    sync treat it as a note. A change made on another device is merged
+    section by section.
+- **Handwrite here** ([#312](https://github.com/Joost-8/FineNotes/pull/312),
+  thanks @bendi087): in a Markdown note, the command puts a handwriting
+  block at the cursor and opens it for the pen in place. The blocks are
+  pages of one notebook per note (Settings › Embeds in notes picks another
+  place; the first use asks once), take the note's look, show their
+  notebook's writing guides, and show in reading view and exported PDFs.
+- **PDF tabs** ([#263](https://github.com/Joost-8/FineNotes/issues/263)):
+  keep lecture PDFs beside a notebook's notes, as tabs inside the same
+  view. Importing a PDF asks "Keep beside notes" or "Write on it"; a PDF's
+  file menu has "Keep beside notebook…". On a PDF tab you write, highlight,
+  erase and lasso; each tab keeps its own place and undo, and the sidebar's
+  Contents shows the PDF's own bookmarks.
+
+#### Your handwriting
+
+- **Beautify handwriting.** Lasso some lines and choose **Beautify** in the
+  ⋯ menu, or hold a word and choose **Beautify this word**. Your words are
+  written again, neater, in your own hand, where yours were, by Dostoyev
+  (handwriting writer model, a one-time download, run on your device):
+  lines are set level (on the paper's rules when it has them), words flat
+  on the line, letters standing and leaning evenly, margins aligned. It
+  needs your practice sheets (at least 10 copied lines); without them
+  Beautify only tidies. Formulas, tables, single letters and words Grape is
+  unsure of stay your own ink; for the least sure words it asks first, a
+  few per selection. How neat it writes is a slider at the end of the AI
+  menu, from most like your ink to neatest. One undo puts it all back.
+- **Write it in your handwriting.** Once Beautify can write in your hand: a
+  corrected word can be written again in your hand in place of the old
+  ink; a text box, pasted or typed, turns into your handwriting with the
+  lasso's **Turn into › Handwriting** (wrapped to the page, on its rules,
+  never over what is already there); and calculation notes write a plain
+  number answer after your "=" in your hand.
+- **Grape reads Dutch, German, French, Spanish, Portuguese and Italian.**
+  A page written in one of them is recognised by its words, and the first
+  time, FineNotes offers that language's pack (1 to 2 MB, once; listed in
+  Settings › Models). With it, about a third as many words are misread.
+  Accented letters are still read without their accents.
+- **Translate** ([#300](https://github.com/Joost-8/FineNotes/pull/300)):
+  select PDF text, a highlight or text boxes and tap **Translate**, or open
+  the Translate tool from More tools. The text is translated on your
+  device, in a window with Read aloud, Copy, Replace and Add as text box;
+  nothing leaves the device and no key is needed. An AI service can
+  translate instead.
+- **Spelling apart from reading.** A word whose letters Grape is sure of
+  but which is not a word is underlined red and wavy, and its card asks
+  "You wrote …" with the spelling fixes; picking one rewrites only that
+  word in your hand. Other underlines ask what Grape misread, and teach it.
+  Underlines come a second after the pen rests.
+- **Corrections tell Grape's misreads from your own mistakes.** On the word
+  card, **Should be "…"** says you wrote the word wrong: search finds the
+  word you meant, while Grape keeps the ink labelled with what you really
+  wrote. **Type what it says…** asks which it was: **Grape misread it** or
+  **I wrote it wrong**.
+
+#### Tools and toolbar
+
+- **Writing guides** ([#335](https://github.com/Joost-8/FineNotes/pull/335),
+  thanks @koltensaccount): lines, a grid or dots over a notebook's pages to
+  write along, never printed or exported. Each notebook has its own; turn
+  them on from More tools; on the bar, the button's arrow sets their look,
+  as the ruler's does.
+- **Move tools and the toolbar by holding them**
+  ([#337](https://github.com/Joost-8/FineNotes/pull/337), thanks
+  @koltensaccount): hold a tool to drag it along the bar, into ⋯ or back;
+  hold a pen in its options to pin it to the bar; hold the bar's empty
+  space and drag it to another edge. **Lock toolbar** (in Customize
+  toolbar) turns these off.
+- **Erase one kind of ink**
+  ([discussion #342](https://github.com/Joost-8/FineNotes/discussions/342),
+  thanks @ElhamRp): the eraser's "All ink" list has a switch for each kind:
+  Handwriting, Highlighter, Shapes and Arrows. "Highlighter only" and "Pen
+  only" carry over as they were.
+- **Favorite and recent stickers**
+  ([discussion #342](https://github.com/Joost-8/FineNotes/discussions/342),
+  thanks @ElhamRp): every sticker in the picker has a star; starred
+  stickers gather under Favorites, and Recent keeps the last 12 you placed.
+  The folder-plus after the tabs makes a new collection.
+- **Laser pointer: Hold mode and a glowing trail**
+  ([#328](https://github.com/Joost-8/FineNotes/pull/328)). With Hold on,
+  what you point out stays until a second after the pen lifts, then fades
+  together, so you can write a short explanation while presenting.
+- **The pen's cursor on the iPad, in beta**
+  ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)):
+  with an Apple Pencil that can hover, holding it just above the page shows
+  where it will write. Pen settings › Cursor over the page picks the dot, a
+  crosshair, or none.
+- **Keep tool options open or closed**
+  ([#338](https://github.com/Joost-8/FineNotes/pull/338), thanks
+  @koltensaccount): a setting in General, off by default.
+- **Copy and Cut reach other apps**
+  ([#333](https://github.com/Joost-8/FineNotes/pull/333), thanks
+  @koltensaccount): a lasso of text boxes pastes elsewhere as formatted
+  text, anything with ink or shapes as a transparent picture; pasted back
+  into FineNotes, it stays editable.
+- **The By-line lasso selects a PDF's text** by dragging over it, line by
+  line, as a PDF viewer does; the PDF text bar offers Copy, Highlight and
+  Ask AI.
+- **Insert space on boards, and on paper without lines**
+  ([discussion #276](https://github.com/Joost-8/FineNotes/discussions/276)).
+  With the lasso on **By line**, press anywhere and drag down: everything
+  below moves down, by whole dots or squares (drag right to push things
+  right). Drag back up to close empty space; it never closes over
+  anything drawn. One undo puts it all back.
+- **Text dropped on a page becomes a text box**
+  ([discussion #288](https://github.com/Joost-8/FineNotes/discussions/288)),
+  for example paragraphs dragged from another app in Split View.
+
+#### Export, sync and AI
+
+- **Notebooks sync page by page**
+  ([#274](https://github.com/Joost-8/FineNotes/issues/274)). A notebook
+  keeps its pages in small files of their own, one per page per device, in
+  a `Pages` folder beside it. A save writes only the pages you changed, so
+  Obsidian Sync stores a few MB an hour of writing instead of hundreds, no
+  file nears Sync's 5 MB limit, and two devices writing in one notebook at
+  once both keep their ink. Every notebook moves over by itself at its
+  first save after updating. While some pages are still on their way it
+  stays read-only. A device still on an older FineNotes opens such a
+  notebook read-only until it updates; for it, **Export notebook as one
+  file** (in the command palette) makes a copy in the old layout.
+- **Companion PDF** ([#310](https://github.com/Joost-8/FineNotes/pull/310),
+  thanks @bendi087): a notebook can keep a PDF of itself up to date, made
+  when it closes, when it has been left for a while, or with Update now.
+  Turn it on in the notebook's settings, or after exporting the whole
+  notebook as a PDF.
+- **Export: a PDF name of your own**
+  ([#318](https://github.com/Joost-8/FineNotes/issues/318)). Type a name in
+  the Export dialog and the export replaces the file the last one wrote
+  under it (the button says Replace), so a link to it, or a copy synced to
+  a drive, always shows the newest version. A file FineNotes did not write
+  is never replaced. Left empty, every export makes a new file, as before.
+- **Ask AI knows the PDFs in your tabs.** On a PDF's tab, "explain this
+  slide" means the one in view; Ask can read the other pages of any tab.
+  Ask opens in a window you can move and resize, every chat is kept in the
+  AI chats folder, it can add and rewrite a notebook's outline, and each
+  change it makes can be undone later from its row in the chat.
+- **Transcription: its own model and service, and a fallback model**
+  ([#265](https://github.com/Joost-8/FineNotes/issues/265)). Settings › AI
+  › Transcribing picks the service and model for page transcription; a
+  fallback model takes over when the first hits its rate limit. Automatic
+  transcription now reads a page once you are done with it.
+- **Report a bug** (Settings › Feedback and community, or the command):
+  first searches the tips, settings and guide for what went wrong, then
+  opens a GitHub form with the versions and device filled in.
+- **E-ink screen**
+  ([discussion #309](https://github.com/Joost-8/FineNotes/discussions/309)):
+  a row in Settings › Writing for paper-like screens such as an Onyx Boox:
+  bars and menus stop animating, and the screen has less to redraw. Auto
+  (the default) turns it on for a known Boox.
+- **Erase on hover with the S Pen**
+  ([discussion #209](https://github.com/Joost-8/FineNotes/discussions/209)):
+  Settings › Stylus side button › **Erase, also hovering**.
+- **Home: hide items and choose what Simple look hides**
+  ([#272](https://github.com/Joost-8/FineNotes/pull/272)). Each item's ⌄
+  menu has "Hide from Home"; Sort › "Show hidden items" brings them back.
+  The Simple look can bring back the left or right sidebar, the ribbon or
+  the status bar, each on its own. A long press on Home starts picking
+  several.
+- **Help improve Grape: new terms and automatic sharing.** Shared items
+  stay private; only Grape and the handwriting writer are released. Before
+  a shared item is used, its label may be checked against its ink by
+  Claude, an AI by Anthropic (only a picture of the ink and its text);
+  training may run on Google Cloud in the EU. Everyone who shares is asked
+  to agree again. The consent has a box, ticked by default, to send new
+  practice lines and corrections as they are made; without it, FineNotes
+  reminds you every 20 new items. Practice sheets are now drawn for each
+  writer. See PRIVACY.md.
+
+### Changed
+
+- **Grape remembers the words you correct.** Every word you answer about
+  joins your word list: it is not underlined again, Beautify does not ask
+  about it again, and the next reading keeps it.
+- **Column sums** ([#277](https://github.com/Joost-8/FineNotes/issues/277)):
+  a plus or minus per row is read, and ink beside the column no longer
+  splits it.
+- **A search result lights its own written word** and goes to it.
+- **The Search button toggles the sidebar**, as the Pages button does.
+- **Colour swatches that blend into the menu get a faint rim.**
+- **Saves wait for the pen to rest 5 s**, so Sync keeps far fewer versions.
+- **The pen-down paints its dot at once**, and the Input debug overlay
+  shows pen-to-ink latency.
+- **Zoomed-in pans on large Android and desktop screens** no longer redraw
+  most of the page ([#298](https://github.com/Joost-8/FineNotes/issues/298)).
+- **Paper picker, Home folders and the Settings back bar**
+  ([#329](https://github.com/Joost-8/FineNotes/pull/329), thanks
+  @koltensaccount): one ring on the chosen paper, folders that lift on
+  hover, and the back bar stays at the top while settings scroll.
+
+### Fixed
+
+- **Ink no longer vanishes when the notebook's file changes while you write**
+  ([#273](https://github.com/Joost-8/FineNotes/issues/273)). When the file
+  changed on disk before your newest strokes were saved (a sync landing,
+  another app, or an older save read back), the notebook was replaced by
+  the file. A real change from elsewhere is now merged with what you wrote.
+- **Turning several pages quickly stays smooth** in long notebooks with
+  writing ([#201](https://github.com/Joost-8/FineNotes/issues/201)), and the
+  Input debug overlay reads a 120 Hz screen as 120.
+- **Quick handwriting keeps its letters**
+  ([#275](https://github.com/Joost-8/FineNotes/issues/275)): a letter
+  started soon after the last one could lose its first strokes, and small
+  handwriting could be flattened on iPads before iPadOS 26.2.
+- **Search this notebook no longer lags on a big book**
+  ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)).
+- **Pen colours and settings sync between devices**
+  ([discussion #353](https://github.com/Joost-8/FineNotes/discussions/353)):
+  settings synced from another device are no longer written over, and
+  every swatch in a pen's colour row can be replaced, black included.
+- **OCR leaves a page's own design alone**, and a PDF that crashed reading
+  on the device is not read there again.
+- **The Companion PDF no longer fails** with "circular structure to JSON".
+- **S Pen side button** on tablets that report no hovering
+  ([discussion #209](https://github.com/Joost-8/FineNotes/discussions/209)):
+  holding the button and writing erases, and no Paste / Text box / Select
+  all menu or selection handles are left on the page.
+- **Android:** copied text boxes paste as text again, a FineNotes copy
+  pastes back after leaving the app, and tool and bar drags no longer stop
+  part-way.
+- **Handwrite here** blocks keep callout and quote prefixes, grow without
+  blanking mid-stroke, follow the scroll, keep the notebook toolbar's order,
+  and take the pen pressure setting.
+- **Home deletes a folder a notebook left behind.**
+- **Finishing a practice sheet asks once whether you would share it**, as
+  meant since Help improve Grape arrived.
+- **Toolbar details** ([#336](https://github.com/Joost-8/FineNotes/pull/336),
+  thanks @koltensaccount), the writing guides' and ruler's arrow on an
+  upright bar, floating tool options clear of the Search sidebar, a page
+  link that waits for the notebook's pages to load, Select all across its
+  whole button, a selected snippet's slide from its action bar, and no
+  error when pinching a selected picture.
+
+## [2.10.0] - 2026-11-18
+
+### Added
+
 - **Thank you, sponsors.** When a release comes with new GitHub sponsors,
   Home's what's-new card thanks them by name, then everyone who sponsored
   before them. The heart opens the sponsor page. The README shows every
