@@ -331,6 +331,7 @@ import {
   readShapeToolStyle,
 } from "../model/shape-style";
 import { isElement, sizeObserver, watchSize, winOf } from "./host-window";
+import { setSwitch, switchRow } from "./switch-row";
 
 /**
  * Tools selectable in the toolbar. Pen, highlighter and shape produce
@@ -1706,7 +1707,7 @@ export class Toolbar {
       });
     }
     if (cb.onWritingGuides) {
-      item("guides", this.addGuidesButton(tools), () => this.callbacks.onWritingGuides?.());
+      item("guides", this.addGuidesButton(tools), (anchor) => this.openGuidesFromMenu(anchor));
       this.syncWritingGuides();
     }
     const action = (
@@ -2948,8 +2949,8 @@ export class Toolbar {
       this.closePopover();
       this.callbacks.onWritingGuides?.();
     });
-    this.fold(FOLD_RANK.guides, button, WRITING_GUIDES_ICON, label, () =>
-      this.callbacks.onWritingGuides?.(),
+    this.fold(FOLD_RANK.guides, button, WRITING_GUIDES_ICON, label, (anchor) =>
+      this.openGuidesFromMenu(anchor),
     );
     this.guidesButton = button;
     return button;
@@ -2957,6 +2958,7 @@ export class Toolbar {
 
   /** The guides were turned on or off: the button's mark and chevron follow. */
   syncWritingGuides(): void {
+    if (this.popoverKind === "guides-menu") this.popoverRender?.();
     const button = this.guidesButton;
     const on = this.callbacks.writingGuidesEnabled?.() === true;
     if (!button || button.hasClass("is-on") === on) return;
@@ -2976,15 +2978,32 @@ export class Toolbar {
     return onCaretStrip(this.barDock, box, event.clientX, event.clientY, RULER_CARET_STRIP);
   }
 
-  private toggleGuidesPopover(anchor: HTMLElement): void {
+  private openGuidesFromMenu(anchor: HTMLElement): void {
+    if (this.callbacks.renderWritingGuides) this.toggleGuidesPopover(anchor, true);
+    else this.callbacks.onWritingGuides?.();
+  }
+
+  private toggleGuidesPopover(anchor: HTMLElement, fromMenu = false): void {
+    const kind = fromMenu ? "guides-menu" : "guides";
     const render = this.callbacks.renderWritingGuides;
-    if (this.popoverKind === "guides" || !render) {
+    if (this.popoverKind === kind || !render) {
       this.closePopover();
       return;
     }
-    const body = this.openPopover("guides", anchor);
+    const body = this.openPopover(kind, anchor);
     this.popover?.addClass("has-arrow");
     body.addClass("goodobsidian-shape-panel");
+    if (fromMenu) {
+      const on = this.callbacks.writingGuidesEnabled;
+      const list = body.createDiv({ cls: "goodobsidian-switch-list" });
+      const row = switchRow(list, t("toolbar.tool.guides"), on?.() === true, () => {
+        this.callbacks.onWritingGuides?.();
+        this.popoverRender?.();
+      });
+      this.popoverRender = () => {
+        if (on) setSwitch(row, on() === true);
+      };
+    }
     this.popoverCleanup = render(body, () => this.keepPopoverInside(anchor));
     this.keepPopoverInside(anchor);
   }
@@ -4892,7 +4911,7 @@ export class Toolbar {
     const style = readShapeToolStyle(this.state.shapeStyle);
     const on = style.fillAlpha !== undefined;
     body.createDiv({ cls: "goodobsidian-popover-divider" });
-    this.switchRow(
+    switchRow(
       body.createDiv({ cls: "goodobsidian-switch-list goodobsidian-text-switches" }),
       t("surface.shapeStyle.fill"),
       on,
@@ -5133,7 +5152,7 @@ export class Toolbar {
       }
     }
     grid.addEventListener("pointerleave", () => show(tableSizeFor(this.state)));
-    this.switchRow(
+    switchRow(
       body.createDiv({ cls: "goodobsidian-switch-list goodobsidian-text-switches" }),
       t("toolbar.table.headerRow"),
       this.state.tableHeader === true,
@@ -5223,7 +5242,7 @@ export class Toolbar {
     const list = body.createDiv({ cls: "goodobsidian-switch-list" });
     const filter = lassoFilterFor(this.state);
     for (const key of LASSO_FILTER_KEYS) {
-      this.switchRow(list, LASSO_FILTER_LABELS[key], filter[key], (on) => {
+      switchRow(list, LASSO_FILTER_LABELS[key], filter[key], (on) => {
         this.state.lassoFilter = { ...lassoFilterFor(this.state), [key]: on };
         this.saveLasso();
         this.popoverRender?.();
@@ -5308,36 +5327,6 @@ export class Toolbar {
 
   private saveLasso(): void {
     this.callbacks.onLassoChange?.(lassoModeFor(this.state), lassoFilterFor(this.state));
-  }
-
-  /**
-   * One row of a switch list: the label, and an iOS-style switch on the
-   * right. The whole row is the control, 44 px tall, so a finger finds it.
-   */
-  private switchRow(
-    parent: HTMLElement,
-    label: string,
-    on: boolean,
-    onChange: (on: boolean) => void,
-  ): HTMLButtonElement {
-    const row = parent.createEl("button", {
-      cls: "goodobsidian-switch-row clickable-icon",
-      attr: { role: "switch", "aria-checked": String(on), "aria-label": label },
-    });
-    row.createSpan({ cls: "goodobsidian-switch-label", text: label });
-    row.createSpan({ cls: "goodobsidian-switch" }).createSpan({ cls: "goodobsidian-switch-thumb" });
-    row.toggleClass("is-on", on);
-    // The row keeps its own state: a popover that does not redraw after a
-    // change (the table picker's Header row) still shows the flip, and a
-    // second tap flips it back rather than sending the same value again.
-    let current = on;
-    row.addEventListener("click", () => {
-      current = !current;
-      row.toggleClass("is-on", current);
-      row.setAttribute("aria-checked", String(current));
-      onChange(current);
-    });
-    return row;
   }
 
   // --- Tier 2: the Text tool (0.5) -------------------------------------------
@@ -6636,7 +6625,7 @@ export class Toolbar {
     }
     // How the modes that take ink whole show it going (discussion #51).
     const list = body.createDiv({ cls: "goodobsidian-switch-list" });
-    this.switchRow(list, t("toolbar.eraser.greyOut"), this.state.eraserGrey === true, (on) => {
+    switchRow(list, t("toolbar.eraser.greyOut"), this.state.eraserGrey === true, (on) => {
       this.state.eraserGrey = on;
       this.callbacks.onEraserGreyChange?.(on);
     });
@@ -6660,7 +6649,7 @@ export class Toolbar {
       this.buildOptions();
       this.popoverRender?.();
     };
-    const row = this.switchRow.bind(this);
+    const row = switchRow;
     this.popoverRender = () => renderEraserFilter(body, eraserFilterFor(this.state), row, set);
     this.popoverRender();
     this.keepPopoverInside(anchor);
@@ -6943,10 +6932,10 @@ export class Toolbar {
     range.addEventListener("input", () => show(Number(range.value)));
     range.addEventListener("change", () => save({ highlighterAlpha: Number(range.value) / 100 }));
     const list = body.createDiv({ cls: "goodobsidian-switch-list" });
-    this.switchRow(list, t("toolbar.highlighter.straighten"), prefs.straightHighlighter, (on) =>
+    switchRow(list, t("toolbar.highlighter.straighten"), prefs.straightHighlighter, (on) =>
       save({ straightHighlighter: on }),
     );
-    this.switchRow(list, t("toolbar.highlighter.snapText"), prefs.highlighterSnapText, (on) =>
+    switchRow(list, t("toolbar.highlighter.snapText"), prefs.highlighterSnapText, (on) =>
       save({ highlighterSnapText: on }),
     );
   }
@@ -7130,10 +7119,10 @@ export class Toolbar {
     };
 
     const scribble = body.createDiv({ cls: "goodobsidian-switch-list" });
-    this.switchRow(scribble, t("toolbar.gesture.scribbleErase"), gestures.scribbleErase, (on) =>
+    switchRow(scribble, t("toolbar.gesture.scribbleErase"), gestures.scribbleErase, (on) =>
       set({ scribbleErase: on }),
     );
-    const all = this.switchRow(
+    const all = switchRow(
       scribble,
       t("toolbar.gesture.eraseAll"),
       gestures.scribbleErase && gestures.scribbleErasesAll,
@@ -7146,7 +7135,7 @@ export class Toolbar {
     });
 
     const fill = body.createDiv({ cls: "goodobsidian-switch-list" });
-    this.switchRow(fill, t("toolbar.gesture.scribbleFill"), gestures.scribbleFill, (on) =>
+    switchRow(fill, t("toolbar.gesture.scribbleFill"), gestures.scribbleFill, (on) =>
       set({ scribbleFill: on }),
     );
     body.createDiv({
@@ -7155,7 +7144,7 @@ export class Toolbar {
     });
 
     const lasso = body.createDiv({ cls: "goodobsidian-switch-list" });
-    this.switchRow(lasso, t("toolbar.gesture.circleLasso"), gestures.circleLasso, (on) =>
+    switchRow(lasso, t("toolbar.gesture.circleLasso"), gestures.circleLasso, (on) =>
       set({ circleLasso: on }),
     );
     body.createDiv({
