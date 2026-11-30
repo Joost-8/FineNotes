@@ -511,6 +511,12 @@ export function rowPageScrollRange(
   return { min, max };
 }
 
+/** The usable strip between floating sidebars, in screen coordinates. */
+export function sidebarViewport(paneWidth: number, left: number, right: number) {
+  const width = paneWidth - left - right;
+  return width > 0 ? { left, width } : { left: 0, width: paneWidth };
+}
+
 /**
  * The scroll x range (screen px, as the scroller counts it) of pages that
  * run down, at `scale` screen px per layout px in a pane `paneWidth` wide.
@@ -538,13 +544,13 @@ export function columnScrollRangeX(
     left = 0;
     right = layout.width;
   }
-  const clearWidth = Math.max(0, paneWidth - leftInset - rightInset);
+  const clear = sidebarViewport(paneWidth, leftInset, rightInset);
   const span = (right - left) * scale;
-  if (span <= clearWidth + 0.5) {
-    const centred = ((left + right) / 2) * scale - (leftInset + clearWidth / 2);
+  if (span <= clear.width + 0.5) {
+    const centred = ((left + right) / 2) * scale - (clear.left + clear.width / 2);
     return { min: centred, max: centred };
   }
-  return { min: left * scale - leftInset, max: right * scale - (paneWidth - rightInset) };
+  return { min: left * scale - clear.left, max: right * scale - (clear.left + clear.width) };
 }
 
 /**

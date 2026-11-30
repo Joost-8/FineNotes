@@ -2124,8 +2124,8 @@ export class InkView extends TextFileView {
    * it off-screen.
    */
   private relayout(): void {
-    this.surface?.layout();
     this.syncSidebarInset();
+    this.surface?.layout();
   }
 
   /** Fit the page to the view and go back to the top (the "fit" command). */
@@ -7640,7 +7640,7 @@ export class InkView extends TextFileView {
 
   /** The overview closed: shut the sidebar a pinch opened for it. */
   private closeSidebarAfterOverview(): void {
-    if (!this.sidebarForOverview) return;
+    if (!this.sidebarForOverview) return this.relayout();
     this.sidebarForOverview = false;
     // After the sidebar's own call returns: closing the sidebar also closes
     // the overview, and calls back here halfway through.
@@ -7652,8 +7652,8 @@ export class InkView extends TextFileView {
     });
   }
 
-  /** Keep floating pills and centred pages clear of open floating sidebars. */
   private syncSidebarInset(): void {
+    if (this.sidebar?.isOverview) return;
     const open = this.sidebar?.isOpen ?? false;
     const width = open ? (this.sidebar?.el.offsetWidth ?? 0) : 0;
     this.toolbar?.setThumbnailsOpen(open, width);

@@ -231,6 +231,7 @@ import {
   columnScrollRangeY,
   rowPageScrollRange,
   rowScrollInsets,
+  sidebarViewport,
   rowScrollXForPage,
   rowScrollYForPage,
   rowRestRangeY,
@@ -328,6 +329,7 @@ import {
 } from "../ink/stroke-eraser";
 import {
   MAX_SCALE,
+  MIN_SCALE,
   anchorScrollDelta,
   boardFitZoom,
   pinchOpensOverview,
@@ -4856,7 +4858,7 @@ export class InkSurface {
     const zoomedRow = row && !this.turnsPages;
     if (zoomedRow) {
       // The hold moves to the new page, and the view glides there from where it is.
-      const range = rowPageScrollRange(this.pageLayout, clamped, this.scale, this.cssW);
+      const range = this.rowRange(clamped);
       this.glideHeldTo(clamped, range.min, 0, animate);
       this.syncViewport();
       this.flashChrome();
@@ -4927,7 +4929,8 @@ export class InkSurface {
 
   /** The scroll x that centres page `index` of a row in the pane. */
   private rowX(index: number): number {
-    return rowScrollXForPage(this.pageLayout, index, this.scale, this.cssW);
+    const { left, width } = this.pageViewport;
+    return rowScrollXForPage(this.pageLayout, index, this.scale, width) - left;
   }
 
   /**
@@ -5896,7 +5899,7 @@ export class InkSurface {
     // slides and narrow pages fits so small that the sidebar halved it).
     if (this.holdScaleOnResize) {
       this.holdScaleOnResize = false;
-      if (zoomedIn && !turned && !this.pinch && priorScale > 0) {
+      if ((zoomedIn || this.hasFloatingSidebar) && !turned && !this.pinch && priorScale > 0) {
         this.zoomAnim = null;
         this.userZoom = this.clampZoom(zoomKeepingScale(priorScale, this.baseScale, this.minZoom));
       }
@@ -6296,13 +6299,16 @@ export class InkSurface {
    * `hold`: the pane changed for the docked options row, which leaves both.
    */
   private updateZoomFloor(cssH: number, hold = false): void {
+    const keyboard =
+      hold || this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0;
+    if (!keyboard || !this.zoomInitialised) this.zoomFitHeight = cssH;
     const step = nextZoomFloor({
       zoom: this.userZoom,
       floor: this.minZoom,
-      newFloor: this.floorForPane(cssH),
+      newFloor: this.floorForPane(this.zoomFitHeight),
       initialised: this.zoomInitialised,
-      // A pane made short by the keyboard must not re-fit the page into it.
-      keyboard: hold || this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0,
+      // Allow width changes beside Search while it has the keyboard open.
+      keyboard: keyboard && !this.hasFloatingSidebar,
     });
     this.minZoom = step.floor;
     this.zoomInitialised = true;
@@ -6329,11 +6335,14 @@ export class InkSurface {
       widest = Math.max(widest, box.width);
     }
     const reading = layout.boxes[this.heldPage ?? this.pageIndex] ?? null;
+    const { width } = this.pageViewport;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
-      return fitPageZoom(tallest, this.baseScale, cssH);
+      const floor = fitPageZoom(tallest, this.baseScale, cssH);
+      if (width >= this.cssW || !(widest > 0)) return floor;
+      return Math.min(floor, Math.max(MIN_SCALE, width / (widest * this.baseScale)));
     }
     const side = reading.width * ROW_FIT_MARGIN_RATIO;
-    return rowPageFloor(reading.width, reading.height, side, this.baseScale, this.cssW, cssH);
+    return rowPageFloor(reading.width, reading.height, side, this.baseScale, width, cssH);
   }
 
   /**
@@ -6343,7 +6352,7 @@ export class InkSurface {
   private refitRowPage(): void {
     if (this.direction !== "horizontal" || this.board || this.joined) return;
     if (!this.atZoomFloor || !this.isScrollIdle || this.pinch || this.zoomAnim) return;
-    const floor = this.floorForPane(this.cssH);
+    const floor = this.floorForPane(this.zoomFitHeight);
     if (Math.abs(floor / this.minZoom - 1) > 0.005) this.scheduleRelayout();
   }
 
@@ -6386,27 +6395,29 @@ export class InkSurface {
       return;
     }
     const row = this.direction === "horizontal";
-    const insets = row ? rowScrollInsets(this.pageLayout, scale, this.cssW) : { lead: 0, trail: 0 };
+    const clearRow = row && this.hasFloatingSidebar && this.turnsPages;
+    const insets =
+      row && !clearRow ? rowScrollInsets(this.pageLayout, scale, this.cssW) : { lead: 0, trail: 0 };
     // Zoomed in, a row is held to the page being read, as Goodnotes holds it
     // (Joost's recording, 2026-10-21): its edges stop at the pane's, and a
     // pull past one shows the next page and, far enough, turns to it
     // (`rowEdgeTurn`). While a pinch is on, the whole row is free, so the
     // neighbours show beside the page; letting go settles on the page then
     // in the middle (`onPinchEnd`). Joined pages are never held (`heldRow`).
-    const last = shownBoxes(this.pageLayout).at(-1)?.index ?? -1;
+    const shown = shownBoxes(this.pageLayout);
+    const last = shown.at(-1)?.index ?? -1;
     const desk = this.freePageEdges ? this.cssW / 2 : 0;
     // Pages down: held centred while the pages fit the pane's width, and
     // never panned onto the desk beside them (discussion #43, as Goodnotes).
     const rangeX = !row
       ? columnScrollRangeX(this.pageLayout, scale, this.cssW, this.sidebarLeft, this.sidebarRight)
-      : !this.turnsPages && last >= 0
-        ? this.pinch || this.joined || this.freePageEdges
-          ? {
-              min: rowPageScrollRange(this.pageLayout, 0, scale, this.cssW).min - desk,
-              max: rowPageScrollRange(this.pageLayout, last, scale, this.cssW).max + desk,
-            }
-          : rowPageScrollRange(this.pageLayout, this.heldIndex(), scale, this.cssW)
-        : undefined;
+      : clearRow && last >= 0
+        ? { min: this.rowX(shown[0].index), max: this.rowX(last) }
+        : !this.turnsPages && last >= 0
+          ? this.pinch || this.joined || this.freePageEdges
+            ? { min: this.rowRange(0).min - desk, max: this.rowRange(last).max + desk }
+            : this.rowRange(this.heldIndex())
+          : undefined;
     // Zoomed out (or pages down) nothing is held; a later zoom-in starts on
     // the page then being read.
     if (!row || this.turnsPages) this.heldPage = null;
@@ -6448,6 +6459,21 @@ export class InkSurface {
   private inlineWidthLocked = false;
   private sidebarLeft = 0;
   private sidebarRight = 0;
+  private zoomFitHeight = 0;
+
+  private get hasFloatingSidebar(): boolean {
+    return this.sidebarLeft > 0 || this.sidebarRight > 0;
+  }
+
+  private get pageViewport() {
+    return sidebarViewport(this.cssW, this.sidebarLeft, this.sidebarRight);
+  }
+
+  private rowRange(index: number) {
+    const { left, width } = this.pageViewport;
+    const range = rowPageScrollRange(this.pageLayout, index, this.scale, width);
+    return { min: range.min - left, max: range.max - left };
+  }
 
   /** Floating sidebar widths (CSS px) to centre pages beside when room allows. */
   setSidebarInsets(left: number, right: number): void {
@@ -6539,7 +6565,10 @@ export class InkSurface {
     // always scrolls: its scroll range already centres the first and last page.
     // A board always scrolls: its range centres a page smaller than the pane.
     this.offsetX =
-      !this.board && this.direction !== "horizontal" && paperWidth <= this.cssW
+      !this.board &&
+      !this.hasFloatingSidebar &&
+      this.direction !== "horizontal" &&
+      paperWidth <= this.cssW
         ? (this.cssW - paperWidth) / 2
         : -x;
     this.paperEl.setCssStyles({ transform: `translate(${this.offsetX}px, ${-y}px)` });
@@ -6555,8 +6584,9 @@ export class InkSurface {
     const scale = this.viewport.scale || 1;
     let index: number;
     if (this.direction === "horizontal") {
-      const left = -this.offsetX / scale;
-      index = currentPageIndexInRow(this.pageLayout, left, left + this.cssW / scale);
+      const pane = this.pageViewport;
+      const left = (pane.left - this.offsetX) / scale;
+      index = currentPageIndexInRow(this.pageLayout, left, left + pane.width / scale);
     } else {
       const top = this.viewport.scrollY;
       index = currentPageIndex(this.pageLayout, top, top + this.cssH / scale);
@@ -7240,7 +7270,7 @@ export class InkSurface {
     let to = this.heldIndex() + step;
     while (this.doc.pages[to]?.board === true) to += step;
     if (to < 0 || to >= this.doc.pages.length) return;
-    const range = rowPageScrollRange(this.pageLayout, to, this.scale, this.cssW);
+    const range = this.rowRange(to);
     this.glideHeldTo(to, step > 0 ? range.min : range.max, this.scroller.position.y, true);
     this.flashChrome();
     this.requestFrame();
@@ -7254,9 +7284,10 @@ export class InkSurface {
   private settleHeldPage(): void {
     if (!this.heldRow) return;
     // The page indicator reports the page change from what is on screen.
-    const at = this.rowPointAt(this.cssW / 2, this.cssH / 2);
+    const { left, width } = this.pageViewport;
+    const at = this.rowPointAt(left + width / 2, this.cssH / 2);
     if (at) this.heldPage = at.index;
-    const range = rowPageScrollRange(this.pageLayout, this.heldIndex(), this.scale, this.cssW);
+    const range = this.rowRange(this.heldIndex());
     const { x } = this.scroller.position;
     const inside = Math.min(range.max, Math.max(range.min, x));
     // A finger still down carries the gesture on as a pan; its release springs
@@ -7313,6 +7344,7 @@ export class InkSurface {
   private get pinchOverviewArmed(): boolean {
     return (
       this.pinchOverviewEnabled &&
+      !this.hasFloatingSidebar &&
       !this.board &&
       this.pinch !== null &&
       pinchOpensOverview(this.pinch.raw, this.minZoom)
@@ -7346,13 +7378,14 @@ export class InkSurface {
    * the release points at, one page at most from where the swipe began.
    */
   private snapToPage(velocity: number, fromIndex: number): void {
+    const { left, width } = this.pageViewport;
     const index = pageSnapIndex(
       this.pageLayout,
-      this.scroller.position.x,
+      this.scroller.position.x + left,
       velocity,
       fromIndex,
       this.scale,
-      this.cssW,
+      width,
     );
     this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
     this.requestFrame();

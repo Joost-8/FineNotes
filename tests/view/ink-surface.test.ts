@@ -17,6 +17,7 @@ import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/
 import { StrokeBuilder } from "../../src/ink/stroke-builder";
 import { ALL_INK, eraserFilterOf } from "../../src/ink/stroke-eraser";
 import { WHEEL_PULL_REST, layoutPages } from "../../src/canvas/page-layout";
+import { KineticScroller } from "../../src/canvas/scroll-physics";
 import { History } from "../../src/model/history";
 import { type ShortcutTable, shortcutTable, withShortcut } from "../../src/model/shortcut-bindings";
 import {
@@ -83,6 +84,98 @@ function run<T = unknown>(surface: State, method: string, ...args: unknown[]): T
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("zoom beside floating sidebars", () => {
+  const paneWidth = 834;
+  const paneHeight = 980;
+
+  function notebook(direction: "vertical" | "horizontal", left = 0, right = 0) {
+    const page = blankPage("slide", { width: 1400, height: 800 });
+    const pageLayout = layoutPages([page], { direction });
+    const scroller = new KineticScroller();
+    const surface = surfaceWith({
+      pageLayout,
+      direction,
+      board: false,
+      pinchOverviewEnabled: true,
+      pinch: null,
+      cssW: paneWidth,
+      cssH: paneHeight,
+      sidebarLeft: 0,
+      sidebarRight: 0,
+      baseScale: paneWidth / pageLayout.fitWidth,
+      userZoom: 1,
+      scroller,
+      paperEl: { setCssStyles: vi.fn() },
+      renderer: { setViewport: vi.fn() },
+      updatePageIndicator: vi.fn(),
+      typingField: () => null,
+      holdFitWidth: () => false,
+      pageIndex: 0,
+    });
+    run(surface, "setSidebarInsets", left, right);
+    return { pageLayout, scroller, surface };
+  }
+
+  it.each([
+    ["vertical", 316, 0],
+    ["vertical", 0, 336],
+    ["vertical", 316, 336],
+    ["horizontal", 316, 0],
+    ["horizontal", 0, 336],
+    ["horizontal", 316, 336],
+  ] as const)(
+    "fits and centres %s pages between %d px and %d px sidebars",
+    (direction, left, right) => {
+      const { pageLayout, scroller, surface } = notebook(direction, left, right);
+      surface.minZoom = run<number>(surface, "floorForPane", paneHeight);
+      surface.userZoom = run<number>(surface, "clampZoom", 0.01);
+      const box = pageLayout.boxes[0];
+
+      run(surface, "ensurePaperSize");
+      if (direction === "horizontal") scroller.setPosition(run<number>(surface, "rowX", 0), 0);
+      run(surface, "syncViewport");
+
+      const scale = surface.scale as number;
+      const pageLeft = (surface.offsetX as number) + box.x * scale;
+      const pageRight = pageLeft + box.width * scale;
+      expect(pageLeft).toBeGreaterThanOrEqual(left - 0.01);
+      expect(pageRight).toBeLessThanOrEqual(paneWidth - right + 0.01);
+      expect((pageLeft + pageRight) / 2).toBeCloseTo((left + paneWidth - right) / 2);
+    },
+  );
+
+  it("keeps pinching in the notebook with either card open and restores the Overview gesture when closed", () => {
+    const { surface } = notebook("vertical");
+    surface.minZoom = 1;
+    surface.pinch = { raw: 0.25, centerX: 400, centerY: 400 };
+    expect(surface.pinchOverviewArmed).toBe(true);
+    for (const [left, right] of [
+      [316, 0],
+      [0, 336],
+      [316, 336],
+    ]) {
+      run(surface, "setSidebarInsets", left, right);
+      expect(surface.pinchOverviewArmed).toBe(false);
+    }
+    run(surface, "setSidebarInsets", 0, 0);
+    expect(surface.pinchOverviewArmed).toBe(true);
+  });
+
+  it("makes room to zoom out while the Search field has the keyboard open", () => {
+    const { surface } = notebook("vertical");
+    vi.stubGlobal("document", { body: { hasClass: () => false } });
+    vi.stubGlobal("getComputedStyle", () => ({ getPropertyValue: () => "300px" }));
+    surface.zoomInitialised = true;
+    surface.zoomFitHeight = paneHeight;
+    surface.surfaceEl = { ownerDocument: document };
+    surface.minZoom = 1;
+    run(surface, "setSidebarInsets", 0, 336);
+    run(surface, "updateZoomFloor", paneHeight - 300);
+    expect(surface.zoomFitHeight).toBe(paneHeight);
+    expect(surface.minZoom).toBeLessThan(1);
+  });
 });
 
 describe("wheel zoom", () => {
