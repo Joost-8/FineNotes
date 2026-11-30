@@ -11898,8 +11898,10 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
     box-shadow 0.14s var(--gob-ease);
 }
 
-.goodobsidian-color-swatch:hover .goodobsidian-color-disc {
-  transform: scale(1.1);
+@media (hover: hover) and (pointer: fine) {
+  .goodobsidian-color-swatch:hover .goodobsidian-color-disc {
+    transform: scale(1.1);
+  }
 }
 
 /* Subtle rim on colour swatches whose fill blends into the menu/pill background behind them. */
@@ -11911,11 +11913,6 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
   border-radius: inherit;
   corner-shape: inherit;
   pointer-events: none;
-}
-
-.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active):hover::before,
-.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active):hover::before {
-  inset: 0;
 }
 
 .goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before {

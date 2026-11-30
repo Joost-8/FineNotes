@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Colour swatches that blend into the menu get a faint rim.** A black swatch on a dark menu or a white one on a light menu is now outlined, without changing on hover.
 - **Grape remembers the words you correct.** Every word you answer about
   (a correction, "It says", Add to dictionary, or Beautify's question)
   joins your word list: it is not underlined again, Beautify does not ask

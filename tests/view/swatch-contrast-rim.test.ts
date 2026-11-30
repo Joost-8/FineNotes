@@ -51,7 +51,7 @@ describe("swatchRim", () => {
 });
 
 describe("applySwatchRim", () => {
-  it("walks past transparent wrappers to inspect the menu surface background", () => {
+  it("walks past transparent wrappers to inspect the menu surface background", async () => {
     const classes = new Set<string>();
     const styles = new Map<object, string>();
     const root = {};
@@ -86,11 +86,13 @@ describe("applySwatchRim", () => {
     expect(classes.has("is-rim-dark")).toBe(false);
 
     // The Brutalist Look's color-mix() serializes to color(srgb ...).
+    await Promise.resolve();
     styles.set(menu, "color(srgb 0.311765 0.311765 0.311765)");
     applySwatchRim(el as unknown as HTMLElement, "#4f4f4f", row as unknown as HTMLElement);
     expect(classes.has("is-rim-light")).toBe(true);
 
     // Light menu surface + white swatch adds a dark rim.
+    await Promise.resolve();
     styles.set(menu, "rgb(252, 252, 252)");
     applySwatchRim(el as unknown as HTMLElement, "#ffffff", row as unknown as HTMLElement);
     expect(classes.has("is-rim-dark")).toBe(true);
@@ -98,15 +100,49 @@ describe("applySwatchRim", () => {
 });
 
 describe("swatch rim and hover CSS", () => {
-  it("inherits border-radius and corner-shape and expands on hover", () => {
+  it("never grows the rim on hover and guards the disc's hover scale", () => {
+    expect(css).not.toContain("is-rim-light:not(.is-active):hover::before");
+    expect(css).not.toContain("is-rim-dark:not(.is-active):hover::before");
+    const at = css.indexOf(".goodobsidian-color-swatch:hover .goodobsidian-color-disc");
+    const media = css.lastIndexOf("@media (hover: hover) and (pointer: fine) {", at);
+    expect(media).toBeGreaterThan(css.lastIndexOf("\n}\n", at));
+  });
+
+  it("reads each menu background once per render", async () => {
+    const root = {};
+    const menu = { parentElement: root };
+    let reads = 0;
+    const doc = {
+      documentElement: root,
+      body: { hasClass: () => true },
+      defaultView: {
+        getComputedStyle: () => {
+          reads++;
+          return { backgroundColor: "rgb(26, 26, 28)" };
+        },
+      },
+    };
+    const swatch = (): HTMLElement =>
+      ({
+        ownerDocument: doc,
+        parentElement: menu,
+        addClass: () => undefined,
+        removeClass: () => undefined,
+      }) as unknown as HTMLElement;
+    const surface = menu as unknown as HTMLElement;
+    for (let i = 0; i < 10; i++) applySwatchRim(swatch(), "#1a1a1a", surface);
+    expect(reads).toBe(1);
+    await Promise.resolve();
+    applySwatchRim(swatch(), "#1a1a1a", surface);
+    expect(reads).toBe(2);
+  });
+
+  it("inherits border-radius and corner-shape", () => {
     expect(css).toContain(
       ".goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before",
     );
     expect(css).toContain("border-radius: inherit;");
     expect(css).toContain("corner-shape: inherit;");
-    expect(css).toContain(
-      ".goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active):hover::before",
-    );
     expect(css).toContain(".goodobsidian-color-swatch:hover .goodobsidian-color-disc");
   });
 });
