@@ -110,6 +110,25 @@ describe("the page area", () => {
     ).toBe(57);
   });
 
+  it("keeps clear of a panel docked at the page's right (search sidebar), and both sides together", () => {
+    const rightOnly = pageArea("top", BARS.top, view, 8, 0, 420, 320);
+    expect(rightOnly.left).toBe(0);
+    expect(rightOnly.right).toBe(860);
+    const placed = dockPlace("top", rightOnly, 420, 46, 8);
+    expect(placed.left + 420).toBeLessThanOrEqual(860);
+    // Beside a bar at the right edge too.
+    expect(pageArea("right", BARS.right, view, 8, 0, 300, 320).right).toBe(803);
+    // Both left and right sidebars open with enough room.
+    const both = pageArea("top", BARS.top, view, 8, 300, 420, 320);
+    expect(both.left).toBe(300);
+    expect(both.right).toBe(860);
+    // When both sidebars would squeeze the pill narrower than pillWidth, scale both evenly.
+    const tight = pageArea("top", BARS.top, { left: 0, right: 800, bottom: 760 }, 8, 300, 500, 300);
+    expect(tight.right - tight.left).toBeCloseTo(500, 5);
+    expect(tight.left).toBeCloseTo(150, 5);
+    expect(tight.right).toBeCloseTo(650, 5);
+  });
+
   it("never lets the pill rest on the bar, in any of the sixteen pairs", () => {
     const pills = { horizontal: { width: 420, height: 46 }, upright: { width: 46, height: 420 } };
     for (const bar of PILL_DOCKS) {

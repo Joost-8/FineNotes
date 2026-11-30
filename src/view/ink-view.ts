@@ -513,7 +513,7 @@ import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
-import { SearchPanel } from "./search-panel";
+import { SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
 import { layoutPlainText, pdfHitGroups } from "../search/pdf-hits";
@@ -6257,6 +6257,7 @@ export class InkView extends TextFileView {
 
   /** Search's sidebar came or went: the page narrows or widens beside it, gliding. */
   private relayoutForSearch(): void {
+    this.syncSidebarInset();
     const surface = this.surface;
     if (!surface) return;
     const before = surface.pageClientRect();
@@ -7655,11 +7656,9 @@ export class InkView extends TextFileView {
     });
   }
 
-  /** Keep the floating options pill over the page area, right of the sidebar. */
+  /** Keep the floating options pill over the page area, clear of docked sidebars. */
   private syncSidebarInset(): void {
-    const open = this.sidebar?.isOpen ?? false;
-    this.toolbar?.setThumbnailsOpen(open, open ? (this.sidebar?.el.offsetWidth ?? 0) : 0);
-    if (this.chatPanel?.isOpen) this.toolbar?.setLeftInset(this.chatPanel.el.offsetWidth);
+    syncDockedInsets(this.toolbar, this.sidebar, this.chatPanel, this.searchPanel);
   }
 
   private sidebarRendering(painter: VaultBackdropRenderer): PageSidebarRenderOptions {

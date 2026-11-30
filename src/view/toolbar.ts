@@ -1364,8 +1364,9 @@ export class Toolbar {
   private learnCount: HTMLElement | null = null;
   private undoButton: HTMLButtonElement | null = null;
   private redoButton: HTMLButtonElement | null = null;
-  /** Width of a panel docked at the host's left edge; the pill stays clear of it. */
+  /** Widths of panels docked at the host's left/right edges; the pill stays clear. */
   private leftInset = 0;
+  private rightInset = 0;
   /**
    * The text box the text pill acts on, on screen (client px), while one is
    * held or being typed in: the pill floats beside it (`setTextAnchor`).
@@ -7917,6 +7918,7 @@ export class Toolbar {
       this.pillInset(),
       this.leftInset,
       pillWidth,
+      this.rightInset ?? 0,
     );
   }
 
@@ -8205,17 +8207,15 @@ export class Toolbar {
   setThumbnailsOpen(open: boolean, width: number): void {
     this.thumbnailsButton?.toggleClass("is-active", open);
     this.thumbnailsButton?.setAttribute("aria-pressed", String(open));
-    this.setLeftInset(open ? width : 0);
+    this.setSideInset("left", open ? width : 0);
   }
 
-  /**
-   * Keep the pill right of whatever panel holds the left of the page: the
-   * page sidebar, or the Ask chat in its sidebar.
-   */
-  setLeftInset(width: number): void {
-    if (width === this.leftInset) return;
+  /** Keep the pill clear of a panel docked at the page's left or right edge. */
+  setSideInset(side: "left" | "right", width: number): void {
+    const key = side === "left" ? "leftInset" : "rightInset";
+    if (width === this[key]) return;
     const before = this.pillBox();
-    this.leftInset = width;
+    this[key] = width;
     this.applyPosition();
     // The pill moves with the page as the panel slides, not ahead of it.
     this.morphPill(before, PANEL_SLIDE_MS, false);
