@@ -1484,7 +1484,7 @@ function rulingEntry(ruling: Ruling): { spacing: number; draw: RulingPainter } {
  * on over a join of joined pages. Papers laid out from an edge (a Cornell
  * cue column, a header, music systems) keep their own layout per page.
  */
-const PHASED_RULINGS: ReadonlySet<Ruling> = new Set<Ruling>([
+export const PHASED_RULINGS: ReadonlySet<Ruling> = new Set<Ruling>([
   "squared",
   "grid",
   "dotted",

@@ -11898,6 +11898,45 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
     0 0 0 4px var(--interactive-accent);
 }
 
+.goodobsidian-color-swatch .goodobsidian-color-disc {
+  transition:
+    transform 0.14s var(--gob-ease),
+    box-shadow 0.14s var(--gob-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .goodobsidian-color-swatch:hover .goodobsidian-color-disc {
+    transform: scale(1.1);
+  }
+}
+
+/* Subtle rim on colour swatches whose fill blends into the menu/pill background behind them. */
+.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before,
+.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active)::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+
+.goodobsidian-options button.goodobsidian-swatch.is-rim-light:not(.is-active)::before {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.34);
+}
+
+.goodobsidian-options button.goodobsidian-swatch.is-rim-dark:not(.is-active)::before {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.26);
+}
+
+.goodobsidian-color-swatch.is-rim-light:not(.is-active) .goodobsidian-color-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.34);
+}
+
+.goodobsidian-color-swatch.is-rim-dark:not(.is-active) .goodobsidian-color-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.26);
+}
+
 /* "None": a white disc struck through in red. */
 .goodobsidian-color-swatch.is-none .goodobsidian-color-disc {
   background: linear-gradient(
@@ -18586,13 +18625,87 @@ button.goodobsidian-library-update:active {
     animation: none;
   }
 }
-.goodobsidian-library-swatch {
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  margin-right: 8px;
-  border-radius: 50%;
-  vertical-align: -2px;
+/* Combined Style popover for Home folders: reuses ColorPicker swatches and mixer. */
+.goodobsidian-addpage.goodobsidian-folder-style {
+  width: 264px;
+  padding: 14px 16px 16px;
+  gap: 10px;
+}
+.goodobsidian-folder-style-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.goodobsidian-folder-style-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.goodobsidian-folder-style-preview {
+  display: grid;
+  flex: 0 0 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 7px;
+}
+.goodobsidian-folder-style-preview .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+.goodobsidian-folder-style-head .goodobsidian-addpage-title {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button.goodobsidian-folder-style-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.goodobsidian-folder-style-colors {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  justify-items: center;
+}
+.goodobsidian-folder-style-icons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+button.goodobsidian-folder-style-icon {
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--gob-well);
+  color: var(--text-normal);
+  transition:
+    transform 0.14s var(--gob-ease),
+    background-color 0.14s,
+    color 0.14s;
+}
+button.goodobsidian-folder-style-icon .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+button.goodobsidian-folder-style-icon:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+button.goodobsidian-folder-style-icon.is-active {
+  background: var(--gob-active-bg);
+  color: var(--interactive-accent);
+  box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
+}
+button.goodobsidian-folder-style-icon:active {
+  transform: scale(0.94);
 }
 .goodobsidian-rename-input {
   width: 100%;

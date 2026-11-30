@@ -1423,6 +1423,8 @@ export const notebooks = {
   "notebooks.home.openInTab": "Open in new tab",
   "notebooks.home.customizeColor": "Customize color…",
   "notebooks.home.setIcon": "Set icon…",
+  "notebooks.home.style": "Style…",
+  "notebooks.home.icon": "Icon",
   "notebooks.home.nameField": "Name",
   "notebooks.home.imageUnreadable": "FineNotes: couldn't read the picture — {reason}",
   /** The file name of a picture whose own name has no letters left. */

@@ -10,6 +10,14 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Handwrite here resizes smoothly.** Dragging the block's bottom handle
+  shows ready-made paper below the page, so the drag stays smooth; designed
+  paper (margins, printed text, texture) extends as plain paper, and closing
+  the block mid-drag keeps the new height.
+- **Colour swatches that blend into the menu get a faint rim.** A black swatch on a dark menu or a white one on a light menu is now outlined, without changing on hover.
+- **The Search button toggles the sidebar.** Tapping it while Search is open
+  closes it, and the button stays pressed while the sidebar is open, as the
+  Pages button does.
 - **Grape remembers the words you correct.** Every word you answer about
   (a correction, "It says", Add to dictionary, or Beautify's question)
   joins your word list: it is not underlined again, Beautify does not ask
