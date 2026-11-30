@@ -24,13 +24,16 @@ import { t } from "../i18n/translate";
 import {
   COMMON_COLORS,
   type Hsv,
+  type Rgb,
   contrastMark,
   hexToRgb,
   hsvToRgb,
+  parseCssRgb,
   parseHexColor,
   rgbToHex,
   rgbToHsv,
   sameColor,
+  swatchRim,
 } from "../model/colors";
 
 export interface ColorPickerOptions {
@@ -341,8 +344,58 @@ function swatch(
   }
   button.toggleClass("is-active", active);
   button.setAttribute("aria-pressed", String(active));
+  applySwatchRim(button, shown, parent);
   tap(button, onPick);
   return button;
+}
+
+/** Menu backgrounds read in this task, per surface: one render reads each once. */
+const surfaceBackgrounds = new WeakMap<HTMLElement, Rgb | null>();
+
+function surfaceBackground(el: HTMLElement, surface: HTMLElement | null): Rgb | null {
+  const key = surface ?? el.parentElement;
+  if (!key) return null;
+  if (surfaceBackgrounds.has(key)) return surfaceBackgrounds.get(key) ?? null;
+  const doc = el.ownerDocument;
+  const win = doc.defaultView;
+  let bg: Rgb | null = null;
+  if (win) {
+    let node: HTMLElement | null = key;
+    while (node && node !== doc.documentElement) {
+      const parsed = parseCssRgb(win.getComputedStyle(node).backgroundColor);
+      if (parsed && parsed.a >= 0.25) {
+        bg = parsed;
+        break;
+      }
+      node = node.parentElement;
+    }
+  }
+  surfaceBackgrounds.set(key, bg);
+  // A render is synchronous: the next one (a theme change) reads afresh.
+  queueMicrotask(() => surfaceBackgrounds.delete(key));
+  return bg;
+}
+
+/**
+ * Inspect the computed background of the menu/pill `surface` sits inside and
+ * add `.is-rim-light` or `.is-rim-dark` to `el` when `color` blends into it.
+ */
+export function applySwatchRim(
+  el: HTMLElement,
+  color: string | null,
+  surface?: HTMLElement | null,
+): void {
+  el.removeClass("is-rim-light");
+  el.removeClass("is-rim-dark");
+  if (!color) return;
+  let bg = surfaceBackground(el, surface ?? null);
+  if (!bg) {
+    const dark = el.ownerDocument.body?.hasClass("theme-dark") ?? false;
+    bg = dark ? { r: 30, g: 30, b: 30 } : { r: 255, g: 255, b: 255 };
+  }
+  const rim = swatchRim(color, bg);
+  if (rim === "light") el.addClass("is-rim-light");
+  else if (rim === "dark") el.addClass("is-rim-dark");
 }
 
 /** No press inside the picker may move focus (see the file comment). */
