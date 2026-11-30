@@ -130,6 +130,8 @@ export const toolbar = {
   "toolbar.savedPen.widthMm": "Width in millimetres",
   "toolbar.savedPen.add": "Add",
   "toolbar.savedPen.sameAs": "Same as pen {number}",
+  "toolbar.savedPen.laserHolds": "Laser pointer, holds",
+  "toolbar.savedPen.laserFades": "Laser pointer, fades",
   "toolbar.eyedropper.offPage": "Off the page",
   "toolbar.eyedropper.tapPage": "Tap the page to pick a colour",
   "toolbar.eyedropper.pickFromScreen": "Pick from the screen",

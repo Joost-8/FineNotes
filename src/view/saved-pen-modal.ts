@@ -5,11 +5,14 @@
  *
  *   New pen                                   ✕
  *   [ ~~~~ the stroke, in its ink, on paper ~~~~ ]
- *   (fountain) (ball) (brush) (calligraphy) (highlighter)
+ *   (fountain) (ball) (brush) (calligraphy) (highlighter) (laser)
  *   ───────────●──────────────          [0.41] mm
  *   ● ● ● ● ● ● ●   (the colour picker every colour choice opens)
  *   Same as pen 3                (only while it is)
  *                               [Cancel] [Add]
+ *
+ * A laser (FineNotes#374) has four widths and no mm, its Hold switch where
+ * the mm field is, and its glowing trail in the preview.
  *
  * It hands the pen back; the settings tab saves it.
  */
@@ -26,15 +29,16 @@ import {
   type SavedPen,
   duplicateIndex,
   mmText,
-  sampleThickness,
   savedPenLabel,
   widthFromMm,
   withPenType,
 } from "../model/saved-pens";
+import { LASER_PEN, LASER_WIDTHS } from "../model/saved-laser";
 import { renderColorPicker } from "./color-picker";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
-import { penGlyph, penSample } from "./pen-glyph-svg";
+import { penGlyph } from "./pen-glyph-svg";
+import { laserHoldSwitch, savedPenSample } from "./laser-pen-ui";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 
@@ -88,13 +92,15 @@ export class SavedPenModal extends Modal {
     const types = body.createDiv({ cls: "goodobsidian-pen-modal-types" });
     types.setAttribute("role", "radiogroup");
     types.setAttribute("aria-label", t("toolbar.savedPen.penType"));
-    const typeButtons = SAVED_PEN_TYPES.map((type) => {
+    const kinds: ReadonlyArray<SavedPen["type"]> = [...SAVED_PEN_TYPES, LASER_PEN];
+    const typeButtons = kinds.map((type) => {
       const button = types.createEl("button", {
         cls: "goodobsidian-pen-modal-type clickable-icon",
       });
       button.setAttribute("role", "radio");
-      button.setAttribute("aria-label", SAVED_PEN_NAMES[type]);
-      button.setAttribute("title", SAVED_PEN_NAMES[type]);
+      const name = type === LASER_PEN ? t("toolbar.tool.laserPointer") : SAVED_PEN_NAMES[type];
+      button.setAttribute("aria-label", name);
+      button.setAttribute("title", name);
       button.addEventListener("click", () => {
         this.pen = withPenType(this.pen, type);
         show();
@@ -124,8 +130,15 @@ export class SavedPenModal extends Modal {
     field.setAttribute("aria-label", t("toolbar.savedPen.widthMm"));
     readout.createSpan({ cls: "goodobsidian-width-unit", text: "mm" });
     this.keyboard.watch(field, widthRow);
+    const syncHold = laserHoldSwitch(widthRow, () => {
+      this.pen = { ...this.pen, hold: this.pen.hold === false };
+      show();
+    });
     /** The slider's stops for the type in hand: the pens go finer than the highlighter. */
-    const stops = (): number[] => widthStops(SIZES, this.pen.type !== "highlighter");
+    const stops = (): number[] =>
+      this.pen.type === LASER_PEN
+        ? [...LASER_WIDTHS]
+        : widthStops(SIZES, this.pen.type !== "highlighter");
     range.addEventListener("input", () => {
       const width = stops()[Number(range.value)];
       if (width === undefined) return;
@@ -133,6 +146,7 @@ export class SavedPenModal extends Modal {
       show();
     });
     const typed = (): void => {
+      if (this.pen.type === LASER_PEN) return;
       // The mm are the ink's: a highlighter's band, its width times 4.
       const scale = SAVED_PEN_SCALE[this.pen.type];
       const width = widthFromMm(field.value, scale);
@@ -191,21 +205,15 @@ export class SavedPenModal extends Modal {
       preview.empty();
       const width = preview.clientWidth || PREVIEW_FALLBACK.width;
       const height = preview.clientHeight || PREVIEW_FALLBACK.height;
+      const laser = pen.type === LASER_PEN;
       preview.append(
-        penSample(
-          pen.type,
-          pen.color,
-          sampleThickness(pen),
-          width,
-          height,
-          this.options.highlighterAlpha,
-          body.ownerDocument,
-        ),
+        savedPenSample(pen, width, height, this.options.highlighterAlpha, body.ownerDocument),
       );
       preview.setAttribute("aria-label", savedPenLabel(pen));
       preview.toggleClass("is-highlighter", pen.type === "highlighter");
       // Ink that would vanish into white paper is shown on dark paper.
-      preview.toggleClass("is-light-ink", relativeLuminance(pen.color) > 0.75);
+      // A laser glows over dark paper, as it shows best.
+      preview.toggleClass("is-light-ink", laser || relativeLuminance(pen.color) > 0.75);
       for (const { type, button } of typeButtons) {
         button.empty();
         button.append(penGlyph(type, pen.color, body.ownerDocument));
@@ -217,7 +225,10 @@ export class SavedPenModal extends Modal {
       range.max = String(all.length - 1);
       range.value = String(nearestStop(all, pen.size));
       syncRangeFill(range);
-      if (body.ownerDocument.activeElement !== field) {
+      readout.toggleClass("is-hidden", laser);
+      syncHold(pen.hold !== false);
+      widthRow.toggleClass("is-laser", laser);
+      if (pen.type !== LASER_PEN && body.ownerDocument.activeElement !== field) {
         field.value = mmText(pen.size, SAVED_PEN_SCALE[pen.type]);
       }
       field.removeClass("is-invalid");

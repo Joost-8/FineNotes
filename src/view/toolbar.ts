@@ -68,7 +68,6 @@ import {
   RULER_SNAP_STEPS,
   type RulerKind,
 } from "../canvas/ruler-geometry";
-import { LASER_COLOR } from "../canvas/laser-trail";
 import { paintTape } from "../canvas/tape-paint";
 import {
   drawingToolOf,
@@ -197,7 +196,6 @@ import {
   penColorRow,
   pickPenColor,
   pushRecentColor,
-  parseHexColor,
   removablePenColor,
   removePenColor,
   reservedPenColors,
@@ -208,6 +206,9 @@ import { bindSwatchDrag } from "./swatch-drag";
 import { shownColor } from "../canvas/backdrop";
 import { nightHighlighter } from "../canvas/night";
 import { bindPenTypeDrag } from "./pen-type-drag";
+import { LaserPill, type LaserPillHost } from "./laser-pill";
+import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
+import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
 import { movePenType, penTypeOrderOf, shownPenTypes } from "../model/pen-type-order";
 import { bindPillDrag } from "./pill-drag";
 import {
@@ -304,6 +305,7 @@ import { type PenGestures, penGesturesOf } from "../ink/pen-gestures";
 import type { HighlighterTip, PenPreferences, ReturnToPen, SnapMode } from "../settings-data";
 import {
   MAX_SAVED_PENS,
+  type InkPen,
   type SavedPen,
   type SavedPenType,
   mmText,
@@ -507,7 +509,7 @@ function offeredDock(raw: unknown): PillDock {
 const STARTS_TUCKED: ReadonlySet<ActiveTool> = new Set<ActiveTool>(["pen"]);
 
 /** The pen a toolbar state writes with, as a saved pen would hold it. */
-export function penOfState(state: ToolbarState): SavedPen {
+export function penOfState(state: ToolbarState): InkPen {
   return { type: penTypeFor(state).id, color: state.color, size: state.size };
 }
 
@@ -564,15 +566,6 @@ export function lassoFilterFor(state: ToolbarState): LassoFilter {
 }
 
 /** A symbol for each kind of thing the lasso picks up, for its row in the bar. */
-/** The laser's colours in a docked bar: its own red first. */
-const LASER_COLORS: readonly string[] = [
-  LASER_COLOR,
-  "#ff9500",
-  "#ffcc00",
-  "#34c759",
-  "#0a84ff",
-  "#bf5af2",
-];
 
 const LASSO_FILTER_ICONS: Record<(typeof LASSO_FILTER_KEYS)[number], string> = {
   handwriting: "signature",
@@ -752,6 +745,8 @@ export interface ToolbarState {
    * options; `null`/`undefined` uses the default beam (`L` / Presentation mode).
    */
   laserFromTool?: "pen" | "highlighter" | null;
+  /** A saved laser in hand (`saved-laser.ts`, FineNotes#374); `null`/`undefined`: the default laser. */
+  laserPen?: SavedLaser | null;
   /**
    * The pen types' order in the pen's row (`model/pen-type-order.ts`).
    * `undefined`: their own order.
@@ -1276,8 +1271,11 @@ export class Toolbar {
   private readonly shapeButtons = new Map<ShapeMode, HTMLButtonElement>();
   /** The Table button's "3 × 4" caption, kept in step with the picked size. */
   private tableCaption: HTMLElement | null = null;
-  /** Syncs the open laser pill's Hold toggle + note when the shared setting changes. */
-  private syncLaserSustainUi: (() => void) | null = null;
+  /** The laser's pill (`laser-pill.ts`), made on first use. */
+  private laserPillMade?: LaserPill;
+  private get laserPill(): LaserPill {
+    return (this.laserPillMade ??= new LaserPill(this.laserPillHost()));
+  }
   private homeButton: HTMLButtonElement | null = null;
   private thumbnailsButton: HTMLButtonElement | null = null;
   private searchButton: HTMLButtonElement | null = null;
@@ -1300,7 +1298,7 @@ export class Toolbar {
    */
   private handButton: PenSlotId | "main" | null = null;
   /** The pen the pen's own button had in hand last: it keeps showing it while a pinned pen is used. */
-  private mainPen: SavedPen | null = null;
+  private mainPen: InkPen | null = null;
   /** The button of the pen last written with, a slot or the pen's own: where P goes back to. */
   private lastPenButton: PenSlotId | "main" | null = null;
   /** The pen button the indicator marks while a pen is in hand: a slot, or the pen's (`null`). */
@@ -2529,18 +2527,15 @@ export class Toolbar {
   private drawPenFace(button: HTMLElement, pen: SavedPen, saved: boolean, label: string): void {
     const spec = PEN_TYPES.find((type) => type.id === pen.type) ?? PEN_TYPES[0];
     const color = this.shown(pen.color);
-    const width = strokeWidthFor({
-      ...this.state,
-      tool: spec.tool,
-      penType: spec.id,
-      size: pen.size,
-    });
+    const width = isLaserPen(pen)
+      ? pen.size
+      : strokeWidthFor({ ...this.state, tool: spec.tool, penType: spec.id, size: pen.size });
     const dark = activeDocument.body.hasClass("theme-dark");
     const key = `${spec.id}|${color}|${width}|${dark}|${saved}|${label}`;
     if (button.getAttribute("data-face") === key) return;
     button.setAttribute("data-face", key);
     button.empty();
-    const glyph = penGlyph(spec.id, color);
+    const glyph = savedPenGlyph(pen, color);
     glyph.classList.add("goodobsidian-tool-pen-glyph");
     button.append(glyph);
     const mark = button.createSpan({ cls: "goodobsidian-tool-pen-width" });
@@ -2560,6 +2555,7 @@ export class Toolbar {
 
   /** The pen button the pen in hand belongs to: a slot, or the pen's own (`null`). */
   private penSlotInHand(): PenSlotId | null {
+    if (this.state.tool === "laser") return this.laserSlotInHand();
     if (this.state.tool !== "pen" && this.state.tool !== "highlighter") return null;
     return this.penSlotOfState();
   }
@@ -2620,7 +2616,8 @@ export class Toolbar {
    */
   private tapPenSlot(slot: PenSlotId, button: HTMLElement | null): void {
     const was = this.penSlotInHand();
-    this.handButton = slot;
+    // A laser's button never holds the ink pen's state (FineNotes#374).
+    if (!isLaserPen(slotSavedId(slot) === null ? null : this.slotPen(slot))) this.handButton = slot;
     if (was === slot) {
       this.closePopover();
       this.tuckedByStroke = false;
@@ -2632,11 +2629,11 @@ export class Toolbar {
     const type = slotPenType(slot);
     const pen = type ? null : this.slotPen(slot);
     const spec = PEN_TYPES.find((p) => p.id === (type ?? pen?.type));
-    if (!spec || (this.practice && spec.tool === "highlighter")) return;
+    if ((!spec && !isLaserPen(pen)) || (this.practice && spec?.tool === "highlighter")) return;
     this.closePopover();
     this.tuckedByStroke = false; // the last pen's stroke timer must not reopen this one
-    if (pen) {
-      this.applySavedPen(pen);
+    if (pen || !spec) {
+      if (pen) this.applySavedPen(pen);
       return;
     }
     if (this.state.tool !== spec.tool) {
@@ -2662,7 +2659,7 @@ export class Toolbar {
    * pens are full, or that pen is on the bar already.
    */
   private newPenSlot(save: boolean): PenSlotId | null {
-    const current = penOfState(this.state);
+    const current = this.penToSave();
     const pens = this.callbacks.savedPens?.() ?? [];
     let pen = pens.find((saved) => samePen(saved, current)) ?? null;
     if (!pen) {
@@ -2728,8 +2725,8 @@ export class Toolbar {
                 (this.callbacks.savedPens?.() ?? []).length < MAX_SAVED_PENS),
             make: () => this.newPenSlot(true),
             draw: (chip) => {
-              const current = penOfState(this.state);
-              chip.append(penGlyph(current.type, this.shown(current.color)));
+              const current = this.penToSave();
+              chip.append(savedPenGlyph(current, this.shown(current.color)));
             },
             remove: (id) => {
               const savedId = slotSavedId(id);
@@ -2738,7 +2735,7 @@ export class Toolbar {
             },
             customize: this.callbacks.onNewPen
               ? (place) =>
-                  this.callbacks.onNewPen?.(penOfState(this.state), (pen) => {
+                  this.callbacks.onNewPen?.(this.penToSave(), (pen) => {
                     if (!pen.id) return;
                     const slot = savedPenSlot(pen.id);
                     if (placeOf(this.laid(), slot) === "off") place(slot);
@@ -3318,7 +3315,7 @@ export class Toolbar {
   }
 
   private leaveToolFor(next: ActiveTool): void {
-    if (next !== "laser") this.state.laserFromTool = null;
+    if (next !== "laser") this.state.laserFromTool = this.state.laserPen = null;
     if (optionsKey(next) === optionsKey(this.optionsTool)) return;
     this.tuckedByStroke = false;
     if (this.optionsVisible) this.tuckedTools.delete(optionsKey(this.optionsTool));
@@ -3352,7 +3349,7 @@ export class Toolbar {
     this.penTypeButtons.clear();
     this.eraserSizeButtons.clear();
     this.shapeButtons.clear();
-    this.syncLaserSustainUi = null;
+    this.laserPill.forget();
 
     // A text box being edited shows the text options whatever the tool is:
     // styling the box under the caret is what the pill is for right then.
@@ -3385,7 +3382,7 @@ export class Toolbar {
           this.buildShapeOptions();
           break;
         case "laser":
-          this.buildLaserOptions();
+          this.laserPill.build();
           break;
         case "pan":
           this.buildPanOptions();
@@ -4175,88 +4172,9 @@ export class Toolbar {
     return { live, ghost };
   }
 
-  /**
-   * The laser's pill: its active mode note (reserving the longer mode's width
-   * so toggling Hold never resizes the pill), its colour button, and the
-   * Hold/Sustain toggle.
-   */
-  private buildLaserOptions(): void {
-    const sustain = this.options?.laserSustain?.() ?? true;
-    const activeNote = t(sustain ? "toolbar.laser.noteHold" : "toolbar.laser.note");
-    const otherNote = t(sustain ? "toolbar.laser.note" : "toolbar.laser.noteHold");
-    const showNote = !this.dockedAcross() && !isUpright(this.pillDock);
-    const noteSpans = showNote ? this.toolNote("pointer", activeNote, otherNote) : null;
-    if (showNote) this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
-    const color = this.laserColor();
-    if (this.dockedAcross()) {
-      this.colorRow(
-        LASER_COLORS,
-        color,
-        (picked) => this.setLaserColor(picked),
-        (anchor) =>
-          this.toggleColorPopover("laser-color", anchor, color, (picked) =>
-            this.setLaserColor(picked),
-          ),
-      );
-      this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
-      this.buildLaserSustainButton(noteSpans);
-      return;
-    }
-    const button = this.optionsEl.createEl("button", {
-      cls: "goodobsidian-shape-color clickable-icon goodobsidian-laser-color",
-    });
-    button.createSpan({ cls: "goodobsidian-text-disc" }).setCssStyles({ background: color });
-    caretIn(button);
-    button.setAttribute("aria-label", t("toolbar.laser.colourValue", { color }));
-    button.setAttribute("title", t("toolbar.laser.colour"));
-    button.addEventListener("click", () =>
-      this.toggleColorPopover("laser-color", button, color, (picked) => this.setLaserColor(picked)),
-    );
-    this.buildLaserSustainButton(noteSpans);
-  }
-
-  private buildLaserSustainButton(
-    noteSpans: { live: HTMLSpanElement; ghost: HTMLSpanElement | null } | null,
-  ): void {
-    const toggle = this.optionsEl.createEl("button", {
-      cls: "clickable-icon",
-    });
-    iconOrText(toggle, "timer", "");
-    const syncToggle = (sustain: boolean): void => {
-      toggle.toggleClass("is-active", sustain);
-      toggle.setAttribute("aria-pressed", String(sustain));
-      if (noteSpans) {
-        noteSpans.live.setText(t(sustain ? "toolbar.laser.noteHold" : "toolbar.laser.note"));
-        noteSpans.ghost?.setText(t(sustain ? "toolbar.laser.note" : "toolbar.laser.noteHold"));
-      }
-    };
-    this.syncLaserSustainUi = () => syncToggle(this.options?.laserSustain?.() ?? true);
-    this.syncLaserSustainUi();
-    toggle.setAttribute("aria-label", t("toolbar.laser.sustain"));
-    toggle.setAttribute("title", t("toolbar.laser.sustain"));
-    toggle.addEventListener("click", () => {
-      const next = !(this.options?.laserSustain?.() ?? true);
-      this.callbacks.onLaserSustainChange?.(next);
-      syncToggle(next);
-    });
-  }
-
   /** Keep an open laser pill's Hold toggle in sync when another pane changes it. */
   syncLaserSustain(): void {
-    this.syncLaserSustainUi?.();
-  }
-
-  /** The laser's colour, as the settings have it now (never the icon's: the laser's icon stays grey). */
-  private laserColor(): string {
-    return parseHexColor(this.options?.laserColor?.() ?? "") ?? LASER_COLOR;
-  }
-
-  private setLaserColor(color: string): void {
-    const hex = parseHexColor(color);
-    if (!hex || sameColor(hex, this.laserColor())) return;
-    this.callbacks.onLaserColorChange?.(hex);
-    this.buildOptions();
-    this.syncActive();
+    this.laserPill.syncHold();
   }
 
   /**
@@ -4563,8 +4481,9 @@ export class Toolbar {
   private renderSavedPens(body: HTMLElement): void {
     body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.savedPens.title") });
     const pens = this.callbacks.savedPens?.() ?? [];
-    const current = penOfState(this.state);
-    const inHand = this.state.tool === "pen" || this.state.tool === "highlighter";
+    const current = this.penToSave();
+    const inHand =
+      this.state.tool === "pen" || this.state.tool === "highlighter" || this.state.tool === "laser";
     // Dragged into another order (FineNotes#211): the keys 1 to 8 follow it.
     const list = body.createDiv({ cls: "goodobsidian-saved-pen-list" });
     const pick = (pen: SavedPen): void => {
@@ -4584,11 +4503,10 @@ export class Toolbar {
       },
     });
     pens.forEach((pen, index) => {
-      const spec = PEN_TYPES.find((type) => type.id === pen.type) ?? PEN_TYPES[0];
       const row = list.createEl("button", {
         cls: "goodobsidian-wide goodobsidian-pen-row goodobsidian-saved-pen",
       });
-      row.append(penGlyph(spec.id, pen.color));
+      row.append(savedPenGlyph(pen));
       row.createSpan({ cls: "goodobsidian-saved-pen-label", text: savedPenLabel(pen) });
       row.createEl("kbd", { cls: "goodobsidian-saved-pen-key", text: String(index + 1) });
       if (pen.id !== undefined && this.callbacks.onLayout && !this.practice) {
@@ -4735,6 +4653,7 @@ export class Toolbar {
    * pens' popover). Every change is reported as a pick by hand would be.
    */
   applySavedPen(pen: SavedPen): void {
+    if (isLaserPen(pen)) return this.takeLaser(null, pen);
     const spec = PEN_TYPES.find((type) => type.id === pen.type) ?? PEN_TYPES[0];
     if (this.practice && spec.tool === "highlighter") return;
     if (this.state.tool !== spec.tool) {
@@ -4751,6 +4670,57 @@ export class Toolbar {
     this.keepPenInk();
     this.buildOptions();
     this.syncActive();
+  }
+
+  /**
+   * Put the laser in hand: the default one (`laser` null; `from` the pen it
+   * was opened from, whose nib it traces) or a saved laser (FineNotes#374).
+   */
+  private takeLaser(from: "pen" | "highlighter" | null, laser: SavedLaser | null): void {
+    this.leaveToolFor("laser");
+    this.state.laserFromTool = from;
+    this.state.laserPen = laser ? { ...laser } : null;
+    this.state.tool = "laser";
+    this.callbacks.onToolChange("laser");
+    this.buildOptions();
+    this.syncActive();
+  }
+
+  /** The bar's button the saved laser in hand came from, or `null` (the default laser's is the pen's). */
+  private laserSlotInHand(): PenSlotId | null {
+    const id = this.state.laserPen?.id;
+    if (!id) return null;
+    const slot: PenSlotId = `saved:${id}`;
+    return penSlotsOf(this.laid()).includes(slot) ? slot : null;
+  }
+
+  /** What New pen saves: the pen in hand, or the laser in hand as a saved laser (FineNotes#374). */
+  private penToSave(): SavedPen {
+    if (this.state.tool !== "laser") return penOfState(this.state);
+    return this.state.laserPen ?? laserDraft(this.laserPill.color(), this.laserPill.hold());
+  }
+
+  /** What the laser's pill needs of the bar. */
+  private laserPillHost(): LaserPillHost {
+    return {
+      pill: () => this.optionsEl,
+      inHand: () => this.state.laserPen ?? null,
+      setInHand: (laser) => (this.state.laserPen = laser),
+      defaultColor: () => this.options?.laserColor?.(),
+      defaultHold: () => this.options?.laserSustain?.(),
+      onDefaultColor: (color) => this.callbacks.onLaserColorChange?.(color),
+      onDefaultHold: (on) => this.callbacks.onLaserSustainChange?.(on),
+      dockedAcross: () => this.dockedAcross(),
+      showsNote: () => !this.dockedAcross() && !isUpright(this.pillDock),
+      toolNote: (icon, text, reserve) => this.toolNote(icon, text, reserve),
+      colorRow: (colors, current, pick, open) => this.colorRow(colors, current, pick, open),
+      togglePicker: (anchor, current, pick) =>
+        this.toggleColorPopover("laser-color", anchor, current, pick),
+      rebuild: () => {
+        this.buildOptions();
+        this.syncActive();
+      },
+    };
   }
 
   private buildEraserOptions(): void {
@@ -6111,7 +6081,7 @@ export class Toolbar {
     }
     if (typeof key === "object") {
       if (!saved) return;
-      this.handButton = "main";
+      if (!isLaserPen(saved)) this.handButton = "main";
       this.applySavedPen(saved);
       return;
     }
@@ -6784,19 +6754,14 @@ export class Toolbar {
       cls: "goodobsidian-wide goodobsidian-pen-row goodobsidian-laser-row",
     });
     laser.toggleClass("is-active", this.state.tool === "laser");
-    const laserIcon = laser.createSpan({ cls: "goodobsidian-laser-row-icon" });
-    iconOrText(laserIcon, "pointer", "");
+    laser
+      .createSpan({ cls: "goodobsidian-laser-row-icon" })
+      .append(laserGlyph(this.laserPill.color(), body.ownerDocument));
     laser.createSpan({ text: t("toolbar.tool.laserPointer") });
     laser.createEl("kbd", { cls: "goodobsidian-saved-pen-key", text: "L" });
     laser.addEventListener("click", () => {
       this.closePopover();
-      this.state.laserFromTool =
-        this.activePenType().tool === "highlighter" ? "highlighter" : "pen";
-      this.leaveToolFor("laser");
-      this.state.tool = "laser";
-      this.callbacks.onToolChange("laser");
-      this.buildOptions();
-      this.syncActive();
+      this.takeLaser(this.activePenType().tool === "highlighter" ? "highlighter" : "pen", null);
     });
     body.createDiv({ cls: "goodobsidian-popover-divider" });
     this.popoverLink(body, t("toolbar.pen.settings"), "sliders-horizontal", openSettings);
@@ -8488,7 +8453,7 @@ export class Toolbar {
     markChosen(this.eraserSizeButtons, this.chosenEraserSlot());
     markChosen(this.penTypeButtons, this.activePenType().id);
     markChosen(this.shapeButtons, shapeModeFor(state), true);
-    this.syncLaserSustainUi?.();
+    this.laserPill.syncHold();
     this.drawPenPreview();
     this.drawLassoIcon();
     this.drawEraserIcon();

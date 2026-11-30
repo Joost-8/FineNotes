@@ -610,7 +610,7 @@ import {
   addSavedPen,
   openingTool,
   samePen,
-  savedPenOf,
+  inkPenOf,
   savedPensOf,
 } from "../model/saved-pens";
 import { SavedPenModal } from "./saved-pen-modal";
@@ -687,7 +687,7 @@ const UPDATE_TIP_DELAY_MS = 1500;
  * pen last written with, in any notebook (FineNotes#24), else the defaults.
  */
 export function toolStateFrom(s: GoodObsidianSettings): ToolbarState {
-  const last = savedPenOf(s.lastPen);
+  const last = inkPenOf(s.lastPen);
   // Without a last pen, a notebook opens with the Fountain pen, a pressure pen.
   const spec = PEN_TYPES.find((type) => type.id === last?.type) ?? PEN_TYPES[0];
   const inks = penInksOf(s.penInks);

@@ -23,6 +23,7 @@ import { WRITING_GUIDES_ICON } from "../model/writing-guides";
 import { t } from "../i18n/translate";
 import {
   SAVED_PEN_TYPES,
+  type InkPen,
   type SavedPen,
   type SavedPenType,
   isPenId,
@@ -784,7 +785,7 @@ export function penRowOffers(
  */
 export function penSlotInHand(
   layout: ToolbarLayout,
-  inHand: SavedPen,
+  inHand: InkPen,
   saved: (id: string) => SavedPen | null,
 ): PenSlotId | null {
   const slots = penSlotsOf(layout);
