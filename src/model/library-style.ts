@@ -5,6 +5,7 @@
  */
 
 import type { TextKey } from "../i18n/translate";
+import { parseHexColor } from "./colors";
 
 export interface FolderStyle {
   color?: string;
@@ -53,7 +54,8 @@ export function folderStylesOf(raw: unknown): FolderStyles {
     if (path === "" || typeof value !== "object" || value === null) continue;
     const { color, icon } = value as FolderStyle;
     const style: FolderStyle = {};
-    if (FOLDER_COLORS.some((c) => c.color === color)) style.color = color;
+    const hex = typeof color === "string" ? parseHexColor(color) : null;
+    if (hex) style.color = hex;
     if (FOLDER_ICONS.some((i) => i.id === icon)) style.icon = icon;
     if (style.color !== undefined || style.icon !== undefined) out[path] = style;
   }

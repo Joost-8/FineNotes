@@ -1940,6 +1940,8 @@
   "notebooks.home.openInTab": "Oscail i gcluaisín nua",
   "notebooks.home.customizeColor": "Saincheap an dath…",
   "notebooks.home.setIcon": "Socraigh deilbhín…",
+  "notebooks.home.style": "Stíl…",
+  "notebooks.home.icon": "Deilbhín",
   "notebooks.home.nameField": "Ainm",
   "notebooks.home.imageUnreadable": "FineNotes: níorbh fhéidir an pictiúr a léamh — {reason}",
   "notebooks.home.pictureName": "Pictiúr",

@@ -14,6 +14,7 @@ extracted from the matching section of this file by `release.yml`.
   and the notebook-folder rows under Pages have new drawings (a hand and an
   undo arrow, a notebook and its folder, the library button). Drawings by
   @koltensaccount (#371).
+- **Colour swatches that blend into the menu get a faint rim.** A black swatch on a dark menu or a white one on a light menu is now outlined, without changing on hover.
 - **The Search button toggles the sidebar.** Tapping it while Search is open
   closes it, and the button stays pressed while the sidebar is open, as the
   Pages button does.

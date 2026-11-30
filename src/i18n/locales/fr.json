@@ -1694,6 +1694,8 @@
   "notebooks.home.openInTab": "Ouvrir dans un nouvel onglet",
   "notebooks.home.customizeColor": "Personnaliser la couleur…",
   "notebooks.home.setIcon": "Choisir l'icône…",
+  "notebooks.home.style": "Style…",
+  "notebooks.home.icon": "Icône",
   "notebooks.home.nameField": "Nom",
   "notebooks.home.imageUnreadable": "FineNotes : impossible de lire l'image — {reason}",
   "notebooks.home.pictureName": "Image",

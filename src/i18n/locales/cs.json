@@ -1858,6 +1858,8 @@
   "notebooks.home.openInTab": "Otevřít na nové kartě",
   "notebooks.home.customizeColor": "Změnit barvu…",
   "notebooks.home.setIcon": "Nastavit ikonu…",
+  "notebooks.home.style": "Styl…",
+  "notebooks.home.icon": "Ikona",
   "notebooks.home.nameField": "Název",
   "notebooks.home.imageUnreadable": "FineNotes: obrázek se nepodařilo přečíst – {reason}",
   "notebooks.home.pictureName": "Obrázek",

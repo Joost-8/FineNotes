@@ -1776,6 +1776,8 @@
   "notebooks.home.openInTab": "פתיחה בכרטיסייה חדשה",
   "notebooks.home.customizeColor": "התאמת צבע…",
   "notebooks.home.setIcon": "בחירת סמל…",
+  "notebooks.home.style": "סגנון…",
+  "notebooks.home.icon": "סמל",
   "notebooks.home.nameField": "שם",
   "notebooks.home.imageUnreadable": "FineNotes: לא ניתן היה לקרוא את התמונה — {reason}",
   "notebooks.home.pictureName": "תמונה",
