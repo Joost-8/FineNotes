@@ -516,7 +516,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Colour your folders
 
 - **Id:** `folderColour`
-- **What:** On Home, open a folder's ⌄ menu for Customize color… and Set icon….
+- **What:** On Home, open a folder's ⌄ menu and choose Style… to pick its colour and icon.
 - **In the guide:** `homeFolders`
 
 ### Fold a sticky note

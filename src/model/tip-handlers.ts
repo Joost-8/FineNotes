@@ -120,7 +120,7 @@ export const TIP_HANDLERS = {
   // Organize.
   homePreview: [`${HOME}#showPreview`],
   homeDrag: [`${HOME}#makeDropTarget`],
-  folderColour: [`${HOME}#openFolderMenu`],
+  folderColour: [`${HOME}#openFolderMenu`, "src/view/folder-style-popover.ts#FolderStylePopover"],
   foldNote: [`${SURFACE}#foldSelectedNote`, `${SURFACE}#fingerOpensFoldedNote`],
   inkTask: [`${VIEW}#makeInkTask`],
   contentsHeading: [`${VIEW}#addSection`],
@@ -136,7 +136,7 @@ export const TIP_HANDLERS = {
   laser: [
     `${TOOLBAR}#renderPenMenu`,
     "src/canvas/laser-trail.ts#LaserTrail",
-    `${TOOLBAR}#syncLaserSustainUi`,
+    `${TOOLBAR}#syncLaserSustain`,
   ],
   tapeMagnet: [`${SURFACE}#tapeTextAt`],
   tapeExport: [`${EXPORT}#tapesSwitch`],

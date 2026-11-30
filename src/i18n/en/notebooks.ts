@@ -1214,7 +1214,7 @@ export const notebooks = {
     "On Home, drag a notebook's cover onto a folder to move it there.",
   "notebooks.tips.folderColour.title": "Colour your folders",
   "notebooks.tips.folderColour.body":
-    "On Home, open a folder's ⌄ menu for Customize color… and Set icon….",
+    "On Home, open a folder's ⌄ menu and choose Style… to pick its colour and icon.",
   "notebooks.tips.newBoard.title": "Endless boards",
   "notebooks.tips.newBoard.body":
     "Home's New menu has a board: one page that grows as you write near its edges.",
