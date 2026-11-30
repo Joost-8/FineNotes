@@ -213,6 +213,7 @@ import {
   recordUse,
 } from "./model/nudges";
 import { inlineEditorHost, registerHandwriteHere } from "./view/handwrite-here";
+import { setActiveInlinePressureWidth } from "./view/inline-editor-registry";
 import { cleanHandwriteSettings } from "./model/handwrite-blocks";
 import { InkView } from "./view/ink-view";
 import { CompanionPdfManager } from "./view/companion-pdf";
@@ -3057,6 +3058,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.settings.pressureWidth = enabled;
     await this.saveSettings();
     for (const view of this.openNotebooks()) view.setPressureWidth(enabled);
+    setActiveInlinePressureWidth(enabled);
   }
 
   /** Show pages light, dark or as Obsidian's theme is, in every open notebook (the setting). */

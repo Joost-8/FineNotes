@@ -17,6 +17,8 @@ export interface InlineEditorHandle {
    * editor stayed open; `force` takes it down even then (its block is gone).
    */
   close(force?: boolean): Promise<boolean>;
+  /** Pressure-sensitive pens toggled while this block is open. */
+  setPressureWidth?(enabled: boolean): void;
 }
 
 let active: InlineEditorHandle | null = null;
@@ -77,4 +79,9 @@ export function closeInlineEditorsOf(path: string): Promise<boolean> {
 /** Close any editor open (the plugin unloading). */
 export function closeAnyInlineEditor(): Promise<boolean> {
   return active ? active.close(true) : Promise.resolve(true);
+}
+
+/** Propagate a live "Pressure-sensitive pens" setting change to an open inline editor. */
+export function setActiveInlinePressureWidth(enabled: boolean): void {
+  active?.setPressureWidth?.(enabled);
 }
