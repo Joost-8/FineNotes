@@ -1279,6 +1279,7 @@ export class Toolbar {
   private syncLaserSustainUi: (() => void) | null = null;
   private homeButton: HTMLButtonElement | null = null;
   private thumbnailsButton: HTMLButtonElement | null = null;
+  private searchButton: HTMLButtonElement | null = null;
   /** Full screen (tablets only, `onFullScreen`); its icon says which way it goes. */
   private fullScreenButton: HTMLButtonElement | null = null;
   /** The tier-1 pen button, drawn as the pen in hand (`drawPenPreview`). */
@@ -1642,11 +1643,14 @@ export class Toolbar {
     );
     item("thumbnails", this.thumbnailsButton, cb.onToggleThumbnails, false);
     const search = cb.onSearch;
-    item(
+    this.searchButton = this.foldButton(
+      start,
+      FOLD_RANK.search,
       "search",
-      this.foldButton(start, FOLD_RANK.search, "search", t("toolbar.searchNotebook"), search),
+      t("toolbar.searchNotebook"),
       search,
     );
+    item("search", this.searchButton, search);
     item("ai", this.foldButton(start, FOLD_RANK.ai, "sparkles", t("toolbar.ai"), cb.onAi), cb.onAi);
     item(
       "calculator",
@@ -8207,6 +8211,12 @@ export class Toolbar {
     this.thumbnailsButton?.toggleClass("is-active", open);
     this.thumbnailsButton?.setAttribute("aria-pressed", String(open));
     this.setSideInset("left", open ? width : 0);
+  }
+
+  /** The search button reads as pressed while the search sidebar is open. */
+  setSearchOpen(open: boolean): void {
+    this.searchButton?.toggleClass("is-active", open);
+    this.searchButton?.setAttribute("aria-pressed", String(open));
   }
 
   /** Keep the pill clear of a panel docked at the page's left or right edge. */
