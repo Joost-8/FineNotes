@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { Toolbar } = await import("../../src/view/toolbar");
+const { setSwitch, switchRow } = await import("../../src/view/switch-row");
 
 /** Just enough of an element for `switchRow`. */
 function fakeRow() {
@@ -18,6 +19,7 @@ function fakeRow() {
   const row = {
     createSpan: () => span,
     toggleClass: (cls: string, on: boolean) => (on ? classes.add(cls) : classes.delete(cls)),
+    hasClass: (cls: string) => classes.has(cls),
     setAttribute: (name: string, value: string) => (attrs[name] = value),
     addEventListener: (_type: string, handler: () => void) => (click = handler),
   };
@@ -31,17 +33,9 @@ function fakeRow() {
 
 describe("switch rows", () => {
   it("flip and show it on each tap, without the popover redrawing", () => {
-    const toolbar = Object.create(Toolbar.prototype) as {
-      switchRow(
-        parent: unknown,
-        label: string,
-        on: boolean,
-        change: (on: boolean) => void,
-      ): unknown;
-    };
     const el = fakeRow();
     const changes: boolean[] = [];
-    toolbar.switchRow(el.parent, "Header row", false, (on) => changes.push(on));
+    switchRow(el.parent as unknown as HTMLElement, "Header row", false, (on) => changes.push(on));
     expect(el.on()).toBe(false);
     el.tap();
     expect(el.on()).toBe(true);
@@ -50,6 +44,19 @@ describe("switch rows", () => {
     expect(el.on()).toBe(false);
     expect(el.attrs["aria-checked"]).toBe("false");
     expect(changes).toEqual([true, false]);
+  });
+
+  it("take a change made elsewhere, so the next tap flips from it", () => {
+    const el = fakeRow();
+    const changes: boolean[] = [];
+    const row = switchRow(el.parent as unknown as HTMLElement, "Writing guides", false, (on) =>
+      changes.push(on),
+    );
+    setSwitch(row, true);
+    expect(el.attrs["aria-checked"]).toBe("true");
+    el.tap();
+    expect(el.on()).toBe(false);
+    expect(changes).toEqual([false]);
   });
 });
 
@@ -72,6 +79,10 @@ function fakeEl(text = "", attrs: Record<string, string> = {}): FakeEl {
         };
       }
       if (prop === "setAttribute") return (name: string, value: string) => (attrs[name] = value);
+      if (prop === "toggleClass") {
+        return (cls: string, on: boolean) => (attrs[`class:${cls}`] = String(on));
+      }
+      if (prop === "hasClass") return (cls: string) => attrs[`class:${cls}`] === "true";
       if (typeof prop !== "string" || !/^create/.test(prop)) return () => undefined;
       return (_tag?: unknown, opts?: { text?: string; attr?: Record<string, string> }) => {
         const options = typeof _tag === "object" ? (_tag as typeof opts) : opts;
