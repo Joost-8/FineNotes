@@ -1022,7 +1022,10 @@ body:not(.is-mobile) .goodobsidian-view {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 16px 16px;
+  margin-block: 8px;
+  padding: 6px 16px 8px;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .goodobsidian-popover-label {
@@ -1368,14 +1371,16 @@ select.goodobsidian-choice-select {
 
 /* ------------------------------------------------------- page sidebar */
 
-/* GoodNotes' thumbnail panel: a two-column grid of pages docked left of the
-   page, which slides over rather than squeezing the page on a narrow pane. */
+/* GoodNotes' thumbnail panel: a two-column grid of pages docked left of the page. */
 .goodobsidian-pagesidebar {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
   flex: 0 0 auto;
   width: 300px;
   max-width: 45%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   border-right: 1px solid var(--gob-line);
   background: var(--gob-side-bg);
   /* Chrome, not canvas: vertical scrolling only, never a drawing gesture. */
@@ -1384,44 +1389,36 @@ select.goodobsidian-choice-select {
   -webkit-user-select: none;
 }
 
-.goodobsidian-pagesidebar.is-hidden {
-  display: none;
+.goodobsidian-pagesidebar-scroll,
+.goodobsidian-more-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
-/* Above the page while the page glides beside the sliding panel (the
-   surface is transformed then, and would otherwise paint over it). */
-.goodobsidian-pagesidebar {
-  position: relative;
-  z-index: 2;
+.goodobsidian-pagesidebar-scroll {
+  margin-bottom: 8px;
+}
+.goodobsidian-pagesidebar.is-overview .goodobsidian-pagesidebar-scroll {
+  margin-bottom: 0;
+}
+.goodobsidian-pagesidebar.is-hidden {
+  display: none;
 }
 
 /* Sliding out: already out of the layout, so the page widens under it. */
 .goodobsidian-pagesidebar.is-closing {
   position: absolute;
   z-index: 15;
-  top: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0 auto 0 0;
 }
 
-/* Pages | Audio, GoodNotes' segmented switch at the top of the panel. It
-   stays put while the thumbnails scroll under it. */
-/* Header (title · ✕) and the Pages | Audio switch, after GoodNotes' sidebar.
-   They stay put while the thumbnails scroll under them: a solid island in
-   the panel's own colour (not frosted, so nothing shows through the
-   switch), whose bottom padding fades out, so the thumbnails disappear
-   gradually and are fully gone by the switch's lower edge. */
+/* Header (title · ✕) and segmented switch pinned above the scroll body. */
 .goodobsidian-pagesidebar-top {
-  --gob-island-fade: 16px;
-  position: sticky;
-  z-index: 2;
-  top: 0;
-  padding-bottom: var(--gob-island-fade);
-  background: linear-gradient(
-    to bottom,
-    var(--gob-side-bg) calc(100% - var(--gob-island-fade)),
-    transparent
-  );
+  flex: 0 0 auto;
+  padding-bottom: 8px;
+  background: var(--gob-side-bg);
 }
 
 .goodobsidian-pagesidebar-head {
@@ -10882,11 +10879,9 @@ input[type="range"].goodobsidian-player-scrubber {
   z-index: var(--layer-popover, 30);
   display: flex;
   flex-direction: column;
-  gap: 6px;
   box-sizing: border-box;
-  padding: 12px 14px 16px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  padding: 10px 0;
+  overflow: hidden;
   border: 1px solid var(--gob-line);
   border-radius: var(--gob-pop-radius);
   background: var(--gob-sheet-bg);
@@ -10896,9 +10891,23 @@ input[type="range"].goodobsidian-player-scrubber {
   -webkit-user-select: none;
 }
 
-.goodobsidian-more::-webkit-scrollbar-track,
-.goodobsidian-popover-body::-webkit-scrollbar-track {
-  margin: 10px 0;
+.goodobsidian-more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 14px 6px;
+  touch-action: pan-y;
+}
+
+.goodobsidian-more-body::-webkit-scrollbar-track,
+.goodobsidian-popover-body::-webkit-scrollbar-track,
+.goodobsidian-pagesidebar-scroll::-webkit-scrollbar-track,
+.goodobsidian-searchpanel-list::-webkit-scrollbar-track,
+.goodobsidian-addpage::-webkit-scrollbar-track,
+.goodobsidian-selection-menu::-webkit-scrollbar-track,
+.goodobsidian-pdf-tabs-popover::-webkit-scrollbar-track,
+.goodobsidian-edit-tray::-webkit-scrollbar-track {
+  margin: 8px 0;
 }
 
 .goodobsidian-sr-only {
@@ -10938,7 +10947,7 @@ input[type="range"].goodobsidian-player-scrubber {
 
 /* The panel scrolls when it is taller than the screen. Its cards must not
    shrink to fit instead: a shrunk card hides its last rows (seen on the iPad). */
-.goodobsidian-more > * {
+.goodobsidian-more-body > * {
   flex-shrink: 0;
 }
 
@@ -11594,10 +11603,7 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
   display: none;
 }
 
-/* The field and every match as a row (search-panel.ts, discussion #112):
-   docked right of the page (.is-sidebar), as Goodnotes shows its search, or
-   in a window over it (.is-window, a FloatingWindow). The rows look like
-   the page sidebar's Contents rows; the current one has the accent fill. */
+/* The field and every match as a row (search-panel.ts, discussion #112). */
 .goodobsidian-searchpanel {
   display: flex;
   flex-direction: column;
@@ -11716,10 +11722,10 @@ button.clickable-icon.goodobsidian-searchpanel-clear {
 .goodobsidian-searchpanel-list {
   flex: 1 1 auto;
   min-height: 0;
+  margin-bottom: 8px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 6px 12px;
-  /* Chrome, not canvas: vertical scrolling only. */
+  padding: 0 6px 4px;
   touch-action: pan-y;
 }
 
@@ -16478,12 +16484,6 @@ button.goodobsidian-ns-update-mute.clickable-icon {
 
 .goodobsidian-accessories-popover .goodobsidian-popover-body {
   min-width: 220px;
-}
-
-/* A popover held to its room scrolls its rows, a finger's swipe included. */
-.goodobsidian-popover-body {
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
 }
 
 .goodobsidian-accessory-icon {
