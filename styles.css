@@ -11617,6 +11617,16 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
   overscroll-behavior: contain;
 }
 
+/* Sliding out: already out of the layout, so the page widens under it. */
+.goodobsidian-searchpanel.is-sidebar.is-closing {
+  position: absolute;
+  z-index: 15;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
 .goodobsidian-searchpanel-top {
   display: flex;
   flex: 0 0 auto;
