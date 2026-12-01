@@ -1334,16 +1334,16 @@ export const notebooks = {
     "After exporting a whole notebook, tap Keep PDF updated: it is remade when the notebook closes.",
   "notebooks.tips.copyOut.title": "Copy into other apps",
   "notebooks.tips.copyOut.body":
-    "Lasso and Copy, then paste in another app: text boxes as formatted text, ink as a clear picture (not Android).",
+    "Copy a lasso to another app: text boxes paste as formatted text, ink as a picture. Android: plain text only.",
   "notebooks.tips.penCursor.title": "The pen's cursor",
   "notebooks.tips.penCursor.body":
-    "Under the pen's chevron, Pen settings picks the cursor over the page; on the iPad, under a hovering Pencil.",
+    "Pen settings, under the pen's chevron, sets the cursor on a computer, and the dot under a hovering Pencil.",
   "notebooks.tips.savedLaser.title": "A laser of your own",
   "notebooks.tips.savedLaser.body":
     "In New pen, pick the laser as its type, then pin it to the bar: one tap to point, one tap back to write.",
   "notebooks.tips.lockToolbar.title": "Lock the toolbar",
   "notebooks.tips.lockToolbar.body":
-    "Turn on Lock toolbar in Customize toolbar: holding a tool or the bar then moves nothing.",
+    "In Customize toolbar, tap the padlock beside the bar's edges: holding a tool or the bar then moves nothing.",
   "notebooks.tips.keepOptions.title": "Tool options stay put",
   "notebooks.tips.keepOptions.body":
     "Settings › General › Keep tool options open or closed: open or close them once and every tool follows.",

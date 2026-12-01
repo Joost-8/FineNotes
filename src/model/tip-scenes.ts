@@ -3904,18 +3904,41 @@ const SCENES = {
     0.8,
     desk(),
     toolbarRow(14),
-    box(36, 62, 248, 106, "page", 10),
-    frame(36, 62, 248, 106, "soft", 10),
-    typed("Customize toolbar", 52, 72, 110, "print"),
-    icon("lock", 72, 126, "print", 22),
-    typed("Lock toolbar", 92, 118, 80, "ink"),
-    box(232, 120, 32, 16, "soft", 8),
-    box(232, 120, 32, 16, "accent", 8, { opacity: shownFrom(0.3) }),
-    dot(240, 128, 6, "page", { x: movedTo(16, 0.28, 0.34) }),
-    taps(248, 128, [0.28]),
+    // Customize toolbar's tray: the bar's four edges, then the padlock (toolbar-edit.ts).
+    box(36, 62, 248, 48, "page", 10),
+    frame(36, 62, 248, 48, "soft", 10),
+    box(58, 72, 24, 28, "soft", 5),
+    [0, 1, 2, 3].flatMap((i): SceneShape[] => {
+      const x = 58 + i * 40;
+      const bar = [
+        [x + 3, 77, 18, 4],
+        [x + 3, 91, 18, 4],
+        [x + 3, 77, 4, 18],
+        [x + 17, 77, 4, 18],
+      ][i];
+      return [
+        frame(x + 3, 77, 18, 18, "print", 3),
+        box(bar[0], bar[1], bar[2], bar[3], "print", 1),
+      ];
+    }),
+    box(220, 72, 28, 28, "accent", 7, { opacity: shownFrom(0.3) }),
+    // Open until tapped (the shackle lifted), then shut.
+    group(
+      { opacity: shownUntil(0.3) },
+      box(226, 86, 16, 11, "print", 2),
+      line("M229 86V81a5 5 0 0 1 10 0", "print", 2),
+    ),
+    group(
+      { opacity: shownFrom(0.3) },
+      box(226, 86, 16, 11, "page", 2),
+      line("M229 86V82a5 5 0 0 1 10 0V86", "page", 2),
+    ),
+    taps(234, 86, [0.28]),
+    box(24, 122, 272, 48, "page", 8),
+    word(40, 152, 150, 107, 12),
     // Held afterwards, the bar stays where it is.
-    holdRing(150, 32, 0.56, 0.74),
-    icon("lock", 150, 32, "accent", 16, { opacity: between(0.66, 0.9) }),
+    holdRing(160, 32, 0.56, 0.74),
+    icon("lock", 160, 32, "accent", 14, { opacity: between(0.66, 0.9) }),
   ),
   keepOptions: sc(
     0.8,

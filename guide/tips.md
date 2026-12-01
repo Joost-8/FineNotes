@@ -181,7 +181,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Copy into other apps
 
 - **Id:** `copyOut`
-- **What:** Lasso and Copy, then paste in another app: text boxes as formatted text, ink as a clear picture (not Android).
+- **What:** Copy a lasso to another app: text boxes paste as formatted text, ink as a picture. Android: plain text only.
 - **In the guide:** none
 
 ### Move to another page
@@ -353,7 +353,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### The pen's cursor
 
 - **Id:** `penCursor`
-- **What:** Under the pen's chevron, Pen settings picks the cursor over the page; on the iPad, under a hovering Pencil.
+- **What:** Pen settings, under the pen's chevron, sets the cursor on a computer, and the dot under a hovering Pencil.
 - **In the guide:** none
 
 ### Snap back to pen
@@ -897,7 +897,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Lock the toolbar
 
 - **Id:** `lockToolbar`
-- **What:** Turn on Lock toolbar in Customize toolbar: holding a tool or the bar then moves nothing.
+- **What:** In Customize toolbar, tap the padlock beside the bar's edges: holding a tool or the bar then moves nothing.
 - **In the guide:** none
 
 ### Tool options stay put
