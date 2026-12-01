@@ -1307,7 +1307,7 @@ export const notebooks = {
     "Lasso lines and tap Beautify, or hold a word. With practice sheets copied, it rewrites them in your hand.",
   "notebooks.tips.writeInHand.title": "Text into your handwriting",
   "notebooks.tips.writeInHand.body":
-    "Lasso a text box, then Turn into › Handwriting: it is written out on the page in your own hand.",
+    "With practice lines copied, lasso a text box and tap Turn into › Handwriting: it is written in your hand.",
   "notebooks.tips.pdfTabs.title": "PDFs beside your notes",
   "notebooks.tips.pdfTabs.body":
     "Import a PDF and pick Keep beside notes: it opens as a tab under the toolbar, beside your pages.",
@@ -1332,6 +1332,27 @@ export const notebooks = {
   "notebooks.tips.companionPdf.title": "A PDF that keeps up",
   "notebooks.tips.companionPdf.body":
     "After exporting a whole notebook, tap Keep PDF updated: it is remade when the notebook closes.",
+  "notebooks.tips.copyOut.title": "Copy into other apps",
+  "notebooks.tips.copyOut.body":
+    "Lasso and Copy, then paste in another app: text boxes as formatted text, ink as a clear picture (not Android).",
+  "notebooks.tips.penCursor.title": "The pen's cursor",
+  "notebooks.tips.penCursor.body":
+    "Under the pen's chevron, Pen settings picks the cursor over the page; on the iPad, under a hovering Pencil.",
+  "notebooks.tips.savedLaser.title": "A laser of your own",
+  "notebooks.tips.savedLaser.body":
+    "In New pen, pick the laser as its type, then pin it to the bar: one tap to point, one tap back to write.",
+  "notebooks.tips.lockToolbar.title": "Lock the toolbar",
+  "notebooks.tips.lockToolbar.body":
+    "Turn on Lock toolbar in Customize toolbar: holding a tool or the bar then moves nothing.",
+  "notebooks.tips.keepOptions.title": "Tool options stay put",
+  "notebooks.tips.keepOptions.body":
+    "Settings › General › Keep tool options open or closed: open or close them once and every tool follows.",
+  "notebooks.tips.columnSums.title": "Add up a column",
+  "notebooks.tips.columnSums.body":
+    "Draw a line under a column of amounts and tap the glow for the total. A + or − left of an amount is read.",
+  "notebooks.tips.rememberedWords.title": "Grape learns your words",
+  "notebooks.tips.rememberedWords.body":
+    "A word you correct joins your word list: it is not underlined again, and Beautify stops asking about it.",
   "notebooks.tips.spaceDrag.title": "Space to move",
   "notebooks.tips.spaceDrag.body":
     "On a keyboard, hold Space and drag with the pen or mouse to move the page.",

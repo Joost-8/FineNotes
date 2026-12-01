@@ -8,6 +8,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Seven new tips**: copy into other apps, the pen's cursor, a laser of
+  your own, Lock toolbar, keeping tool options open, adding up a column,
+  and Grape learning the words you correct. "Text into your handwriting"
+  now says it needs the practice lines.
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
