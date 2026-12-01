@@ -5,6 +5,7 @@
  */
 import { t } from "../i18n/translate";
 
+/** `paper` is the style shown as Line: the id is what saved settings and `styles.css` hold. */
 export const LOOK_STYLES = [
   "default",
   "glass",
@@ -14,7 +15,6 @@ export const LOOK_STYLES = [
   "brutalist",
   "soft",
   "retro",
-  "compact",
 ] as const;
 
 export const LOOK_PALETTES = [
@@ -76,11 +76,10 @@ export function lookStyleNames(): Record<LookStyle, string> {
     glass: t("settings.look.style.glass"),
     material: t("settings.look.style.material"),
     fluent: t("settings.look.style.fluent"),
-    paper: t("settings.look.style.paper"),
+    paper: t("settings.look.style.line"),
     brutalist: t("settings.look.style.brutalist"),
     soft: t("settings.look.style.soft"),
     retro: t("settings.look.style.retro"),
-    compact: t("settings.look.style.compact"),
   };
 }
 
