@@ -8,7 +8,18 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- Two new styles in Settings → Look. Island makes the toolbar a capsule that
+  floats clear of the screen's edges. Sketch looks drawn with a pen: uneven
+  corners, ink outlines, and the tool in hand circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+
 ### Changed
+
+- Dropdowns inside a menu take the shape of the style: square in Retro,
+  bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
+  Default's round shape in every style.
 
 - Looks, corrected. The selected tool is easier to see in the light Nord,
   Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
