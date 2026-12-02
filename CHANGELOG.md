@@ -25,6 +25,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Customize toolbar on an upright iPad, or with several pens on the bar: the
+  tray no longer covers the bar's second line, and a pen carried onto the bar
+  lands on the line it is over (discussion #400).
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).
