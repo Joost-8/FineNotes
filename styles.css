@@ -1852,14 +1852,17 @@ select.goodobsidian-choice-select {
   top: 0;
   right: 0;
   display: flex;
-  padding: 0 8px 12px 8px;
+  align-items: flex-start;
+  height: min(34px, 100%);
+  padding: 0 8px;
   color: var(--gob-bookmark);
   cursor: pointer;
 }
 
 .goodobsidian-thumb-ribbon svg {
-  width: 18px;
-  height: 22px;
+  width: auto;
+  max-width: 18px;
+  height: min(22px, 100%);
   fill: currentColor;
   stroke: rgba(0, 0, 0, 0.25);
   stroke-width: 1;
