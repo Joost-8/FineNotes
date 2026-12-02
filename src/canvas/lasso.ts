@@ -632,7 +632,8 @@ function pointsBounds(pts: readonly number[]): Bounds | null {
 /**
  * Whether a selection is one shape on its own (a stroke with `shape`, and
  * nothing else): it shows its corner handles at once, where any other
- * selection starts without them (discussion #51, Joost).
+ * selection starts without them (discussion #51, Joost), unless a
+ * rectangle lasso made it (`startsWithHandles`).
  */
 export function isLoneShape(sel: {
   strokes: readonly Stroke[];
@@ -649,6 +650,21 @@ export function isLoneShape(sel: {
     (sel.tables?.length ?? 0) === 0 &&
     (sel.graphs?.length ?? 0) === 0
   );
+}
+
+/**
+ * Whether a new selection starts with its resize handles showing. A lone
+ * shape or tape does (discussion #51, Joost), and so does whatever a
+ * rectangle lasso dragged out: the box the pen drew is already a frame
+ * (Oskar, 2026-12-02). A lone connector shows its bend handles instead.
+ */
+export function startsWithHandles(selection: {
+  lone: boolean;
+  connector: boolean;
+  mode?: LassoMode;
+}): boolean {
+  if (selection.connector) return false;
+  return selection.lone || selection.mode === "rect";
 }
 
 /**

@@ -250,7 +250,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Move, resize and turn a selection
 
 - **Id:** `moveResizeTurn`
-- **What:** Drag the selection to move it. The bar's handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape shows its handles at once.
+- **What:** Drag the selection to move it. The bar's handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape, or anything the rectangular lasso selects, shows its handles at once.
 - **Where:** Select, then drag; tap the handles button in the bar for resize handles.
 - **Words:** move, drag, resize, scale, rotate, turn, handles, knob
 - **Tip:** `turnKnob`

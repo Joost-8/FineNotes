@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- A selection made with the rectangular lasso shows its resize handles
+  straight away; the button beside ⋯ still hides them.
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
