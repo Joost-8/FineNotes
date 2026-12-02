@@ -15,6 +15,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **The pen's cursor looks like the pen in hand** (discussion #400): under a
+  hovering pen the dot is the size of the line it writes instead of up to
+  eight times as wide, the highlighter shows a circle as wide as it marks (a
+  bar with the chisel tip), and a slow move glides.
 - **Make shapes snaps boxes level and sizes without turning** (discussion
   #382): a box sketched within 15° of level snaps level; while you still
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
