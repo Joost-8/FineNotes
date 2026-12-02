@@ -67,6 +67,16 @@ describe("pageForClipboard", () => {
     expect(copy.title).toBeUndefined();
     expect(copy.tab).toBeUndefined();
   });
+
+  it("leaves handwritten tasks and links with the original, as Duplicate page does", () => {
+    const page = annotatedPdfPage();
+    page.tasks = [{ id: "k1", strokes: ["s1"], text: "Read ch. 2" }];
+    page.links = [{ id: "l1", strokes: ["s1"], target: "Week 2" }];
+    const copy = pageForClipboard(page);
+    expect(copy.tasks).toBeUndefined();
+    expect(copy.links).toBeUndefined();
+    expect(page.tasks).toHaveLength(1);
+  });
 });
 
 describe("PageClipboard", () => {

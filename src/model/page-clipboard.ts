@@ -9,7 +9,8 @@
  * copy** taken when Copy page is chosen, so editing or deleting the original
  * afterwards changes nothing that is pasted. A paste numbers the copy for the
  * notebook it lands in (`prepareTransfer`, as "To another notebook" does);
- * pictures and PDF backdrops point at vault paths, so they keep working there.
+ * pictures and PDF backdrops point at the same vault files as the original,
+ * which the copy does not duplicate.
  *
  * Pure: no DOM, no Obsidian, no file system.
  */
@@ -22,7 +23,9 @@ import { prepareTransfer } from "./page-transfer";
 /**
  * A copy of `page` to hold. As with Duplicate page, what marks the original's
  * place stays with it: its bookmark, its line in the contents, its tab and the
- * names links reach it by. Everything on the page goes with the copy.
+ * names links reach it by. Its handwritten tasks and links stay too: the
+ * note's text lists a task once, and a pasted copy would list it again.
+ * Everything else on the page goes with the copy.
  */
 export function pageForClipboard(page: Page): Page {
   const copy = structuredClone(page);
@@ -33,6 +36,8 @@ export function pageForClipboard(page: Page): Page {
   delete copy.chapters;
   delete copy.regions;
   delete copy.tab;
+  delete copy.links;
+  delete copy.tasks;
   return copy;
 }
 
