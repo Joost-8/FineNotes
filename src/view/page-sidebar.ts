@@ -88,6 +88,7 @@ import { type InkDocument, type Page, isCoverRuling } from "../model/document";
 import { boardDrawing, boardThumbBox } from "../model/board";
 import { releaseCanvas } from "./image-import";
 import { pageSignature } from "../model/page-signature";
+import { pageClipboard } from "../model/page-clipboard";
 import {
   type ClientBox,
   PANEL_SLIDE_MS,
@@ -108,6 +109,8 @@ export type PageAction =
   | "change-template"
   | "change-cover"
   | "duplicate"
+  /** Turn the page a quarter turn clockwise, with everything on it (FineNotes#387). */
+  | "rotate-page"
   | "move-up"
   | "move-down"
   | "clear"
@@ -115,6 +118,9 @@ export type PageAction =
   | "convert-to-notebook"
   | "bookmark"
   | "copy-link"
+  /** Copy the page for Paste page, here or in another notebook (FineNotes#387). */
+  | "copy-page"
+  | "paste-page"
   /** Add the page to the contents, or rename its entry: the host asks for the title. */
   | "contents"
   | "contents-remove"
@@ -2169,6 +2175,19 @@ export class PageSidebar {
         item.setTitle(t("view.sidebar.duplicatePage")).setIcon("copy").onClick(act("duplicate")),
       );
     }
+    // Copy page and Paste page work across notebooks (FineNotes#387); a single
+    // page can give a page but takes none.
+    menu.addItem((item) =>
+      item.setTitle(t("view.sidebar.copyPage")).setIcon("clipboard-copy").onClick(act("copy-page")),
+    );
+    if (!this.single && !pageClipboard.isEmpty) {
+      menu.addItem((item) =>
+        item
+          .setTitle(t("view.sidebar.pastePage"))
+          .setIcon("clipboard-paste")
+          .onClick(act("paste-page")),
+      );
+    }
     // A cover is not paper: it changes design and colour, not template.
     if (boardPage) {
       // Its paper is the board's own, chosen as it was added.
@@ -2185,6 +2204,13 @@ export class PageSidebar {
           .setTitle(t("view.sidebar.changeTemplate"))
           .setIcon("layout-template")
           .onClick(act("change-template")),
+      );
+      // A slide that came in sideways is turned here, not in another app (FineNotes#387).
+      menu.addItem((item) =>
+        item
+          .setTitle(t("view.sidebar.rotatePage"))
+          .setIcon("rotate-cw")
+          .onClick(act("rotate-page")),
       );
     }
     if (!this.single) {

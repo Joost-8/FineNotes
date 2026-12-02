@@ -173,7 +173,7 @@ import {
 } from "../recognition/ai-client";
 import { InkSurface, type SearchFocus } from "./ink-surface";
 import { PdfBackdropCache } from "./pdf-backdrop";
-import { PdfTextCache } from "./pdf-text-source";
+import { PdfTextCache, pdfSearchText } from "./pdf-text-source";
 import { type PdfTabReadHost, askPdfTabs, readPdfTab, slideText } from "./ask-pdf-tab-read";
 import {
   type AskPdfReading,
@@ -517,7 +517,7 @@ import { closeMenuOnPressOutside } from "./menu-dismiss";
 import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
-import { layoutPlainText, pdfHitGroups } from "../search/pdf-hits";
+import { pdfHitGroups } from "../search/pdf-hits";
 import {
   type KeptPrinted,
   getPrinted,
@@ -538,7 +538,7 @@ import {
   transcriptSidecarPath,
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
-import { pageLinkLabel } from "./page-embed-model";
+import { copyPage, copyPageLink, pastePageAfter } from "./page-actions";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -655,6 +655,7 @@ import { familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
 import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
+import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 
@@ -4162,9 +4163,9 @@ export class InkView extends TextFileView {
         while (this.penIsDown && this.pdfText === cache);
       }
       if (this.pdfText !== cache) return;
-      const layout = await cache.layout(backdrop, page.geometry);
+      // Read in every quarter turn, so a turned page's text is any page's (#387).
+      const text = await pdfSearchText(cache, backdrop, page.geometry);
       if (this.pdfText !== cache) return;
-      const text = layoutPlainText(layout);
       this.pdfSearchText.set(key, text);
       const stamp = this.pdfStamp(backdrop.path);
       if (stamp) kept.set(printedKey(backdrop.path, backdrop.page), { stamp, text });
@@ -8390,9 +8391,10 @@ export class InkView extends TextFileView {
   private pageAction(action: PageAction, index: number, anchor: HTMLElement): void {
     // A PDF's slides are the PDF's: only the marks on one can be cleared.
     if (action !== "clear" && this.refuseOnPdfTab()) return;
-    // Not an edit: a protected note can still be linked to.
-    if (action === "copy-link") {
-      this.copyPageLink(index);
+    // Not edits: a protected note can still be linked to and copied from.
+    if (action === "copy-link" || action === "copy-page") {
+      if (action === "copy-link") this.copyPageLink(index);
+      else copyPage(this.surface?.document, index);
       return;
     }
     if (this.isProtected()) return;
@@ -8412,6 +8414,9 @@ export class InkView extends TextFileView {
       case "change-cover":
         this.openCoverPicker(anchor, index);
         return;
+      case "rotate-page":
+        if (!rotatePage(surface, index)) return;
+        break;
       case "convert-to-notebook":
         this.convertToNotebook();
         return;
@@ -8444,6 +8449,9 @@ export class InkView extends TextFileView {
         surface.goToPage(copy.index, true);
         break;
       }
+      case "paste-page":
+        if (!pastePageAfter(surface, index)) return;
+        break;
       case "move-up":
       case "move-down": {
         const to = action === "move-up" ? index - 1 : index + 1;
@@ -8691,26 +8699,9 @@ export class InkView extends TextFileView {
     this.surface?.copyHighlightedText();
   }
 
-  /**
-   * Copy a link that opens this notebook on page `index` (0-based), in the
-   * vault's own link style: `[[Physics.ink#page=3|Physics, page 3]]`.
-   * GoodNotes' address bar always holds one; here `setEphemeralState` reads
-   * it back. Defaults to the page being read.
-   */
+  /** Copy a link that opens this notebook on page `index` (0-based; the page being read). */
   copyPageLink(index = this.surface?.currentPage ?? 0): void {
-    const file = this.file;
-    if (!file) return;
-    const page = index + 1;
-    const link = this.app.fileManager.generateMarkdownLink(
-      file,
-      "",
-      `#page=${page}`,
-      pageLinkLabel(file.basename, page),
-    );
-    void writeSystemText(link).then(
-      () => new Notice(t("view.link.pageCopied", { page })),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
+    if (this.file) copyPageLink(this.app, this.file, index);
   }
 
   // --- The ⋯ panel -----------------------------------------------------------

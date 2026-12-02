@@ -79,6 +79,8 @@ export const surface = {
   "surface.command.margin": "Margin",
   "surface.command.movePage": "Move page",
   "surface.command.movePages": "Move pages",
+  "surface.command.pastePage": "Paste page",
+  "surface.command.rotatePage": "Rotate page",
   "surface.command.deletePage": "Delete page",
   "surface.command.deletePages": "Delete pages",
   "surface.command.duplicatePage": "Duplicate page",
