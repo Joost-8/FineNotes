@@ -8,6 +8,24 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- Looks, corrected. The selected tool is easier to see in the light Nord,
+  Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
+  darker). Material and Fluent keep their bars neutral and leave the accent
+  to what is selected. The Paper style is now called Line. The Compact style
+  is gone, since its tools were smaller than a finger needs; if you used it,
+  FineNotes now shows Default.
+
+### Fixed
+
+- The Line and Fluent looks draw their line under the selected tool; it
+  never showed.
+- Looks in a dark theme: Soft no longer has a white glow round its bars,
+  Glass loses its bright rim, and Brutalist and Retro cast a black shadow
+  instead of a pale block, under the lasso's bars too.
+- The Retro look no longer breaks a long name inside the word in the ⋯ panel.
+
 ### Added
 
 - **Seven new tips**: copy into other apps, the pen's cursor, a laser of

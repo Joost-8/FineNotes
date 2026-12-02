@@ -3373,7 +3373,7 @@ const SCENES = {
       })),
     ),
     // The chips that pick one.
-    ...["Default", "Brutalist", "Paper"].map((name, i): SceneShape[] => [
+    ...["Default", "Brutalist", "Line"].map((name, i): SceneShape[] => [
       box(52 + i * 76, 118, 66, 26, "page", 13),
       frame(52 + i * 76, 118, 66, 26, "soft", 13),
       {
