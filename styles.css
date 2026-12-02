@@ -21947,8 +21947,20 @@ body.finenotes-style-sketch
   border: 1.5px solid var(--text-normal);
   border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
 }
-body.finenotes-style-sketch .goodobsidian-toolbar button.is-active {
+/* The selected tool is circled with the pen and nothing else: no fill, and the
+   square that glides between tools stays out of sight. */
+body.finenotes-style-sketch .goodobsidian-tool-indicator {
+  background: transparent;
+}
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active,
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active:hover:not(:disabled) {
   border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-normal);
+}
+.goodobsidian-look-preview.is-style-sketch .goodobsidian-look-tool.is-active {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--text-normal);
 }
 body.finenotes-style-sketch .modal[class*="goodobsidian-"] {
