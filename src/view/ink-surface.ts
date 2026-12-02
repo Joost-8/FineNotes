@@ -633,10 +633,10 @@ import {
 import {
   type TextCorner,
   type TextFrame,
-  type TextSide,
+  type TextPill,
   anchorOf,
   dragCorner,
-  dragTurnedSide,
+  dragPill,
   isDrag,
   onTurnedBox,
   turnAboutMiddle,
@@ -7543,6 +7543,7 @@ export class InkSurface {
         const heightModeChanged = view.fixed !== fixedHeight;
         view.fixed = fixedHeight;
         root.toggleClass("has-fixed-height", fixedHeight);
+        root.toggleClass("is-on-shape", textBox.onShape !== undefined); // its shape sets its height
         const border = normalizeBorder(textBox.border);
         const inset = textInset(textBox);
         const turn = this.shownTurn(page.id, textBox, key);
@@ -7996,14 +7997,18 @@ export class InkSurface {
       cls: "goodobsidian-page-textbox-input",
       attr: { "aria-label": t("surface.textBox.page"), rows: "1" },
     });
-    // Goodnotes' handles: a pill on each side sets the width, a square on
-    // each corner scales the text, the knob turns the box, and the box
-    // itself moves it (`pressHeldText`).
-    const sideHandles = (["w", "e"] as const).map((side) => ({
+    // Goodnotes' handles: a pill on each side sets the width (top and bottom:
+    // the height, #387), a square on each corner scales the text, the knob
+    // turns the box, and the box itself moves it (`pressHeldText`).
+    const sideHandles = (["w", "e", "n", "s"] as const).map((side) => ({
       side,
       el: root.createDiv({
         cls: `goodobsidian-page-textbox-handle is-side is-${side}`,
-        attr: { "aria-label": t("surface.textBox.resize") },
+        attr: {
+          "aria-label": t(
+            side === "w" || side === "e" ? "surface.textBox.resize" : "surface.textBox.height",
+          ),
+        },
       }),
     }));
     const cornerHandles = (["nw", "ne", "sw", "se"] as const).map((corner) => ({
@@ -8289,14 +8294,14 @@ export class InkSurface {
 
   /**
    * Move a text box (pressing the box itself), or set its width by a side
-   * pill. The frame is previewed live and committed as one undoable command
-   * when the pointer lifts. A turned box widens along its own edge, and the
-   * height keeps following the text.
+   * pill or its height by a top or bottom one (never below its text). The
+   * frame is previewed live and committed as one undoable command when the
+   * pointer lifts. A turned box changes along its own axes.
    */
   private startFrameDrag(
     view: TextBoxView,
     key: string,
-    mode: "move" | TextSide,
+    mode: "move" | TextPill,
     event: PointerEvent,
     grip?: HTMLElement,
     landed?: () => void,
@@ -8329,8 +8334,9 @@ export class InkSurface {
     const turn = live.rotation ?? 0;
     const startH = live.h ?? view.root.offsetHeight / scale;
     const start: TextBoxFrame = { x: live.x, y: live.y, w: live.w, h: live.h };
-    // A move keeps a fitted box fitted; a width drag gives it the width dragged to.
-    if (live.fit && mode === "move") start.fit = true;
+    // A move or height drag keeps a fitted box fitted; a width drag gives it the width dragged to.
+    if (live.fit && mode !== "w" && mode !== "e") start.fit = true;
+    const textH = mode === "n" || mode === "s" ? this.labelTextHeight(live, live.w) : 0;
 
     const onMove = (e: PointerEvent): void => {
       if (e.pointerId !== event.pointerId) return;
@@ -8347,21 +8353,11 @@ export class InkSurface {
             : start.y + dy;
         frame = { ...start, x, y };
       } else {
-        const next = dragTurnedSide(
-          { x: start.x, y: start.y, w: start.w, h: startH },
-          turn,
-          mode,
-          dx,
-          dy,
-          pageBox.width,
-          TEXT_MIN_W,
-        );
-        frame = {
-          x: next.x,
-          y: next.y,
-          w: next.w,
-          ...(start.h !== undefined ? { h: start.h } : {}),
-        };
+        const sized = { x: start.x, y: start.y, w: start.w, h: startH };
+        const snap = 6 / scale; // back within 6 screen px of the text: grows with it again
+        const fixed = start.h !== undefined;
+        const next = dragPill(sized, fixed, turn, mode, dx, dy, pageBox, TEXT_MIN_W, textH, snap);
+        frame = start.fit ? { ...next, fit: true } : next;
       }
       this.frameDraft = { key, frame };
       this.syncTextBoxes();
@@ -22338,6 +22334,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const ctx = this.measureCtx;
     const lines = Math.max(1, textBox.text.split("\n").length);
     if (!ctx) return textBox.fontSize * 1.25 * lines + 2 * textInset(textBox).y;
+    // Markdown is as tall as it is drawn: headings, lists (#387's height floor).
+    const md: MarkdownBox = { ...textBox, x: 0, y: 0, w: width };
+    delete md.h;
+    if (textBox.markdown === true) return layoutMarkdownOn(ctx, md).height;
     ctx.font = canvasFont(textBox, textBox.fontSize);
     const measured = { ...textBox, w: width, text: shownCase(textBox.text, textBox) };
     delete measured.h;

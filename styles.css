@@ -2645,10 +2645,9 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
   pointer-events: none;
 }
 
-/* Goodnotes' handles, told apart by shape alone: a pill on each side sets
-   the width, a square on each corner scales the text, the knob below turns
-   the box, and the box itself moves it. Finger-sized hit areas around small
-   marks; they turn with the box. */
+/* Goodnotes' handles, told apart by shape: a pill on each edge sets the width
+   or height, a square on each corner scales the text, the knob below turns the
+   box, the box moves it. Finger-sized hit areas round small marks; they turn. */
 .goodobsidian-page-textbox-handle {
   position: absolute;
   display: none;
@@ -2670,8 +2669,7 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
   transform: translate(-50%, -50%);
 }
 
-/* While typing only the width pills show; a selected box (held: a tap
-   beside it or the lasso kept it, keyboard down) shows them all. */
+/* Typing shows the four edge pills; a held box (keyboard down) shows them all. */
 .goodobsidian-page-textbox:focus-within .goodobsidian-page-textbox-handle.is-side,
 .goodobsidian-page-textbox.is-dragging .goodobsidian-page-textbox-handle.is-side,
 .goodobsidian-page-textbox.is-held .goodobsidian-page-textbox-handle {
@@ -2679,7 +2677,8 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
 }
 
 .goodobsidian-page-textbox.is-held:focus-within .goodobsidian-page-textbox-handle.is-corner,
-.goodobsidian-page-textbox.is-held:focus-within .goodobsidian-page-textbox-handle.is-knob {
+.goodobsidian-page-textbox.is-held:focus-within .goodobsidian-page-textbox-handle.is-knob,
+.goodobsidian-page-textbox.is-on-shape .goodobsidian-page-textbox-handle:is(.is-n, .is-s) {
   display: none;
 }
 
@@ -2705,6 +2704,25 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
 
 .goodobsidian-page-textbox-handle.is-e {
   right: -12px;
+}
+
+/* Top and bottom pills set the height (#387), reaching 2px in: a short box still moves. */
+.goodobsidian-page-textbox-handle.is-side:is(.is-n, .is-s) {
+  inset: -22px 10px auto;
+  width: auto;
+  height: 24px;
+  cursor: ns-resize;
+}
+
+.goodobsidian-page-textbox-handle.is-side.is-s {
+  --gob-pill-at: 6px;
+  inset: auto 10px -22px;
+}
+
+.goodobsidian-page-textbox-handle.is-side:is(.is-n, .is-s)::after {
+  top: var(--gob-pill-at, calc(100% - 6px)); /* just outside the edge, off the text */
+  width: min(26px, max(6px, calc(100% - 4px)));
+  height: 8px;
 }
 
 .goodobsidian-page-textbox-handle.is-corner::after {
@@ -2737,10 +2755,10 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
   cursor: nwse-resize;
 }
 
-/* The knob hangs below the box on a short stalk, as the lasso's does. */
+/* The knob hangs below the box on a stalk, below the bottom pill's reach. */
 .goodobsidian-page-textbox-handle.is-knob {
   left: 50%;
-  bottom: -46px;
+  bottom: -54px;
   margin-left: -16px;
   cursor: grab;
 }
@@ -2757,7 +2775,7 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
   left: 50%;
   bottom: calc(50% + 7px);
   width: 1.5px;
-  height: 16px;
+  height: 24px;
   margin-left: -0.75px;
   background: var(--interactive-accent);
 }

@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Text box height**: a text box has a pill on its top and bottom edge too, which makes the box taller or shorter without changing the size of its text; the drag stops at the text, and dragged back to the text the box grows with what you type again; text typed past a set height scrolls inside the box (#387).
+
 ### Changed
 
 - **Make shapes snaps boxes level and sizes without turning** (discussion
