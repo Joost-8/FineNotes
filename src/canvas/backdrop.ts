@@ -1299,10 +1299,11 @@ const WRITING_LINES: Partial<Record<Ruling, (g: PageGeometry, s: number) => Line
 
 /**
  * The lines a page with this backdrop is written on, or none: PDF pages,
- * blank paper, grids, planners, music and covers have no lines.
+ * blank paper, grids, planners, music and covers have no lines, and nor
+ * has a rotated page, whose lines run down it (`model/page-turn.ts`).
  */
 export function writingLines(backdrop: Backdrop, geometry: PageGeometry): LineBlock[] {
-  if (backdrop.kind === "pdf") return [];
+  if (backdrop.kind === "pdf" || backdrop.turn !== undefined) return [];
   if (!Object.prototype.hasOwnProperty.call(WRITING_LINES, backdrop.kind)) return [];
   const plan = WRITING_LINES[backdrop.kind];
   if (!plan) return [];

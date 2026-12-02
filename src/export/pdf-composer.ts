@@ -16,6 +16,7 @@ import {
   type PDFEmbeddedPage,
 } from "pdf-lib";
 import { type Page, pdfFrameOf } from "../model/document";
+import { turnOf } from "../model/page-turn";
 import { POINTS_PER_PAGE_PX, type PdfImagePage } from "./pdf-writer";
 import type { VectorInk } from "./vector-ink";
 
@@ -107,7 +108,9 @@ export class PdfComposer {
     const width = right - left;
     const height = top - bottom;
     if (!(width > 0 && height > 0)) throw new Error(t("notebooks.export.errEmptyPdfCrop"));
-    const rotation = ((original.getRotation().angle % 360) + 360) % 360;
+    // A rotated page (Rotate page) adds its quarter turns to the PDF's own, both clockwise.
+    const turned = original.getRotation().angle + 90 * turnOf(backdrop);
+    const rotation = ((turned % 360) + 360) % 360;
     if (![0, 90, 180, 270].includes(rotation))
       throw new Error(t("notebooks.export.errPdfRotation"));
     const rotated = rotation === 90 || rotation === 270;
