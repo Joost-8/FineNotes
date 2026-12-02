@@ -21558,10 +21558,9 @@ body.finenotes-style-brutalist
   --gob-hairline: 2px solid var(--text-normal);
   --gob-line: var(--text-normal);
   --gob-ring-hairline: 0 0 0 2px var(--text-normal);
-  --gob-hard: var(--text-normal);
-  --gob-shadow-float: 4px 4px 0 var(--gob-hard);
-  --gob-shadow-sheet: 6px 6px 0 var(--gob-hard);
-  --gob-shadow-raised: 2px 2px 0 var(--gob-hard);
+  --gob-shadow-float: 4px 4px 0 var(--gob-hard, var(--text-normal));
+  --gob-shadow-sheet: 6px 6px 0 var(--gob-hard, var(--text-normal));
+  --gob-shadow-raised: 2px 2px 0 var(--gob-hard, var(--text-normal));
   --gob-active-bg: var(--interactive-accent);
   --gob-active-fg: var(--text-on-accent);
   --gob-icon-stroke: 2.2px;
@@ -21570,7 +21569,7 @@ body.finenotes-style-brutalist
   --gob-size-active-ring: inset 0 0 0 2.5px var(--text-normal);
   --gob-swatch-ring: inset 0 0 0 2.5px var(--text-normal);
   --gob-ring-active: inset 0 0 0 2.5px var(--text-normal);
-  --gob-shadow-paper: 3px 3px 0 var(--gob-hard);
+  --gob-shadow-paper: 3px 3px 0 var(--gob-hard, var(--text-normal));
 }
 .goodobsidian-look-preview.is-style-soft,
 body.finenotes-style-soft,
@@ -21633,10 +21632,9 @@ body.finenotes-style-retro
   --gob-bar-border: 1px solid var(--text-normal);
   --gob-hairline: 1px solid var(--text-normal);
   --gob-line: var(--text-normal);
-  --gob-hard: var(--text-normal);
-  --gob-shadow-float: 2px 2px 0 var(--gob-hard);
-  --gob-shadow-sheet: 3px 3px 0 var(--gob-hard);
-  --gob-shadow-raised: 1px 1px 0 var(--gob-hard);
+  --gob-shadow-float: 2px 2px 0 var(--gob-hard, var(--text-normal));
+  --gob-shadow-sheet: 3px 3px 0 var(--gob-hard, var(--text-normal));
+  --gob-shadow-raised: 1px 1px 0 var(--gob-hard, var(--text-normal));
   --gob-active-bg: var(--text-normal);
   --gob-active-fg: var(--background-primary);
   --gob-icon-stroke: 2px;
@@ -21662,6 +21660,7 @@ body.finenotes-style-glass
 /* Dark values are declared on every surface the token blocks name: a surface
    declares the light value itself, so <body>'s never reached a bar or popover. */
 body.theme-dark .goodobsidian-look-preview.is-style-glass,
+body.finenotes-style-glass .theme-dark,
 body.finenotes-style-glass.theme-dark,
 body.finenotes-style-glass.theme-dark
   :is(
@@ -21686,12 +21685,15 @@ body:is(.finenotes-style-fluent, .finenotes-style-paper)
   button.is-active::after {
   content: "";
   position: absolute;
+  top: auto;
   left: 30%;
   right: 30%;
   bottom: 2px;
   height: 3px;
   border-radius: 2px;
   background: var(--interactive-accent);
+  opacity: 1;
+  transform: none;
   pointer-events: none;
 }
 body.finenotes-style-paper .goodobsidian-toolbar button.is-active::after {
@@ -21780,21 +21782,13 @@ body.finenotes-style-retro .goodobsidian-more-row.is-bar-dock .goodobsidian-more
 body.finenotes-style-retro .goodobsidian-more .goodobsidian-more-docks {
   gap: 0;
 }
-/* Brutalist and Retro, dark: a black hard shadow; in the text colour it was a pale block. */
-body.theme-dark .goodobsidian-look-preview:is(.is-style-brutalist, .is-style-retro),
-body.theme-dark:is(.finenotes-style-brutalist, .finenotes-style-retro),
-body.theme-dark:is(.finenotes-style-brutalist, .finenotes-style-retro)
-  :is(
-    .workspace-leaf-content[data-type="goodobsidian-view"],
-    .workspace-leaf-content[data-type="finenotes-library"],
-    .workspace-leaf-content[data-type="finenotes-note"],
-    .goodobsidian-inline-overlay,
-    .modal[class*="goodobsidian-"],
-    .modal[class*="finenotes-"],
-    body > [class*="goodobsidian-"],
-    body > [class*="finenotes-"]
-  ) {
+/* Brutalist and Retro's hard shadow is the text colour; on anything dark (the
+   theme, the lasso's bars) that was a pale block, so there it is black. */
+.theme-dark {
   --gob-hard: rgba(0, 0, 0, 0.7);
+}
+.theme-light {
+  --gob-hard: initial;
 }
 
 /* Customize toolbar's look chips (toolbar-edit.ts, lookPreview): a small

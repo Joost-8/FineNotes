@@ -88,7 +88,6 @@ export const ART = {
       rect("ga-bar ga-bar-glass", 12, 16, 46, 16, 8, "style=glass"),
       rect("ga-bar ga-bar-paper", 12, 16, 46, 16, 3, "style=paper"),
       rect("ga-bar", 10, 14, 50, 20, 10, "style=soft"),
-      rect("ga-bar", 12, 18.5, 46, 11, 5.5, "style=compact"),
       rect("ga-bar", 12, 16, 46, 16, 1, "style=brutalist|retro"),
       path("ga-glint", "M18 19.5h34", "style=glass"),
       rect("ga-tool-on", 16, 19.5, 12, 9, 4),
