@@ -10,6 +10,7 @@
  * returns null, so painting sizes them and draws nothing.
  */
 
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type InkDocument, type Page, blankPage } from "../../src/model/document";
 
@@ -333,5 +334,20 @@ describe("the current page's mark in a long book", () => {
     const { sidebar, current } = marks(10);
     (proto.setCurrentPage as (i: number) => void).call(sidebar, 3);
     expect(current()).toEqual([3]);
+  });
+});
+
+describe("thumbnail bookmark clearance on short pages", () => {
+  it("clamps .goodobsidian-thumb-ribbon and its SVG to the frame height without inflating the frame", () => {
+    const css = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
+    const ribbonStart = css.indexOf("\n.goodobsidian-thumb-ribbon {");
+    const svgStart = css.indexOf("\n.goodobsidian-thumb-ribbon svg {");
+    expect(ribbonStart).toBeGreaterThan(-1);
+    expect(svgStart).toBeGreaterThan(-1);
+    const ribbonBlock = css.slice(ribbonStart, css.indexOf("}", ribbonStart) + 1);
+    const svgBlock = css.slice(svgStart, css.indexOf("}", svgStart) + 1);
+    expect(ribbonBlock).toContain("height: min(34px, 100%);");
+    expect(svgBlock).toContain("height: min(22px, 100%);");
+    expect(svgBlock).toContain("width: auto;");
   });
 });

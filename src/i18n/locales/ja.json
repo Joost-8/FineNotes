@@ -3440,7 +3440,6 @@
   "notebooks.tips.beautify.title": "手書きをきれいに",
   "notebooks.tips.beautify.body": "行を囲んで「きれいに」をタップするか、単語を長押し。練習シートをコピーすると、あなたの字で書き直されます。",
   "notebooks.tips.writeInHand.title": "文字を自分の手書きに",
-  "notebooks.tips.writeInHand.body": "テキストボックスを囲み、「変換」›「手書き」を選ぶと、あなた自身の字でページに書き出されます。",
   "notebooks.tips.pdfTabs.title": "PDF をメモの横に",
   "notebooks.tips.pdfTabs.body": "PDF を読み込んで「メモの横に置く」を選ぶと、ツールバーの下にタブとして開き、ページの横に並びます。",
   "notebooks.tips.translate.title": "翻訳",
