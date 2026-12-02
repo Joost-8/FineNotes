@@ -21832,6 +21832,7 @@ body.finenotes-style-island .goodobsidian-toolbar {
    does. A menu is placed 6 px under its button, which is the edge of a bar
    that spans the view: it met the capsule's edge. Along the top only; at the
    other edges a menu measures from the bar's own edge already (menuAnchor). */
+/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- prototype: follows the active tab's bar; if Island stays, the menus' own placing (menuAnchor) takes this over */
 body.finenotes-style-island:has(.workspace-leaf.mod-active .goodobsidian-bar-at-top)
   :is(.goodobsidian-more, .goodobsidian-addpage),
 body.finenotes-style-island
