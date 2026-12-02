@@ -209,7 +209,7 @@ import { bindPenTypeDrag } from "./pen-type-drag";
 import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
 import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
-import { movePenType, penTypeOrderOf, shownPenTypes } from "../model/pen-type-order";
+import { movePenType, penTypeOrderOf, shownPenTypes, withoutHidden } from "../model/pen-type-order";
 import { bindPillDrag } from "./pill-drag";
 import {
   type MoreToolsDragHandle,
@@ -752,6 +752,8 @@ export interface ToolbarState {
    * `undefined`: their own order.
    */
   penTypeOrder?: PenType[];
+  /** Pen types left out of the pen's row (Pen settings). `undefined`: none. */
+  penTypesHidden?: PenType[];
   /** Scribble to erase and Circle to lasso. `undefined` counts as GoodNotes' defaults. */
   penGestures?: PenGestures;
   /** Eraser mode. `undefined` counts as "standard". */
@@ -975,6 +977,8 @@ export interface ToolbarCallbacks {
   onReservedColors?: (defined: string[]) => void;
   /** The pen types were put in another order in the pen's row; the host keeps it. */
   onPenTypeOrder?: (order: PenType[]) => void;
+  /** The pen types left out of the pen's row changed. */
+  onPenTypesHidden?: (hidden: PenType[]) => void;
   /** A pen type's own colour or row changed (`ToolbarState.penInks`). Hosts persist them. */
   onPenInks?: (inks: PenInks) => void;
   // --- Saved pens (FineNotes#24, #25). Without `savedPens`, no star in the pill.
@@ -3551,7 +3555,11 @@ export class Toolbar {
     if (this.penSlotInHand()?.startsWith("saved:")) return [];
     const order = penRowTypes(this.state).map((spec) => spec.id);
     return penRowOffers(
-      shownPenTypes(order, this.practice, "highlighter"),
+      withoutHidden(
+        shownPenTypes(order, this.practice, "highlighter"),
+        this.state.penTypesHidden,
+        this.activePenType().id,
+      ),
       penTypesOnBar(this.laid()),
       this.activePenType().id,
     );
@@ -6853,6 +6861,7 @@ export class Toolbar {
     if (this.activePenType().tool === "highlighter") {
       this.renderHighlighterLook(body, prefs, save);
     }
+    if (!this.practice) this.renderPenRowChoice(body);
     body.createDiv({ cls: "goodobsidian-popover-divider" });
     if (prefs.cursor) {
       const names = PEN_CURSOR_STYLES.map((id): [PenCursorStyle, string] => [
@@ -6895,6 +6904,27 @@ export class Toolbar {
       cls: "goodobsidian-popover-hint",
       text: t("toolbar.pen.returnHint"),
     });
+  }
+
+  /**
+   * Which pen types the pen's row shows: a switch for each, in the row's
+   * order. A type switched off is still in the pen type menu; while it is
+   * in hand it stays in the row.
+   */
+  private renderPenRowChoice(body: HTMLElement): void {
+    body.createDiv({ cls: "goodobsidian-popover-divider" });
+    body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.rowTypes") });
+    for (const spec of penRowTypes(this.state)) {
+      const hidden = this.state.penTypesHidden ?? [];
+      switchRow(body, spec.label, !hidden.includes(spec.id), (on) => {
+        const now = (this.state.penTypesHidden ?? []).filter((id) => id !== spec.id);
+        if (!on) now.push(spec.id);
+        this.state.penTypesHidden = now;
+        this.callbacks.onPenTypesHidden?.(now);
+        this.buildOptions();
+        this.syncActive();
+      });
+    }
   }
 
   /**

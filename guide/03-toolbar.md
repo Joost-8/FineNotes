@@ -177,6 +177,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `highlighterAlpha`, `straightHighlighter`, `highlighterSnapText`
 - **Tip:** `snap`
 
+### Pen settings: Pens in the row
+
+- **Id:** `penRowTypes`
+- **What:** A switch for each pen type: switched off, it leaves the pen's row (still in the ⌄ menu). The pen in hand always shows. With one type left, the row goes.
+- **Where:** Toolbar › Pen › ⌄ › Pen settings › Pens in the row
+- **Words:** hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row
+- **Settings:** `penTypesHidden`
+
 ### Pen settings: Hide pen options while writing
 
 - **Id:** `hidePenOptionsWhileWriting`

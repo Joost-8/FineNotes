@@ -368,6 +368,7 @@ export const toolbar = {
   "toolbar.pen.backToTypes": "Back to pen types",
   "toolbar.pen.hideOptions": "Hide pen options while writing",
   "toolbar.pen.backToPen": "Back to the pen",
+  "toolbar.pen.rowTypes": "Pens in the row",
   "toolbar.pen.returnNever": "Never",
   "toolbar.pen.returnReselect": "Tap the tool again",
   "toolbar.pen.returnAfterUse": "After one use",

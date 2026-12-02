@@ -70,3 +70,16 @@ export function shownPenTypes<T extends string>(
 ): T[] {
   return practice ? order.filter((id) => id !== highlighter) : [...order];
 }
+
+/**
+ * The row without the pen types put away in Pen settings (`penTypesHidden`):
+ * the pen in hand always stays, so the row never loses the pen being used.
+ */
+export function withoutHidden<T extends string>(
+  order: readonly T[],
+  hidden: readonly string[] | undefined,
+  inHand: T,
+): T[] {
+  if (!hidden || hidden.length === 0) return [...order];
+  return order.filter((id) => id === inHand || !hidden.includes(id));
+}
