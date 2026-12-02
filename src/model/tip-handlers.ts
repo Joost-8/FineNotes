@@ -225,6 +225,18 @@ export const TIP_HANDLERS = {
   ],
   spelling: [`${SURFACE}#setWordFlags`, "src/view/word-check.ts#spellingOf"],
   companionPdf: ["src/view/companion-session.ts#keepUpdated"],
+
+  // After 3.0.0.
+  copyOut: [
+    "src/view/system-clipboard.ts#writeSelectionText",
+    "src/view/picture-clipboard.ts#copySelectionPngToSystemClipboard",
+  ],
+  penCursor: [`${TOOLBAR}#renderPenSettings`, "src/view/pen-cursor.ts#drawsPenHoverCursor"],
+  savedLaser: ["src/model/saved-laser.ts#laserDraft", `${TOOLBAR}#savedPenPin`],
+  lockToolbar: ["src/view/toolbar-lock.ts#setToolbarLocked"],
+  keepOptions: [`${TOOLBAR}#sharedOptions`, "src/settings-data.ts#keepOptionsAcrossTools"],
+  columnSums: ["src/model/column-sum.ts#columnTotal", "src/model/column-sum.ts#isPlusSign"],
+  rememberedWords: ["src/recognition/hwr/personal-words.ts#personalWords"],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 /** A tip's id: only one with its code named here can be made (`tip` in tips.ts). */

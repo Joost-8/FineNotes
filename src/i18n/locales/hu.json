@@ -3553,7 +3553,6 @@
   "notebooks.tips.beautify.title": "Szépítse a kézírását",
   "notebooks.tips.beautify.body": "Lassózzon sorokat, koppintson a Szépítésre, vagy tartson nyomva egy szót. Gyakorlólapokkal a kézírásával írja újra.",
   "notebooks.tips.writeInHand.title": "Szöveg a saját kézírásával",
-  "notebooks.tips.writeInHand.body": "Lassózzon ki egy szövegdobozt, majd Átalakítás › Kézírás: a saját kézírásával kerül az oldalra.",
   "notebooks.tips.pdfTabs.title": "PDF-ek a jegyzetek mellett",
   "notebooks.tips.pdfTabs.body": "Importáljon PDF-et, és válassza a Megtartás a jegyzetek mellett lehetőséget: fülként nyílik az eszköztár alatt.",
   "notebooks.tips.translate.title": "Fordítás",
