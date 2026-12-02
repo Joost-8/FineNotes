@@ -2712,12 +2712,12 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
 }
 
 .goodobsidian-page-textbox-handle.is-side.is-s {
-  --gob-pill-at: 2px;
+  --gob-pill-at: 6px;
   inset: auto 10px -22px;
 }
 
 .goodobsidian-page-textbox-handle.is-side:is(.is-n, .is-s)::after {
-  top: var(--gob-pill-at, calc(100% - 2px)); /* on the box's edge */
+  top: var(--gob-pill-at, calc(100% - 6px)); /* just outside the edge, off the text */
   width: min(26px, max(6px, calc(100% - 4px)));
   height: 8px;
 }
