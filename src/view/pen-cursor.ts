@@ -54,9 +54,10 @@ export interface PenCursor {
 export const MIN_CURSOR_PX = 6;
 export const MAX_CURSOR_PX = 64;
 /**
- * The smallest dot drawn under a hovering pen (discussion #400): nearly the
- * ink's own size, for the pen itself shows where it is. A mouse's is larger,
- * as nothing else marks its place.
+ * The smallest dot drawn under a Pencil hovering over the iPad's screen
+ * (discussion #400): nearly the ink's own size, for the pen itself shows
+ * where it is. A mouse's is larger, as nothing else marks its place, and so
+ * is a desk tablet's pen on Linux (#266), which is far from its dot.
  */
 export const MIN_HOVER_PX = 3;
 /** The dot a pen shrinks to while it writes. */
