@@ -90,6 +90,8 @@ export function boxXHeight(fontSize: number, penSize: number, rulePitch: number 
 export interface WrittenWord {
   strokes: number[][];
   width: number;
+  /** Which word of its line's text it is (from 0), when the writing said (`wordsOfLines`). */
+  index?: number;
 }
 
 /** Characters the model may lack, written as the ones it has. */
@@ -221,8 +223,21 @@ export function wordsOfLines(
   lines: readonly (readonly WrittenStroke[])[],
   xHeight: number,
   pressure = KNOWN_PRESSURE,
+  /**
+   * Per line, a size factor measured on its x-height letters
+   * (`known-fix.lineSizes`), used instead of the line's own fit.
+   */
+  sizes?: readonly (number | undefined)[],
+  /**
+   * Per line, where its letters stand in the model's units (y up;
+   * `x-height.writtenFoot`), used as its baseline instead of the line's own
+   * fit: a word written alone fits no baseline of its own ("flight." stood
+   * half a line high).
+   */
+  feet?: readonly (number | null | undefined)[],
 ): WrittenWord[][] {
   const scaled = lines.map((line) => scaledLine(line, xHeight));
+  const unit = xHeight / MODEL_X_HEIGHT;
   const fits = scaled.map((made) => (made.length ? fitOf(made) : null));
   return lines.map((line, li) => {
     const made = scaled[li];
@@ -230,11 +245,15 @@ export function wordsOfLines(
     const fit = fits[li];
     const words = new Set(line.map((s) => s.word).filter((w) => w >= 0)).size;
     const f =
-      fit && fit.xHeight > 0 && words >= MEASURED_WORDS
-        ? Math.min(LINE_SPREAD, Math.max(1 / LINE_SPREAD, xHeight / fit.xHeight))
-        : 1;
+      sizes?.[li] !== undefined
+        ? sizes[li]
+        : fit && fit.xHeight > 0 && words >= MEASURED_WORDS
+          ? Math.min(LINE_SPREAD, Math.max(1 / LINE_SPREAD, xHeight / fit.xHeight))
+          : 1;
     const lowest = Math.max(...made.flatMap((s) => every(s.pts, 1, 3)));
-    const base = (x: number): number => (fit ? fit.slope * x + fit.level : lowest);
+    const foot = feet?.[li];
+    const base = (x: number): number =>
+      foot !== null && foot !== undefined ? -foot * unit : fit ? fit.slope * x + fit.level : lowest;
     // Strokes by word; a stroke of no word joins the word before it (or the first).
     const groups = new Map<number, number[][]>();
     let last = -1;
@@ -257,7 +276,9 @@ export function wordsOfLines(
         const sized = strokes.map((s) =>
           s.map((v, i) => (i % 3 === 0 ? (v - x0) * f : i % 3 === 1 ? v * f : v)),
         );
-        return { strokes: sized, width: (Math.max(...xs) - x0) * f };
+        // A line written without its letters' alignment is one group, numbered by nothing.
+        const index = line.some((s) => s.word >= 0) ? w : undefined;
+        return { strokes: sized, width: (Math.max(...xs) - x0) * f, index };
       });
   });
 }
