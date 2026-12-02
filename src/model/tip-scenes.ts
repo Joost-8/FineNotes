@@ -3373,7 +3373,7 @@ const SCENES = {
       })),
     ),
     // The chips that pick one.
-    ...["Default", "Brutalist", "Paper"].map((name, i): SceneShape[] => [
+    ...["Default", "Brutalist", "Line"].map((name, i): SceneShape[] => [
       box(52 + i * 76, 118, 66, 26, "page", 13),
       frame(52 + i * 76, 118, 66, 26, "soft", 13),
       {
@@ -3834,6 +3834,203 @@ const SCENES = {
     word(194, 108, 70, 93, 11, { opacity: shownFrom(0.6) }),
     icon("check", 240, 144, "accent", 16, { opacity: shownFrom(0.64) }),
     icon("rotateCcw", 240, 144, "soft", 16, { opacity: between(0.44, 0.6) }),
+  ),
+  copyOut: sc(
+    0.86,
+    desk(),
+    // The notebook, its ink lassoed and copied; another app beside it takes it as a picture.
+    box(12, 20, 150, 140, "page", 8),
+    word(28, 62, 110, 101, 12),
+    word(28, 94, 90, 102, 12),
+    ...selection(22, 44, 128, 64).map((s) => group({ opacity: between(0.06, 0.5) }, s)),
+    group(
+      { opacity: between(0.14, 0.46) },
+      box(52, 116, 64, 26, "soft", 8),
+      typed("Copy", 68, 120, 32, "ink"),
+    ),
+    taps(84, 129, [0.38]),
+    box(176, 20, 132, 140, "page", 8),
+    frame(176, 20, 132, 140, "soft", 8),
+    line("M176 44H308", "soft", 1),
+    textBars(188, 54, 1, 90),
+    group(
+      { opacity: shownFrom(0.6), y: movedTo(0, 0.6, 0.72, 10) },
+      frame(182, 80, 122, 64, "accent", 4, undefined, true),
+      word(188, 102, 110, 101, 12),
+      word(188, 134, 90, 102, 12),
+    ),
+  ),
+  penCursor: sc(
+    0.36,
+    ruledPaper(),
+    // The Pencil hovers: a dot follows under its tip, then it writes where the dot was.
+    group(
+      { x: movedTo(110, 0.06, 0.42), opacity: shownUntil(0.5) },
+      group(
+        { y: movedTo(10, 0.42, 0.5) },
+        line("M66 90L69 79L103 45L113 55L79 88Z", "print", 1.6),
+        line("M66 90L69 79L79 88Z", "soft", 1.6),
+      ),
+      dot(66, 100, 4, "ink"),
+    ),
+    written(handwrite("cells", 176, 106, 54, 13), 0.52, 0.8),
+  ),
+  savedLaser: sc(
+    0.7,
+    desk(),
+    box(60, 12, 200, 36, "page", 18),
+    frame(60, 12, 200, 36, "soft", 18),
+    penButton("ball", 90, 30, "ink"),
+    penButton("ball", 126, 30, "blue"),
+    // The saved laser: a red dot pinned beside the pens.
+    box(150, 18, 24, 24, "soft", 6, { opacity: between(0.12, 0.76) }),
+    dot(162, 30, 7, "red"),
+    icon("pin", 172, 21, "accent", 9),
+    taps(162, 30, [0.12, 0.78]),
+    box(24, 58, 272, 112, "page", 8),
+    word(40, 96, 170, 103, 12),
+    word(40, 132, 130, 104, 12),
+    {
+      kind: "path",
+      d: "M50 150C110 70 170 150 270 80",
+      tone: "red",
+      width: 4,
+      pen: [0.2, 0.62],
+      rider: "finger",
+      motion: { draw: drawnBetween(0.2, 0.62), opacity: between(0.2, 0.7) },
+    },
+  ),
+  lockToolbar: sc(
+    0.8,
+    desk(),
+    toolbarRow(14),
+    // Customize toolbar's tray: the bar's four edges, then the padlock (toolbar-edit.ts).
+    box(36, 62, 248, 48, "page", 10),
+    frame(36, 62, 248, 48, "soft", 10),
+    box(58, 72, 24, 28, "soft", 5),
+    [0, 1, 2, 3].flatMap((i): SceneShape[] => {
+      const x = 58 + i * 40;
+      const bar = [
+        [x + 3, 77, 18, 4],
+        [x + 3, 91, 18, 4],
+        [x + 3, 77, 4, 18],
+        [x + 17, 77, 4, 18],
+      ][i];
+      return [
+        frame(x + 3, 77, 18, 18, "print", 3),
+        box(bar[0], bar[1], bar[2], bar[3], "print", 1),
+      ];
+    }),
+    box(220, 72, 28, 28, "accent", 7, { opacity: shownFrom(0.3) }),
+    // Open until tapped (the shackle lifted), then shut.
+    group(
+      { opacity: shownUntil(0.3) },
+      box(226, 86, 16, 11, "print", 2),
+      line("M229 86V81a5 5 0 0 1 10 0", "print", 2),
+    ),
+    group(
+      { opacity: shownFrom(0.3) },
+      box(226, 86, 16, 11, "page", 2),
+      line("M229 86V82a5 5 0 0 1 10 0V86", "page", 2),
+    ),
+    taps(234, 86, [0.28]),
+    box(24, 122, 272, 48, "page", 8),
+    word(40, 152, 150, 107, 12),
+    // Held afterwards, the bar stays where it is.
+    holdRing(160, 32, 0.56, 0.74),
+    icon("lock", 160, 32, "accent", 14, { opacity: between(0.66, 0.9) }),
+  ),
+  keepOptions: sc(
+    0.8,
+    desk(),
+    box(70, 12, 180, 36, "page", 18),
+    frame(70, 12, 180, 36, "soft", 18),
+    box(129, 19, 22, 22, "soft", 6, { opacity: shownUntil(0.44) }),
+    box(169, 19, 22, 22, "soft", 6, { opacity: shownFrom(0.46) }),
+    icon("lasso", 100, 30, "print", 18),
+    icon("penTool", 140, 30, "print", 18),
+    icon("eraserTool", 180, 30, "print", 18),
+    icon("type", 220, 30, "print", 18),
+    taps(180, 30, [0.44]),
+    // The options stay open from one tool to the next.
+    box(90, 58, 140, 40, "page", 20),
+    frame(90, 58, 140, 40, "soft", 20),
+    group(
+      { opacity: shownUntil(0.46) },
+      (["ink", "red", "blue"] as const).map((tone, i) => swatch(120 + i * 40, 78, tone)),
+    ),
+    group(
+      { opacity: shownFrom(0.48) },
+      [6, 10, 14].map((r, i) => ({
+        kind: "circle" as const,
+        cx: 120 + i * 40,
+        cy: 78,
+        r,
+        tone: "print" as const,
+        width: 1.5,
+      })),
+    ),
+    box(24, 108, 272, 62, "page", 8),
+    word(40, 142, 160, 105, 12),
+  ),
+  columnSums: sc(
+    0.86,
+    ruledPaper(),
+    { kind: "text", x: 70, y: 56, text: "12", size: 26, face: "print", tone: "ink" },
+    { kind: "text", x: 48, y: 88, text: "−", size: 26, face: "print", tone: "ink" },
+    { kind: "text", x: 70, y: 88, text: "5", size: 26, face: "print", tone: "ink" },
+    { kind: "text", x: 70, y: 120, text: "30", size: 26, face: "print", tone: "ink" },
+    written("M44 130H118", 0.06, 0.2),
+    // Read: the column glows; a tap shows the total, and Write puts it under the line.
+    box(40, 30, 82, 104, "mark", 6, { opacity: shownFrom(0.24) }),
+    taps(80, 80, [0.36]),
+    group(
+      { opacity: between(0.42, 0.74) },
+      box(150, 50, 130, 86, "page", 12),
+      frame(150, 50, 130, 86, "soft", 12),
+      typed("12 − 5 + 30", 164, 62, 80, "print"),
+      { kind: "text", x: 164, y: 98, text: "= 37", size: 22, tone: "ink" },
+      box(164, 106, 60, 22, "accent", 11),
+      typed("Write", 179, 111, 30, "page"),
+    ),
+    taps(194, 117, [0.7]),
+    {
+      kind: "text",
+      x: 70,
+      y: 156,
+      text: "37",
+      size: 26,
+      face: "print",
+      tone: "ink",
+      motion: { opacity: shownFrom(0.76) },
+    },
+  ),
+  rememberedWords: sc(
+    0.86,
+    desk(),
+    box(20, 12, 280, 156, "page", 8),
+    // Corrected once, the word is the writer's own: written again, it is left alone.
+    ink(handwrite("krebs", 40, 54, 62, 12)),
+    word(112, 54, 90, 106, 12),
+    {
+      kind: "path",
+      d: "M40 62H102",
+      tone: "accent",
+      width: 1.6,
+      dashed: true,
+      motion: { opacity: shownUntil(0.44) },
+    },
+    taps(70, 48, [0.16]),
+    group(
+      { opacity: between(0.2, 0.44) },
+      box(110, 70, 150, 60, "page", 10),
+      frame(110, 70, 150, 60, "soft", 10),
+      box(122, 92, 60, 26, "soft", 8),
+      typed("krebs", 134, 96, 36, "ink"),
+    ),
+    taps(152, 105, [0.4]),
+    written(handwrite("the krebs cycle", 40, 104, 150, 12), 0.54, 0.8),
+    icon("check", 210, 98, "accent", 18, { opacity: shownFrom(0.84) }),
   ),
 } satisfies Record<string, TipScene>;
 

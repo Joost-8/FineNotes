@@ -2,7 +2,7 @@
  * The mouse cursor over the page on a computer (FineNotes#27): a dot in the
  * ink colour, as wide as the pen writes at the zoom in use, in place of the
  * arrow. The highlighter shows a slim upright bar in its own see-through
- * colour, the laser a glowing red point, and while the pen is down any pen
+ * colour, the laser a glowing point in its colour, and while the pen is down any pen
  * shrinks to a 2 px dot so it never hides the ink being written, as rnote
  * does.
  *
@@ -76,8 +76,8 @@ export function cursorFor(
   widthPx: number,
   options: { drawing?: boolean; highlighterAlpha?: number } = {},
 ): PenCursor {
-  if (tool === "laser") return laserCursor();
   const ink = inkOf(color);
+  if (tool === "laser") return laserCursor(ink);
   if (options.drawing === true) return dotCursor(ink);
   const size = cursorSize(widthPx);
   if (tool === "highlighter") {
@@ -246,18 +246,19 @@ function dotCursor(ink: Ink): PenCursor {
   return image(box, box, [circle(box / 2, DRAWING_DOT_PX / 2, ink.hex, "none", 0, ink.alpha)]);
 }
 
-/** The laser: a red point in a soft red glow, unlike any pen. */
-function laserCursor(): PenCursor {
+/** The laser: a glowing point in the chosen laser colour, unlike any pen. */
+function laserCursor(ink: Ink): PenCursor {
   const box = 24;
   const c = box / 2;
   const glow =
-    "<defs><radialGradient id='g'><stop offset='0' stop-color='#ff3b30' stop-opacity='0.55'/>" +
-    "<stop offset='1' stop-color='#ff3b30' stop-opacity='0'/></radialGradient></defs>" +
+    `<defs><radialGradient id='g'><stop offset='0' stop-color='${ink.hex}' stop-opacity='0.55'/>` +
+    `<stop offset='1' stop-color='${ink.hex}' stop-opacity='0'/></radialGradient></defs>` +
     `<circle cx='${c}' cy='${c}' r='${c}' fill='url(#g)'/>`;
   return image(box, box, [
     glow,
+    circle(c, 4.5 + RING_PX / 2, "none", RING, RING_PX),
     circle(c, 4.5, "#fff", "none", 0),
-    circle(c, 3.5, "#ff3b30", "none", 0),
+    circle(c, 3.5, ink.hex, "none", 0),
   ]);
 }
 

@@ -5630,11 +5630,13 @@ export class InkSurface {
     if (!tool) return;
     const page = this.doc.pages[this.pageIndex];
     const shade = page ? inkShade(pageLook(page.backdrop, this.paper)) : "day";
-    const color = this.strokeColor();
+    const color = tool === "laser" ? this.laserNow().color : this.strokeColor();
     const shown =
-      shade !== "day" && tool === "highlighter"
-        ? nightHighlighter(color)
-        : shownColor(color, shade === "night");
+      tool === "laser"
+        ? color
+        : shade !== "day" && tool === "highlighter"
+          ? nightHighlighter(color)
+          : shownColor(color, shade === "night");
     const width = cursorSize(this.strokeSize() * this.unitScale);
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
     const key = `${tool} ${shown} ${width} ${highlighterAlpha}`;
@@ -11468,9 +11470,9 @@ export class InkSurface {
   /** How the laser in hand draws: a saved laser's own look (FineNotes#374), else the settings'. */
   private laserNow(): LaserLook {
     return laserLook(this.toolState.laserPen, {
-      color: this.options.laserColor?.() ?? LASER_COLOR,
+      color: this.options?.laserColor?.() ?? LASER_COLOR,
       width: LASER_DEFAULT_WIDTH,
-      hold: this.options.laserSustain?.() ?? true,
+      hold: this.options?.laserSustain?.() ?? true,
     });
   }
 

@@ -42,6 +42,7 @@ import type { DeskChoice } from "../settings-data";
 import { DARK_PAPER, LIGHT_DESK, LIGHT_PAPER } from "../canvas/backdrop";
 import { menuAnchor, menuPlace, menuRoom } from "./bar-dock-model";
 import { docOf, shownDoc, winOf } from "./host-window";
+import { menuDrop } from "./menu-drop";
 
 export interface MorePanelPage {
   /** Zero-based index of the page the panel is about. */
@@ -638,7 +639,7 @@ export class MorePanel {
       left: `${left}px`,
       top: `${top}px`,
       width: `${width}px`,
-      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - 8)}px`,
+      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - menuDrop(this.el) - 8)}px`,
     });
   }
 

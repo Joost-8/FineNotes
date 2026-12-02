@@ -12,6 +12,43 @@ extracted from the matching section of this file by `release.yml`.
 
 - Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
 
+### Added
+
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+
+### Changed
+
+- Dropdowns inside a menu take the shape of the style: square in Retro,
+  bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
+  Default's round shape in every style.
+
+- Looks, corrected. The selected tool is easier to see in the light Nord,
+  Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
+  darker). Material and Fluent keep their bars neutral and leave the accent
+  to what is selected. The Paper style is now called Line. The Compact style
+  is gone, since its tools were smaller than a finger needs; if you used it,
+  FineNotes now shows Default.
+
+### Fixed
+
+- The Line and Fluent looks draw their line under the selected tool; it
+  never showed.
+- Looks in a dark theme: Soft no longer has a white glow round its bars,
+  Glass loses its bright rim, and Brutalist and Retro cast a black shadow
+  instead of a pale block, under the lasso's bars too.
+- The Retro look no longer breaks a long name inside the word in the ⋯ panel.
+
+### Added
+
+- **Seven new tips**: copy into other apps, the pen's cursor, a laser of
+  your own, Lock toolbar, keeping tool options open, adding up a column,
+  and Grape learning the words you correct. "Text into your handwriting"
+  now says it needs the practice lines.
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
