@@ -67,7 +67,8 @@ function open(insert = vi.fn(async (_pages: number[]) => true)) {
     modal: modal as unknown as InstanceType<typeof Modal>,
     insert,
     range: Setting.created[1],
-    buttons: Setting.created[2],
+    room: Setting.created[2],
+    buttons: Setting.created[3],
   };
 }
 describe("PDF import dialog", () => {
@@ -75,7 +76,7 @@ describe("PDF import dialog", () => {
     const { modal, insert, range, buttons } = open();
     expect(range.settingEl.hidden).toBe(true);
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5]);
+    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "none");
     expect(modal.isOpen).toBe(false);
   });
   it("imports selected pages in entered order and deduplicates them", async () => {
@@ -84,7 +85,7 @@ describe("PDF import dialog", () => {
     expect(range.settingEl.hidden).toBe(false);
     await range.texts[0].type("5, 3-1, 5");
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([4, 2, 1, 0]);
+    expect(insert).toHaveBeenCalledWith([4, 2, 1, 0], "none");
   });
   it("rejects an invalid page before saving anything, and allows correction", async () => {
     const { modal, insert, range, buttons } = open();
@@ -96,7 +97,7 @@ describe("PDF import dialog", () => {
     expect(modal.isOpen).toBe(true);
     await range.texts[0].type("2-3");
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([1, 2]);
+    expect(insert).toHaveBeenCalledWith([1, 2], "none");
   });
   it("cancel changes nothing", async () => {
     const { insert, modal, buttons } = open();
@@ -134,6 +135,26 @@ describe("PDF import dialog", () => {
     await buttons.button("Import").click();
     expect(modal.isOpen).toBe(true);
     expect(state.notices[0]).toContain("Disk full");
+  });
+  // Last in the file: the room chosen is remembered for the next dialog (discussion #383).
+  it("asks for room for notes, none at first, and remembers the choice", async () => {
+    const { room, buttons, insert } = open();
+    const choices = room.controlEl.children[0].children;
+    expect(choices.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "None",
+      "Beside each page",
+      "Below each page",
+    ]);
+    expect(choices.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    choices[2].dispatch("click");
+    expect(choices[2].getAttribute("aria-checked")).toBe("true");
+    await buttons.button("Import").click();
+    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "below");
+    const again = open();
+    const marks = again.room.controlEl.children[0].children.map((b) =>
+      b.getAttribute("aria-checked"),
+    );
+    expect(marks).toEqual(["false", "false", "true"]);
   });
   it("browses the vault's folders that hold PDFs, opens one in place, and takes a PDF", () => {
     const files = [

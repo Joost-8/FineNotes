@@ -421,10 +421,10 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In the all-pages grid, select pages and choose Move, then To another notebook.
 - **In the guide:** `moveToNotebook`
 
-### Room beside slides
+### Room beside or below slides
 
 - **Id:** `margins`
-- **What:** More (⋯) has Margin: add writing space beside a PDF, for this page or every PDF page.
+- **What:** More (⋯) has Margin: writing space beside or below a PDF, for this page or every PDF page.
 - **In the guide:** `moreMargin`, `pageMargin`
 
 ### Dark pages at night

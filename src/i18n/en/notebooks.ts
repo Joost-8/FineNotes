@@ -1186,9 +1186,9 @@ export const notebooks = {
   "notebooks.tips.tableResize.title": "Resize table columns",
   "notebooks.tips.tableResize.body":
     "While editing a table, drag any column or row border to change its size.",
-  "notebooks.tips.margins.title": "Room for notes beside or below slides",
+  "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
-    "More (⋯) has Margin: writing space beside or below a PDF, for this page or every PDF page. Import PDF can add it as the pages come in.",
+    "More (⋯) has Margin: writing space beside or below a PDF, for this page or every PDF page.",
   "notebooks.tips.joinedPages.title": "Write across pages",
   "notebooks.tips.joinedPages.body":
     "In Notebook settings, Join pages removes the gap so ink runs over the join.",
