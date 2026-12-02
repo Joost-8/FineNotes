@@ -13,6 +13,7 @@ import {
   STAR_ASPECT,
   STAR_INNER_RATIO,
   arrowPoints,
+  followPen,
   isClosedKind,
   isConnectorPreset,
   isShapeMode,
@@ -312,6 +313,64 @@ describe("transformShape", () => {
 
   it("does nothing when the pen started on the pivot", () => {
     expect(transformShape(line, { x: 0, y: 0 }, { x: 1, y: 1 }, { x: 80, y: 80 })).toEqual(line);
+  });
+});
+
+describe("followPen (discussion #382)", () => {
+  const level = presetGeometry("rect", { x: 0, y: 0 }, { x: 100, y: 60 }, 0.5);
+  const pivot = shapePivot("rect", level)!;
+  const grab = { x: 100, y: 60 };
+  const reach = Math.hypot(50, 30);
+  const edgeAngles = (pts: number[]): number[] => {
+    const p = xy(pts);
+    const out: number[] = [];
+    for (let i = 1; i < p.length; i++) {
+      out.push((Math.atan2(p[i].y - p[i - 1].y, p[i].x - p[i - 1].x) * 180) / Math.PI);
+    }
+    return out;
+  };
+  const sameAngles = (a: number[], b: number[]): void => {
+    expect(a).toHaveLength(b.length);
+    a.forEach((v, i) => expect(v).toBeCloseTo(b[i], 2)); // points are kept to 1/100 px
+  };
+
+  it("sizes a held box without turning it, wherever the pen goes", () => {
+    // The pen swings round the middle and goes twice as far out.
+    const to = { x: 50 + 2 * reach * Math.cos(1.24), y: 30 + 2 * reach * Math.sin(1.24) };
+    const out = followPen("rect", level, pivot, grab, to);
+    sameAngles(edgeAngles(out), edgeAngles(level));
+    const b = bounds(out);
+    expect(b.maxX - b.minX).toBeCloseTo(200, 0);
+    expect(b.maxY - b.minY).toBeCloseTo(120, 0);
+    // About its middle: the middle stays.
+    expect((b.minX + b.maxX) / 2).toBeCloseTo(50, 1);
+    expect((b.minY + b.maxY) / 2).toBeCloseTo(30, 1);
+  });
+
+  it("keeps a box snapped at an angle at that angle", () => {
+    const at = { x: 50 + reach * Math.cos(0.9), y: 30 + reach * Math.sin(0.9) };
+    const turned = transformShape(level, pivot, grab, at);
+    const out = followPen("rect", turned, pivot, at, { x: 160, y: 20 });
+    sameAngles(edgeAngles(out), edgeAngles(turned));
+  });
+
+  it("does the same for every closed kind, and lets open ones turn", () => {
+    const to = { x: 50, y: 150 };
+    const k = 120 / reach;
+    const scaled = transformShape(level, pivot, grab, { x: 50 + 50 * k, y: 30 + 30 * k });
+    for (const kind of ["ellipse", "triangle", "star", "heart", "polygon"] as const) {
+      expect(followPen(kind, level, pivot, grab, to)).toEqual(scaled);
+    }
+    const line = [0, 0, 0.5, 100, 0, 0.5];
+    for (const kind of ["line", "arrow", "arc", "angle", "path"] as const) {
+      const out = followPen(kind, line, { x: 0, y: 0 }, { x: 100, y: 0 }, { x: 0, y: 150 });
+      expect(out[3]).toBeCloseTo(0, 2);
+      expect(out[4]).toBeCloseTo(150, 2);
+    }
+  });
+
+  it("does nothing when the pen was held on the middle", () => {
+    expect(followPen("rect", level, pivot, { x: 51, y: 31 }, { x: 200, y: 200 })).toEqual(level);
   });
 });
 

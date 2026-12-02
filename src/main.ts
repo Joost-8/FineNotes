@@ -1147,7 +1147,8 @@ export default class GoodObsidianPlugin extends Plugin {
     this.addCommand({
       id: "next-look-style",
       name: t("notebooks.command.nextLookStyle"),
-      callback: () => void this.setLook(nextLook(LOOK_STYLES, this.settings.lookStyle), undefined),
+      callback: () =>
+        void this.setLook(nextLook(LOOK_STYLES, lookStyleOf(this.settings.lookStyle)), undefined),
     });
     this.addCommand({
       id: "next-look-palette",

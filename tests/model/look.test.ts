@@ -27,6 +27,11 @@ describe("lookClasses", () => {
     expect(lookClasses(undefined, "constructor")).toEqual([]);
     expect([lookStyleOf("nope"), lookPaletteOf(null)]).toEqual(["default", "obsidian"]);
   });
+
+  it("reads Compact, a style that is gone, as the default", () => {
+    expect(lookStyleOf("compact")).toBe("default");
+    expect(lookClasses("compact", "nord")).toEqual(["finenotes-palette-nord"]);
+  });
 });
 
 describe("nextLook", () => {
@@ -48,5 +53,9 @@ describe("names", () => {
     expect(Object.keys(lookPaletteNames())).toEqual([...LOOK_PALETTES]);
     expect(lookPaletteNames().obsidian).toBe("Match Obsidian");
     expect(new Set(Object.values(lookStyleNames())).size).toBe(LOOK_STYLES.length);
+  });
+
+  it("shows the style saved as paper under the name Line", () => {
+    expect(lookStyleNames().paper).toBe("Line");
   });
 });

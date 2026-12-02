@@ -44,6 +44,7 @@ import {
   wordsOfLines,
   writableText,
 } from "../recognition/writer/known-layout";
+import { type RewrittenWord, finishedWords } from "../recognition/writer/known-fix";
 import type { InkSurface } from "./ink-surface";
 import type { WriteWordInHand } from "./word-check";
 import { WordPopover } from "./word-popover";
@@ -57,8 +58,21 @@ export interface KnownWriter {
   setUp(): void;
   writeKnown(
     texts: readonly string[],
-    options?: { stop?: () => boolean; seed?: number; exact?: boolean; attempts?: number },
-  ): Promise<{ lines: WrittenStroke[][]; sample: InkStroke[] } | null>;
+    options?: {
+      stop?: () => boolean;
+      seed?: number;
+      exact?: boolean;
+      attempts?: number;
+      fixWords?: boolean;
+    },
+  ): Promise<{
+    lines: WrittenStroke[][];
+    sample: InkStroke[];
+    /** Each line's measured x-height, model units (absent: every line keeps its own fit). */
+    xHeights?: (number | null)[];
+    /** Per line, words written again on their own (`fixWords`). */
+    rewritten?: ReadonlyMap<number, RewrittenWord>[];
+  } | null>;
 }
 
 /** The page's own writing: pen ink, no shapes, no mirrors of joined pages. */
@@ -256,6 +270,7 @@ export class WriteInHand {
         stop,
         seed: freshSeed(),
         attempts: REWRITE_ATTEMPTS,
+        fixWords: true,
       });
     } catch (error) {
       console.warn("FineNotes: writing in your hand stopped", error);
@@ -277,7 +292,15 @@ export class WriteInHand {
     const hand = spacingOf(measureHand(writing), measureHand(sample));
     const pen = penFor(writing, box);
     const plan = layoutFor(page, box, hand, pen.size);
-    const words = wordsOfLines(written.lines, plan.xHeight, pressureOf(writing));
+    // Lines one size, misread words written again, lone marks drawn (known-fix.ts).
+    const words = finishedWords(
+      pieces,
+      written.lines,
+      written.xHeights ?? written.lines.map(() => null),
+      written.rewritten ?? [],
+      plan.xHeight,
+      pressureOf(writing),
+    );
     // The pieces back into their paragraphs.
     let at = 0;
     const flowedParagraphs = paragraphs.map((chunks) => {

@@ -266,6 +266,7 @@ export const surface = {
   "surface.command.writeAnswer": "Write answer",
   "surface.textBox.page": "Page text box",
   "surface.textBox.resize": "Text box width",
+  "surface.textBox.height": "Text box height",
   "surface.textBox.scale": "Scale text",
   "surface.textBox.rotate": "Rotate text box",
   "surface.shapeType.rectangle": "Rectangle",

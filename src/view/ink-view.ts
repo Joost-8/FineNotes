@@ -508,6 +508,7 @@ import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
+import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
 import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
@@ -653,6 +654,7 @@ import { obsidianOpenUri } from "../model/home-link";
 import { familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
+import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 
@@ -5041,7 +5043,11 @@ export class InkView extends TextFileView {
         },
         onLaserColorChange: (color) => {
           this.settings.laserDefaultColor = color;
+          this.surface?.refreshPenCursor();
           void this.plugin.saveSettings();
+        },
+        onLaserInHandChange: () => {
+          this.surface?.refreshPenCursor();
         },
         onLaserSustainChange: (on) => {
           this.plugin.setLaserSustain(on);
@@ -6638,13 +6644,16 @@ export class InkView extends TextFileView {
     };
     // The PDF this notebook's export last wrote under its typed name: the only file it replaces (#318).
     // Its Companion PDF's file is its own too (one rule for both, #310).
+    // Without annotations (#387) it replaces neither: those files carry the ink.
+    const clean = { on: false };
     const own = (): string | undefined =>
-      ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
-      this.companion.ownIn(folder);
+      clean.on
+        ? undefined
+        : (ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
+          this.companion.ownIn(folder));
     const preview = this.previewSources();
-    // Plain paper or with the template, with the tapes or without, as the
-    // dialog's switches were last left.
-    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings);
+    // As the dialog's switches stand: paper, tapes, margins, annotations.
+    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings, clean.on);
     const taped = doc.pages.some((page) => page.strokes.some(isTape));
     new ExportPdfModal(this.app, {
       noun: this.isSinglePage ? "page" : "notebook",
@@ -6652,8 +6661,9 @@ export class InkView extends TextFileView {
       currentPage: Math.max(0, Math.min(total - 1, this.surface?.currentPage ?? 0)),
       // As the page exports: without its margins when they are left out.
       pageSize: (i) => {
-        const page = doc.pages[i];
-        if (!page) return { width: 0, height: 0 };
+        const shown = doc.pages[i];
+        if (!shown) return { width: 0, height: 0 };
+        const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
         return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
       },
@@ -6676,6 +6686,7 @@ export class InkView extends TextFileView {
         this.settings.exportPlainPaper = plain;
         void this.plugin.saveSettings();
       },
+      ...annotationsSwitch(doc.pages, clean),
       withoutTapes: this.settings.exportWithoutTapes === true,
       ...(doc.pages.some(hasMargin)
         ? {
@@ -6702,6 +6713,7 @@ export class InkView extends TextFileView {
       },
       pdfName: exportNamesOf(this.settings.exportNames)[note.path]?.name ?? "",
       setPdfName: (typed, file) => {
+        if (clean.on) return; // the notebook's own export stays the one with its ink
         const names = exportNamesOf(this.settings.exportNames);
         this.settings.exportNames = rememberPdfName(names, note.path, typed, file);
         void this.plugin.saveSettings();
@@ -6731,7 +6743,13 @@ export class InkView extends TextFileView {
           const { name, replaces } = pdfName(typed ?? "", free, taken(), own());
           const path = inFolder(name);
           await ensureFolder(exports);
-          const how = { whole: pages.length === total, typed: typed ?? "", replaces, type };
+          const how = {
+            whole: pages.length === total,
+            typed: typed ?? "",
+            replaces,
+            type,
+            clean: clean.on,
+          };
           return this.companion.saveExport(path, bytes, how);
         }
         // Pictures: one file, or a new folder of them. Named at save time too.
@@ -10113,35 +10131,6 @@ function markStroke(
     pts: presetGeometry(preset, { x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh }, 0.5),
     shape: preset,
   };
-}
-
-/**
- * Whether Obsidian's own drag manager is dragging something now (a file, a
- * link, a heading, a tab): such a drop is Obsidian's, never text to write.
- */
-function obsidianDragging(app: unknown): boolean {
-  return !!(app as { dragManager?: { draggable?: unknown } }).dragManager?.draggable;
-}
-
-/**
- * The vault files Obsidian is dragging now (one file, or a selection from its
- * file list), read from its drag manager, which is not in the public API: an
- * empty list when there is none, or when a later Obsidian changes its shape.
- */
-function draggedVaultFiles(app: unknown): TFile[] {
-  const draggable = (
-    app as {
-      dragManager?: { draggable?: { type?: unknown; file?: unknown; files?: unknown } | null };
-    }
-  ).dragManager?.draggable;
-  if (!draggable) return [];
-  const all: unknown[] =
-    draggable.type === "file"
-      ? [draggable.file]
-      : draggable.type === "files" && Array.isArray(draggable.files)
-        ? draggable.files
-        : [];
-  return all.filter((file): file is TFile => file instanceof TFile);
 }
 
 /** Whether an event's target is a field the user types in, which takes its own drops. */

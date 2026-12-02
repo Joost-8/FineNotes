@@ -318,8 +318,14 @@ const RECT_CORNER_TOL_DEG = 26;
  * rects measured ≤ 13° and a skewed square 2°.
  */
 const RECT_MAX_CONVERGENCE_DEG = 20;
-/** Rect: within this of an axis, snap the box to axis-aligned. */
-const RECT_AXIS_SNAP_DEG = 6;
+/**
+ * Rect: within this of an axis, snap the box to axis-aligned. A box is
+ * sketched level more often than not, and a quick one leans: the real
+ * Pencil rectangles in the fixtures lean 4°, and at 6° a box sketched 8°
+ * off snapped crooked (discussion #382). Past this it was drawn at a slant
+ * on purpose and keeps its angle; the rotate knob turns it from there.
+ */
+const RECT_AXIS_SNAP_DEG = 15;
 /** Rect: RDP tolerance as a fraction of the bounding-box diagonal. */
 const RECT_SIMPLIFY_FRACTION = 0.025;
 /** Rect: a simplified vertex turning less than this is not a corner. */

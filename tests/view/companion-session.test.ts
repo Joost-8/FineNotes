@@ -18,7 +18,7 @@ const { emptyDocument } = await import("../../src/model/document");
 
 const ID = "a3f9211234567890";
 
-function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string }) {
+function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string; pdfPath?: string }) {
   const file = new TFile("School/Cell.notebook.md");
   const doc = emptyDocument();
   const leaf = {};
@@ -36,11 +36,18 @@ function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string })
       entry.dirty = true;
     }),
     requestExport: vi.fn(async () => {}),
+    moveTo: vi.fn(async () => {}),
+    writeExport: vi.fn(async () => {}),
+  };
+  const vault = {
+    getFileByPath: () => null,
+    createBinary: vi.fn(async () => {}),
+    modifyBinary: vi.fn(async () => {}),
   };
   const saveNow = vi.fn(async () => {});
   const session = new CompanionSession(
     {
-      app: {} as never,
+      app: { vault } as never,
       file: () => file as never,
       body: () => `---\nfinenotes-companion-id: "${ID}"\n---\n`,
       setBody: () => undefined,
@@ -62,6 +69,7 @@ function setup(entry: { enabled: boolean; dirty: boolean; optionsKey?: string })
   return {
     session,
     manager,
+    vault,
     saveNow,
     leaf,
     file,
@@ -118,6 +126,37 @@ describe("a notebook left for another tab", () => {
     s.hide();
     await vi.advanceTimersByTimeAsync(LEFT_EXPORT_MS);
     expect(s.manager.requestExport).not.toHaveBeenCalled();
+  });
+});
+
+describe("an export without annotations (#387)", () => {
+  const how = (clean: boolean) => ({
+    whole: true,
+    typed: "Lecture 3 clean",
+    replaces: false,
+    type: "application/pdf",
+    clean,
+  });
+  const bytes = new Uint8Array([1, 2, 3]);
+
+  it("never moves or writes the Companion PDF, which stands for the notebook with its ink", async () => {
+    const s = setup({ enabled: true, dirty: false, pdfPath: "School/Lecture 3.pdf" });
+    await s.session.saveExport("School/Lecture 3 clean.pdf", bytes, how(true));
+    await s.session.saveExport("School/Lecture 3.pdf", bytes, how(true));
+    expect(s.manager.moveTo).not.toHaveBeenCalled();
+    expect(s.manager.writeExport).not.toHaveBeenCalled();
+    expect(s.vault.createBinary).toHaveBeenCalledTimes(2);
+    // With its annotations the same export is the companion's, as before.
+    await s.session.saveExport("School/Lecture 3 clean.pdf", bytes, how(false));
+    expect(s.manager.moveTo).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not offered Keep updated", async () => {
+    const s = setup({ enabled: false, dirty: false });
+    const clean = await s.session.saveExport("School/Clean.pdf", bytes, how(true));
+    expect(clean.keepUpdated).toBeUndefined();
+    const inked = await s.session.saveExport("School/Inked.pdf", bytes, how(false));
+    expect(inked.keepUpdated).toBeTypeOf("function");
   });
 });
 
