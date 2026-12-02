@@ -260,7 +260,8 @@ export class SearchPanel {
     this.relist();
     this.current = keepCurrent(was, this.results);
     // The same list, as most pages read make it: nothing to draw.
-    if (this.total > 0 && before.total === this.total && sameResults(before.results, this.results)) return;
+    if (this.total > 0 && before.total === this.total && sameResults(before.results, this.results))
+      return;
     this.render(Math.max(this.rows.length, ROW_BATCH));
   }
 
