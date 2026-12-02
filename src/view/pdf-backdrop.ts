@@ -147,6 +147,15 @@ function noCanvas(): PdfMiss {
   return { ok: false, reason: t("surface.pdf.noCanvas"), retry: true };
 }
 
+/** The file is there but cannot be opened or drawn (half a sync, say): which file, and why. */
+function unreadable(path: string, error: unknown): PdfMiss {
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  return {
+    ok: false,
+    reason: t("view.pdfTabs.unreadable", { name, message: errorMessage(error) }),
+  };
+}
+
 export type PdfEntry = PdfRaster | PdfMiss;
 
 // --- Minimal structural types for Obsidian's bundled pdf.js -----------------
@@ -692,7 +701,7 @@ export class PdfBackdropCache {
       const area = { geometry, exact: true, ...(frame ? { frame } : {}) };
       return await this.rasterise(path, page, deviceScale, area);
     } catch (error) {
-      return { ok: false, reason: errorMessage(error) };
+      return unreadable(path, error);
     }
   }
 
@@ -717,7 +726,7 @@ export class PdfBackdropCache {
       if (job.cancelled) continue;
       this.running.add(job);
       void this.rasterise(job.path, job.page, job.dprScale, job.area, job)
-        .catch((error: unknown): PdfEntry => ({ ok: false, reason: errorMessage(error) }))
+        .catch((error: unknown): PdfEntry => unreadable(job.path, error))
         .then((entry) => {
           this.running.delete(job);
           const refused = !entry.ok && entry.retry === true;
