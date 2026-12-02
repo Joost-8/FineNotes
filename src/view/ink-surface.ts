@@ -175,8 +175,14 @@ import {
   transformOf,
   withRotation,
 } from "../canvas/image-geometry";
-import { TurnSnap, shapeAngleOf } from "../canvas/turn-snap";
-import { type ShapeFrame, fromFrame, shapeFrameOf, toFrame } from "../canvas/shape-frame";
+import { TurnSnap } from "../canvas/turn-snap";
+import {
+  type ShapeFrame,
+  fromFrame,
+  shapeAngle,
+  shapeFrameOf,
+  toFrame,
+} from "../canvas/shape-frame";
 import {
   cropResult,
   croppedBox,
@@ -19028,8 +19034,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    */
   private pageAngleOf(sel: GroupSelection): number {
     const only = selectedCount(sel) === 1;
-    if (only && sel.strokes.length === 1 && sel.strokes[0].shape !== undefined) {
-      return shapeAngleOf(sel.strokes[0].pts) ?? 0;
+    const lone = sel.strokes[0];
+    if (only && sel.strokes.length === 1 && lone.shape !== undefined) {
+      return shapeAngle(lone.shape, lone.pts) ?? 0;
     }
     // A picture, or a sticky note with its ink.
     if (sel.images.length === 1 && loneNote(sel) !== null) return rotationOf(sel.images[0]);
@@ -19952,19 +19959,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return isWholeClosedShape(stroke) ? stroke : null;
   }
 
-  /** Where the dot for `side` sits, page space: just outside the frame's side. */
-  private linkDotPoint(bounds: Bounds, side: ConnectorSide, tilt: ShapeFrame | null): Pt {
-    // Just outside the frame, however far out the frame stands; a turned one's sides.
-    const b = tilt?.bounds ?? bounds;
+  /**
+   * Where the dot for `side` sits, page space: just outside the middle of
+   * that side of the upright bounds, however far out the frame stands. A
+   * turned shape's dots stay upright too: its arrow leaves along the page's
+   * axes (`sideAnchor`), and a dot shows where.
+   */
+  private linkDotPoint(bounds: Bounds, side: ConnectorSide): Pt {
     const pad = (this.framePad + LINK_DOT_GAP_PX) / this.unitScale;
     const grown: Bounds = {
-      minX: b.minX - pad,
-      minY: b.minY - pad,
-      maxX: b.maxX + pad,
-      maxY: b.maxY + pad,
+      minX: bounds.minX - pad,
+      minY: bounds.minY - pad,
+      maxX: bounds.maxX + pad,
+      maxY: bounds.maxY + pad,
     };
-    const at = sideMiddle(grown, side);
-    return tilt ? fromFrame(tilt, at) : at;
+    return sideMiddle(grown, side);
   }
 
   /** Where the rotate knob is, page space: below the frame, a turned shape's own. */
@@ -19997,9 +20006,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       dot.addEventListener("pointerdown", this.onSelectionPointerDown);
     }
     const scale = this.unitScale;
-    const tilt = sel ? this.tiltOf(sel) : null;
     CONNECTOR_SIDES.forEach((side, i) => {
-      const at = this.linkDotPoint(bounds, side, tilt);
+      const at = this.linkDotPoint(bounds, side);
       (el.children[i] as HTMLElement).setCssStyles({
         left: `${(box.x + at.x) * scale}px`,
         top: `${(box.y + at.y) * scale}px`,
@@ -20023,7 +20031,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     let side: ConnectorSide | null = null;
     let best = LINK_DOT_HIT_RADIUS_PX / scale;
     for (const s of CONNECTOR_SIDES) {
-      const at = this.linkDotPoint(bounds, s, tilt);
+      const at = this.linkDotPoint(bounds, s);
       const d = Math.hypot(at.x - from.x, at.y - from.y);
       if (d <= best) {
         best = d;
@@ -20540,14 +20548,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const before = lone ? strokeBounds(lone.stroke) : null;
     if (!lone || !before) return false;
     const reach = POINT_HIT_RADIUS_PX / this.unitScale;
-    const f = this.selectionFrameOf(this.groupBounds(sel) ?? before);
-    // The frame's corner squares, while they show, keep the presses nearer them.
+    // The frame's corner squares, while they show, keep the presses nearer
+    // them: a turned shape's where its turned frame draws them.
+    const tilt = this.tiltOf(sel);
+    const f = this.selectionFrameOf(tilt?.bounds ?? this.groupBounds(sel) ?? before);
+    const square = (x: number, y: number): Pt => (tilt ? fromFrame(tilt, { x, y }) : { x, y });
     const corners = this.selectionCorners
       ? [
-          { x: f.minX, y: f.minY },
-          { x: f.maxX, y: f.minY },
-          { x: f.maxX, y: f.maxY },
-          { x: f.minX, y: f.maxY },
+          square(f.minX, f.minY),
+          square(f.maxX, f.minY),
+          square(f.maxX, f.maxY),
+          square(f.minX, f.maxY),
         ]
       : [];
     const handle = pickPointHandle(lone.handles.at, from, reach, corners);

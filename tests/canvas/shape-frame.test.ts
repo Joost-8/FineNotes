@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { fromFrame, shapeFrameOf, toFrame } from "../../src/canvas/shape-frame";
+import { fromFrame, shapeAngle, shapeFrameOf, toFrame } from "../../src/canvas/shape-frame";
 import { SHAPE_PRESETS, presetGeometry, transformShape } from "../../src/ink/shape-geometry";
 
 const DEG = Math.PI / 180;
@@ -108,5 +108,26 @@ describe("toFrame and fromFrame", () => {
     const b = frame.bounds;
     expect([b.minX, b.maxX].some((x) => Math.abs(x - corner.x) < 0.05)).toBe(true);
     expect([b.minY, b.maxY].some((y) => Math.abs(y - corner.y) < 0.05)).toBe(true);
+  });
+});
+
+describe("shapeAngle (where the rotate knob starts)", () => {
+  it("reads every level box, rounded box and diamond as level, as the frame does", () => {
+    for (const kind of ["rect", "roundrect", "diamond", "ellipse"] as const) {
+      expect(Math.abs(shapeAngle(kind, wide(kind)) ?? NaN), kind).toBeLessThan(0.01 * DEG);
+    }
+  });
+
+  it("reads a turned box at the angle its frame lies along", () => {
+    for (const kind of ["rect", "roundrect", "diamond", "ellipse"] as const) {
+      for (const deg of [-30, 12, 40]) {
+        const pts = turned(wide(kind), deg, 200, 160);
+        expect(shapeAngle(kind, pts), `${kind} ${deg}`).toBeCloseTo(
+          shapeFrameOf(kind, pts)?.angle ?? NaN,
+          6,
+        );
+        expect((shapeAngle(kind, pts) ?? NaN) / DEG, `${kind} ${deg}`).toBeCloseTo(deg, 0);
+      }
+    }
   });
 });

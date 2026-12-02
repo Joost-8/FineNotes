@@ -115,6 +115,18 @@ export function shapeFrameOf(kind: ShapeKind, pts: readonly number[]): ShapeFram
 }
 
 /**
+ * The angle the rotate knob's readout and page steps start from: the one the
+ * frame lies along, so a shape the frame shows level reads 0° and turns back
+ * onto level (a rounded box or a diamond read by its spread would not). A
+ * kind with no angle of its own (a star, a triangle) as the knob reads it.
+ */
+export function shapeAngle(kind: ShapeKind, pts: readonly number[]): number | null {
+  if (!OWN_ANGLE.has(kind)) return shapeAngleOf(pts);
+  const along = ownAngle(kind, pts);
+  return along === null ? null : quarterFold(along);
+}
+
+/**
  * The angle a shape's frame lies along, before folding. A diamond is level
  * when its diagonals are, not its sides. A box's longest side, read
  * directly: a rounded box's points crowd into its corners, which tilts the
