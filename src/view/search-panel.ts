@@ -24,18 +24,20 @@
 import { setIcon } from "obsidian";
 import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
+import { type PageText, hasTranscripts, queryTerms } from "../search/notebook-search";
 import {
-  type PageText,
-  type SourceKind,
-  hasTranscripts,
-  queryTerms,
-} from "../search/notebook-search";
-import { type SearchResult, keepCurrent, listResults, stepResult } from "../search/search-results";
+  type SearchResult,
+  keepCurrent,
+  listResults,
+  sameResults,
+  stepResult,
+} from "../search/search-results";
 import { afterPainted } from "./after-painted";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { type FeatureHost, featureHits, featureRow } from "./feature-rows";
 import { winOf } from "./host-window";
 import { PANEL_SLIDE_MS, prefersReducedMotion } from "./motion";
+import { ROW_BATCH, SearchRows } from "./search-rows";
 import { onTap } from "./selection-bar";
 
 export interface SearchPanelHost {
@@ -57,21 +59,6 @@ export interface SearchPanelHost {
   onClose(): void;
   /** Open a feature the words meant: its tip, or its switch. */
   features?: FeatureHost;
-}
-
-/** Rows made at once; more as the list is scrolled or stepped near its end. */
-const ROW_BATCH = 150;
-
-const KIND_ICONS: Record<SourceKind, string> = {
-  handwriting: "pen-line",
-  text: "type",
-  pdf: "file-text",
-};
-
-function kindLabel(kind: SourceKind): string {
-  if (kind === "handwriting") return t("view.search.kindHandwriting");
-  if (kind === "text") return t("view.search.kindText");
-  return t("view.search.kindPdf");
 }
 
 /**
@@ -170,7 +157,11 @@ export class SearchPanel {
   private results: SearchResult[] = [];
   private total = 0;
   private current: number | null = null;
-  private rows: HTMLElement[] = [];
+  private readonly rows: SearchRows;
+  /** The list was scrolled: only then is it put back, which costs a layout. */
+  private scrolled = false;
+  /** The rows of what FineNotes can do with the words, after the results. */
+  private features: HTMLElement[] = [];
   private open = false;
   private slide: Animation | null = null;
   private stopWait: (() => void) | null = null;
@@ -217,9 +208,11 @@ export class SearchPanel {
     this.empty = this.el.createDiv({ cls: "goodobsidian-searchpanel-empty" });
     this.list = this.el.createDiv({ cls: "goodobsidian-searchpanel-list" });
     this.list.setAttribute("role", "listbox");
-    this.list.addEventListener("scroll", () => this.fillTo(this.rows.length + 1, true), {
-      passive: true,
+    this.rows = new SearchRows(this.list, (result) => {
+      const at = keepCurrent(result, this.results);
+      if (at !== null) this.choose(at);
     });
+    this.list.addEventListener("scroll", () => this.fillOnScroll(), { passive: true });
 
     this.field.addEventListener("input", () => this.search());
     this.el.addEventListener("keydown", (event) => this.onKey(event));
@@ -263,9 +256,12 @@ export class SearchPanel {
     this.index = index;
     if (!this.open || !this.query) return;
     const was = this.current !== null ? this.results[this.current] : null;
+    const before = { results: this.results, total: this.total };
     this.relist();
     this.current = keepCurrent(was, this.results);
-    this.render();
+    // The same list, as most pages read make it: nothing to draw.
+    if (this.total > 0 && before.total === this.total && sameResults(before.results, this.results)) return;
+    this.render(Math.max(this.rows.length, ROW_BATCH));
   }
 
   close(): void {
@@ -367,7 +363,8 @@ export class SearchPanel {
     this.relist();
     this.current = null;
     this.render();
-    this.list.scrollTop = 0;
+    if (this.scrolled) this.list.scrollTop = 0;
+    this.scrolled = false;
   }
 
   private relist(): void {
@@ -380,18 +377,15 @@ export class SearchPanel {
     const result = this.results[at];
     if (!result) return;
     this.current = at;
-    this.fillTo(at + 1);
-    this.rows.forEach((row, i) => {
-      row.toggleClass("is-current", i === at);
-      row.setAttribute("aria-selected", String(i === at));
-    });
+    if (at >= this.rows.length) this.rows.show(this.results, at + 1, at);
+    this.rows.mark(at);
     this.updatePosition();
     this.scrollToCurrent();
     this.host.goTo(result, this.query);
   }
 
   private scrollToCurrent(): void {
-    const row = this.current !== null ? this.rows[this.current] : undefined;
+    const row = this.current !== null ? this.rows.el(this.current) : undefined;
     row?.scrollIntoView({ block: "nearest" });
   }
 
@@ -412,10 +406,10 @@ export class SearchPanel {
 
   // --- Drawing --------------------------------------------------------------
 
-  private render(): void {
-    this.list.empty();
-    this.rows = [];
-    this.fillTo(Math.max(ROW_BATCH, (this.current ?? 0) + 1));
+  private render(count = ROW_BATCH): void {
+    this.rows.show(this.results, Math.max(count, (this.current ?? 0) + 1), this.current);
+    this.features.forEach((row) => row.remove());
+    this.features = [];
     const hidden = this.host.features?.hiddenFeatures() ?? [];
     const features = this.host.features ? featureHits(this.query, undefined, hidden) : [];
     this.list.toggleClass("has-features", features.length > 0);
@@ -427,56 +421,18 @@ export class SearchPanel {
     this.empty.setText(nothing ? this.hint() : "");
   }
 
-  /**
-   * Make rows up to `count` (the next batch, from a scroll: only once the
-   * list is scrolled near its end), before the feature rows.
-   */
-  private fillTo(count: number, fromScroll = false): void {
-    if (fromScroll) {
-      const near = this.list.scrollTop + this.list.clientHeight > this.list.scrollHeight - 400;
-      if (!near) return;
-      count = this.rows.length + ROW_BATCH;
-    }
-    const end = Math.min(count, this.results.length);
-    const before = this.list.querySelector(".goodobsidian-feature-row");
-    for (let i = this.rows.length; i < end; i++) {
-      const row = this.row(this.results[i], i);
-      if (before) this.list.insertBefore(row, before);
-      this.rows.push(row);
-    }
-  }
-
-  private row(result: SearchResult, at: number): HTMLElement {
-    const row = this.list.createEl("button", {
-      cls: "goodobsidian-searchpanel-row clickable-icon",
-      attr: { type: "button", role: "option" },
-    });
-    const current = at === this.current;
-    row.toggleClass("is-current", current);
-    row.setAttribute("aria-selected", String(current));
-    const kind = row.createSpan({
-      cls: "goodobsidian-searchpanel-kind",
-      attr: { "aria-label": kindLabel(result.kind), role: "img" },
-    });
-    setIcon(kind, KIND_ICONS[result.kind]);
-    const words = row.createSpan({ cls: "goodobsidian-searchpanel-snippet" });
-    const { before, match, after } = result.snippet;
-    words.appendText(before);
-    words.createSpan({ cls: "goodobsidian-searchpanel-match", text: match });
-    words.appendText(after);
-    row.createSpan({
-      cls: "goodobsidian-searchpanel-page",
-      text: String(result.pageIndex + 1),
-      attr: { "aria-label": t("view.search.page", { page: result.pageIndex + 1 }) },
-    });
-    onTap(row, () => this.choose(at));
-    return row;
+  /** More rows, once the list is scrolled near its end. */
+  private fillOnScroll(): void {
+    this.scrolled = true;
+    if (this.rows.length >= this.results.length) return;
+    const near = this.list.scrollTop + this.list.clientHeight > this.list.scrollHeight - 800;
+    if (near) this.rows.show(this.results, this.rows.length + ROW_BATCH, this.current);
   }
 
   private featureRow(feature: Feature): void {
     const host = this.host.features;
     if (!host) return;
-    featureRow(this.list, feature, host, undefined, () => this.render());
+    this.features.push(featureRow(this.list, feature, host, undefined, () => this.render()));
   }
 
   /** "3 / 75" while on a match, "75" before one is chosen; a listed cap shows as "1000+". */
