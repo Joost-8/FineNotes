@@ -22,7 +22,7 @@ import {
   pageLook,
 } from "../canvas/backdrop";
 import { t } from "../i18n/translate";
-import { type PdfDraw, invertPdfArea } from "../canvas/night";
+import { type PdfDraw, drawWithin, invertPdfArea } from "../canvas/night";
 import type { BackdropPainter } from "../canvas/renderer";
 import { tilesFor } from "../canvas/pdf-tiles";
 import {
@@ -420,17 +420,18 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       entry || this.level !== null
         ? null
         : this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, true);
-    if (entry) this.paintEntry(ctx, entry, geometry, paper, draws, backdrop.frame);
+    if (entry) this.paintEntry(ctx, entry, geometry, paper, draws, backdrop.frame, target?.region);
     else if (sharper) {
       // A thumbnail of a page the view already drew sharper: drawn from that,
       // never rendered again for itself.
-      this.paintEntry(ctx, sharper, geometry, paper, draws, backdrop.frame);
+      this.paintEntry(ctx, sharper, geometry, paper, draws, backdrop.frame, target?.region);
     } else {
       // Not rasterised at this scale yet: the page at another scale if one is
       // cached (a zoom just changed it), else plain paper; repaint when the
       // bitmap arrives.
       const stand = this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area);
-      if (stand) this.paintEntry(ctx, stand, geometry, paper, draws, backdrop.frame);
+      if (stand)
+        this.paintEntry(ctx, stand, geometry, paper, draws, backdrop.frame, target?.region);
       else fillPaper(ctx, geometry, paper);
       this.pdf.request(backdrop.path, backdrop.page, scale, area);
     }
@@ -453,8 +454,15 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         const { box, canvas } = patch;
         const bounds = { minX: box.x, minY: box.y, maxX: box.x + box.w, maxY: box.y + box.h };
         if (!canvas.width || !canvas.height || !boundsMeet(bounds, region)) continue;
-        ctx.drawImage(canvas, box.x, box.y, box.w, box.h);
-        draws.push({ source: canvas, x: box.x, y: box.y, w: box.w, h: box.h });
+        drawWithin(ctx, canvas, box, region);
+        draws.push({
+          source: canvas,
+          x: box.x,
+          y: box.y,
+          w: box.w,
+          h: box.h,
+          ...(region ? { region } : {}),
+        });
       }
     }
     ctx.restore();
@@ -534,6 +542,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     paper: PaperTheme,
     draws: PdfDraw[] = [],
     frame?: PdfFrame,
+    region?: Bounds,
   ): void {
     if (!entry.ok) {
       // The page still exists and the ink is still drawn over it.
@@ -554,8 +563,8 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       const h = canvas.height * k;
       box = { x: f.x + (f.width - w) / 2, y: f.y + (f.height - h) / 2, w, h };
     }
-    ctx.drawImage(canvas, box.x, box.y, box.w, box.h);
-    draws.push({ source: canvas, ...box });
+    drawWithin(ctx, canvas, box, region);
+    draws.push({ source: canvas, ...box, ...(region ? { region } : {}) });
   }
 }
 
