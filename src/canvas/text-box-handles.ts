@@ -175,6 +175,71 @@ export function dragTurnedSide(
   return { x: start.x + shift.x, y: start.y + shift.y, w: next.w };
 }
 
+/** A pill on the top or bottom edge: it sets the box's height (#387). */
+export type TextEdge = "n" | "s";
+
+/** Any pill: a side sets the width, an edge the height. */
+export type TextPill = TextSide | TextEdge;
+
+/**
+ * An edge pill dragged `dx`, `dy` page px on a box turned `r`: the height
+ * along the box's own y axis, never below `textH` (the height its text
+ * needs), and the other edge stays where it was on the page. An upright
+ * box stays on its page (`pageH` tall). `h` is left out when the drag ends
+ * within `snap` page px of the text's height: the box grows with its text
+ * again.
+ */
+export function dragEdge(
+  start: TextFrame,
+  r: number,
+  edge: TextEdge,
+  dx: number,
+  dy: number,
+  pageH: number,
+  textH: number,
+  snap: number,
+): { x: number; y: number; h?: number } {
+  const along = turnVec(dx, dy, -r).y;
+  const floor = Math.max(0, textH);
+  const bottom = start.y + start.h;
+  let h: number;
+  if (edge === "s") {
+    // Turned, the page's edge says nothing about the box's own axis.
+    const room = r === 0 ? Math.max(floor, pageH - start.y) : Infinity;
+    h = clamp(start.h + along, floor, room);
+  } else {
+    h = clamp(start.h - along, floor, r === 0 ? Math.max(floor, bottom) : Infinity);
+  }
+  const auto = h - floor <= snap;
+  if (auto) h = floor;
+  // The top pill moves the corner along the box's own left edge.
+  const shift = edge === "n" ? turnVec(0, start.h - h, r) : { x: 0, y: 0 };
+  return { x: start.x + shift.x, y: start.y + shift.y, ...(auto ? {} : { h }) };
+}
+
+/**
+ * Where any pill leaves a box: a side pill sets the width and keeps a fixed
+ * height (`fixed`), an edge pill sets the height and keeps the width.
+ */
+export function dragPill(
+  start: TextFrame,
+  fixed: boolean,
+  r: number,
+  pill: TextPill,
+  dx: number,
+  dy: number,
+  page: { width: number; height: number },
+  minW: number,
+  textH: number,
+  snap: number,
+): { x: number; y: number; w: number; h?: number } {
+  if (pill === "n" || pill === "s") {
+    return { w: start.w, ...dragEdge(start, r, pill, dx, dy, page.height, textH, snap) };
+  }
+  const next = dragTurnedSide(start, r, pill, dx, dy, page.width, minW);
+  return fixed ? { ...next, h: start.h } : next;
+}
+
 /** Whether a press has travelled far enough (screen px) to be a drag, not a tap. */
 export function isDrag(dx: number, dy: number, slop: number): boolean {
   return Math.hypot(dx, dy) > slop;

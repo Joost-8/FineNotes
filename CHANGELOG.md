@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Text box height**: a text box has a pill on its top and bottom edge too, which makes the box taller or shorter without changing the size of its text; it never goes below the text, and dragged back to the text it grows with what you type again (#387).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting

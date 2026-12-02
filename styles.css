@@ -2704,6 +2704,23 @@ body.is-mobile.goodobsidian-dialog-typing .app-container {
   right: -12px;
 }
 
+/* The top and bottom pills set the height, never below the text (#387). */
+.goodobsidian-page-textbox-handle.is-side:is(.is-n, .is-s) {
+  inset: -12px 10px auto;
+  width: auto;
+  height: 24px;
+  cursor: ns-resize;
+}
+
+.goodobsidian-page-textbox-handle.is-side.is-s {
+  inset: auto 10px -12px;
+}
+
+.goodobsidian-page-textbox-handle.is-side:is(.is-n, .is-s)::after {
+  width: min(26px, max(6px, calc(100% - 4px)));
+  height: 8px;
+}
+
 .goodobsidian-page-textbox-handle.is-corner::after {
   width: 11px;
   height: 11px;
