@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Room for notes below slides.** ⋯ › Margin has a new side, Room below: the page grows under its PDF with lined paper, and the slide keeps its size. Import PDF › Write on it asks once for room beside or below every page it adds (discussion #383).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
