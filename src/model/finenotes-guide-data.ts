@@ -1885,7 +1885,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Move, resize and turn a selection",
     words: "move, drag, resize, scale, rotate, turn, handles, knob",
-    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape shows its handles at once.',
+    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape, or anything the rectangular lasso selects, shows its handles at once.',
     where: "Select, then drag; tap the handles button in the bar for resize handles.",
     feature: "turnKnob",
   },

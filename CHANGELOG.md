@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- A selection made with the rectangular lasso shows its resize handles
+  straight away; the button beside ⋯ still hides them.
+
 ### Fixed
 
 - Dragging a text box right after selecting it moves only the box: the page

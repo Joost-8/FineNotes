@@ -149,6 +149,8 @@ import {
   smoothPath,
   selectionBounds,
   isLoneShape,
+  startsWithHandles,
+  type HandlesStart,
   strokeInLasso,
   textBoxFrame,
 } from "../canvas/lasso";
@@ -14574,7 +14576,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       this.showEmptyLasso(lasso.box, lasso.mode === "rect" ? loop : smoothPath(loop), lasso.to);
       return;
     }
-    this.selectInside(lasso.box, loop);
+    this.selectInside(lasso.box, loop, lasso.mode);
     const made = this.liveSelection();
     const picked = made ? this.groupBounds(made) : null;
     if (made && picked && b) this.selectionArea = { pageId: made.pageId, loop: { ...b }, picked };
@@ -14871,7 +14873,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /** Select what the lasso encloses on its page, as far as its switches allow. */
-  private selectInside(box: PageBox, loop: readonly number[]): void {
+  private selectInside(box: PageBox, loop: readonly number[], mode?: LassoMode): void {
     const page = this.pageAt(box.index);
     if (!page) return;
     // A new selection: what an earlier one picked up and left unused goes back.
@@ -14898,7 +14900,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
         (lists.equations ??= []).push(...picked.movedOf("equations"));
       }
     }
-    this.select(page.id, lists);
+    this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
     if (picked && this.selection) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
@@ -15306,7 +15308,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Make a selection on one page: nothing, one picture on its own (it keeps
    * its resize and rotate handles), or the group frame for anything else.
    */
-  private select(pageId: string, elements: ElementLists): void {
+  private select(pageId: string, elements: ElementLists, start: HandlesStart = {}): void {
     this.clearSelection();
     this.deselectImage();
     const { textBoxes } = elements;
@@ -15354,10 +15356,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     };
     // A lone connector (a line, a curve, an elbow) shows its bend handles
     // straight away and no resize frame, as Goodnotes' does; other shapes
-    // their resize handles, the corner points behind the bar's button.
+    // their resize handles, and so on (`startsWithHandles`).
     const connector = this.loneShape(this.selection)?.handles.connector !== undefined;
-    this.selectionCorners =
-      !connector && (isLoneShape(this.selection) || this.loneTape(this.selection) !== null);
+    const lone = isLoneShape(this.selection) || this.loneTape(this.selection) !== null;
+    this.selectionCorners = startsWithHandles({ lone, connector, ...start });
     this.shapePointsOn = connector;
     this.syncSelectionOverlay();
   }
@@ -18398,6 +18400,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     this.renderDry();
     this.syncTextBoxes();
+    const kept = this.selectionCorners;
     this.select(
       sel.pageId,
       sel === own
@@ -18407,6 +18410,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
             strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
+      { kept },
     );
     this.changed([sel.pageId]);
   }
