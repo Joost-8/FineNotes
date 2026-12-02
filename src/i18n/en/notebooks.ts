@@ -607,6 +607,11 @@ export const notebooks = {
     "Plain paper: lines, grid and dots are left out. Tap to export them.",
   "notebooks.export.templateHint":
     "Template: the paper's lines, grid and dots are exported. Tap for plain paper.",
+  "notebooks.export.annotations": "Annotations",
+  "notebooks.export.annotationsHint":
+    "Annotations: exported with the pages. Tap to export only the PDF and paper under them.",
+  "notebooks.export.annotationsOffHint":
+    "Annotations: left out, only the PDF and paper export. Tap to export them.",
   "notebooks.export.tapes": "Cover tapes",
   "notebooks.export.tapesOffHint":
     "Cover tapes: left out, so what is under them shows. Tap to export them.",

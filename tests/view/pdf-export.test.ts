@@ -13,7 +13,7 @@ vi.mock("../../src/canvas/renderer", () => ({
   hasOverInk: (page: { textBoxes: unknown[] }) => page.textBoxes.length > 0,
 }));
 const { renderPageThumbnail } = await import("../../src/canvas/renderer");
-const { exportPagesToPdf } = await import("../../src/view/pdf-export");
+const { exportPagesToPdf, withExportSwitches } = await import("../../src/view/pdf-export");
 const jpg = readFileSync(new URL("../export/fixtures/white.jpg", import.meta.url));
 const png = Uint8Array.from(
   Buffer.from(
@@ -124,6 +124,33 @@ describe("existing PDF export integration", () => {
     await exportPagesToPdf([page], { ...sources, withoutTapes: true }, { title: "T" });
     expect(drawn()).toEqual(["i"]);
     expect(page.strokes).toHaveLength(2);
+  });
+
+  it("exports the page alone when annotations are left out (#387)", async () => {
+    const ink: Stroke = {
+      id: "i",
+      color: "#000",
+      size: 2,
+      tool: "pen",
+      pts: [0, 0, 0.5, 9, 9, 0.5],
+    };
+    const page = {
+      ...blankPage("p1"),
+      strokes: [ink],
+      textBoxes: [{ id: "t1", x: 10, y: 20, w: 200, text: "Note", fontSize: 16 } as never],
+    };
+    const painted = (): { strokes: Stroke[]; textBoxes: unknown[] } =>
+      vi.mocked(renderPageThumbnail).mock.calls.at(-1)?.[1] as never;
+    await exportPagesToPdf([page], sources, { title: "T" });
+    expect(painted().strokes).toHaveLength(1);
+    expect(painted().textBoxes).toHaveLength(1);
+    const clean = withExportSwitches(sources, {}, true);
+    expect(clean.withoutAnnotations).toBe(true);
+    await exportPagesToPdf([page], clean, { title: "T" });
+    expect(painted().strokes).toEqual([]);
+    expect(painted().textBoxes).toEqual([]);
+    expect(page.strokes).toHaveLength(1);
+    expect(withExportSwitches(sources, {}).withoutAnnotations).toBe(false);
   });
 
   it("retains the existing ordinary-page export without needing source PDF access", async () => {

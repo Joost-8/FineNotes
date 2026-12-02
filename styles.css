@@ -11277,8 +11277,10 @@ body .goodobsidian-more input.goodobsidian-more-goto::placeholder {
 }
 
 /* The template switch, at the start of the actions: lit while pages export
-   with their lines, grid or dots; plain paper when not. */
-.goodobsidian-ask-actions button.goodobsidian-export-template {
+   with their lines, grid or dots; plain paper when not. The annotations
+   switch (#387) looks the same and sits before it. */
+.goodobsidian-ask-actions button.goodobsidian-export-template,
+.goodobsidian-ask-actions button.goodobsidian-export-annotations {
   width: var(--gob-touch);
   margin-right: auto;
   padding: 0;
@@ -11286,9 +11288,14 @@ body .goodobsidian-more input.goodobsidian-more-goto::placeholder {
   color: var(--text-muted);
 }
 
-.goodobsidian-ask-actions button.goodobsidian-export-template.is-active {
+.goodobsidian-ask-actions button.goodobsidian-export-template.is-active,
+.goodobsidian-ask-actions button.goodobsidian-export-annotations.is-active {
   background: hsla(var(--interactive-accent-hsl), 0.15);
   color: var(--interactive-accent);
+}
+
+.goodobsidian-ask-actions button.goodobsidian-export-annotations {
+  margin-right: 0;
 }
 
 .goodobsidian-export-choose button {

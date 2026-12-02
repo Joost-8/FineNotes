@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Export without annotations**: in a notebook made from a PDF, the pen switch in the Export dialog leaves your ink, highlights, text boxes and pictures out, so the PDF exports clean; the next export starts with them again (#387).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting

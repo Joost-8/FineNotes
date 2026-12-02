@@ -123,6 +123,7 @@ export default defineConfig({
         "src/model/companion-write.ts",
         "src/model/companion-hash.ts",
         "src/model/companion-options.ts",
+        "src/model/clean-page.ts",
         "src/model/companion-queue.ts",
         "src/model/note-export.ts",
         "src/model/inline-sketch.ts",
