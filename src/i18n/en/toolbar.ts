@@ -391,6 +391,7 @@ export const toolbar = {
     "Draw a line, circle or polygon and keep the pen still at the end: it snaps to a clean shape.",
   "toolbar.gesture.scribbleErase": "Scribble to erase",
   "toolbar.gesture.eraseAll": "Erase shapes and highlighter",
+  "toolbar.gesture.scribblePreview": "Show when a scribble will erase",
   "toolbar.gesture.scribbleEraseHint": "Erase handwriting and drawings by scribbling over them.",
   "toolbar.gesture.scribbleFill": "Scribble to fill",
   "toolbar.gesture.scribbleFillHint": "Scribble inside a closed outline to fill it.",

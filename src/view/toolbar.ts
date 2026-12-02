@@ -7129,6 +7129,13 @@ export class Toolbar {
       (on) => set({ scribbleErasesAll: on }),
     );
     all.disabled = !gestures.scribbleErase;
+    const preview = switchRow(
+      scribble,
+      t("toolbar.gesture.scribblePreview"),
+      gestures.scribbleErase && gestures.scribblePreview,
+      (on) => set({ scribblePreview: on }),
+    );
+    preview.disabled = !gestures.scribbleErase;
     body.createDiv({
       cls: "goodobsidian-popover-hint",
       text: t("toolbar.gesture.scribbleEraseHint"),

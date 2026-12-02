@@ -7,6 +7,9 @@
  * - **Scribble to erase**: scribble over writing with the pen to erase it.
  * - **Erase shapes and highlighter**: the scribble takes shapes, tables and
  *   highlighter ink too, not only handwriting.
+ * - **Show when a scribble will erase**: while the pen is still down, a
+ *   stroke that would erase if lifted now turns a warning colour. Off by
+ *   default: it runs the scribble test a few times a second while writing.
  * - **Circle to lasso**: draw a loop round something with the pen, then hold
  *   the pen on the loop; the loop goes and what it enclosed is selected, to
  *   be moved at once. The hold is what makes it safe: a loop drawn round a
@@ -19,6 +22,11 @@ export interface PenGestures {
   scribbleErase: boolean;
   /** "Erase shapes and highlighter": only while {@link scribbleErase} is on. */
   scribbleErasesAll: boolean;
+  /**
+   * "Show when a scribble will erase": the stroke in progress turns a warning
+   * colour once it would erase. Only while {@link scribbleErase} is on.
+   */
+  scribblePreview: boolean;
   /** Scribble to fill: a scribble inside a closed outline fills it. Its own switch. */
   scribbleFill: boolean;
   circleLasso: boolean;
@@ -28,6 +36,7 @@ export interface PenGestures {
 export const DEFAULT_PEN_GESTURES: Readonly<PenGestures> = {
   scribbleErase: true,
   scribbleErasesAll: false,
+  scribblePreview: false,
   scribbleFill: true,
   circleLasso: true,
 };
@@ -42,6 +51,7 @@ export function penGesturesOf(raw: unknown): PenGestures {
   return {
     scribbleErase: flag("scribbleErase"),
     scribbleErasesAll: flag("scribbleErasesAll"),
+    scribblePreview: flag("scribblePreview"),
     scribbleFill: flag("scribbleFill"),
     circleLasso: flag("circleLasso"),
   };

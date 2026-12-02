@@ -31,6 +31,7 @@ describe("penGesturesOf", () => {
     expect(DEFAULT_PEN_GESTURES).toEqual({
       scribbleErase: true,
       scribbleErasesAll: false,
+      scribblePreview: false,
       scribbleFill: true,
       circleLasso: true,
     });
@@ -41,12 +42,14 @@ describe("penGesturesOf", () => {
       penGesturesOf({
         scribbleErase: false,
         scribbleErasesAll: true,
+        scribblePreview: true,
         scribbleFill: false,
         circleLasso: false,
       }),
     ).toEqual({
       scribbleErase: false,
       scribbleErasesAll: true,
+      scribblePreview: true,
       scribbleFill: false,
       circleLasso: false,
     });
