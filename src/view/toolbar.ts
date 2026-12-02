@@ -1888,11 +1888,12 @@ export class Toolbar {
       this.placeUpdateTip();
     };
     // What the bar's groups leave is the room a docked pill has inside it,
-    // and a floating pill hangs under the bar: a look that changes the bar's
-    // box (Island's margins) left it where the last look had put it.
+    // and a pill outside it hangs from the bar: a look that changes the bar's
+    // box (Island's margins) left it where the last look had put it. So the
+    // pill is placed again whenever the bar changes size, docked or not.
     const measureAll = (): void => {
       measure();
-      if (this.pillRowOn || this.optionsEl.hasClass("is-floating")) this.placePill();
+      this.placePill();
     };
     this.measureBar = measureAll;
     if (typeof ResizeObserver === "function") {

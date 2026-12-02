@@ -10,9 +10,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
-- Two new styles in Settings → Look. Island makes the toolbar a capsule that
-  floats clear of the screen's edges. Sketch looks drawn with a pen: uneven
-  corners, ink outlines, and the tool in hand circled.
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
 - Three new sets of colours: Crimson, Lagoon and Graphite.
 
 ### Changed

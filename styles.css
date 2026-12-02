@@ -3620,6 +3620,11 @@ button.goodobsidian-nav-back.clickable-icon {
   stroke-dasharray: 2 2;
 }
 
+.goodobsidian-art-svg .ga-bar-sketch {
+  stroke: var(--text-normal);
+  stroke-linejoin: round;
+}
+
 .goodobsidian-art-svg .ga-shadow {
   fill: var(--text-normal);
 }
@@ -22137,17 +22142,35 @@ body.finenotes-style-island .goodobsidian-toolbar {
   border-radius: 999px;
   box-shadow: var(--gob-shadow-float);
 }
+/* All round at every edge: along the bottom, and above a docked row of pen
+   options, the bar gives up its lower hairline, which here is a side of the
+   capsule. */
+body.finenotes-style-island
+  :is(.goodobsidian-view, .goodobsidian-inline-toolbar-host)
+  > .goodobsidian-toolbar {
+  border: var(--gob-bar-border);
+}
 /* What opens from the capsule or from the pill hangs clear of it, as the pill
    does. A menu is placed 6 px under its button, which is the edge of a bar
    that spans the view: it met the capsule's edge. Along the top only; at the
-   other edges a menu measures from the bar's own edge already (menuAnchor). */
+   other edges a menu measures from the bar's own edge already (menuAnchor).
+   Only the bar's own menus: the other sheets that share .goodobsidian-addpage
+   (a word's card, the cover and margin pickers) hang from nothing here. The
+   two that fill the window's height take this margin off it (menuDrop). */
 /* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- follows the active tab's bar, as the download card's rule does; the menus' own placing (menuAnchor) could take this over */
 body.finenotes-style-island:has(.workspace-leaf.mod-active .goodobsidian-bar-at-top)
-  :is(.goodobsidian-more, .goodobsidian-addpage),
+  :is(.goodobsidian-more, .goodobsidian-aimenu, .goodobsidian-imagemenu, .goodobsidian-pagemenu),
 body.finenotes-style-island
   .goodobsidian-bar-at-top
   > .goodobsidian-popover:not(.opens-up, .opens-left, .opens-right) {
   margin-top: 8px;
+}
+/* Its chip in Customize toolbar: a capsule that floats, as the bar does. */
+.goodobsidian-look-preview.is-style-island .goodobsidian-look-bar {
+  border-radius: 999px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.14);
 }
 .goodobsidian-look-preview.is-style-sketch,
 body.finenotes-style-sketch,
@@ -22205,8 +22228,18 @@ body.finenotes-style-sketch
 body.finenotes-style-sketch .goodobsidian-tool-indicator {
   background: transparent;
 }
+/* Customize toolbar gives the tool in hand a square of its own while the
+   gliding one stays home (.is-editing): circled there too, not filled. */
 body.finenotes-style-sketch .goodobsidian-toolbar button.is-active,
-body.finenotes-style-sketch .goodobsidian-toolbar button.is-active:hover:not(:disabled) {
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active:hover:not(:disabled),
+body.finenotes-style-sketch
+  .goodobsidian-toolbar.is-editing
+  .goodobsidian-bar-group.has-indicator
+  button.is-active,
+body.finenotes-style-sketch
+  .goodobsidian-toolbar.is-editing
+  .goodobsidian-bar-group.has-indicator
+  button.is-active:hover:not(:disabled) {
   border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--text-normal);

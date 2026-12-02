@@ -83,8 +83,14 @@ export const ART = {
     rect("ga-surface", 1, 1, 70, 46, 7),
     rect("ga-shadow", 15, 19, 46, 16, 2, "style=brutalist|retro"),
     rect("ga-shadow-soft", 13, 18, 46, 16, 8, "style=material|fluent"),
+    rect("ga-shadow-soft", 16, 21, 40, 14, 7, "style=island"),
     group("ga-style-bar", [
-      rect("ga-bar", 12, 16, 46, 16, 8, "style=default|material|fluent"),
+      rect("ga-bar", 12, 16, 46, 16, 8, "style=default|material|fluent|island"),
+      path(
+        "ga-bar ga-bar-sketch",
+        "M13 17.5c9-1.6 34-1.4 44-.3 1.6 3.6 1.4 10 .2 14-11 1.3-35 1.2-44.4.1-1.3-4-1.4-10 .2-13.8z",
+        "style=sketch",
+      ),
       rect("ga-bar ga-bar-glass", 12, 16, 46, 16, 8, "style=glass"),
       rect("ga-bar ga-bar-paper", 12, 16, 46, 16, 3, "style=paper"),
       rect("ga-bar", 10, 14, 50, 20, 10, "style=soft"),
