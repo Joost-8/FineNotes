@@ -21393,6 +21393,417 @@ body.finenotes-palette-high-contrast
   --color-base-35: color-mix(in srgb, #ffffff 12%, #000000);
 }
 
+/* Colour-led palettes. */
+body.theme-light .goodobsidian-look-preview.is-palette-crimson,
+body.finenotes-palette-crimson.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fdf6f5;
+  --background-primary-alt: color-mix(in srgb, #2c1a1b 4%, #fdf6f5);
+  --background-secondary: #f8ebe9;
+  --background-secondary-alt: #f0dcd9;
+  --background-modifier-border: #e4cac6;
+  --background-modifier-border-hover: color-mix(in srgb, #2c1a1b 20%, #e4cac6);
+  --background-modifier-border-focus: #b3242d;
+  --background-modifier-hover: color-mix(in srgb, #2c1a1b 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #b3242d 15%, transparent);
+  --background-modifier-form-field: #fdf6f5;
+  --modal-background: #fdf6f5;
+  --modal-border-color: #e4cac6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fdf6f5;
+  --interactive-hover: color-mix(in srgb, #2c1a1b 7%, #fdf6f5);
+  --interactive-accent: #b3242d;
+  --interactive-accent-hover: color-mix(in srgb, #2c1a1b 10%, #b3242d);
+  --interactive-accent-hsl: 356, 67%, 42%;
+  --color-accent: #b3242d;
+  --text-normal: #2c1a1b;
+  --text-muted: #6d4b4a;
+  --text-faint: color-mix(in srgb, #6d4b4a 70%, #f8ebe9);
+  --text-accent: #b3242d;
+  --text-on-accent: #ffffff;
+  --text-error: #d1242f;
+  --color-red: #d1242f;
+  --icon-color: #6d4b4a;
+  --icon-color-hover: #2c1a1b;
+  --icon-color-active: #b3242d;
+  --mono-rgb-100: 44, 26, 27;
+  --mono-rgb-0: 253, 246, 245;
+  --color-base-35: color-mix(in srgb, #2c1a1b 12%, #fdf6f5);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-crimson,
+body.finenotes-palette-crimson.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-crimson
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #2b1e20;
+  --background-primary-alt: color-mix(in srgb, #f7ebe9 4%, #2b1e20);
+  --background-secondary: #24181a;
+  --background-secondary-alt: #1b1113;
+  --background-modifier-border: #4b3437;
+  --background-modifier-border-hover: color-mix(in srgb, #f7ebe9 20%, #4b3437);
+  --background-modifier-border-focus: #ff8f87;
+  --background-modifier-hover: color-mix(in srgb, #f7ebe9 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #ff8f87 15%, transparent);
+  --background-modifier-form-field: #2b1e20;
+  --modal-background: #2b1e20;
+  --modal-border-color: #4b3437;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #2b1e20;
+  --interactive-hover: color-mix(in srgb, #f7ebe9 7%, #2b1e20);
+  --interactive-accent: #ff8f87;
+  --interactive-accent-hover: color-mix(in srgb, #f7ebe9 10%, #ff8f87);
+  --interactive-accent-hsl: 4, 100%, 76%;
+  --color-accent: #ff8f87;
+  --text-normal: #f7ebe9;
+  --text-muted: #d6bfbc;
+  --text-faint: color-mix(in srgb, #d6bfbc 70%, #24181a);
+  --text-accent: #ff8f87;
+  --text-on-accent: #2b1013;
+  --text-error: #ff6369;
+  --color-red: #ff6369;
+  --icon-color: #d6bfbc;
+  --icon-color-hover: #f7ebe9;
+  --icon-color-active: #ff8f87;
+  --mono-rgb-100: 247, 235, 233;
+  --mono-rgb-0: 43, 30, 32;
+  --color-base-35: color-mix(in srgb, #f7ebe9 12%, #2b1e20);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-sakura,
+body.finenotes-palette-sakura.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fdf6f9;
+  --background-primary-alt: color-mix(in srgb, #2d1a24 4%, #fdf6f9);
+  --background-secondary: #f8eaf0;
+  --background-secondary-alt: #f0dbe5;
+  --background-modifier-border: #e5c9d6;
+  --background-modifier-border-hover: color-mix(in srgb, #2d1a24 20%, #e5c9d6);
+  --background-modifier-border-focus: #b0306f;
+  --background-modifier-hover: color-mix(in srgb, #2d1a24 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #b0306f 15%, transparent);
+  --background-modifier-form-field: #fdf6f9;
+  --modal-background: #fdf6f9;
+  --modal-border-color: #e5c9d6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fdf6f9;
+  --interactive-hover: color-mix(in srgb, #2d1a24 7%, #fdf6f9);
+  --interactive-accent: #b0306f;
+  --interactive-accent-hover: color-mix(in srgb, #2d1a24 10%, #b0306f);
+  --interactive-accent-hsl: 330, 57%, 44%;
+  --color-accent: #b0306f;
+  --text-normal: #2d1a24;
+  --text-muted: #6e4c5e;
+  --text-faint: color-mix(in srgb, #6e4c5e 70%, #f8eaf0);
+  --text-accent: #b0306f;
+  --text-on-accent: #ffffff;
+  --text-error: #c93a45;
+  --color-red: #c93a45;
+  --icon-color: #6e4c5e;
+  --icon-color-hover: #2d1a24;
+  --icon-color-active: #b0306f;
+  --mono-rgb-100: 45, 26, 36;
+  --mono-rgb-0: 253, 246, 249;
+  --color-base-35: color-mix(in srgb, #2d1a24 12%, #fdf6f9);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-sakura,
+body.finenotes-palette-sakura.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-sakura
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #2b1f27;
+  --background-primary-alt: color-mix(in srgb, #f8ebf1 4%, #2b1f27);
+  --background-secondary: #241921;
+  --background-secondary-alt: #1b1219;
+  --background-modifier-border: #4b3643;
+  --background-modifier-border-hover: color-mix(in srgb, #f8ebf1 20%, #4b3643);
+  --background-modifier-border-focus: #f5a3c7;
+  --background-modifier-hover: color-mix(in srgb, #f8ebf1 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #f5a3c7 15%, transparent);
+  --background-modifier-form-field: #2b1f27;
+  --modal-background: #2b1f27;
+  --modal-border-color: #4b3643;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #2b1f27;
+  --interactive-hover: color-mix(in srgb, #f8ebf1 7%, #2b1f27);
+  --interactive-accent: #f5a3c7;
+  --interactive-accent-hover: color-mix(in srgb, #f8ebf1 10%, #f5a3c7);
+  --interactive-accent-hsl: 334, 80%, 80%;
+  --color-accent: #f5a3c7;
+  --text-normal: #f8ebf1;
+  --text-muted: #d8bfcc;
+  --text-faint: color-mix(in srgb, #d8bfcc 70%, #241921);
+  --text-accent: #f5a3c7;
+  --text-on-accent: #2b1220;
+  --text-error: #ff7a85;
+  --color-red: #ff7a85;
+  --icon-color: #d8bfcc;
+  --icon-color-hover: #f8ebf1;
+  --icon-color-active: #f5a3c7;
+  --mono-rgb-100: 248, 235, 241;
+  --mono-rgb-0: 43, 31, 39;
+  --color-base-35: color-mix(in srgb, #f8ebf1 12%, #2b1f27);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-lagoon,
+body.finenotes-palette-lagoon.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #f3faf9;
+  --background-primary-alt: color-mix(in srgb, #12302d 4%, #f3faf9);
+  --background-secondary: #e7f3f1;
+  --background-secondary-alt: #d7e9e6;
+  --background-modifier-border: #c1dad6;
+  --background-modifier-border-hover: color-mix(in srgb, #12302d 20%, #c1dad6);
+  --background-modifier-border-focus: #0f766e;
+  --background-modifier-hover: color-mix(in srgb, #12302d 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #0f766e 15%, transparent);
+  --background-modifier-form-field: #f3faf9;
+  --modal-background: #f3faf9;
+  --modal-border-color: #c1dad6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #f3faf9;
+  --interactive-hover: color-mix(in srgb, #12302d 7%, #f3faf9);
+  --interactive-accent: #0f766e;
+  --interactive-accent-hover: color-mix(in srgb, #12302d 10%, #0f766e);
+  --interactive-accent-hsl: 175, 77%, 26%;
+  --color-accent: #0f766e;
+  --text-normal: #12302d;
+  --text-muted: #45615d;
+  --text-faint: color-mix(in srgb, #45615d 70%, #e7f3f1);
+  --text-accent: #0f766e;
+  --text-on-accent: #ffffff;
+  --text-error: #c0392b;
+  --color-red: #c0392b;
+  --icon-color: #45615d;
+  --icon-color-hover: #12302d;
+  --icon-color-active: #0f766e;
+  --mono-rgb-100: 18, 48, 45;
+  --mono-rgb-0: 243, 250, 249;
+  --color-base-35: color-mix(in srgb, #12302d 12%, #f3faf9);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-lagoon,
+body.finenotes-palette-lagoon.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-lagoon
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #1d2c2c;
+  --background-primary-alt: color-mix(in srgb, #e8f5f3 4%, #1d2c2c);
+  --background-secondary: #172424;
+  --background-secondary-alt: #101b1b;
+  --background-modifier-border: #304847;
+  --background-modifier-border-hover: color-mix(in srgb, #e8f5f3 20%, #304847);
+  --background-modifier-border-focus: #5fd4c4;
+  --background-modifier-hover: color-mix(in srgb, #e8f5f3 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #5fd4c4 15%, transparent);
+  --background-modifier-form-field: #1d2c2c;
+  --modal-background: #1d2c2c;
+  --modal-border-color: #304847;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #1d2c2c;
+  --interactive-hover: color-mix(in srgb, #e8f5f3 7%, #1d2c2c);
+  --interactive-accent: #5fd4c4;
+  --interactive-accent-hover: color-mix(in srgb, #e8f5f3 10%, #5fd4c4);
+  --interactive-accent-hsl: 172, 58%, 60%;
+  --color-accent: #5fd4c4;
+  --text-normal: #e8f5f3;
+  --text-muted: #b9d1cd;
+  --text-faint: color-mix(in srgb, #b9d1cd 70%, #172424);
+  --text-accent: #5fd4c4;
+  --text-on-accent: #062825;
+  --text-error: #ff7a70;
+  --color-red: #ff7a70;
+  --icon-color: #b9d1cd;
+  --icon-color-hover: #e8f5f3;
+  --icon-color-active: #5fd4c4;
+  --mono-rgb-100: 232, 245, 243;
+  --mono-rgb-0: 29, 44, 44;
+  --color-base-35: color-mix(in srgb, #e8f5f3 12%, #1d2c2c);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-graphite,
+body.finenotes-palette-graphite.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fafafa;
+  --background-primary-alt: color-mix(in srgb, #171717 4%, #fafafa);
+  --background-secondary: #f0f0f0;
+  --background-secondary-alt: #e5e5e5;
+  --background-modifier-border: #d4d4d4;
+  --background-modifier-border-hover: color-mix(in srgb, #171717 20%, #d4d4d4);
+  --background-modifier-border-focus: #262626;
+  --background-modifier-hover: color-mix(in srgb, #171717 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #262626 15%, transparent);
+  --background-modifier-form-field: #fafafa;
+  --modal-background: #fafafa;
+  --modal-border-color: #d4d4d4;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fafafa;
+  --interactive-hover: color-mix(in srgb, #171717 7%, #fafafa);
+  --interactive-accent: #262626;
+  --interactive-accent-hover: color-mix(in srgb, #171717 10%, #262626);
+  --interactive-accent-hsl: 0, 0%, 15%;
+  --color-accent: #262626;
+  --text-normal: #171717;
+  --text-muted: #525252;
+  --text-faint: color-mix(in srgb, #525252 70%, #f0f0f0);
+  --text-accent: #262626;
+  --text-on-accent: #ffffff;
+  --text-error: #c0392b;
+  --color-red: #c0392b;
+  --icon-color: #525252;
+  --icon-color-hover: #171717;
+  --icon-color-active: #262626;
+  --mono-rgb-100: 23, 23, 23;
+  --mono-rgb-0: 250, 250, 250;
+  --color-base-35: color-mix(in srgb, #171717 12%, #fafafa);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-graphite,
+body.finenotes-palette-graphite.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-graphite
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #262626;
+  --background-primary-alt: color-mix(in srgb, #f5f5f5 4%, #262626);
+  --background-secondary: #1f1f1f;
+  --background-secondary-alt: #171717;
+  --background-modifier-border: #404040;
+  --background-modifier-border-hover: color-mix(in srgb, #f5f5f5 20%, #404040);
+  --background-modifier-border-focus: #ededed;
+  --background-modifier-hover: color-mix(in srgb, #f5f5f5 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #ededed 15%, transparent);
+  --background-modifier-form-field: #262626;
+  --modal-background: #262626;
+  --modal-border-color: #404040;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #262626;
+  --interactive-hover: color-mix(in srgb, #f5f5f5 7%, #262626);
+  --interactive-accent: #ededed;
+  --interactive-accent-hover: color-mix(in srgb, #f5f5f5 10%, #ededed);
+  --interactive-accent-hsl: 0, 0%, 93%;
+  --color-accent: #ededed;
+  --text-normal: #f5f5f5;
+  --text-muted: #c7c7c7;
+  --text-faint: color-mix(in srgb, #c7c7c7 70%, #1f1f1f);
+  --text-accent: #ededed;
+  --text-on-accent: #171717;
+  --text-error: #ff6b6b;
+  --color-red: #ff6b6b;
+  --icon-color: #c7c7c7;
+  --icon-color-hover: #f5f5f5;
+  --icon-color-active: #ededed;
+  --mono-rgb-100: 245, 245, 245;
+  --mono-rgb-0: 38, 38, 38;
+  --color-base-35: color-mix(in srgb, #f5f5f5 12%, #262626);
+}
+/* End of the palettes. */
+
 .goodobsidian-look-preview.is-style-glass,
 body.finenotes-style-glass,
 body.finenotes-style-glass .theme-light,

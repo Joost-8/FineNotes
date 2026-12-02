@@ -27,6 +27,10 @@ export const LOOK_PALETTES = [
   "solarized",
   "tokyo-night",
   "everforest",
+  "crimson",
+  "sakura",
+  "lagoon",
+  "graphite",
   "high-contrast",
 ] as const;
 
@@ -95,6 +99,10 @@ export function lookPaletteNames(): Record<LookPalette, string> {
     solarized: t("settings.look.palette.solarized"),
     "tokyo-night": t("settings.look.palette.tokyoNight"),
     everforest: t("settings.look.palette.everforest"),
+    crimson: t("settings.look.palette.crimson"),
+    sakura: t("settings.look.palette.sakura"),
+    lagoon: t("settings.look.palette.lagoon"),
+    graphite: t("settings.look.palette.graphite"),
     "high-contrast": t("settings.look.palette.highContrast"),
   };
 }

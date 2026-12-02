@@ -185,6 +185,10 @@ export const settings = {
   "settings.look.palette.solarized": "Solarized",
   "settings.look.palette.tokyoNight": "Tokyo Night",
   "settings.look.palette.everforest": "Everforest",
+  "settings.look.palette.crimson": "Crimson",
+  "settings.look.palette.sakura": "Sakura",
+  "settings.look.palette.lagoon": "Lagoon",
+  "settings.look.palette.graphite": "Graphite",
   "settings.look.palette.highContrast": "High contrast",
   "settings.folderNotebooks.name": "Show notebook folders as notebooks",
   "settings.folderNotebooks.info":
