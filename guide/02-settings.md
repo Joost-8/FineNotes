@@ -87,7 +87,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **What:** Off (default, as in Goodnotes): every new text box fits its text as you type. On: with the Text tool, drag to draw a box's size; a tap still makes a box.
 - **Where:** Settings › Writing › Drag to size text boxes
 - **Words:** text box width, drag text box, size text box, resize text box, fixed width text
-- **Seen as:** text box will not resize, cannot make a text box bigger
+- **Seen as:** new text box will not take a drawn size
 - **Settings:** `textDragSize`
 - **Tip:** `textDragSize`
 

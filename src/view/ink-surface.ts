@@ -7528,6 +7528,7 @@ export class InkSurface {
         const heightModeChanged = view.fixed !== fixedHeight;
         view.fixed = fixedHeight;
         root.toggleClass("has-fixed-height", fixedHeight);
+        root.toggleClass("is-on-shape", textBox.onShape !== undefined); // its shape sets its height
         const border = normalizeBorder(textBox.border);
         const inset = textInset(textBox);
         const turn = this.shownTurn(page.id, textBox, key);
@@ -22240,6 +22241,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const ctx = this.measureCtx;
     const lines = Math.max(1, textBox.text.split("\n").length);
     if (!ctx) return textBox.fontSize * 1.25 * lines + 2 * textInset(textBox).y;
+    // Markdown is as tall as it is drawn: headings, lists (#387's height floor).
+    const md: MarkdownBox = { ...textBox, x: 0, y: 0, w: width };
+    delete md.h;
+    if (textBox.markdown === true) return layoutMarkdownOn(ctx, md).height;
     ctx.font = canvasFont(textBox, textBox.fontSize);
     const measured = { ...textBox, w: width, text: shownCase(textBox.text, textBox) };
     delete measured.h;

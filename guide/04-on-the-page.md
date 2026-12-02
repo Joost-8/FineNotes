@@ -430,9 +430,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Text boxes
 
 - **Id:** `textBox`
-- **What:** The Text tool places a typed text box with a tap (or a drag, if Drag to size is on). Selected boxes drag to move and tap to type; they have width handles, a scale handle and a turn knob.
+- **What:** The Text tool places a typed text box with a tap (or a drag, if Drag to size is on). Selected boxes drag to move and tap to type; they have width handles (left and right), height handles (top and bottom; the text keeps its size), scale handles on the corners and a turn knob.
 - **Where:** Toolbar › Text (key T); or hold a finger › "Text box".
-- **Words:** type, text box, typing, keyboard text, add text
+- **Words:** type, text box, typing, keyboard text, add text, text box height, taller text box
 - **Settings:** `textDragSize`, `textToolPinned`, `textStyle`
 
 ### Text style, fonts, lists and checklists
