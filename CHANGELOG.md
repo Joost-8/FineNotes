@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
+
 ### Added
 
 - Two new styles (Settings › General › Style, or Customize toolbar). Island
