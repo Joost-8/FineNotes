@@ -374,8 +374,10 @@ describe("drawMissingSource", () => {
         y: number;
       }>;
       for (const line of lines) {
-        expect(line.x).toBeGreaterThanOrEqual(box.x);
-        expect(line.x + line.text.length * size * 0.5).toBeLessThanOrEqual(box.x + box.w);
+        // Centred: half its width either side of x.
+        const half = line.text.length * size * 0.25;
+        expect(line.x - half).toBeGreaterThanOrEqual(box.x);
+        expect(line.x + half).toBeLessThanOrEqual(box.x + box.w);
         expect(line.y).toBeLessThan(box.y + box.h);
       }
       return lines.map((line) => line.text);
@@ -384,7 +386,9 @@ describe("drawMissingSource", () => {
     const wrapped = texts(`Missing PDF — ${path}`);
     expect(wrapped.length).toBeGreaterThan(1);
     expect(wrapped.join(" ")).toBe(`Missing PDF — ${path}`);
-    expect(texts("x".repeat(4000)).length).toBe(5);
+    const long = texts(`Missing PDF — ${"folder/".repeat(200)} W3 Hashing.pdf`);
+    expect(long.length).toBe(5);
+    expect(long.at(-1)).toContain("Hashing.pdf");
   });
 
   it("is large enough to read with the whole page in view, on slides and paper alike", () => {

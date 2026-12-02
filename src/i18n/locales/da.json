@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "Ingen lærredshukommelse til PDF-siden",
   "surface.pdf.missing": "PDF mangler — {path}",
   "surface.pdf.pageOutside": "Side {page} ligger uden for {path} ({pages} sider)",
+  "surface.pdf.unreadable": "{name} kunne ikke læses.",
   "surface.pdf.selectHint": "Vil du markere tekst i en PDF, så højreklik på et ord og træk derefter i håndtagene.",
   "surface.margin.title": "Margen",
   "surface.margin.keep": "Behold",

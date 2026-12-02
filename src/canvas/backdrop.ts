@@ -1697,10 +1697,15 @@ export function drawMissingSource(
   // `var(--…)` does not resolve here, so name real families.
   ctx.font = `${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textBaseline = "middle";
+  // Never "start": on a canvas in a right-to-left interface that is the right.
+  ctx.textAlign = "center";
   const measure = (text: string): number => ctx.measureText(text).width;
-  const lines = wrapText(label, maxText, measure)
-    .map((line) => line.text.trim())
-    .slice(0, MISSING_LINES);
+  const wrapped = wrapText(label, maxText, measure).map((line) => line.text.trim());
+  // Too long for the box: the middle goes, so the file's name at the end stays.
+  const lines =
+    wrapped.length <= MISSING_LINES
+      ? wrapped
+      : [...wrapped.slice(0, 2), "…", ...wrapped.slice(3 - MISSING_LINES)];
   const pitch = size * 1.4;
   const boxW = Math.min(geometry.width - pad * 2, Math.max(...lines.map(measure)) + pad * 2);
   const boxH = lines.length * pitch + pad;
@@ -1718,8 +1723,7 @@ export function drawMissingSource(
   ctx.setLineDash([]);
   ctx.fillStyle = theme.marker;
   lines.forEach((line, i) => {
-    const x = (geometry.width - measure(line)) / 2;
-    ctx.fillText(line, x, top + pad / 2 + pitch * (i + 0.5));
+    ctx.fillText(line, geometry.width / 2, top + pad / 2 + pitch * (i + 0.5));
   });
   ctx.restore();
 }

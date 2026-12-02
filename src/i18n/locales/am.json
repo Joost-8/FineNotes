@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "ለPDF ገጽ የሸራ ማህደረ ትውስታ የለም",
   "surface.pdf.missing": "የጠፋ PDF — {path}",
   "surface.pdf.pageOutside": "ገጽ {page} ከ{path} ውጭ ነው ({pages} ገጾች)",
+  "surface.pdf.unreadable": "{name} ሊነበብ አልቻለም።",
   "surface.pdf.selectHint": "የPDF ጽሑፍ ለመምረጥ፣ ቃልን በቀኝ ጠቅ ያድርጉ፣ ከዚያ መያዣዎቹን ይጎትቱ።",
   "surface.margin.title": "ኅዳግ",
   "surface.margin.keep": "አቆይ",

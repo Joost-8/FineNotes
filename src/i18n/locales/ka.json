@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "PDF გვერდისთვის ტილოს მეხსიერება არ არის",
   "surface.pdf.missing": "PDF ვერ მოიძებნა — {path}",
   "surface.pdf.pageOutside": "გვერდი {page} {path}-ის გარეთაა ({pages} გვერდი)",
+  "surface.pdf.unreadable": "{name} ვერ წაიკითხა.",
   "surface.pdf.selectHint": "PDF-ის ტექსტის მოსანიშნად სიტყვაზე დააწკაპუნეთ მარჯვენა ღილაკით, შემდეგ გადაათრიეთ მისი სახელურები.",
   "surface.margin.title": "არშია",
   "surface.margin.keep": "დატოვება",

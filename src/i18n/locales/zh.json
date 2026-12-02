@@ -2237,6 +2237,7 @@
   "surface.pdf.noCanvas": "没有可用于 PDF 页面的画布内存",
   "surface.pdf.missing": "PDF 缺失：{path}",
   "surface.pdf.pageOutside": "第 {page} 页超出 {path} 的范围（共 {pages} 页）",
+  "surface.pdf.unreadable": "无法读取 {name}。",
   "surface.pdf.selectHint": "要选择 PDF 文字，请右键单击一个词，然后拖动它的控点。",
   "surface.margin.title": "页边距",
   "surface.margin.keep": "保留",

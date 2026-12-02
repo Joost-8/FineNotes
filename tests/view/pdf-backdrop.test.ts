@@ -385,7 +385,8 @@ describe("PdfBackdropCache", () => {
     expect(entry).toMatchObject({ ok: false });
     const reason = entry.ok ? "" : entry.reason;
     expect(reason).toContain("half.pdf");
-    expect(reason).toContain("Invalid PDF structure.");
+    // pdf.js's own words are for the log, not for the page.
+    expect(reason).not.toContain("Invalid PDF structure.");
   });
 
   it("drops everything on clear, and answers nothing once destroyed", async () => {

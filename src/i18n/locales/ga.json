@@ -2589,6 +2589,7 @@
   "surface.pdf.noCanvas": "Níl cuimhne canbháis ann do leathanach an PDF",
   "surface.pdf.missing": "PDF ar iarraidh — {path}",
   "surface.pdf.pageOutside": "Tá leathanach {page} lasmuigh de {path} ({pages} leathanach)",
+  "surface.pdf.unreadable": "Níorbh fhéidir {name} a léamh.",
   "surface.pdf.selectHint": "Chun téacs PDF a roghnú, deaschliceáil ar fhocal, ansin tarraing a hanlaí.",
   "surface.margin.title": "Imeall",
   "surface.margin.keep": "Coinnigh",

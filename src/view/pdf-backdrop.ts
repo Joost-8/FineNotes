@@ -147,12 +147,12 @@ function noCanvas(): PdfMiss {
   return { ok: false, reason: t("surface.pdf.noCanvas"), retry: true };
 }
 
-/** The file is there but cannot be opened or drawn (half a sync, say): which file, and why. */
+/** The file is there but cannot be opened or drawn (half a sync, say): which one. */
 function unreadable(path: string, error: unknown): PdfMiss {
-  const name = path.slice(path.lastIndexOf("/") + 1);
+  console.warn("FineNotes: could not draw a PDF page:", path, errorMessage(error));
   return {
     ok: false,
-    reason: t("view.pdfTabs.unreadable", { name, message: errorMessage(error) }),
+    reason: t("surface.pdf.unreadable", { name: path.slice(path.lastIndexOf("/") + 1) }),
   };
 }
 

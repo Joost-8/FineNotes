@@ -2413,6 +2413,7 @@
   "surface.pdf.noCanvas": "Nu există memorie de canvas pentru pagina PDF",
   "surface.pdf.missing": "PDF lipsă — {path}",
   "surface.pdf.pageOutside": "Pagina {page} este în afara {path} ({pages} pagini)",
+  "surface.pdf.unreadable": "{name} nu a putut fi citit.",
   "surface.pdf.selectHint": "Ca să selectezi text din PDF, fă clic dreapta pe un cuvânt, apoi trage de mânerele lui.",
   "surface.margin.title": "Margine",
   "surface.margin.keep": "Păstrează",
