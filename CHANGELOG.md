@@ -8,6 +8,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Copy page and Paste page** in a page's menu in the page sidebar: copy a
+  page in one notebook or imported PDF and paste it after any page of
+  another, with its paper (the PDF page included), ink, text boxes and
+  pictures (#387).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting
