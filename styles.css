@@ -3623,6 +3623,11 @@ button.goodobsidian-nav-back.clickable-icon {
   stroke-dasharray: 2 2;
 }
 
+.goodobsidian-art-svg .ga-bar-sketch {
+  stroke: var(--text-normal);
+  stroke-linejoin: round;
+}
+
 .goodobsidian-art-svg .ga-shadow {
   fill: var(--text-normal);
 }
@@ -21396,6 +21401,315 @@ body.finenotes-palette-high-contrast
   --color-base-35: color-mix(in srgb, #ffffff 12%, #000000);
 }
 
+/* Colour-led palettes. */
+body.theme-light .goodobsidian-look-preview.is-palette-crimson,
+body.finenotes-palette-crimson.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fdf6f5;
+  --background-primary-alt: color-mix(in srgb, #2c1a1b 4%, #fdf6f5);
+  --background-secondary: #f8ebe9;
+  --background-secondary-alt: #f0dcd9;
+  --background-modifier-border: #e4cac6;
+  --background-modifier-border-hover: color-mix(in srgb, #2c1a1b 20%, #e4cac6);
+  --background-modifier-border-focus: #b3242d;
+  --background-modifier-hover: color-mix(in srgb, #2c1a1b 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #b3242d 15%, transparent);
+  --background-modifier-form-field: #fdf6f5;
+  --modal-background: #fdf6f5;
+  --modal-border-color: #e4cac6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fdf6f5;
+  --interactive-hover: color-mix(in srgb, #2c1a1b 7%, #fdf6f5);
+  --interactive-accent: #b3242d;
+  --interactive-accent-hover: color-mix(in srgb, #2c1a1b 10%, #b3242d);
+  --interactive-accent-hsl: 356, 67%, 42%;
+  --color-accent: #b3242d;
+  --text-normal: #2c1a1b;
+  --text-muted: #6d4b4a;
+  --text-faint: color-mix(in srgb, #6d4b4a 70%, #f8ebe9);
+  --text-accent: #b3242d;
+  --text-on-accent: #ffffff;
+  --text-error: #d1242f;
+  --color-red: #d1242f;
+  --icon-color: #6d4b4a;
+  --icon-color-hover: #2c1a1b;
+  --icon-color-active: #b3242d;
+  --mono-rgb-100: 44, 26, 27;
+  --mono-rgb-0: 253, 246, 245;
+  --color-base-35: color-mix(in srgb, #2c1a1b 12%, #fdf6f5);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-crimson,
+body.finenotes-palette-crimson.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-crimson
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #2b1e20;
+  --background-primary-alt: color-mix(in srgb, #f7ebe9 4%, #2b1e20);
+  --background-secondary: #24181a;
+  --background-secondary-alt: #1b1113;
+  --background-modifier-border: #4b3437;
+  --background-modifier-border-hover: color-mix(in srgb, #f7ebe9 20%, #4b3437);
+  --background-modifier-border-focus: #ff8f87;
+  --background-modifier-hover: color-mix(in srgb, #f7ebe9 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #ff8f87 15%, transparent);
+  --background-modifier-form-field: #2b1e20;
+  --modal-background: #2b1e20;
+  --modal-border-color: #4b3437;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #2b1e20;
+  --interactive-hover: color-mix(in srgb, #f7ebe9 7%, #2b1e20);
+  --interactive-accent: #ff8f87;
+  --interactive-accent-hover: color-mix(in srgb, #f7ebe9 10%, #ff8f87);
+  --interactive-accent-hsl: 4, 100%, 76%;
+  --color-accent: #ff8f87;
+  --text-normal: #f7ebe9;
+  --text-muted: #d6bfbc;
+  --text-faint: color-mix(in srgb, #d6bfbc 70%, #24181a);
+  --text-accent: #ff8f87;
+  --text-on-accent: #2b1013;
+  --text-error: #ff6369;
+  --color-red: #ff6369;
+  --icon-color: #d6bfbc;
+  --icon-color-hover: #f7ebe9;
+  --icon-color-active: #ff8f87;
+  --mono-rgb-100: 247, 235, 233;
+  --mono-rgb-0: 43, 30, 32;
+  --color-base-35: color-mix(in srgb, #f7ebe9 12%, #2b1e20);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-lagoon,
+body.finenotes-palette-lagoon.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #f3faf9;
+  --background-primary-alt: color-mix(in srgb, #12302d 4%, #f3faf9);
+  --background-secondary: #e7f3f1;
+  --background-secondary-alt: #d7e9e6;
+  --background-modifier-border: #c1dad6;
+  --background-modifier-border-hover: color-mix(in srgb, #12302d 20%, #c1dad6);
+  --background-modifier-border-focus: #0f766e;
+  --background-modifier-hover: color-mix(in srgb, #12302d 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #0f766e 15%, transparent);
+  --background-modifier-form-field: #f3faf9;
+  --modal-background: #f3faf9;
+  --modal-border-color: #c1dad6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #f3faf9;
+  --interactive-hover: color-mix(in srgb, #12302d 7%, #f3faf9);
+  --interactive-accent: #0f766e;
+  --interactive-accent-hover: color-mix(in srgb, #12302d 10%, #0f766e);
+  --interactive-accent-hsl: 175, 77%, 26%;
+  --color-accent: #0f766e;
+  --text-normal: #12302d;
+  --text-muted: #45615d;
+  --text-faint: color-mix(in srgb, #45615d 70%, #e7f3f1);
+  --text-accent: #0f766e;
+  --text-on-accent: #ffffff;
+  --text-error: #c0392b;
+  --color-red: #c0392b;
+  --icon-color: #45615d;
+  --icon-color-hover: #12302d;
+  --icon-color-active: #0f766e;
+  --mono-rgb-100: 18, 48, 45;
+  --mono-rgb-0: 243, 250, 249;
+  --color-base-35: color-mix(in srgb, #12302d 12%, #f3faf9);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-lagoon,
+body.finenotes-palette-lagoon.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-lagoon
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #1d2c2c;
+  --background-primary-alt: color-mix(in srgb, #e8f5f3 4%, #1d2c2c);
+  --background-secondary: #172424;
+  --background-secondary-alt: #101b1b;
+  --background-modifier-border: #304847;
+  --background-modifier-border-hover: color-mix(in srgb, #e8f5f3 20%, #304847);
+  --background-modifier-border-focus: #5fd4c4;
+  --background-modifier-hover: color-mix(in srgb, #e8f5f3 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #5fd4c4 15%, transparent);
+  --background-modifier-form-field: #1d2c2c;
+  --modal-background: #1d2c2c;
+  --modal-border-color: #304847;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #1d2c2c;
+  --interactive-hover: color-mix(in srgb, #e8f5f3 7%, #1d2c2c);
+  --interactive-accent: #5fd4c4;
+  --interactive-accent-hover: color-mix(in srgb, #e8f5f3 10%, #5fd4c4);
+  --interactive-accent-hsl: 172, 58%, 60%;
+  --color-accent: #5fd4c4;
+  --text-normal: #e8f5f3;
+  --text-muted: #b9d1cd;
+  --text-faint: color-mix(in srgb, #b9d1cd 70%, #172424);
+  --text-accent: #5fd4c4;
+  --text-on-accent: #062825;
+  --text-error: #ff7a70;
+  --color-red: #ff7a70;
+  --icon-color: #b9d1cd;
+  --icon-color-hover: #e8f5f3;
+  --icon-color-active: #5fd4c4;
+  --mono-rgb-100: 232, 245, 243;
+  --mono-rgb-0: 29, 44, 44;
+  --color-base-35: color-mix(in srgb, #e8f5f3 12%, #1d2c2c);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-graphite,
+body.finenotes-palette-graphite.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fafafa;
+  --background-primary-alt: color-mix(in srgb, #171717 4%, #fafafa);
+  --background-secondary: #f0f0f0;
+  --background-secondary-alt: #e5e5e5;
+  --background-modifier-border: #d4d4d4;
+  --background-modifier-border-hover: color-mix(in srgb, #171717 20%, #d4d4d4);
+  --background-modifier-border-focus: #262626;
+  --background-modifier-hover: color-mix(in srgb, #171717 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #262626 15%, transparent);
+  --background-modifier-form-field: #fafafa;
+  --modal-background: #fafafa;
+  --modal-border-color: #d4d4d4;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fafafa;
+  --interactive-hover: color-mix(in srgb, #171717 7%, #fafafa);
+  --interactive-accent: #262626;
+  --interactive-accent-hover: color-mix(in srgb, #171717 10%, #262626);
+  --interactive-accent-hsl: 0, 0%, 15%;
+  --color-accent: #262626;
+  --text-normal: #171717;
+  --text-muted: #525252;
+  --text-faint: color-mix(in srgb, #525252 70%, #f0f0f0);
+  --text-accent: #262626;
+  --text-on-accent: #ffffff;
+  --text-error: #c0392b;
+  --color-red: #c0392b;
+  --icon-color: #525252;
+  --icon-color-hover: #171717;
+  --icon-color-active: #262626;
+  --mono-rgb-100: 23, 23, 23;
+  --mono-rgb-0: 250, 250, 250;
+  --color-base-35: color-mix(in srgb, #171717 12%, #fafafa);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-graphite,
+body.finenotes-palette-graphite.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-graphite
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #262626;
+  --background-primary-alt: color-mix(in srgb, #f5f5f5 4%, #262626);
+  --background-secondary: #1f1f1f;
+  --background-secondary-alt: #171717;
+  --background-modifier-border: #404040;
+  --background-modifier-border-hover: color-mix(in srgb, #f5f5f5 20%, #404040);
+  --background-modifier-border-focus: #94a6bd;
+  --background-modifier-hover: color-mix(in srgb, #f5f5f5 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #94a6bd 15%, transparent);
+  --background-modifier-form-field: #262626;
+  --modal-background: #262626;
+  --modal-border-color: #404040;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #262626;
+  --interactive-hover: color-mix(in srgb, #f5f5f5 7%, #262626);
+  --interactive-accent: #94a6bd;
+  --interactive-accent-hover: color-mix(in srgb, #f5f5f5 10%, #94a6bd);
+  --interactive-accent-hsl: 214, 24%, 66%;
+  --color-accent: #94a6bd;
+  --text-normal: #f5f5f5;
+  --text-muted: #c7c7c7;
+  --text-faint: color-mix(in srgb, #c7c7c7 70%, #1f1f1f);
+  --text-accent: #94a6bd;
+  --text-on-accent: #171717;
+  --text-error: #ff6b6b;
+  --color-red: #ff6b6b;
+  --icon-color: #c7c7c7;
+  --icon-color-hover: #f5f5f5;
+  --icon-color-active: #94a6bd;
+  --mono-rgb-100: 245, 245, 245;
+  --mono-rgb-0: 38, 38, 38;
+  --color-base-35: color-mix(in srgb, #f5f5f5 12%, #262626);
+}
+/* End of the palettes. */
+
 .goodobsidian-look-preview.is-style-glass,
 body.finenotes-style-glass,
 body.finenotes-style-glass .theme-light,
@@ -21793,6 +22107,207 @@ body.finenotes-style-retro .goodobsidian-more .goodobsidian-more-docks {
 .theme-light {
   --gob-hard: initial;
 }
+
+/* Island and Sketch, and dropdowns that follow a style. */
+.goodobsidian-look-preview.is-style-island,
+body.finenotes-style-island,
+body.finenotes-style-island .theme-light,
+body.finenotes-style-island .theme-dark,
+body.finenotes-style-island
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 999px;
+  --gob-well-radius: 999px;
+  --gob-radius-m: 14px;
+  --gob-radius-l: 20px;
+  --gob-pop-radius: 22px;
+  --gob-options-radius: 999px;
+  --gob-card-radius: 18px;
+  --gob-dialog-radius: 26px;
+  --gob-bar-bg: var(--background-primary);
+  --gob-shadow-float: 0 2px 6px rgba(0, 0, 0, 0.1), 0 10px 28px rgba(0, 0, 0, 0.16);
+  --gob-active-bg: var(--interactive-accent);
+  --gob-active-fg: var(--text-on-accent);
+}
+
+/* Island: the bar is a capsule that floats clear of the view's edges. */
+body.finenotes-style-island .goodobsidian-toolbar {
+  margin: 8px;
+  border: var(--gob-bar-border);
+  border-radius: 999px;
+  box-shadow: var(--gob-shadow-float);
+}
+/* All round at every edge: along the bottom, and above a docked row of pen
+   options, the bar gives up its lower hairline, which here is a side of the
+   capsule. */
+body.finenotes-style-island
+  :is(.goodobsidian-view, .goodobsidian-inline-toolbar-host)
+  > .goodobsidian-toolbar {
+  border: var(--gob-bar-border);
+}
+/* What opens from the capsule or from the pill hangs clear of it, as the pill
+   does. A menu is placed 6 px under its button, which is the edge of a bar
+   that spans the view: it met the capsule's edge. Along the top only; at the
+   other edges a menu measures from the bar's own edge already (menuAnchor).
+   Only the bar's own menus: the other sheets that share .goodobsidian-addpage
+   (a word's card, the cover and margin pickers) hang from nothing here. The
+   two that fill the window's height take this margin off it (menuDrop). */
+/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- follows the active tab's bar, as the download card's rule does; the menus' own placing (menuAnchor) could take this over */
+body.finenotes-style-island:has(.workspace-leaf.mod-active .goodobsidian-bar-at-top)
+  :is(.goodobsidian-more, .goodobsidian-aimenu, .goodobsidian-imagemenu, .goodobsidian-pagemenu),
+body.finenotes-style-island
+  .goodobsidian-bar-at-top
+  > .goodobsidian-popover:not(.opens-up, .opens-left, .opens-right) {
+  margin-top: 8px;
+}
+/* Its chip in Customize toolbar: a capsule that floats, as the bar does. */
+.goodobsidian-look-preview.is-style-island .goodobsidian-look-bar {
+  border-radius: 999px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 3px 8px rgba(0, 0, 0, 0.14);
+}
+.goodobsidian-look-preview.is-style-sketch,
+body.finenotes-style-sketch,
+body.finenotes-style-sketch .theme-light,
+body.finenotes-style-sketch .theme-dark,
+body.finenotes-style-sketch
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 12px;
+  --gob-well-radius: 10px;
+  --gob-radius-m: 10px;
+  --gob-radius-l: 12px;
+  --gob-pop-radius: 14px;
+  --gob-options-radius: 16px;
+  --gob-card-radius: 12px;
+  --gob-dialog-radius: 14px;
+  --gob-bar-bg: var(--background-primary);
+  --gob-pill-bg: var(--background-primary);
+  --gob-bar-border: 1.5px solid var(--text-normal);
+  --gob-hairline: 1.5px dashed color-mix(in srgb, var(--text-normal) 50%, transparent);
+  --gob-line: color-mix(in srgb, var(--text-normal) 50%, transparent);
+  --gob-ring-hairline: 0 0 0 1.5px var(--text-normal);
+  --gob-shadow-float: 3px 4px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-shadow-sheet: 4px 6px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-shadow-raised: 1px 2px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-active-bg: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-active-fg: var(--text-normal);
+  --gob-icon-stroke: 1.9px;
+  --gob-accent-tint: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-size-active-bg: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-size-active-ring: inset 0 0 0 1.5px var(--text-normal);
+  --gob-swatch-ring: inset 0 0 0 2px var(--text-normal);
+  --gob-ring-active: inset 0 0 0 2px var(--text-normal);
+}
+
+/* Sketch: drawn with a pen. Uneven corners, a dab of highlighter on the pressed tool. */
+body.finenotes-style-sketch
+  :is(.goodobsidian-options, .goodobsidian-popover, .goodobsidian-more, .goodobsidian-addpage) {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+/* The selected tool is circled with the pen and nothing else: no fill, and the
+   square that glides between tools stays out of sight. */
+body.finenotes-style-sketch .goodobsidian-tool-indicator {
+  background: transparent;
+}
+/* Customize toolbar gives the tool in hand a square of its own while the
+   gliding one stays home (.is-editing): circled there too, not filled. */
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active,
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active:hover:not(:disabled),
+body.finenotes-style-sketch
+  .goodobsidian-toolbar.is-editing
+  .goodobsidian-bar-group.has-indicator
+  button.is-active,
+body.finenotes-style-sketch
+  .goodobsidian-toolbar.is-editing
+  .goodobsidian-bar-group.has-indicator
+  button.is-active:hover:not(:disabled) {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--text-normal);
+}
+/* The pill follows the bar: the pen and the width in hand are circled, not filled. */
+body.finenotes-style-sketch
+  .goodobsidian-options
+  :is(.goodobsidian-pentype, .goodobsidian-width, .goodobsidian-erasersize).is-active {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-normal);
+}
+.goodobsidian-look-preview.is-style-sketch .goodobsidian-look-tool.is-active {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-normal);
+}
+body.finenotes-style-sketch .modal[class*="goodobsidian-"] {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: var(--gob-shadow-sheet);
+}
+body.finenotes-style-sketch select.goodobsidian-choice-select {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+  box-shadow: none;
+}
+
+/* Improvement: a style reaches the dropdowns inside its popovers. */
+body.finenotes-style-retro select.goodobsidian-choice-select {
+  border: 1px solid var(--text-normal);
+  border-radius: 0;
+  box-shadow: 1px 1px 0 var(--gob-hard, var(--text-normal));
+  font-family: var(--font-monospace);
+}
+body.finenotes-style-brutalist select.goodobsidian-choice-select {
+  border: 2px solid var(--text-normal);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--gob-hard, var(--text-normal));
+}
+body:is(.finenotes-style-fluent, .finenotes-style-paper) select.goodobsidian-choice-select {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  box-shadow: none;
+}
+body.finenotes-style-fluent select.goodobsidian-choice-select {
+  border-bottom-color: var(--text-muted);
+}
+body.finenotes-style-material select.goodobsidian-choice-select {
+  border-radius: 8px;
+}
+body.finenotes-style-soft select.goodobsidian-choice-select {
+  border: 0 none transparent;
+  border-radius: 14px;
+  background-color: var(--background-secondary);
+  box-shadow:
+    inset 2px 2px 5px rgba(0, 0, 0, 0.14),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.5);
+}
+body.finenotes-style-soft.theme-dark select.goodobsidian-choice-select {
+  box-shadow:
+    inset 2px 2px 5px rgba(0, 0, 0, 0.5),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.05);
+}
+/* End of Island and Sketch. */
 
 /* Customize toolbar's look chips (toolbar-edit.ts, lookPreview): a small
    bar of two tools, the pen pressed. The token blocks above name

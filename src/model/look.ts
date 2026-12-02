@@ -15,6 +15,8 @@ export const LOOK_STYLES = [
   "brutalist",
   "soft",
   "retro",
+  "island",
+  "sketch",
 ] as const;
 
 export const LOOK_PALETTES = [
@@ -27,6 +29,9 @@ export const LOOK_PALETTES = [
   "solarized",
   "tokyo-night",
   "everforest",
+  "crimson",
+  "lagoon",
+  "graphite",
   "high-contrast",
 ] as const;
 
@@ -80,6 +85,8 @@ export function lookStyleNames(): Record<LookStyle, string> {
     brutalist: t("settings.look.style.brutalist"),
     soft: t("settings.look.style.soft"),
     retro: t("settings.look.style.retro"),
+    island: t("settings.look.style.island"),
+    sketch: t("settings.look.style.sketch"),
   };
 }
 
@@ -95,6 +102,9 @@ export function lookPaletteNames(): Record<LookPalette, string> {
     solarized: t("settings.look.palette.solarized"),
     "tokyo-night": t("settings.look.palette.tokyoNight"),
     everforest: t("settings.look.palette.everforest"),
+    crimson: t("settings.look.palette.crimson"),
+    lagoon: t("settings.look.palette.lagoon"),
+    graphite: t("settings.look.palette.graphite"),
     "high-contrast": t("settings.look.palette.highContrast"),
   };
 }

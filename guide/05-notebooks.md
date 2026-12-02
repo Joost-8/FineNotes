@@ -733,7 +733,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Looks: style and colours of FineNotes' bars
 
 - **Id:** `looks`
-- **What:** Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages and ink stay as they are.
+- **What:** Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages and ink stay as they are.
 - **Where:** Settings › General › Style / Colours; command palette "Look: next style", "Look: next colours"
 - **Words:** theme, look, style, colours, palette, Nord, Dracula, Catppuccin, glass, material, skin
 - **Settings:** `lookStyle`, `lookPalette`

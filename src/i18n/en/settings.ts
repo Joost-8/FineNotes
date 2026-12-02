@@ -177,6 +177,8 @@ export const settings = {
   "settings.look.style.brutalist": "Brutalist",
   "settings.look.style.soft": "Soft",
   "settings.look.style.retro": "Retro",
+  "settings.look.style.island": "Island",
+  "settings.look.style.sketch": "Sketch",
   "settings.look.palette.nord": "Nord",
   "settings.look.palette.catppuccin": "Catppuccin",
   "settings.look.palette.dracula": "Dracula",
@@ -185,6 +187,9 @@ export const settings = {
   "settings.look.palette.solarized": "Solarized",
   "settings.look.palette.tokyoNight": "Tokyo Night",
   "settings.look.palette.everforest": "Everforest",
+  "settings.look.palette.crimson": "Crimson",
+  "settings.look.palette.lagoon": "Lagoon",
+  "settings.look.palette.graphite": "Graphite",
   "settings.look.palette.highContrast": "High contrast",
   "settings.folderNotebooks.name": "Show notebook folders as notebooks",
   "settings.folderNotebooks.info":
