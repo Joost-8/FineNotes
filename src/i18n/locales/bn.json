@@ -3255,7 +3255,7 @@
   "notebooks.tips.circleLasso.title": "ঘিরে নির্বাচন করুন",
   "notebooks.tips.circleLasso.body": "কিছু ঘিরে লুপ আঁকুন ও কলম তুলুন, তারপর লুপের ওপর চেপে ধরে রাখুন।",
   "notebooks.tips.holdResize.title": "ধরে রেখেই মাপ বদলান",
-  "notebooks.tips.holdResize.body": "আকৃতি ঠিক হয়ে গেলে কলম না তুলে সরান, মাপ বদলাবে ও ঘুরবে।",
+  "notebooks.tips.holdResize.body": "আকৃতি ঠিক হয়ে গেলে কলম না তুলে সরান, মাপ বদলাবে।",
   "notebooks.tips.arrow.title": "এক টানে তীর",
   "notebooks.tips.arrow.body": "একটি রেখা আঁকুন, তার ওপর দিয়ে একটু পেছনে ফিরুন, আর ধরে রাখুন।",
   "notebooks.tips.coverTape.title": "পড়াশোনার জন্য ঢাকা টেপ",

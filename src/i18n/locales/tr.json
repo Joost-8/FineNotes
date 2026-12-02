@@ -3255,7 +3255,7 @@
   "notebooks.tips.circleLasso.title": "Daire çizerek seç",
   "notebooks.tips.circleLasso.body": "Bir şeyin etrafına halka çiz ve kaldır, sonra halkaya basılı tut.",
   "notebooks.tips.holdResize.title": "Basılıyken boyutlandır",
-  "notebooks.tips.holdResize.body": "Şekil oturduktan sonra kalemi kaldırma, hareket ettirip boyutlandır ve döndür.",
+  "notebooks.tips.holdResize.body": "Şekil oturduktan sonra kalemi kaldırma, hareket ettirip boyutlandır.",
   "notebooks.tips.arrow.title": "Tek vuruşta oklar",
   "notebooks.tips.arrow.body": "Bir çizgi çiz, üzerinden biraz geri dön ve bekle.",
   "notebooks.tips.coverTape.title": "Çalışmak için kapatma bandı",

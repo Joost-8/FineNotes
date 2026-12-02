@@ -970,7 +970,6 @@ const SCENES = {
         motion: {
           opacity: shownFrom(0.42),
           scale: movedTo(1.32, 0.52, 0.76, 1),
-          rotate: movedTo(11, 0.52, 0.76),
         },
         children: [{ kind: "rect", x: 104, y: 56, w: 110, h: 70, tone: "ink", width: 2.6 }],
       },

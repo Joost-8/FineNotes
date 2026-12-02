@@ -686,3 +686,26 @@ export function transformShape(pts: readonly number[], pivot: Pt, from: Pt, to: 
   }
   return out;
 }
+
+/**
+ * How a snapped shape follows the pen while it is still held. A line, an
+ * arrow, an arc, an angle or a path turns and stretches so its far end
+ * stays on the pen ({@link transformShape}). A closed shape only grows and
+ * shrinks about its middle, by the pen's distance from it, and keeps the
+ * angle it snapped at: a box sketched level stays level while it is sized,
+ * and the rotate knob is what turns it (discussion #382, as in Goodnotes).
+ */
+export function followPen(
+  kind: ShapeKind,
+  pts: readonly number[],
+  pivot: Pt,
+  from: Pt,
+  to: Pt,
+): number[] {
+  if (!isClosedKind(kind)) return transformShape(pts, pivot, from, to);
+  const reach = Math.hypot(from.x - pivot.x, from.y - pivot.y);
+  const k = Math.hypot(to.x - pivot.x, to.y - pivot.y) / reach;
+  // The pen brought back onto the line it was grabbed along: a scale, no turn.
+  const along = { x: pivot.x + (from.x - pivot.x) * k, y: pivot.y + (from.y - pivot.y) * k };
+  return transformShape(pts, pivot, from, along);
+}

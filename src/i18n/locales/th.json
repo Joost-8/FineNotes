@@ -3144,7 +3144,7 @@
   "notebooks.tips.circleLasso.title": "วงเพื่อเลือก",
   "notebooks.tips.circleLasso.body": "วาดวงรอบสิ่งที่ต้องการแล้วยกปากกา จากนั้นกดค้างที่วง",
   "notebooks.tips.holdResize.title": "ปรับขนาดขณะค้างไว้",
-  "notebooks.tips.holdResize.body": "หลังรูปร่างถูกจัดแล้ว ให้กดปากกาค้างแล้วขยับเพื่อปรับขนาดและหมุน",
+  "notebooks.tips.holdResize.body": "หลังรูปร่างถูกจัดแล้ว ให้กดปากกาค้างแล้วขยับเพื่อปรับขนาด",
   "notebooks.tips.arrow.title": "ลูกศรในเส้นเดียว",
   "notebooks.tips.arrow.body": "วาดเส้น ย้อนกลับตามเส้นเล็กน้อย แล้วค้างไว้",
   "notebooks.tips.coverTape.title": "เทปปิดบังสำหรับการเรียน",

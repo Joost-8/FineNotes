@@ -3144,7 +3144,7 @@
   "notebooks.tips.circleLasso.title": "囲んで選択",
   "notebooks.tips.circleLasso.body": "何かを囲んでペンを離し、その輪を長押しします。",
   "notebooks.tips.holdResize.title": "押さえたままサイズ変更",
-  "notebooks.tips.holdResize.body": "図形が整ったら、ペンを下ろしたまま動かして拡大縮小と回転ができます。",
+  "notebooks.tips.holdResize.body": "図形が整ったら、ペンを下ろしたまま動かして拡大縮小ができます。",
   "notebooks.tips.arrow.title": "一筆で矢印",
   "notebooks.tips.arrow.body": "線を描き、少し戻ってから止めます。",
   "notebooks.tips.coverTape.title": "勉強用の隠しテープ",

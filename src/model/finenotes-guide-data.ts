@@ -1632,9 +1632,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "holdResize",
     area: "page",
-    title: "Resize and turn a shape while still holding",
-    words: "resize while holding, rotate snapped shape, adjust shape, scale shape",
-    what: "After a shape snaps, keep the pen down and move it: the clean shape grows, shrinks and turns about its pivot until you lift.",
+    title: "Resize a shape while still holding",
+    words: "resize while holding, adjust shape, scale shape, crooked box, shape snaps tilted",
+    what: "After a shape snaps, keep the pen down and move it: a closed shape (box, circle, star…) grows and shrinks about its middle and keeps its angle; a line or arrow also turns to follow the pen. A box sketched within 15° of level snaps level. To turn a shape, select it and drag its rotate knob; the frame of a turned shape lies along its sides.",
     where: "Draw, hold until it snaps, then keep the pen on the glass and move it.",
     settings: ["snapMode"],
     feature: "holdResize",

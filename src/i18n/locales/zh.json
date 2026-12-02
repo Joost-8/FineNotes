@@ -3144,7 +3144,7 @@
   "notebooks.tips.circleLasso.title": "圈起来即选择",
   "notebooks.tips.circleLasso.body": "把内容圈起来后抬笔，再长按那个圈。",
   "notebooks.tips.holdResize.title": "按住时调整大小",
-  "notebooks.tips.holdResize.body": "形状吸附后，笔不要抬起，移动即可缩放和旋转。",
+  "notebooks.tips.holdResize.body": "形状吸附后，笔不要抬起，移动即可缩放。",
   "notebooks.tips.arrow.title": "一笔画箭头",
   "notebooks.tips.arrow.body": "画一条线，沿线稍微往回，然后停住。",
   "notebooks.tips.coverTape.title": "学习用遮盖条",

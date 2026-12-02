@@ -970,7 +970,7 @@ export const notebooks = {
     "Loop round something and lift, then press and hold on the loop.",
   "notebooks.tips.holdResize.title": "Size it while you hold",
   "notebooks.tips.holdResize.body":
-    "After a shape snaps, keep the pen down and move it to resize and turn it.",
+    "After a shape snaps, keep the pen down and move it to resize it.",
   "notebooks.tips.arrow.title": "Arrows in one stroke",
   "notebooks.tips.arrow.body": "Draw a line, go back a little way along it, and hold.",
   "notebooks.tips.coverTape.title": "Cover tape for studying",
