@@ -8805,7 +8805,8 @@ textarea.goodobsidian-chat-input:focus-visible {
 }
 
 /* The corner handles show only when asked for (discussion #51): a lone
-   shape shows them at once; anything else after the bar's corners button. */
+   shape, or what a rectangular lasso selected, shows them at once; anything
+   else after the bar's corners button (`startsWithHandles`). */
 .goodobsidian-selection-frame.no-corners .goodobsidian-image-handle.is-corner {
   display: none;
 }

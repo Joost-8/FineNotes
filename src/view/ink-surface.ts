@@ -150,6 +150,7 @@ import {
   selectionBounds,
   isLoneShape,
   startsWithHandles,
+  type HandlesStart,
   strokeInLasso,
   textBoxFrame,
 } from "../canvas/lasso";
@@ -14892,7 +14893,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
         (lists.equations ??= []).push(...picked.movedOf("equations"));
       }
     }
-    this.select(page.id, lists, mode);
+    this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
     if (picked && this.selection) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
@@ -15300,7 +15301,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Make a selection on one page: nothing, one picture on its own (it keeps
    * its resize and rotate handles), or the group frame for anything else.
    */
-  private select(pageId: string, elements: ElementLists, mode?: LassoMode): void {
+  private select(pageId: string, elements: ElementLists, start: HandlesStart = {}): void {
     this.clearSelection();
     this.deselectImage();
     const { textBoxes } = elements;
@@ -15348,14 +15349,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     };
     // A lone connector (a line, a curve, an elbow) shows its bend handles
     // straight away and no resize frame, as Goodnotes' does; other shapes
-    // their resize handles, the corner points behind the bar's button. So
-    // does whatever a rectangle lasso dragged out (`startsWithHandles`).
+    // their resize handles, and so on (`startsWithHandles`).
     const connector = this.loneShape(this.selection)?.handles.connector !== undefined;
-    this.selectionCorners = startsWithHandles({
-      lone: isLoneShape(this.selection) || this.loneTape(this.selection) !== null,
-      connector,
-      mode,
-    });
+    const lone = isLoneShape(this.selection) || this.loneTape(this.selection) !== null;
+    this.selectionCorners = startsWithHandles({ lone, connector, ...start });
     this.shapePointsOn = connector;
     this.syncSelectionOverlay();
   }
@@ -18396,6 +18393,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     this.renderDry();
     this.syncTextBoxes();
+    const kept = this.selectionCorners;
     this.select(
       sel.pageId,
       sel === own
@@ -18405,6 +18403,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
             strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
+      { kept },
     );
     this.changed([sel.pageId]);
   }

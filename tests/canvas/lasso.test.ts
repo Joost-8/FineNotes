@@ -412,6 +412,11 @@ describe("startsWithHandles", () => {
     expect(startsWithHandles({ lone: true, connector: false })).toBe(true);
   });
 
+  it("keeps the handles of the selection a duplicate copies, shown or not", () => {
+    expect(startsWithHandles({ lone: false, connector: false, kept: true })).toBe(true);
+    expect(startsWithHandles({ lone: false, connector: false, kept: false })).toBe(false);
+  });
+
   it("gives a lone connector its bend handles, never the resize frame, even from a rectangle", () => {
     expect(startsWithHandles({ lone: true, connector: true, mode: "rect" })).toBe(false);
     expect(startsWithHandles({ lone: true, connector: true })).toBe(false);
