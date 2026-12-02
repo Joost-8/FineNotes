@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { DARK_PAPER, LIGHT_PAPER } from "../../src/canvas/backdrop";
 import { nightColor } from "../../src/canvas/night";
 import { BARREL_ACTIONS } from "../../src/input/pen-modifiers";
+import { LOOK_STYLES } from "../../src/model/look";
 import { DEFAULT_SETTINGS, type GoodObsidianSettings } from "../../src/settings-data";
 import {
   ART,
@@ -74,6 +75,14 @@ describe("the drawings", () => {
     expect(paletteClass(state({ lookPalette: "no such palette" }).on.palette ?? "")).toBe(
       "is-palette-obsidian",
     );
+  });
+
+  it("draw one bar for every style: a style added without one drew an empty row", () => {
+    const bars = parts(ART.style).filter((part) => (part.cls ?? "").split(" ").includes("ga-bar"));
+    for (const style of LOOK_STYLES) {
+      const shown = bars.filter((bar) => !bar.when || artPartOn(bar.when, { style }));
+      expect(shown.length, style).toBe(1);
+    }
   });
 
   it("hold no text: the tab is in 42 languages", () => {

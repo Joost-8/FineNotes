@@ -5,6 +5,7 @@
  */
 import { t } from "../i18n/translate";
 
+/** `paper` is the style shown as Line: the id is what saved settings and `styles.css` hold. */
 export const LOOK_STYLES = [
   "default",
   "glass",
@@ -14,7 +15,8 @@ export const LOOK_STYLES = [
   "brutalist",
   "soft",
   "retro",
-  "compact",
+  "island",
+  "sketch",
 ] as const;
 
 export const LOOK_PALETTES = [
@@ -27,6 +29,9 @@ export const LOOK_PALETTES = [
   "solarized",
   "tokyo-night",
   "everforest",
+  "crimson",
+  "lagoon",
+  "graphite",
   "high-contrast",
 ] as const;
 
@@ -76,11 +81,12 @@ export function lookStyleNames(): Record<LookStyle, string> {
     glass: t("settings.look.style.glass"),
     material: t("settings.look.style.material"),
     fluent: t("settings.look.style.fluent"),
-    paper: t("settings.look.style.paper"),
+    paper: t("settings.look.style.line"),
     brutalist: t("settings.look.style.brutalist"),
     soft: t("settings.look.style.soft"),
     retro: t("settings.look.style.retro"),
-    compact: t("settings.look.style.compact"),
+    island: t("settings.look.style.island"),
+    sketch: t("settings.look.style.sketch"),
   };
 }
 
@@ -96,6 +102,9 @@ export function lookPaletteNames(): Record<LookPalette, string> {
     solarized: t("settings.look.palette.solarized"),
     "tokyo-night": t("settings.look.palette.tokyoNight"),
     everforest: t("settings.look.palette.everforest"),
+    crimson: t("settings.look.palette.crimson"),
+    lagoon: t("settings.look.palette.lagoon"),
+    graphite: t("settings.look.palette.graphite"),
     "high-contrast": t("settings.look.palette.highContrast"),
   };
 }

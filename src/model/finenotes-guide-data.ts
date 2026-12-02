@@ -161,8 +161,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Style and colours of FineNotes' bars and menus",
     words:
-      "style, theme, look, colours, palette, glass, material, fluent, paper, brutalist, soft, retro, compact, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, high contrast, appearance",
-    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Paper, Brutalist, Soft, Retro, Compact); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
+      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, lagoon, graphite, high contrast, appearance",
+    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
     where:
       "Settings › General › Style and Colours. Also in Customize toolbar, and the commands Look: next style / Look: next colours.",
     settings: ["lookStyle", "lookPalette"],
@@ -1885,7 +1885,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Move, resize and turn a selection",
     words: "move, drag, resize, scale, rotate, turn, handles, knob",
-    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape shows its handles at once.',
+    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape, or anything the rectangular lasso selects, shows its handles at once.',
     where: "Select, then drag; tap the handles button in the bar for resize handles.",
     feature: "turnKnob",
   },
@@ -3188,7 +3188,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Looks: style and colours of FineNotes' bars",
     words: "theme, look, style, colours, palette, Nord, Dracula, Catppuccin, glass, material, skin",
-    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Paper, Brutalist, Soft, Retro, Compact) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages and ink stay as they are.",
+    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages and ink stay as they are.",
     where:
       'Settings › General › Style / Colours; command palette "Look: next style", "Look: next colours"',
     settings: ["lookStyle", "lookPalette"],
