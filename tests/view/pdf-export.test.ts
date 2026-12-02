@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { blankPage, type Stroke } from "../../src/model/document";
+import { blankPage, type Page, type Stroke } from "../../src/model/document";
+import { SetPageMargin } from "../../src/model/page-margin";
 import { LIGHT_PAPER } from "../../src/canvas/backdrop";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -151,6 +152,21 @@ describe("existing PDF export integration", () => {
     expect(painted().textBoxes).toEqual([]);
     expect(page.strokes).toHaveLength(1);
     expect(withExportSwitches(sources, {}).withoutAnnotations).toBe(false);
+  });
+
+  it("drops a margin kept for its ink when the ink is left out (#387)", async () => {
+    const page = { ...blankPage("p1"), geometry: { width: 1000, height: 1400 } };
+    new SetPageMargin([{ page, margin: { left: 200, right: 0 } }]).apply({
+      pages: [page],
+    } as never);
+    page.strokes.push({ id: "m", color: "#000", size: 4, tool: "pen", pts: [50, 100, 0.5] });
+    const width = (): number =>
+      (vi.mocked(renderPageThumbnail).mock.calls.at(-1)?.[1] as Page).geometry.width;
+    const inked = { ...sources, margins: "inked" as const };
+    await exportPagesToPdf([page], inked, { title: "T" });
+    expect(width()).toBe(1200);
+    await exportPagesToPdf([page], { ...inked, withoutAnnotations: true }, { title: "T" });
+    expect(width()).toBe(1000);
   });
 
   it("retains the existing ordinary-page export without needing source PDF access", async () => {

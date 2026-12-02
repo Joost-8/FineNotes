@@ -129,8 +129,9 @@ function withTapesOf(page: Page, sources: PdfExportSources): Page {
 
 /** `page` as `sources` export it: margins, paper, tapes, and annotations or not. */
 function exportedPage(original: Page, sources: PdfExportSources): Page {
-  const page = withTapesOf(pageOf(original, sources), sources);
-  return sources.withoutAnnotations ? withoutAnnotations(page) : page;
+  // Stripped first: a margin kept "only with ink" is judged without the ink left out.
+  const page = sources.withoutAnnotations ? withoutAnnotations(original) : original;
+  return withTapesOf(pageOf(page, sources), sources);
 }
 
 export interface PdfExportOptions {

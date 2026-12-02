@@ -508,7 +508,7 @@ import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
-import { annotationsSwitch } from "../model/clean-page";
+import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
 import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
@@ -6640,12 +6640,15 @@ export class InkView extends TextFileView {
     };
     // The PDF this notebook's export last wrote under its typed name: the only file it replaces (#318).
     // Its Companion PDF's file is its own too (one rule for both, #310).
-    const own = (): string | undefined =>
-      ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
-      this.companion.ownIn(folder);
-    const preview = this.previewSources();
-    // As the dialog's switches stand: paper, tapes, margins, annotations (#387).
+    // Without annotations (#387) it replaces neither: those files carry the ink.
     const clean = { on: false };
+    const own = (): string | undefined =>
+      clean.on
+        ? undefined
+        : (ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
+          this.companion.ownIn(folder));
+    const preview = this.previewSources();
+    // As the dialog's switches stand: paper, tapes, margins, annotations.
     const exported = (): PdfExportSources => withExportSwitches(preview, this.settings, clean.on);
     const taped = doc.pages.some((page) => page.strokes.some(isTape));
     new ExportPdfModal(this.app, {
@@ -6654,8 +6657,9 @@ export class InkView extends TextFileView {
       currentPage: Math.max(0, Math.min(total - 1, this.surface?.currentPage ?? 0)),
       // As the page exports: without its margins when they are left out.
       pageSize: (i) => {
-        const page = doc.pages[i];
-        if (!page) return { width: 0, height: 0 };
+        const shown = doc.pages[i];
+        if (!shown) return { width: 0, height: 0 };
+        const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
         return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
       },
@@ -6705,6 +6709,7 @@ export class InkView extends TextFileView {
       },
       pdfName: exportNamesOf(this.settings.exportNames)[note.path]?.name ?? "",
       setPdfName: (typed, file) => {
+        if (clean.on) return; // the notebook's own export stays the one with its ink
         const names = exportNamesOf(this.settings.exportNames);
         this.settings.exportNames = rememberPdfName(names, note.path, typed, file);
         void this.plugin.saveSettings();
@@ -6734,7 +6739,13 @@ export class InkView extends TextFileView {
           const { name, replaces } = pdfName(typed ?? "", free, taken(), own());
           const path = inFolder(name);
           await ensureFolder(exports);
-          const how = { whole: pages.length === total, typed: typed ?? "", replaces, type };
+          const how = {
+            whole: pages.length === total,
+            typed: typed ?? "",
+            replaces,
+            type,
+            clean: clean.on,
+          };
           return this.companion.saveExport(path, bytes, how);
         }
         // Pictures: one file, or a new folder of them. Named at save time too.

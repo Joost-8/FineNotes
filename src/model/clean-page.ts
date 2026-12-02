@@ -4,8 +4,8 @@
  * nothing added on top. Ink and highlights, text boxes, pictures, sticky
  * notes, tables, graphs, equations, arrows between shapes, comments, links
  * and tasks all go; what only names the page (its title, sections,
- * chapters, regions, bookmark) stays, so the exported file's outline is the
- * notebook's.
+ * chapters, regions, bookmark) stays: none of it is drawn, and the page
+ * keeps its number and name.
  *
  * Pure: no DOM, no Obsidian.
  */
