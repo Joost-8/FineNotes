@@ -32,6 +32,7 @@ import {
   exportPixelScale,
 } from "../export/pdf-writer";
 import { isTape } from "../model/cover-tape";
+import { withoutAnnotations } from "../model/clean-page";
 import type { Page } from "../model/document";
 import { hasMargin, marginHasContent, withoutMargins } from "../model/page-margin";
 import { plainBackdrop } from "../model/templates";
@@ -49,9 +50,11 @@ const JPEG_QUALITY = 0.9;
 export function withExportSwitches(
   preview: PdfExportSources,
   settings: { exportPlainPaper?: boolean; exportWithoutTapes?: boolean; exportMargins?: unknown },
+  withoutAnnotations = false,
 ): PdfExportSources {
   return {
     ...preview,
+    withoutAnnotations,
     plainPaper: settings.exportPlainPaper === true,
     withoutTapes: settings.exportWithoutTapes === true,
     margins: exportMarginsOf(settings.exportMargins),
@@ -74,6 +77,8 @@ export interface PdfExportSources {
   plainPaper?: boolean;
   /** Leave the cover tapes out (`model/cover-tape`), so what is under them shows. */
   withoutTapes?: boolean;
+  /** Leave out what was written on the pages (`model/clean-page`): the PDF or paper alone. */
+  withoutAnnotations?: boolean;
   /** Which page margins to keep (`model/page-margin`); absent keeps them all. */
   margins?: ExportMargins;
   /**
@@ -122,6 +127,13 @@ function withTapesOf(page: Page, sources: PdfExportSources): Page {
   return { ...page, strokes: page.strokes.filter((stroke) => !isTape(stroke)) };
 }
 
+/** `page` as `sources` export it: margins, paper, tapes, and annotations or not. */
+function exportedPage(original: Page, sources: PdfExportSources): Page {
+  // Stripped first: a margin kept "only with ink" is judged without the ink left out.
+  const page = sources.withoutAnnotations ? withoutAnnotations(original) : original;
+  return withTapesOf(pageOf(page, sources), sources);
+}
+
 export interface PdfExportOptions {
   title: string;
   /** Optional PDF Subject metadata (used by Companion PDFs to store stable identity). */
@@ -157,14 +169,14 @@ export async function exportPagesToPdf(
     if (composer && original.backdrop.kind === "pdf") {
       // Margins and plain paper reach a PDF page here; a picture page gets
       // them in paintForExport, which asks the furniture for the original.
-      const page = withTapesOf(pageOf(original, sources), sources);
+      const page = exportedPage(original, sources);
       await composer.addPdf(page, () =>
         vector
           ? renderVectorOverlay(page, sources)
           : renderAnnotationLayers(page, sources, options),
       );
     } else if (composer && vector) {
-      const page = withTapesOf(pageOf(original, sources), sources);
+      const page = exportedPage(original, sources);
       await composer.addLayered(
         page.geometry.width * POINTS_PER_PAGE_PX,
         page.geometry.height * POINTS_PER_PAGE_PX,
@@ -257,7 +269,7 @@ async function paintForExport<T>(
   use: (canvas: HTMLCanvasElement, page: Page) => Promise<T>,
   parts?: "under" | "over",
 ): Promise<T> {
-  const page = withTapesOf(pageOf(original, sources), sources);
+  const page = exportedPage(original, sources);
   const { width, height } = page.geometry;
   const scale = Math.min(exportPixelScale(width, height), sources.maxPixelScale ?? Infinity);
   if (!(scale > 0)) throw new Error(t("notebooks.export.errPageSize"));
@@ -301,7 +313,7 @@ export async function paintPagePreview(
   dpr: number,
   crop?: { x: number; y: number; width: number; height: number },
 ): Promise<void> {
-  const page = withTapesOf(pageOf(original, sources), sources);
+  const page = exportedPage(original, sources);
   const { width } = crop ?? page.geometry;
   if (!(width > 0) || !(cssWidth > 0)) return;
   // Cropped, only the pictures that reach into the cut are decoded.
