@@ -138,6 +138,7 @@ export default defineConfig({
         "src/canvas/paper-texture.ts",
         "src/canvas/lasso.ts",
         "src/canvas/selection-turn.ts",
+        "src/model/page-turn.ts",
         "src/canvas/turn-snap.ts",
         "src/canvas/writing-lines.ts",
         "src/model/writing-guides.ts",

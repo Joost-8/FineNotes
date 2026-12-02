@@ -80,6 +80,7 @@ import {
 import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
 import { pageTabs } from "../model/page-tabs";
+import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
 import type { WindowPlace } from "../model/calculator-store";
 import {
   ZOOM_AUTO_ADVANCE_DELAY_MS,
@@ -662,6 +663,7 @@ import { DEFAULT_SHAPE_COLOR, pushRecentColor, sameColor } from "../model/colors
 import {
   TEXT_FIT_SLACK,
   canvasFont,
+  fitRoom,
   fitTextWidth,
   layoutTextBox,
   textDecorationOf,
@@ -7505,7 +7507,7 @@ export class InkSurface {
         // until it lands.
         let width = frame.w;
         if (frame.fit) {
-          width = this.fittedWidth(view, textBox, frame.x, box.width);
+          width = this.fittedWidth(view, textBox, frame, page.geometry);
           if (frame === textBox) textBox.w = width;
         }
         // A lasso selection being dragged carries its text boxes along.
@@ -7827,11 +7829,11 @@ export class InkSurface {
   private fittedWidth(
     view: TextBoxView,
     textBox: TextBoxElement,
-    x: number,
-    pageWidth: number,
+    at: { x: number; y: number; rotation?: number },
+    page: PageGeometry,
   ): number {
     const font = canvasFont(textBox, textBox.fontSize);
-    const room = pageWidth - x;
+    const room = fitRoom(at, page.width, page.height);
     const inset = textInset(textBox).x;
     const shown = shownCase(textBox.text, textBox);
     const markdown = textBox.markdown === true;
@@ -7849,7 +7851,7 @@ export class InkSurface {
     // so it keeps its width as it is edited and let go (a heading is larger).
     if (markdown) {
       const formatted = fitMarkdownWidth(
-        { ...textBox, x, w: room },
+        { ...textBox, x: at.x, w: room },
         min,
         room,
         markdownMeasure(ctx, textBox),
@@ -8994,14 +8996,16 @@ export class InkSurface {
       const backdrop = page.backdrop;
       if (backdrop.kind !== "pdf" || backdrop.path !== path || backdrop.page !== pdfPage) return;
       // A page with a margin draws its PDF as the page it was before the
-      // margin (`backdrop-renderer.ts`): it is the frame's size that matches.
+      // margin (`backdrop-renderer.ts`), and turned back if rotated: that size matches.
       const frame = pdfFrameOf(backdrop, page.geometry);
-      if (area && (area.geometry.width !== frame.width || area.geometry.height !== frame.height))
+      const turn = turnOf(backdrop);
+      const source = turnedSize(frame, turn);
+      if (area && (area.geometry.width !== source.width || area.geometry.height !== source.height))
         return;
       // Only the PDF changed: painted again in place, a few tiles a frame,
       // and no ink reaches further for it.
       if (area?.region) {
-        const r = area.region;
+        const r = turnBounds(area.region, turn, source.width, source.height);
         renderer.invalidateBackdrop(index, {
           minX: r.minX + frame.x,
           minY: r.minY + frame.y,

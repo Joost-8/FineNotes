@@ -88,6 +88,7 @@ import {
   type ShapeConnector,
   type PageGeometry,
   type MarginPaper,
+  type PageTurn,
   type PdfFrame,
   type Recording,
   type PracticeInfo,
@@ -469,6 +470,7 @@ function featuresOf(doc: InkDocument): FormatFeature[] {
   if (pages.some((page) => page.strokes.some(hasTilt))) features.push("tilt");
   if (pages.some((page) => page.strokes.some(isTape))) features.push("tape");
   if (pages.some((page) => page.backdrop.frame)) features.push("side-space");
+  if (pages.some((page) => page.backdrop.turn !== undefined)) features.push("page-turn");
   if (pages.some(hasShapeContent)) features.push("shape-content");
   if (pages.some((page) => page.textBoxes.some((box) => box.rotation !== undefined))) {
     features.push("text-turn");
@@ -1000,6 +1002,11 @@ function normalizeMarginPaper(
   return { marginPaper: raw, ...(pitch ? { marginSpacing: spacing } : {}) };
 }
 
+/** A rotated page's quarter turns (Rotate page): only 1, 2 or 3. */
+function normalizeTurn(raw: unknown): { turn?: PageTurn } {
+  return raw === 1 || raw === 2 || raw === 3 ? { turn: raw } : {};
+}
+
 function normalizeBackdrop(raw: unknown): Backdrop {
   const b = isRecord(raw) ? raw : {};
   if (b.kind === "pdf") {
@@ -1014,6 +1021,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
         ...(b.template === true ? { template: true as const } : {}),
         ...normalizeFrame(b.frame),
         ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
+        ...normalizeTurn(b.turn),
       };
     }
     return { kind: "blank" };
@@ -1029,6 +1037,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
       ...readPaperExtras(b),
       ...normalizeFrame(b.frame),
       ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
+      ...normalizeTurn(b.turn),
     };
   }
   // Unknown ruling from a newer build: keep the page, lose only the paper.

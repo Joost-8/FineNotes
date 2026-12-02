@@ -8,6 +8,12 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Rotate page** in a page's menu in the page sidebar turns the page a
+  quarter turn clockwise with everything on it, so a slide that came in
+  sideways is turned upright in FineNotes; exports keep the turn (#387).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting

@@ -40,6 +40,7 @@ import {
   readLinks,
 } from "../canvas/pdf-links";
 import { type PageGeometry, type PdfBackdrop, pdfFrameOf } from "../model/document";
+import { composeMatrix, mapBounds, turnMatrix, turnOf, turnedSize } from "../model/page-turn";
 import { classifyPage } from "../recognition/ocr/figures";
 import { wordsOfLayout } from "../recognition/ocr/ocr-text";
 import { parseWordList } from "../recognition/hwr/corrections";
@@ -178,6 +179,25 @@ function pageKey(path: string, page: number): string {
   return `${path}:${page}`;
 }
 
+/**
+ * Where a page's PDF lies, for its text and links: `size` is the area the
+ * PDF is fitted into as it lies (its frame, turned back if the page was
+ * rotated), and `toPage` takes that area's px to the page's.
+ */
+function sourcePlacement(
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+): { size: { width: number; height: number }; toPage: Matrix } {
+  const frame = pdfFrameOf(backdrop, geometry);
+  const turn = turnOf(backdrop);
+  const size = turnedSize({ width: frame.width, height: frame.height }, turn);
+  const toPage = composeMatrix(
+    [1, 0, 0, 1, frame.x, frame.y],
+    turnMatrix(turn, size.width, size.height),
+  );
+  return { size, toPage };
+}
+
 export class PdfTextCache implements OcrOwner {
   /** A page's text was read: whatever waits on it can look again. */
   onReady: ((path: string, page: number) => void) | null = null;
@@ -233,10 +253,13 @@ export class PdfTextCache implements OcrOwner {
     if (!text) return null;
     // Where the PDF sits on the page: the whole page, or its frame on a widened one.
     const frame = pdfFrameOf(backdrop, geometry);
-    const layoutKey = `${key}:${geometry.width}x${geometry.height}:${frame.x},${frame.y},${frame.width}x${frame.height}`;
+    const turn = turnOf(backdrop);
+    const layoutKey = `${key}:${geometry.width}x${geometry.height}:${frame.x},${frame.y},${frame.width}x${frame.height}:${turn}`;
     let layout = this.layouts.get(layoutKey);
     if (!layout) {
-      layout = layoutText(text.items, pdfToPage(text.viewport, text.source, frame));
+      const place = sourcePlacement(backdrop, geometry);
+      const toPage = composeMatrix(place.toPage, pdfToPage(text.viewport, text.source, place.size));
+      layout = layoutText(text.items, toPage);
       this.layouts.set(layoutKey, layout);
     }
     return layout;
@@ -249,9 +272,12 @@ export class PdfTextCache implements OcrOwner {
   peekLinks(backdrop: PdfBackdrop, geometry: PageGeometry): PageLink[] | null {
     const text = this.pages.get(pageKey(backdrop.path, backdrop.page));
     if (!text) return null;
-    return text.links.length === 0
-      ? []
-      : linksOnPage(text.links, text.viewport, text.source, pdfFrameOf(backdrop, geometry));
+    if (text.links.length === 0) return [];
+    const place = sourcePlacement(backdrop, geometry);
+    return linksOnPage(text.links, text.viewport, text.source, place.size).map((link) => ({
+      ...mapBounds(place.toPage, link),
+      target: link.target,
+    }));
   }
 
   /**

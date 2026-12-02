@@ -234,6 +234,29 @@ function justify(text: string, spare: number, measure: Measure): TextRun[] | nul
 export const TEXT_FIT_SLACK = 3;
 
 /**
+ * How far a fitted box may run before it leaves the page: from its corner
+ * (x, y) along its own top edge, turned `rotation` radians clockwise, to the
+ * first page edge it meets. Upright it is the page's width less `x`; a box
+ * turned a quarter (a rotated page, a lasso turn) runs down the page instead.
+ */
+export function fitRoom(
+  at: { x: number; y: number; rotation?: number },
+  pageWidth: number,
+  pageHeight: number,
+): number {
+  const r = at.rotation ?? 0;
+  if (r === 0 || !Number.isFinite(r)) return pageWidth - at.x;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  let room = Infinity;
+  if (c > 1e-9) room = Math.min(room, (pageWidth - at.x) / c);
+  if (c < -1e-9) room = Math.min(room, at.x / -c);
+  if (s > 1e-9) room = Math.min(room, (pageHeight - at.y) / s);
+  if (s < -1e-9) room = Math.min(room, at.y / -s);
+  return Number.isFinite(room) ? Math.max(0, room) : pageWidth - at.x;
+}
+
+/**
  * The width of a box that fits its text (GoodNotes' default): as wide as its
  * widest paragraph, padding included, never under `minWidth` and never past
  * `maxWidth` — where the page ends, after which the text wraps. Trailing

@@ -653,6 +653,8 @@ import { obsidianOpenUri } from "../model/home-link";
 import { familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
+import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
+import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 
@@ -8394,6 +8396,9 @@ export class InkView extends TextFileView {
       case "change-cover":
         this.openCoverPicker(anchor, index);
         return;
+      case "rotate-page":
+        if (!rotatePage(surface, index)) return;
+        break;
       case "convert-to-notebook":
         this.convertToNotebook();
         return;
@@ -10126,35 +10131,6 @@ function markStroke(
     pts: presetGeometry(preset, { x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh }, 0.5),
     shape: preset,
   };
-}
-
-/**
- * Whether Obsidian's own drag manager is dragging something now (a file, a
- * link, a heading, a tab): such a drop is Obsidian's, never text to write.
- */
-function obsidianDragging(app: unknown): boolean {
-  return !!(app as { dragManager?: { draggable?: unknown } }).dragManager?.draggable;
-}
-
-/**
- * The vault files Obsidian is dragging now (one file, or a selection from its
- * file list), read from its drag manager, which is not in the public API: an
- * empty list when there is none, or when a later Obsidian changes its shape.
- */
-function draggedVaultFiles(app: unknown): TFile[] {
-  const draggable = (
-    app as {
-      dragManager?: { draggable?: { type?: unknown; file?: unknown; files?: unknown } | null };
-    }
-  ).dragManager?.draggable;
-  if (!draggable) return [];
-  const all: unknown[] =
-    draggable.type === "file"
-      ? [draggable.file]
-      : draggable.type === "files" && Array.isArray(draggable.files)
-        ? draggable.files
-        : [];
-  return all.filter((file): file is TFile => file instanceof TFile);
 }
 
 /** Whether an event's target is a field the user types in, which takes its own drops. */
