@@ -538,7 +538,7 @@ import {
   transcriptSidecarPath,
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
-import { pageLinkLabel } from "./page-embed-model";
+import { copyPage, copyPageLink, pastePageAfter } from "./page-actions";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -8390,9 +8390,10 @@ export class InkView extends TextFileView {
   private pageAction(action: PageAction, index: number, anchor: HTMLElement): void {
     // A PDF's slides are the PDF's: only the marks on one can be cleared.
     if (action !== "clear" && this.refuseOnPdfTab()) return;
-    // Not an edit: a protected note can still be linked to.
-    if (action === "copy-link") {
-      this.copyPageLink(index);
+    // Not edits: a protected note can still be linked to and copied from.
+    if (action === "copy-link" || action === "copy-page") {
+      if (action === "copy-link") this.copyPageLink(index);
+      else copyPage(this.surface?.document, index);
       return;
     }
     if (this.isProtected()) return;
@@ -8444,6 +8445,9 @@ export class InkView extends TextFileView {
         surface.goToPage(copy.index, true);
         break;
       }
+      case "paste-page":
+        if (!pastePageAfter(surface, index)) return;
+        break;
       case "move-up":
       case "move-down": {
         const to = action === "move-up" ? index - 1 : index + 1;
@@ -8691,26 +8695,9 @@ export class InkView extends TextFileView {
     this.surface?.copyHighlightedText();
   }
 
-  /**
-   * Copy a link that opens this notebook on page `index` (0-based), in the
-   * vault's own link style: `[[Physics.ink#page=3|Physics, page 3]]`.
-   * GoodNotes' address bar always holds one; here `setEphemeralState` reads
-   * it back. Defaults to the page being read.
-   */
+  /** Copy a link that opens this notebook on page `index` (0-based; the page being read). */
   copyPageLink(index = this.surface?.currentPage ?? 0): void {
-    const file = this.file;
-    if (!file) return;
-    const page = index + 1;
-    const link = this.app.fileManager.generateMarkdownLink(
-      file,
-      "",
-      `#page=${page}`,
-      pageLinkLabel(file.basename, page),
-    );
-    void writeSystemText(link).then(
-      () => new Notice(t("view.link.pageCopied", { page })),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
+    if (this.file) copyPageLink(this.app, this.file, index);
   }
 
   // --- The ⋯ panel -----------------------------------------------------------

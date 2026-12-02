@@ -279,6 +279,7 @@ export const view = {
   "view.link.label": "Link",
   "view.link.removeLabel": "Remove link",
   "view.link.pageCopied": "Link to page {page} copied.",
+  "view.pageCopied": "Page {page} copied.",
   "view.link.homeCopied":
     "Link copied. On an iPad, paste it into a Shortcuts shortcut's Open URLs, then add the shortcut to your Home Screen.",
   "view.task.label": "Task",
@@ -378,6 +379,8 @@ export const view = {
   "view.sidebar.addBefore": "Add page before",
   "view.sidebar.addAfter": "Add page after",
   "view.sidebar.duplicatePage": "Duplicate page",
+  "view.sidebar.copyPage": "Copy page",
+  "view.sidebar.pastePage": "Paste page",
   "view.sidebar.changeCover": "Change cover",
   "view.sidebar.changeTemplate": "Change template",
   "view.sidebar.moveUp": "Move up",

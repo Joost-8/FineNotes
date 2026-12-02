@@ -10,6 +10,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Copy page and Paste page** in a page's menu in the page sidebar: copy a
+  page in one notebook or imported PDF and paste it after any page of
+  another, with its paper (the PDF page included), ink, text boxes and
+  pictures (#387).
 - **Export without annotations**: in a notebook made from a PDF, the pen switch in the Export dialog leaves your ink, highlights, text boxes and pictures out, so the PDF exports clean; the next export starts with them again (#387).
 - **Text box height**: a text box has a pill on its top and bottom edge too, which makes the box taller or shorter without changing the size of its text; the drag stops at the text, and dragged back to the text the box grows with what you type again; text typed past a set height scrolls inside the box (#387).
 
