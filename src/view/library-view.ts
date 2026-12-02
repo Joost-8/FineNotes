@@ -198,6 +198,13 @@ export interface LibraryHost {
     source: { kind: "file"; file: File } | { kind: "vault"; file: TFile },
     folder: string,
   ): void;
+  /** Whether the opt-in PDF slide-notes import action is shown in menus. */
+  pdfSlideImportEnabled?(): boolean;
+  /** A notebook with the chosen PDF's pages as slide images and notes space below, in `folder`. */
+  importPdfSlides?(
+    source: { kind: "file"; file: File } | { kind: "vault"; file: TFile },
+    folder: string,
+  ): void;
   /** The starred notebooks and folders, by vault path. */
   stars(): readonly string[];
   setStars(stars: string[]): void;
@@ -2873,6 +2880,16 @@ export class LibraryView extends ItemView {
         .setIcon("file-up")
         .onClick(() => this.choosePdf(event)),
     );
+    if (this.host.pdfSlideImportEnabled?.()) {
+      menu.addItem((item) =>
+        item
+          .setTitle(t("notebooks.command.importPdfSlides"))
+          .setIcon("file-image")
+          .onClick(() =>
+            this.choosePdf(event, (source) => this.host.importPdfSlides?.(source, this.folder)),
+          ),
+      );
+    }
     menu.addItem((item) =>
       item
         .setTitle(t("notebooks.home.addImage"))
@@ -2899,7 +2916,12 @@ export class LibraryView extends ItemView {
   }
 
   /** A PDF from the device or from the vault. */
-  private choosePdf(event: MouseEvent): void {
+  private choosePdf(
+    event: MouseEvent,
+    onChoose: (source: { kind: "file"; file: File } | { kind: "vault"; file: TFile }) => void = (
+      source,
+    ) => this.host.importPdf(source, this.folder),
+  ): void {
     const menu = this.newMenu();
     menu.addItem((item) =>
       item
@@ -2907,7 +2929,7 @@ export class LibraryView extends ItemView {
         .setIcon("file-text")
         .onClick(() => {
           void pickImageFile(this.contentEl, false, "application/pdf,.pdf").then((file) => {
-            if (file) this.host.importPdf({ kind: "file", file }, this.folder);
+            if (file) onChoose({ kind: "file", file });
           });
         }),
     );
@@ -2916,9 +2938,7 @@ export class LibraryView extends ItemView {
         .setTitle(t("notebooks.newNotebook.fromVault"))
         .setIcon("folder-open")
         .onClick(() => {
-          new VaultPdfSuggestModal(this.app, (file) =>
-            this.host.importPdf({ kind: "vault", file }, this.folder),
-          ).open();
+          new VaultPdfSuggestModal(this.app, (file) => onChoose({ kind: "vault", file })).open();
         }),
     );
     this.show(menu, event);

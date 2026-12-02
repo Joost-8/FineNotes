@@ -190,6 +190,9 @@ export const settings = {
   "settings.folderNotebooks.name": "Show notebook folders as notebooks",
   "settings.folderNotebooks.info":
     "In the file explorer, a notebook with its own folder shows as that folder: tap its name to open the notebook, or its arrow for its pictures, recordings and other files. Renaming one renames the other.",
+  "settings.pdfSlideImport.name": "Import PDF with notes space",
+  "settings.pdfSlideImport.line":
+    "Adds actions in Home and menus to resize and place PDFs onto paper.",
 
   // --- Advanced ---
   "settings.advanced.pressureOn": "Pressure on",
