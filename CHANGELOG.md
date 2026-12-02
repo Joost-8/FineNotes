@@ -8,6 +8,12 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+
 ## [3.0.0] - 2026-11-30
 
 FineNotes 3.0 goes beyond notebooks: text notes you type into, handwriting

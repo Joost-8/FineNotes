@@ -198,6 +198,7 @@ export default defineConfig({
         "src/view/text-reveal.ts",
         "src/view/toast-side.ts",
         "src/view/ghost-click.ts",
+        "src/view/held-text-press.ts",
         "src/view/popover-dismiss.ts",
         "src/view/ink-target.ts",
         "src/canvas/scan-raster.ts",
