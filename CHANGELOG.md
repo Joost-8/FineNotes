@@ -14,7 +14,7 @@ extracted from the matching section of this file by `release.yml`.
   #382): a box sketched within 15° of level snaps level; while you still
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
   still turn); a turned shape's selection frame, handles and knob lie along
-  its own sides.
+  its own sides, and it shows no side dots for linking (a level one does).
 
 ## [3.0.0] - 2026-11-30
 
