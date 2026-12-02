@@ -3551,7 +3551,6 @@
   "notebooks.tips.beautify.title": "Forskjønn håndskriften",
   "notebooks.tips.beautify.body": "Lasso linjer og trykk Forskjønn, eller hold på et ord. Med kopierte øvingsark skriver den om i din hånd.",
   "notebooks.tips.writeInHand.title": "Tekst til din håndskrift",
-  "notebooks.tips.writeInHand.body": "Lasso en tekstboks, velg Gjør om til › Håndskrift: den skrives ut på siden med din egen hånd.",
   "notebooks.tips.pdfTabs.title": "PDF-er ved siden av notatene",
   "notebooks.tips.pdfTabs.body": "Importer en PDF og velg Behold ved siden av notatene: den åpnes som en fane under verktøylinjen.",
   "notebooks.tips.translate.title": "Oversett",
