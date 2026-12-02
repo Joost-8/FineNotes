@@ -3253,7 +3253,7 @@
   "notebooks.tips.circleLasso.title": "შემოხაზეთ მოსანიშნად",
   "notebooks.tips.circleLasso.body": "შემოხაზეთ რამე და აწიეთ კალამი, შემდეგ დააჭირეთ და დაიჭირეთ ხაზზე.",
   "notebooks.tips.holdResize.title": "ზომა დაჭერისას",
-  "notebooks.tips.holdResize.body": "ფიგურის გასწორების შემდეგ კალამი არ აწიოთ და გადაადგილეთ ზომის შესაცვლელად და შესაბრუნებლად.",
+  "notebooks.tips.holdResize.body": "ფიგურის გასწორების შემდეგ კალამი არ აწიოთ და გადაადგილეთ ზომის შესაცვლელად.",
   "notebooks.tips.arrow.title": "ისრები ერთი მოსმით",
   "notebooks.tips.arrow.body": "გაავლეთ ხაზი, ცოტა უკან დაბრუნდით მის გასწვრივ და დაიჭირეთ.",
   "notebooks.tips.coverTape.title": "დამფარავი ლენტი სასწავლად",

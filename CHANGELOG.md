@@ -10,6 +10,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Make shapes snaps boxes level and sizes without turning** (discussion
+  #382): a box sketched within 15° of level snaps level; while you still
+  hold, moving the pen resizes a closed shape at its angle (lines and arrows
+  still turn); a turned shape's selection frame, handles and knob lie along
+  its own sides, and it shows no side dots for linking (a level one does).
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
 

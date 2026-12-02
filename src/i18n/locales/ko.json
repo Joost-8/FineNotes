@@ -3142,7 +3142,7 @@
   "notebooks.tips.circleLasso.title": "동그라미로 선택",
   "notebooks.tips.circleLasso.body": "대상을 동그랗게 둘러싸고 펜을 뗀 뒤, 그 고리를 길게 누르세요.",
   "notebooks.tips.holdResize.title": "누른 채 크기 조절",
-  "notebooks.tips.holdResize.body": "도형이 맞춰진 뒤 펜을 누른 채 움직이면 크기와 방향을 바꿀 수 있어요.",
+  "notebooks.tips.holdResize.body": "도형이 맞춰진 뒤 펜을 누른 채 움직이면 크기를 바꿀 수 있어요.",
   "notebooks.tips.arrow.title": "한 획 화살표",
   "notebooks.tips.arrow.body": "선을 긋고, 선을 따라 조금 되돌아간 뒤 멈추세요.",
   "notebooks.tips.coverTape.title": "공부용 가리개 테이프",

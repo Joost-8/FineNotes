@@ -3337,7 +3337,7 @@
   "notebooks.tips.circleLasso.title": "Обведи, щоб виділити",
   "notebooks.tips.circleLasso.body": "Обведіть щось петлею й підніміть ручку, потім натисніть і притримайте петлю.",
   "notebooks.tips.holdResize.title": "Змінюй розмір, тримаючи",
-  "notebooks.tips.holdResize.body": "Коли фігура вирівнялася, не піднімайте ручку: рухайте нею, щоб змінити розмір і повернути.",
+  "notebooks.tips.holdResize.body": "Коли фігура вирівнялася, не піднімайте ручку: рухайте нею, щоб змінити розмір.",
   "notebooks.tips.arrow.title": "Стрілки одним рухом",
   "notebooks.tips.arrow.body": "Проведіть лінію, поверніться трохи назад по ній і притримайте.",
   "notebooks.tips.coverTape.title": "Стрічка-маска для навчання",

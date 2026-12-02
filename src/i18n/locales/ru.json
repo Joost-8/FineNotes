@@ -3475,7 +3475,7 @@
   "notebooks.tips.circleLasso.title": "Обведите, чтобы выделить",
   "notebooks.tips.circleLasso.body": "Обведите что-нибудь петлёй, поднимите перо, затем нажмите и удерживайте петлю.",
   "notebooks.tips.holdResize.title": "Размер во время удержания",
-  "notebooks.tips.holdResize.body": "Когда фигура выровнялась, не поднимайте перо и двигайте им: фигура изменит размер и повернётся.",
+  "notebooks.tips.holdResize.body": "Когда фигура выровнялась, не поднимайте перо и двигайте им: фигура изменит размер.",
   "notebooks.tips.arrow.title": "Стрелки одним штрихом",
   "notebooks.tips.arrow.body": "Проведите линию, вернитесь немного назад по ней и удерживайте.",
   "notebooks.tips.coverTape.title": "Закрывающая лента для учёбы",

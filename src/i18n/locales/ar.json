@@ -3697,7 +3697,7 @@
   "notebooks.tips.circleLasso.title": "ارسم دائرة للتحديد",
   "notebooks.tips.circleLasso.body": "ارسم حلقة حول شيء وارفع القلم، ثم اضغط مطولًا على الحلقة.",
   "notebooks.tips.holdResize.title": "غيّر الحجم أثناء الضغط",
-  "notebooks.tips.holdResize.body": "بعد أن يتثبت الشكل، أبقِ القلم مضغوطًا وحرّكه لتغيير الحجم والتدوير.",
+  "notebooks.tips.holdResize.body": "بعد أن يتثبت الشكل، أبقِ القلم مضغوطًا وحرّكه لتغيير الحجم.",
   "notebooks.tips.arrow.title": "أسهم بخط واحد",
   "notebooks.tips.arrow.body": "ارسم خطًا، ثم ارجع قليلًا على امتداده، واثبت.",
   "notebooks.tips.coverTape.title": "شريط تغطية للدراسة",
