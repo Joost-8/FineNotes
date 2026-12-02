@@ -26,12 +26,12 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Seen as:** lines turn into shapes when I lift, shapes appear by themselves
 - **Settings:** `snapMode`
 
-### Resize and turn a shape while still holding
+### Resize a shape while still holding
 
 - **Id:** `holdResize`
-- **What:** After a shape snaps, keep the pen down and move it: the clean shape grows, shrinks and turns about its pivot until you lift.
+- **What:** After a shape snaps, keep the pen down and move it: a closed shape (box, circle, star…) grows and shrinks about its middle and keeps its angle; a line or arrow also turns to follow the pen. A box sketched within 15° of level snaps level. To turn a shape, select it and drag its rotate knob; the frame of a turned shape lies along its sides.
 - **Where:** Draw, hold until it snaps, then keep the pen on the glass and move it.
-- **Words:** resize while holding, rotate snapped shape, adjust shape, scale shape
+- **Words:** resize while holding, adjust shape, scale shape, crooked box, shape snaps tilted
 - **Settings:** `snapMode`
 - **Tip:** `holdResize`
 
@@ -250,7 +250,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Move, resize and turn a selection
 
 - **Id:** `moveResizeTurn`
-- **What:** Drag the selection to move it. The bar's handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape shows its handles at once.
+- **What:** Drag the selection to move it. The bar's handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape, or anything the rectangular lasso selects, shows its handles at once.
 - **Where:** Select, then drag; tap the handles button in the bar for resize handles.
 - **Words:** move, drag, resize, scale, rotate, turn, handles, knob
 - **Tip:** `turnKnob`

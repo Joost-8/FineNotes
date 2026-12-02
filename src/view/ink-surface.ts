@@ -149,6 +149,8 @@ import {
   smoothPath,
   selectionBounds,
   isLoneShape,
+  startsWithHandles,
+  type HandlesStart,
   strokeInLasso,
   textBoxFrame,
 } from "../canvas/lasso";
@@ -175,7 +177,14 @@ import {
   transformOf,
   withRotation,
 } from "../canvas/image-geometry";
-import { TurnSnap, shapeAngleOf } from "../canvas/turn-snap";
+import { TurnSnap } from "../canvas/turn-snap";
+import {
+  type ShapeFrame,
+  fromFrame,
+  shapeAngle,
+  shapeFrameOf,
+  toFrame,
+} from "../canvas/shape-frame";
 import {
   cropResult,
   croppedBox,
@@ -409,6 +418,7 @@ import {
   presetKind,
   presetGeometry,
   shapePivot,
+  followPen,
   transformShape,
   ELBOW_RADIUS,
 } from "../ink/shape-geometry";
@@ -634,6 +644,7 @@ import {
   turnedBounds,
   turnedPoint,
 } from "../canvas/text-box-handles";
+import { heldPress, spotOf } from "./held-text-press";
 import {
   type ListKind,
   type TextEdit,
@@ -2053,6 +2064,8 @@ interface GroupScale {
   anchor: Pt;
   /** The grabbed corner of the bounds less the pointer-down point: the corner follows the pen from where it was. */
   grab: Pt;
+  /** A lone turned shape's frame: `grab` and the pen are in its space (`toFrame`). */
+  tilt: ShapeFrame | null;
   /** Scale so far, and the range it may take (the minimum size, the text sizes). */
   k: number;
   min: number;
@@ -5630,11 +5643,13 @@ export class InkSurface {
     if (!tool) return;
     const page = this.doc.pages[this.pageIndex];
     const shade = page ? inkShade(pageLook(page.backdrop, this.paper)) : "day";
-    const color = this.strokeColor();
+    const color = tool === "laser" ? this.laserNow().color : this.strokeColor();
     const shown =
-      shade !== "day" && tool === "highlighter"
-        ? nightHighlighter(color)
-        : shownColor(color, shade === "night");
+      tool === "laser"
+        ? color
+        : shade !== "day" && tool === "highlighter"
+          ? nightHighlighter(color)
+          : shownColor(color, shade === "night");
     const width = cursorSize(this.strokeSize() * this.unitScale);
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
     const key = `${tool} ${shown} ${width} ${highlighterAlpha}`;
@@ -8226,12 +8241,16 @@ export class InkSurface {
    * before that, or with a mouse, the tap focuses it here.
    */
   private pressHeldText(view: TextBoxView, key: string, event: PointerEvent): void {
-    if (this.heldText !== view || this.callbacks.isLocked?.()) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest(".goodobsidian-page-textbox-handle")) return;
-    // A link or a checkbox in the text keeps its own tap.
-    if (target?.closest("a, .goodobsidian-textbox-check")) return;
+    // A handle, a link or a checkbox in the text keeps its own press.
+    const press = heldPress({
+      held: this.heldText === view,
+      locked: this.callbacks.isLocked?.() === true,
+      mouseButton: event.pointerType === "mouse" ? event.button : null,
+      spot: spotOf(event.target as Element | null, view.input),
+    });
+    if (!press.takes) return;
+    // The box's alone: the page must not scroll or draw from it (FineNotes#389).
+    if (press.stop) event.stopPropagation();
     const native = event.target === view.input && view.root.hasClass("is-tappable");
     // A mouse would focus the field on the press: held until it is clear
     // whether this is a tap or a drag.
@@ -11464,9 +11483,9 @@ export class InkSurface {
   /** How the laser in hand draws: a saved laser's own look (FineNotes#374), else the settings'. */
   private laserNow(): LaserLook {
     return laserLook(this.toolState.laserPen, {
-      color: this.options.laserColor?.() ?? LASER_COLOR,
+      color: this.options?.laserColor?.() ?? LASER_COLOR,
       width: LASER_DEFAULT_WIDTH,
-      hold: this.options.laserSustain?.() ?? true,
+      hold: this.options?.laserSustain?.() ?? true,
     });
   }
 
@@ -12817,18 +12836,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /**
-   * The held shape following the pen at `pen`, turned and sized about its
-   * pivot, with the corner or far end nearest another shape's point carried
-   * onto it: the pen position that does that is solved exactly
-   * (`penForPoint`), so the shape stays the shape. Circles and ellipses
-   * have no corners to snap.
+   * The held shape following the pen at `pen` (`followPen`: a closed shape
+   * sized about its middle, a line or arrow also turned), with the corner or
+   * far end nearest another shape's point carried onto it: a line's pen
+   * position is solved exactly (`penForPoint`); a closed shape, which does
+   * not turn, is moved the last bit onto it. Circles and ellipses have no
+   * corners to snap.
    */
   private snapHeldShape(
     box: PageBox,
     snap: { kind: ShapeKind; base: number[]; pivot: Pt; from: Pt },
     pen: Pt,
   ): number[] {
-    const pts = transformShape(snap.base, snap.pivot, snap.from, pen);
+    const pts = followPen(snap.kind, snap.base, snap.pivot, snap.from, pen);
     const open = snap.kind === "line" || snap.kind === "arrow";
     const corners = open ? 2 : snap.base.length / 3 - 1;
     // A path's far end is its head: it turns with the pen, unsnapped.
@@ -12858,8 +12878,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       this.showSnapMarker(null, null);
       return pts;
     }
-    const v0 = { x: snap.base[vertex * 3], y: snap.base[vertex * 3 + 1] };
     const target = { x: tx, y: ty };
+    if (isClosedKind(snap.kind)) {
+      this.showSnapMarker(box, target);
+      return translatePoints(pts, tx - pts[vertex * 3], ty - pts[vertex * 3 + 1]);
+    }
+    const v0 = { x: snap.base[vertex * 3], y: snap.base[vertex * 3 + 1] };
     const at = penForPoint(snap.pivot, snap.from, v0, target);
     if (!at) return pts;
     this.showSnapMarker(box, target);
@@ -14563,7 +14587,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       this.showEmptyLasso(lasso.box, lasso.mode === "rect" ? loop : smoothPath(loop), lasso.to);
       return;
     }
-    this.selectInside(lasso.box, loop);
+    this.selectInside(lasso.box, loop, lasso.mode);
     const made = this.liveSelection();
     const picked = made ? this.groupBounds(made) : null;
     if (made && picked && b) this.selectionArea = { pageId: made.pageId, loop: { ...b }, picked };
@@ -14860,7 +14884,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /** Select what the lasso encloses on its page, as far as its switches allow. */
-  private selectInside(box: PageBox, loop: readonly number[]): void {
+  private selectInside(box: PageBox, loop: readonly number[], mode?: LassoMode): void {
     const page = this.pageAt(box.index);
     if (!page) return;
     // A new selection: what an earlier one picked up and left unused goes back.
@@ -14887,7 +14911,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
         (lists.equations ??= []).push(...picked.movedOf("equations"));
       }
     }
-    this.select(page.id, lists);
+    this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
     if (picked && this.selection) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
@@ -15295,7 +15319,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Make a selection on one page: nothing, one picture on its own (it keeps
    * its resize and rotate handles), or the group frame for anything else.
    */
-  private select(pageId: string, elements: ElementLists): void {
+  private select(pageId: string, elements: ElementLists, start: HandlesStart = {}): void {
     this.clearSelection();
     this.deselectImage();
     const { textBoxes } = elements;
@@ -15343,10 +15367,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     };
     // A lone connector (a line, a curve, an elbow) shows its bend handles
     // straight away and no resize frame, as Goodnotes' does; other shapes
-    // their resize handles, the corner points behind the bar's button.
+    // their resize handles, and so on (`startsWithHandles`).
     const connector = this.loneShape(this.selection)?.handles.connector !== undefined;
-    this.selectionCorners =
-      !connector && (isLoneShape(this.selection) || this.loneTape(this.selection) !== null);
+    const lone = isLoneShape(this.selection) || this.loneTape(this.selection) !== null;
+    this.selectionCorners = startsWithHandles({ lone, connector, ...start });
     this.shapePointsOn = connector;
     this.syncSelectionOverlay();
   }
@@ -15489,12 +15513,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Where a lasso drag has the selection's bounds now, page space. A turn
    * leaves them where they were: the frame turns with the selection instead.
    */
-  private draggedBounds(drag: GroupDrag): Bounds {
-    if (drag.fingers) return turnFrame(drag.bounds, drag.fingers.motion);
-    if (drag.turn) return drag.bounds;
+  private draggedBounds(drag: GroupDrag, base = drag.bounds): Bounds {
+    if (drag.fingers) return turnFrame(base, drag.fingers.motion);
+    if (drag.turn) return base;
     return drag.scale
-      ? scaleBounds(drag.bounds, drag.scale.anchor, drag.scale.k)
-      : shiftBounds(drag.bounds, drag.dx, drag.dy);
+      ? scaleBounds(base, drag.scale.anchor, drag.scale.k)
+      : shiftBounds(base, drag.dx, drag.dy);
+  }
+
+  /** A lone turned shape's frame along its own sides (discussion #382); null: upright. */
+  private tiltOf(sel: GroupSelection): ShapeFrame | null {
+    const stroke = this.loneLinkShape(sel);
+    return stroke?.shape && !this.outlineShown(sel) ? shapeFrameOf(stroke.shape, stroke.pts) : null;
   }
 
   /** The part of the paper element on screen, in its own (scaled layout) px. */
@@ -15520,13 +15550,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const box = sel ? this.boxForPage(sel.pageId) : null;
     const drag = this.groupDrag?.lifted ? this.groupDrag : null;
     const stretched = this.tapeStretch?.draft;
+    // A turned shape's frame is its own box, drawn turned (`tilt.angle`).
+    const tilt = sel && box && !stretched ? this.tiltOf(sel) : null;
     const bounds =
       sel && box
         ? drag
-          ? this.draggedBounds(drag)
+          ? this.draggedBounds(drag, tilt?.bounds)
           : stretched
             ? tapeBounds(stretched.pts, stretched.size)
-            : this.groupBounds(sel)
+            : (tilt?.bounds ?? this.groupBounds(sel))
         : null;
     this.selectionFrameEl.toggleClass("is-hidden", !box || !bounds);
     this.selectionFrameEl.toggleClass("no-corners", !this.selectionCorners);
@@ -15544,7 +15576,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       });
       this.selectionFrameEl.toggleClass("is-dragging", drag !== null);
       // While the knob turns it, the frame turns with the selection about its middle.
-      const angle = drag?.fingers?.motion.angle ?? drag?.turn?.angle ?? 0;
+      const angle = (tilt?.angle ?? 0) + (drag?.fingers?.motion.angle ?? drag?.turn?.angle ?? 0);
       this.selectionFrameEl.setCssStyles({ transform: angle !== 0 ? `rotate(${angle}rad)` : "" });
       // The loop that made the selection, while it is still those elements.
       const outline = this.selectionOutline;
@@ -15659,9 +15691,34 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     if (this.outlineShown(sel) && !this.selectionCorners) return bounds;
     if (this.connectorChrome) return bounds;
     const scale = this.unitScale;
-    const knob = selectionKnobPoint(this.selectionFrameOf(bounds), ROTATE_HANDLE_OFFSET_PX / scale);
-    const r = ROTATE_KNOB_RADIUS_PX / scale;
-    return { ...bounds, maxY: Math.max(bounds.maxY, knob.y + r - this.framePad / scale) };
+    // A turned shape's knob may hang to one side: reach it whichever way.
+    const tilt = this.tiltOf(sel);
+    const knob = this.knobPoint(bounds, tilt);
+    const out = (ROTATE_KNOB_RADIUS_PX - this.framePad) / scale;
+    const reach: Bounds = {
+      minX: Math.min(bounds.minX, knob.x - out),
+      minY: Math.min(bounds.minY, knob.y - out),
+      maxX: Math.max(bounds.maxX, knob.x + out),
+      maxY: Math.max(bounds.maxY, knob.y + out),
+    };
+    // And its frame's corner squares, which stand out past its own bounds
+    // (an ellipse's furthest).
+    if (tilt) {
+      const f = this.selectionFrameOf(tilt.bounds);
+      for (const [x, y] of [
+        [f.minX, f.minY],
+        [f.maxX, f.minY],
+        [f.maxX, f.maxY],
+        [f.minX, f.maxY],
+      ]) {
+        const p = fromFrame(tilt, { x, y });
+        reach.minX = Math.min(reach.minX, p.x);
+        reach.minY = Math.min(reach.minY, p.y);
+        reach.maxX = Math.max(reach.maxX, p.x);
+        reach.maxY = Math.max(reach.maxY, p.y);
+      }
+    }
+    return reach;
   }
 
   /** What a lone picture's chrome covers, page space: the rotated picture and its knob. */
@@ -18387,6 +18444,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     this.renderDry();
     this.syncTextBoxes();
+    const kept = this.selectionCorners;
     this.select(
       sel.pageId,
       sel === own
@@ -18396,6 +18454,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
             strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
+      { kept },
     );
     this.changed([sel.pageId]);
   }
@@ -18978,17 +19037,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   private knobGrabbed(bounds: Bounds, from: Pt): GroupTurn | null {
     if (this.connectorChrome) return null;
     const scale = this.unitScale;
-    const frame = this.selectionFrameOf(bounds);
+    const sel = this.selection;
+    // A turned shape's knob hangs below its own frame, and turns it about its middle.
+    const tilt = sel ? this.tiltOf(sel) : null;
+    const frame = this.selectionFrameOf(tilt?.bounds ?? bounds);
     const hit = hitSelectionKnob(
       frame,
-      from,
+      tilt ? toFrame(tilt, from) : from,
       ROTATE_HANDLE_OFFSET_PX / scale,
       HANDLE_HIT_RADIUS_PX / scale,
     );
     if (!hit) return null;
-    const centre = boundsCentre(bounds);
+    const centre = tilt?.centre ?? boundsCentre(bounds);
     const radius = Math.hypot(from.x - centre.x, from.y - centre.y) * scale;
-    const sel = this.selection;
     return { centre, from, angle: 0, snap: new TurnSnap(radius, sel ? this.pageAngleOf(sel) : 0) };
   }
 
@@ -18999,8 +19060,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    */
   private pageAngleOf(sel: GroupSelection): number {
     const only = selectedCount(sel) === 1;
-    if (only && sel.strokes.length === 1 && sel.strokes[0].shape !== undefined) {
-      return shapeAngleOf(sel.strokes[0].pts) ?? 0;
+    const lone = sel.strokes[0];
+    if (only && sel.strokes.length === 1 && lone.shape !== undefined) {
+      return shapeAngle(lone.shape, lone.pts) ?? 0;
     }
     // A picture, or a sticky note with its ink.
     if (sel.images.length === 1 && loneNote(sel) !== null) return rotationOf(sel.images[0]);
@@ -19043,8 +19105,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     el.removeClass("is-hidden");
   }
 
-  private cornerGrabbed(sel: GroupSelection, bounds: Bounds, from: Pt): GroupScale | null {
+  private cornerGrabbed(sel: GroupSelection, upright: Bounds, press: Pt): GroupScale | null {
     if (!this.selectionCorners) return null;
+    // A turned shape's corners are hit and scaled in its own frame; the anchor goes back out.
+    const tilt = this.tiltOf(sel);
+    const bounds = tilt?.bounds ?? upright;
+    const from = tilt ? toFrame(tilt, press) : press;
     const scale = this.unitScale;
     const pad = this.framePad / scale;
     const frame: Bounds = {
@@ -19056,10 +19122,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const corner = hitSelectionCorner(frame, from, HANDLE_HIT_RADIUS_PX / scale);
     if (!corner) return null;
     const at = boundsCorner(bounds, corner);
+    const anchor = anchorCorner(bounds, corner);
     return {
       corner,
-      anchor: anchorCorner(bounds, corner),
+      anchor: tilt ? fromFrame(tilt, anchor) : anchor,
       grab: { x: at.x - from.x, y: at.y - from.y },
+      tilt,
       k: 1,
       ...this.groupScaleRange(sel, bounds),
     };
@@ -19082,8 +19150,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       turn.angle = turn.snap.turn(sweptTurn(turn.centre, turn.from, p, 0));
       this.showTurnLabel(box, p, turn.snap.pageAngle(turn.angle), turn.snap.snapped);
     } else if (scale) {
-      const pointer = { x: p.x + scale.grab.x, y: p.y + scale.grab.y };
-      scale.k = cornerScale(drag.bounds, scale.corner, pointer, scale.min, scale.max);
+      const q = scale.tilt ? toFrame(scale.tilt, p) : p;
+      const pointer = { x: q.x + scale.grab.x, y: q.y + scale.grab.y };
+      const frame = scale.tilt?.bounds ?? drag.bounds;
+      scale.k = cornerScale(frame, scale.corner, pointer, scale.min, scale.max);
     } else {
       // A move may carry it onto another page: the one under the pen.
       const own = this.boxForPage(drag.selection.pageId) ?? box;
@@ -19915,9 +19985,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return isWholeClosedShape(stroke) ? stroke : null;
   }
 
-  /** Where the dot for `side` sits, page space: just outside the frame's side. */
+  /**
+   * Where the dot for `side` sits, page space: just outside the middle of
+   * that side of the bounds, however far out the frame stands (a level
+   * shape's only: `linkableShape`).
+   */
   private linkDotPoint(bounds: Bounds, side: ConnectorSide): Pt {
-    // Just outside the frame, however far out the frame stands.
     const pad = (this.framePad + LINK_DOT_GAP_PX) / this.unitScale;
     const grown: Bounds = {
       minX: bounds.minX - pad,
@@ -19928,9 +20001,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return sideMiddle(grown, side);
   }
 
+  /** Where the rotate knob is, page space: below the frame, a turned shape's own. */
+  private knobPoint(bounds: Bounds, tilt: ShapeFrame | null): Pt {
+    const frame = this.selectionFrameOf(tilt?.bounds ?? bounds);
+    const at = selectionKnobPoint(frame, ROTATE_HANDLE_OFFSET_PX / this.unitScale);
+    return tilt ? fromFrame(tilt, at) : at;
+  }
+
+  /**
+   * The lone closed shape a selection holds, when it is level enough to link
+   * from its side dots. A turned one has none: its arrows leave along the
+   * page's axes (`sideAnchor`), and dots there would crowd its turned
+   * frame's corner squares (discussion #382).
+   */
+  private linkableShape(sel: GroupSelection | null): Stroke | null {
+    return sel && !this.tiltOf(sel) ? this.loneLinkShape(sel) : null;
+  }
+
   /** Put a dot beside each side of the lone closed shape selected; none otherwise. */
   private syncLinkDots(sel: GroupSelection | null, box: PageBox | null): void {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     const bounds = stroke && sel ? this.groupBounds(sel) : null;
     const dragging =
       this.groupDrag?.lifted === true ||
@@ -19967,10 +20057,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * dragging out a linked copy from that side, and say so.
    */
   private grabLinkDot(event: PointerEvent, sel: GroupSelection, bounds: Bounds, from: Pt): boolean {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     if (!stroke) return false;
     const scale = this.unitScale;
-    const knob = selectionKnobPoint(this.selectionFrameOf(bounds), ROTATE_HANDLE_OFFSET_PX / scale);
+    const knob = this.knobPoint(bounds, null);
     const toKnob = Math.hypot(knob.x - from.x, knob.y - from.y);
     let side: ConnectorSide | null = null;
     let best = LINK_DOT_HIT_RADIUS_PX / scale;
@@ -20492,14 +20582,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const before = lone ? strokeBounds(lone.stroke) : null;
     if (!lone || !before) return false;
     const reach = POINT_HIT_RADIUS_PX / this.unitScale;
-    const f = this.selectionFrameOf(this.groupBounds(sel) ?? before);
-    // The frame's corner squares, while they show, keep the presses nearer them.
+    // The frame's corner squares, while they show, keep the presses nearer
+    // them: a turned shape's where its turned frame draws them.
+    const tilt = this.tiltOf(sel);
+    const f = this.selectionFrameOf(tilt?.bounds ?? this.groupBounds(sel) ?? before);
+    const square = (x: number, y: number): Pt => (tilt ? fromFrame(tilt, { x, y }) : { x, y });
     const corners = this.selectionCorners
       ? [
-          { x: f.minX, y: f.minY },
-          { x: f.maxX, y: f.minY },
-          { x: f.maxX, y: f.maxY },
-          { x: f.minX, y: f.maxY },
+          square(f.minX, f.minY),
+          square(f.maxX, f.minY),
+          square(f.maxX, f.maxY),
+          square(f.minX, f.maxY),
         ]
       : [];
     const handle = pickPointHandle(lone.handles.at, from, reach, corners);
