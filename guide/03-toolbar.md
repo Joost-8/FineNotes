@@ -207,11 +207,11 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Pen gestures: Scribble to erase
 
 - **Id:** `scribbleErase`
-- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too.
-- **Where:** With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, and Erase shapes and highlighter.
+- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. With Show when a scribble will erase on, the scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.
+- **Where:** With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, Erase shapes and highlighter, and Show when a scribble will erase.
 - **Notes:** (pen tool only, not the highlighter)
-- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase
-- **Settings:** `penGestures`, `penGestures.scribbleErase`, `penGestures.scribbleErasesAll`
+- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase, scribble turns red, scribble preview, when does scribble erase
+- **Settings:** `penGestures`, `penGestures.scribbleErase`, `penGestures.scribbleErasesAll`, `penGestures.scribblePreview`
 - **Tip:** `scribble`
 
 ### Pen gestures: Scribble to fill

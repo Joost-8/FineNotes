@@ -135,6 +135,7 @@ const FRESH_INSTALL = {
   penGestures: {
     scribbleErase: true,
     scribbleErasesAll: false,
+    scribblePreview: false,
     scribbleFill: true,
     circleLasso: true,
   },
@@ -348,6 +349,7 @@ const USED_VAULT = {
   penGestures: {
     scribbleErase: false,
     scribbleErasesAll: true,
+    scribblePreview: true,
     scribbleFill: false,
     circleLasso: false,
   },
