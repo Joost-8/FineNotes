@@ -21958,6 +21958,14 @@ body.finenotes-style-sketch .goodobsidian-toolbar button.is-active:hover:not(:di
   background: transparent;
   box-shadow: inset 0 0 0 2px var(--text-normal);
 }
+/* The pill follows the bar: the pen and the width in hand are circled, not filled. */
+body.finenotes-style-sketch
+  .goodobsidian-options
+  :is(.goodobsidian-pentype, .goodobsidian-width, .goodobsidian-erasersize).is-active {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-normal);
+}
 .goodobsidian-look-preview.is-style-sketch .goodobsidian-look-tool.is-active {
   border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
   background: transparent;
