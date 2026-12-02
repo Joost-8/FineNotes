@@ -5041,7 +5041,11 @@ export class InkView extends TextFileView {
         },
         onLaserColorChange: (color) => {
           this.settings.laserDefaultColor = color;
+          this.surface?.refreshPenCursor();
           void this.plugin.saveSettings();
+        },
+        onLaserInHandChange: () => {
+          this.surface?.refreshPenCursor();
         },
         onLaserSustainChange: (on) => {
           this.plugin.setLaserSustain(on);

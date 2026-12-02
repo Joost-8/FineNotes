@@ -636,6 +636,7 @@ import {
   turnedBounds,
   turnedPoint,
 } from "../canvas/text-box-handles";
+import { heldPress, spotOf } from "./held-text-press";
 import {
   type ListKind,
   type TextEdit,
@@ -5632,11 +5633,13 @@ export class InkSurface {
     if (!tool) return;
     const page = this.doc.pages[this.pageIndex];
     const shade = page ? inkShade(pageLook(page.backdrop, this.paper)) : "day";
-    const color = this.strokeColor();
+    const color = tool === "laser" ? this.laserNow().color : this.strokeColor();
     const shown =
-      shade !== "day" && tool === "highlighter"
-        ? nightHighlighter(color)
-        : shownColor(color, shade === "night");
+      tool === "laser"
+        ? color
+        : shade !== "day" && tool === "highlighter"
+          ? nightHighlighter(color)
+          : shownColor(color, shade === "night");
     const width = cursorSize(this.strokeSize() * this.unitScale);
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
     const key = `${tool} ${shown} ${width} ${highlighterAlpha}`;
@@ -8223,12 +8226,16 @@ export class InkSurface {
    * before that, or with a mouse, the tap focuses it here.
    */
   private pressHeldText(view: TextBoxView, key: string, event: PointerEvent): void {
-    if (this.heldText !== view || this.callbacks.isLocked?.()) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest(".goodobsidian-page-textbox-handle")) return;
-    // A link or a checkbox in the text keeps its own tap.
-    if (target?.closest("a, .goodobsidian-textbox-check")) return;
+    // A handle, a link or a checkbox in the text keeps its own press.
+    const press = heldPress({
+      held: this.heldText === view,
+      locked: this.callbacks.isLocked?.() === true,
+      mouseButton: event.pointerType === "mouse" ? event.button : null,
+      spot: spotOf(event.target as Element | null, view.input),
+    });
+    if (!press.takes) return;
+    // The box's alone: the page must not scroll or draw from it (FineNotes#389).
+    if (press.stop) event.stopPropagation();
     const native = event.target === view.input && view.root.hasClass("is-tappable");
     // A mouse would focus the field on the press: held until it is clear
     // whether this is a tap or a drag.
@@ -11470,9 +11477,9 @@ export class InkSurface {
   /** How the laser in hand draws: a saved laser's own look (FineNotes#374), else the settings'. */
   private laserNow(): LaserLook {
     return laserLook(this.toolState.laserPen, {
-      color: this.options.laserColor?.() ?? LASER_COLOR,
+      color: this.options?.laserColor?.() ?? LASER_COLOR,
       width: LASER_DEFAULT_WIDTH,
-      hold: this.options.laserSustain?.() ?? true,
+      hold: this.options?.laserSustain?.() ?? true,
     });
   }
 
