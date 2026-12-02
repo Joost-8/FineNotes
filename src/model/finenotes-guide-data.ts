@@ -771,6 +771,16 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "snap",
   },
   {
+    id: "penRowTypes",
+    area: "toolbar",
+    title: "Pen settings: Pens in the row",
+    words:
+      "hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row",
+    what: "A switch for each pen type: switched off, it leaves the pen's row (still in the ⌄ menu). The pen in hand always shows. With one type left, the row goes.",
+    where: "Toolbar › Pen › ⌄ › Pen settings › Pens in the row",
+    settings: ["penTypesHidden"],
+  },
+  {
     id: "hidePenOptionsWhileWriting",
     area: "toolbar",
     title: "Pen settings: Hide pen options while writing",

@@ -2641,6 +2641,12 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
+  /** Remember which pen types the pen's row leaves out, for every notebook. */
+  savePenTypesHidden(hidden: readonly string[]): void {
+    this.settings.penTypesHidden = [...hidden];
+    void this.saveSettings();
+  }
+
   /**
    * Remember each pen type's stroke stabilization, for every notebook. Saved
    * once the slider rests: it reports every step of a drag.
