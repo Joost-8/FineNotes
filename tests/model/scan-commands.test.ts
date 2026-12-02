@@ -218,6 +218,12 @@ describe("buildScanInsert", () => {
       marginPaper: "lined",
     });
     expect(doc.pages[2].geometry).toEqual(slide.geometry);
+    // A second deck imported after a slide with room keeps the slide's size, not the grown page's.
+    const again = buildScanInsert(doc, 1, [deck])!;
+    again.command.apply(doc);
+    expect(doc.pages[2].geometry).toEqual(slide.geometry);
+    expect(doc.pages[2].backdrop.frame).toEqual({ x: 0, y: 0, width: 1820, height: 1024 });
+    again.command.invert(doc);
     insert.command.invert(doc);
     expect(snapshot(doc)).toBe(before);
   });

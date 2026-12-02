@@ -348,13 +348,24 @@ export class MarginPopover {
   private allowed(choice: MarginChoice): MarginChoice {
     if (choice.drop) return choice;
     const floor = this.options.floor(choice.scope);
-    const left = choice.side === "left" || choice.side === "both" || floor.left;
-    const right = choice.side === "right" || choice.side === "both" || floor.right;
-    // Room below with ink in it is kept by the host too, whichever side is shown.
-    const below = choice.side === "below" || floor.bottom;
-    const side: MarginSide =
-      left && right ? "both" : left ? "left" : right ? "right" : below ? "below" : "none";
-    const min = Math.max(MARGIN_MIN_PERCENT, Math.min(MARGIN_MAX_PERCENT, floor.percent));
+    // Room below is a choice of its own: the host keeps any side margin with
+    // ink in it beside it (`keepContent`), and the slider is the room's.
+    const below = choice.side === "below";
+    const left = !below && (choice.side === "left" || choice.side === "both" || floor.left);
+    const right = !below && (choice.side === "right" || choice.side === "both" || floor.right);
+    const side: MarginSide = below
+      ? "below"
+      : left && right
+        ? "both"
+        : left
+          ? "left"
+          : right
+            ? "right"
+            : floor.bottom
+              ? "below"
+              : "none";
+    const least = side === "below" ? floor.belowPercent : floor.percent;
+    const min = Math.max(MARGIN_MIN_PERCENT, Math.min(MARGIN_MAX_PERCENT, least));
     const percent = Math.round(Math.min(MARGIN_MAX_PERCENT, Math.max(min, choice.percent)));
     return { ...choice, side, percent };
   }

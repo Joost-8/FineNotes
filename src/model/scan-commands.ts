@@ -25,7 +25,7 @@ import { AddPage, type Command, InsertImage } from "./commands";
 import type { Backdrop, InkDocument, Page, PageGeometry } from "./document";
 import { newImageElement } from "./images";
 import { CompositeCommand, nextPageId } from "./page-commands";
-import { type NotesRoom, withNotesRoom } from "./page-margin";
+import { type NotesRoom, unmarginedGeometry, withNotesRoom } from "./page-margin";
 import { paperTemplateFor } from "./templates";
 import { tn } from "../i18n/translate";
 
@@ -166,6 +166,9 @@ export function buildScanInsert(
 ): ScanInsert | null {
   const current = doc.pages[currentIndex];
   if (!current) return null;
+  // New pages take the page's own size, not its margins or room for notes: else
+  // each deck imported after one with room would come out bigger.
+  const shape = unmarginedGeometry(current);
   const single = doc.single === true;
   const parts: Command[] = [];
   const placed: PlacedScan[] = [];
@@ -195,7 +198,7 @@ export function buildScanInsert(
       if (single) continue;
       item.pages.forEach((size, page) => {
         const shaped = withNotesRoom(
-          pdfPageGeometry(current.geometry, size),
+          pdfPageGeometry(shape, size),
           { kind: "pdf", path: item.path, page: size.page ?? page },
           item.room ?? "none",
         );
@@ -207,7 +210,7 @@ export function buildScanInsert(
     const pageIndex = single ? currentIndex : at;
     const page = single
       ? current
-      : addPage(scanPageGeometry(current.geometry, item), scanBackdrop(doc, currentIndex));
+      : addPage(scanPageGeometry(shape, item), scanBackdrop(doc, currentIndex));
     const image = newImageElement(preview(), item.path, scanImageBox(item, page.geometry));
     parts.push(new InsertImage(page.id, image));
     // Account for the image in the id preview without touching the real page.

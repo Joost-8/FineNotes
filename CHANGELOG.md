@@ -10,7 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
-- **Room for notes below slides.** ⋯ › Margin has a new side, Room below: the page grows under its PDF with lined paper, and the slide keeps its size. Import PDF › Write on it asks once for room beside or below every page it adds (discussion #383).
+- **Room for notes below slides.** Import PDF › Write on it has a Room for notes row: none, beside or below each page. The page grows with lined paper and the slide keeps its size. ⋯ › Margin has a fifth side, Room below (discussion #383).
 
 ## [3.0.0] - 2026-11-30
 

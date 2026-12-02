@@ -537,13 +537,43 @@ describe("room below a slide (discussion #383)", () => {
     const [first, second] = doc.pages;
     new SetPageMargin([{ page: second, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
     second.strokes.push({ id: "n", color: "#000", size: 4, tool: "pen", pts: [300, 1000, 0.5] });
-    expect(floorOfPages([first])).toEqual({ left: false, right: false, bottom: false, percent: 0 });
+    expect(floorOfPages([first])).toEqual({
+      left: false,
+      right: false,
+      bottom: false,
+      percent: 0,
+      belowPercent: 0,
+    });
+    // The room below has its own least share, so a side margin is not held to it.
     expect(floorOfPages([first, second])).toEqual({
       left: false,
       right: false,
       bottom: true,
-      percent: 23,
+      percent: 0,
+      belowPercent: 23,
     });
+  });
+
+  it("counts no ink past the page's foot, as a joined page's can be", () => {
+    const { doc, page } = slideDoc();
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    page.strokes.push({ id: "far", color: "#000", size: 4, tool: "pen", pts: [300, 1900, 0.5] });
+    expect(marginFloor(page).bottom).toBe(640);
+  });
+
+  it("holds the room open for a text box whose wrapped lines reach into it", () => {
+    const { doc, page } = slideDoc();
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    // No stored height: 100 characters of 20 px type wrap to about seven lines in 200 px.
+    page.textBoxes.push({
+      id: "long",
+      x: 50,
+      y: 700,
+      w: 200,
+      fontSize: 20,
+      text: "x".repeat(100),
+    } as never);
+    expect(marginFloor(page).bottom).toBeGreaterThan(200);
   });
 
   it("measures a turned picture in radians", () => {

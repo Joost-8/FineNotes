@@ -168,12 +168,17 @@ export function withNotesRoom<T extends Backdrop>(
   };
 }
 
-/** The sides that must keep a margin for what is written in them, and the narrowest share, %. */
+/**
+ * The sides that must keep a margin for what is written in them, and the
+ * narrowest share, %: `percent` for a side margin, `belowPercent` for the
+ * room below, each from its own ink only.
+ */
 export interface MarginFloor {
   left: boolean;
   right: boolean;
   bottom: boolean;
   percent: number;
+  belowPercent: number;
 }
 
 /** What the ink on `pages` allows the Margin popover: {@link MarginFloor}, `floorOf` each page's. */
@@ -181,7 +186,13 @@ export function floorOfPages(
   pages: readonly Page[],
   floorOf: (page: Page) => PageMargin = marginFloor,
 ): MarginFloor {
-  const floor: MarginFloor = { left: false, right: false, bottom: false, percent: 0 };
+  const floor: MarginFloor = {
+    left: false,
+    right: false,
+    bottom: false,
+    percent: 0,
+    belowPercent: 0,
+  };
   for (const page of pages) {
     const f = floorOf(page);
     const width = frameWidth(page);
@@ -189,8 +200,9 @@ export function floorOfPages(
     floor.right ||= f.right > 0;
     floor.bottom ||= f.bottom > 0;
     if (width > 0) {
-      const share = Math.ceil((Math.max(f.left, f.right, f.bottom) / width) * 100);
-      floor.percent = Math.max(floor.percent, share);
+      const share = (px: number): number => Math.ceil((px / width) * 100);
+      floor.percent = Math.max(floor.percent, share(Math.max(f.left, f.right)));
+      floor.belowPercent = Math.max(floor.belowPercent, share(f.bottom));
     }
   }
   return floor;
@@ -200,15 +212,18 @@ export function floorOfPages(
  * The narrowest margin that keeps everything on `page` on it: how far its
  * ink, pictures, text boxes, tables and graphs reach past the frame on each
  * side and below it, page px, rounded up. Zero where nothing reaches.
+ * Below, only what is on the page counts: ink running past its foot over a
+ * join (`canvas/mirrors.ts`) belongs to the next page, not to room below.
  */
 export function marginFloor(page: Page): PageMargin {
   const frame = pdfFrameOf(page.backdrop, page.geometry);
   const edges = contentEdges(page);
   if (!edges) return NO_MARGIN;
+  const foot = Math.min(edges.maxY, page.geometry.height);
   return {
     left: Math.max(0, Math.ceil(frame.x - edges.minX)),
     right: Math.max(0, Math.ceil(edges.maxX - (frame.x + frame.width))),
-    bottom: Math.max(0, Math.ceil(edges.maxY - (frame.y + frame.height))),
+    bottom: Math.max(0, Math.ceil(foot - (frame.y + frame.height))),
   };
 }
 
@@ -224,8 +239,20 @@ interface Span {
   maxY: number;
 }
 
-/** A line's height in a text box that grows with its text, as a share of its size. */
-const TEXT_LINE = 1.5;
+/**
+ * A text box's height when it grows with its text, page px: generous, as
+ * `canvas/mirrors.ts` estimates it, wrapping each paragraph at its width.
+ */
+function textBoxHeight(box: Page["textBoxes"][number]): number {
+  if (typeof box.h === "number" && box.h > 0) return box.h;
+  const line = box.fontSize * (box.lineHeight ?? 1.4) * 1.2;
+  let lines = 0;
+  for (const paragraph of (box.text ?? "").split("\n")) {
+    const wide = paragraph.length * box.fontSize * 0.62;
+    lines += Math.max(1, Math.ceil(wide / Math.max(1, box.w)));
+  }
+  return Math.max(line, lines * line) + 2 * (box.padding ?? 0) + 16;
+}
 
 /** The box an element covers, page px; null for nothing. */
 function spanOf(kind: Kind, element: unknown): Span | null {
@@ -261,10 +288,7 @@ function spanOf(kind: Kind, element: unknown): Span | null {
     take(cx - halfW, cx + halfW, cy - halfH, cy + halfH);
   } else if (kind === "textBoxes") {
     const box = element as Page["textBoxes"][number];
-    // A box that grows with its text: at least a line per line of its text.
-    const lines = (box.text ?? "").split("\n").length;
-    const h = box.h ?? lines * box.fontSize * TEXT_LINE;
-    take(box.x, box.x + box.w, box.y, box.y + h);
+    take(box.x, box.x + box.w, box.y, box.y + textBoxHeight(box));
   } else if (kind === "tables") {
     const table = element as NonNullable<Page["tables"]>[number];
     const sum = (list: readonly number[]): number => list.reduce((total, n) => total + n, 0);
