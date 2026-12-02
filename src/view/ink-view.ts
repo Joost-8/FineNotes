@@ -508,6 +508,7 @@ import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
+import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
 import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
@@ -537,7 +538,7 @@ import {
   transcriptSidecarPath,
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
-import { pageLinkLabel } from "./page-embed-model";
+import { copyPage, copyPageLink, pastePageAfter } from "./page-actions";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -5043,7 +5044,11 @@ export class InkView extends TextFileView {
         },
         onLaserColorChange: (color) => {
           this.settings.laserDefaultColor = color;
+          this.surface?.refreshPenCursor();
           void this.plugin.saveSettings();
+        },
+        onLaserInHandChange: () => {
+          this.surface?.refreshPenCursor();
         },
         onLaserSustainChange: (on) => {
           this.plugin.setLaserSustain(on);
@@ -6640,13 +6645,16 @@ export class InkView extends TextFileView {
     };
     // The PDF this notebook's export last wrote under its typed name: the only file it replaces (#318).
     // Its Companion PDF's file is its own too (one rule for both, #310).
+    // Without annotations (#387) it replaces neither: those files carry the ink.
+    const clean = { on: false };
     const own = (): string | undefined =>
-      ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
-      this.companion.ownIn(folder);
+      clean.on
+        ? undefined
+        : (ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
+          this.companion.ownIn(folder));
     const preview = this.previewSources();
-    // Plain paper or with the template, with the tapes or without, as the
-    // dialog's switches were last left.
-    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings);
+    // As the dialog's switches stand: paper, tapes, margins, annotations.
+    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings, clean.on);
     const taped = doc.pages.some((page) => page.strokes.some(isTape));
     new ExportPdfModal(this.app, {
       noun: this.isSinglePage ? "page" : "notebook",
@@ -6654,8 +6662,9 @@ export class InkView extends TextFileView {
       currentPage: Math.max(0, Math.min(total - 1, this.surface?.currentPage ?? 0)),
       // As the page exports: without its margins when they are left out.
       pageSize: (i) => {
-        const page = doc.pages[i];
-        if (!page) return { width: 0, height: 0 };
+        const shown = doc.pages[i];
+        if (!shown) return { width: 0, height: 0 };
+        const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
         return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
       },
@@ -6678,6 +6687,7 @@ export class InkView extends TextFileView {
         this.settings.exportPlainPaper = plain;
         void this.plugin.saveSettings();
       },
+      ...annotationsSwitch(doc.pages, clean),
       withoutTapes: this.settings.exportWithoutTapes === true,
       ...(doc.pages.some(hasMargin)
         ? {
@@ -6704,6 +6714,7 @@ export class InkView extends TextFileView {
       },
       pdfName: exportNamesOf(this.settings.exportNames)[note.path]?.name ?? "",
       setPdfName: (typed, file) => {
+        if (clean.on) return; // the notebook's own export stays the one with its ink
         const names = exportNamesOf(this.settings.exportNames);
         this.settings.exportNames = rememberPdfName(names, note.path, typed, file);
         void this.plugin.saveSettings();
@@ -6733,7 +6744,13 @@ export class InkView extends TextFileView {
           const { name, replaces } = pdfName(typed ?? "", free, taken(), own());
           const path = inFolder(name);
           await ensureFolder(exports);
-          const how = { whole: pages.length === total, typed: typed ?? "", replaces, type };
+          const how = {
+            whole: pages.length === total,
+            typed: typed ?? "",
+            replaces,
+            type,
+            clean: clean.on,
+          };
           return this.companion.saveExport(path, bytes, how);
         }
         // Pictures: one file, or a new folder of them. Named at save time too.
@@ -8374,9 +8391,10 @@ export class InkView extends TextFileView {
   private pageAction(action: PageAction, index: number, anchor: HTMLElement): void {
     // A PDF's slides are the PDF's: only the marks on one can be cleared.
     if (action !== "clear" && this.refuseOnPdfTab()) return;
-    // Not an edit: a protected note can still be linked to.
-    if (action === "copy-link") {
-      this.copyPageLink(index);
+    // Not edits: a protected note can still be linked to and copied from.
+    if (action === "copy-link" || action === "copy-page") {
+      if (action === "copy-link") this.copyPageLink(index);
+      else copyPage(this.surface?.document, index);
       return;
     }
     if (this.isProtected()) return;
@@ -8431,6 +8449,9 @@ export class InkView extends TextFileView {
         surface.goToPage(copy.index, true);
         break;
       }
+      case "paste-page":
+        if (!pastePageAfter(surface, index)) return;
+        break;
       case "move-up":
       case "move-down": {
         const to = action === "move-up" ? index - 1 : index + 1;
@@ -8678,26 +8699,9 @@ export class InkView extends TextFileView {
     this.surface?.copyHighlightedText();
   }
 
-  /**
-   * Copy a link that opens this notebook on page `index` (0-based), in the
-   * vault's own link style: `[[Physics.ink#page=3|Physics, page 3]]`.
-   * GoodNotes' address bar always holds one; here `setEphemeralState` reads
-   * it back. Defaults to the page being read.
-   */
+  /** Copy a link that opens this notebook on page `index` (0-based; the page being read). */
   copyPageLink(index = this.surface?.currentPage ?? 0): void {
-    const file = this.file;
-    if (!file) return;
-    const page = index + 1;
-    const link = this.app.fileManager.generateMarkdownLink(
-      file,
-      "",
-      `#page=${page}`,
-      pageLinkLabel(file.basename, page),
-    );
-    void writeSystemText(link).then(
-      () => new Notice(t("view.link.pageCopied", { page })),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
+    if (this.file) copyPageLink(this.app, this.file, index);
   }
 
   // --- The ⋯ panel -----------------------------------------------------------

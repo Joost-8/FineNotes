@@ -43,6 +43,12 @@ import { proseLike } from "../recognition/writer/pool";
 import { errorRate, neatenLine, readBackRewrite } from "../recognition/writer/repair";
 import { readsAs } from "../recognition/writer/known-layout";
 import {
+  DRAWN_SYMBOLS,
+  type RewrittenWord,
+  wordsOfText,
+  wrongWords,
+} from "../recognition/writer/known-fix";
+import {
   type TaggedLine,
   type WrittenStroke,
   levelledStrokes,
@@ -91,6 +97,16 @@ import { type LearningHost, readAllPracticeLines, writePracticePage } from "./ha
 
 /** How many times an exact line (an answer) is written before the glyphs are left to write it. */
 const EXACT_ATTEMPTS = 3;
+/** How many times a word Grape still misreads in a written line is written again on its own. */
+const WORD_ATTEMPTS = 3;
+/**
+ * How many different words one text may write again: half a word a line, at
+ * least four. A 23-line lecture note needed 8; a text Grape reads badly
+ * throughout (another language, jargon) would otherwise cost up to 15 writes
+ * for every wrong word.
+ */
+const WORD_BUDGET_PER_LINE = 0.5;
+const WORD_BUDGET_MIN = 4;
 /** Practice lines looked at beyond the ones shown, in case some cannot be tied to their letters. */
 const SPARE_LINES = 4;
 /** How often the menu may ask for the model's files to be looked for again. */
@@ -839,8 +855,26 @@ export class NeatenService {
      * `attempts`: how many times a line Grape misreads is written again (the best reading kept).
      * `exact`: a line counts only when Grape reads it back as the text (an answer); else null.
      */
-    options: { stop?: () => boolean; seed?: number; exact?: boolean; attempts?: number } = {},
-  ): Promise<{ lines: WrittenStroke[][]; sample: InkStroke[] } | null> {
+    options: {
+      stop?: () => boolean;
+      seed?: number;
+      exact?: boolean;
+      attempts?: number;
+      /**
+       * A word Grape still misreads after the attempts is written again on
+       * its own (`rewritten`), unless it is a mark drawn with the pen
+       * (`known-fix.DRAWN_SYMBOLS`) or the line's only word.
+       */
+      fixWords?: boolean;
+    } = {},
+  ): Promise<{
+    lines: WrittenStroke[][];
+    sample: InkStroke[];
+    /** Each line's x-height in model units, from its x-height letters (null: too few). */
+    xHeights: (number | null)[];
+    /** Per line, words written again on their own, by word number. */
+    rewritten: Map<number, RewrittenWord>[];
+  } | null> {
     if (texts.length === 0) return null;
     // One writing at a time, Beautify's included: wait for one in progress.
     while (this.running) {
@@ -876,6 +910,20 @@ export class NeatenService {
       // The writer as Beautify starts it: the OCR paused while it lives, one retry when memory runs out.
       const writer = await this.readyWriter(model);
       const lines: WrittenStroke[][] = [];
+      const xHeights: (number | null)[] = [];
+      const rewritten: Map<number, RewrittenWord>[] = [];
+      const wordCache = new Map<string, RewrittenWord | null>();
+      const wordBudget = Math.max(WORD_BUDGET_MIN, Math.ceil(WORD_BUDGET_PER_LINE * texts.length));
+      let wordsTried = 0;
+      const write = (
+        t: string,
+        r: unknown,
+        seed: number,
+        id: number,
+        low: ReadonlySet<number>,
+      ): ReturnType<typeof writer.write> => writer.write(t, r, seed, id, low, guidance);
+      const read = (written: Parameters<HandwritingReader["readRows"]>[0]): Promise<string> =>
+        this.host.handwriting.readRows(written);
       for (const [n, text] of texts.entries()) {
         let kept: Awaited<ReturnType<typeof neatenLine>> = null;
         let best: Awaited<ReturnType<typeof neatenLine>> = null;
@@ -905,8 +953,53 @@ export class NeatenService {
         if (!options.exact) kept ??= best;
         if (!kept) return null;
         lines.push(levelledStrokes(kept.written, kept.written.char, text));
+        xHeights.push(writtenXHeight(kept.written, kept.written.char, text));
+        const fixes = new Map<number, RewrittenWord>();
+        const words = wordsOfText(text);
+        if (options.fixWords && words.length > 1 && !readsAs(text, kept.read)) {
+          for (const wi of wrongWords(text, kept.read)) {
+            const word = words[wi];
+            if (!word || DRAWN_SYMBOLS.has(word)) continue;
+            // The same word again ("cwnd" twice in a line) takes the first writing, or its failure.
+            if (wordCache.has(word)) {
+              const again = wordCache.get(word);
+              if (again) fixes.set(wi, again);
+              continue;
+            }
+            // A text Grape reads badly throughout would cost every wrong word its full attempts.
+            if (wordsTried >= wordBudget) continue;
+            wordsTried++;
+            const shown = await this.shownFor(word, pool, manifest, kind);
+            const seed = (options.seed ?? 0) + 104729 * (n + 1) + 389 * (wi + 1);
+            const ref = shown ? kind.reference(word, shown, manifest, seed) : null;
+            let fixed: RewrittenWord | null = null;
+            for (let attempt = 0; ref !== null && attempt < WORD_ATTEMPTS; attempt++) {
+              const done = await neatenLine(word, ref, n, write, read, {
+                seed: seed + attempt * 7919,
+                tries,
+                repair: true,
+                stop,
+              });
+              if (!done || stop()) return null;
+              if (!readsAs(word, done.read)) continue;
+              // Read back as the word with every letter sure, as Beautify's words (a short
+              // word drawn badly still reads as itself when nothing nearer fits: "at" like "nt").
+              const back = await this.host.handwriting.readRowsSure(done.written);
+              if (stop()) return null;
+              if (!readBackRewrite(word, back.text, [true], back.sure)[0]) continue;
+              fixed = {
+                strokes: levelledStrokes(done.written, done.written.char, word),
+                foot: writtenFoot(done.written, done.written.char, word),
+              };
+              break;
+            }
+            wordCache.set(word, fixed);
+            if (fixed) fixes.set(wi, fixed);
+          }
+        }
+        rewritten.push(fixes);
       }
-      return { lines, sample: pool.flatMap((line) => line.strokes) };
+      return { lines, sample: pool.flatMap((line) => line.strokes), xHeights, rewritten };
     } finally {
       // The worker stays for the next writing; its idle release lets it go and the OCR resume.
       this.running = false;

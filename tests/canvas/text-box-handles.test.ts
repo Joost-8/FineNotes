@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   anchorOf,
   dragCorner,
+  dragEdge,
+  dragPill,
   dragSide,
   dragTurnedSide,
   isDrag,
@@ -167,5 +169,71 @@ describe("a turned box", () => {
     const v = turnVec(1, 0, Math.PI / 2);
     expect(v.x).toBeCloseTo(0);
     expect(v.y).toBeCloseTo(1);
+  });
+});
+
+describe("an edge pill sets the height (#387)", () => {
+  // The box's text needs 40 px; it is drawn 60 tall.
+  const page = { width: 1024, height: 1400 };
+
+  it("the bottom pill moves the bottom edge only, and keeps the width", () => {
+    expect(dragEdge(box, 0, "s", 30, 50, 1400, 40, 2)).toEqual({ x: 100, y: 200, h: 110 });
+    expect(dragPill(box, false, 0, "s", 0, 50, page, 80, 40, 2)).toEqual({
+      x: 100,
+      y: 200,
+      w: 300,
+      h: 110,
+    });
+  });
+
+  it("the top pill moves the top edge, the bottom stays", () => {
+    expect(dragEdge(box, 0, "n", 0, -40, 1400, 40, 2)).toEqual({ x: 100, y: 160, h: 100 });
+  });
+
+  it("never goes below the text, and back at the text grows with it again", () => {
+    expect(dragEdge(box, 0, "s", 0, -100, 1400, 40, 2)).toEqual({ x: 100, y: 200 });
+    expect(dragEdge(box, 0, "n", 0, 100, 1400, 40, 2)).toEqual({ x: 100, y: 220 });
+    // Within the snap of the text's height counts as back at it.
+    expect(dragEdge(box, 0, "s", 0, -19, 1400, 40, 2)).toEqual({ x: 100, y: 200 });
+    expect(dragEdge(box, 0, "s", 0, -17, 1400, 40, 2)).toEqual({ x: 100, y: 200, h: 43 });
+  });
+
+  it("an upright box stays on its page", () => {
+    expect(dragEdge(box, 0, "s", 0, 5000, 1400, 40, 2).h).toBe(1200);
+    expect(dragEdge(box, 0, "n", 0, -5000, 1400, 40, 2)).toEqual({ x: 100, y: 0, h: 260 });
+  });
+
+  it("a turned box grows along its own axis, its other edge staying put", () => {
+    const r = Math.PI / 2;
+    // A quarter turn clockwise: the box's own y runs to the page's left.
+    const down = dragEdge(box, r, "s", -50, 0, 1400, 40, 2);
+    expect(down.h).toBeCloseTo(110);
+    expect(down.x).toBeCloseTo(100);
+    const up = dragEdge(box, r, "n", 40, 0, 1400, 40, 2);
+    expect(up.h).toBeCloseTo(100);
+    // The bottom edge (now on the page's left) is where it was.
+    const before = turnedPoint(box, r, box.x, box.y + box.h);
+    const after = turnedPoint(
+      { ...box, x: up.x, y: up.y, h: up.h ?? 0 },
+      r,
+      up.x,
+      up.y + (up.h ?? 0),
+    );
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.y).toBeCloseTo(before.y);
+  });
+
+  it("a side pill keeps a fixed height and leaves a growing box growing", () => {
+    expect(dragPill(box, true, 0, "e", 50, 0, page, 80, 40, 2)).toEqual({
+      x: 100,
+      y: 200,
+      w: 350,
+      h: 60,
+    });
+    expect(dragPill(box, false, 0, "e", 50, 0, page, 80, 40, 2)).toEqual({
+      x: 100,
+      y: 200,
+      w: 350,
+    });
   });
 });

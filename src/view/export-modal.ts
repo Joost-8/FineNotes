@@ -108,6 +108,16 @@ export interface ExportPdfHost {
   plainPaper?: boolean;
   /** The template switch was flipped: remember it. Previews are painted again after. */
   setPlainPaper?: (plain: boolean) => void;
+  /**
+   * Whether pages export without what was written on them (#387), only the
+   * PDF or paper under it. Not remembered: every export starts with them.
+   */
+  withoutAnnotations?: boolean;
+  /**
+   * The annotations switch was flipped. Given only when the notebook has a
+   * PDF page; previews are painted again after.
+   */
+  setWithoutAnnotations?: (without: boolean) => void;
   /** Whether the cover tapes are left out of the export; remembered by the host. */
   withoutTapes?: boolean;
   /**
@@ -316,6 +326,7 @@ export class ExportPdfModal extends Modal {
     const actions = contentEl.createDiv({ cls: "goodobsidian-ask-actions" });
     const nameField = this.nameField(actions, () => sync(false));
     const formats = this.formatControl(actions, () => sync(false));
+    const notes = this.annotationsSwitch(actions);
     const template = this.templateSwitch(actions);
     const tapes = this.tapesSwitch(actions);
     const margins = this.marginsSwitch(actions);
@@ -430,6 +441,7 @@ export class ExportPdfModal extends Modal {
       contentEl.addClass("is-busy");
       for (const button of this.scopeButtons.values()) button.disabled = true;
       for (const button of formats) button.disabled = true;
+      if (notes) notes.disabled = true;
       if (template) template.disabled = true;
       if (tapes) tapes.disabled = true;
       if (margins) margins.disabled = true;
@@ -463,6 +475,7 @@ export class ExportPdfModal extends Modal {
         status.setText(errorMessage(error));
         for (const button of this.scopeButtons.values()) button.disabled = false;
         for (const button of formats) button.disabled = false;
+        if (notes) notes.disabled = false;
         if (template) template.disabled = false;
         if (tapes) tapes.disabled = false;
         if (margins) margins.disabled = false;
@@ -539,6 +552,38 @@ export class ExportPdfModal extends Modal {
     });
     show();
     return buttons;
+  }
+
+  /**
+   * The annotations switch, beside the actions, only in a notebook with a PDF
+   * page: a pen icon, lit while pages export with what was written on them,
+   * off for the PDF alone (#387). The previews follow at once.
+   */
+  private annotationsSwitch(parent: HTMLElement): HTMLButtonElement | null {
+    const set = this.host.setWithoutAnnotations;
+    if (!set) return null;
+    let without = this.host.withoutAnnotations === true;
+    const button = parent.createEl("button", {
+      cls: "clickable-icon goodobsidian-export-annotations",
+      attr: { "aria-label": t("notebooks.export.annotations") },
+    });
+    setIcon(button, "pen-line");
+    holdForHint(button, () =>
+      without ? t("notebooks.export.annotationsOffHint") : t("notebooks.export.annotationsHint"),
+    );
+    const show = (): void => {
+      button.toggleClass("is-active", !without);
+      button.setAttribute("aria-pressed", String(!without));
+    };
+    show();
+    button.addEventListener("click", () => {
+      if (this.busy) return;
+      without = !without;
+      show();
+      set(without);
+      this.repaintPreviews();
+    });
+    return button;
   }
 
   /**
