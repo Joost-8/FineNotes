@@ -224,6 +224,7 @@ export const surface = {
   "surface.margin.left": "Margin on the left",
   "surface.margin.right": "Margin on the right",
   "surface.margin.both": "Margin on both sides",
+  "surface.margin.below": "Room below",
   "surface.margin.paper.plain": "Plain",
   "surface.margin.paper.lined": "Lined",
   "surface.margin.paper.grid": "Grid",

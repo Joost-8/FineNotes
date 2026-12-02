@@ -25,6 +25,7 @@
 
 import { JPEG_QUALITY, fitLongSide, halvingSteps } from "../canvas/image-raster";
 import type { ScanFilter } from "../canvas/scan-filters";
+import type { NotesRoom } from "../model/page-margin";
 import { type RgbaImage, flattenOnWhite } from "../canvas/scan-raster";
 import {
   type DecodedImage,
@@ -66,6 +67,8 @@ export interface PdfScan {
   name: string;
   pages: Array<{ width: number; height: number; page?: number }>;
   savedPath?: string;
+  /** Room to write notes in on each page, chosen in Import PDF. */
+  room?: NotesRoom;
 }
 
 /** Photo scans or imported PDF pages handed to the shared insertion path. */

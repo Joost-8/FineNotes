@@ -4,9 +4,20 @@ import { DialogKeyboard } from "./dialog-keyboard";
 import { VaultFilePicker } from "./vault-file-picker";
 import { errorMessage } from "../util/errors";
 import { t, tn } from "../i18n/translate";
+import { NOTES_ROOMS, type NotesRoom } from "../model/page-margin";
 
 /** Where the last PDF was picked from the vault (this session). */
 const lastPdfFolder = { folder: "" };
+
+/** The room for notes last chosen (this session): a deck is often imported lecture by lecture. */
+let lastRoom: NotesRoom = "none";
+
+/** Each room's icon (the Margin popover's own) and name. */
+const ROOMS: Record<NotesRoom, { icon: string; label: () => string }> = {
+  none: { icon: "square-slash", label: () => t("notebooks.pdfImport.roomNone") },
+  beside: { icon: "panel-right", label: () => t("notebooks.pdfImport.roomBeside") },
+  below: { icon: "panel-bottom", label: () => t("notebooks.pdfImport.roomBelow") },
+};
 
 /** Import PDF › From vault: the vault's folders, the PDFs in them, search on top (vault-file-picker.ts). */
 export class VaultPdfSuggestModal extends VaultFilePicker {
@@ -28,11 +39,13 @@ export class VaultPdfSuggestModal extends VaultFilePicker {
 /**
  * Import PDF: first how (`keepBeside` given): keep the PDF beside the notes
  * as a tab, or write on it, its pages added to the notes; then, for the
- * latter, which pages, before any attachment is saved or notebook changed.
+ * latter, which pages and whether they get room for notes beside or below
+ * them (discussion #383), before any attachment is saved or notebook changed.
  */
 export class PdfImportModal extends Modal {
   private range = "";
   private all = true;
+  private room: NotesRoom = lastRoom;
   private busy = false;
   private keyboard: DialogKeyboard | null = null;
 
@@ -40,7 +53,7 @@ export class PdfImportModal extends Modal {
     app: App,
     private readonly name: string,
     private readonly total: number,
-    private readonly insert: (indices: number[]) => Promise<boolean>,
+    private readonly insert: (indices: number[], room: NotesRoom) => Promise<boolean>,
     /** Keep it beside the notes as a tab instead; whether that was done. */
     private readonly keepBeside?: () => Promise<boolean>,
   ) {
@@ -133,6 +146,7 @@ export class PdfImportModal extends Modal {
       });
       this.keyboard?.watch(field.inputEl, row.settingEl);
     });
+    this.chooseRoom();
     new Setting(this.contentEl)
       .addButton((button) =>
         button
@@ -151,7 +165,8 @@ export class PdfImportModal extends Modal {
             this.busy = true;
             button.setDisabled(true);
             try {
-              if (await this.insert(result.pages)) this.close();
+              lastRoom = this.room;
+              if (await this.insert(result.pages, this.room)) this.close();
               else new Notice(t("notebooks.pdfImport.stopped"));
             } catch (error) {
               new Notice(t("notebooks.pdfImport.failed", { reason: errorMessage(error) }), 8000);
@@ -170,6 +185,37 @@ export class PdfImportModal extends Modal {
           }),
       );
   }
+  /**
+   * Room for notes: none, beside or below each page, as icons, the Margin
+   * popover's own. The page grows by lined paper; ⋯ › Margin changes it later.
+   */
+  private chooseRoom(): void {
+    const name = t("notebooks.pdfImport.room");
+    const row = new Setting(this.contentEl).setName(name);
+    const seg = row.controlEl.createDiv({ cls: "goodobsidian-segmented is-icons" });
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", name);
+    const buttons = NOTES_ROOMS.map((room) => {
+      // `clickable-icon`: Obsidian pads every other button 20 px on the iPad.
+      const button = seg.createEl("button", { cls: "clickable-icon" });
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", ROOMS[room].label());
+      setIcon(button, ROOMS[room].icon);
+      button.addEventListener("click", () => {
+        this.room = room;
+        sync();
+      });
+      return { room, button };
+    });
+    const sync = (): void => {
+      for (const { room, button } of buttons) {
+        button.toggleClass("is-active", room === this.room);
+        button.setAttribute("aria-checked", String(room === this.room));
+      }
+    };
+    sync();
+  }
+
   override onClose(): void {
     this.keyboard?.end();
     this.contentEl.empty();

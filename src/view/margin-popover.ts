@@ -1,10 +1,10 @@
 /**
  * The Margin popover, opened from the ⋯ panel's Margin row: where the
- * margin goes (none, left, right, both), how wide it is, its paper, and
- * which pages get it.
+ * margin goes (none, left, right, both, or room below), how wide it is, its
+ * paper, and which pages get it.
  *
  *   ┌───────────────────────────────┐
- *   │ [⊘] [▌▭] [▭▐] [▌▭▐]           │
+ *   │ [⊘] [▌▭] [▭▐] [▌▭▐] [▭▁]      │
  *   │ ───────●─────────────   33 %  │
  *   │ [ ] [≡] [#] [:]               │  paper: plain, lined, grid, dotted
  *   │ [−  8.2 mm  +]                │  its pitch; only on a ruled paper
@@ -25,6 +25,7 @@ import {
   MARGIN_MAX_PERCENT,
   MARGIN_MIN_PERCENT,
   MARGIN_PAPERS,
+  type MarginFloor,
   type MarginPaperChoice,
   type MarginScope,
   type MarginSide,
@@ -67,7 +68,7 @@ export interface MarginPopoverOptions {
    * What ink already in a margin allows for `scope`: the sides that must
    * keep a margin and the narrowest share, %.
    */
-  floor: (scope: MarginScope) => { left: boolean; right: boolean; percent: number };
+  floor: (scope: MarginScope) => MarginFloor;
   /**
    * What closing the margins of `scope` would delete: how many things, on
    * how many pages.
@@ -113,6 +114,13 @@ const SIDES: ReadonlyArray<{ side: MarginSide; icon: string; label: string }> = 
     icon: "columns-3",
     get label() {
       return t("surface.margin.both");
+    },
+  },
+  {
+    side: "below",
+    icon: "panel-bottom",
+    get label() {
+      return t("surface.margin.below");
     },
   },
 ];
@@ -302,7 +310,7 @@ export class MarginPopover {
    */
   private askBeforeClosing(): boolean {
     const floor = this.options.floor(this.choice.scope);
-    if (!floor.left && !floor.right) return false;
+    if (!floor.left && !floor.right && !floor.bottom) return false;
     const { items, pages } = this.options.cut?.(this.choice.scope) ?? { items: 0, pages: 0 };
     if (items === 0) {
       // Only things that reach onto the page are there: nothing is deleted.
@@ -342,7 +350,10 @@ export class MarginPopover {
     const floor = this.options.floor(choice.scope);
     const left = choice.side === "left" || choice.side === "both" || floor.left;
     const right = choice.side === "right" || choice.side === "both" || floor.right;
-    const side: MarginSide = left && right ? "both" : left ? "left" : right ? "right" : "none";
+    // Room below with ink in it is kept by the host too, whichever side is shown.
+    const below = choice.side === "below" || floor.bottom;
+    const side: MarginSide =
+      left && right ? "both" : left ? "left" : right ? "right" : below ? "below" : "none";
     const min = Math.max(MARGIN_MIN_PERCENT, Math.min(MARGIN_MAX_PERCENT, floor.percent));
     const percent = Math.round(Math.min(MARGIN_MAX_PERCENT, Math.max(min, choice.percent)));
     return { ...choice, side, percent };

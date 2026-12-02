@@ -40,7 +40,7 @@ function withMargin(
 ): Page {
   const { doc, page } = pageWith(backdrop);
   new SetPageMargin([
-    { page, margin: { left: 200, right: 300 }, paper, ...(spacing ? { spacing } : {}) },
+    { page, margin: { left: 200, right: 300, bottom: 0 }, paper, ...(spacing ? { spacing } : {}) },
   ]).apply(doc);
   return page;
 }

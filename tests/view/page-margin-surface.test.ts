@@ -40,7 +40,7 @@ describe("A margin on the surface", () => {
 
     history.push(
       doc,
-      new SetPageMargin([{ page: doc.pages[0], margin: { left: width, right: 0 } }]),
+      new SetPageMargin([{ page: doc.pages[0], margin: { left: width, right: 0, bottom: 0 } }]),
     );
     expect(doc.pages[0].geometry.width).toBe(width * 2);
     expect(layoutStale(surface)).toBe(true);

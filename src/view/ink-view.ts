@@ -331,13 +331,15 @@ import { type Stroke } from "../model/document";
 import { AddStrokeToPage } from "../model/page-commands";
 import {
   MARGIN_DEFAULT_PERCENT,
+  NO_MARGIN,
+  type MarginFloor,
   type PageMargin,
+  floorOfPages,
   SetPageMargin,
   contentCutBy,
   marginFloor,
   marginFor,
   marginOf,
-  frameWidth,
   hasMargin,
   marginPaperOf,
   marginRuling,
@@ -8942,25 +8944,13 @@ export class InkView extends TextFileView {
     });
     const before = new Map(pages.map((p) => [p, stateOf(p)] as const));
     const same = (a: PageMargin, b: PageMargin): boolean =>
-      a.left === b.left && a.right === b.right;
+      a.left === b.left && a.right === b.right && a.bottom === b.bottom;
     const here = marginOf(page);
     const floors = new Map(pages.map((p) => [p, marginFloor(p)] as const));
-    const floor = (scope: MarginScope): { left: boolean; right: boolean; percent: number } => {
-      let left = false;
-      let right = false;
-      let percent = 0;
-      for (const p of reach(scope)) {
-        // As it was when the popover opened: a deletion earlier in the visit
-        // is taken back by the next choice, and its ink with it.
-        const f = floors.get(p) ?? marginFloor(p);
-        const width = frameWidth(p);
-        left ||= f.left > 0;
-        right ||= f.right > 0;
-        if (width > 0)
-          percent = Math.max(percent, Math.ceil((Math.max(f.left, f.right) / width) * 100));
-      }
-      return { left, right, percent };
-    };
+    // As it was when the popover opened: a deletion earlier in the visit is
+    // taken back by the next choice, and its ink with it.
+    const floor = (scope: MarginScope): MarginFloor =>
+      floorOfPages(reach(scope), (p) => floors.get(p) ?? marginFloor(p));
     let step: SetPageMargin | null = null;
     const apply = (choice: MarginChoice): void => {
       const scope = new Set(reach(choice.scope));
@@ -9048,7 +9038,7 @@ export class InkView extends TextFileView {
         let items = 0;
         let pagesCut = 0;
         for (const p of reach(scope)) {
-          const n = contentCutBy(p, { left: 0, right: 0 });
+          const n = contentCutBy(p, NO_MARGIN);
           items += n;
           if (n > 0) pagesCut++;
         }
@@ -9829,9 +9819,10 @@ export class InkView extends TextFileView {
         this.app,
         name,
         pages.length,
-        async (indices) => {
+        async (indices, room) => {
           if (this.file !== note || this.surface !== surface || this.isProtected()) return false;
           item.pages = indices.map((page) => ({ ...pages[page], page }));
+          item.room = room;
           return this.insertScans([item], t("view.pdf.importLabel"));
         },
         keepBeside,
@@ -9905,7 +9896,7 @@ export class InkView extends TextFileView {
             this.attachmentFolder("images"),
           )
         ).path;
-        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages });
+        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages, room: item.room });
         continue;
       }
       const name = scanFileName(now, photo++, photos);
