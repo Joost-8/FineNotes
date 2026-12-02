@@ -21828,6 +21828,17 @@ body.finenotes-style-island .goodobsidian-toolbar {
   border-radius: 999px;
   box-shadow: var(--gob-shadow-float);
 }
+/* What opens from the capsule or from the pill hangs clear of it, as the pill
+   does. A menu is placed 6 px under its button, which is the edge of a bar
+   that spans the view: it met the capsule's edge. Along the top only; at the
+   other edges a menu measures from the bar's own edge already (menuAnchor). */
+body.finenotes-style-island:has(.workspace-leaf.mod-active .goodobsidian-bar-at-top)
+  :is(.goodobsidian-more, .goodobsidian-addpage),
+body.finenotes-style-island
+  .goodobsidian-bar-at-top
+  > .goodobsidian-popover:not(.opens-up, .opens-left, .opens-right) {
+  margin-top: 8px;
+}
 .goodobsidian-look-preview.is-style-clay,
 body.finenotes-style-clay,
 body.finenotes-style-clay .theme-light,
