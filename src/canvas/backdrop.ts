@@ -1737,3 +1737,16 @@ export class SyntheticBackdropRenderer implements BackdropRenderer {
     return Promise.resolve();
   }
 }
+
+/**
+ * Whether the tool bar shows its colours as on a night page, for `page`,
+ * the page in view: only when that page itself is shown inverted. A page
+ * whose own paper is dark keeps its ink as stored, so its swatches do too.
+ * No page yet: as the theme says.
+ */
+export function swatchesNight(
+  page: { backdrop: Backdrop } | undefined,
+  theme: PaperTheme,
+): boolean {
+  return page ? pageLook(page.backdrop, theme).night : theme.night === true;
+}
