@@ -29,15 +29,23 @@ import { KNOWN_PRESSURE, MEASURED_WORDS, type WrittenWord, wordsOfLines } from "
 export const SIZE_SPREAD = 2;
 
 /**
+ * How many measured lines a text needs before its median sets the size.
+ * The median of a few lines is the model's mood on those lines, not the
+ * box's size: two lines written small would stay small. Below this, lines
+ * keep `known-layout`'s fit toward the model's calibration.
+ */
+export const SIZED_LINES = 4;
+
+/**
  * Per written line, the factor that brings its size to the page's: the
  * median of the lines' measured x-heights over the line's own, within
  * {@link SIZE_SPREAD}. A line not measured (null: too few x-height letters)
- * keeps 1, and so does every line when fewer than two were measured: a word
- * alone keeps the model's calibration.
+ * keeps 1, and so does every line when fewer than {@link SIZED_LINES} were
+ * measured.
  */
 export function lineSizes(measured: readonly (number | null)[]): number[] {
   const known = measured.filter((m): m is number => m !== null && m > 0);
-  if (known.length < 2) return measured.map(() => 1);
+  if (known.length < SIZED_LINES) return measured.map(() => 1);
   const target = median(known);
   return measured.map((m) => (m !== null && m > 0 ? sizeToward(target, m) : 1));
 }
@@ -160,7 +168,17 @@ export function drawnSymbol(
   };
 }
 
-/** A word written again on its own: its strokes in model units, and where its letters stand (model units, y up; null: none stands on the line). */
+/**
+ * A word written again on its own: its strokes in model units, and where its
+ * letters stand (model units, y up; null: none stands on the line).
+ *
+ * It is placed at the model's calibrated size. Tried and dropped: its line's
+ * factor (a line written small is brought up, but the word alone was not
+ * written small: "flight." came out half again too big), and that factor
+ * times the line's x-height letters over the word's (on the real model,
+ * "doubles" measured 0.59 against its line's 0.33 and came out smaller than
+ * its neighbours by eye: a word's measure is too few curves).
+ */
 export interface RewrittenWord {
   strokes: WrittenStroke[];
   foot: number | null;
@@ -187,16 +205,16 @@ export function finishedWords(
     wordsOfText(texts[li] ?? "").length >= MEASURED_WORDS ? (measured[li] ?? null) : null,
   );
   const known = usable.filter((m): m is number => m !== null && m > 0);
-  // A line not measured, or a text with fewer than two measured lines, keeps its own fit (`wordsOfLines`).
-  const factors = lineSizes(usable);
+  // A line not measured, or a text with fewer than SIZED_LINES measured lines, keeps its own fit (`wordsOfLines`).
+  const toPage = lineSizes(usable);
   const sizes = usable.map((m, li) =>
-    known.length >= 2 && m !== null && m > 0 ? factors[li] : undefined,
+    known.length >= SIZED_LINES && m !== null && m > 0 ? toPage[li] : undefined,
   );
   return wordsOfLines(lines, xHeight, pressure, sizes).map((words, li) => {
     const replace = new Map<number, WrittenWord>();
     for (const [wi, word] of rewritten[li] ?? []) {
-      // A word alone: the model's calibrated size (a size measured on one word is noise), standing
-      // on its own letters' foot.
+      // A word alone: the model's calibrated size (see RewrittenWord), standing on its own
+      // letters' foot (a single word fits no baseline).
       const strokes = word.strokes.map((s) => ({ ...s, word: 0 }));
       const [one] = wordsOfLines([strokes], xHeight, pressure, [1], [word.foot]);
       if (one?.length) replace.set(wi, one[0]);

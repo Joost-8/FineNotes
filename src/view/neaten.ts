@@ -99,6 +99,14 @@ import { type LearningHost, readAllPracticeLines, writePracticePage } from "./ha
 const EXACT_ATTEMPTS = 3;
 /** How many times a word Grape still misreads in a written line is written again on its own. */
 const WORD_ATTEMPTS = 3;
+/**
+ * How many different words one text may write again: half a word a line, at
+ * least four. A 23-line lecture note needed 8; a text Grape reads badly
+ * throughout (another language, jargon) would otherwise cost up to 15 writes
+ * for every wrong word.
+ */
+const WORD_BUDGET_PER_LINE = 0.5;
+const WORD_BUDGET_MIN = 4;
 /** Practice lines looked at beyond the ones shown, in case some cannot be tied to their letters. */
 const SPARE_LINES = 4;
 /** How often the menu may ask for the model's files to be looked for again. */
@@ -904,6 +912,9 @@ export class NeatenService {
       const lines: WrittenStroke[][] = [];
       const xHeights: (number | null)[] = [];
       const rewritten: Map<number, RewrittenWord>[] = [];
+      const wordCache = new Map<string, RewrittenWord | null>();
+      const wordBudget = Math.max(WORD_BUDGET_MIN, Math.ceil(WORD_BUDGET_PER_LINE * texts.length));
+      let wordsTried = 0;
       const write = (
         t: string,
         r: unknown,
@@ -949,11 +960,20 @@ export class NeatenService {
           for (const wi of wrongWords(text, kept.read)) {
             const word = words[wi];
             if (!word || DRAWN_SYMBOLS.has(word)) continue;
+            // The same word again ("cwnd" twice in a line) takes the first writing, or its failure.
+            if (wordCache.has(word)) {
+              const again = wordCache.get(word);
+              if (again) fixes.set(wi, again);
+              continue;
+            }
+            // A text Grape reads badly throughout would cost every wrong word its full attempts.
+            if (wordsTried >= wordBudget) continue;
+            wordsTried++;
             const shown = await this.shownFor(word, pool, manifest, kind);
             const seed = (options.seed ?? 0) + 104729 * (n + 1) + 389 * (wi + 1);
             const ref = shown ? kind.reference(word, shown, manifest, seed) : null;
-            if (ref === null) continue;
-            for (let attempt = 0; attempt < WORD_ATTEMPTS; attempt++) {
+            let fixed: RewrittenWord | null = null;
+            for (let attempt = 0; ref !== null && attempt < WORD_ATTEMPTS; attempt++) {
               const done = await neatenLine(word, ref, n, write, read, {
                 seed: seed + attempt * 7919,
                 tries,
@@ -962,12 +982,19 @@ export class NeatenService {
               });
               if (!done || stop()) return null;
               if (!readsAs(word, done.read)) continue;
-              fixes.set(wi, {
+              // Read back as the word with every letter sure, as Beautify's words (a short
+              // word drawn badly still reads as itself when nothing nearer fits: "at" like "nt").
+              const back = await this.host.handwriting.readRowsSure(done.written);
+              if (stop()) return null;
+              if (!readBackRewrite(word, back.text, [true], back.sure)[0]) continue;
+              fixed = {
                 strokes: levelledStrokes(done.written, done.written.char, word),
                 foot: writtenFoot(done.written, done.written.char, word),
-              });
+              };
               break;
             }
+            wordCache.set(word, fixed);
+            if (fixed) fixes.set(wi, fixed);
           }
         }
         rewritten.push(fixes);

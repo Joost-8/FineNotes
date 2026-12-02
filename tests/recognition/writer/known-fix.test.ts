@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   DRAWN_SYMBOLS,
+  SIZED_LINES,
   SIZE_SPREAD,
   drawnSymbol,
   finishedWords,
@@ -28,10 +29,12 @@ describe("lineSizes", () => {
     expect(lineSizes([0.05, 0.4, 0.4, 3])).toEqual([SIZE_SPREAD, 1, 1, 1 / SIZE_SPREAD]);
   });
 
-  it("keeps a line it could not measure, and every line of a text measured once", () => {
-    const [a, b, c] = lineSizes([0.2, null, 0.4]);
-    expect([a, b, c].map((v) => Math.round(v * 1e9) / 1e9)).toEqual([1.5, 1, 0.75]);
-    expect(lineSizes([0.3])).toEqual([1]);
+  it("keeps a line it could not measure, and every line of a text measured on few lines", () => {
+    const out = lineSizes([0.2, null, 0.4, 0.4, 0.8]);
+    expect(out.map((v) => Math.round(v * 1e9) / 1e9)).toEqual([2, 1, 1, 1, 0.5]);
+    // Two lines written small stay at the calibration's fit, not at their own median.
+    expect(lineSizes([0.3, 0.3])).toEqual([1, 1]);
+    expect(lineSizes(Array(SIZED_LINES - 1).fill(0.3))).toEqual(Array(SIZED_LINES - 1).fill(1));
     expect(lineSizes([null, null])).toEqual([1, 1]);
   });
 
@@ -107,9 +110,14 @@ describe("wordsOfLines numbering", () => {
 
 describe("finishedWords", () => {
   it("writes a line measured half as tall at the page's size", () => {
-    const lines = [writtenLine(3, 3), scaled(writtenLine(3, 3), 0.5), writtenLine(3, 3)];
-    const texts = ["aaa aaa aaa", "aaa aaa aaa", "aaa aaa aaa"];
-    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4], [], H);
+    const lines = [
+      writtenLine(3, 3),
+      scaled(writtenLine(3, 3), 0.5),
+      writtenLine(3, 3),
+      writtenLine(3, 3),
+    ];
+    const texts = Array(4).fill("aaa aaa aaa");
+    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4], [], H);
     expect(heightOf(out[1][0])).toBeCloseTo(heightOf(out[0][0]), 6);
     // Without the measures (main's way) the short line stays within its own fit's 30 %.
     const before = wordsOfLines(lines, H);
@@ -117,15 +125,17 @@ describe("finishedWords", () => {
   });
 
   it("puts a word written again in its place, at the model's size on its own foot", () => {
-    const lines = [writtenLine(3, 3), writtenLine(3, 3)];
-    const texts = ["aaa bbb ccc", "aaa bbb ccc"];
+    // Four lines measured alike: each at the page's size, factor 1.
+    const lines = Array.from({ length: SIZED_LINES }, () => writtenLine(3, 3));
+    const texts = lines.map(() => "aaa bbb ccc");
     // Written alone and standing 0.2 above the model's line (y up): its foot says so.
     const lifted = writtenLine(1, 5).map((s) => ({
       ...s,
       pts: s.pts.map((v, i) => (i % 2 === 1 ? v + 0.2 : v)),
     }));
     const again = { strokes: lifted, foot: 0.2 };
-    const out = finishedWords(texts, lines, [0.4, 0.4], [new Map(), new Map([[1, again]])], H);
+    const measured = lines.map(() => 0.4);
+    const out = finishedWords(texts, lines, measured, [new Map(), new Map([[1, again]])], H);
     expect(out[1]).toHaveLength(3);
     expect(out[1][1].index).toBe(1);
     // Five letters now, not three, as tall as the line's other words, and on the baseline.
@@ -137,9 +147,12 @@ describe("finishedWords", () => {
 
   it("measures only lines of several words", () => {
     // A two-word line measured half as tall keeps its own fit; the three-word lines are sized.
-    const lines = [writtenLine(3, 3), scaled(writtenLine(2, 3), 0.5), writtenLine(3, 3)];
-    const out = finishedWords(["a b c", "a b", "a b c"], lines, [0.4, 0.2, 0.4], [], H);
+    const full = writtenLine(3, 3);
+    const lines = [full, scaled(writtenLine(2, 3), 0.5), full, full, full];
+    const texts = ["a b c", "a b", "a b c", "a b c", "a b c"];
+    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4, 0.4], [], H);
     expect(out[1]).toEqual(wordsOfLines([lines[1]], H)[0]);
+    expect(out[0]).toEqual(wordsOfLines([full], H, undefined, [1])[0]);
   });
 
   it("draws a lone slash with the pen in place of the model's", () => {
@@ -149,8 +162,10 @@ describe("finishedWords", () => {
     expect(out[0][0].index).toBe(0);
   });
 
-  it("keeps each line's own fit when fewer than two lines were measured", () => {
-    const lines = [scaled(writtenLine(4, 3), 0.5)];
-    expect(finishedWords(["a b c d"], lines, [0.2], [], H)).toEqual(wordsOfLines(lines, H));
+  it("keeps each line's own fit when fewer than SIZED_LINES lines were measured", () => {
+    // Two lines written small: their own median would keep them small.
+    const lines = [scaled(writtenLine(4, 3), 0.5), scaled(writtenLine(4, 3), 0.5)];
+    const texts = ["a b c d", "a b c d"];
+    expect(finishedWords(texts, lines, [0.2, 0.2], [], H)).toEqual(wordsOfLines(lines, H));
   });
 });
