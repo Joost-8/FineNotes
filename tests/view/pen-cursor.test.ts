@@ -175,20 +175,32 @@ describe("cursorFor: the highlighter", () => {
 });
 
 describe("cursorFor: the laser", () => {
-  it("is a glowing red point, whatever the pen's colour and width", () => {
+  it("is a glowing point in the chosen laser colour, whatever the width", () => {
     const cursor = cursorFor("laser", "#2563eb", 40);
     const svg = svgOf(cursor.url);
     expect(svg).toContain("radialGradient");
     expect(svg).toContain("fill='url(#g)'");
-    expect(svg).toContain("fill='#ff3b30'");
-    expect(svg).not.toContain("#2563eb");
+    expect(svg).toContain("fill='#2563eb'");
+    expect(svg).toContain("stop-color='#2563eb'");
+    expect(svg).not.toContain("#ff3b30");
     expect(sizeOf(svg)).toEqual({ w: 24, h: 24 });
     expect([cursor.hotX, cursor.hotY]).toEqual([12, 12]);
-    expect(cursorFor("laser", "#000", 2)).toEqual(cursor);
+    expect(cursorFor("laser", "#2563eb", 2)).toEqual(cursor);
+    expect(cursorFor("laser", "#22c55e", 2)).not.toEqual(cursor);
   });
 
   it("stays as it is while the pen is down", () => {
-    expect(cursorFor("laser", "#000", 2, { drawing: true })).toEqual(cursorFor("laser", "#000", 2));
+    expect(cursorFor("laser", "#22c55e", 2, { drawing: true })).toEqual(
+      cursorFor("laser", "#22c55e", 2),
+    );
+  });
+
+  it("rings white laser ink in faint dark so it stays visible on white paper, and falls back on bad colour", () => {
+    const white = svgOf(cursorFor("laser", "#ffffff", 8).url);
+    expect(white).toContain("fill='#ffffff'");
+    expect(white).toContain("stroke='rgba(0,0,0,0.35)'");
+    const bad = svgOf(cursorFor("laser", "not-a-colour", 8).url);
+    expect(bad).toContain("fill='#1a1a1a'");
   });
 });
 

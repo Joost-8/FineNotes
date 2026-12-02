@@ -178,6 +178,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Hold the lasso on empty paper for a Paste button.
 - **In the guide:** `pasteHere`
 
+### Copy into other apps
+
+- **Id:** `copyOut`
+- **What:** Copy a lasso to another app: text boxes paste as formatted text, ink as a picture. Android: plain text only.
+- **In the guide:** none
+
 ### Move to another page
 
 - **Id:** `dragToPage`
@@ -344,6 +350,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Under the pen's chevron, Pen settings has Hide pen options while writing. Off at first.
 - **In the guide:** `hidePenOptionsWhileWriting`
 
+### The pen's cursor
+
+- **Id:** `penCursor`
+- **What:** Pen settings, under the pen's chevron, sets the cursor on a computer, and the dot under a hovering Pencil.
+- **In the guide:** none
+
 ### Snap back to pen
 
 - **Id:** `backToPen`
@@ -365,13 +377,19 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Text into your handwriting
 
 - **Id:** `writeInHand`
-- **What:** Lasso a text box, then Turn into › Handwriting: it is written out on the page in your own hand.
+- **What:** With practice lines copied, lasso a text box and tap Turn into › Handwriting: it is written in your hand.
 - **In the guide:** none
 
 ### Spelling marks
 
 - **Id:** `spelling`
 - **What:** A red wavy line marks a word Grape read surely but is not a word. Tap it: You wrote … offers the fix.
+- **In the guide:** none
+
+### Grape learns your words
+
+- **Id:** `rememberedWords`
+- **What:** A word you correct joins your word list: it is not underlined again, and Beautify stops asking about it.
 - **In the guide:** none
 
 ## Pages and export
@@ -587,6 +605,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Tap the pen in hand, choose Laser pointer. Its trail holds a moment, then fades; never saved.
 - **In the guide:** `laserPointer`
 
+### A laser of your own
+
+- **Id:** `savedLaser`
+- **What:** In New pen, pick the laser as its type, then pin it to the bar: one tap to point, one tap back to write.
+- **In the guide:** none
+
 ### Tape that finds lines
 
 - **Id:** `tapeMagnet`
@@ -704,6 +728,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Id:** `sumGlow`
 - **What:** End a sum with =. Tap the glow for its card: the answer, Write, or a typed equation.
 - **In the guide:** `settingColumnSums`, `calcCard`
+
+### Add up a column
+
+- **Id:** `columnSums`
+- **What:** Draw a line under a column of amounts and tap the glow for the total. A + or − left of an amount is read.
+- **In the guide:** none
 
 ### Solve for x
 
@@ -863,6 +893,18 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Reach:** The command "FineNotes: Customize toolbar".
 - **Words:** toolbar tools remove hide add rearrange
 - **In the guide:** `customizeToolbar`
+
+### Lock the toolbar
+
+- **Id:** `lockToolbar`
+- **What:** In Customize toolbar, tap the padlock beside the bar's edges: holding a tool or the bar then moves nothing.
+- **In the guide:** none
+
+### Tool options stay put
+
+- **Id:** `keepOptions`
+- **What:** Settings › General › Keep tool options open or closed: open or close them once and every tool follows.
+- **In the guide:** none
 
 ### Hold to move tools
 
