@@ -21791,6 +21791,215 @@ body.finenotes-style-retro .goodobsidian-more .goodobsidian-more-docks {
   --gob-hard: initial;
 }
 
+/* Style ideas (prototypes). */
+.goodobsidian-look-preview.is-style-island,
+body.finenotes-style-island,
+body.finenotes-style-island .theme-light,
+body.finenotes-style-island .theme-dark,
+body.finenotes-style-island
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 999px;
+  --gob-well-radius: 999px;
+  --gob-radius-m: 14px;
+  --gob-radius-l: 20px;
+  --gob-pop-radius: 22px;
+  --gob-options-radius: 999px;
+  --gob-card-radius: 18px;
+  --gob-dialog-radius: 26px;
+  --gob-bar-bg: var(--background-primary);
+  --gob-shadow-float: 0 2px 6px rgba(0, 0, 0, 0.1), 0 10px 28px rgba(0, 0, 0, 0.16);
+  --gob-active-bg: var(--interactive-accent);
+  --gob-active-fg: var(--text-on-accent);
+}
+
+/* Island: the bar is a capsule that floats clear of the view's edges. */
+body.finenotes-style-island .goodobsidian-toolbar {
+  margin: 8px;
+  border: var(--gob-bar-border);
+  border-radius: 999px;
+  box-shadow: var(--gob-shadow-float);
+}
+.goodobsidian-look-preview.is-style-clay,
+body.finenotes-style-clay,
+body.finenotes-style-clay .theme-light,
+body.finenotes-style-clay .theme-dark,
+body.finenotes-style-clay
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 16px;
+  --gob-well-radius: 14px;
+  --gob-radius-m: 16px;
+  --gob-radius-l: 22px;
+  --gob-pop-radius: 24px;
+  --gob-options-radius: 26px;
+  --gob-card-radius: 22px;
+  --gob-dialog-radius: 28px;
+  --gob-bar-border: 0 none transparent;
+  --gob-shadow-float:
+    0 8px 18px color-mix(in srgb, var(--interactive-accent) 26%, transparent),
+    inset 0 -5px 8px rgba(0, 0, 0, 0.09), inset 0 5px 8px rgba(255, 255, 255, 0.7);
+  --gob-shadow-sheet:
+    0 16px 40px color-mix(in srgb, var(--interactive-accent) 30%, transparent),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.09), inset 0 6px 10px rgba(255, 255, 255, 0.7);
+  --gob-active-bg: var(--interactive-accent);
+  --gob-active-fg: var(--text-on-accent);
+  --gob-icon-size: 23px;
+  --gob-icon-stroke: 2px;
+}
+
+/* Clay: puffy shapes, lit from above, with a shadow in the accent's colour. */
+body.theme-dark .goodobsidian-look-preview.is-style-clay,
+body.finenotes-style-clay .theme-dark,
+body.finenotes-style-clay.theme-dark,
+body.finenotes-style-clay.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-shadow-float:
+    0 8px 18px rgba(0, 0, 0, 0.45), inset 0 -5px 8px rgba(0, 0, 0, 0.3),
+    inset 0 4px 6px rgba(255, 255, 255, 0.08);
+  --gob-shadow-sheet:
+    0 16px 40px rgba(0, 0, 0, 0.55), inset 0 -6px 10px rgba(0, 0, 0, 0.3),
+    inset 0 5px 8px rgba(255, 255, 255, 0.08);
+}
+body.finenotes-style-clay
+  :is(.goodobsidian-options, .goodobsidian-popover, .goodobsidian-more, .goodobsidian-addpage) {
+  border-color: transparent;
+}
+body.finenotes-style-clay .goodobsidian-toolbar button.is-active {
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.22),
+    inset 0 3px 4px rgba(255, 255, 255, 0.35),
+    0 3px 8px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+}
+.goodobsidian-look-preview.is-style-sketch,
+body.finenotes-style-sketch,
+body.finenotes-style-sketch .theme-light,
+body.finenotes-style-sketch .theme-dark,
+body.finenotes-style-sketch
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 12px;
+  --gob-well-radius: 10px;
+  --gob-radius-m: 10px;
+  --gob-radius-l: 12px;
+  --gob-pop-radius: 14px;
+  --gob-options-radius: 16px;
+  --gob-card-radius: 12px;
+  --gob-dialog-radius: 14px;
+  --gob-bar-bg: var(--background-primary);
+  --gob-pill-bg: var(--background-primary);
+  --gob-bar-border: 1.5px solid var(--text-normal);
+  --gob-hairline: 1.5px dashed color-mix(in srgb, var(--text-normal) 50%, transparent);
+  --gob-line: color-mix(in srgb, var(--text-normal) 50%, transparent);
+  --gob-ring-hairline: 0 0 0 1.5px var(--text-normal);
+  --gob-shadow-float: 3px 4px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-shadow-sheet: 4px 6px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-shadow-raised: 1px 2px 0
+    var(--gob-hard, color-mix(in srgb, var(--text-normal) 20%, transparent));
+  --gob-active-bg: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-active-fg: var(--text-normal);
+  --gob-icon-stroke: 1.9px;
+  --gob-accent-tint: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-size-active-bg: color-mix(in srgb, var(--interactive-accent) 32%, transparent);
+  --gob-size-active-ring: inset 0 0 0 1.5px var(--text-normal);
+  --gob-swatch-ring: inset 0 0 0 2px var(--text-normal);
+  --gob-ring-active: inset 0 0 0 2px var(--text-normal);
+}
+
+/* Sketch: drawn with a pen. Uneven corners, a dab of highlighter on the pressed tool. */
+body.finenotes-style-sketch
+  :is(.goodobsidian-options, .goodobsidian-popover, .goodobsidian-more, .goodobsidian-addpage) {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+}
+body.finenotes-style-sketch .goodobsidian-toolbar button.is-active {
+  border-radius: 58% 42% 55% 45% / 46% 56% 44% 54%;
+  box-shadow: inset 0 0 0 1.5px var(--text-normal);
+}
+body.finenotes-style-sketch .modal[class*="goodobsidian-"] {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+  box-shadow: var(--gob-shadow-sheet);
+}
+body.finenotes-style-sketch select.goodobsidian-choice-select {
+  border: 1.5px solid var(--text-normal);
+  border-radius: 225px 15px 255px 15px / 15px 255px 15px 225px;
+  box-shadow: none;
+}
+
+/* Improvement: a style reaches the dropdowns inside its popovers. */
+body.finenotes-style-retro select.goodobsidian-choice-select {
+  border: 1px solid var(--text-normal);
+  border-radius: 0;
+  box-shadow: 1px 1px 0 var(--gob-hard, var(--text-normal));
+  font-family: var(--font-monospace);
+}
+body.finenotes-style-brutalist select.goodobsidian-choice-select {
+  border: 2px solid var(--text-normal);
+  border-radius: 6px;
+  box-shadow: 2px 2px 0 var(--gob-hard, var(--text-normal));
+}
+body:is(.finenotes-style-fluent, .finenotes-style-paper) select.goodobsidian-choice-select {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  box-shadow: none;
+}
+body.finenotes-style-fluent select.goodobsidian-choice-select {
+  border-bottom-color: var(--text-muted);
+}
+body.finenotes-style-material select.goodobsidian-choice-select {
+  border-radius: 8px;
+}
+body.finenotes-style-soft select.goodobsidian-choice-select {
+  border: 0 none transparent;
+  border-radius: 14px;
+  background-color: var(--background-secondary);
+  box-shadow:
+    inset 2px 2px 5px rgba(0, 0, 0, 0.14),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.5);
+}
+body.finenotes-style-soft.theme-dark select.goodobsidian-choice-select {
+  box-shadow:
+    inset 2px 2px 5px rgba(0, 0, 0, 0.5),
+    inset -2px -2px 5px rgba(255, 255, 255, 0.05);
+}
+/* End of the style ideas. */
+
 /* Customize toolbar's look chips (toolbar-edit.ts, lookPreview): a small
    bar of two tools, the pen pressed. The token blocks above name
    `.goodobsidian-look-preview` with its style and colours, so it is drawn

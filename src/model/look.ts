@@ -15,6 +15,9 @@ export const LOOK_STYLES = [
   "brutalist",
   "soft",
   "retro",
+  "island",
+  "clay",
+  "sketch",
 ] as const;
 
 export const LOOK_PALETTES = [
@@ -80,6 +83,9 @@ export function lookStyleNames(): Record<LookStyle, string> {
     brutalist: t("settings.look.style.brutalist"),
     soft: t("settings.look.style.soft"),
     retro: t("settings.look.style.retro"),
+    island: t("settings.look.style.island"),
+    clay: t("settings.look.style.clay"),
+    sketch: t("settings.look.style.sketch"),
   };
 }
 
