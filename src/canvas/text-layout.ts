@@ -238,6 +238,8 @@ export const TEXT_FIT_SLACK = 3;
  * (x, y) along its own top edge, turned `rotation` radians clockwise, to the
  * first page edge it meets. Upright it is the page's width less `x`; a box
  * turned a quarter (a rotated page, a lasso turn) runs down the page instead.
+ * A box tilted by any other angle keeps the upright room, as it always had,
+ * so a tilted heading in an older notebook does not wrap anew.
  */
 export function fitRoom(
   at: { x: number; y: number; rotation?: number },
@@ -245,7 +247,9 @@ export function fitRoom(
   pageHeight: number,
 ): number {
   const r = at.rotation ?? 0;
-  if (r === 0 || !Number.isFinite(r)) return pageWidth - at.x;
+  const quarter = Math.PI / 2;
+  const off = Math.abs(r - Math.round(r / quarter) * quarter);
+  if (r === 0 || !Number.isFinite(r) || off > 1e-6) return pageWidth - at.x;
   const c = Math.cos(r);
   const s = Math.sin(r);
   let room = Infinity;

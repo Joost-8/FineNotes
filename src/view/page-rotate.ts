@@ -21,7 +21,10 @@ export function rotatePage(surface: InkSurface, index: number): boolean {
     new Notice(refusal);
     return false;
   }
-  surface.applyCommand(new TurnPage(page.id));
+  // Text boxes and tables keep their middle at the height they are drawn.
+  const { textBoxes, tables } = page;
+  const heights = surface.measuredHeights({ pageId: page.id, textBoxes, tables });
+  surface.applyCommand(new TurnPage(page.id, heights));
   surface.goToPage(index, true);
   return true;
 }

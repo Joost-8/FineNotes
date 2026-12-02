@@ -19650,7 +19650,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /** The heights the view measured for a selection's text boxes and tables, for a turn. */
-  private measuredHeights(sel: GroupSelection): Map<TextBoxElement | TableElement, number> {
+  measuredHeights(sel: Pick<GroupSelection, "pageId" | "textBoxes" | "tables">) {
     const heights = new Map<TextBoxElement | TableElement, number>();
     for (const textBox of sel.textBoxes) {
       heights.set(textBox, this.textBoxFrameOf(sel.pageId, textBox).h);

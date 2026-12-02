@@ -40,7 +40,15 @@ import {
   readLinks,
 } from "../canvas/pdf-links";
 import { type PageGeometry, type PdfBackdrop, pdfFrameOf } from "../model/document";
-import { composeMatrix, mapBounds, turnMatrix, turnOf, turnedSize } from "../model/page-turn";
+import {
+  type QuarterTurns,
+  composeMatrix,
+  mapBounds,
+  turnMatrix,
+  turnOf,
+  turnedSize,
+} from "../model/page-turn";
+import { layoutPlainText } from "../search/pdf-hits";
 import { classifyPage } from "../recognition/ocr/figures";
 import { wordsOfLayout } from "../recognition/ocr/ocr-text";
 import { parseWordList } from "../recognition/hwr/corrections";
@@ -746,4 +754,28 @@ export class PdfTextCache implements OcrOwner {
     this.via.set(path, worker);
     return workerTextDocument(worker, path, pages, keep);
   }
+}
+
+/**
+ * A PDF page's text for search, the same however its page is turned: the
+ * page read upright, then the lines each quarter turn reads that upright
+ * reading leaves out (a slide's sideways words). It is kept per PDF page and
+ * shared by every notebook that shows the page, so it must not depend on
+ * one notebook's turn (#387). A line reads in one turn at most.
+ */
+export async function pdfSearchText(
+  cache: Pick<PdfTextCache, "layout">,
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+): Promise<string> {
+  const { turn: _turn, frame: _frame, ...plain } = backdrop;
+  const frame = pdfFrameOf(backdrop, geometry);
+  const source = turnedSize({ width: frame.width, height: frame.height }, turnOf(backdrop));
+  const texts: string[] = [];
+  for (const turn of [0, 1, 2, 3] as QuarterTurns[]) {
+    const at: PdfBackdrop = turn === 0 ? plain : { ...plain, turn };
+    const text = layoutPlainText(await cache.layout(at, turnedSize(source, turn)));
+    if (text) texts.push(text);
+  }
+  return texts.join("\n");
 }

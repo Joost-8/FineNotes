@@ -191,10 +191,15 @@ describe("fitRoom", () => {
     expect(fitRoom({ x: 700, y: 50, rotation: Math.PI }, 800, 600)).toBeCloseTo(700);
   });
 
-  it("stops at the first edge a slanted box meets", () => {
-    const r = Math.PI / 4;
-    // From (0, 0) at 45°, the bottom edge 100 down comes before the right one 800 across.
-    expect(fitRoom({ x: 0, y: 0, rotation: r }, 800, 100)).toBeCloseTo(100 * Math.SQRT2);
+  it("keeps the upright room for a box tilted by anything but quarters", () => {
+    // A tilted heading in an older notebook wraps as it always did.
+    expect(fitRoom({ x: 40, y: 30, rotation: -0.1 }, 595, 842)).toBe(555);
+    expect(fitRoom({ x: 0, y: 0, rotation: Math.PI / 4 }, 800, 100)).toBe(800);
+  });
+
+  it("takes a quarter turn met by rounding as a quarter turn", () => {
+    const r = Math.PI / 2 + 1e-9;
+    expect(fitRoom({ x: 780, y: 50, rotation: r }, 800, 600)).toBeCloseTo(550);
   });
 
   it("is never less than nothing", () => {

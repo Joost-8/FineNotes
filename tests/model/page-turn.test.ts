@@ -19,6 +19,7 @@ import {
   unturnedBackdrop,
 } from "../../src/model/page-turn";
 import { buildInkFile, parseInkFile } from "../../src/model/serialize";
+import { writingLines } from "../../src/canvas/backdrop";
 
 const W = 600;
 const H = 800;
@@ -188,6 +189,14 @@ describe("TurnPage", () => {
     doc.pages[0].backdrop = { kind: "ruled-wide" };
     new TurnPage("p1").apply(doc);
     expect(doc.pages[0].backdrop).toEqual({ kind: "ruled-wide", turn: 1 });
+  });
+
+  it("leaves the line tools no lines on turned paper, whose lines run down it", () => {
+    const doc = slide();
+    doc.pages[0].backdrop = { kind: "ruled-wide" };
+    expect(writingLines(doc.pages[0].backdrop, doc.pages[0].geometry).length).toBeGreaterThan(0);
+    new TurnPage("p1").apply(doc);
+    expect(writingLines(doc.pages[0].backdrop, doc.pages[0].geometry)).toEqual([]);
   });
 });
 

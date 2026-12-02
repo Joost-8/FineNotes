@@ -173,7 +173,7 @@ import {
 } from "../recognition/ai-client";
 import { InkSurface, type SearchFocus } from "./ink-surface";
 import { PdfBackdropCache } from "./pdf-backdrop";
-import { PdfTextCache } from "./pdf-text-source";
+import { PdfTextCache, pdfSearchText } from "./pdf-text-source";
 import { type PdfTabReadHost, askPdfTabs, readPdfTab, slideText } from "./ask-pdf-tab-read";
 import {
   type AskPdfReading,
@@ -516,7 +516,7 @@ import { closeMenuOnPressOutside } from "./menu-dismiss";
 import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
-import { layoutPlainText, pdfHitGroups } from "../search/pdf-hits";
+import { pdfHitGroups } from "../search/pdf-hits";
 import {
   type KeptPrinted,
   getPrinted,
@@ -4162,9 +4162,9 @@ export class InkView extends TextFileView {
         while (this.penIsDown && this.pdfText === cache);
       }
       if (this.pdfText !== cache) return;
-      const layout = await cache.layout(backdrop, page.geometry);
+      // Read in every quarter turn, so a turned page's text is any page's (#387).
+      const text = await pdfSearchText(cache, backdrop, page.geometry);
       if (this.pdfText !== cache) return;
-      const text = layoutPlainText(layout);
       this.pdfSearchText.set(key, text);
       const stamp = this.pdfStamp(backdrop.path);
       if (stamp) kept.set(printedKey(backdrop.path, backdrop.page), { stamp, text });
