@@ -15687,14 +15687,33 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     if (this.connectorChrome) return bounds;
     const scale = this.unitScale;
     // A turned shape's knob may hang to one side: reach it whichever way.
-    const knob = this.knobPoint(bounds, this.tiltOf(sel));
+    const tilt = this.tiltOf(sel);
+    const knob = this.knobPoint(bounds, tilt);
     const out = (ROTATE_KNOB_RADIUS_PX - this.framePad) / scale;
-    return {
+    const reach: Bounds = {
       minX: Math.min(bounds.minX, knob.x - out),
       minY: Math.min(bounds.minY, knob.y - out),
       maxX: Math.max(bounds.maxX, knob.x + out),
       maxY: Math.max(bounds.maxY, knob.y + out),
     };
+    // And its frame's corner squares, which stand out past its own bounds
+    // (an ellipse's furthest).
+    if (tilt) {
+      const f = this.selectionFrameOf(tilt.bounds);
+      for (const [x, y] of [
+        [f.minX, f.minY],
+        [f.maxX, f.minY],
+        [f.maxX, f.maxY],
+        [f.minX, f.maxY],
+      ]) {
+        const p = fromFrame(tilt, { x, y });
+        reach.minX = Math.min(reach.minX, p.x);
+        reach.minY = Math.min(reach.minY, p.y);
+        reach.maxX = Math.max(reach.maxX, p.x);
+        reach.maxY = Math.max(reach.maxY, p.y);
+      }
+    }
+    return reach;
   }
 
   /** What a lone picture's chrome covers, page space: the rotated picture and its knob. */
@@ -19961,9 +19980,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
 
   /**
    * Where the dot for `side` sits, page space: just outside the middle of
-   * that side of the upright bounds, however far out the frame stands. A
-   * turned shape's dots stay upright too: its arrow leaves along the page's
-   * axes (`sideAnchor`), and a dot shows where.
+   * that side of the bounds, however far out the frame stands (a level
+   * shape's only: `linkableShape`).
    */
   private linkDotPoint(bounds: Bounds, side: ConnectorSide): Pt {
     const pad = (this.framePad + LINK_DOT_GAP_PX) / this.unitScale;
@@ -19983,9 +20001,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return tilt ? fromFrame(tilt, at) : at;
   }
 
+  /**
+   * The lone closed shape a selection holds, when it is level enough to link
+   * from its side dots. A turned one has none: its arrows leave along the
+   * page's axes (`sideAnchor`), and dots there would crowd its turned
+   * frame's corner squares (discussion #382).
+   */
+  private linkableShape(sel: GroupSelection | null): Stroke | null {
+    return sel && !this.tiltOf(sel) ? this.loneLinkShape(sel) : null;
+  }
+
   /** Put a dot beside each side of the lone closed shape selected; none otherwise. */
   private syncLinkDots(sel: GroupSelection | null, box: PageBox | null): void {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     const bounds = stroke && sel ? this.groupBounds(sel) : null;
     const dragging =
       this.groupDrag?.lifted === true ||
@@ -20022,11 +20050,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * dragging out a linked copy from that side, and say so.
    */
   private grabLinkDot(event: PointerEvent, sel: GroupSelection, bounds: Bounds, from: Pt): boolean {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     if (!stroke) return false;
     const scale = this.unitScale;
-    const tilt = this.tiltOf(sel);
-    const knob = this.knobPoint(bounds, tilt);
+    const knob = this.knobPoint(bounds, null);
     const toKnob = Math.hypot(knob.x - from.x, knob.y - from.y);
     let side: ConnectorSide | null = null;
     let best = LINK_DOT_HIT_RADIUS_PX / scale;
