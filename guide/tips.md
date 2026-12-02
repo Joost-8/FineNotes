@@ -98,7 +98,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Size it while you hold
 
 - **Id:** `holdResize`
-- **What:** After a shape snaps, keep the pen down and move it to resize and turn it.
+- **What:** After a shape snaps, keep the pen down and move it to resize it.
 - **Reach:** A gesture on the page.
 - **In the guide:** `holdResize`
 
