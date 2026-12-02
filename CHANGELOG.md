@@ -50,6 +50,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- In a PDF notebook the next page, seen from the edge of the one you are
+  reading, is drawn sharp once the view rests (#388).
+- Zooming a PDF notebook on a tablet holds up less as the sharper page comes
+  in.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).
