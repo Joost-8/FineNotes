@@ -31,6 +31,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Full screen hides the iPad's status bar too** (discussion #400): the
+  clock and battery go while you are in a notebook shown full screen, and
+  come back in any other tab or when full screen is off.
 - **Make shapes snaps boxes level and sizes without turning** (discussion
   #382): a box sketched within 15° of level snaps level; while you still
   hold, moving the pen resizes a closed shape at its angle (lines and arrows

@@ -92,6 +92,7 @@ import {
 import { penCursorStyleOf } from "./view/pen-cursor";
 import { LearnWindow } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
+import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
@@ -3119,6 +3120,8 @@ export default class GoodObsidianPlugin extends Plugin {
   fullScreen = false;
   /** The tab groups given the full-screen class, each to get its chrome back. */
   private fullScreenGroups = new Set<HTMLElement>();
+  /** The iPad's clock and battery, hidden with them (`system-status-bar.ts`). */
+  private statusBar = new SystemStatusBar(Platform.isIosApp ? findStatusBar(window) : null);
 
   /**
    * Full screen is a tablet's: there Obsidian's tab bar and view header take
@@ -3156,6 +3159,9 @@ export default class GoodObsidianPlugin extends Plugin {
     for (const group of this.fullScreenGroups) if (!groups.has(group)) group.removeClass(cls);
     for (const group of groups) group.addClass(cls);
     this.fullScreenGroups = groups;
+    const leaf = this.app.workspace.getMostRecentLeaf();
+    const active = leaf?.view.containerEl.closest<HTMLElement>(".workspace-tabs") ?? null;
+    this.statusBar.set(statusBarHidden(groups, active));
   }
 
   private installFullScreen(): void {
@@ -3172,6 +3178,7 @@ export default class GoodObsidianPlugin extends Plugin {
         group.removeClass(GoodObsidianPlugin.FULL_SCREEN_CLASS);
       }
       this.fullScreenGroups.clear();
+      this.statusBar.release();
     });
   }
 
