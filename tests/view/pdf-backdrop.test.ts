@@ -149,9 +149,12 @@ describe("PdfBackdropCache", () => {
     expect(entry.ok).toBe(false);
     expect(c.isLocked("Course/Locked.pdf")).toBe(true);
     expect(c.isLocked("Other.pdf")).toBe(false);
+    // A tap on an unlocked PDF's page is not ours: its links stay its own.
+    expect(c.askAgain("Other.pdf")).toBe(false);
     pdf.locked = false;
-    expect(c.forget("Course/Locked.pdf")).toBe(true);
+    expect(c.askAgain("Course/Locked.pdf")).toBe(true);
     expect(c.isLocked("Course/Locked.pdf")).toBe(false);
+    expect(c.askAgain("Course/Locked.pdf")).toBe(false);
     expect((await c.resolve("Course/Locked.pdf", 0, 2)).ok).toBe(true);
   });
 

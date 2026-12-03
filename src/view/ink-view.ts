@@ -5528,10 +5528,7 @@ export class InkView extends TextFileView {
         onTurnIntoText: (index, strokeIds) => this.turnIntoText(index, strokeIds),
         onOpenLink: (target) => this.openInkLink(target),
         onTapLockedPdf: (path) => {
-          // Cancelled earlier: the tap asks again, and the page is drawn afresh.
-          if (!this.pdfCache?.isLocked(path)) return false;
-          pdfPasswords.askAgain(path);
-          this.pdfCache.forget(path);
+          if (!this.pdfCache?.askAgain(path)) return false;
           this.surface?.repaint();
           this.sidebar?.invalidate();
           return true;

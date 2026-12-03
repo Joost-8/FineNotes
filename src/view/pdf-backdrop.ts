@@ -37,7 +37,7 @@ import {
   PdfRenderCancelled,
   pdfAssets,
 } from "./pdf-worker";
-import { PdfLocked, isPdfLocked, openPdf } from "./pdf-password";
+import { PdfLocked, isPdfLocked, openPdf, pdfPasswords } from "./pdf-password";
 import { errorMessage } from "../util/errors";
 import { t } from "../i18n/translate";
 
@@ -718,6 +718,18 @@ export class PdfBackdropCache {
   /** Whether `path` stayed locked when it was last drawn (`forget` lets it be asked about again). */
   isLocked(path: string): boolean {
     return this.lockedPaths.has(path);
+  }
+
+  /**
+   * A page of `path` was tapped. If the PDF stayed locked (its dialog was
+   * cancelled), its password is asked for again as the page is drawn afresh.
+   * False when it is not locked.
+   */
+  askAgain(path: string): boolean {
+    if (!this.lockedPaths.has(path)) return false;
+    pdfPasswords.askAgain(path);
+    this.forget(path);
+    return true;
   }
 
   private lockedMiss(path: string): PdfMiss {
