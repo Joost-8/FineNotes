@@ -2501,6 +2501,7 @@
   "surface.pdf.noCanvas": "Nie je pamäť plátna pre stranu PDF",
   "surface.pdf.missing": "Chýbajúce PDF — {path}",
   "surface.pdf.pageOutside": "Strana {page} je mimo {path} ({pages} strán)",
+  "surface.pdf.unreadable": "{name} sa nepodarilo prečítať.",
   "surface.pdf.selectHint": "Text PDF vyberiete tak, že na slovo kliknete pravým tlačidlom a potom potiahnete jeho úchyty.",
   "surface.margin.title": "Okraj",
   "surface.margin.keep": "Ponechať",

@@ -2295,6 +2295,7 @@
   "surface.pdf.noCanvas": "Nav audekla atmiņas PDF lappusei",
   "surface.pdf.missing": "Trūkst PDF — {path}",
   "surface.pdf.pageOutside": "Lappuse {page} ir ārpus {path} ({pages} lappuses)",
+  "surface.pdf.unreadable": "{name} neizdevās nolasīt.",
   "surface.pdf.selectHint": "Lai atlasītu PDF tekstu, ar peles labo pogu noklikšķini uz vārda un pēc tam velc tā turus.",
   "surface.margin.title": "Mala",
   "surface.margin.keep": "Paturēt",

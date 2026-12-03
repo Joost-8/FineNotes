@@ -2413,6 +2413,7 @@
   "surface.pdf.noCanvas": "אין זיכרון קנבס לעמוד ה-PDF",
   "surface.pdf.missing": "קובץ PDF חסר — {path}",
   "surface.pdf.pageOutside": "עמוד {page} נמצא מחוץ ל-{path} ({pages} עמודים)",
+  "surface.pdf.unreadable": "לא ניתן היה לקרוא את {name}.",
   "surface.pdf.selectHint": "כדי לבחור טקסט ב־PDF, לחצו לחיצה ימנית על מילה ואז גררו את הידיות שלה.",
   "surface.margin.title": "שוליים",
   "surface.margin.keep": "שמירה",

@@ -17793,6 +17793,17 @@ button.goodobsidian-learn-sheet.clickable-icon.is-ready {
   background: hsla(var(--interactive-accent-hsl), 0.12);
 }
 
+/* A full line has no room for a gap to open: a line between two buttons, the
+   flex gap around it taken back, so nothing moves. */
+.goodobsidian-edit-gap.is-line {
+  width: 4px;
+  height: 60px;
+  margin: -8px -4px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--interactive-accent);
+}
+
 .goodobsidian-edit-ghost {
   position: fixed;
   z-index: var(--layer-tooltip);

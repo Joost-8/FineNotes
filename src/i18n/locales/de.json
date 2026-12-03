@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "Kein Canvas-Speicher für die PDF-Seite",
   "surface.pdf.missing": "PDF fehlt – {path}",
   "surface.pdf.pageOutside": "Seite {page} liegt außerhalb von {path} ({pages} Seiten)",
+  "surface.pdf.unreadable": "{name} konnte nicht gelesen werden.",
   "surface.pdf.selectHint": "Um PDF-Text auszuwählen, klicke mit rechts auf ein Wort und ziehe dann seine Griffe.",
   "surface.margin.title": "Rand",
   "surface.margin.keep": "Behalten",
