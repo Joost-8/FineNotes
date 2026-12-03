@@ -818,6 +818,9 @@ export class PdfBackdropCache {
    * paint reads it afresh. Whether anything was dropped.
    */
   forget(path: string): boolean {
+    // A render already reading the old file would store its old answer
+    // (a locked miss, say) over the fresh read: stop it.
+    for (const job of [...this.work.values()]) if (job.path === path) this.cancel(job);
     this.lockedPaths.delete(path);
     let dropped = this.entries.deleteWhere((cached) => cached.path === path) > 0;
     const doc = this.documents.get(path);
@@ -884,6 +887,8 @@ export class PdfBackdropCache {
       releasePdfEntry(entry);
       return;
     }
+    // Unlocked without a tap (another notebook's dialog): no longer locked.
+    if (entry.ok) this.lockedPaths.delete(path);
     if (entry.ok) this.refused.delete(key);
     const cached: Cached = {
       key,

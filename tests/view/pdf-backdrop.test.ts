@@ -155,6 +155,19 @@ describe("PdfBackdropCache", () => {
     expect((await c.resolve("Course/Locked.pdf", 0, 2)).ok).toBe(true);
   });
 
+  it("a forgotten PDF's render still reading the old file cannot store its answer", async () => {
+    const c = cache();
+    pdf.blocked = true;
+    c.request("a.pdf", 0, 2);
+    await settle();
+    expect(pdf.tasks).toHaveLength(1);
+    c.forget("a.pdf");
+    pdf.tasks[0].finish();
+    await settle();
+    expect(c.peek("a.pdf", 0, 2)).toBeNull();
+    expect(pdf.tasks[0].cancel).toHaveBeenCalled();
+  });
+
   it("renders and caches individual zoomed PDF regions at display resolution", async () => {
     const c = cache();
     const area = {
@@ -895,6 +908,19 @@ describe("rendering in the PDF worker", () => {
   }
   const asWorker = (w: object) =>
     w as unknown as Parameters<InstanceType<typeof PdfBackdropCache>["setWorker"]>[0];
+
+  it("forgets a PDF that the worker unlocked later, so a tap follows links again", async () => {
+    const c = cache();
+    const { worker } = fakeWorker();
+    const refusal = Object.assign(new Error("PDF locked"), { name: "PasswordException" });
+    worker.open.mockRejectedValueOnce(refusal);
+    c.setWorker(asWorker(worker));
+    expect((await c.resolve("Locked.pdf", 0, 2)).ok).toBe(false);
+    expect(c.isLocked("Locked.pdf")).toBe(true);
+    // The next page opens it again, with a password typed for another notebook.
+    expect((await c.resolve("Locked.pdf", 1, 2)).ok).toBe(true);
+    expect(c.isLocked("Locked.pdf")).toBe(false);
+  });
 
   it("draws tiles and pages there, not on this thread, asking a page's size once", async () => {
     const c = cache();
