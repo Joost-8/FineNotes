@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "PDF sahifasi uchun tuval xotirasi yoʻq",
   "surface.pdf.missing": "PDF topilmadi — {path}",
   "surface.pdf.pageOutside": "{page}-sahifa {path} hujjatidan tashqarida ({pages} sahifa)",
+  "surface.pdf.unreadable": "{name} ni oʻqib boʻlmadi.",
   "surface.pdf.selectHint": "PDF matnini tanlash uchun soʻzni oʻng tugma bilan bosing, soʻng uning tutqichlarini suring.",
   "surface.margin.title": "Hoshiya",
   "surface.margin.keep": "Saqlab qolish",

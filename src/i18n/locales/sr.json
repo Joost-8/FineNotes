@@ -2413,6 +2413,7 @@
   "surface.pdf.noCanvas": "Нема меморије платна за PDF страницу",
   "surface.pdf.missing": "PDF недостаје — {path}",
   "surface.pdf.pageOutside": "Страница {page} је ван {path} ({pages} страница)",
+  "surface.pdf.unreadable": "{name} није могло да се прочита.",
   "surface.pdf.selectHint": "Да бисте изабрали текст у PDF-у, кликните десним тастером на реч, па превуците њене ручице.",
   "surface.margin.title": "Маргина",
   "surface.margin.keep": "Задржи",

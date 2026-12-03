@@ -31,6 +31,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A page whose PDF is not on the device says so**: "Missing PDF" and where it
+  should be, centred near the top of the page at a size you can read (it was a small
+  grey line in the corner, its path cut off); a PDF that is there but cannot
+  be read is named (discussion #400).
 - **Make shapes snaps boxes level and sizes without turning** (discussion
   #382): a box sketched within 15° of level snaps level; while you still
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
