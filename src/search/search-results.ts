@@ -1,7 +1,7 @@
 /**
  * The notebook search's results list (discussion #112): every match, one
  * row each, to step through with Next and Previous instead of searching
- * again. The pages come in the order `searchPages` gives them (those holding
+ * again. The pages come in the order `matchingPages` gives them (those holding
  * the words as a phrase first, each in page order); on a page, its matches
  * in the order its texts are searched: handwriting, text boxes, PDF text.
  *
@@ -18,7 +18,7 @@ import {
   type SourceKind,
   foldedOf,
   matchFolded,
-  searchPages,
+  matchingPages,
   snippetAt,
 } from "./notebook-search";
 
@@ -51,21 +51,18 @@ export function listResults(
   query: string,
   cap = MAX_RESULTS,
 ): ResultList {
-  const pages = new Map(index.map((page) => [page.pageIndex, page]));
   const results: SearchResult[] = [];
   let total = 0;
-  for (const hit of searchPages(index, query)) {
-    const page = pages.get(hit.pageIndex);
-    if (!page) continue;
+  for (const { page, phrase } of matchingPages(index, query)) {
     const nth: Record<SourceKind, number> = { handwriting: 0, text: 0, pdf: 0 };
     for (const source of page.sources) {
       const folded = foldedOf(source);
-      for (const span of matchFolded(folded.text, query, hit.phrase)) {
+      for (const span of matchFolded(folded.text, query, phrase)) {
         total++;
         const n = nth[source.kind]++;
         if (results.length >= cap) continue;
         const result: SearchResult = {
-          pageIndex: hit.pageIndex,
+          pageIndex: page.pageIndex,
           kind: source.kind,
           nth: n,
           snippet: snippetAt(source, folded.map, span.start, span.end),
@@ -106,6 +103,23 @@ export function stepResult(current: number | null, length: number, delta: 1 | -1
 /** Whether two results are the same match: same page, same kind, same place among that kind. */
 export function sameResult(a: SearchResult, b: SearchResult): boolean {
   return a.pageIndex === b.pageIndex && a.kind === b.kind && a.nth === b.nth;
+}
+
+/** Whether two lists read the same, row by row. */
+export function sameResults(a: readonly SearchResult[], b: readonly SearchResult[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((one, i) => {
+      const other = b[i];
+      return (
+        sameResult(one, other) &&
+        one.boxId === other.boxId &&
+        one.snippet.before === other.snippet.before &&
+        one.snippet.match === other.snippet.match &&
+        one.snippet.after === other.snippet.after
+      );
+    })
+  );
 }
 
 /**

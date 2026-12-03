@@ -28,6 +28,7 @@ import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
 import { isTape, tapeColorOf, tapeHeightOf, tapeHeightsOf, tapeModeOf } from "../model/cover-tape";
 import { notebookKeyScope } from "./notebook-keys";
+import { findKeyHost, findKeyIsHosts } from "./find-key";
 import {
   Menu,
   Notice,
@@ -83,14 +84,16 @@ import {
   notebookIdOf,
   readDeviceFileName,
 } from "../model/device-pages";
-import {
-  DevicePagesWriter,
-  legacyPayload,
-  movedNotebook,
-  randomId,
-} from "../model/device-pages-writer";
+import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
-import { DevicePagesSession, deviceIdOf } from "./device-pages-session";
+import {
+  DevicePagesSession,
+  type PlannedMove,
+  inSlices,
+  deviceIdOf,
+  planMove,
+  plannedMove,
+} from "./device-pages-session";
 import { BackgroundSaver } from "./background-save";
 import type { RecognitionProvider } from "../recognition/provider";
 import { MANUAL_PROVIDER_ID } from "../recognition/manual";
@@ -445,6 +448,7 @@ import { LinkSuggestModal } from "./link-modal";
 import { type ReadingContext, inkForReading, readingText } from "./handwriting";
 import { pageWords } from "../recognition/hwr/page-words";
 import { type HandwrittenLink, findHandwrittenLinks } from "../recognition/handwritten-links";
+import { wasStopped } from "../recognition/hwr/page-run";
 import type { PageReading } from "../recognition/hwr/recognizer";
 import type { PageLanguage } from "../recognition/hwr/page-language";
 import { type ReadWord, readWords, strokeKey } from "../recognition/hwr/corrections";
@@ -475,7 +479,7 @@ import type { WordPopover } from "./word-popover";
 import { type WordCardHost, askUnsureWords } from "./beautify-ask";
 import { wordInHand } from "./write-in-hand";
 import { type TranslateAi, TranslateWindow, type TranslateTarget } from "./translate-window";
-import { nextDeviceStep } from "../recognition/device-reading";
+import { deviceStepSteps } from "../recognition/device-reading";
 import type { LinkableNote } from "../search/link-choices";
 import {
   type Backdrop,
@@ -514,6 +518,7 @@ import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
+import { SearchJump } from "./search-jump";
 import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
@@ -921,6 +926,7 @@ export class InkView extends TextFileView {
     clock: DotClock;
     /** The notebook as read, ready to write what changes from it. */
     writer: DevicePagesWriter;
+    moved?: PlannedMove;
   } | null = null;
   /** When the "still syncing" notice last showed for an edit refused, ms. */
   private syncingNoticeAt = 0;
@@ -980,6 +986,7 @@ export class InkView extends TextFileView {
   /** Search this notebook: the field and its results, in a sidebar or a window (#112). */
   private searchPanel: SearchPanel | null = null;
   private readonly searchGate = new SearchOpenGate();
+  private readonly searchJump = new SearchJump();
   /** The notebook's body, where search's sidebar docks. */
   private searchBody: HTMLElement | null = null;
   /** The page sidebar was shut when a pinch opened the overview: shut it again after. */
@@ -1025,6 +1032,8 @@ export class InkView extends TextFileView {
   private readonly deviceRead = new Map<string, string>();
   /** The pen is on the page. */
   private penIsDown = false;
+  /** Stops the page read on this device when the pen lands (#275). */
+  private readStop = new AbortController();
 
   /** Whether the input debug overlay is on. */
   private showHud: boolean;
@@ -1427,6 +1436,11 @@ export class InkView extends TextFileView {
     if (merged) this.requestSave();
     this.loadedPath = this.file?.path ?? null;
     this.pendingMove = moveFrom;
+    // Its hash reads the whole file: now, a slice at a time, not in one block at the first save (#275).
+    if (moveFrom && this.loadedPath) {
+      const wanted = (): boolean => this.pendingMove === moveFrom;
+      void planMove(moveFrom, this.loadedPath, wanted, () => this.penIsDown);
+    }
     if (moveFrom) {
       // New ids from now on are this device's dots (a merge may have brought more ids).
       moveFrom.clock.raise(idsIn(this.doc));
@@ -1551,7 +1565,7 @@ export class InkView extends TextFileView {
     // so two devices moving it at once make the same file. What changed since goes
     // to this device's page files.
     const move = this.pendingMove;
-    const moved = move ? movedNotebook(path, move.payload) : null;
+    const moved = move ? plannedMove(move, path) : null;
     let session: DevicePagesSession;
     if (move && moved) {
       session = new DevicePagesSession(
@@ -1911,6 +1925,8 @@ export class InkView extends TextFileView {
     this.quietTimer = 0;
     const t = performance.now();
     if (down) {
+      this.readStop.abort();
+      this.readStop = new AbortController();
       this.calcNotes.penDown();
       this.columnNotes.penDown();
       this.writeHold.penDown(t);
@@ -4391,17 +4407,24 @@ export class InkView extends TextFileView {
       this.scheduleDeviceReading(); // busy (the word check at a pen rest): come back
       return;
     }
+    const { signal } = this.readStop; // taken now: a pen landing while the model loads stops it
     const doc = this.doc;
     const keys = pageKeys(doc.pages);
-    const step = nextDeviceStep({
-      pages: doc.pages,
+    const steps = deviceStepSteps({
+      pages: doc.pages.slice(), // read across pauses: a page removed meanwhile must not shift it
       keys,
       entries: transcriptSources(readTextSection(this.noteBody)),
       hashOf: pageContentHash,
       read: this.deviceRead,
       skip: guard.skipped(path),
-      current: this.surface.currentPage,
+      current: this.surface?.currentPage ?? 0,
     });
+    // Every page is hashed to find the next: a slice at a time, given up when the pen lands.
+    this.deviceBusy = true;
+    const stop = (): boolean => this.penIsDown || this.doc !== doc;
+    const found = await inSlices(steps, stop).finally(() => (this.deviceBusy = false));
+    if (!found) return this.scheduleDeviceReading();
+    const step = found.value;
     if (!step) return;
     if (step.kind === "clear") {
       this.writeTranscripts([{ key: step.key, text: "", hash: "" }]);
@@ -4426,12 +4449,13 @@ export class InkView extends TextFileView {
       try {
         // TODO(#46 phase 4): a board is read by area, around what changed;
         // its whole page would make every reading slower as it fills.
-        reading = await this.plugin.handwriting.readPage(
-          step.page.strokes,
-          this.wordsChecked,
-          await this.readingContext(step.page),
-        );
-      } catch {
+        reading = await this.plugin.handwriting.readPage(step.page.strokes, this.wordsChecked, {
+          ...(await this.readingContext(step.page)),
+          signal,
+        });
+      } catch (error) {
+        // The pen landed: again once it has rested. Not the page's fault.
+        if (wasStopped(error)) return this.scheduleDeviceReading();
         // An error or a timeout: skip this page until it changes, and go on.
         guard.fail(mark);
         this.scheduleDeviceReading(DEVICE_READ_NEXT_MS);
@@ -4510,17 +4534,18 @@ export class InkView extends TextFileView {
       return;
     }
     this.deviceBusy = true;
+    const { signal } = this.readStop;
     try {
-      const reading = await this.plugin.handwriting.readPage(
-        page.strokes,
-        true,
-        await this.readingContext(page),
-      );
+      const reading = await this.plugin.handwriting.readPage(page.strokes, true, {
+        ...(await this.readingContext(page)),
+        signal,
+      });
       if (this.surface === surface && surface.document.pages.includes(page)) {
         await this.checkWords(page, hash, reading);
       }
     } catch {
-      // The model failed to load, or the page could not be read: nothing to underline.
+      // The model failed to load, the page could not be read, or the pen landed
+      // (checked at its next rest): nothing to underline.
     } finally {
       this.deviceBusy = false;
     }
@@ -5732,6 +5757,7 @@ export class InkView extends TextFileView {
           this.surface?.noteKey(event, "taken");
           return true;
         }
+        if (findKeyIsHosts(event, findKeyHost(this.app, this.plugin.shortcuts.table))) return false;
         return this.surface?.handleKeyDown(event) ?? false;
       },
       (event, verdict) => this.surface?.noteKey(event, verdict),
@@ -6237,6 +6263,7 @@ export class InkView extends TextFileView {
         onLayout: (mutate) => this.relayoutForSearch(mutate),
         onClose: () => {
           this.searchGate.cancel();
+          this.searchJump.cancel();
           this.surface?.setSearchHits(null);
         },
         features: this.plugin.featureHost(),
@@ -6292,7 +6319,9 @@ export class InkView extends TextFileView {
     const page = surface?.document.pages[index];
     if (!surface || !page) return;
     // A step to the next match on the same page glides there from where it is.
-    const sameAsLit = result !== null && surface.currentPage === index;
+    // Only the result pressed last moves the view; one finishing late stops (#400).
+    const jump = this.searchJump.begin(index, surface.surfaceEl);
+    const sameAsLit = result !== null && surface.currentPage === index && !jump.moving;
     if (!sameAsLit) {
       surface.setSearchHits(null);
       surface.goToPage(index, true);
@@ -6316,6 +6345,7 @@ export class InkView extends TextFileView {
     }
     // The page's transcripts find the words this device misread (2.5.2),
     // each lined up with the reading on its own.
+    if (!jump.alive()) return;
     const pageText = (await this.notebookTextIndex(false))[index];
     const transcripts = pageText?.sources.filter((source) => source.kind === "handwriting") ?? [];
     const transcript = transcripts.map((source) => source.text);
@@ -6332,6 +6362,8 @@ export class InkView extends TextFileView {
         ? pdfHitGroups(query, await this.pdfText.layout(backdrop, page.geometry), phrase)
         : [];
     if (this.surface !== surface || !surface.document.pages.includes(page)) return;
+    if (!jump.alive()) return;
+    this.searchJump.cancel();
     // The results list's match, among the page's (#112). A transcript's
     // match is lined up with the reading on its own, so the list's nth
     // match is its own ink, wherever the reading found more or fewer words;
@@ -7859,6 +7891,9 @@ export class InkView extends TextFileView {
       case "view.fullscreen":
         if (!this.plugin.fullScreenOffered) return false;
         this.plugin.toggleFullScreen();
+        return true;
+      case "view.search":
+        void this.openSearch();
         return true;
       case "edit.turn-into-text":
         this.turnSelectionIntoText();

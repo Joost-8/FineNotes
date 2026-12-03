@@ -2962,6 +2962,7 @@ describe("pens and shortcuts (FineNotes#25)", () => {
       baseScale: 1,
       userZoom: 1,
       pinch: null,
+      callbacks: {},
       surfaceEl: {
         toggleClass: (name: string, on: boolean) => classes.set(name, on),
         removeClass: (name: string) => classes.set(name, false),
@@ -3004,6 +3005,7 @@ describe("pens and shortcuts (FineNotes#25)", () => {
         userZoom: 1,
         pinch: null,
         renderer: { highlighterAlpha: 0.4 },
+        callbacks: {},
         surfaceEl: {
           toggleClass: (name: string, on: boolean) => classes.set(name, on),
           removeClass: (name: string) => classes.set(name, false),
@@ -3025,6 +3027,22 @@ describe("pens and shortcuts (FineNotes#25)", () => {
       expect(hover).toMatch(/^url\("data:image\/svg\+xml,.*"\) \d+ \d+, crosshair$/);
       expect(decodeURIComponent(hover)).toContain("fill='#2563eb'");
       expect(decodeURIComponent(down)).toContain("r='1'");
+    });
+
+    it("shows the highlighter's tip: a circle, or a bar with the chisel", () => {
+      let tip = "round";
+      const { surface, props } = inkSurface({
+        toolState: { tool: "highlighter", penType: "ball", color: "#facc15", size: 4 },
+        callbacks: { highlighterTip: () => tip },
+      });
+      run(surface, "setPenCursor", "ink");
+      tip = "chisel";
+      run(surface, "refreshPenCursor");
+      expect(props).toHaveLength(2);
+      const [round, chisel] = props.map((p) => decodeURIComponent(p["--goodobsidian-pen-cursor"]));
+      expect(round).toContain("<circle");
+      expect(round).not.toContain("<rect");
+      expect(chisel).toContain("<rect");
     });
 
     it("draws again only when the tool, colour, width or zoom changes it", () => {

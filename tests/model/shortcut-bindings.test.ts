@@ -306,6 +306,38 @@ describe("conflicts", () => {
   });
 });
 
+describe("Ctrl+F searches the notebook (#400)", () => {
+  const find = { type: "key", key: "f", mods: ["Mod"] } as const;
+
+  it("is the search's key unless it is changed", () => {
+    expect(matchShortcut(shortcutTable(), find)).toMatchObject({
+      kind: "action",
+      row: { action: { id: "view.search" } },
+    });
+  });
+
+  it("stays with a row the user had recorded it for, without a conflict", () => {
+    const table = shortcutTable(withShortcut({}, "view.zoom-fit", find, "press"));
+    expect(table.conflicts).toEqual([]);
+    expect(matchShortcut(table, find)).toMatchObject({
+      kind: "action",
+      row: { action: { id: "view.zoom-fit" } },
+    });
+  });
+
+  it("does nothing once the user cleared it, and is a conflict once recorded twice", () => {
+    const cleared = withShortcut({}, "view.search", null, "press");
+    expect(matchShortcut(shortcutTable(cleared), find)).toEqual({ kind: "blocked" });
+    const twice = withShortcut(
+      withShortcut({}, "view.search", find, "press"),
+      "view.zoom-fit",
+      find,
+      "press",
+    );
+    expect(matchShortcut(shortcutTable(twice), find)).toMatchObject({ kind: "conflict" });
+  });
+});
+
 describe("this device's stored rows", () => {
   it("round-trips what it wrote", () => {
     const overrides = withShortcut(

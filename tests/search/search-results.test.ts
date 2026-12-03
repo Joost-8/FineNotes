@@ -12,6 +12,7 @@ import {
   matchesOfKind,
   readingOrder,
   sameResult,
+  sameResults,
   stepResult,
 } from "../../src/search/search-results";
 
@@ -170,5 +171,18 @@ describe("matchesOfKind", () => {
     expect(matchesOfKind(index[0], "polymerase", false, "text")).toBe(1);
     expect(matchesOfKind(index[0], "polymerase", false, "pdf")).toBe(0);
     expect(matchesOfKind(undefined, "dna", false, "pdf")).toBe(0);
+  });
+});
+
+describe("sameResults", () => {
+  it("tells a list that reads the same from one that changed", () => {
+    const a = listResults(index, "polymerase").results;
+    const again = listResults(structuredClone(index), "polymerase").results;
+    expect(sameResults(a, again)).toBe(true);
+    expect(sameResults(a, again.slice(1))).toBe(false);
+    const changed = again.map((r, i) =>
+      i === 1 ? { ...r, snippet: { ...r.snippet, after: "!" } } : r,
+    );
+    expect(sameResults(a, changed)).toBe(false);
   });
 });

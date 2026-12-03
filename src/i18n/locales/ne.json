@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "PDF पृष्ठका लागि क्यानभास मेमोरी छैन",
   "surface.pdf.missing": "PDF भेटिएन — {path}",
   "surface.pdf.pageOutside": "पृष्ठ {page} {path} बाहिर छ ({pages} पृष्ठ)",
+  "surface.pdf.unreadable": "{name} पढ्न सकिएन।",
   "surface.pdf.selectHint": "PDF को पाठ छान्न शब्दमा दायाँ-क्लिक गर्नुहोस्, त्यसपछि यसका ह्यान्डल तान्नुहोस्।",
   "surface.margin.title": "मार्जिन",
   "surface.margin.keep": "राख्नुहोस्",

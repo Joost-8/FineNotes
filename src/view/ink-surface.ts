@@ -5635,9 +5635,8 @@ export class InkSurface {
 
   /**
    * Draw the ink cursor for the pen in hand: its colour as this page shows
-   * it (dark pages show ink lighter), and its width on screen at this zoom,
-   * in whole px. Cheap when nothing changed, so it is called after every
-   * zoom step; skipped during a pinch, and drawn once it ends.
+   * it (dark pages show ink lighter), its width at this zoom (true size under
+   * the iPad's Pencil). Called after every zoom step (but a pinch, until it ends).
    */
   private syncInkCursor(): void {
     if (this.shownCursor() !== "ink" || this.pinch) return;
@@ -5652,16 +5651,17 @@ export class InkSurface {
         : shade !== "day" && tool === "highlighter"
           ? nightHighlighter(color)
           : shownColor(color, shade === "night");
-    const width = cursorSize(this.strokeSize() * this.unitScale);
+    const width = this.strokeSize() * this.unitScale;
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
-    const key = `${tool} ${shown} ${width} ${highlighterAlpha}`;
+    const look = { highlighterAlpha, chisel: this.callbacks.highlighterTip?.() === "chisel" };
+    const key = `${tool} ${shown} ${cursorSize(width, true)} ${highlighterAlpha} ${look.chisel}`;
     if (key === this.inkCursorKey) return;
     this.inkCursorKey = key;
-    const hover = cursorFor(tool, shown, width, { highlighterAlpha });
-    const down = cursorFor(tool, shown, width, { highlighterAlpha, drawing: true });
-    this.penHover?.setImage(hover);
+    const down = cursorFor(tool, shown, width, { ...look, drawing: true });
+    const air = { ...look, hovering: Platform.isIosApp };
+    this.penHover?.setImage(cursorFor(tool, shown, width, air));
     this.surfaceEl.setCssProps({
-      "--goodobsidian-pen-cursor": cursorCss(hover, "crosshair"),
+      "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),
     });
   }

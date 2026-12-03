@@ -108,7 +108,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Keyboard shortcuts",
     words:
       "keyboard, shortcuts, hotkeys, keys, magic keyboard, bluetooth keyboard, key bindings, rebind, shortcut sheet",
-    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
+    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+F search this notebook, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
     where:
       "Settings › Shortcuts (tap a key to record a new one). The sheet: ? in a notebook, or ⋯ › Keyboard shortcuts.",
     notes:
@@ -1599,7 +1599,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Pen cursor (desktop, iPad hover)",
     words: "cursor, mouse pointer, crosshair, ink dot",
-    what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
+    what: "Over the page with a pen in hand, the cursor is an ink-coloured dot as wide as the pen writes; the highlighter shows a circle as wide as it marks, a bar with the chisel tip (or crosshair, arrow, none).",
     where: "The pen's options › Pen settings › Cursor over the page",
     notes: "desktop; on the iPad (in beta) while a Pencil that can hover is above the page",
     settings: ["penCursor"],
