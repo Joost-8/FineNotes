@@ -285,6 +285,13 @@ function now(): number {
 
 export class PdfBackdropCache {
   /**
+   * Whether a locked PDF may ask for its password here. Only the notebook
+   * view's cache does: covers, embeds, previews and exports use the kept
+   * passwords and otherwise show the page as locked.
+   */
+  asksForPasswords = false;
+
+  /**
    * Called after a background rasterisation of `page` of `path` lands
    * (success or miss). Repaint only what shows that page: repainting
    * everything is what kept the eviction loop above going.
@@ -915,7 +922,11 @@ export class PdfBackdropCache {
     // pdf.js may detach the buffer it is handed. Nothing reads these bytes
     // again (every open reads the file afresh), so they are handed over
     // without a copy, as in pdf-text-source.ts (#107).
-    return await openPdf(lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }), path);
+    return await openPdf(
+      lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+      path,
+      this.asksForPasswords,
+    );
   }
 
   /** As `rasterise`, drawn by pdf.js in the worker. Throws if the worker fails. */
@@ -968,7 +979,7 @@ export class PdfBackdropCache {
         // which is moved to the worker as it is: a copy first doubled a
         // textbook's memory at the moment the notebook opened.
         const bytes = await this.app.vault.readBinary(file);
-        return worker.open(path, bytes);
+        return worker.open(path, bytes, this.asksForPasswords);
       })();
       this.workerDocs.set(path, open);
       open.catch(() => this.workerDocs.delete(path));

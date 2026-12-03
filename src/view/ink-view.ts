@@ -5262,6 +5262,7 @@ export class InkView extends TextFileView {
     this.unwatchUpdates = updates.subscribe(markUpdate);
 
     const pdfCache = new PdfBackdropCache(this.app);
+    pdfCache.asksForPasswords = true;
     this.pdfCache = pdfCache;
     // PDF pages render in the shared background worker once it is up (and
     // on this thread until then, or for good if it cannot start here).
@@ -7458,7 +7459,7 @@ export class InkView extends TextFileView {
     if (!note || !this.canAttachPdf()) return false;
     try {
       const bytes = await file.arrayBuffer();
-      const sizes = await measurePdfPages(bytes);
+      const sizes = await measurePdfPages(bytes, file.name);
       if (this.file !== note) return false;
       const saved = await saveImageAttachment(
         this.app,
@@ -9635,7 +9636,7 @@ export class InkView extends TextFileView {
       for (const file of files) {
         try {
           const bytes = await file.arrayBuffer();
-          const pages = await measurePdfPages(bytes);
+          const pages = await measurePdfPages(bytes, file.name);
           items.push({
             kind: "pdf",
             bytes,
@@ -9808,7 +9809,7 @@ export class InkView extends TextFileView {
     const progress = new Notice(t("view.pdf.reading"), 0);
     try {
       const bytes = await read();
-      const pages = await measurePdfPages(bytes);
+      const pages = await measurePdfPages(bytes, name);
       if (this.file !== note || this.surface !== surface || this.isProtected()) return;
       const item: ScanItem = { kind: "pdf", bytes, name, savedPath, pages: [] };
       // Beside the notes, as a tab: the PDF where it is in the vault, or saved

@@ -41,11 +41,13 @@ interface PdfJsLike {
 export async function measurePdfPages(
   bytes: ArrayBuffer,
   label?: string,
+  interactive = true,
 ): Promise<Array<{ width: number; height: number }>> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
   const doc = await openPdf(
     lib.getDocument({ data: new Uint8Array(bytes.slice(0)), ...pdfAssets() }),
     label,
+    interactive,
   );
   try {
     const sizes: Array<{ width: number; height: number }> = [];
@@ -70,9 +72,15 @@ const PICTURE_EDGE = 2000;
  * longer side: what a PDF placed on a page as a picture looks like. Rejects
  * when the bytes are not a readable PDF.
  */
-export async function rasterizePdfFirstPage(bytes: Uint8Array): Promise<Uint8Array> {
+export async function rasterizePdfFirstPage(
+  bytes: Uint8Array,
+  label?: string,
+): Promise<Uint8Array> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-  const doc = await openPdf(lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }));
+  const doc = await openPdf(
+    lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+    label,
+  );
   try {
     const page = await doc.getPage(1);
     const base = page.getViewport({ scale: 1 });

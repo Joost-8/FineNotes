@@ -995,7 +995,8 @@ describe("rendering in the PDF worker", () => {
     const { worker } = fakeWorker();
     there.setWorker(asWorker(worker));
     await there.resolve("a.pdf", 0, 1);
-    expect(worker.open.mock.calls[0]).toEqual(["a.pdf", read[1]]);
+    // A cache that is not the notebook view's never asks for a password.
+    expect(worker.open.mock.calls[0]).toEqual(["a.pdf", read[1], false]);
     expect((worker.open.mock.calls[0] as unknown[])[1]).toBe(read[1]);
     here.destroy();
     there.destroy();

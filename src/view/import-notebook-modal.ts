@@ -346,9 +346,9 @@ export class ImportNotebookModal extends Modal {
           } else {
             // Each notebook is saved, and its files let go, before the next is read.
             one = await importNotebooks(bytes, picked.name, {
-              measurePdf: (pdf) => measurePdfPages(ownBuffer(pdf)),
-              rasterizePdf: (pdf) => rasterizePdfFirstPage(pdf),
-              readPdfInk: async (pdf) => (await readPdfPages(pdf)).pages,
+              measurePdf: (pdf) => measurePdfPages(ownBuffer(pdf), picked.name),
+              rasterizePdf: (pdf) => rasterizePdfFirstPage(pdf, picked.name),
+              readPdfInk: async (pdf) => (await readPdfPages(pdf, picked.name)).pages,
               onResult: async (result) => {
                 written.push({ result, file: await this.save(result) });
               },
@@ -637,7 +637,7 @@ function pickFiles(host: HTMLElement): Promise<Picked[]> {
 async function importPdf(bytes: Uint8Array, name: string): Promise<ImportBatch> {
   const leaf = name.split(/[\\/]/).pop() ?? name;
   const title = leaf.replace(/\.pdf$/i, "") || "Imported notebook";
-  const { pages, madeBy } = await readPdfPages(bytes);
+  const { pages, madeBy } = await readPdfPages(bytes, leaf);
   return { results: [readPdf(bytes, pages, title, madeBy)], failures: [] };
 }
 

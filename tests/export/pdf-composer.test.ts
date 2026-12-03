@@ -10,7 +10,7 @@ import {
   decodePDFRawStream,
   degrees,
 } from "pdf-lib";
-import { PdfComposer } from "../../src/export/pdf-composer";
+import { PdfComposer, PdfSourceEncrypted } from "../../src/export/pdf-composer";
 import { blankPage } from "../../src/model/document";
 import { POINTS_PER_PAGE_PX } from "../../src/export/pdf-writer";
 
@@ -194,5 +194,18 @@ describe("PDF composition", () => {
     const encrypted = (await encryptedDoc.save()).slice().buffer as ArrayBuffer;
     const composer = await PdfComposer.create("Encrypted", async () => encrypted);
     await expect(composer.addPdf(notebookPage(), overlay)).rejects.toThrow(/encrypted/);
+  });
+
+  it("names a PDF locked with a password, so the export draws its pages as pictures", async () => {
+    // AES-256 (R6), open password "tue2026", made with pikepdf: as university handouts are.
+    const locked = readFileSync(
+      new URL("./fixtures/locked/open-password-tue2026.pdf", import.meta.url),
+    );
+    const composer = await PdfComposer.create("Locked", async () =>
+      locked.buffer.slice(locked.byteOffset, locked.byteOffset + locked.byteLength),
+    );
+    const failure = await composer.addPdf(notebookPage(), overlay).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PdfSourceEncrypted);
+    expect((failure as PdfSourceEncrypted).path).toBe("slides.pdf");
   });
 });
