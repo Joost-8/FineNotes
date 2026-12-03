@@ -326,6 +326,7 @@ export class TranslateWindow {
     const turn = ++this.turn;
     const text = this.sourceEl.value.trim();
     this.result = "";
+    this.resultEl.removeClass("has-card");
     this.renderActions();
     // Detecting is a mark (the accent colour), not words: the name alone fits.
     this.fromEl.toggleClass("is-auto", this.fromEl.value === AUTO);
@@ -531,10 +532,15 @@ export class TranslateWindow {
     });
     const track = text.createDiv({ cls: "goodobsidian-download-card-track" });
     const bar = track.createDiv({ cls: "goodobsidian-download-card-bar" });
-    text.createDiv({
-      cls: "goodobsidian-tr-fine",
-      text: t(dictionary ? "ai.translate.privateDictionary" : "ai.translate.private"),
-    });
+    // Under a translation the models' card already said where it all comes from.
+    if (!after) {
+      text.createDiv({
+        cls: "goodobsidian-tr-fine",
+        text: t(dictionary ? "ai.translate.privateDictionary" : "ai.translate.private"),
+      });
+    }
+    // The card is never squeezed into a scroll: the text above gives up the room.
+    this.resultEl.addClass("has-card");
     const button = card.createEl("button", {
       cls: "goodobsidian-download-card-button clickable-icon is-cta",
       text: t("settings.models.download"),

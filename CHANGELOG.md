@@ -10,6 +10,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **A dictionary in Translate** (discussion #400): translate a single word
+  (or a short phrase) and its meanings show under the translation, on the
+  device, for every language Translate has; translate a word into its own
+  language to only look it up. Each language's dictionary, from Wiktionary,
+  downloads together with its translation model, and the download card says
+  so; with the models already here, it is offered under the word.
+
 - **Rotate page** in a page's menu in the page sidebar turns the page a
   quarter turn clockwise with everything on it, so a slide that came in
   sideways is turned upright in FineNotes; exports keep the turn (#387).
