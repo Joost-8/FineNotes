@@ -89,8 +89,13 @@ export class Translator {
   private idleTimer = 0;
   /** Models the worker holds, by key. */
   private readonly held = new Set<string>();
-  /** The dictionary last looked in, unzipped. */
-  private pack: ChunkedDictionary | null = null;
+  /**
+   * The dictionary last looked in (its file's bytes; a lookup unzips one
+   * chunk), loading or loaded: one load however many lookups wait for it.
+   * Let go after `IDLE_RELEASE_MS` unused, like the worker.
+   */
+  private pack: { lang: string; dict: Promise<ChunkedDictionary | null> } | null = null;
+  private packTimer = 0;
 
   constructor(private readonly host: TranslatorHost) {}
 
@@ -159,12 +164,22 @@ export class Translator {
     if (!store || (await store.check()).kind !== "ready") return [];
     const lang = dictionaryLanguage(code);
     if (this.pack?.lang !== lang) {
-      // One language held at a time, zipped: a lookup unzips one chunk.
-      this.pack = null;
-      const bytes = await verified(store, store.asset.files[0].name);
-      this.pack = ChunkedDictionary.parse(new Uint8Array(bytes), gunzipText);
+      // One language held at a time.
+      const dict = verified(store, store.asset.files[0].name).then(
+        (bytes) => ChunkedDictionary.parse(new Uint8Array(bytes), gunzipText),
+        () => null,
+      );
+      this.pack = { lang, dict };
     }
-    return this.pack ? meanings(this.pack, text) : [];
+    const held = this.pack;
+    window.clearTimeout(this.packTimer);
+    this.packTimer = window.setTimeout(() => {
+      if (this.pack === held) this.pack = null;
+    }, IDLE_RELEASE_MS);
+    const dict = await held.dict;
+    // A file that would not read is tried again next time.
+    if (!dict && this.pack === held) this.pack = null;
+    return dict ? meanings(dict, text) : [];
   }
 
   /** The stores a translation from `from` to `to` needs, engine first; null when it cannot be done. */
@@ -370,6 +385,7 @@ export class Translator {
 
   dispose(): void {
     this.stop(null);
+    window.clearTimeout(this.packTimer);
     this.pack = null;
   }
 }

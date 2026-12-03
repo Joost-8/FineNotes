@@ -11,6 +11,7 @@ import {
   isLookupText,
   meanings,
 } from "../../src/translate/dictionary";
+import { chunkedFile, sortLines } from "../../scripts/dictionary-pack.mjs";
 
 const S = "\u001f";
 
@@ -221,6 +222,30 @@ describe("ChunkedDictionary", () => {
     expect(unzipped).toHaveLength(1);
     await dict.lines("zijn");
     expect(unzipped).toHaveLength(2);
+  });
+
+  it("reads what the build writes, across many chunks", async () => {
+    // Enough lines for several chunks of CHUNK_CHARS, with a key whose lines
+    // straddle a chunk's natural end.
+    const lines: string[] = [];
+    for (let i = 0; i < 6000; i++) {
+      const word = `w${String(i).padStart(5, "0")}`;
+      lines.push(`${word}\t${word}\tnoun\tmeaning ${i} ${"x".repeat(40)}\t`);
+      if (i % 997 === 0) lines.push(`${word}\t${word}\tverb\tto do ${i}\t`);
+    }
+    const file = chunkedFile("xx", sortLines(lines.reverse()));
+    const dict = ChunkedDictionary.parse(new Uint8Array(file), (gz) =>
+      Promise.resolve(gunzipSync(gz).toString("utf8")),
+    );
+    if (!dict) throw new Error("not a file");
+    expect(dict.lang).toBe("xx");
+    for (const i of [0, 1, 997, 2991, 4000, 5999]) {
+      const word = `w${String(i).padStart(5, "0")}`;
+      const pos = (await dict.lines(word)).map((l) => l.pos);
+      expect(pos).toEqual(i % 997 === 0 ? ["noun", "verb"] : ["noun"]);
+    }
+    expect(await dict.lines("w06000")).toEqual([]);
+    expect(await dict.lines("a")).toEqual([]);
   });
 
   it("looks in no chunk for a word before the first", async () => {

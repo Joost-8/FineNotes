@@ -4,7 +4,12 @@
  * (src/translate/dictionary.ts), one per language the translator has, from
  * Wiktionary as wiktextract extracts it (kaikki.org).
  *
- *   node scripts/dictionary-build.mjs <raw-wiktextract-data.jsonl[.gz]> <out folder>
+ *   node scripts/dictionary-build.mjs <raw-wiktextract-data.jsonl[.gz]> <out folder> --version <n>
+ *
+ * - Every build that changes a file is a new version: released files never
+ *   change (dictionary-mirror.mjs refuses), since installed copies check them
+ *   by SHA-256. A new version is a new release, dictionary-<n>, and a new
+ *   folder version, so the plugin downloads the packs again.
  *
  * - Input: kaikki.org's raw English-Wiktionary extract
  *   (https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz), read as
@@ -46,6 +51,8 @@ const SKIP_POS = new Set([
   "romanization",
   "punct",
   "soft-redirect",
+  "root",
+  "syllable",
 ]);
 const SKIP_TAGS = new Set(["obsolete", "archaic", "no-gloss", "rare-form"]);
 const POS_NAMES = {
@@ -61,11 +68,17 @@ const POS_NAMES = {
   det: "determiner",
   abbrev: "abbreviation",
   prep_phrase: "phrase",
+  adv_phrase: "phrase",
+  circumpos: "circumposition",
 };
 
 const [input, outArg] = process.argv.slice(2);
-if (!input || !outArg) {
-  throw new Error("usage: dictionary-build.mjs <raw-wiktextract-data.jsonl[.gz]> <out folder>");
+const at = process.argv.indexOf("--version");
+const version = at > 0 ? process.argv[at + 1] : "";
+if (!input || !outArg || !/^[1-9][0-9]*$/.test(version ?? "")) {
+  throw new Error(
+    "usage: dictionary-build.mjs <raw-wiktextract-data.jsonl[.gz]> <out folder> --version <n>",
+  );
 }
 const out = resolve(outArg);
 mkdirSync(out, { recursive: true });
@@ -195,9 +208,9 @@ const catalog = `/**
  */
 
 export const DICTIONARY_URL =
-  "https://github.com/Joost-8/FineNotes-templates/releases/download/dictionary-1/";
+  "https://github.com/Joost-8/FineNotes-templates/releases/download/dictionary-${version}/";
 
-export const DICTIONARY_VERSION = "1";
+export const DICTIONARY_VERSION = "${version}";
 
 // prettier-ignore
 export const DICTIONARIES: readonly (readonly [string, string, number, string, number, number])[] = [

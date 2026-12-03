@@ -660,7 +660,7 @@ export const ai = {
   "ai.translate.downloading": "Downloading · {percent} %",
   "ai.translate.private": "From Mozilla. What you translate stays on this device.",
   /** {language} is the language of the text ("Dutch"); shown under "Dutch → English". */
-  "ai.translate.withDictionary": "With a {language} dictionary for single words",
+  "ai.translate.withDictionary": "With the {language} dictionary for single words",
   "ai.translate.privateDictionary":
     "From Mozilla and Wiktionary. What you translate stays on this device.",
   /** {language} is a language name ("Dutch"). */

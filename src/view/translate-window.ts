@@ -49,6 +49,9 @@ const BUSY_AFTER_MS = 150;
 /** The language last translated from, this session: short text that cannot be told apart is taken as it. */
 let lastSource: string | null = null;
 
+/** Languages whose dictionary was offered (or failed to come) this session: not offered again. */
+const offeredDictionaries = new Set<string>();
+
 /** Text to translate, and what can be done with the translation. */
 export interface TranslateTarget {
   text: string;
@@ -399,6 +402,10 @@ export class TranslateWindow {
       this.renderActions();
       if (isLookupText(text)) {
         if (dictionary && noDictionary) {
+          // Offered once a session, not under every word looked up.
+          const lang = dictionaryLanguage(from);
+          if (offeredDictionaries.has(lang)) return;
+          offeredDictionaries.add(lang);
           this.offerDownload(from, from, [dictionary], { dictionary: true, after: true });
         } else {
           await this.showMeanings(turn, from, text);
@@ -545,12 +552,12 @@ export class TranslateWindow {
       cls: "goodobsidian-download-card-button clickable-icon is-cta",
       text: t("settings.models.download"),
     });
-    // ...and when that is not enough, the window grows (not saved).
-    const pad = parseFloat(getComputedStyle(this.frame.body).paddingBottom) || 0;
-    this.frame.growBy(
-      this.resultEl.getBoundingClientRect().bottom -
-        (this.frame.body.getBoundingClientRect().bottom - pad),
-    );
+    // ...and when that is not enough, the window grows (not saved), for
+    // the card and for the actions under it.
+    const body = this.frame.body;
+    const pad = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    const parts = Array.from(body.children).map((el) => el.getBoundingClientRect().bottom);
+    this.frame.growBy(Math.max(0, ...parts) - (body.getBoundingClientRect().bottom - pad));
     const turn = this.turn;
     button.addEventListener("click", () => {
       button.disabled = true;
@@ -561,9 +568,17 @@ export class TranslateWindow {
           bar.setCssProps({ "--gob-download-progress": `${percent}%` });
           detail.setText(t("ai.translate.downloading", { percent }));
         })
-        .then((ok) => {
+        .then(async (ok) => {
           if (this.closed || turn !== this.turn) return;
-          if (ok) {
+          // A dictionary that would not come does not hold up the translation.
+          const needed = missing.filter((store) => !store.asset.id.startsWith("dictionary-"));
+          const translates =
+            !ok && dictionary && !after
+              ? (await this.options.translator.missing(needed)).length === 0
+              : false;
+          if (this.closed || turn !== this.turn) return;
+          if (ok || translates) {
+            if (translates) offeredDictionaries.add(dictionaryLanguage(from));
             void this.run();
             return;
           }
