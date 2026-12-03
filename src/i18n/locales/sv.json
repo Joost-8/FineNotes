@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Fel lösenord",
   "surface.pdf.password.open": "Öppna",
   "surface.pdf.pageOutside": "Sida {page} ligger utanför {path} ({pages} sidor)",
+  "surface.pdf.unreadable": "{name} kunde inte läsas.",
   "surface.pdf.selectHint": "Markera text i en PDF genom att högerklicka på ett ord och sedan dra i dess handtag.",
   "surface.margin.title": "Marginal",
   "surface.margin.keep": "Behåll",

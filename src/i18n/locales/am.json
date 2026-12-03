@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "የተሳሳተ የይለፍ ቃል",
   "surface.pdf.password.open": "ክፈት",
   "surface.pdf.pageOutside": "ገጽ {page} ከ{path} ውጭ ነው ({pages} ገጾች)",
+  "surface.pdf.unreadable": "{name} ሊነበብ አልቻለም።",
   "surface.pdf.selectHint": "የPDF ጽሑፍ ለመምረጥ፣ ቃልን በቀኝ ጠቅ ያድርጉ፣ ከዚያ መያዣዎቹን ይጎትቱ።",
   "surface.margin.title": "ኅዳግ",
   "surface.margin.keep": "አቆይ",

@@ -2368,6 +2368,7 @@
   "surface.pdf.password.wrong": "Неправильний пароль",
   "surface.pdf.password.open": "Відкрити",
   "surface.pdf.pageOutside": "Сторінка {page} поза межами {path} (сторінок: {pages})",
+  "surface.pdf.unreadable": "Не вдалося прочитати {name}.",
   "surface.pdf.selectHint": "Щоб виділити текст PDF, клацніть слово правою кнопкою, потім перетягніть його маркери.",
   "surface.margin.title": "Поле",
   "surface.margin.keep": "Залишити",

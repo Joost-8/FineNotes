@@ -2682,6 +2682,7 @@
   "surface.pdf.password.wrong": "كلمة المرور غير صحيحة",
   "surface.pdf.password.open": "فتح",
   "surface.pdf.pageOutside": "الصفحة {page} خارج {path} ({pages} صفحة)",
+  "surface.pdf.unreadable": "تعذّرت قراءة {name}.",
   "surface.pdf.selectHint": "لتحديد نص PDF، انقر بزر الماوس الأيمن على كلمة، ثم اسحب مقبضيها.",
   "surface.margin.title": "الهامش",
   "surface.margin.keep": "إبقاء",

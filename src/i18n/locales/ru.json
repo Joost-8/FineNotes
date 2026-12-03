@@ -2506,6 +2506,7 @@
   "surface.pdf.password.wrong": "Неверный пароль",
   "surface.pdf.password.open": "Открыть",
   "surface.pdf.pageOutside": "Страницы {page} нет в {path} (страниц: {pages})",
+  "surface.pdf.unreadable": "Не удалось прочитать {name}.",
   "surface.pdf.selectHint": "Чтобы выделить текст PDF, щёлкните слово правой кнопкой, затем перетащите его маркеры.",
   "surface.margin.title": "Поля",
   "surface.margin.keep": "Оставить",

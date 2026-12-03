@@ -215,6 +215,7 @@ export const surface = {
   "surface.pdf.superseded": "PDF render superseded",
   "surface.pdf.noCanvas": "No canvas memory for the PDF page",
   "surface.pdf.missing": "Missing PDF — {path}",
+  "surface.pdf.unreadable": "{name} could not be read.",
   "surface.pdf.locked": "Locked PDF — {path}",
   "surface.pdf.password.title": "Locked PDF",
   "surface.pdf.password.placeholder": "Password",

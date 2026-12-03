@@ -2506,6 +2506,7 @@
   "surface.pdf.password.wrong": "Nesprávné heslo",
   "surface.pdf.password.open": "Otevřít",
   "surface.pdf.pageOutside": "Stránka {page} je mimo {path} (stránek: {pages})",
+  "surface.pdf.unreadable": "{name} se nepodařilo přečíst.",
   "surface.pdf.selectHint": "Text PDF vyberete tak, že na slovo kliknete pravým tlačítkem a pak potáhnete jeho úchyty.",
   "surface.margin.title": "Okraj",
   "surface.margin.keep": "Ponechat",

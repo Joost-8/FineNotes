@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "ពាក្យសម្ងាត់ខុស",
   "surface.pdf.password.open": "បើក",
   "surface.pdf.pageOutside": "ទំព័រ {page} ស្ថិតនៅក្រៅ {path} ({pages} ទំព័រ)",
+  "surface.pdf.unreadable": "មិនអាចអាន {name} បានទេ។",
   "surface.pdf.selectHint": "ដើម្បីជ្រើសអត្ថបទ PDF ចុចកណ្ដុរស្ដាំលើពាក្យមួយ រួចអូសដៃចាប់របស់វា។",
   "surface.margin.title": "រឹម",
   "surface.margin.keep": "រក្សាទុក",

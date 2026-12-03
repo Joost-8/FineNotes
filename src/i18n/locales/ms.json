@@ -2243,6 +2243,7 @@
   "surface.pdf.password.wrong": "Kata laluan salah",
   "surface.pdf.password.open": "Buka",
   "surface.pdf.pageOutside": "Halaman {page} di luar {path} ({pages} halaman)",
+  "surface.pdf.unreadable": "{name} tidak dapat dibaca.",
   "surface.pdf.selectHint": "Untuk memilih teks PDF, klik kanan pada satu perkataan, kemudian seret pemegangnya.",
   "surface.margin.title": "Margin",
   "surface.margin.keep": "Kekalkan",

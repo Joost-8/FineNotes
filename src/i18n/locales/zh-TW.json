@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "密碼錯誤",
   "surface.pdf.password.open": "開啟",
   "surface.pdf.pageOutside": "第 {page} 頁超出 {path} 的範圍（共 {pages} 頁）",
+  "surface.pdf.unreadable": "無法讀取 {name}。",
   "surface.pdf.selectHint": "若要選取 PDF 文字，請在字詞上按右鍵，然後拖移其控點。",
   "surface.margin.title": "邊界",
   "surface.margin.keep": "保留",

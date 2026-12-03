@@ -28,6 +28,7 @@ import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
 import { isTape, tapeColorOf, tapeHeightOf, tapeHeightsOf, tapeModeOf } from "../model/cover-tape";
 import { notebookKeyScope } from "./notebook-keys";
+import { findKeyHost, findKeyIsHosts } from "./find-key";
 import {
   Menu,
   Notice,
@@ -515,6 +516,7 @@ import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
+import { SearchJump } from "./search-jump";
 import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
@@ -981,6 +983,7 @@ export class InkView extends TextFileView {
   /** Search this notebook: the field and its results, in a sidebar or a window (#112). */
   private searchPanel: SearchPanel | null = null;
   private readonly searchGate = new SearchOpenGate();
+  private readonly searchJump = new SearchJump();
   /** The notebook's body, where search's sidebar docks. */
   private searchBody: HTMLElement | null = null;
   /** The page sidebar was shut when a pinch opened the overview: shut it again after. */
@@ -5745,6 +5748,7 @@ export class InkView extends TextFileView {
           this.surface?.noteKey(event, "taken");
           return true;
         }
+        if (findKeyIsHosts(event, findKeyHost(this.app, this.plugin.shortcuts.table))) return false;
         return this.surface?.handleKeyDown(event) ?? false;
       },
       (event, verdict) => this.surface?.noteKey(event, verdict),
@@ -6250,6 +6254,7 @@ export class InkView extends TextFileView {
         onLayout: (mutate) => this.relayoutForSearch(mutate),
         onClose: () => {
           this.searchGate.cancel();
+          this.searchJump.cancel();
           this.surface?.setSearchHits(null);
         },
         features: this.plugin.featureHost(),
@@ -6305,7 +6310,9 @@ export class InkView extends TextFileView {
     const page = surface?.document.pages[index];
     if (!surface || !page) return;
     // A step to the next match on the same page glides there from where it is.
-    const sameAsLit = result !== null && surface.currentPage === index;
+    // Only the result pressed last moves the view; one finishing late stops (#400).
+    const jump = this.searchJump.begin(index, surface.surfaceEl);
+    const sameAsLit = result !== null && surface.currentPage === index && !jump.moving;
     if (!sameAsLit) {
       surface.setSearchHits(null);
       surface.goToPage(index, true);
@@ -6329,6 +6336,7 @@ export class InkView extends TextFileView {
     }
     // The page's transcripts find the words this device misread (2.5.2),
     // each lined up with the reading on its own.
+    if (!jump.alive()) return;
     const pageText = (await this.notebookTextIndex(false))[index];
     const transcripts = pageText?.sources.filter((source) => source.kind === "handwriting") ?? [];
     const transcript = transcripts.map((source) => source.text);
@@ -6345,6 +6353,8 @@ export class InkView extends TextFileView {
         ? pdfHitGroups(query, await this.pdfText.layout(backdrop, page.geometry), phrase)
         : [];
     if (this.surface !== surface || !surface.document.pages.includes(page)) return;
+    if (!jump.alive()) return;
+    this.searchJump.cancel();
     // The results list's match, among the page's (#112). A transcript's
     // match is lined up with the reading on its own, so the list's nth
     // match is its own ink, wherever the reading found more or fewer words;
@@ -7872,6 +7882,9 @@ export class InkView extends TextFileView {
       case "view.fullscreen":
         if (!this.plugin.fullScreenOffered) return false;
         this.plugin.toggleFullScreen();
+        return true;
+      case "view.search":
+        void this.openSearch();
         return true;
       case "edit.turn-into-text":
         this.turnSelectionIntoText();

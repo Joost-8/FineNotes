@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "گذرواژه نادرست است",
   "surface.pdf.password.open": "باز کردن",
   "surface.pdf.pageOutside": "صفحهٔ {page} بیرون از {path} است ({pages} صفحه)",
+  "surface.pdf.unreadable": "{name} خوانده نشد.",
   "surface.pdf.selectHint": "برای انتخاب متن PDF، روی یک واژه راست‌کلیک کنید و سپس دستگیره‌هایش را بکشید.",
   "surface.margin.title": "حاشیه",
   "surface.margin.keep": "نگه داشتن",

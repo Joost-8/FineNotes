@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "Sai mật khẩu",
   "surface.pdf.password.open": "Mở",
   "surface.pdf.pageOutside": "Trang {page} nằm ngoài {path} ({pages} trang)",
+  "surface.pdf.unreadable": "Không đọc được {name}.",
   "surface.pdf.selectHint": "Để chọn chữ trong PDF, nhấp chuột phải vào một từ rồi kéo các tay nắm của nó.",
   "surface.margin.title": "Lề",
   "surface.margin.keep": "Giữ",

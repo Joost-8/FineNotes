@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "รหัสผ่านไม่ถูกต้อง",
   "surface.pdf.password.open": "เปิด",
   "surface.pdf.pageOutside": "หน้า {page} อยู่นอก {path} ({pages} หน้า)",
+  "surface.pdf.unreadable": "อ่าน {name} ไม่ได้",
   "surface.pdf.selectHint": "หากต้องการเลือกข้อความ PDF ให้คลิกขวาที่คำ แล้วลากจุดจับของคำนั้น",
   "surface.margin.title": "ระยะขอบ",
   "surface.margin.keep": "เก็บไว้",

@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "비밀번호가 틀려요",
   "surface.pdf.password.open": "열기",
   "surface.pdf.pageOutside": "{path}에 {page}페이지가 없어요 (총 {pages}페이지)",
+  "surface.pdf.unreadable": "{name}을(를) 읽을 수 없었어요.",
   "surface.pdf.selectHint": "PDF 텍스트를 선택하려면 단어를 오른쪽 클릭한 뒤 핸들을 드래그하세요.",
   "surface.margin.title": "여백",
   "surface.margin.keep": "유지",

@@ -2506,6 +2506,7 @@
   "surface.pdf.password.wrong": "Nieprawidłowe hasło",
   "surface.pdf.password.open": "Otwórz",
   "surface.pdf.pageOutside": "Strona {page} jest poza zakresem {path} (stron: {pages})",
+  "surface.pdf.unreadable": "Nie udało się odczytać {name}.",
   "surface.pdf.selectHint": "Aby zaznaczyć tekst PDF, kliknij słowo prawym przyciskiem, a potem przeciągnij jego uchwyty.",
   "surface.margin.title": "Margines",
   "surface.margin.keep": "Zachowaj",

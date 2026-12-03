@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Palavra-passe errada",
   "surface.pdf.password.open": "Abrir",
   "surface.pdf.pageOutside": "A página {page} está fora de {path} ({pages} páginas)",
+  "surface.pdf.unreadable": "Não foi possível ler {name}.",
   "surface.pdf.selectHint": "Para selecionar texto do PDF, clique com o botão direito numa palavra e arraste as suas alças.",
   "surface.margin.title": "Margem",
   "surface.margin.keep": "Manter",

@@ -2594,6 +2594,7 @@
   "surface.pdf.password.wrong": "Pasfhocal mícheart",
   "surface.pdf.password.open": "Oscail",
   "surface.pdf.pageOutside": "Tá leathanach {page} lasmuigh de {path} ({pages} leathanach)",
+  "surface.pdf.unreadable": "Níorbh fhéidir {name} a léamh.",
   "surface.pdf.selectHint": "Chun téacs PDF a roghnú, deaschliceáil ar fhocal, ansin tarraing a hanlaí.",
   "surface.margin.title": "Imeall",
   "surface.margin.keep": "Coinnigh",

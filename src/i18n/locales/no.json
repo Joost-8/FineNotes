@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Feil passord",
   "surface.pdf.password.open": "Åpne",
   "surface.pdf.pageOutside": "Side {page} ligger utenfor {path} ({pages} sider)",
+  "surface.pdf.unreadable": "{name} kunne ikke leses.",
   "surface.pdf.selectHint": "For å merke tekst i en PDF høyreklikker du på et ord og drar deretter i håndtakene.",
   "surface.margin.title": "Marg",
   "surface.margin.keep": "Behold",

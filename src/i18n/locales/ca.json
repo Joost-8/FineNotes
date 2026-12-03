@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Contrasenya incorrecta",
   "surface.pdf.password.open": "Obre",
   "surface.pdf.pageOutside": "La pàgina {page} és fora de {path} ({pages} pàgines)",
+  "surface.pdf.unreadable": "No s'ha pogut llegir {name}.",
   "surface.pdf.selectHint": "Per seleccionar text del PDF, fes clic amb el botó dret en una paraula i arrossega'n les nanses.",
   "surface.margin.title": "Marge",
   "surface.margin.keep": "Conserva",

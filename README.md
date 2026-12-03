@@ -519,6 +519,7 @@ Two optional settings return secondary tools to your previous pen or highlighter
 | Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z | Undo, redo                                    |
 | P, H, E, V, S, T             | Pen, highlighter, eraser, lasso, shapes, text |
 | Cmd/Ctrl+C, X, V             | Copy, cut, paste                              |
+| Cmd/Ctrl+F                   | Search this notebook                          |
 | Delete or Backspace          | Delete the selection                          |
 | Escape                       | Close a menu, deselect, cancel a crop         |
 | Return                       | Finish a crop                                 |

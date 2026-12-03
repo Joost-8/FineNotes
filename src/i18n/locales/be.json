@@ -2506,6 +2506,7 @@
   "surface.pdf.password.wrong": "Няправільны пароль",
   "surface.pdf.password.open": "Адкрыць",
   "surface.pdf.pageOutside": "Старонкі {page} няма ў {path} (старонак: {pages})",
+  "surface.pdf.unreadable": "Не ўдалося прачытаць {name}.",
   "surface.pdf.selectHint": "Каб вылучыць тэкст PDF, націсніце правай кнопкай на слова, потым перацягніце яго маркеры.",
   "surface.margin.title": "Поле",
   "surface.margin.keep": "Пакінуць",

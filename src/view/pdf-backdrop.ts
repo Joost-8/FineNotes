@@ -148,6 +148,15 @@ function noCanvas(): PdfMiss {
   return { ok: false, reason: t("surface.pdf.noCanvas"), retry: true };
 }
 
+/** The file is there but cannot be opened or drawn (half a sync, say): which one. */
+function unreadable(path: string, error: unknown): PdfMiss {
+  console.warn("FineNotes: could not draw a PDF page:", path, errorMessage(error));
+  return {
+    ok: false,
+    reason: t("surface.pdf.unreadable", { name: path.slice(path.lastIndexOf("/") + 1) }),
+  };
+}
+
 export type PdfEntry = PdfRaster | PdfMiss;
 
 // --- Minimal structural types for Obsidian's bundled pdf.js -----------------
@@ -717,7 +726,7 @@ export class PdfBackdropCache {
   }
 
   private missOf(path: string, error: unknown): PdfMiss {
-    return isPdfLocked(error) ? this.lockedMiss(path) : { ok: false, reason: errorMessage(error) };
+    return isPdfLocked(error) ? this.lockedMiss(path) : unreadable(path, error);
   }
 
   private cancel(job: RasterWork): void {

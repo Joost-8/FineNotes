@@ -2242,6 +2242,7 @@
   "surface.pdf.password.wrong": "パスワードが違います",
   "surface.pdf.password.open": "開く",
   "surface.pdf.pageOutside": "{path}にページ{page}はありません(全{pages}ページ)",
+  "surface.pdf.unreadable": "{name}を読み込めませんでした。",
   "surface.pdf.selectHint": "PDFのテキストを選択するには、単語を右クリックしてからハンドルをドラッグします。",
   "surface.margin.title": "余白",
   "surface.margin.keep": "残す",

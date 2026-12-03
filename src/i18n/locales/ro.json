@@ -2418,6 +2418,7 @@
   "surface.pdf.password.wrong": "Parolă greșită",
   "surface.pdf.password.open": "Deschide",
   "surface.pdf.pageOutside": "Pagina {page} este în afara {path} ({pages} pagini)",
+  "surface.pdf.unreadable": "{name} nu a putut fi citit.",
   "surface.pdf.selectHint": "Ca să selectezi text din PDF, fă clic dreapta pe un cuvânt, apoi trage de mânerele lui.",
   "surface.margin.title": "Margine",
   "surface.margin.keep": "Păstrează",

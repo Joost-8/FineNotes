@@ -28,6 +28,8 @@
 import { setIcon } from "obsidian";
 import { type TextKey, t } from "../i18n/translate";
 import { type BarDock, isBarUpright } from "./bar-dock-model";
+import { type BarBox, boxDistance, gapBreaksLines, nearestBox } from "./bar-drop";
+import { watchSize } from "./host-window";
 import { setToolbarLocked, toolbarLocked } from "./toolbar-lock";
 import {
   LOOK_PALETTES,
@@ -222,6 +224,8 @@ export class ToolbarEditor {
   private readonly wasDisabled: HTMLButtonElement[] = [];
   private readonly cleanups: Array<() => void> = [];
   private finished = false;
+  /** The tray is to be drawn again once the chip carried from it is let go. */
+  private trayStale = false;
 
   constructor(private readonly h: ToolbarEditorHost) {
     this.doc = h.bar.ownerDocument;
@@ -299,6 +303,18 @@ export class ToolbarEditor {
     });
     const win = this.doc.defaultView;
     if (win) this.listen(win, "resize", () => this.place());
+    // The bar takes another line once its buttons are laid out, and when one
+    // joins it: the tray stays clear of every line.
+    this.cleanups.push(watchSize(h.bar, () => this.place()));
+    // WebKit's long press would cancel a button held before it is dragged;
+    // only cancelling its touchstart stops that (ipad-input lessons).
+    const guard = (event: TouchEvent): void => {
+      if ((event.target as Element | null)?.closest("[data-item]")) event.preventDefault();
+    };
+    for (const el of [h.bar, this.tray]) {
+      el.addEventListener("touchstart", guard, { passive: false });
+      this.cleanups.push(() => el.removeEventListener("touchstart", guard));
+    }
     this.refresh();
     this.h.button("pen")?.focus({ preventScroll: true });
   }
@@ -363,6 +379,13 @@ export class ToolbarEditor {
   // --- the tray -------------------------------------------------------------
 
   private buildTray(): void {
+    // A live preview redraws the bar mid-drag. The chip under the finger
+    // stays meanwhile: a touch whose element left the page can be lost.
+    if (this.press?.dragging === true && this.tray.contains(this.press.el)) {
+      this.trayStale = true;
+      return;
+    }
+    this.trayStale = false;
     const tray = this.tray;
     tray.empty();
     const head = tray.createDiv({ cls: "goodobsidian-edit-head" });
@@ -635,6 +658,12 @@ export class ToolbarEditor {
     if (!press.dragging) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_SLOP) return;
       press.dragging = true;
+      // A preview moves the pressed button: the bar, which stays, hears the drag.
+      try {
+        this.h.bar.setPointerCapture(event.pointerId);
+      } catch {
+        /* No capture for this pointer (made by a script): the document hears it. */
+      }
       this.dragStartLayout = this.h.layout();
       // Its own element, not a clone: a copied <button> would take Obsidian's
       // button padding (20 px a side on an iPad) and squeeze its icon away.
@@ -734,8 +763,7 @@ export class ToolbarEditor {
   }
 
   /**
-   * Essentials: the bar button nearest (`x`, `y`) along the bar that `id`
-   * may swap with, or `null` (off the bar, or no button there may move).
+   * Essentials: the bar button nearest (`x`, `y`) that `id` may swap with, or `null` (off the bar, or no button there may move).
    */
   private swapAt(id: BarItemId, x: number, y: number): BarItemId | null {
     const bar = this.h.bar.getBoundingClientRect();
@@ -744,18 +772,19 @@ export class ToolbarEditor {
     if ((id as string) !== NEW_PEN && isFixedInPreset(layout, id) && placeOf(layout, id) !== "menu")
       return null;
     const upright = isBarUpright(this.h.barDock());
-    const along = upright ? y : x;
-    let best: { id: BarItemId; distance: number } | null = null;
+    let best: { id: BarItemId; distance: number; off: number } | null = null;
     for (const zone of ["start", "middle"] as const) {
       for (const { id: slot, el } of this.shownIn(zone, id)) {
         if (isFixedInPreset(layout, slot)) continue;
         const box = el.getBoundingClientRect();
-        const centre = upright ? box.top + box.height / 2 : box.left + box.width / 2;
-        const distance = Math.abs(centre - along);
-        if (!best || distance < best.distance) best = { id: slot, distance };
+        const distance = boxDistance(box, x, y);
+        const off = upright
+          ? Math.abs(box.top + box.height / 2 - y)
+          : Math.abs(box.left + box.width / 2 - x);
+        if (!best || distance < best.distance) best = { id: slot, distance, off };
       }
     }
-    return best && best.distance <= BAR_REACH * 2 ? best.id : null;
+    return best && best.off <= BAR_REACH * 2 ? best.id : null;
   }
 
   /** Light the button a drop would swap with. */
@@ -869,6 +898,7 @@ export class ToolbarEditor {
     if (this.press) this.h.button(this.press.id)?.removeClass("is-drag-source");
     this.press?.el.removeClass("is-drag-source");
     this.press = null;
+    if (this.trayStale && !this.finished) this.buildTray();
     this.ghost?.remove();
     this.ghost = null;
     this.setTarget(null);
@@ -894,18 +924,10 @@ export class ToolbarEditor {
     const upright = isBarUpright(this.h.barDock());
     if (!inside(bar, x, y, BAR_REACH)) return null;
     const along = upright ? y : x;
-    let best: { zone: Zone; distance: number } | null = null;
-    for (const zone of ZONES) {
-      const el = this.h.zones()[zone];
-      if (!el) continue;
-      const box = el.getBoundingClientRect();
-      const start = upright ? box.top : box.left;
-      const end = upright ? box.bottom : box.right;
-      const distance = along < start ? start - along : along > end ? along - end : 0;
-      if (!best || distance < best.distance) best = { zone, distance };
-    }
-    if (!best) return null;
-    const shown = this.shownIn(best.zone, id);
+    const zones = ZONES.filter((name) => this.h.zones()[name] !== undefined);
+    const zone = zones[nearestBox(this.zoneBoxes(zones), x, y)];
+    if (zone === undefined) return null;
+    const shown = this.shownIn(zone, id);
     const centres = shown.map(({ el }) => {
       const box = el.getBoundingClientRect();
       return upright ? box.top + box.height / 2 : box.left + box.width / 2;
@@ -913,9 +935,14 @@ export class ToolbarEditor {
     const slot = slotAt(centres, along);
     // A slot among the buttons shown is a place in the zone's list, which
     // also holds buttons this bar does not show (none for them here).
-    const list = this.h.layout()[best.zone].filter((item) => item !== id);
+    const list = this.h.layout()[zone].filter((item) => item !== id);
     const index = slot < shown.length ? list.indexOf(shown[slot].id) : list.length;
-    return { zone: best.zone, index: Math.max(0, index) };
+    return { zone, index: Math.max(0, index) };
+  }
+
+  /** The boxes of `zones` on screen now, in order. */
+  private zoneBoxes(zones: readonly Zone[]): BarBox[] {
+    return zones.flatMap((zone) => this.h.zones()[zone]?.getBoundingClientRect() ?? []);
   }
 
   /** The buttons shown in `zone`, in order, without `except`. */
@@ -941,6 +968,7 @@ export class ToolbarEditor {
     if (this.h.preview && (this.press.id as string) !== NEW_PEN) return;
     const zone = this.h.zones()[target.zone];
     if (!zone) return;
+    const closed = this.zoneBoxes(ZONES);
     const gap = zone.createDiv({ cls: "goodobsidian-edit-gap" });
     const list = this.h.layout()[target.zone].filter((item) => item !== this.press?.id);
     const before = list
@@ -949,6 +977,12 @@ export class ToolbarEditor {
       .find((el) => el !== undefined && el.offsetWidth > 0);
     if (before) zone.insertBefore(gap, before);
     this.gap = gap;
+    // No room for it to open: a line between the buttons, so none jumps to
+    // another line of the bar.
+    if (!isBarUpright(this.h.barDock())) {
+      const right = this.h.bar.getBoundingClientRect().right;
+      if (gapBreaksLines(closed, this.zoneBoxes(ZONES), right)) gap.addClass("is-line");
+    }
   }
 
   // --- the tap menu and the keyboard ----------------------------------------

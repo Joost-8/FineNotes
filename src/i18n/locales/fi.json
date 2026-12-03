@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Väärä salasana",
   "surface.pdf.password.open": "Avaa",
   "surface.pdf.pageOutside": "Sivu {page} on tiedoston {path} ulkopuolella ({pages} sivua)",
+  "surface.pdf.unreadable": "Tiedostoa {name} ei voitu lukea.",
   "surface.pdf.selectHint": "Valitse PDF:n tekstiä napsauttamalla sanaa hiiren oikealla ja vetämällä sen kahvoja.",
   "surface.margin.title": "Marginaali",
   "surface.margin.keep": "Säilytä",

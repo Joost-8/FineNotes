@@ -2330,6 +2330,7 @@
   "surface.pdf.password.wrong": "Yanlış parola",
   "surface.pdf.password.open": "Aç",
   "surface.pdf.pageOutside": "Sayfa {page}, {path} dosyasının dışında ({pages} sayfa)",
+  "surface.pdf.unreadable": "{name} okunamadı.",
   "surface.pdf.selectHint": "PDF metni seçmek için bir sözcüğe sağ tıklayın, ardından tutamaçlarını sürükleyin.",
   "surface.margin.title": "Kenar boşluğu",
   "surface.margin.keep": "Koru",
