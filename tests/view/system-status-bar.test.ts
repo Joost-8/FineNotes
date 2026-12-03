@@ -7,14 +7,13 @@ import {
 } from "../../src/view/system-status-bar";
 
 describe("statusBarHidden", () => {
-  it("hides while the group the user is in shows a notebook full screen", () => {
-    expect(statusBarHidden(new Set(["left"]), "left")).toBe(true);
+  it("hides while any tab group shows a notebook full screen", () => {
+    expect(statusBarHidden(new Set(["left"]))).toBe(true);
+    expect(statusBarHidden(new Set(["left", "right"]))).toBe(true);
   });
 
-  it("shows when the user is in another group, or in none", () => {
-    expect(statusBarHidden(new Set(["left"]), "right")).toBe(false);
-    expect(statusBarHidden(new Set(["left"]), null)).toBe(false);
-    expect(statusBarHidden(new Set<string>(), "left")).toBe(false);
+  it("shows when no group does", () => {
+    expect(statusBarHidden(new Set<string>())).toBe(false);
   });
 });
 
@@ -31,12 +30,19 @@ describe("SystemStatusBar", () => {
   it("calls the plugin only when the wanted state changes", () => {
     const plugin = fakePlugin();
     const bar = new SystemStatusBar(plugin);
-    bar.set(false); // never hidden: nothing to give back
     bar.set(true);
     bar.set(true);
     bar.set(false);
     bar.set(false);
     expect(plugin.calls).toEqual(["hide", "show"]);
+  });
+
+  it("sends the first 'shown': a reload keeps the native bar hidden", () => {
+    const plugin = fakePlugin();
+    const bar = new SystemStatusBar(plugin);
+    bar.set(false);
+    bar.set(false);
+    expect(plugin.calls).toEqual(["show"]);
   });
 
   it("gives the bar back on release only if it took it", () => {
@@ -45,6 +51,7 @@ describe("SystemStatusBar", () => {
     bar.release();
     expect(plugin.calls).toEqual([]);
     bar.set(true);
+    bar.release();
     bar.release();
     expect(plugin.calls).toEqual(["hide", "show"]);
   });
@@ -68,15 +75,18 @@ describe("SystemStatusBar", () => {
 });
 
 describe("findStatusBar", () => {
-  it("finds Capacitor's StatusBar where the app has it", () => {
+  it("takes the StatusBar Obsidian registered, without registering it again", () => {
     const plugin = fakePlugin();
+    const registerPlugin = vi.fn();
     const win = {
       Capacitor: {
         isPluginAvailable: (name: string) => name === "StatusBar",
-        registerPlugin: () => plugin,
+        Plugins: { StatusBar: plugin },
+        registerPlugin,
       },
     };
     expect(findStatusBar(win)).toBe(plugin);
+    expect(registerPlugin).not.toHaveBeenCalled();
   });
 
   it("finds nothing on the desktop or without the plugin", () => {
@@ -84,11 +94,11 @@ describe("findStatusBar", () => {
     expect(findStatusBar(null)).toBeNull();
     expect(
       findStatusBar({
-        Capacitor: { isPluginAvailable: () => false, registerPlugin: () => fakePlugin() },
+        Capacitor: { isPluginAvailable: () => false, Plugins: { StatusBar: fakePlugin() } },
       }),
     ).toBeNull();
     expect(
-      findStatusBar({ Capacitor: { isPluginAvailable: () => true, registerPlugin: () => ({}) } }),
+      findStatusBar({ Capacitor: { isPluginAvailable: () => true, Plugins: { StatusBar: {} } } }),
     ).toBeNull();
   });
 });
