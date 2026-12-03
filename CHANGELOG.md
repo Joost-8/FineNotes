@@ -31,6 +31,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Cmd/Ctrl+F searches the notebook**, unless you gave that key to something
+  else, here or in Obsidian's Hotkeys; change it under Settings › Shortcuts
+  (#400).
 - **A page whose PDF is not on the device says so**: "Missing PDF" and where it
   should be, centred near the top of the page at a size you can read (it was a small
   grey line in the corner, its path cut off); a PDF that is there but cannot
@@ -75,6 +78,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Search this notebook in a big book: typing and reading the book's text no
+  longer hold up the app, in the sidebar or the list of pages. Pressing several
+  results one after another stays on the last one; an earlier result could fly
+  the page back (#400).
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).

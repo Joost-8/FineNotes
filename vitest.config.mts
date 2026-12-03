@@ -178,6 +178,8 @@ export default defineConfig({
         "src/view/surface-session.ts",
         "src/view/surface-session-state.ts",
         "src/view/surface-keys.ts",
+        "src/view/find-key.ts",
+        "src/view/search-jump.ts",
         "src/view/notebook-keys.ts",
         "src/view/scroll-thumb-drag.ts",
         "src/view/tool-return.ts",
