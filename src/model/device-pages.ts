@@ -29,6 +29,7 @@
  * Pure: no DOM, no Obsidian.
  */
 
+import { type Steps, finish } from "./steps";
 import { type InkDocument } from "./document";
 import {
   type DevicePagesSources,
@@ -198,10 +199,20 @@ export function metaPayloadOf(text: string): string | null {
  * against tampering.
  */
 export function payloadHash(payload: string): string {
+  return finish(payloadHashSteps(payload));
+}
+
+/** Bytes hashed between two yields of {@link payloadHashSteps}. */
+const HASH_CHUNK = 1 << 14;
+
+/** {@link payloadHash}, yielding every 16 KB (~2 ms on an iPad): a 4 MB notebook takes an iPad half a second (#275). */
+export function* payloadHashSteps(payload: string): Steps<string> {
   let hi = 0xcbf29ce4;
   let lo = 0x84222325;
-  for (const byte of new TextEncoder().encode(payload.trim())) {
-    lo ^= byte;
+  const bytes = new TextEncoder().encode(payload.trim());
+  for (let i = 0; i < bytes.length; i++) {
+    if (i > 0 && i % HASH_CHUNK === 0) yield;
+    lo ^= bytes[i];
     // Times the prime 2^40 + 0x1b3, in 16-bit limbs: lo * 0x1b3, plus lo << 40.
     const l0 = lo & 0xffff;
     const l1 = lo >>> 16;

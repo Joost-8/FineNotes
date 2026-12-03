@@ -8,8 +8,10 @@
 import workerSource from "worker:./worker";
 import type { InkStroke } from "./features";
 import type { PageInk } from "./lines";
+import { ReadingStoppedError } from "./page-run";
 import {
   HWR_TAG,
+  type HwrCancel,
   type HwrModelInfo,
   type HwrProgress,
   type HwrReply,
@@ -79,9 +81,19 @@ export class HwrWorkerClient {
     timeoutMs: number,
     transfer: Transferable[] = [],
     onProgress?: (progress: HwrProgress) => void,
+    signal?: AbortSignal,
   ): Promise<HwrResult> {
     if (this.failure) return Promise.reject(this.failure);
+    if (signal?.aborted) return Promise.reject(new ReadingStoppedError());
     const id = this.nextId++;
+    signal?.addEventListener(
+      "abort",
+      () => {
+        const cancel: HwrCancel = { cancel: id };
+        if (this.pending.has(id)) this.worker.postMessage({ ...cancel, [HWR_TAG]: true });
+      },
+      { once: true },
+    );
     return new Promise<HwrResult>((resolve, reject) => {
       const timer = window.setTimeout(() => {
         this.pending.delete(id);
@@ -102,16 +114,18 @@ export class HwrWorkerClient {
   /**
    * Find the page's lines and read them; `keep` for `suggest` afterwards;
    * `context`: the notebook's own words to favour, and whether to read
-   * words not in the word list again (protocol.ts).
+   * words not in the word list again (protocol.ts). `signal` stops it at
+   * the next line (page-run.ts `wasStopped`).
    */
   async readPage(
     strokes: PageInk[],
     useLm = true,
     keep = false,
     context: { words?: string[]; reread?: boolean } = {},
+    signal?: AbortSignal,
   ): Promise<PageReading> {
     const request = { type: "page" as const, strokes, useLm, keep, ...context };
-    const result = await this.send(request, READ_TIMEOUT_MS);
+    const result = await this.send(request, READ_TIMEOUT_MS, [], undefined, signal);
     if (result.type !== "page") throw new Error("unexpected reply");
     return result.reading;
   }
