@@ -20,7 +20,7 @@ import { t, localeTag } from "../i18n/translate";
 import type { TranslationPair } from "../translate/catalog-types";
 import {
   type Meaning,
-  DictionaryPack,
+  ChunkedDictionary,
   dictionaryAsset,
   dictionaryLanguage,
   dictionaryOfFolder,
@@ -90,7 +90,7 @@ export class Translator {
   /** Models the worker holds, by key. */
   private readonly held = new Set<string>();
   /** The dictionary last looked in, unzipped. */
-  private pack: DictionaryPack | null = null;
+  private pack: ChunkedDictionary | null = null;
 
   constructor(private readonly host: TranslatorHost) {}
 
@@ -159,10 +159,10 @@ export class Translator {
     if (!store || (await store.check()).kind !== "ready") return [];
     const lang = dictionaryLanguage(code);
     if (this.pack?.lang !== lang) {
-      // One pack held at a time: a language's is tens of MB of text.
+      // One language held at a time, zipped: a lookup unzips one chunk.
       this.pack = null;
       const bytes = await verified(store, store.asset.files[0].name);
-      this.pack = DictionaryPack.parse(await gunzipText(bytes));
+      this.pack = ChunkedDictionary.parse(new Uint8Array(bytes), gunzipText);
     }
     return this.pack ? meanings(this.pack, text) : [];
   }
@@ -374,9 +374,11 @@ export class Translator {
   }
 }
 
-/** A gzip file's text. */
-async function gunzipText(bytes: ArrayBuffer): Promise<string> {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+/** A gzipped chunk's text. */
+async function gunzipText(bytes: Uint8Array): Promise<string> {
+  const stream = new Blob([bytes as Uint8Array<ArrayBuffer>])
+    .stream()
+    .pipeThrough(new DecompressionStream("gzip"));
   return new Response(stream).text();
 }
 

@@ -9,9 +9,10 @@
  * - Input: kaikki.org's raw English-Wiktionary extract
  *   (https://kaikki.org/dictionary/raw-wiktextract-data.jsonl.gz), read as
  *   a stream: every language's entries, glosses in English.
- * - Output: `<lang>.dict.gz` per language (gzip, no timestamp, so a rebuild
- *   of the same data is byte-identical), and src/translate/dictionary-catalog.ts
- *   with each pack's size and SHA-256.
+ * - Output: `<lang>.dict` per language, chunked and gzipped
+ *   (dictionary-pack.mjs; no timestamps, so a rebuild of the same data is
+ *   byte-identical), and src/translate/dictionary-catalog.ts with each
+ *   file's size and SHA-256.
  * - Kept per word and part of speech: at most MAX_GLOSSES glosses of at most
  *   MAX_GLOSS characters, the most specific gloss of each sense; for an
  *   inflected form, its lemma. Obsolete and archaic senses, and entries
@@ -25,7 +26,8 @@ import { createReadStream, mkdirSync, readFileSync, writeFileSync } from "node:f
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { createGunzip, gzipSync } from "node:zlib";
+import { createGunzip } from "node:zlib";
+import { chunkedFile, sortLines } from "./dictionary-pack.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "..");
@@ -96,6 +98,18 @@ function gloss(text) {
 }
 
 const wanted = languages();
+
+/** Whether any "lang_code" in a raw line is one we ship. */
+function namesWanted(raw) {
+  for (
+    let at = raw.indexOf('"lang_code": "');
+    at >= 0;
+    at = raw.indexOf('"lang_code": "', at + 1)
+  ) {
+    if (wanted.has(raw.slice(at + 14, raw.indexOf('"', at + 14)))) return true;
+  }
+  return false;
+}
 /** lang → Map(line key "key\tword\tpos" → { glosses: Set, lemma }) */
 const packs = new Map([...wanted].map((l) => [l, new Map()]));
 let read = 0;
@@ -110,18 +124,18 @@ for await (const raw of lines) {
   read++;
   if (read % 500_000 === 0)
     console.error(`${read.toLocaleString("en")} read, ${kept.toLocaleString("en")} kept`);
-  // Cheap filter before parsing: most lines are languages we do not ship.
-  const at = raw.indexOf('"lang_code": "');
-  const code = at < 0 ? null : raw.slice(at + 14, raw.indexOf('"', at + 14));
-  if (!code || !wanted.has(code)) continue;
+  // Cheap filter before parsing: skip a line naming none of our languages.
+  // Etymologies and translations nest other "lang_code"s, so the first one
+  // in a line is often not the entry's own: look at every one.
+  if (!namesWanted(raw)) continue;
   let entry;
   try {
     entry = JSON.parse(raw);
   } catch {
     continue;
   }
-  if (entry.lang_code !== code || typeof entry.word !== "string" || SKIP_POS.has(entry.pos))
-    continue;
+  const code = entry.lang_code;
+  if (!wanted.has(code) || typeof entry.word !== "string" || SKIP_POS.has(entry.pos)) continue;
   const word = clean(entry.word);
   const k = key(word);
   if (!k || k.length > 60) continue;
@@ -135,9 +149,12 @@ for await (const raw of lines) {
     const text = Array.isArray(glosses) ? glosses.at(-1) : null;
     if (typeof text !== "string" || !text.trim()) continue;
     line ??= { glosses: new Set(), lemma: "" };
+    // A line is a form of another word ("plural of huis") only when its
+    // first sense says so; "set" is not a form of "sett" for its fourth.
+    const first = line.glosses.size === 0;
     if (line.glosses.size < MAX_GLOSSES) line.glosses.add(gloss(text));
     const of = sense.form_of?.[0]?.word ?? sense.alt_of?.[0]?.word;
-    if (!line.lemma && typeof of === "string" && key(of) !== k) line.lemma = clean(of);
+    if (first && typeof of === "string" && key(of) !== k) line.lemma = clean(of);
   }
   if (line && !pack.has(id)) {
     pack.set(id, line);
@@ -152,22 +169,17 @@ for (const [lang, pack] of [...packs].sort(([a], [b]) => (a < b ? -1 : a > b ? 1
     console.error(`${lang}: no entries, no pack`);
     continue;
   }
-  const body = [...pack]
-    .map(([id, line]) => `${id}\t${[...line.glosses].join("\u001f")}\t${line.lemma}`)
-    // Code-unit order on the key, as the plugin's binary search compares.
-    .sort((a, b) => {
-      const ka = a.slice(0, a.indexOf("\t"));
-      const kb = b.slice(0, b.indexOf("\t"));
-      return ka < kb ? -1 : ka > kb ? 1 : a < b ? -1 : a > b ? 1 : 0;
-    });
-  const text = [`#finenotes-dictionary 1 ${lang}`, ...body].join("\n") + "\n";
-  const gz = gzipSync(Buffer.from(text, "utf8"), { level: 9 });
-  const file = `${lang}.dict.gz`;
+  const lines = sortLines(
+    [...pack].map(([id, line]) => `${id}\t${[...line.glosses].join("\u001f")}\t${line.lemma}`),
+  );
+  const unzipped = lines.reduce((sum, l) => sum + Buffer.byteLength(l) + 1, 0);
+  const gz = chunkedFile(lang, lines);
+  const file = `${lang}.dict`;
   writeFileSync(join(out, file), gz);
   const sha256 = createHash("sha256").update(gz).digest("hex");
-  rows.push([lang, file, gz.length, sha256, pack.size, Buffer.byteLength(text)]);
+  rows.push([lang, file, gz.length, sha256, pack.size, unzipped]);
   console.error(
-    `${lang}: ${pack.size.toLocaleString("en")} lines, ${(gz.length / 1e6).toFixed(1)} MB zipped, ${(Buffer.byteLength(text) / 1e6).toFixed(1)} MB unzipped`,
+    `${lang}: ${pack.size.toLocaleString("en")} lines, ${(gz.length / 1e6).toFixed(1)} MB zipped, ${(unzipped / 1e6).toFixed(1)} MB unzipped`,
   );
 }
 

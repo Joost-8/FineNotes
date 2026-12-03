@@ -545,6 +545,12 @@ export class TranslateWindow {
       cls: "goodobsidian-download-card-button clickable-icon is-cta",
       text: t("settings.models.download"),
     });
+    // ...and when that is not enough, the window grows (not saved).
+    const pad = parseFloat(getComputedStyle(this.frame.body).paddingBottom) || 0;
+    this.frame.growBy(
+      this.resultEl.getBoundingClientRect().bottom -
+        (this.frame.body.getBoundingClientRect().bottom - pad),
+    );
     const turn = this.turn;
     button.addEventListener("click", () => {
       button.disabled = true;
