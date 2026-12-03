@@ -56,6 +56,9 @@ import { SCHEMA_VERSION } from "../constants";
  *   notebook at once make the same edit, and Obsidian Sync's merge applies
  *   an edit both sides made twice. Twice in a label is harmless (the first
  *   id counts); twice in the frontmatter breaks Obsidian's reading of it.
+ * - `page-turn`: a rotated page (`Backdrop.turn`, Rotate page); an older
+ *   build would draw its PDF or paper unturned under the turned ink, and
+ *   save it so. Last, so the labels of notebooks without it do not change.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -68,6 +71,7 @@ export const FORMAT_FEATURES = [
   "boards",
   "pdf-tabs",
   "device-pages",
+  "page-turn",
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];

@@ -56,7 +56,8 @@ vi.mock("obsidian", async () => ({
     }),
 }));
 
-const { PdfTextCache, readTextItems } = await import("../../src/view/pdf-text-source");
+const { PdfTextCache, pdfSearchText, readTextItems } =
+  await import("../../src/view/pdf-text-source");
 
 const BACKDROP = { kind: "pdf" as const, path: "Slides.pdf", page: 0 };
 const GEOMETRY = { width: 600, height: 800 };
@@ -172,6 +173,67 @@ describe("PdfTextCache", () => {
     expect(c.peek(BACKDROP, { width: 300, height: 400 })?.lines[0].top).toBeCloseTo(41);
     c.request(BACKDROP);
     expect(pdf.reads).toBe(1);
+  });
+
+  it("lays a sideways slide's text out upright once the page is rotated (#387)", async () => {
+    // Text running up the slide: sideways on the page as it came in.
+    pdf.items = [
+      {
+        str: "Signals",
+        transform: [0, 20, -20, 0, 100, 100],
+        width: 70,
+        height: 20,
+        fontName: "f1",
+      },
+    ];
+    const c = cache();
+    const ready = landed(c);
+    c.request(BACKDROP);
+    await ready;
+    // Upright, it is not a line anyone reads across, so search skips it.
+    expect(c.peek(BACKDROP, GEOMETRY)?.lines).toHaveLength(0);
+    // A quarter turn clockwise on the page turned on its side: read left to right.
+    const turned = c.peek({ ...BACKDROP, turn: 1 }, { width: 800, height: 600 });
+    expect(turned?.lines).toHaveLength(1);
+    const line = turned?.lines[0];
+    expect(line?.x0).toBeCloseTo(100);
+    expect(line?.x1).toBeCloseTo(170);
+    expect(line?.top).toBeCloseTo(82);
+    // The upright layout is kept apart from the turned one.
+    expect(c.peek(BACKDROP, GEOMETRY)?.lines).toHaveLength(0);
+  });
+
+  it("gives search the same text however the page is turned, sideways words included (#387)", async () => {
+    pdf.items = [
+      {
+        str: "Upright",
+        transform: [20, 0, 0, 20, 100, 700],
+        width: 70,
+        height: 20,
+        fontName: "f1",
+      },
+      {
+        str: "Sideways",
+        transform: [0, 20, -20, 0, 100, 100],
+        width: 80,
+        height: 20,
+        fontName: "f1",
+      },
+    ];
+    const c = cache();
+    const ready = landed(c);
+    c.request(BACKDROP);
+    await ready;
+    const texts = await Promise.all(
+      [undefined, 1, 2, 3].map((turn) => {
+        const turned = turn === undefined ? BACKDROP : { ...BACKDROP, turn: turn as 1 | 2 | 3 };
+        const odd = turn === 1 || turn === 3;
+        return pdfSearchText(c, turned, odd ? { width: 800, height: 600 } : GEOMETRY);
+      }),
+    );
+    expect(texts[0]).toContain("Upright");
+    expect(texts[0]).toContain("Sideways");
+    expect(new Set(texts).size).toBe(1);
   });
 
   it("waits for a page's text when search asks for it, reading it once (#112)", async () => {

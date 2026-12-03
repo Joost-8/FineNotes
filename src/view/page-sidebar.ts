@@ -109,6 +109,8 @@ export type PageAction =
   | "change-template"
   | "change-cover"
   | "duplicate"
+  /** Turn the page a quarter turn clockwise, with everything on it (FineNotes#387). */
+  | "rotate-page"
   | "move-up"
   | "move-down"
   | "clear"
@@ -2202,6 +2204,13 @@ export class PageSidebar {
           .setTitle(t("view.sidebar.changeTemplate"))
           .setIcon("layout-template")
           .onClick(act("change-template")),
+      );
+      // A slide that came in sideways is turned here, not in another app (FineNotes#387).
+      menu.addItem((item) =>
+        item
+          .setTitle(t("view.sidebar.rotatePage"))
+          .setIcon("rotate-cw")
+          .onClick(act("rotate-page")),
       );
     }
     if (!this.single) {
