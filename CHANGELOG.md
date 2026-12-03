@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked.
 - **Rotate page** in a page's menu in the page sidebar turns the page a
   quarter turn clockwise with everything on it, so a slide that came in
   sideways is turned upright in FineNotes; exports keep the turn (#387).

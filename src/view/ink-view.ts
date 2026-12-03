@@ -186,6 +186,7 @@ import { type PdfWorker, acquirePdfWorker, releasePdfWorker } from "./pdf-worker
 import { vaultPathFromDrop } from "../model/file-drop";
 import { droppedText, outsideDropEffect, takesDrag } from "./drop-text";
 import { measurePdfPages } from "./pdf-pages";
+import { pdfPasswords } from "./pdf-password";
 import { VaultPaperLibrary, templateNamesIn } from "./paper-library-host";
 import { paintedTextHeight, renderPageThumbnail } from "../canvas/renderer";
 import {
@@ -1775,6 +1776,8 @@ export class InkView extends TextFileView {
     // two would otherwise hand out the same ids, and the view would load
     // what the block had not saved yet.
     await closeInlineEditorsOf(file.path);
+    // A locked PDF the user would not unlock before is asked about again.
+    pdfPasswords.askAgain();
     await super.onLoadFile(file);
   }
 
@@ -7126,7 +7129,7 @@ export class InkView extends TextFileView {
   private async readOutline(path: string): Promise<OutlineItem[]> {
     try {
       const file = this.app.vault.getFileByPath(path);
-      return file ? await readPdfOutline(await this.app.vault.readBinary(file)) : [];
+      return file ? await readPdfOutline(await this.app.vault.readBinary(file), path) : [];
     } catch {
       return [];
     }
@@ -7191,7 +7194,7 @@ export class InkView extends TextFileView {
     if (!beside || !file || !note) return;
     let sizes: Array<{ width: number; height: number }> | null = null;
     try {
-      sizes = await measurePdfPages(await this.app.vault.readBinary(file));
+      sizes = await measurePdfPages(await this.app.vault.readBinary(file), file.path);
     } catch (error) {
       new Notice(
         t("view.pdfTabs.unreadable", { name: file.basename, message: errorMessage(error) }),
@@ -7435,7 +7438,7 @@ export class InkView extends TextFileView {
     const progress = new Notice(t("view.pdf.reading"), 0);
     let sizes: Array<{ width: number; height: number }>;
     try {
-      sizes = await measurePdfPages(await this.app.vault.readBinary(file));
+      sizes = await measurePdfPages(await this.app.vault.readBinary(file), file.path);
     } catch (error) {
       new Notice(
         t("view.pdfTabs.unreadable", { name: file.basename, message: errorMessage(error) }),
@@ -8302,7 +8305,7 @@ export class InkView extends TextFileView {
     bytes: ArrayBuffer | Uint8Array,
     pages: Page[],
   ): Promise<void> {
-    const items = await readPdfOutline(bytes);
+    const items = await readPdfOutline(bytes, path);
     if (items.length === 0 || this.surface !== surface || this.isProtected()) return;
     const here = pages.filter((page) => surface.document.pages.includes(page));
     const contents = outlineContents(surface.document, path, items, here);

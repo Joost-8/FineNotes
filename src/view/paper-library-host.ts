@@ -151,7 +151,7 @@ export class VaultPaperLibrary implements PaperLibraryHost {
         } else {
           entries = paperEntries(
             file.path,
-            await measurePdfPages(await this.app.vault.readBinary(file)),
+            await measurePdfPages(await this.app.vault.readBinary(file), file.path),
           );
         }
         this.sizes.set(file.path, { stamp, entries });

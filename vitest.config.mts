@@ -35,6 +35,7 @@ export default defineConfig({
         "src/recognition/writer/evenness.ts",
         "src/recognition/writer/straighten.ts",
         "src/view/beautify-ask.ts",
+        "src/view/pdf-password-book.ts",
         "src/model/sponsors.ts",
         "src/model/reserved-swatch.ts",
         "src/model/synced-pens.ts",

@@ -37,6 +37,7 @@ import {
   PdfRenderCancelled,
   pdfAssets,
 } from "./pdf-worker";
+import { PdfLocked, isPdfLocked, openPdf } from "./pdf-password";
 import { errorMessage } from "../util/errors";
 import { t } from "../i18n/translate";
 
@@ -914,7 +915,7 @@ export class PdfBackdropCache {
     // pdf.js may detach the buffer it is handed. Nothing reads these bytes
     // again (every open reads the file afresh), so they are handed over
     // without a copy, as in pdf-text-source.ts (#107).
-    return await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+    return await openPdf(lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }), path);
   }
 
   /** As `rasterise`, drawn by pdf.js in the worker. Throws if the worker fails. */
@@ -1007,6 +1008,8 @@ export class PdfBackdropCache {
         }
         // This thread's canvases come out of the same memory.
         if (error instanceof PdfCanvasUnavailable) return noCanvas();
+        // Locked and not unlocked: trying here would only ask twice.
+        if (isPdfLocked(error)) return { ok: false, reason: new PdfLocked(path).message };
         // A worker that died is dropped for good; one page it could not draw
         // is tried here, where it may still work.
         if (!worker.alive && this.worker === worker) this.setWorker(null);
