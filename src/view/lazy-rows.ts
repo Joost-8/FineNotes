@@ -4,6 +4,8 @@
  * every key held the main thread (discussion #400).
  */
 
+import { winOf } from "./host-window";
+
 /** Rows filled at once: more than a screen shows. */
 const FIRST = 12;
 /** An unfilled row's height, about what a filled one takes, so the scroll bar is near right. */
@@ -26,7 +28,8 @@ export class LazyRows {
 
   /** A row of the list, in order: filled now, or when it is nearly in view. */
   add(row: HTMLElement, fill: () => void): void {
-    if (this.made++ < FIRST || typeof IntersectionObserver === "undefined") {
+    const Observer = winOf(this.list).IntersectionObserver ?? window.IntersectionObserver;
+    if (this.made++ < FIRST || typeof Observer === "undefined") {
       fill();
       return;
     }
@@ -35,7 +38,7 @@ export class LazyRows {
       row.setCssStyles({ minHeight: "" });
       fill();
     });
-    this.observer ??= new IntersectionObserver(
+    this.observer ??= new Observer(
       (entries) => {
         for (const entry of entries) if (entry.isIntersecting) this.fill(entry.target);
       },

@@ -28,7 +28,7 @@ import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
 import { isTape, tapeColorOf, tapeHeightOf, tapeHeightsOf, tapeModeOf } from "../model/cover-tape";
 import { notebookKeyScope } from "./notebook-keys";
-import { customHotkeys, findKeyIsHosts } from "./find-key";
+import { findKeyHost, findKeyIsHosts } from "./find-key";
 import {
   Menu,
   Notice,
@@ -5735,7 +5735,7 @@ export class InkView extends TextFileView {
           this.surface?.noteKey(event, "taken");
           return true;
         }
-        if (findKeyIsHosts(event, customHotkeys(this.app))) return false;
+        if (findKeyIsHosts(event, findKeyHost(this.app, this.plugin.shortcuts.table))) return false;
         return this.surface?.handleKeyDown(event) ?? false;
       },
       (event, verdict) => this.surface?.noteKey(event, verdict),

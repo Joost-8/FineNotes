@@ -420,14 +420,25 @@ export class SearchPanel {
     const nothing = this.results.length === 0;
     this.empty.toggleClass("is-hidden", !nothing || features.length > 0);
     this.empty.setText(nothing ? this.hint() : "");
+    this.fillNearEnd();
   }
 
   /** More rows, once the list is scrolled near its end. */
   private fillOnScroll(): void {
     this.scrolled = true;
-    if (this.rows.length >= this.results.length) return;
-    const near = this.list.scrollTop + this.list.clientHeight > this.list.scrollHeight - 800;
-    if (near) this.rows.show(this.results, this.rows.length + ROW_BATCH, this.current);
+    this.fillNearEnd();
+  }
+
+  /** Rows until the list reaches 800 px past what shows: a list that never overflows gets no scroll event. */
+  private fillNearEnd(): void {
+    const list = this.list;
+    while (
+      this.rows.length < this.results.length &&
+      list.clientHeight > 0 &&
+      list.scrollTop + list.clientHeight > list.scrollHeight - 800
+    ) {
+      this.rows.show(this.results, this.rows.length + ROW_BATCH, this.current);
+    }
   }
 
   private featureRow(feature: Feature): void {
