@@ -2501,6 +2501,7 @@
   "surface.pdf.noCanvas": "Няма памяці палатна для старонкі PDF",
   "surface.pdf.missing": "Няма PDF — {path}",
   "surface.pdf.pageOutside": "Старонкі {page} няма ў {path} (старонак: {pages})",
+  "surface.pdf.unreadable": "Не ўдалося прачытаць {name}.",
   "surface.pdf.selectHint": "Каб вылучыць тэкст PDF, націсніце правай кнопкай на слова, потым перацягніце яго маркеры.",
   "surface.margin.title": "Поле",
   "surface.margin.keep": "Пакінуць",

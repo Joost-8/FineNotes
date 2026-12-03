@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "Plus de mémoire de canevas pour la page du PDF",
   "surface.pdf.missing": "PDF manquant — {path}",
   "surface.pdf.pageOutside": "La page {page} est hors de {path} ({pages} pages)",
+  "surface.pdf.unreadable": "{name} n'a pas pu être lu.",
   "surface.pdf.selectHint": "Pour sélectionner du texte PDF, faites un clic droit sur un mot, puis faites glisser ses poignées.",
   "surface.margin.title": "Marge",
   "surface.margin.keep": "Conserver",

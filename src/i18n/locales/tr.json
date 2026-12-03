@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "PDF sayfası için tuval belleği yok",
   "surface.pdf.missing": "PDF bulunamadı — {path}",
   "surface.pdf.pageOutside": "Sayfa {page}, {path} dosyasının dışında ({pages} sayfa)",
+  "surface.pdf.unreadable": "{name} okunamadı.",
   "surface.pdf.selectHint": "PDF metni seçmek için bir sözcüğe sağ tıklayın, ardından tutamaçlarını sürükleyin.",
   "surface.margin.title": "Kenar boşluğu",
   "surface.margin.keep": "Koru",

@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "No hay memoria de lienzo para la página del PDF",
   "surface.pdf.missing": "Falta el PDF — {path}",
   "surface.pdf.pageOutside": "La página {page} está fuera de {path} ({pages} páginas)",
+  "surface.pdf.unreadable": "No se pudo leer {name}.",
   "surface.pdf.selectHint": "Para seleccionar texto del PDF, haz clic derecho en una palabra y arrastra sus tiradores.",
   "surface.margin.title": "Margen",
   "surface.margin.keep": "Conservar",

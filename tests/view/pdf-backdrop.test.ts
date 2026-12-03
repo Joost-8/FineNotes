@@ -373,6 +373,22 @@ describe("PdfBackdropCache", () => {
     expect(await none.resolve("gone.pdf", 0, 1)).toMatchObject({ ok: false });
   });
 
+  it("names a file that is there but cannot be read", async () => {
+    const app = {
+      vault: {
+        getFileByPath: (path: string) => ({ path }),
+        readBinary: () => Promise.reject(new Error("Invalid PDF structure.")),
+      },
+    };
+    const half = new PdfBackdropCache(app as never);
+    const entry = await half.resolve("Slides/half.pdf", 0, 1);
+    expect(entry).toMatchObject({ ok: false });
+    const reason = entry.ok ? "" : entry.reason;
+    expect(reason).toContain("half.pdf");
+    // pdf.js's own words are for the log, not for the page.
+    expect(reason).not.toContain("Invalid PDF structure.");
+  });
+
   it("drops everything on clear, and answers nothing once destroyed", async () => {
     const c = cache();
     c.request("a.pdf", 0, 1);
