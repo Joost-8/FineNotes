@@ -659,6 +659,15 @@ export const ai = {
   "ai.translate.downloadDetail": "One-time download · {size}",
   "ai.translate.downloading": "Downloading · {percent} %",
   "ai.translate.private": "From Mozilla. What you translate stays on this device.",
+  /** {language} is the language of the text ("Dutch"); shown under "Dutch → English". */
+  "ai.translate.withDictionary": "With a {language} dictionary for single words",
+  "ai.translate.privateDictionary":
+    "From Mozilla and Wiktionary. What you translate stays on this device.",
+  /** {language} is a language name ("Dutch"). */
+  "ai.translate.dictionaryTitle": "{language} dictionary",
+  "ai.translate.dictionaryLabel": "Dictionary: {language}",
+  "ai.translate.dictionaryPurpose":
+    "Meanings of single {language} words in Translate, from Wiktionary (CC BY-SA).",
   "ai.translate.unsupported": "{from} → {to} cannot be translated on this device.",
   "ai.translate.failed": "Could not translate: {message}",
   "ai.translate.engineLabel": "Translation engine",

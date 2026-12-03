@@ -19,6 +19,14 @@ import { isBusy, totalBytes } from "../downloads/model-manifest";
 import { t, localeTag } from "../i18n/translate";
 import type { TranslationPair } from "../translate/catalog-types";
 import {
+  type Meaning,
+  DictionaryPack,
+  dictionaryAsset,
+  dictionaryLanguage,
+  dictionaryOfFolder,
+  meanings,
+} from "../translate/dictionary";
+import {
   type LanguageGuess,
   ENGINE_ID,
   engineAsset,
@@ -81,6 +89,8 @@ export class Translator {
   private idleTimer = 0;
   /** Models the worker holds, by key. */
   private readonly held = new Set<string>();
+  /** The dictionary last looked in, unzipped. */
+  private pack: DictionaryPack | null = null;
 
   constructor(private readonly host: TranslatorHost) {}
 
@@ -124,7 +134,37 @@ export class Translator {
       if (name === "engine") this.engine();
       const pair = pairOfFolder(name);
       if (pair) this.pairStore(pair);
+      const lang = dictionaryOfFolder(name);
+      if (lang) this.dictionaryStore(lang);
     }
+  }
+
+  /** The dictionary for words in `code` (registered on first use), or null when there is none. */
+  dictionaryStore(code: string): AssetStore | null {
+    const language = languageName(dictionaryLanguage(code));
+    const asset = dictionaryAsset(
+      code,
+      t("ai.translate.dictionaryLabel", { language }),
+      t("ai.translate.dictionaryPurpose", { language }),
+    );
+    return asset ? this.host.models.register(asset) : null;
+  }
+
+  /**
+   * The meanings of a word in `code`, from its dictionary on this device;
+   * [] when the dictionary is not here or does not know the word.
+   */
+  async meanings(code: string, text: string): Promise<Meaning[]> {
+    const store = this.dictionaryStore(code);
+    if (!store || (await store.check()).kind !== "ready") return [];
+    const lang = dictionaryLanguage(code);
+    if (this.pack?.lang !== lang) {
+      // One pack held at a time: a language's is tens of MB of text.
+      this.pack = null;
+      const bytes = await verified(store, store.asset.files[0].name);
+      this.pack = DictionaryPack.parse(await gunzipText(bytes));
+    }
+    return this.pack ? meanings(this.pack, text) : [];
   }
 
   /** The stores a translation from `from` to `to` needs, engine first; null when it cannot be done. */
@@ -325,12 +365,19 @@ export class Translator {
 
   /** Whether `id` is one of this feature's models (the engine or a language). */
   static owns(id: string): boolean {
-    return id === ENGINE_ID || id.startsWith("translate-");
+    return id === ENGINE_ID || id.startsWith("translate-") || id.startsWith("dictionary-");
   }
 
   dispose(): void {
     this.stop(null);
+    this.pack = null;
   }
+}
+
+/** A gzip file's text. */
+async function gunzipText(bytes: ArrayBuffer): Promise<string> {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Response(stream).text();
 }
 
 /** A file of a model, checked as it is read; downloaded again once if it changed. */

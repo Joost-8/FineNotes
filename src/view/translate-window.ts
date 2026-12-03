@@ -32,6 +32,7 @@ import {
   targetLanguages,
   withoutPrivateUse,
 } from "../translate/languages";
+import { dictionaryLanguage, isLookupText } from "../translate/dictionary";
 import { TRANSLATE_MIN, translatePlace } from "../translate/window-place";
 import { FloatingWindow } from "./floating-window";
 import { writeSystemText } from "./system-clipboard";
@@ -368,10 +369,18 @@ export class TranslateWindow {
       this.note(t("ai.translate.unsupported", { from: languageName(from), to: languageName(to) }));
       return;
     }
+    // The text's language's dictionary comes with its models.
+    const dictionary = this.options.translator.dictionaryStore(from);
     const missing = await this.options.translator.missing(stores);
+    const noDictionary = dictionary
+      ? (await this.options.translator.missing([dictionary])).length > 0
+      : false;
     if (turn !== this.turn || this.closed) return;
     if (missing.length > 0) {
-      this.offerDownload(from, to, missing);
+      const withDictionary = dictionary && noDictionary ? dictionary : null;
+      this.offerDownload(from, to, withDictionary ? [...missing, withDictionary] : missing, {
+        dictionary: withDictionary !== null,
+      });
       return;
     }
     window.clearTimeout(this.busyTimer);
@@ -387,6 +396,13 @@ export class TranslateWindow {
       this.resultEl.removeClass("is-empty");
       this.resultEl.createDiv({ cls: "goodobsidian-tr-output", text: out });
       this.renderActions();
+      if (isLookupText(text)) {
+        if (dictionary && noDictionary) {
+          this.offerDownload(from, from, [dictionary], { dictionary: true, after: true });
+        } else {
+          await this.showMeanings(turn, from, text);
+        }
+      }
     } catch (error) {
       if (turn !== this.turn || this.closed) return;
       window.clearTimeout(this.busyTimer);
@@ -462,25 +478,63 @@ export class TranslateWindow {
     this.resultEl.createDiv({ cls: "goodobsidian-tr-note", text });
   }
 
-  /** The download card, in the translation's place: as the model download card looks. */
-  private offerDownload(from: string, to: string, missing: AssetStore[]): void {
+  /** A word's meanings from its language's dictionary, under its translation. */
+  private async showMeanings(turn: number, from: string, text: string): Promise<void> {
+    const found = await this.options.translator.meanings(from, text).catch((error: unknown) => {
+      console.warn("FineNotes: dictionary", error);
+      return [];
+    });
+    if (turn !== this.turn || this.closed || found.length === 0) return;
+    const list = this.resultEl.createEl("ul", { cls: "goodobsidian-tr-notes" });
+    for (const meaning of found) {
+      list.createEl("li", {
+        text: meaning.pos ? `${meaning.pos}: ${meaning.gloss}` : meaning.gloss,
+      });
+    }
+  }
+
+  /**
+   * The download card, as the model download card looks: in the
+   * translation's place, or `after` it for a dictionary alone. With a
+   * `dictionary`, the card says one comes with the download.
+   */
+  private offerDownload(
+    from: string,
+    to: string,
+    missing: AssetStore[],
+    { dictionary = false, after = false }: { dictionary?: boolean; after?: boolean } = {},
+  ): void {
     const size = formatSize(missing.reduce((sum, store) => sum + totalBytes(store.asset), 0));
-    this.resultEl.empty();
+    if (!after) this.resultEl.empty();
     this.resultEl.removeClass("is-empty");
     const card = this.resultEl.createDiv({ cls: "goodobsidian-tr-download" });
     setIcon(card.createDiv({ cls: "goodobsidian-download-card-icon" }), "download");
     const text = card.createDiv({ cls: "goodobsidian-download-card-text" });
+    const language = languageName(dictionaryLanguage(from));
+    // Only a dictionary (or a word looked up in its own language): the card is named for it.
+    const named = dictionary && (after || from === to);
     text.createDiv({
       cls: "goodobsidian-download-card-title",
-      text: t("ai.translate.downloadTitle", { from: languageName(from), to: languageName(to) }),
+      text: named
+        ? t("ai.translate.dictionaryTitle", { language })
+        : t("ai.translate.downloadTitle", { from: languageName(from), to: languageName(to) }),
     });
+    if (dictionary && !named) {
+      text.createDiv({
+        cls: "goodobsidian-download-card-detail",
+        text: t("ai.translate.withDictionary", { language }),
+      });
+    }
     const detail = text.createDiv({
       cls: "goodobsidian-download-card-detail",
       text: t("ai.translate.downloadDetail", { size }),
     });
     const track = text.createDiv({ cls: "goodobsidian-download-card-track" });
     const bar = track.createDiv({ cls: "goodobsidian-download-card-bar" });
-    text.createDiv({ cls: "goodobsidian-tr-fine", text: t("ai.translate.private") });
+    text.createDiv({
+      cls: "goodobsidian-tr-fine",
+      text: t(dictionary ? "ai.translate.privateDictionary" : "ai.translate.private"),
+    });
     const button = card.createEl("button", {
       cls: "goodobsidian-download-card-button clickable-icon is-cta",
       text: t("settings.models.download"),
