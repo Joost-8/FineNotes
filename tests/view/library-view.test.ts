@@ -165,6 +165,49 @@ describe("opening a notebook from Home", () => {
     expect(unstack).not.toHaveBeenCalled();
     expect(() => unstackTabsOf({ parent: null } as never)).not.toThrow();
   });
+
+  it("gates the Home New menu slide-import item behind host.pdfSlideImportEnabled()", () => {
+    vi.stubGlobal("MouseEvent", class {});
+    vi.stubGlobal("HTMLElement", class {});
+    const { app } = viewOn([]);
+    let enabled = false;
+    const importPdfSlides = vi.fn();
+    const host = {
+      isInkFile: (file: FakeFile) => /\.(notebook|page|practice|ink)\.md$/i.test(file.name),
+      pdfSlideImportEnabled: () => enabled,
+      importPdfSlides,
+    };
+    const view = new LibraryView(new WorkspaceLeaf(app) as never, host as never);
+    const collectTitles = (): string[] => {
+      const titles: string[] = [];
+      const fakeMenu = {
+        addItem: (build: (item: unknown) => void) => {
+          let title = "";
+          const item = {
+            setTitle: (v: string) => {
+              title = v;
+              return item;
+            },
+            setIcon: () => item,
+            onClick: () => item,
+          };
+          build(item);
+          titles.push(title);
+          return fakeMenu;
+        },
+        showAtMouseEvent: () => undefined,
+        showAtPosition: () => undefined,
+      };
+      (view as unknown as { newMenu: () => unknown; openNewMenu: (e: unknown) => void }).newMenu =
+        () => fakeMenu;
+      (view as unknown as { openNewMenu: (e: unknown) => void }).openNewMenu({});
+      return titles;
+    };
+
+    expect(collectTitles()).not.toContain("Import PDF with notes space…");
+    enabled = true;
+    expect(collectTitles()).toContain("Import PDF with notes space…");
+  });
 });
 
 function groupOf(isStacked: boolean) {

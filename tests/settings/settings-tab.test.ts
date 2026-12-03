@@ -524,6 +524,7 @@ describe("the rows", () => {
       ["pages", "Paper", "Paper width", "render"],
       ["pages", "New notebooks", "New notebooks go in", "render"],
       ["pages", "New notebooks", "Each notebook gets its own folder", "toggle:notebookOwnFolder"],
+      ["pages", "New notebooks", "Import PDF with notes space", "toggle:pdfSlideImport"],
       [
         "pages",
         "In Obsidian's file list",

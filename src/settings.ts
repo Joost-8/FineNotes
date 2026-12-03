@@ -1841,6 +1841,15 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ),
             "ownFolder",
           ),
+          this.tile(
+            toggle(
+              "pdfSlideImport",
+              t("settings.pdfSlideImport.name"),
+              t("settings.pdfSlideImport.line"),
+              ["pdf", "slides", "notes", "import", "presentation", "worksheets"],
+            ),
+            "file-image",
+          ),
           // Shortcuts exist on Apple devices only.
           ...(this.apple
             ? [

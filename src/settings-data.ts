@@ -146,6 +146,8 @@ export interface GoodObsidianSettings {
    * file hidden inside, the folder's name opening it, icons on its folders.
    */
   folderNotebooks: boolean;
+  /** Show separate "Import PDF slides" actions for turning PDF slides into images with notes space. */
+  pdfSlideImport: boolean;
   /**
    * The dialog's last choices (type, cover, paper, size, orientation). May
    * hold anything, so it is only read through `parseNotebookChoices`.
@@ -724,6 +726,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   showNewNotebookInContextMenu: true,
   showNewNotebookInExplorer: true,
   folderNotebooks: true,
+  pdfSlideImport: false,
   pageAppearance: "light",
   handwriteBlocks: "note",
   handwriteBlocksChosen: false,

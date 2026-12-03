@@ -99,6 +99,7 @@ import { initToolbarLock } from "./view/toolbar-lock";
 import { parsePillRowOn } from "./view/pill-row-model";
 import { ShortcutStore } from "./view/shortcut-store";
 import { buildInkFile, parseInkFile } from "./model/serialize";
+import { startPdfSlideImport } from "./view/pdf-slide-modal";
 import { devicePagesNotebookText } from "./model/device-pages-writer";
 import { notebookIdOfText } from "./model/device-pages";
 import { movePagesFolder } from "./view/device-pages-files";
@@ -776,6 +777,15 @@ export default class GoodObsidianPlugin extends Plugin {
               source.kind === "vault" ? source.file.path : { name },
             );
           },
+          pdfSlideImportEnabled: () => this.settings.pdfSlideImport,
+          importPdfSlides: (source, folder) => {
+            const name = source.file.name.replace(/\.pdf$/i, "");
+            void this.createSlideNotebookFromPdfBytes(name, folder, () =>
+              source.kind === "vault"
+                ? this.app.vault.readBinary(source.file)
+                : source.file.arrayBuffer(),
+            );
+          },
           stars: () => this.settings.libraryStars,
           setStars: (stars) => {
             this.settings.libraryStars = stars;
@@ -886,6 +896,14 @@ export default class GoodObsidianPlugin extends Plugin {
             .setIcon(ICON_NEW_NOTEBOOK)
             .onClick(() => void this.createNotebookFromPdf(file)),
         );
+        if (this.settings.pdfSlideImport) {
+          menu.addItem((item) =>
+            item
+              .setTitle(t("notebooks.menu.newSlidesFromPdf"))
+              .setIcon("file-image")
+              .onClick(() => void this.createSlideNotebookFromPdf(file)),
+          );
+        }
         // Beside a notebook's notes, as a tab: the notebook is picked, opened on it.
         menu.addItem((item) =>
           item
@@ -951,6 +969,7 @@ export default class GoodObsidianPlugin extends Plugin {
     });
     // The reader's and the learner's workers end with the plugin.
     this.register(() => {
+      this.unloaded = true;
       this.learner.dispose();
       this.handwriting.dispose();
       this.neaten.dispose();
@@ -1173,6 +1192,21 @@ export default class GoodObsidianPlugin extends Plugin {
       name: t("notebooks.command.newFromPdf"),
       callback: () =>
         new VaultPdfSuggestModal(this.app, (file) => void this.createNotebookFromPdf(file)).open(),
+    });
+
+    this.addCommand({
+      id: "create-slide-notebook-from-pdf",
+      name: t("notebooks.command.newSlidesFromPdf"),
+      checkCallback: (checking) => {
+        if (!this.settings.pdfSlideImport) return false;
+        if (!checking) {
+          new VaultPdfSuggestModal(
+            this.app,
+            (file) => void this.createSlideNotebookFromPdf(file),
+          ).open();
+        }
+        return true;
+      },
     });
 
     this.notebookCommand(
@@ -3957,37 +3991,43 @@ export default class GoodObsidianPlugin extends Plugin {
     title: string,
     choices: NotebookChoices,
     folder?: string,
-    /** The notebook, given its title, its own folders and the folder it is made in. */
+    /** The notebook, given its title, its own folders, parent folder, and target note path. */
     build: (
       heading: string,
       attachments: AttachmentFolders | undefined,
       folder: string,
+      notePath?: string,
     ) => InkDocument | Promise<InkDocument> = (heading, attachments) =>
       buildNewDocument(choices, heading, attachments),
     ownFolder = this.settings.notebookOwnFolder,
     /** Open it in the current tab; false leaves the view where it is. */
     open = true,
+    /** Runs before folder cleanup if creation fails or aborts before writing the note file. */
+    onRollback?: () => Promise<void> | void,
   ): Promise<TFile | null> {
     const dir = this.outsideNotebook(folder ?? this.newNotebookFolder());
+    const createdFolders: string[] = [];
+    let file: TFile | null = null;
     try {
       const parent = dir ? this.app.vault.getFolderByPath(dir) : this.app.vault.getRoot();
       const taken = new Set(parent?.children.map((child) => child.name) ?? []);
       const paths = notebookPaths(dir, title, choices.type, ownFolder, taken);
       for (const path of paths.folders) {
-        if (!this.app.vault.getFolderByPath(path)) await this.app.vault.createFolder(path);
+        if (!this.app.vault.getFolderByPath(path)) {
+          await this.app.vault.createFolder(path);
+          createdFolders.push(path);
+        }
       }
       const name = paths.fileName;
+      const notePath = normalizePath(joinVaultPath(paths.folder, name));
       const heading = cleanTitle(title) || stripInkSuffix(name);
-      const doc = await build(heading, paths.attachments, paths.folder);
+      const doc = await build(heading, paths.attachments, paths.folder, notePath);
       if (choices.type === "notebook" && choices.scroll === "horizontal") {
         doc.scroll = "horizontal";
       }
       // Made in one file per page per device (#274) from the start.
       const content = devicePagesNotebookText(newNoteBody(heading, new Date().toISOString()), doc);
-      const file = await this.app.vault.create(
-        normalizePath(joinVaultPath(paths.folder, name)),
-        content,
-      );
+      file = await this.app.vault.create(notePath, content);
       if (choices.type === "endless") this.noteBoard(file.path, true);
       if (!open) return file;
       // Straight into the notebook view, in the current tab, focused; made
@@ -4000,8 +4040,18 @@ export default class GoodObsidianPlugin extends Plugin {
       await this.app.workspace.revealLeaf(tab);
       return file;
     } catch (error) {
+      if (!file) {
+        await onRollback?.();
+        for (const path of createdFolders.reverse()) {
+          const empty = this.app.vault.getFolderByPath(path);
+          if (empty && empty.children.length === 0) {
+            await this.app.fileManager.trashFile(empty).catch(() => undefined);
+          }
+        }
+      }
+      if (error instanceof Error && error.name === "AbortError") return file;
       new Notice(t("notebooks.notice.createFailed", { reason: errorMessage(error) }), 8000);
-      return null;
+      return file;
     }
   }
 
@@ -4273,6 +4323,39 @@ export default class GoodObsidianPlugin extends Plugin {
       () => this.app.vault.readBinary(pdf),
       pdf.path,
       open,
+    );
+  }
+
+  /** Open the slide-notes import dialog for a vault PDF with custom sizing and alignment. */
+  async createSlideNotebookFromPdf(pdf: TFile): Promise<void> {
+    const folder = pdf.parent && !pdf.parent.isRoot() ? pdf.parent.path : "";
+    await this.createSlideNotebookFromPdfBytes(pdf.basename, folder, () =>
+      this.app.vault.readBinary(pdf),
+    );
+  }
+  private unloaded = false;
+  private async createSlideNotebookFromPdfBytes(
+    title: string,
+    folder: string,
+    read: () => Promise<ArrayBuffer>,
+  ): Promise<void> {
+    await startPdfSlideImport(
+      {
+        app: this.app,
+        choices: () => this.pdfNotebookChoices(),
+        rememberChoices: ({ size, paper, landscape, ruling }) => {
+          const prev = parseNotebookChoices(this.settings.lastNotebookChoices);
+          this.settings.lastNotebookChoices = { ...prev, size, paper, landscape, ruling };
+          void this.saveSettings();
+        },
+        imagesFolder: () => this.settings.imagesFolder,
+        isUnloaded: () => this.unloaded,
+        createNotebook: (n, c, d, b, r) =>
+          this.createNotebook(n, c, d, b, this.settings.notebookOwnFolder, true, r),
+      },
+      title,
+      folder,
+      read,
     );
   }
 

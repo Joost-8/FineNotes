@@ -557,6 +557,7 @@ describe("registration", () => {
         "create-handwriting-note",
         "create-notebook-from-pdf",
         "create-notebook-with-last-settings",
+        "create-slide-notebook-from-pdf",
         "create-text-note",
         "customize-toolbar",
         "export-one-file",
@@ -612,6 +613,43 @@ describe("registration", () => {
     const command = registered.commands.find((c) => c.id === "turn-selection-into-text");
     expect(command?.name).toBe("Turn selection into text");
     expect((command as { hotkeys?: unknown } | undefined)?.hotkeys).toBeUndefined();
+  });
+
+  it("gates create-slide-notebook-from-pdf command and PDF file-menu item behind pdfSlideImport", async () => {
+    await load();
+    const command = registered.commands.find((c) => c.id === "create-slide-notebook-from-pdf");
+    expect(command?.checkCallback?.(true)).toBe(false);
+
+    const triggerPdfMenu = (): Array<{ title: string }> => {
+      const items: Array<{ title: string }> = [];
+      const menu = {
+        addItem: (build: (item: unknown) => void) => {
+          const row = { title: "" };
+          const item = {
+            setSection: () => item,
+            setTitle: (v: string) => {
+              row.title = v;
+              return item;
+            },
+            setIcon: () => item,
+            onClick: () => item,
+          };
+          build(item);
+          items.push(row);
+        },
+      };
+      const pdf = new TFile("Slides/Deck.pdf");
+      app.workspace.trigger("file-menu", menu, pdf, "file-explorer-context-menu");
+      return items;
+    };
+
+    expect(triggerPdfMenu().some((item) => item.title.includes("notes space"))).toBe(false);
+
+    plugin.settings.pdfSlideImport = true;
+    expect(command?.checkCallback?.(true)).toBe(true);
+    expect(
+      triggerPdfMenu().some((item) => item.title === "New notebook from PDF (with notes space)"),
+    ).toBe(true);
   });
 
   it("registers the notebook view, the ribbon button and the two link handlers", async () => {
