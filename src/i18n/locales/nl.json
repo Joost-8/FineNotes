@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "Geen canvasgeheugen voor de PDF-pagina",
   "surface.pdf.missing": "PDF ontbreekt — {path}",
   "surface.pdf.pageOutside": "Pagina {page} ligt buiten {path} ({pages} pagina's)",
+  "surface.pdf.unreadable": "{name} kon niet worden gelezen.",
   "surface.pdf.selectHint": "Klik met rechts op een woord en sleep daarna de grepen om PDF-tekst te selecteren.",
   "surface.margin.title": "Marge",
   "surface.margin.keep": "Behouden",

@@ -35,6 +35,13 @@ extracted from the matching section of this file by `release.yml`.
   Pencil hovering over the iPad the dot is the size of the line it writes
   instead of up to eight times as wide, the highlighter shows a circle as wide as it marks (a
   bar with the chisel tip), and a slow move glides.
+- **Cmd/Ctrl+F searches the notebook**, unless you gave that key to something
+  else, here or in Obsidian's Hotkeys; change it under Settings › Shortcuts
+  (#400).
+- **A page whose PDF is not on the device says so**: "Missing PDF" and where it
+  should be, centred near the top of the page at a size you can read (it was a small
+  grey line in the corner, its path cut off); a PDF that is there but cannot
+  be read is named (discussion #400).
 - **Make shapes snaps boxes level and sizes without turning** (discussion
   #382): a box sketched within 15° of level snaps level; while you still
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
@@ -42,6 +49,27 @@ extracted from the matching section of this file by `release.yml`.
   its own sides, and it shows no side dots for linking (a level one does).
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
+
+### Fixed
+
+- Customize toolbar on an upright iPad, or with several pens on the bar: the
+  tray no longer covers the bar's second line, and a pen carried onto the bar
+  lands on the line it is over (discussion #400).
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
+
+### Added
+
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+
+### Changed
+
 - Dropdowns inside a menu take the shape of the style: square in Retro,
   bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
   Default's round shape in every style.
@@ -54,6 +82,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Search this notebook in a big book: typing and reading the book's text no
+  longer hold up the app, in the sidebar or the list of pages. Pressing several
+  results one after another stays on the last one; an earlier result could fly
+  the page back (#400).
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).

@@ -108,7 +108,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Keyboard shortcuts",
     words:
       "keyboard, shortcuts, hotkeys, keys, magic keyboard, bluetooth keyboard, key bindings, rebind, shortcut sheet",
-    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
+    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+F search this notebook, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
     where:
       "Settings › Shortcuts (tap a key to record a new one). The sheet: ? in a notebook, or ⋯ › Keyboard shortcuts.",
     notes:

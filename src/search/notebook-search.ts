@@ -264,17 +264,29 @@ export function holdsPhrase(page: PageText | undefined, query: string): boolean 
   });
 }
 
-/** Pages holding every word of `query`: those holding it as a phrase first, each in page order. */
-export function searchPages(index: readonly PageText[], query: string): SearchHit[] {
+/**
+ * The pages holding every word of `query`, and whether as a phrase: those
+ * that do first, each in page order. A word is in one of a page's texts
+ * (no word of a query spans two).
+ */
+export function matchingPages(
+  index: readonly PageText[],
+  query: string,
+): { page: PageText; phrase: boolean }[] {
   const { terms } = parsed(query);
   if (terms.length === 0) return [];
-  const hits: SearchHit[] = [];
-  for (const page of index) {
-    const folded = page.sources.map((source) => ({ source, ...foldedOf(source) }));
-    const all = folded.map((f) => f.text).join("\n");
-    if (!terms.every((term) => all.includes(term))) continue;
+  const holding = index
+    .filter(({ sources }) =>
+      terms.every((term) => sources.some((source) => foldedOf(source).text.includes(term))),
+    )
+    .map((page) => ({ page, phrase: holdsPhrase(page, query) }));
+  return [...holding.filter((hit) => hit.phrase), ...holding.filter((hit) => !hit.phrase)];
+}
 
-    const phrase = holdsPhrase(page, query);
+/** Pages holding every word of `query`: those holding it as a phrase first, each in page order. */
+export function searchPages(index: readonly PageText[], query: string): SearchHit[] {
+  return matchingPages(index, query).map(({ page, phrase }) => {
+    const folded = page.sources.map((source) => ({ source, ...foldedOf(source) }));
     let count = 0;
     const snippets: Snippet[] = [];
     for (const f of folded) {
@@ -285,9 +297,8 @@ export function searchPages(index: readonly PageText[], query: string): SearchHi
         }
       }
     }
-    hits.push({ pageIndex: page.pageIndex, count, phrase, snippets });
-  }
-  return [...hits.filter((hit) => hit.phrase), ...hits.filter((hit) => !hit.phrase)];
+    return { pageIndex: page.pageIndex, count, phrase, snippets };
+  });
 }
 
 /**
