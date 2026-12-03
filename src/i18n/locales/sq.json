@@ -2325,6 +2325,7 @@
   "surface.pdf.noCanvas": "Nuk ka memorie për faqen e PDF",
   "surface.pdf.missing": "PDF mungon — {path}",
   "surface.pdf.pageOutside": "Faqja {page} është jashtë {path} ({pages} faqe)",
+  "surface.pdf.unreadable": "{name} nuk u lexua dot.",
   "surface.pdf.selectHint": "Për të përzgjedhur tekst PDF, kliko me të djathtën mbi një fjalë, pastaj tërhiq dorezat e saj.",
   "surface.margin.title": "Margjina",
   "surface.margin.keep": "Mbaje",
