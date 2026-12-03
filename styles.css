@@ -3016,8 +3016,8 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
 }
 
 /* "Ink dot", the default (FineNotes#27): the pen's own colour, as wide as it
-   writes at this zoom, a slim bar for the highlighter and a glowing point
-   for the laser. `pen-cursor.ts` draws them and the surface sets them as
+   writes at this zoom, a circle for the highlighter (a slim bar with the
+   chisel tip) and a glowing point for the laser. `pen-cursor.ts` draws them and the surface sets them as
    properties; while the pen is down a pen shrinks to a 2 px dot, so it never
    hides the ink. Space's hand wins here too. */
 .goodobsidian-surface.is-ink-cursor .goodobsidian-scroll:not(.is-hand, .is-hand-dragging) {
@@ -3030,8 +3030,8 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
 }
 
 /* A tablet pen hovering on Linux, whose system arrow ignores the cursors
-   above (FineNotes#266): the page draws the same image under the pen
-   (`pen-hover-cursor.ts`) and asks for no cursor of its own. Shown only
+   above (FineNotes#266), or on the iPad: the page draws the cursor under the
+   pen (`pen-hover-cursor.ts`) and asks for no cursor of its own. Shown only
    where the mouse would wear it; Space's hand wins. */
 .goodobsidian-pen-hover-cursor {
   position: absolute;
@@ -16454,8 +16454,8 @@ button.goodobsidian-ns-update-mute.clickable-icon {
 /* ------------------------------------------------------------- full screen */
 
 /* A tablet's full screen (main.ts, `syncFullScreen`): the tab group whose
-   tab in front is a notebook loses Obsidian's tab bar and view header. The
-   status bar's inset above them stays (Obsidian pads the split for it). */
+   tab in front is a notebook loses Obsidian's tab bar and view header; on
+   the iPad the status bar and its inset go too (system-status-bar.ts). */
 .workspace-tabs.goodobsidian-full-screen > .workspace-tab-header-container,
 .workspace-tabs.goodobsidian-full-screen
   .workspace-leaf-content:is([data-type="goodobsidian-view"], [data-type="finenotes-note"])

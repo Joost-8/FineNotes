@@ -1599,7 +1599,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Pen cursor (desktop, iPad hover)",
     words: "cursor, mouse pointer, crosshair, ink dot",
-    what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
+    what: "Over the page with a pen in hand, the cursor is an ink-coloured dot as wide as the pen writes; the highlighter shows a circle as wide as it marks, a bar with the chisel tip (or crosshair, arrow, none).",
     where: "The pen's options › Pen settings › Cursor over the page",
     notes: "desktop; on the iPad (in beta) while a Pencil that can hover is above the page",
     settings: ["penCursor"],
