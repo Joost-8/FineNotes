@@ -31,6 +31,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Full screen hides the iPad's status bar too** (discussion #400): the
+  clock and battery go while you are in a notebook shown full screen, and
+  come back in any other tab or when full screen is off.
 - **Cmd/Ctrl+F searches the notebook**, unless you gave that key to something
   else, here or in Obsidian's Hotkeys; change it under Settings › Shortcuts
   (#400).
