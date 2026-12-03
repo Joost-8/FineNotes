@@ -42,6 +42,27 @@ extracted from the matching section of this file by `release.yml`.
   its own sides, and it shows no side dots for linking (a level one does).
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
+
+### Fixed
+
+- Customize toolbar on an upright iPad, or with several pens on the bar: the
+  tray no longer covers the bar's second line, and a pen carried onto the bar
+  lands on the line it is over (discussion #400).
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
+
+### Added
+
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+
+### Changed
+
 - Dropdowns inside a menu take the shape of the style: square in Retro,
   bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
   Default's round shape in every style.
