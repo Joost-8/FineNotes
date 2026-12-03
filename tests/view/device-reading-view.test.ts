@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type Page, type Stroke, blankPage } from "../../src/model/document";
 import { type GuardStore, ReadingGuard } from "../../src/recognition/reading-guard";
 import { ReadingStoppedError } from "../../src/recognition/hwr/page-run";
+import { pageContentHash } from "../../src/recognition/page-transcripts";
 import { WriteHold } from "../../src/view/write-hold";
 import type { InkView as InkViewClass } from "../../src/view/ink-view";
 
@@ -166,6 +167,51 @@ describe("reading pages on the device", () => {
     // Again once the pen has rested, not the next page at once.
     expect(v.scheduleDeviceReading).toHaveBeenCalledWith();
     expect(v.deviceBusy).toBe(false);
+  });
+
+  it("stops a read whose pen landed while the model loaded (#275)", async () => {
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    const { v, next } = view(
+      async (_strokes, _keep, context) => {
+        if (context.signal?.aborted) throw new ReadingStoppedError();
+        return reading;
+      },
+      new ReadingGuard(storage(), "1"),
+    );
+    let loaded = (): void => {};
+    v.plugin.handwriting.model.mockReturnValueOnce(
+      new Promise((done) => (loaded = () => done({}))),
+    );
+    const reads = next();
+    await vi.waitFor(() => expect(v.plugin.handwriting.model).toHaveBeenCalled());
+    const pen = v as unknown as { penActivity(down: boolean): void; quietTimer: number };
+    pen.penActivity(true);
+    clearTimeout(pen.quietTimer);
+    loaded();
+    await reads;
+    vi.unstubAllGlobals();
+    expect(v.writeTranscripts).not.toHaveBeenCalled();
+    expect(v.scheduleDeviceReading).toHaveBeenCalledWith();
+  });
+
+  it("finds the next page although a page is removed between two slices (#275)", async () => {
+    const { v, next } = view(async () => reading, new ReadingGuard(storage(), "1"));
+    // The first page read: the search hashes it, pauses, and goes on to the second.
+    v.deviceRead.set("p1", pageContentHash(v.doc.pages[0]));
+    let t = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (t += 10));
+    vi.stubGlobal("window", {
+      clearTimeout,
+      setTimeout: (done: () => void, ms: number) => {
+        v.doc.pages.splice(1, 1); // undo of "add page", meanwhile
+        return setTimeout(done, ms);
+      },
+    });
+    await next();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    expect(v.deviceBusy).toBe(false);
+    expect(v.plugin.handwriting.readPage).toHaveBeenCalledOnce();
   });
 
   it("blames no page when the model fails to load", async () => {

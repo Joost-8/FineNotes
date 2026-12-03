@@ -212,14 +212,16 @@ export interface PlannedMove {
 /**
  * Work out `move`'s move to page files now, a slice at a time: its id hashes
  * the whole file, half a second in one block on an iPad when it was done at
- * the first save, between two strokes (#275). Given up once `wanted` is not.
+ * the first save, between two strokes (#275). Waits while `held` (the pen is
+ * down); given up once `wanted` is not.
  */
 export async function planMove(
   move: { payload: string; moved?: PlannedMove },
   path: string,
   wanted: () => boolean,
+  held: () => boolean,
 ): Promise<void> {
-  const done = await inSlices(movedNotebookSteps(path, move.payload), () => !wanted());
+  const done = await inSlices(movedNotebookSteps(path, move.payload), () => !wanted(), held);
   if (done) move.moved = { path, as: done.value };
 }
 
@@ -231,7 +233,19 @@ export function plannedMove(
   return move.moved?.path === path ? move.moved.as : movedNotebook(path, move.payload);
 }
 
-/** `runSliced` on this window's timer: `steps` a few ms at a time, given up once `stop`. */
-export function inSlices<T>(steps: Steps<T>, stop: () => boolean): Promise<{ value: T } | null> {
-  return runSliced(steps, { stop, pause: () => new Promise((done) => window.setTimeout(done, 0)) });
+/**
+ * `runSliced` on this window's timer: `steps` a few ms at a time, given up
+ * once `stop`, held (checked every 100 ms) while `held`.
+ */
+export function inSlices<T>(
+  steps: Steps<T>,
+  stop: () => boolean,
+  held: () => boolean = () => false,
+): Promise<{ value: T } | null> {
+  const wait = (ms: number): Promise<void> => new Promise((done) => window.setTimeout(done, ms));
+  const pause = async (): Promise<void> => {
+    await wait(0);
+    while (held() && !stop()) await wait(100);
+  };
+  return runSliced(steps, { stop, pause });
 }

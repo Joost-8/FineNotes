@@ -203,9 +203,9 @@ export function payloadHash(payload: string): string {
 }
 
 /** Bytes hashed between two yields of {@link payloadHashSteps}. */
-const HASH_CHUNK = 1 << 16;
+const HASH_CHUNK = 1 << 14;
 
-/** {@link payloadHash}, yielding every 64 KB: a 4 MB notebook takes an iPad half a second (#275). */
+/** {@link payloadHash}, yielding every 16 KB (~2 ms on an iPad): a 4 MB notebook takes an iPad half a second (#275). */
 export function* payloadHashSteps(payload: string): Steps<string> {
   let hi = 0xcbf29ce4;
   let lo = 0x84222325;

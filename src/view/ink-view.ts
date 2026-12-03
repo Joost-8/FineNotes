@@ -1434,8 +1434,10 @@ export class InkView extends TextFileView {
     this.loadedPath = this.file?.path ?? null;
     this.pendingMove = moveFrom;
     // Its hash reads the whole file: now, a slice at a time, not in one block at the first save (#275).
-    if (moveFrom && this.loadedPath)
-      void planMove(moveFrom, this.loadedPath, () => this.pendingMove === moveFrom);
+    if (moveFrom && this.loadedPath) {
+      const wanted = (): boolean => this.pendingMove === moveFrom;
+      void planMove(moveFrom, this.loadedPath, wanted, () => this.penIsDown);
+    }
     if (moveFrom) {
       // New ids from now on are this device's dots (a merge may have brought more ids).
       moveFrom.clock.raise(idsIn(this.doc));
@@ -4402,10 +4404,11 @@ export class InkView extends TextFileView {
       this.scheduleDeviceReading(); // busy (the word check at a pen rest): come back
       return;
     }
+    const { signal } = this.readStop; // taken now: a pen landing while the model loads stops it
     const doc = this.doc;
     const keys = pageKeys(doc.pages);
     const steps = deviceStepSteps({
-      pages: doc.pages,
+      pages: doc.pages.slice(), // read across pauses: a page removed meanwhile must not shift it
       keys,
       entries: transcriptSources(readTextSection(this.noteBody)),
       hashOf: pageContentHash,
@@ -4415,8 +4418,8 @@ export class InkView extends TextFileView {
     });
     // Every page is hashed to find the next: a slice at a time, given up when the pen lands.
     this.deviceBusy = true;
-    const found = await inSlices(steps, () => this.penIsDown || this.doc !== doc);
-    this.deviceBusy = false;
+    const stop = (): boolean => this.penIsDown || this.doc !== doc;
+    const found = await inSlices(steps, stop).finally(() => (this.deviceBusy = false));
     if (!found) return this.scheduleDeviceReading();
     const step = found.value;
     if (!step) return;
@@ -4438,7 +4441,6 @@ export class InkView extends TextFileView {
     // the next start means this page took the app down (reading-guard.ts).
     const mark = { path, key: step.key, hash: step.hash, page: doc.pages.indexOf(step.page) + 1 };
     guard.begin(mark);
-    const { signal } = this.readStop;
     try {
       let reading: PageReading;
       try {

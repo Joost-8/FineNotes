@@ -68,10 +68,10 @@ describe("runSliced", () => {
 });
 
 describe("the move hash, a slice at a time", () => {
-  it("yields every 64 KB, and gives the hash it always gave", () => {
+  it("yields every 16 KB, and gives the hash it always gave", () => {
     const text = "x".repeat(300_000);
     const { yields, value } = count(payloadHashSteps(text));
-    expect(yields).toBe(4);
+    expect(yields).toBe(18);
     expect(value).toBe(payloadHash(text));
     expect(value).toBe("129f31d18fb4c8a5");
     // Pinned to main's hash: two devices moving one notebook make the same id (#274).
