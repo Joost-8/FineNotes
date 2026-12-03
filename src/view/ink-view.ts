@@ -5524,6 +5524,15 @@ export class InkView extends TextFileView {
         onMakeTask: (index, strokeIds) => this.makeInkTask(index, strokeIds),
         onTurnIntoText: (index, strokeIds) => this.turnIntoText(index, strokeIds),
         onOpenLink: (target) => this.openInkLink(target),
+        onTapLockedPdf: (path) => {
+          // Cancelled earlier: the tap asks again, and the page is drawn afresh.
+          if (!this.pdfCache?.isLocked(path)) return false;
+          pdfPasswords.askAgain(path);
+          this.pdfCache.forget(path);
+          this.surface?.repaint();
+          this.sidebar?.invalidate();
+          return true;
+        },
         onTapComment: (index, comment) => this.openComment(index, comment),
         onAddComment: (index, at) => {
           if (this.isProtected() || this.refuseOnPdfTab()) return;

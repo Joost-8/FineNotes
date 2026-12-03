@@ -26,6 +26,8 @@ const pdf = {
     task: { onContinue?: ((next: () => void) => void) | null };
   }>,
   pages: 40,
+  /** The PDF has an open password nobody gives (pdf.js's PasswordException). */
+  locked: false,
   /** Documents opened and destroyed, and the bytes the last one was given. */
   opened: 0,
   destroyed: 0,
@@ -40,6 +42,12 @@ vi.mock("obsidian", async () => ({
       getDocument: ({ data }: { data: Uint8Array }) => {
         pdf.opened++;
         pdf.data = data;
+        if (pdf.locked) {
+          const refusal = Object.assign(new Error("No password given"), {
+            name: "PasswordException",
+          });
+          return { promise: Promise.reject(refusal) };
+        }
         return {
           promise: Promise.resolve({
             numPages: pdf.pages,
@@ -96,6 +104,7 @@ beforeEach(() => {
   pdf.blocked = false;
   pdf.tasks.length = 0;
   pdf.pages = 40;
+  pdf.locked = false;
   pdf.opened = pdf.destroyed = 0;
   pdf.data = null;
   pdf.calls.length = 0;
@@ -133,6 +142,19 @@ async function settle(): Promise<void> {
 }
 
 describe("PdfBackdropCache", () => {
+  it("knows a PDF that stayed locked until it is forgotten, so a tap can ask again", async () => {
+    const c = cache();
+    pdf.locked = true;
+    const entry = await c.resolve("Course/Locked.pdf", 0, 2);
+    expect(entry.ok).toBe(false);
+    expect(c.isLocked("Course/Locked.pdf")).toBe(true);
+    expect(c.isLocked("Other.pdf")).toBe(false);
+    pdf.locked = false;
+    expect(c.forget("Course/Locked.pdf")).toBe(true);
+    expect(c.isLocked("Course/Locked.pdf")).toBe(false);
+    expect((await c.resolve("Course/Locked.pdf", 0, 2)).ok).toBe(true);
+  });
+
   it("renders and caches individual zoomed PDF regions at display resolution", async () => {
     const c = cache();
     const area = {

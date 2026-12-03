@@ -105,6 +105,18 @@ describe("openPdf", () => {
     expect(prompt).toHaveBeenCalledTimes(2);
   });
 
+  it("asks again for one declined PDF only (its page was tapped)", async () => {
+    await expect(openPdf(lockedTask("x"), "a.pdf")).rejects.toBeInstanceOf(PdfLocked);
+    await expect(openPdf(lockedTask("y"), "b.pdf")).rejects.toBeInstanceOf(PdfLocked);
+    expect(prompt).toHaveBeenCalledTimes(2);
+    pdfPasswords.askAgain("a.pdf");
+    await expect(openPdf(lockedTask("y"), "b.pdf")).rejects.toBeInstanceOf(PdfLocked);
+    expect(prompt).toHaveBeenCalledTimes(2);
+    answers = ["x"];
+    await expect(openPdf(lockedTask("x"), "a.pdf")).resolves.toEqual({ numPages: 3 });
+    expect(prompt).toHaveBeenCalledTimes(3);
+  });
+
   it("never asks for a background read", async () => {
     await expect(openPdf(lockedTask("x"), "a.pdf", false)).rejects.toBeInstanceOf(PdfLocked);
     expect(prompt).not.toHaveBeenCalled();

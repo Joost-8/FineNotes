@@ -52,6 +52,7 @@ import { isPdf, readPdf } from "../import/pdf";
 import { readPdfPages } from "./pdf-reading";
 import { FolderSuggestModal } from "./folder-suggest";
 import { measurePdfPages, rasterizePdfFirstPage } from "./pdf-pages";
+import { pdfPasswords } from "./pdf-password";
 import { t, tn } from "../i18n/translate";
 
 export interface ImportNotebookOptions {
@@ -334,6 +335,8 @@ export class ImportNotebookModal extends Modal {
       for (const [index, picked] of files.entries()) {
         if (this.closed) break;
         status.setText(progressText(index, files.length, picked.name));
+        // Picked by hand: asks again even if its dialog was cancelled before.
+        pdfPasswords.askAgain(picked.name);
         let one: ImportBatch;
         try {
           const bytes = new Uint8Array(await picked.read());

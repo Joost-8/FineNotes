@@ -302,6 +302,8 @@ export class PdfBackdropCache {
   private readonly entries: ByteLru<Cached>;
   /** How many times in a row each key was refused a canvas ({@link refusedCanvas}). */
   private readonly refused = new Map<string, number>();
+  /** PDFs that stayed locked (cancelled, or nobody asked): a tap on their page asks again. */
+  private readonly lockedPaths = new Set<string>();
   /** Retries waiting out {@link REFUSED_RETRY_MS}, by key. */
   private readonly retries = new Map<string, number>();
   private readonly inflight = new Map<string, Promise<PdfEntry>>();
@@ -700,8 +702,22 @@ export class PdfBackdropCache {
       const area = { geometry, exact: true, ...(frame ? { frame } : {}) };
       return await this.rasterise(path, page, deviceScale, area);
     } catch (error) {
-      return { ok: false, reason: errorMessage(error) };
+      return this.missOf(path, error);
     }
+  }
+
+  /** Whether `path` stayed locked when it was last drawn (`forget` lets it be asked about again). */
+  isLocked(path: string): boolean {
+    return this.lockedPaths.has(path);
+  }
+
+  private lockedMiss(path: string): PdfMiss {
+    this.lockedPaths.add(path);
+    return { ok: false, reason: new PdfLocked(path).message };
+  }
+
+  private missOf(path: string, error: unknown): PdfMiss {
+    return isPdfLocked(error) ? this.lockedMiss(path) : { ok: false, reason: errorMessage(error) };
   }
 
   private cancel(job: RasterWork): void {
@@ -725,7 +741,7 @@ export class PdfBackdropCache {
       if (job.cancelled) continue;
       this.running.add(job);
       void this.rasterise(job.path, job.page, job.dprScale, job.area, job)
-        .catch((error: unknown): PdfEntry => ({ ok: false, reason: errorMessage(error) }))
+        .catch((error: unknown): PdfEntry => this.missOf(job.path, error))
         .then((entry) => {
           this.running.delete(job);
           const refused = !entry.ok && entry.retry === true;
@@ -776,6 +792,7 @@ export class PdfBackdropCache {
     this.entries.clear();
     this.deferred.clear();
     this.refused.clear();
+    this.lockedPaths.clear();
     for (const timer of this.retries.values()) window.clearTimeout(timer);
     this.retries.clear();
     this.closeWorkerDocs();
@@ -801,6 +818,7 @@ export class PdfBackdropCache {
    * paint reads it afresh. Whether anything was dropped.
    */
   forget(path: string): boolean {
+    this.lockedPaths.delete(path);
     let dropped = this.entries.deleteWhere((cached) => cached.path === path) > 0;
     const doc = this.documents.get(path);
     if (doc) {
@@ -1020,7 +1038,7 @@ export class PdfBackdropCache {
         // This thread's canvases come out of the same memory.
         if (error instanceof PdfCanvasUnavailable) return noCanvas();
         // Locked and not unlocked: trying here would only ask twice.
-        if (isPdfLocked(error)) return { ok: false, reason: new PdfLocked(path).message };
+        if (isPdfLocked(error)) return this.lockedMiss(path);
         // A worker that died is dropped for good; one page it could not draw
         // is tried here, where it may still work.
         if (!worker.alive && this.worker === worker) this.setWorker(null);

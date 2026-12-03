@@ -70,9 +70,13 @@ class PdfPasswords {
     this.prompt = prompt;
   }
 
-  /** A notebook opened: PDFs the user declined may be asked about again. */
-  askAgain(): void {
-    this.declined.clear();
+  /**
+   * PDFs the user declined may be asked about again: every one (a notebook
+   * opened), or the one called `label` (its locked page was tapped).
+   */
+  askAgain(label?: string): void {
+    if (label === undefined) this.declined.clear();
+    else this.declined.delete(label);
   }
 
   /** The kept passwords, most recent first. */

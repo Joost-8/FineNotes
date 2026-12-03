@@ -312,7 +312,7 @@ export interface TransferReceipt {
 import { FileMoveTracker } from "./view/file-moves";
 import { measurePdfPages } from "./view/pdf-pages";
 import { setUpPdfPasswords } from "./view/pdf-password-modal";
-import { pdfLabel } from "./view/pdf-password";
+import { pdfLabel, pdfPasswords } from "./view/pdf-password";
 import { NotebookPickModal } from "./view/notebook-pick-modal";
 import { readPdfOutline } from "./view/pdf-outline";
 import { SetPagesContents } from "./model/contents";
@@ -4347,6 +4347,8 @@ export default class GoodObsidianPlugin extends Plugin {
     try {
       bytes = await read();
       // pdf.js may take the buffer it is given: measure a copy, keep the original.
+      // A notebook made by hand asks again for a PDF whose dialog was cancelled.
+      pdfPasswords.askAgain(pdfLabel(pdf));
       sizes = await measurePdfPages(bytes.slice(0), pdfLabel(pdf));
     } catch (error) {
       new Notice(t("notebooks.notice.pdfUnreadable", { reason: errorMessage(error) }), 8000);
