@@ -286,6 +286,8 @@ export default defineConfig({
         "src/recognition/hwr/selection-words.ts",
         "src/recognition/hwr/lines.ts",
         "src/recognition/hwr/recognizer.ts",
+        "src/recognition/hwr/page-run.ts",
+        "src/model/steps.ts",
         "src/recognition/hwr/page-words.ts",
         "src/recognition/hwr/word-ink.ts",
         "src/recognition/hwr/answered-reading.ts",

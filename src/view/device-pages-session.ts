@@ -16,7 +16,13 @@ import {
   readMetaFile,
   readPageFile,
 } from "../model/device-pages";
-import { DevicePagesWriter, randomId } from "../model/device-pages-writer";
+import {
+  DevicePagesWriter,
+  movedNotebook,
+  movedNotebookSteps,
+  randomId,
+} from "../model/device-pages-writer";
+import { type Steps, runSliced } from "../model/steps";
 import { DotClock, attachDotClock } from "../model/dot-ids";
 import { isDeviceId } from "../model/provenance";
 
@@ -195,4 +201,37 @@ export class DevicePagesSession {
       if (!this.app.vault.getAbstractFileByPath(path)) throw error;
     }
   }
+}
+
+/** A one-file notebook's move to page files, worked out for `path` before its first save. */
+export interface PlannedMove {
+  path: string;
+  as: { id: string; payload: string } | null;
+}
+
+/**
+ * Work out `move`'s move to page files now, a slice at a time: its id hashes
+ * the whole file, half a second in one block on an iPad when it was done at
+ * the first save, between two strokes (#275). Given up once `wanted` is not.
+ */
+export async function planMove(
+  move: { payload: string; moved?: PlannedMove },
+  path: string,
+  wanted: () => boolean,
+): Promise<void> {
+  const done = await inSlices(movedNotebookSteps(path, move.payload), () => !wanted());
+  if (done) move.moved = { path, as: done.value };
+}
+
+/** `move` moved to page files at `path`: as planned, or worked out now. */
+export function plannedMove(
+  move: { payload: string; moved?: PlannedMove },
+  path: string,
+): PlannedMove["as"] {
+  return move.moved?.path === path ? move.moved.as : movedNotebook(path, move.payload);
+}
+
+/** `runSliced` on this window's timer: `steps` a few ms at a time, given up once `stop`. */
+export function inSlices<T>(steps: Steps<T>, stop: () => boolean): Promise<{ value: T } | null> {
+  return runSliced(steps, { stop, pause: () => new Promise((done) => window.setTimeout(done, 0)) });
 }

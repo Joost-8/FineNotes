@@ -32,6 +32,11 @@ extracted from the matching section of this file by `release.yml`.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).
+- Writing again right after a pause no longer competes with the work FineNotes
+  does in the background while you rest: reading a page of handwriting on
+  the device stops as soon as the pen touches the page, and a big
+  notebook's first save and the search for the next page to read no longer
+  hold the app in one block (#275).
 - Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
 
 ### Added

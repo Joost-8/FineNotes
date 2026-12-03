@@ -365,6 +365,22 @@ export function readPage(
   strokes: readonly PageInk[],
   options: ReadOptions = {},
 ): PageReading {
+  const steps = readPageSteps(bundle, strokes, options);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/**
+ * `readPage` half a line at a time (its network, then its decoding), so the
+ * worker can stop between two when the pen lands again (FineNotes#275).
+ */
+export function* readPageSteps(
+  bundle: HwrBundle,
+  strokes: readonly PageInk[],
+  options: ReadOptions = {},
+): Generator<undefined, PageReading, unknown> {
   const now = options.now ?? (() => 0);
   const t0 = now();
   const { lines, wordGap } = segmentPage(
@@ -376,30 +392,32 @@ export function readPage(
   const segment = now() - t0;
   const inks = lines.map((line) => lineStrokes(line).map((s) => stored.get(s.id) ?? s));
   const lineOptions: ReadOptions = { ...options, wordInk: true };
-  const nets = inks.map((ink) => lineNetwork(bundle, ink, lineOptions));
+  const nets: LineNetwork[] = [];
+  for (const ink of inks) {
+    yield;
+    nets.push(lineNetwork(bundle, ink, lineOptions));
+  }
   const language =
     options.language === false
       ? "en"
       : pageLanguage(nets.map((net) => net.greedy?.text ?? "").join("\n")).language;
   const decode = pageDecodeOptions(language, { ...lineOptions, bias: biasOf(options) });
-  return {
-    segment,
-    wordGap,
-    language,
-    lines: lines.map((line, index) => {
-      const ink = inks[index];
-      const net = nets[index];
-      if (net.logp) options.logp?.(index, net.logp, net.frames);
-      const { wordStrokes, ...reading } = decodeLine(bundle, net, decode, now());
-      return {
-        ...reading,
-        strokeIds: ink.map((s) => s.id),
-        words: wordStrokes
-          ? wordStrokes.map((word) => word.map((s) => ink[s].id))
-          : line.words.map((word) => word.strokes.map((s) => s.id)),
-        aligned: wordStrokes !== undefined,
-        box: line.box,
-      };
-    }),
-  };
+  const read: PageReading["lines"] = [];
+  for (const [index, line] of lines.entries()) {
+    yield;
+    const ink = inks[index];
+    const net = nets[index];
+    if (net.logp) options.logp?.(index, net.logp, net.frames);
+    const { wordStrokes, ...reading } = decodeLine(bundle, net, decode, now());
+    read.push({
+      ...reading,
+      strokeIds: ink.map((s) => s.id),
+      words: wordStrokes
+        ? wordStrokes.map((word) => word.map((s) => ink[s].id))
+        : line.words.map((word) => word.strokes.map((s) => s.id)),
+      aligned: wordStrokes !== undefined,
+      box: line.box,
+    });
+  }
+  return { segment, wordGap, language, lines: read };
 }

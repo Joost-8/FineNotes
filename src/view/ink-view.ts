@@ -83,14 +83,16 @@ import {
   notebookIdOf,
   readDeviceFileName,
 } from "../model/device-pages";
-import {
-  DevicePagesWriter,
-  legacyPayload,
-  movedNotebook,
-  randomId,
-} from "../model/device-pages-writer";
+import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
-import { DevicePagesSession, deviceIdOf } from "./device-pages-session";
+import {
+  DevicePagesSession,
+  type PlannedMove,
+  inSlices,
+  deviceIdOf,
+  planMove,
+  plannedMove,
+} from "./device-pages-session";
 import { BackgroundSaver } from "./background-save";
 import type { RecognitionProvider } from "../recognition/provider";
 import { MANUAL_PROVIDER_ID } from "../recognition/manual";
@@ -445,6 +447,7 @@ import { LinkSuggestModal } from "./link-modal";
 import { type ReadingContext, inkForReading, readingText } from "./handwriting";
 import { pageWords } from "../recognition/hwr/page-words";
 import { type HandwrittenLink, findHandwrittenLinks } from "../recognition/handwritten-links";
+import { wasStopped } from "../recognition/hwr/page-run";
 import type { PageReading } from "../recognition/hwr/recognizer";
 import type { PageLanguage } from "../recognition/hwr/page-language";
 import { type ReadWord, readWords, strokeKey } from "../recognition/hwr/corrections";
@@ -475,7 +478,7 @@ import type { WordPopover } from "./word-popover";
 import { type WordCardHost, askUnsureWords } from "./beautify-ask";
 import { wordInHand } from "./write-in-hand";
 import { type TranslateAi, TranslateWindow, type TranslateTarget } from "./translate-window";
-import { nextDeviceStep } from "../recognition/device-reading";
+import { deviceStepSteps } from "../recognition/device-reading";
 import type { LinkableNote } from "../search/link-choices";
 import {
   type Backdrop,
@@ -920,6 +923,7 @@ export class InkView extends TextFileView {
     clock: DotClock;
     /** The notebook as read, ready to write what changes from it. */
     writer: DevicePagesWriter;
+    moved?: PlannedMove;
   } | null = null;
   /** When the "still syncing" notice last showed for an edit refused, ms. */
   private syncingNoticeAt = 0;
@@ -1024,6 +1028,8 @@ export class InkView extends TextFileView {
   private readonly deviceRead = new Map<string, string>();
   /** The pen is on the page. */
   private penIsDown = false;
+  /** Stops the page read on this device when the pen lands (#275). */
+  private readStop = new AbortController();
 
   /** Whether the input debug overlay is on. */
   private showHud: boolean;
@@ -1426,6 +1432,9 @@ export class InkView extends TextFileView {
     if (merged) this.requestSave();
     this.loadedPath = this.file?.path ?? null;
     this.pendingMove = moveFrom;
+    // Its hash reads the whole file: now, a slice at a time, not in one block at the first save (#275).
+    if (moveFrom && this.loadedPath)
+      void planMove(moveFrom, this.loadedPath, () => this.pendingMove === moveFrom);
     if (moveFrom) {
       // New ids from now on are this device's dots (a merge may have brought more ids).
       moveFrom.clock.raise(idsIn(this.doc));
@@ -1550,7 +1559,7 @@ export class InkView extends TextFileView {
     // so two devices moving it at once make the same file. What changed since goes
     // to this device's page files.
     const move = this.pendingMove;
-    const moved = move ? movedNotebook(path, move.payload) : null;
+    const moved = move ? plannedMove(move, path) : null;
     let session: DevicePagesSession;
     if (move && moved) {
       session = new DevicePagesSession(
@@ -1910,6 +1919,8 @@ export class InkView extends TextFileView {
     this.quietTimer = 0;
     const t = performance.now();
     if (down) {
+      this.readStop.abort();
+      this.readStop = new AbortController();
       this.calcNotes.penDown();
       this.columnNotes.penDown();
       this.writeHold.penDown(t);
@@ -4392,15 +4403,21 @@ export class InkView extends TextFileView {
     }
     const doc = this.doc;
     const keys = pageKeys(doc.pages);
-    const step = nextDeviceStep({
+    const steps = deviceStepSteps({
       pages: doc.pages,
       keys,
       entries: transcriptSources(readTextSection(this.noteBody)),
       hashOf: pageContentHash,
       read: this.deviceRead,
       skip: guard.skipped(path),
-      current: this.surface.currentPage,
+      current: this.surface?.currentPage ?? 0,
     });
+    // Every page is hashed to find the next: a slice at a time, given up when the pen lands.
+    this.deviceBusy = true;
+    const found = await inSlices(steps, () => this.penIsDown || this.doc !== doc);
+    this.deviceBusy = false;
+    if (!found) return this.scheduleDeviceReading();
+    const step = found.value;
     if (!step) return;
     if (step.kind === "clear") {
       this.writeTranscripts([{ key: step.key, text: "", hash: "" }]);
@@ -4420,17 +4437,19 @@ export class InkView extends TextFileView {
     // the next start means this page took the app down (reading-guard.ts).
     const mark = { path, key: step.key, hash: step.hash, page: doc.pages.indexOf(step.page) + 1 };
     guard.begin(mark);
+    const { signal } = this.readStop;
     try {
       let reading: PageReading;
       try {
         // TODO(#46 phase 4): a board is read by area, around what changed;
         // its whole page would make every reading slower as it fills.
-        reading = await this.plugin.handwriting.readPage(
-          step.page.strokes,
-          this.wordsChecked,
-          await this.readingContext(step.page),
-        );
-      } catch {
+        reading = await this.plugin.handwriting.readPage(step.page.strokes, this.wordsChecked, {
+          ...(await this.readingContext(step.page)),
+          signal,
+        });
+      } catch (error) {
+        // The pen landed: again once it has rested. Not the page's fault.
+        if (wasStopped(error)) return this.scheduleDeviceReading();
         // An error or a timeout: skip this page until it changes, and go on.
         guard.fail(mark);
         this.scheduleDeviceReading(DEVICE_READ_NEXT_MS);
@@ -4509,17 +4528,18 @@ export class InkView extends TextFileView {
       return;
     }
     this.deviceBusy = true;
+    const { signal } = this.readStop;
     try {
-      const reading = await this.plugin.handwriting.readPage(
-        page.strokes,
-        true,
-        await this.readingContext(page),
-      );
+      const reading = await this.plugin.handwriting.readPage(page.strokes, true, {
+        ...(await this.readingContext(page)),
+        signal,
+      });
       if (this.surface === surface && surface.document.pages.includes(page)) {
         await this.checkWords(page, hash, reading);
       }
     } catch {
-      // The model failed to load, or the page could not be read: nothing to underline.
+      // The model failed to load, the page could not be read, or the pen landed
+      // (checked at its next rest): nothing to underline.
     } finally {
       this.deviceBusy = false;
     }
