@@ -8,6 +8,7 @@ import {
   DRAWING_DOT_PX,
   MAX_CURSOR_PX,
   MIN_CURSOR_PX,
+  MIN_HOVER_PX,
   cursorCss,
   cursorFor,
   cursorSize,
@@ -140,8 +141,17 @@ describe("cursorFor: the pen and the Shape tool", () => {
 });
 
 describe("cursorFor: the highlighter", () => {
-  it("is a slim upright bar, see-through in the highlighter's colour, rimmed in white", () => {
-    const cursor = cursorFor("highlighter", "#facc15", 24, { highlighterAlpha: 0.4 });
+  it("is a circle as wide as it marks, see-through in its colour, rimmed in white", () => {
+    const svg = svgOf(cursorFor("highlighter", "#facc15", 24, { highlighterAlpha: 0.4 }).url);
+    expect(svg).toContain("r='12' fill='#facc15' fill-opacity='0.4'");
+    expect(svg).toContain("stroke='#fff'");
+    expect(svg).not.toContain("<rect");
+    expect(sizeOf(svg)).toEqual({ w: 29, h: 29 });
+  });
+
+  it("is a slim upright bar with the chisel tip", () => {
+    const look = { highlighterAlpha: 0.4, chisel: true };
+    const cursor = cursorFor("highlighter", "#facc15", 24, look);
     const svg = svgOf(cursor.url);
     expect(svg).toContain("<rect");
     expect(svg).not.toContain("<circle");
@@ -160,9 +170,10 @@ describe("cursorFor: the highlighter", () => {
     expect(clamped).toContain("fill='#facc15' stroke");
   });
 
-  it("is at least 10 px tall, and never wider than 10 px", () => {
-    expect(sizeOf(svgOf(cursorFor("highlighter", "#ff0", 2).url)).h).toBe(10 + 5);
-    const big = sizeOf(svgOf(cursorFor("highlighter", "#ff0", 300).url));
+  it("with the chisel tip is at least 10 px tall, and never wider than 10 px", () => {
+    const chisel = { chisel: true };
+    expect(sizeOf(svgOf(cursorFor("highlighter", "#ff0", 2, chisel).url)).h).toBe(10 + 5);
+    const big = sizeOf(svgOf(cursorFor("highlighter", "#ff0", 300, chisel).url));
     expect(big.h).toBe(MAX_CURSOR_PX + 5);
     expect(big.w).toBe(10 + 5);
   });
@@ -171,6 +182,29 @@ describe("cursorFor: the highlighter", () => {
     const svg = svgOf(cursorFor("highlighter", "#facc15", 24, { drawing: true }).url);
     expect(svg).toContain(`r='${DRAWING_DOT_PX / 2}'`);
     expect(svg).toContain("fill='#facc15'");
+  });
+});
+
+describe("cursorFor: under a hovering pen (discussion #400)", () => {
+  const hovering = { hovering: true };
+
+  it("is the nib's own size down to a 3 px dot, with a slim rim", () => {
+    const thin = svgOf(cursorFor("pen", "#2563eb", 1.4, hovering).url);
+    expect(thin).toContain(`r='${MIN_HOVER_PX / 2}'`);
+    expect(thin).toContain("fill='#2563eb'");
+    expect(sizeOf(thin)).toEqual({ w: 6, h: 6 });
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 12, hovering).url)).w).toBe(15);
+    expect(cursorSize(4.4, true)).toBe(4);
+    expect(cursorSize(Number.NaN, true)).toBe(MIN_HOVER_PX);
+  });
+
+  it("leaves the mouse's dot, the laser and the chisel as they are", () => {
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1.4).url)).w).toBe(MIN_CURSOR_PX + 5);
+    expect(cursorFor("laser", "#22c55e", 2, hovering)).toEqual(cursorFor("laser", "#22c55e", 2));
+    const chisel = { chisel: true };
+    expect(cursorFor("highlighter", "#ff0", 24, { ...hovering, ...chisel })).toEqual(
+      cursorFor("highlighter", "#ff0", 24, chisel),
+    );
   });
 });
 
@@ -262,10 +296,12 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(penHoverAction({ type: "pointerleave", pointerType: "mouse", buttons: 0 })).toBe("keep");
   });
 
-  it("puts the hotspot on the pen, in whole px", () => {
-    const cursor = cursorFor("pen", "#000", 10);
-    expect([cursor.width, cursor.height, cursor.hotX, cursor.hotY]).toEqual([15, 15, 7, 7]);
-    expect(hoverCursorOffset(100.4, 50.6, { left: 20, top: 10 }, cursor)).toEqual({ x: 73, y: 34 });
+  it("puts its middle on the pen, to the screen's own pixel", () => {
+    const cursor = cursorFor("pen", "#000", 11);
+    expect([cursor.width, cursor.height]).toEqual([16, 16]);
+    const at = (dpr: number) => hoverCursorOffset(100.4, 50.8, { left: 20, top: 10 }, cursor, dpr);
+    expect(at(1)).toEqual({ x: 72, y: 33 });
+    expect(at(2)).toEqual({ x: 72.5, y: 33 });
   });
 
   it("draws the crosshair the mouse wears, from styles.css", () => {
