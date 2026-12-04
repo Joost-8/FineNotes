@@ -2361,10 +2361,6 @@ select.goodobsidian-choice-select {
   will-change: transform;
 }
 
-.goodobsidian-canvas-fading {
-  pointer-events: none;
-}
-
 .goodobsidian-canvas-wet {
   z-index: 2;
 }
@@ -6863,6 +6859,10 @@ button.goodobsidian-cover-swatch.clickable-icon {
   background: var(--background-secondary);
   user-select: text;
   -webkit-user-select: text;
+}
+
+.goodobsidian-tr-result.has-card {
+  flex: 1 0 auto;
 }
 
 .goodobsidian-tr-output {

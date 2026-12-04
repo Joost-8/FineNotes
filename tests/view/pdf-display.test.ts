@@ -64,8 +64,19 @@ describe("PDF backdrop display", () => {
       2,
     );
     expect(cache.detailPatches).toHaveBeenCalledWith(backdrop.path, backdrop.page, 8, geometry);
-    expect(ctx.drawImage).toHaveBeenCalledWith(base, 0, 0, 1200, 1600);
-    expect(ctx.drawImage).toHaveBeenCalledWith(canvas, 112, 240, 96, 96);
+    // Only what the tile shows, one source px more each side, mapped as the whole image would be.
+    expect(ctx.drawImage).toHaveBeenCalledWith(base, 63, 127, 34, 34, 126, 254, 68, 68);
+    expect(ctx.drawImage).toHaveBeenCalledWith(
+      canvas,
+      84,
+      84,
+      344,
+      344,
+      127.75,
+      255.75,
+      64.5,
+      64.5,
+    );
   });
   it("asks for nothing new when a cached patch already covers the view", () => {
     const cache = {
@@ -118,8 +129,10 @@ describe("PDF backdrop display", () => {
       deviceScale: 8,
       region: { minX: 10, minY: 10, maxX: 40, maxY: 40 },
     });
-    expect(ctx.drawImage).toHaveBeenCalledWith(near.canvas, 0, 0, 64, 64);
-    expect(ctx.drawImage).not.toHaveBeenCalledWith(far.canvas, 900, 900, 64, 64);
+    expect(ctx.drawImage).toHaveBeenCalledWith(near.canvas, 0, 0, 6, 6, 0, 0, 48, 48);
+    expect(vi.mocked(ctx.drawImage).mock.calls.some(([source]) => source === far.canvas)).toBe(
+      false,
+    );
   });
   it("warms exactly the same resolution key a thumbnail paints with", async () => {
     const entry = {

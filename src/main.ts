@@ -312,6 +312,8 @@ export interface TransferReceipt {
 }
 import { FileMoveTracker } from "./view/file-moves";
 import { measurePdfPages } from "./view/pdf-pages";
+import { setUpPdfPasswords } from "./view/pdf-password-modal";
+import { pdfLabel, pdfPasswords } from "./view/pdf-password";
 import { NotebookPickModal } from "./view/notebook-pick-modal";
 import { readPdfOutline } from "./view/pdf-outline";
 import { SetPagesContents } from "./model/contents";
@@ -690,6 +692,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // The chosen speech model shows under Settings › Models on this device from the start.
     this.speech.store();
     await this.setUpKeyStore();
+    setUpPdfPasswords(this.app);
     // A pen picked just before the plugin stops is still kept.
     this.register(() => {
       if (!this.lastPenTimer) return;
@@ -4363,7 +4366,9 @@ export default class GoodObsidianPlugin extends Plugin {
     try {
       bytes = await read();
       // pdf.js may take the buffer it is given: measure a copy, keep the original.
-      sizes = await measurePdfPages(bytes.slice(0));
+      // A notebook made by hand asks again for a PDF whose dialog was cancelled.
+      pdfPasswords.askAgain(pdfLabel(pdf));
+      sizes = await measurePdfPages(bytes.slice(0), pdfLabel(pdf));
     } catch (error) {
       new Notice(t("notebooks.notice.pdfUnreadable", { reason: errorMessage(error) }), 8000);
       return null;
@@ -4384,7 +4389,7 @@ export default class GoodObsidianPlugin extends Plugin {
       : {};
     if (!chosen) return null;
     // The PDF's own outline becomes the notebook's contents (discussion #185).
-    const outline = await readPdfOutline(bytes);
+    const outline = await readPdfOutline(bytes, pdfLabel(pdf));
     let outlined = 0;
     const withOutline = (doc: InkDocument, path: string): InkDocument => {
       const contents = outlineContents(doc, path, outline);

@@ -320,6 +320,60 @@ export interface PdfDraw {
   y: number;
   w: number;
   h: number;
+  /** The part that was drawn (page px); drawn again only there. */
+  region?: DrawRegion;
+}
+
+/** A rectangle in page px, as `Bounds`. */
+export interface DrawRegion {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+/**
+ * Draw `source` into `box` (page px), only the part that meets `region`
+ * (whole source px, one more each side for the smoothing), at the same
+ * scale and place as drawing it whole: the pixels in `region` are the same.
+ * Drawn whole and clipped, a tile zoomed in drew its page image and patches
+ * entire, 60-150 megapixels of source in a frame (discussion #400).
+ */
+export function drawWithin(
+  ctx: CanvasRenderingContext2D,
+  source: CanvasImageSource,
+  box: { x: number; y: number; w: number; h: number },
+  region?: DrawRegion,
+): void {
+  const size = source as { width?: unknown; height?: unknown };
+  const sw = typeof size.width === "number" ? size.width : 0;
+  const sh = typeof size.height === "number" ? size.height : 0;
+  const kx = sw / box.w;
+  const ky = sh / box.h;
+  if (!region || !(kx > 0 && ky > 0) || !Number.isFinite(kx) || !Number.isFinite(ky)) {
+    ctx.drawImage(source, box.x, box.y, box.w, box.h);
+    return;
+  }
+  const sx = Math.max(0, Math.floor((region.minX - box.x) * kx) - 1);
+  const sy = Math.max(0, Math.floor((region.minY - box.y) * ky) - 1);
+  const ex = Math.min(sw, Math.ceil((region.maxX - box.x) * kx) + 1);
+  const ey = Math.min(sh, Math.ceil((region.maxY - box.y) * ky) + 1);
+  if (ex <= sx || ey <= sy) return;
+  if (sx === 0 && sy === 0 && ex === sw && ey === sh) {
+    ctx.drawImage(source, box.x, box.y, box.w, box.h);
+    return;
+  }
+  ctx.drawImage(
+    source,
+    sx,
+    sy,
+    ex - sx,
+    ey - sy,
+    box.x + sx / kx,
+    box.y + sy / ky,
+    (ex - sx) / kx,
+    (ey - sy) / ky,
+  );
 }
 
 /** A grey's sRGB channel, 0–1. */
@@ -358,7 +412,7 @@ export function invertPdfArea(
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, width, height);
   ctx.globalCompositeOperation = "hue";
-  for (const d of draws) ctx.drawImage(d.source, d.x, d.y, d.w, d.h);
+  for (const d of draws) drawWithin(ctx, d.source, d, d.region);
   ctx.globalCompositeOperation = "multiply";
   ctx.fillStyle = cssOf({ r: m, g: m, b: m, a: 1 });
   ctx.fillRect(0, 0, width, height);

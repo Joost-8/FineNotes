@@ -1336,6 +1336,8 @@ export interface InkSurfaceCallbacks {
   canWriteInHand?: (box: TextBoxElement) => boolean;
   /** Open a link's target: a finger tap on linked ink, or Open link on its selection. */
   onOpenLink?: (target: string) => void;
+  /** A tap on a page whose PDF stayed locked: true when it asks for the password again. */
+  onTapLockedPdf?: (path: string) => boolean;
   /** A comment's marker was tapped (`anchor` is the marker). */
   onTapComment?: (index: number, comment: PageComment, anchor: HTMLElement) => void;
   /** The press menu's Comment: pin a new comment at page point `at` of page `index`. */
@@ -6791,11 +6793,10 @@ export class InkSurface {
       if (this.fadeWaiting && now() - this.fadeBegan < SHARPEN_WAIT_MAX_MS) this.armSharpenFade();
       return;
     }
-    const cover = (this.fadeCover ??= createEl("canvas", {
-      cls: "goodobsidian-canvas goodobsidian-canvas-dry goodobsidian-canvas-fading",
-    }));
-    if (typeof cover.animate !== "function") return;
-    this.renderer.coverDry(cover);
+    if (typeof this.renderer.dryCanvas.animate !== "function") return;
+    const cover = (this.fadeCover = this.renderer.coverDry());
+    if (!cover) return;
+    this.paneLayers[1] = this.renderer.dryCanvas;
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: PDF_SHARPEN_FADE_MS,
       easing: "ease-out",
@@ -6838,8 +6839,8 @@ export class InkSurface {
     if (!cover) return;
     cover.remove();
     // WebKit frees a canvas's memory only once it has no size.
-    cover.width = 0;
-    cover.height = 0;
+    cover.width = cover.height = 0;
+    this.fadeCover = null;
   };
 
   private zoomHeld = false;
@@ -18042,16 +18043,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /**
-   * A finger tapped page point `p` of page `index`: follow the link of the
-   * page's PDF there (a planner's tab, an index entry, a web address), if
-   * any. A link to another page of the PDF goes to the notebook page that
-   * shows it. A page whose links are not read yet has them read, and the
-   * tap is followed once they are, if that comes soon (`pdfTextReady`),
-   * unless `wait` is false: a right-click has opened the press menu by then.
+   * A finger tapped page point `p` of page `index`: a locked PDF asks for its
+   * password again (`onTapLockedPdf`); else the PDF's link there is followed
+   * (to the notebook page showing a page it names), read first if need be and
+   * followed if that is soon (`pdfTextReady`), unless `wait` is false: a
+   * right-click has opened the press menu by then.
    */
   private followPdfLink(index: number, p: Pt, tolerance: number, wait = true): boolean {
     const page = this.pageAt(index);
     const source = this.textSource;
+    if (page?.backdrop.kind === "pdf" && this.callbacks.onTapLockedPdf?.(page.backdrop.path))
+      return true;
     if (!page || page.backdrop.kind !== "pdf" || !source?.peekLinks) return false;
     const links = source.peekLinks(page.backdrop, page.geometry);
     if (links === null) {

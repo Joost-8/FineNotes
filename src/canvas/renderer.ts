@@ -748,7 +748,7 @@ export class Renderer {
   private backdropDesk = "";
   private backdropSize = { w: 0, h: 0 };
   /** The pages, blitted from tiles. */
-  private readonly dry: Layer;
+  private dry: Layer;
   /** Whatever is in flight: a stroke, a lasso, a dragged selection or picture. */
   private readonly wet: Layer;
   /**
@@ -3359,14 +3359,31 @@ export class Renderer {
     return out;
   }
 
-  /** Lay `cover` exactly over the dry layer, showing what the dry layer shows now. */
-  coverDry(cover: HTMLCanvasElement): void {
-    const { canvas } = this.dry;
-    cover.width = canvas.width;
-    cover.height = canvas.height;
-    cover.style.cssText = canvas.style.cssText;
-    cover.getContext("2d")?.drawImage(canvas, 0, 0);
-    canvas.after(cover);
+  /** The canvas of the dry layer now: {@link coverDry} replaces it. */
+  get dryCanvas(): HTMLCanvasElement {
+    return this.dry.canvas;
+  }
+
+  /**
+   * Leave the dry layer's canvas, as it is, over a new one that takes its
+   * place: the caller fades the old one away and frees it. Nothing is
+   * copied: on the iPad drawing from the dry canvas waited 100 to 250 ms for
+   * all that was drawn on it, after every zoom and whatever the size copied.
+   * `null`, with nothing changed, where no canvas can be had.
+   */
+  coverDry(): HTMLCanvasElement | null {
+    const old = this.dry.canvas;
+    const canvas = createEl("canvas", { cls: old.className });
+    canvas.width = old.width;
+    canvas.height = old.height;
+    canvas.style.cssText = old.style.cssText;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    old.before(canvas);
+    this.dry = { canvas, ctx };
+    // The new canvas is empty: the next paint is a whole one.
+    this.dryShown = null;
+    return old;
   }
 
   /** Whether page `pageIndex` of a document of `count` pages is on screen. */

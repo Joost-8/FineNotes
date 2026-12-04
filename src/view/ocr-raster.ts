@@ -18,6 +18,7 @@ import {
   pdfAssets,
   releasePdfWorker,
 } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 
 /** A page drawn for OCR: the image, and the page's size in points. */
 export interface OcrRaster {
@@ -81,7 +82,7 @@ export class OcrRasteriser {
       open = (async () => {
         const bytes = await this.readBytes(path);
         // Handed over, not copied: nothing here reads the bytes again.
-        return bytes ? await worker.open(path, bytes) : null;
+        return bytes ? await worker.open(path, bytes, false) : null;
       })();
       this.inWorker.set(path, open);
       open.catch(() => this.inWorker.delete(path));
@@ -96,7 +97,11 @@ export class OcrRasteriser {
         const bytes = await this.readBytes(path);
         if (!bytes) return null;
         const lib = (await loadPdfJs()) as PdfJsLike;
-        return await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+        return await openPdf(
+          lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+          path,
+          false,
+        );
       })();
       this.onThread.set(path, doc);
       doc.catch(() => this.onThread.delete(path));
