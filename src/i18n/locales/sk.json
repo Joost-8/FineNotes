@@ -2281,7 +2281,7 @@
   "settings.desynchronized.line": "Kreslí atrament s menším oneskorením. Vypnite, ak je skreslený.",
   "settings.debugHud.line": "Vypisuje surové udalosti pera a dotyku nad stranou.",
   "settings.predictInk.name": "Kresliť pred perom",
-  "settings.predictInk.line": "Experimentálne: odhadne dráhu pera, aby tah menej zaostával.",
+  "settings.predictInk.line": "Experimentálne, pre staré zariadenia alebo s oneskorením.",
   "settings.barrel.bothLine": "Pri písaní aj kliknutím nad stranou.",
   "settings.barrel.whileWriting": "Pri písaní",
   "settings.recognition.auto": "Cloud AI, samo po písaní",

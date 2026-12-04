@@ -2281,7 +2281,7 @@
   "settings.desynchronized.line": "Kreslí inkoust s menším zpožděním. Vypněte, je-li zkreslený.",
   "settings.debugHud.line": "Vypisuje surové události pera a dotyku nad stránkou.",
   "settings.predictInk.name": "Kreslit před perem",
-  "settings.predictInk.line": "Experimentální: odhadne dráhu pera, aby tah méně zaostával.",
+  "settings.predictInk.line": "Experimentální, pro staré zařízení nebo s pomalým displejem.",
   "settings.barrel.bothLine": "Při psaní i kliknutím nad stránkou.",
   "settings.barrel.whileWriting": "Při psaní",
   "settings.recognition.auto": "Cloudová AI, sama po psaní",

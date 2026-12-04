@@ -346,7 +346,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Draw ahead of the pen (experimental)
 
 - **Id:** `settingPredictInk`
-- **What:** Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; meant for Android tablets, where the screen shows ink a little late. Turn it off if the ink's end flicks or hooks at turns.
+- **What:** Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; for old or high-latency devices, where the screen shows ink a little late (some Android tablets). Turn it off if the ink's end flicks or hooks at turns.
 - **Where:** Settings › Troubleshooting › Draw ahead of the pen.
 - **Words:** prediction, ink delay, latency, experimental, Android, S Pen
 - **Seen as:** ink lags behind the pen, ink trails the stylus, delay while writing

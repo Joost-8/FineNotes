@@ -9218,6 +9218,7 @@ export class InkSurface {
    */
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
+    this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
     if (this.pressTool === "zoom" || (this.pressTool === null && this.toolState.tool === "zoom")) {
@@ -12195,7 +12196,7 @@ export class InkSurface {
 ` +
       this.hudFrames() +
       `
-${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
+${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd()
     );
   }
 

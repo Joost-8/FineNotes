@@ -141,6 +141,22 @@ describe("PenPrediction", () => {
     expect(prediction.tail(back, toPage, 0.5)).toEqual([]);
   });
 
+  it("shows nothing on the overlay until guesses come, then how they fared", () => {
+    const prediction = new PenPrediction();
+    expect(prediction.hud()).toBe("");
+    // Every guess 10 ms ahead; the first frame draws 3 page px at 2x (6 screen px).
+    prediction.set([{ x: 140, y: 0, t: 10 }], 0);
+    prediction.tail(back, toPage, 0.5);
+    expect(prediction.hud()).toBe("pred=10% 6.0px +10ms");
+    // A guess that turns away draws nothing: the share falls, the length stays.
+    prediction.set([{ x: 100, y: 40, t: 18 }], 10);
+    prediction.tail(back, toPage, 0.5);
+    expect(prediction.hud()).toBe("pred=9% 6.0px +10ms");
+    // Clearing at the lift keeps the figures for the overlay.
+    prediction.clear();
+    expect(prediction.hud()).toBe("pred=9% 6.0px +10ms");
+  });
+
   it("draws nothing once cleared, as at the lift", () => {
     const prediction = new PenPrediction();
     prediction.set([{ x: 140, y: 0 }], 0);

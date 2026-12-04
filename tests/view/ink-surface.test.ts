@@ -3444,6 +3444,7 @@ describe("writing in the Zoom box", () => {
   function boxSurface(extra: State = {}): State {
     return surfaceWith({
       zoomBox: { pageId: "p1", box: { ...box }, originX: box.x },
+      prediction: new PenPrediction(),
       zoomCanvas: {
         getBoundingClientRect: () => ({ left: 10, top: 20, width: 400, height: 200 }),
       },
@@ -3558,6 +3559,7 @@ describe("an Alt press with the Zoom box on", () => {
     const s = surfaceWith({
       toolState: { tool, zoomBox: true },
       zoomBox: null,
+      prediction: new PenPrediction(),
       callbacks: {},
       pressOverrideOf: (press: { altKey?: boolean }) => (press.altKey ? "zoom" : null),
       startZoomMarquee: () => {

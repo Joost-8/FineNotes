@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Tegner blekk med mindre forsinkelse. Av hvis blekket ser rotete ut.",
   "settings.debugHud.line": "Viser de rå penn- og berøringshendelsene over siden.",
   "settings.predictInk.name": "Tegn foran pennen",
-  "settings.predictInk.line": "Eksperimentelt: gjetter pennens vei for å redusere forsinkelsen.",
+  "settings.predictInk.line": "Eksperimentell, for gamle enheter eller med treg visning.",
   "settings.barrel.bothLine": "Mens du skriver, og et klikk over siden.",
   "settings.barrel.whileWriting": "Mens du skriver",
   "settings.recognition.auto": "Sky-KI, av seg selv etter at du skriver",

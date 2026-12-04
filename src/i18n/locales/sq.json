@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Vizaton bojën me më pak vonesë. Çaktivizoje nëse duket e prishur.",
   "settings.debugHud.line": "Shfaq ngjarjet e papërpunuara të stilolapsit dhe prekjes mbi faqe.",
   "settings.predictInk.name": "Vizato përpara lapsit",
-  "settings.predictInk.line": "Eksperimentale: parashikon rrugën e lapsit për më pak vonesë.",
+  "settings.predictInk.line": "Eksperimentale, për pajisje të vjetra ose me vonesë.",
   "settings.barrel.bothLine": "Ndërsa shkruan, dhe një klik mbi faqe.",
   "settings.barrel.whileWriting": "Gjatë shkrimit",
   "settings.recognition.auto": "AI në cloud, vetë pasi shkruan",

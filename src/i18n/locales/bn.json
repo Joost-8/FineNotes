@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "কম দেরিতে কালি আঁকে। কালি এলোমেলো দেখালে বন্ধ করুন।",
   "settings.debugHud.line": "পাতার ওপর কলম ও স্পর্শের কাঁচা ইভেন্ট দেখায়।",
   "settings.predictInk.name": "কলমের আগে আঁকুন",
-  "settings.predictInk.line": "পরীক্ষামূলক: কলম কোথায় যাবে অনুমান করে কালির বিলম্ব কমায়।",
+  "settings.predictInk.line": "পরীক্ষামূলক, পুরোনো বা ধীরে কালি দেখানো ডিভাইসের জন্য।",
   "settings.barrel.bothLine": "লেখার সময়, আর পাতার ওপরে একটি ক্লিক।",
   "settings.barrel.whileWriting": "লেখার সময়",
   "settings.recognition.auto": "ক্লাউড AI, লেখার পর নিজে থেকেই",

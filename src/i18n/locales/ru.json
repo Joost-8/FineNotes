@@ -2281,7 +2281,7 @@
   "settings.desynchronized.line": "Рисует чернила с меньшей задержкой. Выключите при искажениях.",
   "settings.debugHud.line": "Выводит сырые события пера и касаний поверх страницы.",
   "settings.predictInk.name": "Рисовать впереди пера",
-  "settings.predictInk.line": "Экспериментально: угадывает путь пера, чтобы снизить задержку.",
+  "settings.predictInk.line": "Экспериментально, для старых устройств или с задержкой.",
   "settings.barrel.bothLine": "При письме и при щелчке над страницей.",
   "settings.barrel.whileWriting": "При письме",
   "settings.recognition.auto": "Облачный ИИ, сам после письма",

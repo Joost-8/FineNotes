@@ -2194,7 +2194,7 @@
   "settings.desynchronized.line": "Црта мастило с мањим кашњењем. Искључите ако је изобличено.",
   "settings.debugHud.line": "Исписује сирове догађаје пера и додира преко странице.",
   "settings.predictInk.name": "Цртај испред пера",
-  "settings.predictInk.line": "Експериментално: погађа куда иде перо да мастило мање касни.",
+  "settings.predictInk.line": "Експериментално, за старе уређаје или оне са кашњењем.",
   "settings.barrel.bothLine": "Док пишете и кликом изнад странице.",
   "settings.barrel.whileWriting": "Док пишете",
   "settings.recognition.auto": "Облак АИ, сам после писања",

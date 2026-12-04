@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "جوهر را با تأخیر کمتر می‌کشد. اگر جوهر به‌هم‌ریخته بود خاموشش کنید.",
   "settings.debugHud.line": "رویدادهای خام قلم و لمس را روی صفحه نشان می‌دهد.",
   "settings.predictInk.name": "کشیدن جلوتر از قلم",
-  "settings.predictInk.line": "آزمایشی: مسیر قلم را حدس می‌زند تا تأخیر جوهر کمتر شود.",
+  "settings.predictInk.line": "آزمایشی، برای دستگاه‌های قدیمی یا کند در نمایش جوهر.",
   "settings.barrel.bothLine": "هنگام نوشتن، و یک کلیک بالای صفحه.",
   "settings.barrel.whileWriting": "هنگام نوشتن",
   "settings.recognition.auto": "هوش مصنوعی ابری، خودکار پس از نوشتن",

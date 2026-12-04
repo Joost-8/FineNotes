@@ -2020,7 +2020,7 @@
   "settings.desynchronized.line": "Menggambar tinta dengan jeda lebih kecil. Matikan jika tinta kacau.",
   "settings.debugHud.line": "Menampilkan peristiwa pena dan sentuhan mentah di atas halaman.",
   "settings.predictInk.name": "Gambar mendahului pena",
-  "settings.predictInk.line": "Eksperimental: menebak arah pena untuk mengurangi jeda.",
+  "settings.predictInk.line": "Eksperimental, untuk perangkat lama atau yang lambat.",
   "settings.barrel.bothLine": "Saat Anda menulis, dan klik di atas halaman.",
   "settings.barrel.whileWriting": "Saat menulis",
   "settings.recognition.auto": "AI cloud, otomatis setelah Anda menulis",

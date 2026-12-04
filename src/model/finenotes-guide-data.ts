@@ -557,7 +557,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Draw ahead of the pen (experimental)",
     words: "prediction, ink delay, latency, experimental, Android, S Pen",
-    what: "Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; meant for Android tablets, where the screen shows ink a little late. Turn it off if the ink's end flicks or hooks at turns.",
+    what: "Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; for old or high-latency devices, where the screen shows ink a little late (some Android tablets). Turn it off if the ink's end flicks or hooks at turns.",
     where: "Settings › Troubleshooting › Draw ahead of the pen.",
     seen: "ink lags behind the pen, ink trails the stylus, delay while writing",
     settings: ["predictInk"],

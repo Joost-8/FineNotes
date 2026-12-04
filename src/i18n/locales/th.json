@@ -2020,7 +2020,7 @@
   "settings.desynchronized.line": "วาดหมึกโดยหน่วงน้อยลง ปิดหากหมึกดูผิดเพี้ยน",
   "settings.debugHud.line": "แสดงเหตุการณ์ดิบของปากกาและการสัมผัสบนหน้า",
   "settings.predictInk.name": "วาดนำหน้าปากกา",
-  "settings.predictInk.line": "ทดลอง: เดาทิศทางปากกาเพื่อลดความหน่วงของหมึก",
+  "settings.predictInk.line": "ทดลอง สำหรับอุปกรณ์เก่าหรือที่แสดงหมึกช้า",
   "settings.barrel.bothLine": "ขณะคุณเขียน และการคลิกเหนือหน้า",
   "settings.barrel.whileWriting": "ขณะเขียน",
   "settings.recognition.auto": "AI บนคลาวด์ ทำเองหลังคุณเขียน",

@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Tegner blæk med mindre forsinkelse. Fra, hvis blækket ser forkert ud.",
   "settings.debugHud.line": "Viser de rå pen- og berøringshændelser over siden.",
   "settings.predictInk.name": "Tegn foran pennen",
-  "settings.predictInk.line": "Eksperimentelt: gætter pennens vej for at mindske forsinkelsen.",
+  "settings.predictInk.line": "Eksperimentel, til gamle enheder eller dem med forsinkelse.",
   "settings.barrel.bothLine": "Mens du skriver, og et klik over siden.",
   "settings.barrel.whileWriting": "Under skrivning",
   "settings.recognition.auto": "Cloud-AI, af sig selv efter du skriver",

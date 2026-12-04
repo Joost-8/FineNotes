@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Disegna l'inchiostro con meno ritardo. Spegnilo se appare distorto.",
   "settings.debugHud.line": "Mostra sulla pagina gli eventi grezzi di penna e tocco.",
   "settings.predictInk.name": "Disegna davanti alla penna",
-  "settings.predictInk.line": "Sperimentale: intuisce il percorso della penna, meno ritardo.",
+  "settings.predictInk.line": "Sperimentale, per dispositivi vecchi o con schermo lento.",
   "settings.barrel.bothLine": "Mentre scrivi, e un clic sopra la pagina.",
   "settings.barrel.whileWriting": "Mentre scrivi",
   "settings.recognition.auto": "IA nel cloud, da sola dopo che scrivi",

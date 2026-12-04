@@ -2281,7 +2281,7 @@
   "settings.desynchronized.line": "Rysuje atrament z mniejszym opóźnieniem. Wyłącz, jeśli się psuje.",
   "settings.debugHud.line": "Wyświetla surowe zdarzenia pióra i dotyku nad stroną.",
   "settings.predictInk.name": "Rysuj przed piórem",
-  "settings.predictInk.line": "Eksperymentalne: zgaduje tor pióra, by zmniejszyć opóźnienie.",
+  "settings.predictInk.line": "Eksperymentalne, dla starych lub wolno reagujących urządzeń.",
   "settings.barrel.bothLine": "Podczas pisania i po kliknięciu nad stroną.",
   "settings.barrel.whileWriting": "Podczas pisania",
   "settings.recognition.auto": "Chmurowe AI, samo po pisaniu",

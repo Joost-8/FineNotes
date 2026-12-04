@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "ხატავს მელანს ნაკლები დაყოვნებით. გამორთეთ, თუ მელანი აირევა.",
   "settings.debugHud.line": "აჩვენებს კალმისა და შეხების ნედლ მოვლენებს გვერდზე.",
   "settings.predictInk.name": "კალმის წინ დახატვა",
-  "settings.predictInk.line": "ექსპერიმენტული: კალმის გზას ხვდება და დაგვიანებას ამცირებს.",
+  "settings.predictInk.line": "ექსპერიმენტული, ძველი ან ნელი ეკრანის მოწყობილობებისთვის.",
   "settings.barrel.bothLine": "წერისას და დაწკაპებისას გვერდის ზემოთ.",
   "settings.barrel.whileWriting": "წერისას",
   "settings.recognition.auto": "ღრუბლოვანი AI, თავისით წერის შემდეგ",

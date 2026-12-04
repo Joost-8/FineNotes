@@ -2194,7 +2194,7 @@
   "settings.desynchronized.line": "מצייר דיו בפחות השהיה. כבו אם הדיו נראה משובש.",
   "settings.debugHud.line": "מציג את אירועי העט והמגע הגולמיים מעל העמוד.",
   "settings.predictInk.name": "ציור לפני העט",
-  "settings.predictInk.line": "ניסיוני: מנחש לאן העט הולך כדי להפחית את עיכוב הדיו.",
+  "settings.predictInk.line": "ניסיוני, למכשירים ישנים או איטיים בהצגת הדיו.",
   "settings.barrel.bothLine": "בזמן הכתיבה, ולחיצה מעל העמוד.",
   "settings.barrel.whileWriting": "בזמן כתיבה",
   "settings.recognition.auto": "AI בענן, מעצמו אחרי שכותבים",

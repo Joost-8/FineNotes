@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Mürekkebi daha az gecikmeyle çizer. Bozuk görünürse kapat.",
   "settings.debugHud.line": "Ham kalem ve dokunma olaylarını sayfanın üstünde gösterir.",
   "settings.predictInk.name": "Kalemin önüne çiz",
-  "settings.predictInk.line": "Deneysel: kalemin yolunu tahmin edip gecikmeyi azaltır.",
+  "settings.predictInk.line": "Deneysel, eski veya mürekkebi geç gösteren cihazlar için.",
   "settings.barrel.bothLine": "Yazarken ve sayfanın üstünde bir tıklamayla.",
   "settings.barrel.whileWriting": "Yazarken",
   "settings.recognition.auto": "Bulut yapay zekâsı, yazdıktan sonra kendiliğinden",

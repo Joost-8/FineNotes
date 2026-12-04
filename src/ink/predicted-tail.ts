@@ -102,16 +102,39 @@ export function predictedTail(
 export class PenPrediction {
   private samples: readonly PredictedPoint[] = [];
   private at: number | undefined;
+  // For the debug overlay, running averages over moves and frames: how far
+  // ahead the browser's last guess lies (ms), the share of frames that drew
+  // a tail, and its length when drawn (screen px).
+  private moves = 0;
+  private aheadMs = Number.NaN;
+  private drawnShare = 0;
+  private drawnPx = 0;
 
   /** The guesses of one move (surface space), and that move's time. */
   set(samples: readonly PredictedPoint[], at: number): void {
     this.samples = samples;
     this.at = at;
+    this.moves++;
+    const last = samples[samples.length - 1]?.t;
+    if (last !== undefined) this.aheadMs = average(this.aheadMs, last - at);
   }
 
+  /** Forget the guesses (a stroke ended or a new press began); the overlay's figures stay. */
   clear(): void {
     this.samples = [];
     this.at = undefined;
+  }
+
+  /**
+   * The overlay's figure, `pred=<share of frames with a tail>% <its mean
+   * length>px +<how far ahead the guesses reach>ms`; empty until a pen move
+   * brought guesses, so with the setting off the overlay is as it was.
+   */
+  hud(): string {
+    if (this.moves === 0) return "";
+    const ahead = Number.isFinite(this.aheadMs) ? Math.round(this.aheadMs) : "?";
+    const share = Math.round(this.drawnShare * 100);
+    return `pred=${share}% ${this.drawnPx.toFixed(1)}px +${ahead}ms`;
   }
 
   /**
@@ -126,11 +149,37 @@ export class PenPrediction {
   ): number[] {
     if (this.samples.length === 0) return [];
     const guesses = this.samples.map((s) => ({ ...toPage(s), t: s.t }));
-    return predictedTail(back, guesses, this.at, {
+    const out = predictedTail(back, guesses, this.at, {
       maxLength: PREDICT_MAX_PX * pagePx,
       headingGap: PREDICT_HEADING_PX * pagePx,
       maxAheadMs: PREDICT_MAX_MS,
       maxTurnDeg: PREDICT_MAX_TURN_DEG,
     });
+    this.drawnShare += (Number(out.length > 0) - this.drawnShare) * HUD_WEIGHT;
+    if (out.length > 0) {
+      const n = back.length - (back.length % 2);
+      const px = pathLength(back[n - 2], back[n - 1], out) / (pagePx > 0 ? pagePx : 1);
+      this.drawnPx = average(this.drawnPx || Number.NaN, px);
+    }
+    return out;
   }
+}
+
+/** The weight of the newest reading in the overlay's running averages. */
+const HUD_WEIGHT = 0.1;
+
+/** A running average; NaN (no reading yet) takes the first value. */
+function average(mean: number, value: number): number {
+  return Number.isFinite(mean) ? mean + (value - mean) * HUD_WEIGHT : value;
+}
+
+/** The length of the path from (x, y) through the flat `pts`. */
+function pathLength(x: number, y: number, pts: readonly number[]): number {
+  let length = 0;
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    length += Math.hypot(pts[i] - x, pts[i + 1] - y);
+    x = pts[i];
+    y = pts[i + 1];
+  }
+  return length;
 }

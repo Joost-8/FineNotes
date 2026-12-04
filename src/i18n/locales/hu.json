@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Kisebb késéssel rajzolja a tintát. Kapcsold ki, ha a tinta torz.",
   "settings.debugHud.line": "Kiírja a nyers toll- és érintéseseményeket az oldal fölé.",
   "settings.predictInk.name": "Rajzolás a toll előtt",
-  "settings.predictInk.line": "Kísérleti: megsejti a toll útját, hogy kisebb legyen a késés.",
+  "settings.predictInk.line": "Kísérleti, régi vagy lassan megjelenítő eszközökhöz.",
   "settings.barrel.bothLine": "Írás közben, és kattintás az oldal fölött.",
   "settings.barrel.whileWriting": "Írás közben",
   "settings.recognition.auto": "Felhős MI, magától az írás után",

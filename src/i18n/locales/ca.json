@@ -2107,7 +2107,7 @@
   "settings.desynchronized.line": "Dibuixa la tinta amb menys retard. Desactiva-ho si es veu malmesa.",
   "settings.debugHud.line": "Mostra els esdeveniments bruts del bolígraf i el tacte sobre la pàgina.",
   "settings.predictInk.name": "Dibuixa per davant del llapis",
-  "settings.predictInk.line": "Experimental: preveu on va el llapis per reduir el retard.",
+  "settings.predictInk.line": "Experimental, per a dispositius antics o amb retard.",
   "settings.barrel.bothLine": "Mentre escrius, i un clic per sobre de la pàgina.",
   "settings.barrel.whileWriting": "Mentre escrius",
   "settings.recognition.auto": "IA al núvol, sola després d'escriure",
