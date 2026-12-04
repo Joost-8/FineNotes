@@ -1362,7 +1362,7 @@ export class LibraryView extends ItemView {
         open();
       }
     });
-    this.makeDraggable(card, folder.path);
+    this.makeDraggable(card, folder.path, art);
     this.makeDropTarget(card, folder.path);
     card.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -2541,15 +2541,20 @@ export class LibraryView extends ItemView {
   /** A notebook (its own folder, when it has one) or folder lifted by a drag; dropped on a folder tile it moves in. */
   private dragging: string | null = null;
 
-  private makeDraggable(card: HTMLElement, path: string): void {
-    card.draggable = true;
-    card.addEventListener("dragstart", (event) => {
+  /**
+   * `handle` is what is dragged, and so what the iPad lifts under the finger:
+   * the whole card unless given. A folder passes its picture, or iPadOS lifts
+   * its notebook-shaped cover box, empty space and name included.
+   */
+  private makeDraggable(card: HTMLElement, path: string, handle: HTMLElement = card): void {
+    handle.draggable = true;
+    handle.addEventListener("dragstart", (event) => {
       this.dragging = this.actions.unit(path);
       event.dataTransfer?.setData("text/plain", path);
       if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
       card.addClass("is-dragging");
     });
-    card.addEventListener("dragend", () => {
+    handle.addEventListener("dragend", () => {
       this.dragging = null;
       card.removeClass("is-dragging");
       this.contentEl

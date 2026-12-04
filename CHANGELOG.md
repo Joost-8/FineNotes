@@ -55,6 +55,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Home: holding a folder lifts just the folder, not an empty notebook-shaped card around it with its name.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).
