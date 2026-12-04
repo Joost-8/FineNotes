@@ -114,7 +114,12 @@ import {
   syncLinkIndex,
   updatePageTranscripts,
 } from "../recognition/page-transcripts";
-import { adoptTaskStates, notebookTasks, syncTaskIndex } from "../recognition/task-index";
+import {
+  adoptTaskStates,
+  notebookTasks,
+  syncTaskIndex,
+  ticksDiff,
+} from "../recognition/task-index";
 import { makeTask } from "../model/tasks";
 import { type RenderedPage, renderPageForAi } from "../recognition/page-render";
 import {
@@ -1346,8 +1351,10 @@ export class InkView extends TextFileView {
     const sameFile = this.file !== null && this.file.path === this.loadedPath;
     const again = reread && sameFile && !this.guard.locked;
     // A text this view loaded or wrote itself: nothing new is on disk, so the
-    // notebook, and its undo history, stay as they are (FineNotes#273).
-    if (again && this.ownTexts.has(data)) {
+    // notebook, and its undo history, stay as they are (FineNotes#273). Not a
+    // box changed back in a page-file notebook's note, whose ink is elsewhere (#413).
+    const own = again && this.ownTexts.has(data);
+    if (own && !(this.devicePages && ticksDiff(data, this.knownText))) {
       this.diskReloads.own++;
       // An older one, perhaps put back by a sync: the file gets this view's again.
       this.saveRequest();
@@ -1517,6 +1524,9 @@ export class InkView extends TextFileView {
       return;
     }
     this.doc = load.doc;
+    // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
+    if (this.ticksPending && !load.syncing) this.adoptTicks(this.ticksPending);
+    if (!load.syncing) this.ticksPending = null;
     if (load.newer.length > 0) {
       if (this.devicePagesNoticed !== shown.path) new Notice(t("view.notice.newerFormat"), 10000);
       this.devicePagesNoticed = shown.path;
@@ -1529,9 +1539,6 @@ export class InkView extends TextFileView {
       this.devicePagesNoticed = null;
       // Files it points at that moved while it was closed (#14).
       if (this.relinkDoc() > 0) this.requestSave();
-      // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
-      if (this.ticksPending) this.adoptTicks(this.ticksPending);
-      this.ticksPending = null;
       // Pages from other devices: the companion PDF may be behind them.
       this.companion.changed();
     }

@@ -27,6 +27,7 @@ import {
   formatTaskIndex,
   notebookTasks,
   syncTaskIndex,
+  ticksDiff,
 } from "../../src/recognition/task-index";
 import { readTextSection, writeTextSection } from "../../src/recognition/text-layer";
 
@@ -132,6 +133,14 @@ describe("adoptTaskStates", () => {
     expect(adoptTaskStates(doc, body, base)).toEqual(["p2"]);
     expect(doc.pages[0].textBoxes[0].text).toBe(`Shopping\n${TASK_DONE}milk\n${TASK_DONE}eggs`);
     expect(doc.pages[1].tasks?.[0].done).toBe(true);
+  });
+
+  it("ticksDiff tells a box changed in the note from other changes", () => {
+    const doc = notebook();
+    const body = syncTaskIndex("Intro", notebookTasks(doc));
+    expect(ticksDiff(body, body.replace("- [ ] milk", "- [x] milk"))).toBe(true);
+    expect(ticksDiff(body, body.replace("Intro", "Intro, edited"))).toBe(false);
+    expect(ticksDiff(body, null)).toBe(false);
   });
 
   it("with the note last read, takes a line that is new in the note", () => {

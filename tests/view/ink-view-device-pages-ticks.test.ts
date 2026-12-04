@@ -119,6 +119,18 @@ describe("InkView: ticks made in the note reach a notebook kept as page files (#
     expect(boxText(view)).toBe("☑ Buy milk");
   });
 
+  it("takes ticks into a notebook with a page from a newer FineNotes, which still saves", async () => {
+    const { view } = makeView({ body: TICKED, base: OPEN }, notebook("☐ Buy milk"));
+    (view.devicePages as { load: () => unknown }).load = () => ({
+      doc: notebook("☐ Buy milk"),
+      newer: ["p9"],
+      syncing: false,
+    });
+    await readPages(view);
+    expect(boxText(view)).toBe("☑ Buy milk");
+    expect(view.ticksPending).toBeNull();
+  });
+
   it("waits while the pages are still syncing: they take no edits", async () => {
     const pending = { body: TICKED, base: null };
     const { view, requestSaveOf } = makeView(pending, notebook("☐ Buy milk"), true);

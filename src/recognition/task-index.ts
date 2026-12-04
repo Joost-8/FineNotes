@@ -146,6 +146,15 @@ export function syncTaskIndex(body: string, entries: readonly TaskEntry[]): stri
   return writeTextSection(body, writeTaskIndex(section, next));
 }
 
+/**
+ * Whether the checklist in note `a` differs from the one in `b` (either may
+ * be the whole file text): a box ticked or unticked in the note between them.
+ */
+export function ticksDiff(a: string, b: string | null): boolean {
+  const list = (text: string) => splitTaskIndex(readTextSection(text) ?? "");
+  return b !== null && list(a) !== list(b);
+}
+
 /** The checklist lines of a note body, by block id. */
 function listedIn(body: string): Map<string, ListedTask> {
   return readTaskBlock(splitTaskIndex(readTextSection(body) ?? ""));
