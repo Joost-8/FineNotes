@@ -199,6 +199,7 @@ import {
   paperGeometry,
   paperName,
 } from "../model/paper-library";
+import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
 import { PdfTabStrip, PdfTabsPopover, type StripTab } from "./pdf-tab-strip";
 import {
@@ -9008,7 +9009,8 @@ export class InkView extends TextFileView {
         const spacing = typed === null ? null : storedMarginSpacing(p, choice.paper, typed);
         return {
           page: p,
-          margin: marginFor(p, choice.side, choice.percent),
+          // Arranged margins no side makes keep their shape: only the paper changes.
+          margin: choice.side === "custom" ? was.margin : marginFor(p, choice.side, choice.percent),
           paper: choice.paper,
           spacing,
         };
@@ -9089,9 +9091,35 @@ export class InkView extends TextFileView {
         return { items, pages: pagesCut };
       },
       onChange: change,
+      onArrange: (choice) => this.arrangeMargins(choice, scopes, reach),
       onClose: () => {
         flush();
         this.marginPopover = null;
+      },
+    });
+  }
+
+  /** ⋯ › Margin › Arrange…: the editor over the pages the popover's scope reaches (`arrange-host.ts`). */
+  private arrangeMargins(
+    choice: MarginChoice,
+    scopes: readonly MarginScope[],
+    reach: (scope: MarginScope) => Page[],
+  ): void {
+    const surface = this.surface;
+    const painter = this.thumbBackdrops;
+    this.marginPopover?.close();
+    if (!surface || !painter) return;
+    void openArrangeMargins({
+      app: this.app,
+      painter,
+      scopes,
+      scope: choice.scope,
+      paper: choice.paper,
+      reach,
+      highlighterAlpha: this.settings.highlighterAlpha,
+      apply: (targets) => {
+        surface.applyCommand(new SetPageMargin(targets));
+        this.requestSave();
       },
     });
   }
@@ -9870,6 +9898,17 @@ export class InkView extends TextFileView {
           return this.insertScans([item], t("view.pdf.importLabel"));
         },
         keepBeside,
+        {
+          arrange: (first, initial) =>
+            arrangePdfPage({
+              app: this.app,
+              bytes,
+              pageIndex: first,
+              size: pages[first],
+              shape: unmarginedGeometry(surface.document.pages[surface.currentPage]),
+              initial,
+            }),
+        },
       ).open();
     } catch (error) {
       new Notice(t("view.pdf.importFailed", { message: errorMessage(error) }), 8000);

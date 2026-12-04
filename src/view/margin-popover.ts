@@ -79,6 +79,12 @@ export interface MarginPopoverOptions {
   /** Draw a swatch of `paper` into `canvas`, {@link MARGIN_SWATCH_CSS_WIDTH} CSS px wide. */
   paintPaper?: (canvas: HTMLCanvasElement, paper: MarginPaperChoice) => void;
   onChange: (choice: MarginChoice) => void;
+  /**
+   * "Arrange…": place the page on a sheet of paper by hand (`arrange-modal.ts`).
+   * Shown as the selected choice while the page's margins are one no other
+   * choice makes ("custom"), whose width the slider no longer sets.
+   */
+  onArrange?: (choice: MarginChoice) => void;
   onClose?: () => void;
 }
 
@@ -156,6 +162,7 @@ export class MarginPopover {
   private readonly el: HTMLElement;
   private readonly dispose: Array<() => void> = [];
   private readonly buttons = new Map<MarginSide, HTMLButtonElement>();
+  private arrangeButton: HTMLButtonElement | null = null;
   private readonly papers = new Map<MarginPaperChoice, HTMLButtonElement>();
   private readonly scopes = new Map<MarginScope, HTMLButtonElement>();
   private slider!: HTMLInputElement;
@@ -218,6 +225,14 @@ export class MarginPopover {
         this.change({ side });
       });
       this.buttons.set(side, button);
+    }
+    if (this.options.onArrange) {
+      const button = seg.createEl("button", { cls: "clickable-icon" });
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", t("notebooks.arrange.action"));
+      setIcon(button, "move");
+      button.addEventListener("click", () => this.options.onArrange?.({ ...this.choice }));
+      this.arrangeButton = button;
     }
 
     // Closing a margin with ink in it: asked here, and only while asking.
@@ -346,7 +361,8 @@ export class MarginPopover {
 
   /** `choice`, with every side the ink reaches into kept and the width at least its floor. */
   private allowed(choice: MarginChoice): MarginChoice {
-    if (choice.drop) return choice;
+    // Margins no side choice makes stay as they are: only the paper or scope changes.
+    if (choice.drop || choice.side === "custom") return choice;
     const floor = this.options.floor(choice.scope);
     // Room below is a choice of its own: the host keeps any side margin with
     // ink in it beside it (`keepContent`), and the slider is the room's.
@@ -376,9 +392,12 @@ export class MarginPopover {
     // The track keeps its scale; a value under the ink's floor springs back to it.
     this.slider.value = String(percent);
     syncRangeFill(this.slider);
-    this.slider.disabled = side === "none";
+    // On arranged margins the slider would close them to one side: it waits for a side choice.
+    const custom = side === "custom";
+    this.slider.disabled = side === "none" || custom;
     this.readout.setText(`${percent} %`);
-    this.readout.toggleClass("is-faint", side === "none");
+    this.readout.toggleClass("is-faint", side === "none" || custom);
+    if (this.arrangeButton) mark(this.arrangeButton, custom);
     for (const [option, button] of this.papers) mark(button, option === paper);
     for (const [option, button] of this.scopes) mark(button, option === scope);
     if (this.spacing) {

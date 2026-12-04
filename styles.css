@@ -4959,6 +4959,59 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--interactive-accent);
 }
 
+/* The arrange editor (`arrange-modal.ts`): the sheet, then its paper and size. */
+.modal.goodobsidian-arrange-modal {
+  width: min(560px, 94vw);
+}
+
+.goodobsidian-arrange-preview {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border-radius: var(--gob-radius-m);
+  background: var(--gob-well, var(--background-secondary));
+}
+
+.goodobsidian-arrange-canvas {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--gob-radius-s);
+  box-shadow:
+    0 0 0 1px var(--gob-line),
+    var(--gob-shadow-paper);
+  cursor: grab;
+  touch-action: none;
+}
+
+.goodobsidian-arrange-canvas:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 3px;
+}
+
+/* Read for the guides' colour: a canvas cannot resolve a variable. */
+.goodobsidian-arrange-guide-colour {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  color: var(--color-red, #e03131);
+}
+
+.goodobsidian-arrange-paper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.goodobsidian-arrange-paper select.dropdown {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .goodobsidian-margin-scope button {
   font-size: var(--font-ui-smaller);
   padding: 0 4px;

@@ -1,0 +1,141 @@
+/**
+ * Opening the arrange editor (`arrange-modal.ts`) for the places that use it:
+ * the pages of a notebook (⋯ › Margin › Arrange…) and a PDF page about to be
+ * imported (Import PDF, a new notebook from a PDF). Feeding the editor:
+ * a PDF page is drawn once by pdf.js with its ink over it, a paper page is
+ * painted whole by the thumbnail painter, each without its margins.
+ */
+
+import type { App } from "obsidian";
+import type { BackdropPainter } from "../canvas/renderer";
+import type { Page, PageGeometry } from "../model/document";
+import { pdfPageGeometry } from "../model/scan-commands";
+import { VaultBackdropRenderer } from "./backdrop-renderer";
+import { pdfFrameOf } from "../model/document";
+import {
+  type ArrangedRoom,
+  DEFAULT_ARRANGEMENT,
+  type PageArrangement,
+  arrangedMargin,
+  arrangementOf,
+} from "../model/page-arrange";
+import {
+  type MarginPaperChoice,
+  type MarginScope,
+  type PageMargin,
+  hasMargin,
+  withoutMargins,
+} from "../model/page-margin";
+import { t } from "../i18n/translate";
+import { ArrangeModal } from "./arrange-modal";
+import { type PageDrawer, layered, pageDrawer, pdfPagePicture } from "./arrange-draw";
+
+export interface MarginTarget {
+  page: Page;
+  margin: PageMargin;
+  paper: MarginPaperChoice;
+}
+
+/**
+ * The editor for the pages `reach(scope)` names, the first one shown. Done
+ * hands `apply` each page in the chosen scope with the margins that put its
+ * own frame on the paper chosen, and the paper.
+ */
+export async function openArrangeMargins(options: {
+  app: App;
+  painter: BackdropPainter;
+  scopes: readonly MarginScope[];
+  scope: MarginScope;
+  paper: MarginPaperChoice;
+  reach: (scope: MarginScope) => Page[];
+  highlighterAlpha?: number;
+  apply: (targets: MarginTarget[]) => void;
+}): Promise<void> {
+  const first = options.reach(options.scope)[0];
+  if (!first) return;
+  const bare = withoutMargins(first);
+  const frame = { width: bare.geometry.width, height: bare.geometry.height };
+  const alpha = options.highlighterAlpha;
+  const paintOptions = alpha === undefined ? {} : { highlighterAlpha: alpha };
+  let draw: PageDrawer = pageDrawer(first, options.painter, paintOptions);
+  let release = (): void => undefined;
+  if (first.backdrop.kind === "pdf") {
+    const file = options.app.vault.getFileByPath(first.backdrop.path);
+    try {
+      if (file) {
+        const picture = await pdfPagePicture(
+          await options.app.vault.readBinary(file),
+          first.backdrop.page,
+        );
+        release = () => picture.dispose();
+        draw = layered(
+          picture.draw,
+          pageDrawer(first, options.painter, { ...paintOptions, transparent: true }),
+        );
+      }
+    } catch (error) {
+      console.warn("FineNotes: the arrange editor could not read the PDF", error);
+    }
+  }
+  const initial: PageArrangement = hasMargin(first) ? arrangementOf(first) : DEFAULT_ARRANGEMENT;
+  new ArrangeModal(options.app, {
+    title: t("notebooks.arrange.title"),
+    frame,
+    backdrop: bare.backdrop,
+    painter: options.painter,
+    drawPage: draw,
+    initial,
+    paper: options.paper,
+    scopes: options.scopes,
+    scope: options.scope,
+    onDone: (result) => {
+      const pages = options.reach(result.scope ?? options.scope);
+      options.apply(
+        pages.map((page) => ({
+          page,
+          margin: arrangedMargin(pdfFrameOf(page.backdrop, page.geometry), result.arrangement),
+          paper: result.paper,
+        })),
+      );
+    },
+    onClosed: release,
+  }).open();
+}
+
+/**
+ * The editor for one PDF page about to be imported: `bytes` page `pageIndex`,
+ * `size` PDF points, on the page size it will have in a notebook whose pages
+ * are `shape`. Resolves with the arrangement and paper, or null where the
+ * editor was closed without Done.
+ */
+export async function arrangePdfPage(options: {
+  app: App;
+  bytes: ArrayBuffer;
+  pageIndex: number;
+  size: { width: number; height: number };
+  shape: PageGeometry;
+  initial?: ArrangedRoom | null;
+}): Promise<ArrangedRoom | null> {
+  const picture = await pdfPagePicture(options.bytes, options.pageIndex);
+  const frame = pdfPageGeometry(options.shape, options.size);
+  return new Promise((resolve) => {
+    let chosen: ArrangedRoom | null = null;
+    new ArrangeModal(options.app, {
+      title: t("notebooks.arrange.title"),
+      frame,
+      backdrop: { kind: "pdf", path: "", page: options.pageIndex },
+      // No vault to read from: only the room's paper is painted.
+      painter: new VaultBackdropRenderer(null),
+      drawPage: picture.draw,
+      initial: options.initial?.arrangement ?? DEFAULT_ARRANGEMENT,
+      paper: options.initial?.paper ?? "lined",
+      onDone: (result) => {
+        chosen = { arrangement: result.arrangement, paper: result.paper };
+      },
+      onClosed: () => {
+        picture.dispose();
+        resolve(chosen);
+      },
+    }).open();
+  });
+}
