@@ -6791,11 +6791,10 @@ export class InkSurface {
       if (this.fadeWaiting && now() - this.fadeBegan < SHARPEN_WAIT_MAX_MS) this.armSharpenFade();
       return;
     }
-    const cover = (this.fadeCover ??= createEl("canvas", {
-      cls: "goodobsidian-canvas goodobsidian-canvas-dry goodobsidian-canvas-fading",
-    }));
-    if (typeof cover.animate !== "function") return;
-    this.renderer.coverDry(cover);
+    if (typeof this.renderer.dryCanvas.animate !== "function") return;
+    const cover = (this.fadeCover = this.renderer.coverDry());
+    if (!cover) return;
+    this.paneLayers[1] = this.renderer.dryCanvas;
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: PDF_SHARPEN_FADE_MS,
       easing: "ease-out",
@@ -6838,8 +6837,8 @@ export class InkSurface {
     if (!cover) return;
     cover.remove();
     // WebKit frees a canvas's memory only once it has no size.
-    cover.width = 0;
-    cover.height = 0;
+    cover.width = cover.height = 0;
+    this.fadeCover = null;
   };
 
   private zoomHeld = false;

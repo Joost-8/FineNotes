@@ -93,6 +93,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- In a PDF notebook the next page, seen from the edge of the one you are
+  reading, is drawn sharp once the view rests (#388).
+- Zooming a PDF notebook on a tablet holds up less as the sharper page comes
+  in.
 - Search this notebook in a big book: typing and reading the book's text no
   longer hold up the app, in the sidebar or the list of pages. Pressing several
   results one after another stays on the last one; an earlier result could fly
