@@ -20,6 +20,8 @@
  */
 
 import { type App, Modal, setIcon } from "obsidian";
+import { placeMarginInk } from "../model/arrange-command";
+import { cancelsStylusTouch } from "../input/stylus-touch";
 import { pageLinesOf } from "../canvas/arrange-lines";
 import { type BackdropPainter, renderPageThumbnail } from "../canvas/renderer";
 import { t } from "../i18n/translate";
@@ -33,6 +35,7 @@ import {
   PILL_THICKNESS_CSS,
   SNAP_CSS,
   centreFrame,
+  passScale,
   dragSheet,
   edgeGuideSegments,
   fitView,
@@ -86,6 +89,8 @@ export interface ArrangeOptions {
   floor?: PageMargin;
   /** The smallest sheet: what lies across the frame is kept whole on it. */
   minSheet?: Size;
+  /** What is written in the margins ({@link marginInkOf}): drawn where Done puts it. */
+  marginInk?: Page | null;
   /** How far the frame may be scaled from `content`, for the text on it. */
   range?: ScaleRange | null;
   /** The page's own paper or PDF, without margins: the room's lines continue its. */
@@ -109,6 +114,8 @@ const BITMAP_EDGE = 1000;
 const STAGE_MAX_WIDTH = 440;
 /** Room left round the sheet, CSS px: the pills sit half outside it. */
 const FIT_PAD = 34;
+/** While dragging, a paper or ink pass is rebuilt at most this often, ms. */
+const LAYER_REBUILD_MS = 90;
 /** A frame corner dot's drawn radius, CSS px. */
 const DOT_RADIUS = 7;
 /** A sheet corner dot's drawn radius, CSS px. */
@@ -150,6 +157,11 @@ export class ArrangeModal extends Modal {
   private readonly paperButtons = new Map<MarginPaperChoice, HTMLButtonElement>();
   private readonly scopeButtons = new Map<MarginScope, HTMLButtonElement>();
   private onResize: (() => void) | null = null;
+  /** The sheet's paper and the margin ink, drawn at page scale and kept until what they show changes. */
+  private readonly layers = new Map<
+    string,
+    { key: string; canvas: HTMLCanvasElement; at: number }
+  >();
 
   constructor(
     app: App,
@@ -205,6 +217,8 @@ export class ArrangeModal extends Modal {
     this.closeWatch = null;
     if (this.bitmap) releaseCanvas(this.bitmap);
     this.bitmap = null;
+    for (const layer of this.layers.values()) releaseCanvas(layer.canvas);
+    this.layers.clear();
     this.canvas = null;
     this.contentEl.empty();
     this.options.onClosed?.();
@@ -439,16 +453,35 @@ export class ArrangeModal extends Modal {
     // look alike wherever they fall, which a rule drawn small would not.
     const ownPaper = this.options.backdrop.kind !== "pdf";
     if (ownPaper || this.paper !== "plain") {
-      const room = createEl("canvas");
-      const sheet = this.roomPage(layout);
-      renderPageThumbnail(room, sheet, this.options.painter, sheet.geometry.width, 1, {
-        usePressure: false,
-        ...(ownPaper ? {} : { transparent: true }),
-        ruleWeight: Math.max(1, 1 / k),
-      });
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(room, sheetBox.x, sheetBox.y, sheetBox.w, sheetBox.h);
-      releaseCanvas(room);
+      // The pass is capped (PASS_PIXELS) and kept while the sheet, the frame and
+      // the paper stay as they are; while a finger drags, a new one is made at
+      // most every LAYER_REBUILD_MS and the last stands in between.
+      const scale = passScale(layout.sheet);
+      const room = this.layer(
+        "paper",
+        `${this.paper}|${JSON.stringify(layout)}|${Math.round(k * 100)}`,
+        () => {
+          const canvas = createEl("canvas");
+          const sheet = this.roomPage(layout);
+          renderPageThumbnail(
+            canvas,
+            sheet,
+            this.options.painter,
+            Math.round(sheet.geometry.width * scale),
+            1,
+            {
+              usePressure: false,
+              ...(ownPaper ? {} : { transparent: true }),
+              ruleWeight: Math.max(1, scale / k),
+            },
+          );
+          return canvas;
+        },
+      );
+      if (room) {
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(room, sheetBox.x, sheetBox.y, sheetBox.w, sheetBox.h);
+      }
     }
 
     const f = layout.frame;
@@ -465,6 +498,26 @@ export class ArrangeModal extends Modal {
     ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
     ctx.lineWidth = dpr;
     ctx.strokeRect(fx, fy, f.width * k, f.height * k);
+
+    // What is written in the margins, where Done will put it.
+    const marginInk = this.options.marginInk;
+    if (marginInk) {
+      const ink = this.layer("ink", JSON.stringify(layout), () => {
+        const placed = placeMarginInk(marginInk, arrangementFrom(layout.sheet, layout.frame));
+        const canvas = createEl("canvas");
+        const scale = passScale(placed.geometry);
+        renderPageThumbnail(
+          canvas,
+          placed,
+          this.options.painter,
+          Math.round(placed.geometry.width * scale),
+          1,
+          { usePressure: false, transparent: true },
+        );
+        return canvas;
+      });
+      if (ink) ctx.drawImage(ink, sheetBox.x, sheetBox.y, sheetBox.w, sheetBox.h);
+    }
 
     const accent = this.accent();
     if (this.guides.length > 0) {
@@ -527,6 +580,25 @@ export class ArrangeModal extends Modal {
     }
   }
 
+  /**
+   * The layer `slot` for `key`, built by `build` when the key changed. While a
+   * finger is down a changed key rebuilds at most every LAYER_REBUILD_MS: the
+   * one before stands in, so a drag costs a pass a few times a second.
+   */
+  private layer(slot: string, key: string, build: () => HTMLCanvasElement): HTMLCanvasElement {
+    const held = this.layers.get(slot);
+    if (held && held.key === key) return held.canvas;
+    const now = performance.now();
+    if (held && this.mode && now - held.at < LAYER_REBUILD_MS) {
+      this.schedule();
+      return held.canvas;
+    }
+    if (held) releaseCanvas(held.canvas);
+    const canvas = build();
+    this.layers.set(slot, { key, canvas, at: now });
+    return canvas;
+  }
+
   private accent(): string {
     const canvas = this.canvas;
     if (!canvas) return "#7c5cff";
@@ -568,6 +640,14 @@ export class ArrangeModal extends Modal {
   }
 
   private bindPointer(canvas: HTMLCanvasElement): void {
+    // The Pencil stays its own on iPadOS: a held Pencil would end in pointercancel
+    // and Scribble would claim the stroke, as on the page (`input/stylus-touch`).
+    const stylus = (event: TouchEvent): void => {
+      if (cancelsStylusTouch(event.type, event.changedTouches)) event.preventDefault();
+    };
+    for (const type of ["touchstart", "touchmove"] as const) {
+      canvas.addEventListener(type, stylus, { passive: false });
+    }
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 && event.pointerType === "mouse") return;
       if (this.mode) return;

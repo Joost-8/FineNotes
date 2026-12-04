@@ -235,6 +235,19 @@ export function toCss(view: PreviewView, page: { x: number; y: number }): { x: n
   return { x: view.ox + page.x * view.k, y: view.oy + page.y * view.k };
 }
 
+/** The most pixels one page-scale pass of the preview draws: iOS limits a canvas, and a frame is repainted often. */
+export const PASS_PIXELS = 4_000_000;
+
+/**
+ * How much of page scale the preview's paper and ink passes are drawn at: 1
+ * (a page px is a canvas px) unless the sheet would need more than
+ * {@link PASS_PIXELS}, then the share that fits.
+ */
+export function passScale(sheet: Size, maxPixels = PASS_PIXELS): number {
+  const area = sheet.width * sheet.height;
+  return area > maxPixels && area > 0 ? Math.sqrt(maxPixels / area) : 1;
+}
+
 /** The preview's stage size, CSS px: as wide as `maxWidth` allows, no taller than `maxHeight`. */
 export function stageSize(maxWidth: number, maxHeight: number): Size {
   return {

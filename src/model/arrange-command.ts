@@ -101,6 +101,43 @@ export function arrangeStep(
   return { old, plan, paper: nextPaper };
 }
 
+/**
+ * What `page` holds off its slide (a note in the margin): a copy to draw in
+ * the editor's preview, null where there is none. Arranged with
+ * {@link placeMarginInk}.
+ */
+export function marginInkOf(page: Page): Page | null {
+  const old = pdfFrameOf(page.backdrop, page.geometry);
+  const copy = structuredClone(page);
+  let any = false;
+  for (const kind of KINDS) {
+    const list = listOf(copy, kind) as unknown[];
+    const kept = list.filter((element) => {
+      const span = spanOf(kind, element);
+      if (!span) return false;
+      return !onSlide(bandsOf(old, [(span.minX + span.maxX) / 2, (span.minY + span.maxY) / 2]));
+    });
+    if (kept.length > 0) any = true;
+    (copy as unknown as Record<string, unknown>)[kind] = kept;
+  }
+  copy.comments = [];
+  copy.sections = [];
+  copy.regions = [];
+  return any ? copy : null;
+}
+
+/**
+ * The margin ink `marginInk` ({@link marginInkOf}) as `arrangement` places it:
+ * the page the editor draws over its sheet, the very placement Done makes.
+ */
+export function placeMarginInk(marginInk: Page, arrangement: PageArrangement): Page {
+  const copy = structuredClone(marginInk);
+  new ArrangePages([{ page: copy, arrangement, paper: "plain" }]).apply({
+    pages: [copy],
+  } as unknown as InkDocument);
+  return { ...copy, backdrop: { kind: "blank" } };
+}
+
 /** Give each page the arrangement asked for: one step, one undo takes every page back. */
 export class ArrangePages implements Command {
   readonly label = t("surface.command.margin");

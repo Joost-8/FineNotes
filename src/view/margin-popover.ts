@@ -230,7 +230,8 @@ export class MarginPopover {
       const button = seg.createEl("button", { cls: "clickable-icon" });
       button.setAttribute("role", "radio");
       button.setAttribute("aria-label", t("notebooks.arrange.action"));
-      setIcon(button, "move");
+      // Not "move": that is Explore graph's. A sheet with its proportions.
+      setIcon(button, "proportions");
       button.addEventListener("click", () => this.options.onArrange?.({ ...this.choice }));
       this.arrangeButton = button;
     }
@@ -325,7 +326,7 @@ export class MarginPopover {
    */
   private askBeforeClosing(): boolean {
     const floor = this.options.floor(this.choice.scope);
-    if (!floor.left && !floor.right && !floor.bottom) return false;
+    if (!floor.left && !floor.right && !floor.bottom && !floor.top) return false;
     const { items, pages } = this.options.cut?.(this.choice.scope) ?? { items: 0, pages: 0 };
     if (items === 0) {
       // Only things that reach onto the page are there: nothing is deleted.
@@ -388,12 +389,14 @@ export class MarginPopover {
 
   private sync(): void {
     const { side, percent, paper, scope } = this.choice;
-    for (const [option, button] of this.buttons) mark(button, option === side);
+    // Ink above the frame keeps its room: no side choice makes that, so None is not what is shown.
+    const kept = side === "none" && Boolean(this.options.floor(scope).top);
+    for (const [option, button] of this.buttons) mark(button, option === side && !kept);
     // The track keeps its scale; a value under the ink's floor springs back to it.
     this.slider.value = String(percent);
     syncRangeFill(this.slider);
     // On arranged margins the slider would close them to one side: it waits for a side choice.
-    const custom = side === "custom";
+    const custom = side === "custom" || kept;
     this.slider.disabled = side === "none" || custom;
     this.readout.setText(`${percent} %`);
     this.readout.toggleClass("is-faint", side === "none" || custom);

@@ -21,7 +21,7 @@ const ROOMS: Record<RoomPick, { icon: string; label: () => string }> = {
   none: { icon: "square-slash", label: () => t("notebooks.pdfImport.roomNone") },
   beside: { icon: "panel-right", label: () => t("notebooks.pdfImport.roomBeside") },
   below: { icon: "panel-bottom", label: () => t("notebooks.pdfImport.roomBelow") },
-  arrange: { icon: "move", label: () => t("notebooks.arrange.action") },
+  arrange: { icon: "proportions", label: () => t("notebooks.arrange.action") },
 };
 
 export interface PdfImportOptions {

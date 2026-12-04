@@ -9,7 +9,7 @@
 import type { App } from "obsidian";
 import type { BackdropPainter } from "../canvas/renderer";
 import type { Page, PageGeometry } from "../model/document";
-import { ArrangePages, arrangeStep } from "../model/arrange-command";
+import { ArrangePages, arrangeStep, marginInkOf } from "../model/arrange-command";
 import type { Command } from "../model/commands";
 import {
   type ArrangedRoom,
@@ -82,6 +82,7 @@ export async function openArrangeMargins(options: {
     resizable: resizableFrame(first),
     floor: arrangeFloor(first),
     minSheet: arrangeMinSheet(first),
+    marginInk: marginInkOf(first),
     range: slideScaleRange(first),
     backdrop: arrangeBackdrop(first),
     painter: options.painter,
