@@ -526,7 +526,7 @@ export function withoutFrame<T extends Backdrop>(backdrop: T): T {
     marginSpacing: _spacing,
     sheet: _sheet,
     ...rest
-  } = backdrop as Backdrop & { sheet?: true };
+  } = backdrop;
   return rest as T;
 }
 

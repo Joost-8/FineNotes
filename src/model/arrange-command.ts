@@ -242,14 +242,14 @@ export class ArrangePages implements Command {
       page.backdrop = withoutFrame(page.backdrop);
     } else {
       const { marginPaper: _paper, marginSpacing: _spacing, ...rest } = page.backdrop;
-      const { sheet: _sheet, ...plain } = rest as typeof rest & { sheet?: true };
+      const { sheet: _sheet, ...plain } = rest;
       page.backdrop = {
         ...plain,
         frame: { ...next },
         ...(scaled ? { sheet: true as const } : {}),
         ...(paper !== "plain" ? { marginPaper: paper } : {}),
         ...(paper !== "plain" && pitch !== undefined ? { marginSpacing: pitch } : {}),
-      } as Backdrop;
+      };
     }
     page.geometry = plan.geometry;
     return record;
