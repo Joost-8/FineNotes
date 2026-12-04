@@ -1940,8 +1940,7 @@ export class InkView extends TextFileView {
     // Waited too long: made now, in the gap between two strokes.
     if (this.writeHold.overdue(t)) void this.saveNow();
     this.quietTimer = window.setTimeout(() => this.penQuiet(), this.writeHold.quietIn(t));
-    if (this.wordsChecked && !this.onPdfTab)
-      this.wordCheckWait.in(this.writeHold.checkQuietIn(t));
+    if (this.wordsChecked && !this.onPdfTab) this.wordCheckWait.in(this.writeHold.checkQuietIn(t));
   }
 
   /**

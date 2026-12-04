@@ -40,7 +40,8 @@ const { encodeDocument } = await import("../../src/model/serialize");
 const { VENDORS } = await import("../../src/recognition/llm-request");
 const { StartupLog } = await import("../../src/view/startup-log");
 const dotIds = await import("../../src/model/dot-ids");
-const { CHECK_QUIET_MS, MAX_SAVE_HOLD_MS, QUIET_MS, SAVE_QUIET_MS } = await import("../../src/view/write-hold");
+const { CHECK_QUIET_MS, MAX_SAVE_HOLD_MS, QUIET_MS, SAVE_QUIET_MS } =
+  await import("../../src/view/write-hold");
 
 type View = InstanceType<typeof InkView>;
 
