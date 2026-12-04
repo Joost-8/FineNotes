@@ -63,6 +63,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- A task ticked in the Tasks plugin stays ticked: since 3.0 the notebook
+  wrote it back as not done at its next save, keeping the done date (#413).
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).

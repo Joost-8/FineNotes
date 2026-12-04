@@ -1430,8 +1430,8 @@ export class InkView extends TextFileView {
     // Files it points at that moved while it was closed (#14), and notes
     // its links lead to that Obsidian renamed in the links list.
     if (doc && !held && this.relinkDoc() + this.adoptRenamedLinks(body) > 0) this.requestSave();
-    // Ticks made in the note (the Tasks plugin) since the notebook wrote it.
-    if (doc && !held) this.adoptTicks(body);
+    // Ticks made in the note (the Tasks plugin); with page files, once they are read (#413).
+    if (doc && !held && !pageFolder) this.adoptTicks(body);
     this.handOverWaitingPages(this.loadedPath, this.file?.path ?? null);
     // What this view carried over is not on disk yet.
     if (merged) this.requestSave();
@@ -1524,6 +1524,8 @@ export class InkView extends TextFileView {
       this.devicePagesNoticed = null;
       // Files it points at that moved while it was closed (#14).
       if (this.relinkDoc() > 0) this.requestSave();
+      // Ticks made in the note, into the pages just read: else a save unticks them (#413).
+      this.adoptTicks(this.noteBody);
       // Pages from other devices: the companion PDF may be behind them.
       this.companion.changed();
     }
@@ -1694,10 +1696,7 @@ export class InkView extends TextFileView {
     return renamed;
   }
 
-  /**
-   * Take ticks made in the note's checklist since the notebook wrote it (by
-   * the Tasks plugin, or by hand) into the notebook, and save them in.
-   */
+  /** Ticks made in the note's checklist (the Tasks plugin, or by hand), into the notebook and saved. */
   private adoptTicks(body: string): void {
     if (this.guard.locked) return;
     const pages = adoptTaskStates(this.doc, body);
