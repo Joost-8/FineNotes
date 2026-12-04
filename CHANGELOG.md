@@ -64,6 +64,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Picking a spelling correction leaves nothing underlined, and the word
+  rewritten in your hand shows "Writing it in your style…" (with Don't show
+  again); putting right a word Grape misread no longer offers a rewrite.
 - Home: holding a notebook or folder lifts its picture and you drag it into a folder (no more dark box behind it on the iPad); holding it still a moment longer selects it instead. A picked folder is ringed along its own outline.
 - A task ticked in the Tasks plugin stays ticked: since 3.0 the notebook
   wrote it back as not done at its next save, keeping the done date (#413).

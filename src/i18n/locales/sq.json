@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "Korrigjime me dorën tënde",
   "ai.hand.needsSheet": "Fjala u korrigjua në tekst. Që edhe fjalët e korrigjuara të rishkruhen me dorën tënde, kopjo të paktën {min} rreshta të fletës së ushtrimit. Grape mëson nga e njëjta fletë.",
   "ai.hand.failed": "FineNotes: nuk u shkrua dot me shkrimin tënd.",
+  "ai.hand.writingInStyle": "Po shkruhet në stilin tënd…",
+  "ai.hand.dontShowAgain": "Mos e shfaq më",
   "ai.hand.missing": "FineNotes: shkrimi yt nuk mund të shkruajë me {chars}.",
   "ai.hand.noRoomLine": "FineNotes: fjala do ta shtynte rreshtin jashtë faqes.",
   "ai.hand.noRoom": "FineNotes: teksti nuk ngjitet në këtë faqe poshtë kutisë.",

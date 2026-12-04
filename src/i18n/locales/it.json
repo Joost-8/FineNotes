@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "Correzioni con la tua mano",
   "ai.hand.needsSheet": "La parola è stata corretta nel testo. Perché le parole corrette siano anche riscritte con la tua mano, copia almeno {min} righe del foglio di pratica. Grape impara dallo stesso foglio.",
   "ai.hand.failed": "FineNotes: impossibile scriverla con la tua grafia.",
+  "ai.hand.writingInStyle": "Scrittura nel tuo stile…",
+  "ai.hand.dontShowAgain": "Non mostrare più",
   "ai.hand.missing": "FineNotes: la tua grafia non può scrivere con {chars}.",
   "ai.hand.noRoomLine": "FineNotes: la parola spingerebbe la sua riga fuori dalla pagina.",
   "ai.hand.noRoom": "FineNotes: il testo non entra in questa pagina sotto la casella.",

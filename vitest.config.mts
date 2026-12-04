@@ -194,6 +194,8 @@ export default defineConfig({
         "src/view/surface-size.ts",
         "src/view/write-hold.ts",
         "src/view/word-check-timer.ts",
+        "src/view/settled-words.ts",
+        "src/view/writing-notice.ts",
         "src/view/hold-rest.ts",
         "src/view/quiet-work.ts",
         "src/view/pdf-worker-text.ts",

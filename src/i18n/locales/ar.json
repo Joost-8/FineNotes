@@ -4389,6 +4389,8 @@
   "ai.hand.needsSheetTitle": "تصحيحات بخط يدك",
   "ai.hand.needsSheet": "صُحّحت الكلمة في النص. لكي تُكتب الكلمات المصحّحة مجدداً بخط يدك أيضاً، انسخ {min} أسطر على الأقل من ورقة التدرّب. يتعلم Grape من الورقة نفسها.",
   "ai.hand.failed": "FineNotes: تعذّرت الكتابة بخط يدك.",
+  "ai.hand.writingInStyle": "تتم كتابتها بأسلوبك…",
+  "ai.hand.dontShowAgain": "عدم الإظهار مجددًا",
   "ai.hand.missing": "FineNotes: لا يمكن كتابة خط يدك بـ {chars}.",
   "ai.hand.noRoomLine": "FineNotes: ستدفع الكلمة سطرها خارج الصفحة.",
   "ai.hand.noRoom": "FineNotes: لا يتسع النص في هذه الصفحة تحت المربع.",

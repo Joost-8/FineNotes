@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "Corrections de votre main",
   "ai.hand.needsSheet": "Le mot a été corrigé dans le texte. Pour que les mots corrigés soient aussi réécrits de votre propre main, copiez au moins {min} lignes de la feuille d'entraînement. Grape apprend de la même feuille.",
   "ai.hand.failed": "FineNotes : impossible d'écrire de votre main.",
+  "ai.hand.writingInStyle": "Écriture dans votre style…",
+  "ai.hand.dontShowAgain": "Ne plus afficher",
   "ai.hand.missing": "FineNotes : votre écriture ne peut pas être produite avec {chars}.",
   "ai.hand.noRoomLine": "FineNotes : le mot ferait sortir sa ligne de la page.",
   "ai.hand.noRoom": "FineNotes : le texte ne tient pas sur cette page sous la zone.",

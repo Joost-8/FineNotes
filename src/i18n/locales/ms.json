@@ -3802,6 +3802,8 @@
   "ai.hand.needsSheetTitle": "Pembetulan dengan tulisan anda",
   "ai.hand.needsSheet": "Perkataan itu telah dibetulkan dalam teks. Supaya perkataan yang dibetulkan turut ditulis semula dengan tulisan anda sendiri, salin sekurang-kurangnya {min} baris helaian latihan. Grape belajar daripada helaian yang sama.",
   "ai.hand.failed": "FineNotes: tidak dapat menulis dengan tulisan tangan anda.",
+  "ai.hand.writingInStyle": "Menulis dalam gaya anda…",
+  "ai.hand.dontShowAgain": "Jangan tunjuk lagi",
   "ai.hand.missing": "FineNotes: tulisan tangan anda tidak dapat menulis {chars}.",
   "ai.hand.noRoomLine": "FineNotes: perkataan itu akan menolak barisnya keluar dari halaman.",
   "ai.hand.noRoom": "FineNotes: teks tidak muat pada halaman ini di bawah kotak.",

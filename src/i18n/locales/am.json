@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "በእጅዎ እርማቶች",
   "ai.hand.needsSheet": "ቃሉ በጽሑፉ ውስጥ ተስተካክሏል። የተስተካከሉ ቃላት በራስዎ እጅ እንደገና እንዲጻፉ ከልምምድ ወረቀቱ ቢያንስ {min} መስመሮችን ይቅዱ። Grape ከዚያው ወረቀት ይማራል።",
   "ai.hand.failed": "FineNotes፦ በእጅ ጽሑፍዎ መጻፍ አልተቻለም።",
+  "ai.hand.writingInStyle": "በእርስዎ የእጅ ጽሑፍ እየተጻፈ ነው…",
+  "ai.hand.dontShowAgain": "ዳግም አታሳይ",
   "ai.hand.missing": "FineNotes፦ የእጅ ጽሑፍዎ በ{chars} ሊጻፍ አይችልም።",
   "ai.hand.noRoomLine": "FineNotes፦ ቃሉ መስመሩን ከገጹ ውጪ ይገፋዋል።",
   "ai.hand.noRoom": "FineNotes፦ ጽሑፉ ከሳጥኑ በታች በዚህ ገጽ ላይ አይመጥንም።",

@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "შესწორებები შენი ხელით",
   "ai.hand.needsSheet": "სიტყვა ტექსტში გასწორდა. იმისთვის, რომ გასწორებული სიტყვები შენივე ხელითაც ხელახლა დაიწეროს, გადაწერე სავარჯიშო ფურცლის სულ მცირე {min} ხაზი. Grape იმავე ფურცლიდან სწავლობს.",
   "ai.hand.failed": "FineNotes: შენი ხელით დაწერა ვერ მოხერხდა.",
+  "ai.hand.writingInStyle": "იწერება შენი სტილით…",
+  "ai.hand.dontShowAgain": "აღარ აჩვენო",
   "ai.hand.missing": "FineNotes: შენი ხელით {chars}-ის დაწერა შეუძლებელია.",
   "ai.hand.noRoomLine": "FineNotes: სიტყვა თავის ხაზს გვერდიდან გააძევებდა.",
   "ai.hand.noRoom": "FineNotes: ტექსტი ამ გვერდზე ველის ქვემოთ არ ეტევა.",

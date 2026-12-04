@@ -3801,6 +3801,8 @@
   "ai.hand.needsSheetTitle": "การแก้ไขด้วยลายมือคุณ",
   "ai.hand.needsSheet": "คำถูกแก้ในข้อความแล้ว หากต้องการให้คำที่แก้ถูกเขียนใหม่ด้วยลายมือของคุณเองด้วย ให้คัดลอกแบบฝึกเขียนอย่างน้อย {min} บรรทัด Grape เรียนรู้จากแบบฝึกเขียนชุดเดียวกัน",
   "ai.hand.failed": "FineNotes: เขียนด้วยลายมือของคุณไม่ได้",
+  "ai.hand.writingInStyle": "กำลังเขียนด้วยสไตล์ของคุณ…",
+  "ai.hand.dontShowAgain": "ไม่ต้องแสดงอีก",
   "ai.hand.missing": "FineNotes: ลายมือของคุณเขียน {chars} ไม่ได้",
   "ai.hand.noRoomLine": "FineNotes: คำนี้จะดันบรรทัดของมันตกขอบหน้า",
   "ai.hand.noRoom": "FineNotes: ข้อความไม่พอดีกับหน้านี้ใต้กล่อง",

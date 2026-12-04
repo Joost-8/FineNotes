@@ -4272,6 +4272,8 @@
   "ai.hand.needsSheetTitle": "Ceartúcháin i do lámhscríbhneoireacht",
   "ai.hand.needsSheet": "Ceartaíodh an focal sa téacs. Chun focail cheartaithe a athscríobh i do lámhscríbhneoireacht féin freisin, cóipeáil {min} líne ar a laghad den bhileog chleachtaidh. Foghlaimíonn Grape ón mbileog chéanna.",
   "ai.hand.failed": "FineNotes: níorbh fhéidir scríobh i do lámhscríbhneoireacht.",
+  "ai.hand.writingInStyle": "Á scríobh i do stíl féin…",
+  "ai.hand.dontShowAgain": "Ná taispeáin arís",
   "ai.hand.missing": "FineNotes: ní féidir do lámhscríbhneoireacht a scríobh le {chars}.",
   "ai.hand.noRoomLine": "FineNotes: bhrúfadh an focal a líne den leathanach.",
   "ai.hand.noRoom": "FineNotes: ní fhéadann an téacs teacht ar an leathanach seo faoin mbosca.",

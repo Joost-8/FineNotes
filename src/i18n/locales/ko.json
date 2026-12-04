@@ -3801,6 +3801,8 @@
   "ai.hand.needsSheetTitle": "내 손글씨로 수정",
   "ai.hand.needsSheet": "단어는 텍스트에서 수정되었어요. 수정한 단어를 내 손글씨로도 다시 쓰려면 연습지를 {min}줄 이상 따라 쓰세요. Grape도 같은 연습지로 학습해요.",
   "ai.hand.failed": "FineNotes: 내 손글씨로 쓰지 못했어요.",
+  "ai.hand.writingInStyle": "내 글씨체로 쓰는 중…",
+  "ai.hand.dontShowAgain": "다시 표시 안 함",
   "ai.hand.missing": "FineNotes: 내 손글씨로는 {chars}을(를) 쓸 수 없어요.",
   "ai.hand.noRoomLine": "FineNotes: 이 단어 때문에 줄이 페이지 밖으로 밀려나요.",
   "ai.hand.noRoom": "FineNotes: 상자 아래에는 텍스트가 이 페이지에 들어가지 않아요.",

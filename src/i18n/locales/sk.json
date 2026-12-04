@@ -4155,6 +4155,8 @@
   "ai.hand.needsSheetTitle": "Opravy vaším rukopisom",
   "ai.hand.needsSheet": "Slovo bolo opravené v texte. Aby sa opravené slová prepisovali aj vaším rukopisom, skopírujte aspoň {min} riadkov cvičného listu. Grape sa učí z toho istého listu.",
   "ai.hand.failed": "FineNotes: nepodarilo sa napísať vaším rukopisom.",
+  "ai.hand.writingInStyle": "Píšem to vaším štýlom…",
+  "ai.hand.dontShowAgain": "Už nezobrazovať",
   "ai.hand.missing": "FineNotes: vaším rukopisom sa nedá napísať {chars}.",
   "ai.hand.noRoomLine": "FineNotes: slovo by vytlačilo riadok mimo strany.",
   "ai.hand.noRoom": "FineNotes: text sa nezmestí na túto stranu pod pole.",

@@ -594,7 +594,13 @@ export default class GoodObsidianPlugin extends Plugin {
   });
 
   /** Known text (a corrected word, a text box, an answer) written in the writer's hand. */
-  readonly writeInHand = new WriteInHand(this.neaten);
+  readonly writeInHand = new WriteInHand(this.neaten, {
+    off: () => this.settings.writingNoticeOff,
+    turnOff: () => {
+      this.settings.writingNoticeOff = true;
+      void this.saveSettings();
+    },
+  });
 
   /** "Help improve Grape", in a build that has it (`view/sharing-load.ts`); else null. */
   sharing: SharingFeature | null = null;

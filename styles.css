@@ -6521,6 +6521,21 @@ button.goodobsidian-cover-swatch.clickable-icon {
   height: 18px;
 }
 
+/* A word's choice in the hint ("Don't show again"), as the off-page toast's Undo. */
+.goodobsidian-text-hint .goodobsidian-text-hint-action.clickable-icon {
+  flex: 0 0 auto;
+  height: var(--gob-touch);
+  padding: 0 12px;
+  border-radius: var(--gob-radius-pill);
+  color: var(--interactive-accent);
+  font-weight: var(--font-semibold, 600);
+  opacity: 1;
+}
+
+.goodobsidian-text-hint .goodobsidian-text-hint-action.is-hidden {
+  display: none;
+}
+
 .goodobsidian-text-hint .goodobsidian-text-hint-close.clickable-icon {
   flex: 0 0 auto;
   width: var(--gob-touch);

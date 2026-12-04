@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "तपाईंको हस्तलेखनमा सुधार",
   "ai.hand.needsSheet": "शब्द पाठमा सच्याइयो। सच्याइएका शब्द तपाईंकै हस्तलेखनमा पनि फेरि लेखिऊन् भन्नाका लागि, अभ्यास पानाका कम्तीमा {min} पङ्क्ति सारेर लेख्नुहोस्। Grape पनि त्यही पानाबाट सिक्छ।",
   "ai.hand.failed": "FineNotes: तपाईंको हस्तलेखनमा लेख्न सकिएन।",
+  "ai.hand.writingInStyle": "तपाईंको शैलीमा लेखिँदै…",
+  "ai.hand.dontShowAgain": "फेरि नदेखाउनुहोस्",
   "ai.hand.missing": "FineNotes: तपाईंको हस्तलेखनले {chars} लेख्न सक्दैन।",
   "ai.hand.noRoomLine": "FineNotes: यो शब्दले आफ्नो पङ्क्ति पृष्ठबाहिर धकेल्छ।",
   "ai.hand.noRoom": "FineNotes: बाकसमुनि यो पृष्ठमा पाठ अट्दैन।",

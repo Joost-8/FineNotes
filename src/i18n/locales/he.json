@@ -4038,6 +4038,8 @@
   "ai.hand.needsSheetTitle": "תיקונים בכתב ידכם",
   "ai.hand.needsSheet": "המילה תוקנה בטקסט. כדי שמילים מתוקנות ייכתבו מחדש גם בכתב ידכם, העתיקו לפחות {min} שורות מדף התרגול. Grape לומד מאותו דף.",
   "ai.hand.failed": "FineNotes: לא ניתן היה לכתוב בכתב ידכם.",
+  "ai.hand.writingInStyle": "כותב בסגנון שלכם…",
+  "ai.hand.dontShowAgain": "אל תציג שוב",
   "ai.hand.missing": "FineNotes: אי אפשר לכתוב את כתב ידכם עם {chars}.",
   "ai.hand.noRoomLine": "FineNotes: המילה הייתה דוחפת את השורה שלה אל מחוץ לעמוד.",
   "ai.hand.noRoom": "FineNotes: הטקסט אינו נכנס בעמוד הזה מתחת לתיבה.",

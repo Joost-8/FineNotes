@@ -48,6 +48,7 @@ import { type RewrittenWord, finishedWords } from "../recognition/writer/known-f
 import type { InkSurface } from "./ink-surface";
 import type { WriteWordInHand } from "./word-check";
 import { WordPopover } from "./word-popover";
+import { type WritingNoticeHost, showWritingNotice } from "./writing-notice";
 
 /** What writes the text: Beautify's service (`NeatenService`). */
 export interface KnownWriter {
@@ -99,7 +100,11 @@ export class WriteInHand {
   /** The setup was started this session (setUp). */
   private setUpAsked = false;
 
-  constructor(private readonly writer: KnownWriter) {}
+  constructor(
+    private readonly writer: KnownWriter,
+    /** "Writing it in your style…" while a corrected word is rewritten, unless turned off. */
+    readonly notice: WritingNoticeHost = { off: () => true, turnOff: () => {} },
+  ) {}
 
   /** Look once whether the writer can write, so the first menu after a launch already knows. */
   warm(): void {
@@ -156,14 +161,14 @@ export class WriteInHand {
     wordIds: readonly string[],
     typed: string,
     locked: () => boolean = () => false,
-  ): Promise<void> {
+  ): Promise<readonly string[]> {
     const page = surface.document.pages.find((p) => p.id === pageId);
     const text = this.writable(typed);
-    if (!page || text === null || locked()) return;
+    if (!page || text === null || locked()) return [];
     const ids = new Set(wordIds);
     const word = page.strokes.filter((s) => ids.has(s.id));
     const at = placeOfWord(writingOf(page), ids);
-    if (!at || word.length === 0) return;
+    if (!at || word.length === 0) return [];
     // The ink the rewrite replaces or moves, as it is now: any change to it ends the work.
     const watched = new Set([...ids, ...at.after]);
     const before = page.strokes.filter((s) => watched.has(s.id));
@@ -172,8 +177,7 @@ export class WriteInHand {
       const still = now?.strokes.filter((s) => watched.has(s.id)) ?? [];
       return locked() || still.length !== before.length || still.some((s, i) => s !== before[i]);
     };
-    // The word's underline shows the work, as the card did.
-    surface.setActiveWordFlag(pageId, wordIds);
+    // No underline shows the work: the word was just put right (the notice says it, `writing-notice.ts`).
     let written: Awaited<ReturnType<KnownWriter["writeKnown"]>> = null;
     let failure: string | null = null;
     try {
@@ -185,18 +189,16 @@ export class WriteInHand {
     } catch (error) {
       console.warn("FineNotes: writing in your hand stopped", error);
       failure = isOutOfMemory(error) ? t("ai.neaten.noMemory") : null;
-    } finally {
-      surface.setActiveWordFlag(null);
     }
-    if (stop()) return;
+    if (stop()) return [];
     if (!written) {
       new Notice(failure ?? t("ai.hand.failed"), 8000);
-      return;
+      return [];
     }
     // The whole text as one unit (a correction may be two words), as the model spaced it.
     const one = written.lines[0].map((s) => ({ pts: s.pts, word: 0 }));
     const [[unit]] = wordsOfLines([one], at.xHeight, pressureOf(word));
-    if (!unit) return;
+    if (!unit) return [];
     const placed = placeWord(unit, at);
     const moved = new Map<string, number[]>();
     if (Math.abs(placed.shift) > 0.5) {
@@ -215,17 +217,24 @@ export class WriteInHand {
     );
     if (right > page.geometry.width) {
       new Notice(t("ai.hand.noRoomLine"), 6000);
-      return;
+      return [];
     }
+    const made: string[] = [];
     const command = neatenCommandFor(
       pageId,
       page.strokes,
       { removed: [...ids], added: placed.strokes.map((pts) => ({ pts, line: 0 })), moved },
       [word[0]],
-      () => surface.newStrokeId(),
+      () => {
+        const id = surface.newStrokeId();
+        made.push(id);
+        return id;
+      },
       t("surface.command.writeInHand"),
     );
-    if (command) surface.applyCommand(command);
+    if (!command) return [];
+    surface.applyCommand(command);
+    return made;
   }
 
   /**
@@ -370,22 +379,36 @@ export function wordInHand(
   locked: () => boolean = () => false,
 ): WriteWordInHand | undefined {
   if (locked()) return undefined;
+  const picked = () => surface.dropWordFlag(pageId, wordIds);
   if (!service.canWrite()) {
-    return { write: () => service.setUp(), writes: () => true, offer: () => {} };
+    const setUp = (): Promise<readonly string[]> => {
+      service.setUp();
+      return Promise.resolve([]);
+    };
+    return { write: setUp, writes: () => true, offer: () => {}, picked };
   }
-  const write = (text: string): void =>
-    void service.rewriteWord(surface, pageId, wordIds, text, locked);
+  const write = (text: string): Promise<readonly string[]> => {
+    const hide = showWritingNotice(surface, service.notice);
+    return service.rewriteWord(surface, pageId, wordIds, text, locked).finally(hide);
+  };
   return {
     write,
+    picked,
     writes: (text) => service.writable(text) !== null,
-    offer: (text) => {
+    offer: (text, written) => {
       if (service.writable(text) === null || locked()) return;
       shown(
         new WordPopover(at, {
           read: text,
           chips: [],
           onChip: () => {},
-          rows: [{ icon: "signature", label: t("ai.word.writeInHand"), run: () => write(text) }],
+          rows: [
+            {
+              icon: "signature",
+              label: t("ai.word.writeInHand"),
+              run: () => void write(text).then(written),
+            },
+          ],
         }),
       );
     },

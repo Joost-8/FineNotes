@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "El yazınla düzeltmeler",
   "ai.hand.needsSheet": "Sözcük metinde düzeltildi. Düzeltilen sözcüklerin kendi el yazınla da yeniden yazılması için alıştırma sayfasından en az {min} satır kopyala. Grape aynı sayfadan öğrenir.",
   "ai.hand.failed": "FineNotes: el yazınla yazılamadı.",
+  "ai.hand.writingInStyle": "Senin tarzında yazılıyor…",
+  "ai.hand.dontShowAgain": "Bir daha gösterme",
   "ai.hand.missing": "FineNotes: el yazın {chars} ile yazılamıyor.",
   "ai.hand.noRoomLine": "FineNotes: sözcük satırını sayfanın dışına itecek.",
   "ai.hand.noRoom": "FineNotes: metin bu sayfada kutunun altına sığmıyor.",

@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "اصلاح‌ها با دست‌خط شما",
   "ai.hand.needsSheet": "واژه در متن اصلاح شد. برای اینکه واژه‌های اصلاح‌شده با دست‌خط خودتان هم دوباره نوشته شوند، دست‌کم {min} سطر از برگهٔ تمرین را بنویسید. Grape از همین برگه یاد می‌گیرد.",
   "ai.hand.failed": "FineNotes: نوشتن با دست‌خط شما ممکن نشد.",
+  "ai.hand.writingInStyle": "در حال نوشتن به سبک شما…",
+  "ai.hand.dontShowAgain": "دیگر نمایش نده",
   "ai.hand.missing": "FineNotes: دست‌خط شما را نمی‌توان با {chars} نوشت.",
   "ai.hand.noRoomLine": "FineNotes: این واژه سطرش را از صفحه بیرون می‌راند.",
   "ai.hand.noRoom": "FineNotes: متن زیر کادر در این صفحه جا نمی‌شود.",

@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "আপনার হাতে সংশোধন",
   "ai.hand.needsSheet": "শব্দটি লেখায় সংশোধন করা হয়েছে। সংশোধিত শব্দগুলোও আপনার নিজের হাতে আবার লেখাতে হলে অনুশীলন শিটের অন্তত {min}টি লাইন কপি করুন। Grape একই শিট থেকে শেখে।",
   "ai.hand.failed": "FineNotes: আপনার হাতের লেখায় লেখা যায়নি।",
+  "ai.hand.writingInStyle": "আপনার ধাঁচে লেখা হচ্ছে…",
+  "ai.hand.dontShowAgain": "আর দেখাবেন না",
   "ai.hand.missing": "FineNotes: আপনার হাতের লেখা {chars} দিয়ে লেখা যায় না।",
   "ai.hand.noRoomLine": "FineNotes: শব্দটি তার লাইনকে পাতার বাইরে ঠেলে দেবে।",
   "ai.hand.noRoom": "FineNotes: বাক্সের নিচে এই পাতায় লেখাটি ধরছে না।",

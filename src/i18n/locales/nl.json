@@ -3921,6 +3921,8 @@
   "ai.hand.needsSheetTitle": "Correcties in jouw hand",
   "ai.hand.needsSheet": "Het woord is in de tekst gecorrigeerd. Om gecorrigeerde woorden ook opnieuw in je eigen hand te laten schrijven, kopieer je minstens {min} regels van het oefenblad. Grape leert van hetzelfde blad.",
   "ai.hand.failed": "FineNotes: kon het niet in je handschrift schrijven.",
+  "ai.hand.writingInStyle": "Schrijven in jouw stijl…",
+  "ai.hand.dontShowAgain": "Niet meer tonen",
   "ai.hand.missing": "FineNotes: je handschrift kan niet worden geschreven met {chars}.",
   "ai.hand.noRoomLine": "FineNotes: het woord zou zijn regel van de pagina duwen.",
   "ai.hand.noRoom": "FineNotes: de tekst past niet op deze pagina onder het vak.",
