@@ -3311,7 +3311,7 @@
   "notebooks.tips.homePreview.title": "預覽筆記本",
   "notebooks.tips.homePreview.body": "在首頁點一下封面可預覽它的頁面。再點一下即可開啟。",
   "notebooks.tips.homeDrag.title": "拖曳到資料夾",
-  "notebooks.tips.homeDrag.body": "在首頁把筆記本封面拖到資料夾上，即可移到那裡。",
+  "notebooks.tips.homeDrag.body": "在首頁按住筆記本封面，再拖到資料夾上，即可移到那裡。多按住不動一會兒則可選取它。",
   "notebooks.tips.folderColour.title": "為資料夾上色",
   "notebooks.tips.folderColour.body": "在首頁開啟資料夾的 ⌄ 選單，選擇「樣式…」即可挑選顏色和圖示。",
   "notebooks.tips.newBoard.title": "無限白板",

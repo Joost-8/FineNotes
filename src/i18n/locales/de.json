@@ -3445,7 +3445,7 @@
   "notebooks.tips.homePreview.title": "In ein Notizbuch spähen",
   "notebooks.tips.homePreview.body": "Auf Start zeigt ein Tippen auf ein Cover eine Vorschau seiner Seiten. Ein zweites Tippen öffnet es.",
   "notebooks.tips.homeDrag.title": "In Ordner ziehen",
-  "notebooks.tips.homeDrag.body": "Ziehe auf Start das Cover eines Notizbuchs auf einen Ordner, um es dorthin zu verschieben.",
+  "notebooks.tips.homeDrag.body": "Halte auf Start das Cover eines Notizbuchs gedrückt und ziehe es dann auf einen Ordner, um es dorthin zu verschieben. Halte es einen Moment länger still, um es auszuwählen.",
   "notebooks.tips.folderColour.title": "Ordner einfärben",
   "notebooks.tips.folderColour.body": "Öffne auf Start das ⌄-Menü eines Ordners und wähle Stil…, um Farbe und Symbol festzulegen.",
   "notebooks.tips.newBoard.title": "Endlose Boards",

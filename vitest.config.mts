@@ -196,7 +196,7 @@ export default defineConfig({
         "src/view/word-check-timer.ts",
         "src/view/settled-words.ts",
         "src/view/writing-notice.ts",
-        "src/view/hold-press.ts",
+        "src/view/hold-rest.ts",
         "src/view/quiet-work.ts",
         "src/view/pdf-worker-text.ts",
         "src/view/background-save.ts",

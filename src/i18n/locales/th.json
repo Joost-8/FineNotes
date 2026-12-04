@@ -3311,7 +3311,7 @@
   "notebooks.tips.homePreview.title": "แอบดูสมุด",
   "notebooks.tips.homePreview.body": "ในหน้าหลัก แตะปกหนึ่งครั้งจะแสดงตัวอย่างหน้า แตะครั้งที่สองเพื่อเปิด",
   "notebooks.tips.homeDrag.title": "ลากเข้าโฟลเดอร์",
-  "notebooks.tips.homeDrag.body": "ในหน้าหลัก ลากปกสมุดไปบนโฟลเดอร์เพื่อย้ายสมุดไปที่นั่น",
+  "notebooks.tips.homeDrag.body": "ในหน้าหลัก กดปกสมุดค้างไว้ แล้วลากไปบนโฟลเดอร์เพื่อย้ายสมุดไปที่นั่น กดค้างนิ่งนานขึ้นอีกเล็กน้อยเพื่อเลือกสมุด",
   "notebooks.tips.folderColour.title": "ใส่สีให้โฟลเดอร์",
   "notebooks.tips.folderColour.body": "ในหน้าหลัก เปิดเมนู ⌄ ของโฟลเดอร์แล้วเลือกสไตล์… เพื่อเลือกสีและไอคอน",
   "notebooks.tips.newBoard.title": "กระดานไม่รู้จบ",

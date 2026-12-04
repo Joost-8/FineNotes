@@ -85,7 +85,7 @@ import { thumbnailRasterScale } from "./page-sidebar";
 import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
-import { bindCardHold } from "./card-hold";
+import { HomeDrag } from "./home-drag";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
 import { VaultPdfSuggestModal } from "./pdf-import-modal";
@@ -155,6 +155,9 @@ import {
   saveNotebookTexts,
   vaultKeyOf,
 } from "./search-store";
+
+/** How often a paint put off for a held card looks again whether it was let go, ms. */
+const HELD_PAINT_RETRY_MS = 150;
 
 /** What the view needs from the plugin. */
 /** What Home's one card is showing. */
@@ -441,7 +444,12 @@ export class LibraryView extends ItemView {
     root.addClass("goodobsidian-library");
     // Obsidian opens the command palette on a pull down; this list pulls to refresh instead.
     root.dataset.ignoreSwipe = "true";
-    bindCardHold(root, (path) => this.pickByHold(path));
+    this.drag = new HomeDrag(root, {
+      unit: (path) => this.actions.unit(path),
+      canMove: (unit, folder) => LibraryActions.canMove(unit, folder),
+      move: (path, folder) => void this.actions.move(path, folder),
+      pick: (path) => this.pickByHold(path),
+    });
 
     const head = root.createDiv({ cls: "goodobsidian-library-head" });
     // The folder rail's own toggle: Obsidian's sidebar button is hidden in the simple look.
@@ -766,6 +774,10 @@ export class LibraryView extends ItemView {
 
   override async onClose(): Promise<void> {
     window.clearTimeout(this.checkTimer);
+    this.drag?.destroy();
+    this.drag = null;
+    window.clearTimeout(this.heldTimer);
+    this.heldPaints.clear();
     this.closed = true;
     this.folderStylePopover?.close();
     this.folderStylePopover = null;
@@ -1050,6 +1062,7 @@ export class LibraryView extends ItemView {
 
   /** One notebook's cards drawn again where they stand: nothing else on the page moves or fades in. */
   private redrawCards(file: TFile): void {
+    if (this.afterHold(`card:${file.path}`, () => this.redrawCards(file))) return;
     const shown = this.cards.get(file.path);
     if (!shown) return;
     this.cards.delete(file.path);
@@ -1073,6 +1086,7 @@ export class LibraryView extends ItemView {
    */
   private paintNow(animate = false): void {
     if (!this.bodyEl) return;
+    if (this.afterHold("page", () => this.paintNow(animate))) return;
     this.before = animate ? new Set() : this.painted;
     this.painted = new Set();
     this.cards.clear();
@@ -1355,14 +1369,15 @@ export class LibraryView extends ItemView {
     card.dataset.holdKey = folder.path;
     const open = (): void =>
       this.selecting ? this.toggleSelected(card, folder.path) : this.openFolder(folder.path);
-    card.addEventListener("click", open);
+    card.addEventListener("click", () => {
+      if (!this.drag?.consumeClick()) open();
+    });
     card.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         open();
       }
     });
-    this.makeDraggable(card, folder.path);
     this.makeDropTarget(card, folder.path);
     card.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -1710,6 +1725,7 @@ export class LibraryView extends ItemView {
     card.toggleClass("is-previewed", this.previewPath === entry.path);
     // One tap shows the preview; a second one on the same cover opens it.
     card.addEventListener("click", () => {
+      if (this.drag?.consumeClick()) return;
       if (this.selecting) {
         this.toggleSelected(card, entry.path);
         return;
@@ -1730,7 +1746,6 @@ export class LibraryView extends ItemView {
         else this.openItem(entry, leftAt);
       }
     });
-    this.makeDraggable(card, entry.path);
     card.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       this.openCardMenu(event, entry);
@@ -2538,50 +2553,37 @@ export class LibraryView extends ItemView {
 
   // --- Dragging into folders ----------------------------------------------------
 
-  /** A notebook (its own folder, when it has one) or folder lifted by a drag; dropped on a folder tile it moves in. */
-  private dragging: string | null = null;
+  /** Home's own drag (a hold lifts, a longer hold picks); see `home-drag.ts`. */
+  private drag: HomeDrag | null = null;
+  /** Paints put off while a card is held (`afterHold`), by what they paint. */
+  private readonly heldPaints = new Map<string, () => void>();
+  private heldTimer = 0;
 
-  private makeDraggable(card: HTMLElement, path: string): void {
-    card.draggable = true;
-    card.addEventListener("dragstart", (event) => {
-      this.dragging = this.actions.unit(path);
-      event.dataTransfer?.setData("text/plain", path);
-      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-      card.addClass("is-dragging");
-    });
-    card.addEventListener("dragend", () => {
-      this.dragging = null;
-      card.removeClass("is-dragging");
-      this.contentEl
-        .querySelectorAll(".is-drop")
-        .forEach((el) => (el as HTMLElement).removeClass("is-drop"));
-    });
+  /**
+   * While a card is pressed or dragged, keep `paint` (by `key`, the last
+   * one wins) for when it is let go, and say so: a repaint would take the
+   * card from under the finger and lose the touch.
+   */
+  private afterHold(key: string, paint: () => void): boolean {
+    if (!this.drag?.busy) return false;
+    this.heldPaints.set(key, paint);
+    const retry = (): void => {
+      if (this.drag?.busy) {
+        this.heldTimer = window.setTimeout(retry, HELD_PAINT_RETRY_MS);
+        return;
+      }
+      this.heldTimer = 0;
+      const paints = [...this.heldPaints.values()];
+      this.heldPaints.clear();
+      for (const run of paints) run();
+    };
+    if (this.heldTimer === 0) this.heldTimer = window.setTimeout(retry, HELD_PAINT_RETRY_MS);
+    return true;
   }
 
-  /** Whether what is being dragged may go into `folder`. */
-  private canDropInto(folder: string): boolean {
-    return this.dragging !== null && LibraryActions.canMove(this.dragging, folder);
-  }
-
+  /** A folder tile, rail row or the Up arrow: a dragged item let go on it moves in. */
   private makeDropTarget(el: HTMLElement, where: string | (() => string)): void {
-    const dest = (): string => (typeof where === "function" ? where() : where);
-    el.addEventListener("dragover", (event) => {
-      if (!this.canDropInto(dest())) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      el.addClass("is-drop");
-    });
-    el.addEventListener("dragleave", () => el.removeClass("is-drop"));
-    el.addEventListener("drop", (event) => {
-      event.preventDefault();
-      el.removeClass("is-drop");
-      const folder = dest();
-      const path = this.dragging;
-      const allowed = this.canDropInto(folder);
-      this.dragging = null;
-      if (path === null || !allowed) return;
-      void this.actions.move(path, folder);
-    });
+    this.drag?.dropTarget(el, where);
   }
 
   private openFolder(folder: string): void {
