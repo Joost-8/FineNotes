@@ -1,347 +1,250 @@
 import { describe, expect, it } from "vitest";
+import { emptyDocument, pdfFrameOf, type Backdrop, type Page } from "../../src/model/document";
 import {
-  emptyDocument,
-  pdfFrameOf,
-  type Backdrop,
-  type InkDocument,
-  type Page,
-} from "../../src/model/document";
-import { History } from "../../src/model/history";
-import {
-  DEFAULT_ARRANGEMENT,
-  arrangedMargin,
+  ARRANGE_SHARE_MIN,
+  arrangeFloor,
+  arrangementFrom,
   arrangementOf,
+  arrangePage,
+  bandsOf,
   clampArrangement,
-  snapArrangement,
+  defaultArrangement,
+  placeFrame,
+  slideScaleRange,
   withArrangement,
+  withRoom,
 } from "../../src/model/page-arrange";
-import {
-  SetPageMargin,
-  marginFloor,
-  marginOf,
-  marginSideOf,
-  marginStrips,
-} from "../../src/model/page-margin";
-import { sizeGeometry } from "../../src/model/templates";
 
+const A4 = { width: 1024, height: 1448 };
 const SLIDE = { width: 1280, height: 720 };
+const PDF: Backdrop = { kind: "pdf", path: "Slides.pdf", page: 0 };
 
-function pageOn(backdrop: Backdrop, width = 1000, height = 1400): { doc: InkDocument; page: Page } {
-  const doc = emptyDocument();
-  const page = doc.pages[0];
+function pageOf(backdrop: Backdrop, width: number, height: number): Page {
+  const page = emptyDocument().pages[0];
   page.geometry = { width, height };
   page.backdrop = backdrop;
   page.strokes = [];
   page.images = [];
   page.textBoxes = [];
-  return { doc, page };
+  return page;
 }
 
-const PDF: Backdrop = { kind: "pdf", path: "Slides.pdf", page: 0 };
-const LINED: Backdrop = { kind: "ruled-wide" };
-
-describe("arrangedMargin", () => {
-  it("puts a 16:9 slide at the top centre of A4 portrait, room below", () => {
-    const m = arrangedMargin(SLIDE, { ...DEFAULT_ARRANGEMENT });
-    expect(m.top).toBe(0);
-    expect(m.left).toBe(m.right);
-    expect(m.bottom).toBeGreaterThan(0);
-    // The sheet is A4-shaped (within a page px of rounding).
-    const paper = sizeGeometry("standard", false);
-    const width = m.left + SLIDE.width + m.right;
-    const height = m.top + SLIDE.height + m.bottom;
-    expect(width / height).toBeCloseTo(paper.width / paper.height, 2);
-    // 94 % of the width.
-    expect(SLIDE.width / width).toBeCloseTo(0.94, 2);
+describe("defaultArrangement", () => {
+  it("is A4 portrait with the frame at 94 % of its width, top-centre", () => {
+    expect(defaultArrangement()).toEqual({ sheet: A4, frameShare: 0.94, alignX: 0.5, alignY: 0 });
   });
-
-  it("puts a portrait worksheet at the left of A4 landscape, room on the right", () => {
-    const m = arrangedMargin(
-      { width: 1000, height: 1414 },
-      { size: "standard", landscape: true, widthPercent: 100, alignX: 0, alignY: 0 },
-    );
-    expect(m.left).toBe(0);
-    expect(m.top).toBe(0);
-    expect(m.bottom).toBe(0);
-    expect(m.right).toBeGreaterThan(0);
-  });
-
-  it("at 100 % wide the frame fills the paper's width", () => {
-    const m = arrangedMargin(SLIDE, { ...DEFAULT_ARRANGEMENT, widthPercent: 100 });
-    expect(m.left + m.right).toBe(0);
-    expect(m.bottom).toBeGreaterThan(0);
-  });
-
-  it("gives no room on an axis the frame fills, and never a negative one", () => {
-    // Very tall frame: height limits, the room is on the sides.
-    const m = arrangedMargin({ width: 500, height: 3000 }, { ...DEFAULT_ARRANGEMENT });
-    for (const side of [m.left, m.right, m.top, m.bottom]) expect(side).toBeGreaterThanOrEqual(0);
-    expect(m.top + m.bottom).toBe(0);
-    expect(m.left + m.right).toBeGreaterThan(0);
-  });
-
-  it("aligns in the room: bottom puts it under, right beside", () => {
-    const base = { ...DEFAULT_ARRANGEMENT, alignX: 1, alignY: 1 };
-    const m = arrangedMargin(SLIDE, base);
-    expect(m.right).toBe(0);
-    expect(m.bottom).toBe(0);
-    expect(m.top).toBeGreaterThan(0);
+  it("takes the notebook's page size without margins", () => {
+    expect(defaultArrangement({ width: 800, height: 600 }).sheet).toEqual({
+      width: 800,
+      height: 600,
+    });
   });
 });
 
 describe("clampArrangement", () => {
   it("makes bad input valid", () => {
-    expect(clampArrangement()).toEqual(DEFAULT_ARRANGEMENT);
-    const bad = clampArrangement({
-      size: "nope",
-      widthPercent: Number.NaN,
-      alignX: 7,
-      alignY: -3,
-      landscape: "yes" as unknown as boolean,
+    const a = clampArrangement({
+      sheet: { width: Number.NaN, height: -4 },
+      frameShare: 7,
+      alignX: -1,
+      alignY: 9,
     });
-    expect(bad).toEqual({ ...DEFAULT_ARRANGEMENT, alignX: 1, alignY: 0 });
-    expect(clampArrangement({ widthPercent: 5 }).widthPercent).toBe(25);
-    expect(clampArrangement({ widthPercent: 400 }).widthPercent).toBe(100);
-    expect(clampArrangement({ alignX: Number.POSITIVE_INFINITY }).alignX).toBe(
-      DEFAULT_ARRANGEMENT.alignX,
-    );
-  });
-
-  it("arrangedMargin accepts nonsense without throwing", () => {
-    const m = arrangedMargin(SLIDE, {
-      size: "x",
-      landscape: false,
-      widthPercent: NaN,
-      alignX: NaN,
-      alignY: NaN,
-    });
-    expect(Number.isFinite(m.left + m.right + m.top + m.bottom)).toBe(true);
-    expect(arrangedMargin({ width: 0, height: 0 }, DEFAULT_ARRANGEMENT)).toEqual({
-      left: 0,
-      right: 0,
-      top: 0,
-      bottom: 0,
-    });
+    expect(a.sheet.width).toBe(A4.width);
+    expect(a.sheet.height).toBeGreaterThan(0);
+    expect(a.frameShare).toBe(1);
+    expect(a.alignX).toBe(0);
+    expect(a.alignY).toBe(1);
+    expect(clampArrangement({ frameShare: 0.01 }).frameShare).toBe(ARRANGE_SHARE_MIN);
   });
 });
 
-describe("withArrangement and arrangementOf", () => {
-  for (const [name, backdrop] of [
-    ["a PDF page", PDF],
-    ["a lined paper page", LINED],
-  ] as const) {
-    it(`round-trips on ${name}`, () => {
-      const wanted = {
-        size: "standard",
-        landscape: false,
-        widthPercent: 80,
-        alignX: 0.25,
-        alignY: 0.5,
-      };
-      const made = withArrangement(SLIDE, backdrop, wanted, "lined");
-      expect(made.backdrop.frame).toMatchObject({ width: 1280, height: 720 });
-      expect(made.backdrop.marginPaper).toBe("lined");
-      const { page } = pageOn(made.backdrop, made.geometry.width, made.geometry.height);
-      const back = arrangementOf(page);
-      expect(back.size).toBe(wanted.size);
-      expect(back.landscape).toBe(false);
-      expect(back.widthPercent).toBe(80);
-      expect(back.alignX).toBeCloseTo(0.25, 2);
-      expect(back.alignY).toBeCloseTo(0.5, 2);
-    });
-  }
-
-  it("finds the landscape paper for a wide sheet, and is valid for a page never arranged", () => {
-    const wide = withArrangement(
-      { width: 1000, height: 1414 },
-      PDF,
-      { size: "standard", landscape: true, widthPercent: 100, alignX: 0, alignY: 0 },
-      "plain",
-    );
-    const { page } = pageOn(wide.backdrop, wide.geometry.width, wide.geometry.height);
-    expect(arrangementOf(page).landscape).toBe(true);
-    expect(wide.backdrop.marginPaper).toBeUndefined();
-
-    const plain = pageOn(LINED).page;
-    const a = arrangementOf(plain);
-    expect(a).toEqual(clampArrangement(a));
-    expect(a.widthPercent).toBe(100);
+describe("placeFrame", () => {
+  it("draws a PDF page into a frame at its share of the sheet's width, top-centre", () => {
+    const p = placeFrame(SLIDE, defaultArrangement(), { resizable: true });
+    expect(p.sheet).toEqual(A4);
+    expect(p.frame.width).toBeCloseTo(0.94 * 1024, 1);
+    // The aspect is kept.
+    expect(p.frame.width / p.frame.height).toBeCloseTo(SLIDE.width / SLIDE.height, 2);
+    expect(p.frame.y).toBe(0);
+    expect(p.frame.x).toBe(Math.round((1024 - p.frame.width) / 2));
+    expect(p.scale).toBeCloseTo(p.frame.width / SLIDE.width, 4);
   });
 
-  it("leaves the page as it was where there is no room", () => {
-    const geometry = { width: 1000, height: 1414 };
-    const made = withArrangement(
-      geometry,
-      PDF,
-      { size: "standard", landscape: false, widthPercent: 100, alignX: 0, alignY: 0 },
-      "lined",
+  it("fits by height where the page is taller than the sheet allows", () => {
+    const p = placeFrame({ width: 1000, height: 2000 }, defaultArrangement(), { resizable: true });
+    expect(p.frame.height).toBeLessThanOrEqual(A4.height);
+    expect(p.frame.width).toBeLessThanOrEqual(A4.width);
+    expect(p.frame.height).toBeCloseTo(A4.height, 0);
+  });
+
+  it("never resizes a paper page's frame", () => {
+    const p = placeFrame({ width: 800, height: 1100 }, defaultArrangement(), { resizable: false });
+    expect(p.scale).toBe(1);
+    expect(p.frame).toMatchObject({ width: 800, height: 1100 });
+  });
+
+  it("grows the sheet rather than cut what is written in a margin", () => {
+    const p = placeFrame(
+      { width: 800, height: 600 },
+      { sheet: { width: 820, height: 620 }, frameShare: 1, alignX: 0, alignY: 0 },
+      { resizable: false, floor: { left: 30, right: 40, top: 0, bottom: 50 } },
     );
-    expect(made.geometry).toBe(geometry);
-    expect(made.backdrop).toBe(PDF);
+    expect(p.sheet.width).toBe(870);
+    expect(p.sheet.height).toBe(650);
+    expect(p.frame.x).toBe(30);
+    expect(p.sheet.width - p.frame.x - p.frame.width).toBeGreaterThanOrEqual(40);
+  });
+
+  it("keeps the scale within what the text on the slide allows", () => {
+    const p = placeFrame(SLIDE, defaultArrangement(), {
+      resizable: true,
+      range: { min: 0.9, max: 1.1 },
+    });
+    expect(p.scale).toBe(0.9);
+  });
+
+  it("never gives a negative margin", () => {
+    for (const share of [0.25, 0.5, 1]) {
+      for (const align of [0, 0.3, 1]) {
+        const p = placeFrame(
+          SLIDE,
+          { ...defaultArrangement(), frameShare: share, alignX: align, alignY: align },
+          { resizable: true },
+        );
+        expect(p.frame.x).toBeGreaterThanOrEqual(0);
+        expect(p.frame.y).toBeGreaterThanOrEqual(0);
+        expect(p.sheet.width - p.frame.x - p.frame.width).toBeGreaterThanOrEqual(0);
+        expect(p.sheet.height - p.frame.y - p.frame.height).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });
 
-describe("SetPageMargin with a top margin", () => {
-  for (const [name, backdrop] of [
-    ["a PDF page", PDF],
-    ["a lined paper page", LINED],
-  ] as const) {
-    it(`moves ink down by the top and back on undo, on ${name}`, () => {
-      const { doc, page } = pageOn(backdrop);
-      page.strokes.push({ id: "s1", color: "#000", size: 4, tool: "pen", pts: [100, 200, 0.5] });
-      page.textBoxes.push({ id: "t1", x: 50, y: 60, w: 200, h: 40, text: "n" } as never);
-      page.comments = [{ id: "c1", x: 300, y: 400, text: "?", author: "you", created: 1 }];
-      page.sections = [{ id: "c2", x: 10, y: 20, title: "S" } as never];
-      page.regions = [{ id: "rg1", name: "r", x: 5, y: 6, w: 10, h: 10 }];
-      const before = structuredClone(page);
-      const history = new History();
-      history.push(
-        doc,
-        new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 300, bottom: 0 } }]),
-      );
-      expect(page.geometry.height).toBe(1700);
-      expect(page.backdrop.frame).toEqual({ x: 0, y: 300, width: 1000, height: 1400 });
-      expect(page.strokes[0].pts[1]).toBe(500);
-      expect(page.textBoxes[0].y).toBe(360);
-      expect(page.comments[0].y).toBe(700);
-      expect(page.sections?.[0].y).toBe(320);
-      expect(page.regions?.[0].y).toBe(306);
-      expect(marginOf(page)).toEqual({ left: 0, right: 0, top: 300, bottom: 0 });
-      expect(marginSideOf(marginOf(page))).toBe("custom");
-      history.undo(doc);
-      expect(page.geometry).toEqual(before.geometry);
-      expect(page.backdrop).toEqual(before.backdrop);
-      expect(page.strokes[0].pts).toEqual(before.strokes[0].pts);
-      expect(page.comments?.[0]).toEqual(before.comments?.[0]);
-      expect(page.sections?.[0]).toEqual(before.sections?.[0]);
-      expect(page.regions?.[0]).toEqual(before.regions?.[0]);
-    });
-  }
+describe("arrangePage: a deck", () => {
+  it("gives every page the same sheet and the same share of its width, each its own aspect", () => {
+    const wide = pageOf(PDF, 1280, 720);
+    const tall = pageOf({ ...PDF, page: 1 }, 900, 1200);
+    const a = defaultArrangement();
+    const one = arrangePage(wide, a);
+    const two = arrangePage(tall, a);
+    expect(one.geometry.width).toBe(two.geometry.width);
+    expect(one.geometry.height).toBe(two.geometry.height);
+    expect(one.frame.width / one.geometry.width).toBeCloseTo(0.94, 2);
+    expect(two.frame.width / two.geometry.width).toBeCloseTo(0.94, 1);
+    expect(one.frame.width / one.frame.height).toBeCloseTo(1280 / 720, 2);
+    expect(two.frame.width / two.frame.height).toBeCloseTo(900 / 1200, 2);
+    expect(one.frame.x).toBeGreaterThanOrEqual(0);
+  });
 
-  it("applies a whole arrangement and takes it back to no frame", () => {
-    const { doc, page } = pageOn(LINED);
-    const margin = arrangedMargin(page.geometry, {
-      ...DEFAULT_ARRANGEMENT,
-      alignY: 0.5,
+  it("applies only the margins and position to a paper page", () => {
+    const paper = pageOf({ kind: "ruled-wide" }, 1000, 1400);
+    const plan = arrangePage(paper, {
+      sheet: { width: 1300, height: 1400 },
+      frameShare: 0.3,
       alignX: 1,
+      alignY: 0,
     });
-    new SetPageMargin([{ page, margin, paper: "lined" }]).apply(doc);
-    expect(marginOf(page)).toEqual(margin);
-    expect(pdfFrameOf(page.backdrop, page.geometry)).toMatchObject({
-      x: margin.left,
-      y: margin.top,
-    });
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]).apply(doc);
-    expect(page.backdrop.frame).toBeUndefined();
-    expect(page.geometry).toEqual({ width: 1000, height: 1400 });
-  });
-
-  it("keeps ink above the frame: the floor and keepContent", () => {
-    const { doc, page } = pageOn(PDF);
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 300, bottom: 0 } }]).apply(doc);
-    page.strokes.push({ id: "s1", color: "#000", size: 4, tool: "pen", pts: [100, 100, 0.5] });
-    expect(marginFloor(page).top).toBe(202);
-    const closing = new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]);
-    closing.apply(doc);
-    expect(marginOf(page).top).toBe(202);
-    closing.invert(doc);
-    expect(marginOf(page).top).toBe(300);
-  });
-
-  it("deleting a top margin with dropContent takes what lies wholly in it", () => {
-    const { doc, page } = pageOn(PDF);
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 300, bottom: 0 } }]).apply(doc);
-    page.strokes.push({ id: "s1", color: "#000", size: 4, tool: "pen", pts: [100, 100, 0.5] });
-    const drop = new SetPageMargin(
-      [{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }],
-      true,
-    );
-    drop.apply(doc);
-    expect(page.strokes).toHaveLength(0);
-    drop.invert(doc);
-    expect(page.strokes).toHaveLength(1);
-  });
-
-  it("lays the strips: sides full height, the top between them before the bottom", () => {
-    const { doc, page } = pageOn(PDF);
-    new SetPageMargin([
-      { page, margin: { left: 100, right: 200, top: 50, bottom: 60 }, paper: "lined" },
-    ]).apply(doc);
-    expect(marginStrips(page)).toEqual([
-      { x: 0, y: 0, width: 100, height: 1510 },
-      { x: 1100, y: 0, width: 200, height: 1510 },
-      { x: 100, y: 0, width: 1000, height: 50 },
-      { x: 100, y: 1450, width: 1000, height: 60 },
-    ]);
-    expect(marginSideOf(marginOf(page))).toBe("custom");
+    expect(plan.scale).toBe(1);
+    expect(plan.frame).toMatchObject({ x: 300, y: 0, width: 1000, height: 1400 });
+    expect(plan.geometry).toMatchObject({ width: 1300, height: 1400 });
   });
 });
 
-describe("snapArrangement", () => {
-  const frame = SLIDE;
-  const a = { ...DEFAULT_ARRANGEMENT, alignX: 0.5, alignY: 0.5 };
-  const room = () => {
-    const m = arrangedMargin(frame, a);
-    return { x: m.left + m.right, y: m.top + m.bottom };
-  };
-
-  it("snaps to a line-aligned top within the threshold, and is free outside it", () => {
-    const { y } = room();
-    const lines = { pitchY: 100, phaseY: 0 };
-    // Aim a few px past a multiple of 100 that is inside the room, away from 0, the middle and the end.
-    const target = 100 * Math.round((y * 0.3) / 100);
-    const near = { ...a, alignY: (target + 4) / y };
-    const snapped = snapArrangement(frame, near, lines, 8);
-    expect(snapped.snappedY).toBe(true);
-    expect(snapped.guides.y).toBe("lines");
-    expect(arrangedMargin(frame, snapped.arrangement).top % 100).toBe(0);
-    const far = { ...a, alignY: (target + 30) / y };
-    const free = snapArrangement(frame, far, lines, 8);
-    expect(free.snappedY).toBe(false);
-    expect(free.arrangement.alignY).toBe(far.alignY);
-    expect(free.guides.y).toBeUndefined();
+describe("arrangementOf", () => {
+  it("reads the sheet, share and place back from a page", () => {
+    const page = pageOf({ ...PDF, frame: { x: 40, y: 10, width: 800, height: 450 } }, 1000, 900);
+    const a = arrangementOf(page);
+    expect(a.sheet).toEqual({ width: 1000, height: 900 });
+    expect(a.frameShare).toBeCloseTo(0.8, 5);
+    expect(a.alignX).toBeCloseTo(40 / 200, 5);
+    expect(a.alignY).toBeCloseTo(10 / 450, 5);
+    // Placing it again changes nothing.
+    const again = arrangePage(page, a);
+    expect(again.frame).toMatchObject({ x: 40, y: 10, width: 800, height: 450 });
+    expect(again.geometry).toMatchObject({ width: 1000, height: 900 });
   });
 
-  it("counts the page's first-line offset", () => {
-    const { y } = room();
-    const lines = { pitchY: 100, phaseY: 30 };
-    const near = { ...a, alignY: (270 + 3) / y };
-    const snapped = snapArrangement(frame, near, lines, 8);
-    expect(snapped.guides.y).toBe("lines");
-    expect(arrangedMargin(frame, snapped.arrangement).top).toBe(270);
+  it("is valid for a page that was never arranged: the frame fills the sheet", () => {
+    const a = arrangementOf(pageOf(PDF, 1280, 720));
+    expect(a.frameShare).toBe(1);
+    expect(
+      arrangementFrom({ width: 100, height: 100 }, { x: 0, y: 0, width: 100, height: 100 }),
+    ).toMatchObject({ alignX: 0.5, alignY: 0 });
+  });
+});
+
+describe("withArrangement and withRoom", () => {
+  it("places a new PDF page's frame on the sheet and marks the sheet", () => {
+    const placed = withArrangement(SLIDE, PDF, defaultArrangement(), "lined");
+    expect(placed.geometry).toMatchObject(A4);
+    expect(placed.backdrop.frame?.width).toBeCloseTo(0.94 * 1024, 1);
+    expect(placed.backdrop).toMatchObject({ sheet: true, marginPaper: "lined" });
   });
 
-  it("snaps the left margin to a column on grid paper", () => {
-    const { x } = room();
-    const lines = { pitchX: 17, phaseX: 0 };
-    const near = { ...a, alignX: (17 + 3) / x };
-    const snapped = snapArrangement(frame, near, lines, 8);
-    expect(snapped.snappedX).toBe(true);
-    expect(arrangedMargin(frame, snapped.arrangement).left).toBe(17);
+  it("keeps a paper page its own size and does not mark it", () => {
+    const placed = withArrangement(
+      { width: 700, height: 900 },
+      { kind: "squared" },
+      { sheet: { width: 900, height: 900 }, frameShare: 1, alignX: 1, alignY: 0 },
+      "grid",
+    );
+    expect(placed.backdrop).not.toHaveProperty("sheet");
+    expect((placed.backdrop as Backdrop).frame).toEqual({ x: 200, y: 0, width: 700, height: 900 });
   });
 
-  it("lets an alignment guide win over a nearer line", () => {
-    const { y } = room();
-    // Pitch 10 lines are everywhere; the middle is 5 px off, a line only 1 px.
-    const near = { ...a, alignY: (y / 2 + 5) / y };
-    const snapped = snapArrangement(frame, near, { pitchY: 11, phaseY: 0 }, 8);
-    expect(snapped.guides.y).toBe("centre");
-    expect(snapped.arrangement.alignY).toBeCloseTo(0.5, 6);
+  it("gives a preset room the paper it is asked for", () => {
+    const placed = withRoom({ width: 1000, height: 700 }, PDF, "below", "dotted");
+    expect(placed.backdrop.marginPaper).toBe("dotted");
+    expect(withRoom({ width: 1000, height: 700 }, PDF, "below").backdrop.marginPaper).toBe("lined");
+    expect(
+      withRoom({ width: 1000, height: 700 }, PDF, "below", "plain").backdrop,
+    ).not.toHaveProperty("marginPaper");
+  });
+});
+
+describe("what is written on a page, by where it lies", () => {
+  it("tells the slide from each side of the frame", () => {
+    const frame = { x: 100, y: 0, width: 1000, height: 1400 };
+    expect(bandsOf(frame, [500, 500])).toEqual({ x: "within", y: "within" });
+    expect(bandsOf(frame, [50, 500])).toEqual({ x: "before", y: "within" });
+    expect(bandsOf(frame, [1200, 1500])).toEqual({ x: "after", y: "after" });
   });
 
-  it("with no lines it only snaps to the alignments", () => {
-    const { x, y } = room();
-    const s = snapArrangement(frame, { ...a, alignX: 4 / x, alignY: 1 - 3 / y }, null, 8);
-    expect(s.guides).toEqual({ x: "start", y: "end" });
-    expect(s.arrangement.alignX).toBe(0);
-    expect(s.arrangement.alignY).toBe(1);
-    const free = snapArrangement(frame, { ...a, alignX: 0.3, alignY: 0.3 }, null, 8);
-    expect(free.snappedX || free.snappedY).toBe(false);
-    expect(free.arrangement.alignX).toBe(0.3);
+  it("floors each margin by what lies beyond the frame on its side", () => {
+    const page = pageOf(
+      { ...PDF, frame: { x: 100, y: 100, width: 1000, height: 1400 } },
+      1400,
+      1700,
+    );
+    page.strokes.push(
+      { id: "l", color: "#000", size: 4, tool: "pen", pts: [30, 400, 0.5] },
+      { id: "r", color: "#000", size: 4, tool: "pen", pts: [1200, 400, 0.5] },
+      { id: "b", color: "#000", size: 4, tool: "pen", pts: [500, 1600, 0.5] },
+      { id: "s", color: "#000", size: 4, tool: "pen", pts: [600, 600, 0.5] },
+    );
+    const floor = arrangeFloor(page);
+    // Left: the ink's right extent from the sheet's edge; right: how far past the frame.
+    expect(floor.left).toBe(32);
+    expect(floor.right).toBe(Math.ceil(1202 - 1100));
+    expect(floor.bottom).toBe(Math.ceil(1602 - 1500));
+    expect(floor.top).toBe(0);
+    expect(pdfFrameOf(page.backdrop, page.geometry).x).toBe(100);
   });
 
-  it("does nothing where there is no room", () => {
-    const s = snapArrangement(frame, { ...a, widthPercent: 100, alignX: 0.01 }, null, 8);
-    expect(s.snappedX).toBe(false);
+  it("limits the scale by the text boxes on the slide only", () => {
+    const page = pageOf({ ...PDF, frame: { x: 0, y: 0, width: 1000, height: 1000 } }, 1500, 1000);
+    expect(slideScaleRange(page)).toBeNull();
+    page.textBoxes.push({
+      id: "t",
+      x: 100,
+      y: 100,
+      w: 200,
+      h: 50,
+      text: "a",
+      fontSize: 24,
+    } as never);
+    expect(slideScaleRange(page)?.min).toBeCloseTo(12 / 24, 5);
+    page.textBoxes[0].x = 1200;
+    expect(slideScaleRange(page)).toBeNull();
   });
 });

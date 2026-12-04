@@ -989,6 +989,11 @@ function normalizeFrame(raw: unknown): { frame?: PdfFrame } {
   return { frame: { x, y, width, height } };
 }
 
+/** The arrange editor's mark ({@link PdfBackdrop.sheet}): only `true`, and only beside a frame. */
+function normalizeSheet(raw: unknown, frame: unknown): { sheet?: true } {
+  return raw === true && normalizeFrame(frame).frame ? { sheet: true } : {};
+}
+
 /** A margin's paper, only a known one and only beside a frame. */
 function normalizeMarginPaper(
   raw: unknown,
@@ -1020,6 +1025,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
         ...(b.annotations === false ? { annotations: false as const } : {}),
         ...(b.template === true ? { template: true as const } : {}),
         ...normalizeFrame(b.frame),
+        ...normalizeSheet(b.sheet, b.frame),
         ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
         ...normalizeTurn(b.turn),
       };
@@ -1036,6 +1042,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
       ...(printed.length > 0 ? { printed } : {}),
       ...readPaperExtras(b),
       ...normalizeFrame(b.frame),
+      ...normalizeSheet(b.sheet, b.frame),
       ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
       ...normalizeTurn(b.turn),
     };

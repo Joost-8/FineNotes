@@ -249,9 +249,8 @@ describe("buildScanInsert", () => {
     const before = snapshot(doc);
     const slide = { width: 960, height: 540 };
     const arrangement = {
-      size: "standard",
-      landscape: false,
-      widthPercent: 80,
+      sheet: { width: 1000, height: 1400 },
+      frameShare: 0.8,
       alignX: 0.5,
       alignY: 0,
     };
@@ -266,7 +265,10 @@ describe("buildScanInsert", () => {
     insert.command.apply(doc);
     const page = doc.pages[1];
     const frame = page.backdrop.frame!;
-    expect(frame.width).toBe(1820);
+    // The slide is drawn into a frame at 80 % of the sheet, a sheet the user chose.
+    expect(frame.width).toBe(800);
+    expect(page.geometry.width).toBe(1000);
+    expect(page.backdrop).toMatchObject({ sheet: true });
     expect(frame.x).toBeGreaterThan(0);
     expect(frame.y).toBe(0);
     expect(page.geometry.width).toBeGreaterThan(frame.width);

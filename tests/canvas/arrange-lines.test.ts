@@ -5,16 +5,17 @@ import type { Backdrop } from "../../src/model/document";
 const SIZE = { width: 1024, height: 1448 };
 
 describe("the lines a page's room can continue", () => {
-  it("has none on a PDF, blank paper or a plain margin", () => {
-    expect(pageLinesOf({ kind: "pdf", path: "a.pdf", page: 0 }, SIZE, "lined")).toBeNull();
+  it("has none on blank paper or a plain margin", () => {
     expect(pageLinesOf({ kind: "blank" }, SIZE, "lined")).toBeNull();
+    expect(pageLinesOf({ kind: "pdf", path: "a.pdf", page: 0 }, SIZE, "plain")).toBeNull();
     expect(pageLinesOf({ kind: "ruled-wide" }, SIZE, "plain")).toBeNull();
   });
 
   it("takes the pitch of a ruled page and where its first rule falls", () => {
     const lines = pageLinesOf({ kind: "ruled-wide", spacing: 30 }, SIZE, "lined");
     expect(lines?.pitchY).toBe(30);
-    expect(lines?.phaseY).toBe(0);
+    expect(lines?.offsetY).toBe(0);
+    expect(lines?.rides).toBe(true);
     expect(lines?.pitchX).toBeUndefined();
   });
 

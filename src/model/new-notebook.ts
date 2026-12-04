@@ -23,6 +23,7 @@ import {
 import { BOARD_RULINGS, boardStartGeometry } from "./board";
 import { coverMonogramBox, coverTitleBox } from "./cover";
 import { type RoomChoice, withRoom } from "./page-arrange";
+import type { MarginPaperChoice } from "./page-margin";
 import { pdfPageGeometry } from "./scan-commands";
 import {
   type AttachmentFolders,
@@ -504,7 +505,7 @@ export function buildPdfNotebook(
    * Which of the PDF's pages (0-based, in this order; default all) and the
    * room each gets, from Import PDF's dialog in its new-notebook form.
    */
-  chosen: { pages?: readonly number[]; room?: RoomChoice } = {},
+  chosen: { pages?: readonly number[]; room?: RoomChoice; paper?: MarginPaperChoice } = {},
 ): InkDocument {
   const doc = buildNewDocument({ ...choices, type: "notebook" }, title, attachments);
   if (sizes.length === 0) return doc;
@@ -516,7 +517,7 @@ export function buildPdfNotebook(
     const backdrop: PdfBackdrop = fromTemplate
       ? { kind: "pdf", path, page: index, template: true }
       : { kind: "pdf", path, page: index };
-    const shaped = withRoom(geometry, backdrop, chosen.room ?? "none");
+    const shaped = withRoom(geometry, backdrop, chosen.room ?? "none", chosen.paper);
     return {
       id: `p${at + 1}`,
       kind: "ink",

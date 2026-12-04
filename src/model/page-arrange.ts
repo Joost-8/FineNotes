@@ -1,12 +1,18 @@
 /**
- * A page placed on paper: the room for notes around a PDF page (or a page of
- * ruled paper), chosen by where the page lies on a sheet. The page keeps its
- * own size in its frame ({@link Backdrop.frame}); the sheet grows round it.
+ * A page placed on a sheet: "the sheet is the page; the PDF is live on it"
+ * (Joost, 2026-12-04). The sheet is the page's own geometry; the page's PDF
+ * or paper, with the ink on it, lies on the sheet in a frame
+ * ({@link Backdrop.frame}). A PDF is never made into a picture: it stays drawn
+ * by pdf.js at whatever size its frame has. A PDF page's frame may be made
+ * smaller or larger, its aspect kept; a paper page's keeps its size.
  *
- * The layout (paper size and orientation, the page's width as a share of the
- * paper's, alignment in the room left over) is adapted from PR #410 by
- * koltensaccount (`slide-layout.ts`), written afresh for margins: the result
- * is a {@link PageMargin} on every side, not a placed image.
+ * The arrangement is relative where pages differ: the sheet's size, the
+ * frame's width as a share of it and where the frame lies in the room left
+ * over. Every page of a deck in scope gets the same arrangement, each frame
+ * keeping its own aspect ({@link arrangePage}).
+ *
+ * The geometry of dragging is `arrange-layout.ts` and `arrange-snap.ts`; the
+ * command that makes it so is `arrange-command.ts`.
  *
  * PURE: no DOM.
  */
@@ -19,142 +25,274 @@ import {
   type PageMargin,
   withNotesRoom,
 } from "./page-margin";
+import { KINDS, listOf, spanOf } from "./page-margin";
+import { textScaleRange } from "./selection-commands";
 import { PAGE_SIZES, sizeGeometry } from "./templates";
 
-/** A {@link PAGE_SIZES} id: the paper sizes the New notebook dialog offers. */
-export type NotebookSize = string;
+export interface Size {
+  width: number;
+  height: number;
+}
 
-/** The page's width as a share of the paper's, %. */
-export const ARRANGE_WIDTH_MIN = 25;
-export const ARRANGE_WIDTH_MAX = 100;
+export interface Box extends Size {
+  x: number;
+  y: number;
+}
+
+/** The frame's width as a share of the sheet's. */
+export const ARRANGE_SHARE_MIN = 0.25;
+export const ARRANGE_SHARE_MAX = 1;
+/** The sheet is never larger than this each way, page px (a bit over A0). */
+export const MAX_SHEET = 6000;
+/** The sheet is never smaller than this each way, page px. */
+export const MIN_SHEET = 120;
+/** A fresh import: the frame's share of the sheet's width. */
+export const DEFAULT_FRAME_SHARE = 0.94;
 
 export interface PageArrangement {
-  /** The paper's size. */
-  size: NotebookSize;
-  landscape: boolean;
-  /** The PDF page's width as % of the paper's width, 25..100. */
-  widthPercent: number;
-  /** Where the page lies in the room left over: 0 left .. 1 right. */
+  /** The sheet: the page's size, page px. */
+  sheet: Size;
+  /** The frame's width / the sheet's width, 0.25..1. */
+  frameShare: number;
+  /** Where the frame lies in the room left over: 0 left .. 1 right. */
   alignX: number;
   /** 0 top .. 1 bottom. */
   alignY: number;
 }
 
-/** A4 portrait, the page near the paper's width, centred, at the top: room below. */
-export const DEFAULT_ARRANGEMENT: Readonly<PageArrangement> = {
-  size: PAGE_SIZES[0].id,
-  landscape: false,
-  widthPercent: 94,
-  alignX: 0.5,
-  alignY: 0,
-};
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
 
 function num(value: unknown, min: number, max: number, fallback: number): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
-  return Math.min(max, Math.max(min, value));
+  return finite(value) ? Math.min(max, Math.max(min, value)) : fallback;
 }
 
-/** `partial` made valid: unknown sizes become the default, numbers are clamped. */
-export function clampArrangement(partial?: Partial<PageArrangement>): PageArrangement {
-  const d = DEFAULT_ARRANGEMENT;
-  const size =
-    typeof partial?.size === "string" && PAGE_SIZES.some((s) => s.id === partial.size)
-      ? partial.size
-      : d.size;
+/** `size` made valid: a nonsense one is the notebook's standard page (A4 portrait). */
+function sheetOf(size: Partial<Size> | undefined, fallback: Size): Size {
   return {
-    size,
-    landscape: typeof partial?.landscape === "boolean" ? partial.landscape : d.landscape,
-    widthPercent: Math.round(
-      num(partial?.widthPercent, ARRANGE_WIDTH_MIN, ARRANGE_WIDTH_MAX, d.widthPercent),
-    ),
+    width: num(size?.width, MIN_SHEET, MAX_SHEET, fallback.width),
+    height: num(size?.height, MIN_SHEET, MAX_SHEET, fallback.height),
+  };
+}
+
+/**
+ * What a fresh import starts from: the notebook's page size (A4 portrait
+ * where none is given), the frame at 94 % of its width, top-centre: room below.
+ */
+export function defaultArrangement(sheet?: Size): PageArrangement {
+  const a4 = sizeGeometry(PAGE_SIZES[0].id, false);
+  return {
+    sheet: sheetOf(sheet, a4),
+    frameShare: DEFAULT_FRAME_SHARE,
+    alignX: 0.5,
+    alignY: 0,
+  };
+}
+
+/** `partial` made valid: numbers are clamped, a missing sheet is A4 portrait. */
+export function clampArrangement(partial?: Partial<PageArrangement>): PageArrangement {
+  const d = defaultArrangement();
+  return {
+    sheet: sheetOf(partial?.sheet, d.sheet),
+    frameShare: num(partial?.frameShare, ARRANGE_SHARE_MIN, ARRANGE_SHARE_MAX, d.frameShare),
     alignX: num(partial?.alignX, 0, 1, d.alignX),
     alignY: num(partial?.alignY, 0, 1, d.alignY),
   };
 }
 
-/** The sheet round a frame, page px, and the room it leaves on each axis. */
-function roomOf(
-  frame: { width: number; height: number },
-  arrangement: PageArrangement,
-): { width: number; height: number; roomX: number; roomY: number } {
-  const a = clampArrangement(arrangement);
-  const paper = sizeGeometry(a.size, a.landscape);
-  const k = Math.min(
-    ((a.widthPercent / 100) * paper.width) / frame.width,
-    paper.height / frame.height,
-  );
-  const width = paper.width / k;
-  const height = paper.height / k;
-  return {
-    width,
-    height,
-    roomX: Math.max(0, Math.round(width - frame.width)),
-    roomY: Math.max(0, Math.round(height - frame.height)),
-  };
+/** The arrangement a layout of a frame on a sheet is. */
+export function arrangementFrom(sheet: Size, frame: Box): PageArrangement {
+  const roomX = sheet.width - frame.width;
+  const roomY = sheet.height - frame.height;
+  return clampArrangement({
+    sheet,
+    frameShare: sheet.width > 0 ? frame.width / sheet.width : 1,
+    alignX: roomX > 0.5 ? frame.x / roomX : 0.5,
+    alignY: roomY > 0.5 ? frame.y / roomY : 0,
+  });
 }
 
+/** What the page's PDF or paper may be scaled by without a loader floor spoiling it. */
+export interface ScaleRange {
+  min: number;
+  max: number;
+}
+
+/** Where a frame of `content` lies on a sheet, and how far it was scaled. */
+export interface PlacedFrame {
+  sheet: Size;
+  frame: Box;
+  /** The frame's size over `content`'s. */
+  scale: number;
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
 /**
- * The margins that put a page `frame` on the paper: the frame keeps its size
- * and the page grows round it to the paper's shape. Never negative; a frame
- * wider (or taller) than the paper allows gets no room on that axis.
+ * Where a frame of `content` (its size now) lies on the sheet `a` describes.
+ * A resizable frame (a PDF page's) takes the share of the sheet's width,
+ * fitted by height where that is too tall, and kept within `range`. It is
+ * never larger than the sheet; the sheet instead grows where `floor` (what is
+ * written beside the frame) needs more room than it has.
  */
-export function arrangedMargin(
-  frame: { width: number; height: number },
-  arrangement: PageArrangement,
-): PageMargin {
-  if (!(frame.width > 0) || !(frame.height > 0)) {
-    return { left: 0, right: 0, top: 0, bottom: 0 };
+export function placeFrame(
+  content: Size,
+  a: PageArrangement,
+  options: { resizable: boolean; floor?: PageMargin; range?: ScaleRange | null },
+): PlacedFrame {
+  const arrangement = clampArrangement(a);
+  const floor = options.floor ?? { left: 0, right: 0, top: 0, bottom: 0 };
+  let scale = 1;
+  if (options.resizable && content.width > 0 && content.height > 0) {
+    const asked = (arrangement.frameShare * arrangement.sheet.width) / content.width;
+    const fits = Math.min(
+      asked,
+      arrangement.sheet.width / content.width,
+      arrangement.sheet.height / content.height,
+    );
+    const range = options.range;
+    scale = range ? Math.min(range.max, Math.max(range.min, fits)) : fits;
   }
-  const a = clampArrangement(arrangement);
-  const { roomX, roomY } = roomOf(frame, a);
-  const left = Math.round(a.alignX * roomX);
-  const top = Math.round(a.alignY * roomY);
-  return { left, right: roomX - left, top, bottom: roomY - top };
+  const width = round2(content.width * scale);
+  const height = round2(content.height * scale);
+  const sheetW = Math.round(Math.max(arrangement.sheet.width, width + floor.left + floor.right));
+  const sheetH = Math.round(Math.max(arrangement.sheet.height, height + floor.top + floor.bottom));
+  const roomX = sheetW - width;
+  const roomY = sheetH - height;
+  const x = Math.min(
+    Math.max(Math.round(arrangement.alignX * roomX), floor.left),
+    Math.max(floor.left, Math.floor(roomX - floor.right)),
+  );
+  const y = Math.min(
+    Math.max(Math.round(arrangement.alignY * roomY), floor.top),
+    Math.max(floor.top, Math.floor(roomY - floor.bottom)),
+  );
+  return {
+    sheet: { width: sheetW, height: sheetH },
+    frame: { x: Math.max(0, x), y: Math.max(0, y), width, height },
+    scale,
+  };
+}
+
+/** Whether the page's own content may be scaled: a PDF page's, not a paper page's. */
+export function resizableFrame(page: Pick<Page, "backdrop">): boolean {
+  return page.backdrop.kind === "pdf";
+}
+
+/** Which side of the frame an element lies on, along one axis. */
+type Band = "before" | "within" | "after";
+
+function bandOf(at: number, from: number, to: number): Band {
+  return at < from ? "before" : at > to ? "after" : "within";
+}
+
+/** The centre of what an element covers, page px; null where it covers nothing. */
+function centreOf(kind: Parameters<typeof spanOf>[0], element: unknown): [number, number] | null {
+  const span = spanOf(kind, element);
+  return span ? [(span.minX + span.maxX) / 2, (span.minY + span.maxY) / 2] : null;
 }
 
 /**
- * The arrangement `page` has now, for opening the editor on it: the paper
- * whose shape is nearest the page's, the frame's share of the width and where
- * the frame lies in its room. Always valid, even for a page that was not
- * arranged (the nearest paper, the frame filling it).
+ * Where everything on `page` lies against its frame: on the slide (its centre
+ * inside the frame: it scales and moves with the frame) or in the margin,
+ * on which side of the frame in each axis (it keeps its place against the
+ * sheet's edge it is nearest).
  */
-export function arrangementOf(page: Page): PageArrangement {
-  const frame = pdfFrameOf(page.backdrop, page.geometry);
-  const { width, height } = page.geometry;
-  const aspect = width / height;
-  let best: { size: string; landscape: boolean } = {
-    size: DEFAULT_ARRANGEMENT.size,
-    landscape: width > height,
+export interface Bands {
+  x: Band;
+  y: Band;
+}
+
+export function bandsOf(frame: Box, at: [number, number]): Bands {
+  return {
+    x: bandOf(at[0], frame.x, frame.x + frame.width),
+    y: bandOf(at[1], frame.y, frame.y + frame.height),
   };
-  let bestOff = Infinity;
-  if (aspect > 0 && Number.isFinite(aspect)) {
-    for (const size of PAGE_SIZES) {
-      for (const landscape of [false, true]) {
-        const g = sizeGeometry(size.id, landscape);
-        const off = Math.abs(Math.log(g.width / g.height / aspect));
-        if (off < bestOff - 0.005) {
-          bestOff = off;
-          best = { size: size.id, landscape };
-        }
+}
+
+/** Whether `bands` is the slide itself. */
+export const onSlide = (bands: Bands): boolean => bands.x === "within" && bands.y === "within";
+
+/**
+ * The narrowest margins that keep what is written in them: what lies left of
+ * the frame (by its centre) keeps its place against the sheet's left edge, so
+ * the left margin is at least as wide as that reaches; what lies right of the
+ * frame keeps its distance from the frame's right edge, so the right margin is
+ * at least how far it reaches past it; likewise above and below. Page px,
+ * rounded up, zero where nothing is.
+ */
+export function arrangeFloor(page: Page): PageMargin {
+  const frame = pdfFrameOf(page.backdrop, page.geometry);
+  const floor = { left: 0, right: 0, top: 0, bottom: 0 };
+  const right = frame.x + frame.width;
+  const foot = frame.y + frame.height;
+  for (const kind of KINDS) {
+    for (const element of listOf(page, kind)) {
+      const span = spanOf(kind, element);
+      const at = centreOf(kind, element);
+      if (!span || !at) continue;
+      const bands = bandsOf(frame, at);
+      if (bands.x === "before") floor.left = Math.max(floor.left, Math.ceil(span.maxX));
+      if (bands.x === "after") floor.right = Math.max(floor.right, Math.ceil(span.maxX - right));
+      if (bands.y === "before") floor.top = Math.max(floor.top, Math.ceil(span.maxY));
+      if (bands.y === "after") {
+        const end = Math.min(span.maxY, page.geometry.height);
+        floor.bottom = Math.max(floor.bottom, Math.ceil(end - foot));
       }
     }
   }
-  const left = Math.max(0, frame.x);
-  const top = Math.max(0, frame.y);
-  const right = Math.max(0, width - frame.x - frame.width);
-  const bottom = Math.max(0, height - frame.y - frame.height);
-  return clampArrangement({
-    ...best,
-    widthPercent: width > 0 ? (frame.width / width) * 100 : ARRANGE_WIDTH_MAX,
-    alignX: left + right > 0 ? left / (left + right) : 0.5,
-    alignY: top + bottom > 0 ? top / (top + bottom) : 0,
+  return floor;
+}
+
+/** How far the page's text boxes allow its slide to be scaled; null for none, or a paper page. */
+export function slideScaleRange(page: Page): ScaleRange | null {
+  const frame = pdfFrameOf(page.backdrop, page.geometry);
+  const boxes = page.textBoxes.filter((box) => {
+    const at = centreOf("textBoxes", box);
+    return at !== null && onSlide(bandsOf(frame, at));
   });
+  if (boxes.length === 0) return null;
+  return textScaleRange(boxes);
+}
+
+/** The arrangement `page` has now, for opening the editor on it. */
+export function arrangementOf(page: Page): PageArrangement {
+  const frame = pdfFrameOf(page.backdrop, page.geometry);
+  return arrangementFrom(page.geometry, frame);
+}
+
+/** What {@link arrangePage} makes of a page. */
+export interface ArrangedPage {
+  geometry: PageGeometry;
+  frame: Box;
+  /** The slide's scale: its new frame width over the old; 1 for a paper page. */
+  scale: number;
+}
+
+/**
+ * The sheet and frame `arrangement` gives `page`: the same sheet size on every
+ * page, the frame placed by the same share of its width and the same relative
+ * position, each page keeping its own aspect; margins never narrower than what
+ * is written in them ({@link arrangeFloor}).
+ */
+export function arrangePage(page: Page, arrangement: PageArrangement): ArrangedPage {
+  const old = pdfFrameOf(page.backdrop, page.geometry);
+  const placed = placeFrame({ width: old.width, height: old.height }, arrangement, {
+    resizable: resizableFrame(page),
+    floor: arrangeFloor(page),
+    range: resizableFrame(page) ? slideScaleRange(page) : null,
+  });
+  return {
+    geometry: { ...page.geometry, ...placed.sheet },
+    frame: placed.frame,
+    scale: placed.scale,
+  };
 }
 
 /**
  * A new page's size and backdrop with `arrangement` applied to its own
- * `geometry`: the PDF or paper kept in a frame at (left, top), `paper` in the
- * room. Unchanged where the arrangement leaves no room.
+ * `geometry`: the PDF or paper in a frame on the sheet, `paper` in the room.
+ * A PDF page's frame is scaled to the arrangement's share of the sheet.
  */
 export function withArrangement<T extends Backdrop>(
   geometry: PageGeometry,
@@ -162,104 +300,19 @@ export function withArrangement<T extends Backdrop>(
   arrangement: PageArrangement,
   paper: MarginPaperChoice,
 ): { geometry: PageGeometry; backdrop: T } {
-  const margin = arrangedMargin(geometry, arrangement);
-  if (margin.left + margin.right + margin.top + margin.bottom === 0) {
-    return { geometry, backdrop };
-  }
+  const placed = placeFrame({ width: geometry.width, height: geometry.height }, arrangement, {
+    resizable: backdrop.kind === "pdf",
+  });
   const { marginPaper: _paper, marginSpacing: _spacing, ...rest } = backdrop;
   return {
-    geometry: {
-      ...geometry,
-      width: margin.left + geometry.width + margin.right,
-      height: margin.top + geometry.height + margin.bottom,
-    },
+    geometry: { ...geometry, ...placed.sheet },
     backdrop: {
       ...rest,
-      frame: { x: margin.left, y: margin.top, width: geometry.width, height: geometry.height },
+      frame: placed.frame,
+      ...(backdrop.kind === "pdf" && placed.scale !== 1 ? { sheet: true as const } : {}),
       ...(paper !== "plain" ? { marginPaper: paper } : {}),
     } as T,
   };
-}
-
-/**
- * The page's own lines, for snapping: the pitch of its rules (`pitchY`) and
- * columns (`pitchX`, grid and dots), and where the first falls inside the
- * frame (`phaseY`, `phaseX`), page px. Null on blank paper and PDFs.
- */
-export interface PageLines {
-  pitchY?: number;
-  pitchX?: number;
-  phaseY?: number;
-  phaseX?: number;
-}
-
-/** A guide that pulled the page: the sheet's start, middle or end, or the page's lines. */
-export type ArrangeGuide = "start" | "centre" | "end" | "lines";
-
-export interface SnappedArrangement {
-  arrangement: PageArrangement;
-  snappedX: boolean;
-  snappedY: boolean;
-  /** Which guide fired on each axis, for the dialog to draw. */
-  guides: { x?: ArrangeGuide; y?: ArrangeGuide };
-}
-
-/**
- * Pull the page onto a guide as it is dragged, as a turn snaps to its angles:
- * within `threshold` page px of one it takes the guide's value, outside it
- * the page moves freely. Each axis on its own. The guides are the sheet's
- * alignments (the page at the start, middle or end of the room: PR #410's)
- * and, where the page has lines, the margins at which the paper's lines start
- * on a whole pitch (`top + phaseY` a multiple of `pitchY`, likewise left).
- * An alignment within `threshold` beats a line, even a nearer one.
- */
-export function snapArrangement(
-  frame: { width: number; height: number },
-  arrangement: PageArrangement,
-  lines: PageLines | null,
-  threshold: number,
-): SnappedArrangement {
-  const a = clampArrangement(arrangement);
-  const { roomX, roomY } = roomOf(frame, a);
-  const x = snapAxis(a.alignX, roomX, lines?.pitchX, lines?.phaseX, threshold);
-  const y = snapAxis(a.alignY, roomY, lines?.pitchY, lines?.phaseY, threshold);
-  return {
-    arrangement: { ...a, alignX: x.align, alignY: y.align },
-    snappedX: x.guide !== undefined,
-    snappedY: y.guide !== undefined,
-    guides: {
-      ...(x.guide ? { x: x.guide } : {}),
-      ...(y.guide ? { y: y.guide } : {}),
-    },
-  };
-}
-
-function snapAxis(
-  align: number,
-  room: number,
-  pitch: number | undefined,
-  phase: number | undefined,
-  threshold: number,
-): { align: number; guide?: ArrangeGuide } {
-  if (!(room > 0) || !(threshold > 0)) return { align };
-  const at = align * room;
-  let best: { px: number; guide: ArrangeGuide; off: number } | null = null;
-  const alignments: Array<[number, ArrangeGuide]> = [
-    [0, "start"],
-    [room / 2, "centre"],
-    [room, "end"],
-  ];
-  for (const [px, guide] of alignments) {
-    const off = Math.abs(px - at);
-    if (off <= threshold && (!best || off < best.off)) best = { px, guide, off };
-  }
-  if (!best && typeof pitch === "number" && pitch > 0) {
-    const offset = typeof phase === "number" && Number.isFinite(phase) ? phase : 0;
-    const px = Math.round((at + offset) / pitch) * pitch - offset;
-    const off = Math.abs(px - at);
-    if (px >= 0 && px <= room && off <= threshold) best = { px, guide: "lines", off };
-  }
-  return best ? { align: best.px / room, guide: best.guide } : { align };
 }
 
 /** A page arrangement with the margin paper it was made on: what the arrange editor returns. */
@@ -276,8 +329,10 @@ export function withRoom<T extends Backdrop>(
   geometry: PageGeometry,
   backdrop: T,
   room: RoomChoice,
+  /** The paper a preset room is ruled with (an arranged room has its own); default lined. */
+  paper?: MarginPaperChoice,
 ): { geometry: PageGeometry; backdrop: T } {
   return typeof room === "string"
-    ? withNotesRoom(geometry, backdrop, room)
+    ? withNotesRoom(geometry, backdrop, room, paper)
     : withArrangement(geometry, backdrop, room.arrangement, room.paper);
 }

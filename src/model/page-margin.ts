@@ -63,6 +63,18 @@ const MARGIN_RULING: Record<MarginPaper, Ruling> = {
   dotted: "dotted",
 };
 
+/**
+ * The margin paper that goes with a notebook paper chosen in the New notebook
+ * dialog: lined papers give lined, squared give grid, dotted gives dotted,
+ * anything else (blank, planners, music) plain.
+ */
+export function paperForRuling(ruling: Ruling): MarginPaperChoice {
+  if (ruling === "squared" || ruling === "grid") return "grid";
+  if (ruling === "dotted") return "dotted";
+  if (ruling === "lined" || ruling === "ruled-narrow" || ruling === "ruled-wide") return "lined";
+  return "plain";
+}
+
 /** The margin slider's range and start, in % of the frame's width. */
 export const MARGIN_MIN_PERCENT = 10;
 export const MARGIN_MAX_PERCENT = 100;
@@ -163,6 +175,7 @@ export function withNotesRoom<T extends Backdrop>(
   geometry: PageGeometry,
   backdrop: T,
   room: NotesRoom,
+  paper: MarginPaperChoice = "lined",
 ): { geometry: PageGeometry; backdrop: T } {
   const margin = notesRoomMargin(geometry.width, geometry.height, room);
   if (margin.right === 0 && margin.bottom === 0) return { geometry, backdrop };
@@ -175,7 +188,7 @@ export function withNotesRoom<T extends Backdrop>(
     backdrop: {
       ...backdrop,
       frame: { x: 0, y: 0, width: geometry.width, height: geometry.height },
-      marginPaper: "lined",
+      ...(paper !== "plain" ? { marginPaper: paper } : {}),
     },
   };
 }
@@ -249,11 +262,18 @@ export function marginFloor(page: Page): PageMargin {
 }
 
 /** What a page holds, each kind of element by its list. */
-type Kind = "strokes" | "images" | "textBoxes" | "tables" | "graphs" | "equations";
-const KINDS: readonly Kind[] = ["strokes", "images", "textBoxes", "tables", "graphs", "equations"];
+export type Kind = "strokes" | "images" | "textBoxes" | "tables" | "graphs" | "equations";
+export const KINDS: readonly Kind[] = [
+  "strokes",
+  "images",
+  "textBoxes",
+  "tables",
+  "graphs",
+  "equations",
+];
 
 /** What an element covers, page px. */
-interface Span {
+export interface Span {
   minX: number;
   maxX: number;
   minY: number;
@@ -276,7 +296,7 @@ function textBoxHeight(box: Page["textBoxes"][number]): number {
 }
 
 /** The box an element covers, page px; null for nothing. */
-function spanOf(kind: Kind, element: unknown): Span | null {
+export function spanOf(kind: Kind, element: unknown): Span | null {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -322,7 +342,7 @@ function spanOf(kind: Kind, element: unknown): Span | null {
   return Number.isFinite(minX) ? { minX, maxX, minY, maxY } : null;
 }
 
-function listOf(page: Page, kind: Kind): readonly unknown[] {
+export function listOf(page: Page, kind: Kind): readonly unknown[] {
   return (page[kind] as readonly unknown[] | undefined) ?? [];
 }
 
@@ -485,15 +505,28 @@ export function withoutMargins(page: Page): Page {
 export function unmarginedGeometry(page: Page): PageGeometry {
   const frame = page.backdrop.frame;
   if (!frame) return page.geometry;
+  // A frame the arrange editor scaled: the sheet is what the user chose.
+  if ((page.backdrop as { sheet?: true }).sheet) return page.geometry;
   return { ...page.geometry, width: frame.width, height: frame.height };
 }
 
 /** A backdrop without its margin (frame and margin paper): for a new page made from it. */
 export function withoutFrame<T extends Backdrop>(backdrop: T): T {
-  if (!backdrop.frame && !backdrop.marginPaper && backdrop.marginSpacing === undefined) {
+  if (
+    !backdrop.frame &&
+    !backdrop.marginPaper &&
+    backdrop.marginSpacing === undefined &&
+    !("sheet" in backdrop)
+  ) {
     return backdrop;
   }
-  const { frame: _frame, marginPaper: _paper, marginSpacing: _spacing, ...rest } = backdrop;
+  const {
+    frame: _frame,
+    marginPaper: _paper,
+    marginSpacing: _spacing,
+    sheet: _sheet,
+    ...rest
+  } = backdrop as Backdrop & { sheet?: true };
   return rest as T;
 }
 

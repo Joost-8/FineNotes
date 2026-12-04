@@ -34,9 +34,8 @@ describe("buildPdfNotebook", () => {
 
   it("takes the pages the dialog chose, each with its place on the sheet", () => {
     const arrangement = {
-      size: "standard",
-      landscape: false,
-      widthPercent: 70,
+      sheet: { width: 1024, height: 1448 },
+      frameShare: 0.7,
       alignX: 0,
       alignY: 0,
     };
