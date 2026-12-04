@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Vide : Grape. Ou le chemin d'un autre modèle dans le coffre.",
   "settings.desynchronized.line": "Dessine l'encre avec moins de délai. Désactivez si elle semble brouillée.",
   "settings.debugHud.line": "Affiche les événements bruts du stylet et du toucher sur la page.",
+  "settings.predictInk.name": "Tracer devant le stylet",
+  "settings.predictInk.line": "Expérimental, pour appareils anciens ou à affichage lent.",
   "settings.barrel.bothLine": "Pendant l'écriture, et un clic au-dessus de la page.",
   "settings.barrel.whileWriting": "Pendant l'écriture",
   "settings.recognition.auto": "IA dans le cloud, d'elle-même après l'écriture",

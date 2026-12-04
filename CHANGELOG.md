@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Draw ahead of the pen** (experimental, off; FineNotes#287): in Settings › Troubleshooting, draws a few pixels of the pen's predicted path ahead of the ink while you write, for old or high-latency devices (some Android tablets show ink a little late). It is redrawn as the pen moves and never kept in the stroke.
 - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
 - **A dictionary in Translate** (discussion #400): translate a single word
   (or a short phrase) and its meanings show under the translation, on the
@@ -66,6 +67,9 @@ extracted from the matching section of this file by `release.yml`.
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.
+- A task ticked in the Tasks plugin stays ticked: since 3.0 the notebook
+  wrote it back as not done at its next save, keeping the done date (#413).
+- Spelling and reading suggestions wait until the pen has rested 3 seconds, and writing again restarts the wait, so a word still being written is no longer underlined.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).

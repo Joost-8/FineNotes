@@ -161,6 +161,11 @@ export interface GoodObsidianSettings {
   desynchronizedCanvas: boolean;
   /** The input overlay: raw pointer events drawn over the page. */
   debugHud: boolean;
+  /**
+   * Draw a short tail of the pen's predicted samples ahead of the stroke
+   * (FineNotes#287, experimental, off): `ink/predicted-tail.ts`.
+   */
+  predictInk: boolean;
   /** The iPad Scribble notice is shown once; this says it has been. */
   scribbleNoticeShown: boolean;
   /** The last version whose changes "What's new" has shown. */
@@ -648,6 +653,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   recognitionProviderId: MANUAL_PROVIDER_ID,
   desynchronizedCanvas: true,
   debugHud: false,
+  predictInk: false,
   scribbleNoticeShown: false,
   lastSeenVersion: "",
   newsSince: "",

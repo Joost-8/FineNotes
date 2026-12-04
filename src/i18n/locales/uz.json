@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Boʻsh: Grape. Yoki boshqa modelning ombordagi yoʻli.",
   "settings.desynchronized.line": "Yozuvni kamroq kechikish bilan chizadi. Yozuv buzilsa, oʻchiring.",
   "settings.debugHud.line": "Sahifa ustida ruchka va teginishning xom hodisalarini chiqaradi.",
+  "settings.predictInk.name": "Ruchkadan oldin chizish",
+  "settings.predictInk.line": "Tajribaviy, eski yoki siyohi kech chiqadigan qurilmalar uchun.",
   "settings.barrel.bothLine": "Yozayotganda va sahifa ustida bosganda.",
   "settings.barrel.whileWriting": "Yozayotganda",
   "settings.recognition.auto": "Bulutli AI, yozganingizdan keyin oʻzi",
