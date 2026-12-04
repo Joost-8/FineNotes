@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "በ{label} ተርጉም",
   "ai.translate.onDevice": "በዚህ መሣሪያ ላይ ተርጉም",
   "ai.translate.consentAction": "በAI መተርጎም",
-  "ai.translate.consentWhat": "የሚተረጉሙት ጽሑፍ (ለአንድ ቃል፣ በገጹ ላይ ካለው ዓረፍተ ነገሩ ጋር)"
+  "ai.translate.consentWhat": "የሚተረጉሙት ጽሑፍ (ለአንድ ቃል፣ በገጹ ላይ ካለው ዓረፍተ ነገሩ ጋር)",
+  "notebooks.arrange.action": "አደራጅ…",
+  "notebooks.arrange.title": "ገጹን አደራጅ",
+  "notebooks.arrange.page": "ገጹን አንቀሳቅስና መጠኑን ቀይር"
 }

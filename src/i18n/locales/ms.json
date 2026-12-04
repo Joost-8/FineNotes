@@ -3837,5 +3837,8 @@
   "ai.translate.withAi": "Terjemah dengan {label}",
   "ai.translate.onDevice": "Terjemah pada peranti ini",
   "ai.translate.consentAction": "Menterjemah dengan AI",
-  "ai.translate.consentWhat": "teks yang anda terjemah (untuk satu perkataan, bersama ayatnya pada halaman)"
+  "ai.translate.consentWhat": "teks yang anda terjemah (untuk satu perkataan, bersama ayatnya pada halaman)",
+  "notebooks.arrange.action": "Susun…",
+  "notebooks.arrange.title": "Susun halaman",
+  "notebooks.arrange.page": "Alihkan dan ubah saiz halaman"
 }

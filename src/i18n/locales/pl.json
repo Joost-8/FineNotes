@@ -4190,5 +4190,8 @@
   "ai.translate.withAi": "Tłumacz przez {label}",
   "ai.translate.onDevice": "Tłumacz na tym urządzeniu",
   "ai.translate.consentAction": "Tłumaczenie przez AI",
-  "ai.translate.consentWhat": "tekst, który tłumaczysz (dla słowa, wraz z jego zdaniem na stronie)"
+  "ai.translate.consentWhat": "tekst, który tłumaczysz (dla słowa, wraz z jego zdaniem na stronie)",
+  "notebooks.arrange.action": "Rozmieść…",
+  "notebooks.arrange.title": "Rozmieść stronę",
+  "notebooks.arrange.page": "Przesuń stronę i zmień jej rozmiar"
 }

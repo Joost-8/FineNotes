@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "{label} দিয়ে অনুবাদ করুন",
   "ai.translate.onDevice": "এই ডিভাইসে অনুবাদ করুন",
   "ai.translate.consentAction": "AI দিয়ে অনুবাদ",
-  "ai.translate.consentWhat": "আপনি যে লেখা অনুবাদ করেন (একটি শব্দের ক্ষেত্রে, পাতায় তার বাক্যসহ)"
+  "ai.translate.consentWhat": "আপনি যে লেখা অনুবাদ করেন (একটি শব্দের ক্ষেত্রে, পাতায় তার বাক্যসহ)",
+  "notebooks.arrange.action": "সাজান…",
+  "notebooks.arrange.title": "পৃষ্ঠা সাজান",
+  "notebooks.arrange.page": "পৃষ্ঠা সরান ও আকার বদলান"
 }

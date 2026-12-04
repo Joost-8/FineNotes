@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "{label} ले अनुवाद गर्नुहोस्",
   "ai.translate.onDevice": "यो डिभाइसमा अनुवाद गर्नुहोस्",
   "ai.translate.consentAction": "AI ले अनुवाद गर्दै",
-  "ai.translate.consentWhat": "तपाईंले अनुवाद गर्ने पाठ (शब्दका लागि, पृष्ठमा यसको वाक्यसहित)"
+  "ai.translate.consentWhat": "तपाईंले अनुवाद गर्ने पाठ (शब्दका लागि, पृष्ठमा यसको वाक्यसहित)",
+  "notebooks.arrange.action": "मिलाउनुहोस्…",
+  "notebooks.arrange.title": "पृष्ठ मिलाउनुहोस्",
+  "notebooks.arrange.page": "पृष्ठ सार्नुहोस् र आकार बदल्नुहोस्"
 }

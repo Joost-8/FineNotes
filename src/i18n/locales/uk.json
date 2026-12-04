@@ -4052,5 +4052,8 @@
   "ai.translate.withAi": "Перекласти через {label}",
   "ai.translate.onDevice": "Перекласти на цьому пристрої",
   "ai.translate.consentAction": "Переклад за допомогою ШІ",
-  "ai.translate.consentWhat": "текст, який ви перекладаєте (для слова, разом із його реченням на сторінці)"
+  "ai.translate.consentWhat": "текст, який ви перекладаєте (для слова, разом із його реченням на сторінці)",
+  "notebooks.arrange.action": "Розташувати…",
+  "notebooks.arrange.title": "Розташувати сторінку",
+  "notebooks.arrange.page": "Переміщуйте сторінку й змінюйте її розмір"
 }

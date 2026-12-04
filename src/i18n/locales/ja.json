@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "{label}で翻訳",
   "ai.translate.onDevice": "このデバイスで翻訳",
   "ai.translate.consentAction": "AIで翻訳",
-  "ai.translate.consentWhat": "翻訳するテキスト（単語の場合は、ページ上のその文も）"
+  "ai.translate.consentWhat": "翻訳するテキスト（単語の場合は、ページ上のその文も）",
+  "notebooks.arrange.action": "配置…",
+  "notebooks.arrange.title": "ページを配置",
+  "notebooks.arrange.page": "ページを動かして大きさを変える"
 }

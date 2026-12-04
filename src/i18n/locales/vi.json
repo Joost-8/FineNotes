@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "Dịch bằng {label}",
   "ai.translate.onDevice": "Dịch trên thiết bị này",
   "ai.translate.consentAction": "Dịch bằng AI",
-  "ai.translate.consentWhat": "văn bản bạn dịch (với một từ, kèm câu chứa nó trên trang)"
+  "ai.translate.consentWhat": "văn bản bạn dịch (với một từ, kèm câu chứa nó trên trang)",
+  "notebooks.arrange.action": "Sắp xếp…",
+  "notebooks.arrange.title": "Sắp xếp trang",
+  "notebooks.arrange.page": "Di chuyển và đổi cỡ trang"
 }

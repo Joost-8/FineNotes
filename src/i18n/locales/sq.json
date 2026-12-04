@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Përkthe me {label}",
   "ai.translate.onDevice": "Përkthe në këtë pajisje",
   "ai.translate.consentAction": "Përkthimi me AI",
-  "ai.translate.consentWhat": "teksti që përkthen (për një fjalë, me fjalinë e saj në faqe)"
+  "ai.translate.consentWhat": "teksti që përkthen (për një fjalë, me fjalinë e saj në faqe)",
+  "notebooks.arrange.action": "Rregullo…",
+  "notebooks.arrange.title": "Rregullo faqen",
+  "notebooks.arrange.page": "Lëvize faqen dhe ndrysho madhësinë e saj"
 }

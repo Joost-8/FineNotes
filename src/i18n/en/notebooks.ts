@@ -527,6 +527,9 @@ export const notebooks = {
   "notebooks.pdfImport.roomNone": "None",
   "notebooks.pdfImport.roomBeside": "Beside each page",
   "notebooks.pdfImport.roomBelow": "Below each page",
+  "notebooks.arrange.action": "Arrange…",
+  "notebooks.arrange.title": "Arrange the page",
+  "notebooks.arrange.page": "Move and resize the page",
   "notebooks.pdfImport.size.one": "{name} · 1 page",
   "notebooks.pdfImport.size.other": "{name} · {count} pages",
   "notebooks.pdfImport.keepBeside": "Keep beside notes",
@@ -1193,7 +1196,7 @@ export const notebooks = {
     "While editing a table, drag any column or row border to change its size.",
   "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
-    "More (⋯) has Margin: writing space beside or below a PDF, for this page or every PDF page.",
+    "More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.",
   "notebooks.tips.joinedPages.title": "Write across pages",
   "notebooks.tips.joinedPages.body":
     "In Notebook settings, Join pages removes the gap so ink runs over the join.",

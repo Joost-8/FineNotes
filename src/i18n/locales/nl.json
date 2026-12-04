@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Vertalen met {label}",
   "ai.translate.onDevice": "Vertalen op dit apparaat",
   "ai.translate.consentAction": "Vertalen met AI",
-  "ai.translate.consentWhat": "de tekst die je vertaalt (bij een woord, met zijn zin op de pagina)"
+  "ai.translate.consentWhat": "de tekst die je vertaalt (bij een woord, met zijn zin op de pagina)",
+  "notebooks.arrange.action": "Schikken…",
+  "notebooks.arrange.title": "De pagina schikken",
+  "notebooks.arrange.page": "Verplaats de pagina en pas de grootte aan"
 }

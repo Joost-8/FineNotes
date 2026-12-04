@@ -4073,5 +4073,8 @@
   "ai.translate.withAi": "תרגום עם {label}",
   "ai.translate.onDevice": "תרגום במכשיר הזה",
   "ai.translate.consentAction": "תרגום באמצעות AI",
-  "ai.translate.consentWhat": "הטקסט שאתם מתרגמים (עבור מילה, יחד עם המשפט שלה בעמוד)"
+  "ai.translate.consentWhat": "הטקסט שאתם מתרגמים (עבור מילה, יחד עם המשפט שלה בעמוד)",
+  "notebooks.arrange.action": "סידור…",
+  "notebooks.arrange.title": "סידור הדף",
+  "notebooks.arrange.page": "הזזה ושינוי גודל של הדף"
 }

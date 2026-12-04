@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Traduzir com {label}",
   "ai.translate.onDevice": "Traduzir neste dispositivo",
   "ai.translate.consentAction": "Traduzindo com IA",
-  "ai.translate.consentWhat": "o texto que você traduz (para uma palavra, com a frase dela na página)"
+  "ai.translate.consentWhat": "o texto que você traduz (para uma palavra, com a frase dela na página)",
+  "notebooks.arrange.action": "Organizar…",
+  "notebooks.arrange.title": "Organizar a página",
+  "notebooks.arrange.page": "Mova e redimensione a página"
 }

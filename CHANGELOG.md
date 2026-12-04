@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Arrange the page on its paper.** ⋯ › Margin has Arrange…: drag the PDF page (or a paper page, ink and all) with a finger, pull a corner dot or pinch to resize it, and the room around it becomes the margins, in one undo step. The room's lines snap to the page's own. Import PDF's Room for notes row has the same fourth icon, and Home's + › Import PDF, the PDF file menu and "New notebook from a vault PDF" now show that dialog to pick pages and room before the notebook is made. Interaction adapted from PR #410 by koltensaccount.
 - **Room for notes below slides.** Import PDF › Write on it has a Room for notes row: none, beside or below each page. The page grows with lined paper and the slide keeps its size. ⋯ › Margin has a fifth side, Room below (discussion #383).
 - **Rotate page** in a page's menu in the page sidebar turns the page a
   quarter turn clockwise with everything on it, so a slide that came in

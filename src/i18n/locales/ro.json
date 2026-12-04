@@ -4073,5 +4073,8 @@
   "ai.translate.withAi": "Traduce cu {label}",
   "ai.translate.onDevice": "Traduce pe acest dispozitiv",
   "ai.translate.consentAction": "Traducerea cu AI",
-  "ai.translate.consentWhat": "textul pe care îl traduci (pentru un cuvânt, cu propoziția lui de pe pagină)"
+  "ai.translate.consentWhat": "textul pe care îl traduci (pentru un cuvânt, cu propoziția lui de pe pagină)",
+  "notebooks.arrange.action": "Aranjează…",
+  "notebooks.arrange.title": "Aranjează pagina",
+  "notebooks.arrange.page": "Mută și redimensionează pagina"
 }

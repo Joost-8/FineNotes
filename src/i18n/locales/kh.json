@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "បកប្រែជាមួយ {label}",
   "ai.translate.onDevice": "បកប្រែលើឧបករណ៍នេះ",
   "ai.translate.consentAction": "ការបកប្រែដោយ AI",
-  "ai.translate.consentWhat": "អត្ថបទដែលអ្នកបកប្រែ (សម្រាប់ពាក្យមួយ រួមជាមួយប្រយោគរបស់វានៅលើទំព័រ)"
+  "ai.translate.consentWhat": "អត្ថបទដែលអ្នកបកប្រែ (សម្រាប់ពាក្យមួយ រួមជាមួយប្រយោគរបស់វានៅលើទំព័រ)",
+  "notebooks.arrange.action": "រៀបចំ…",
+  "notebooks.arrange.title": "រៀបចំទំព័រ",
+  "notebooks.arrange.page": "ផ្លាស់ទី និងប្តូរទំហំទំព័រ"
 }

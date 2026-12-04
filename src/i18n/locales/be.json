@@ -4190,5 +4190,8 @@
   "ai.translate.withAi": "Перакласці праз {label}",
   "ai.translate.onDevice": "Перакласці на гэтай прыладзе",
   "ai.translate.consentAction": "Пераклад з дапамогай ШІ",
-  "ai.translate.consentWhat": "тэкст, які вы перакладаеце (для слова: разам з сказам на старонцы)"
+  "ai.translate.consentWhat": "тэкст, які вы перакладаеце (для слова: разам з сказам на старонцы)",
+  "notebooks.arrange.action": "Размясціць…",
+  "notebooks.arrange.title": "Размясціць старонку",
+  "notebooks.arrange.page": "Перасоўвайце старонку і змяняйце яе памер"
 }

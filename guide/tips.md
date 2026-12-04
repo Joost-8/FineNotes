@@ -442,7 +442,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Room beside or below slides
 
 - **Id:** `margins`
-- **What:** More (⋯) has Margin: writing space beside or below a PDF, for this page or every PDF page.
+- **What:** More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.
 - **In the guide:** `moreMargin`, `pageMargin`
 
 ### Dark pages at night

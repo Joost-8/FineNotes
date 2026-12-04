@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Mit {label} übersetzen",
   "ai.translate.onDevice": "Auf diesem Gerät übersetzen",
   "ai.translate.consentAction": "Mit KI übersetzen",
-  "ai.translate.consentWhat": "den Text, den du übersetzt (bei einem Wort samt seinem Satz auf der Seite)"
+  "ai.translate.consentWhat": "den Text, den du übersetzt (bei einem Wort samt seinem Satz auf der Seite)",
+  "notebooks.arrange.action": "Anordnen…",
+  "notebooks.arrange.title": "Seite anordnen",
+  "notebooks.arrange.page": "Seite verschieben und skalieren"
 }

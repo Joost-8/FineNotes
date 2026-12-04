@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "{label}(으)로 번역",
   "ai.translate.onDevice": "이 기기에서 번역",
   "ai.translate.consentAction": "AI로 번역",
-  "ai.translate.consentWhat": "번역하는 텍스트 (단어의 경우 페이지의 해당 문장과 함께)"
+  "ai.translate.consentWhat": "번역하는 텍스트 (단어의 경우 페이지의 해당 문장과 함께)",
+  "notebooks.arrange.action": "배치…",
+  "notebooks.arrange.title": "페이지 배치",
+  "notebooks.arrange.page": "페이지를 옮기고 크기 조절"
 }

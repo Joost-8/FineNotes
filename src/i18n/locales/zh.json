@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "使用 {label} 翻译",
   "ai.translate.onDevice": "在此设备上翻译",
   "ai.translate.consentAction": "使用 AI 翻译",
-  "ai.translate.consentWhat": "你翻译的文本（若为单个词，会连同它在页面上的句子）"
+  "ai.translate.consentWhat": "你翻译的文本（若为单个词，会连同它在页面上的句子）",
+  "notebooks.arrange.action": "排列…",
+  "notebooks.arrange.title": "排列页面",
+  "notebooks.arrange.page": "移动页面并调整大小"
 }

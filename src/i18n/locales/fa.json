@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "ترجمه با {label}",
   "ai.translate.onDevice": "ترجمه روی این دستگاه",
   "ai.translate.consentAction": "ترجمه با هوش مصنوعی",
-  "ai.translate.consentWhat": "متنی که ترجمه می‌کنید (برای یک واژه، همراه با جملهٔ آن در صفحه)"
+  "ai.translate.consentWhat": "متنی که ترجمه می‌کنید (برای یک واژه، همراه با جملهٔ آن در صفحه)",
+  "notebooks.arrange.action": "چیدمان…",
+  "notebooks.arrange.title": "چیدمان صفحه",
+  "notebooks.arrange.page": "صفحه را جابه‌جا و اندازه‌اش را تغییر دهید"
 }

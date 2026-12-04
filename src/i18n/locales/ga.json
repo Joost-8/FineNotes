@@ -4307,5 +4307,8 @@
   "ai.translate.withAi": "Aistrigh le {label}",
   "ai.translate.onDevice": "Aistrigh ar an ngléas seo",
   "ai.translate.consentAction": "Aistriú le AI",
-  "ai.translate.consentWhat": "an téacs a aistríonn tú (do fhocal, lena abairt ar an leathanach)"
+  "ai.translate.consentWhat": "an téacs a aistríonn tú (do fhocal, lena abairt ar an leathanach)",
+  "notebooks.arrange.action": "Socraigh…",
+  "notebooks.arrange.title": "Socraigh an leathanach",
+  "notebooks.arrange.page": "Bog agus athraigh méid an leathanaigh"
 }

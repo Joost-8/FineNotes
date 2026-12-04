@@ -4073,5 +4073,8 @@
   "ai.translate.withAi": "Преведи помоћу {label}",
   "ai.translate.onDevice": "Преведи на овом уређају",
   "ai.translate.consentAction": "Превођење помоћу АИ",
-  "ai.translate.consentWhat": "текст који преводите (за реч, са њеном реченицом на страници)"
+  "ai.translate.consentWhat": "текст који преводите (за реч, са њеном реченицом на страници)",
+  "notebooks.arrange.action": "Распореди…",
+  "notebooks.arrange.title": "Распореди страницу",
+  "notebooks.arrange.page": "Померите страницу и промените јој величину"
 }

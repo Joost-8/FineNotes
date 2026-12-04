@@ -3955,5 +3955,8 @@
   "ai.translate.withAi": "Tulkot ar {label}",
   "ai.translate.onDevice": "Tulkot šajā ierīcē",
   "ai.translate.consentAction": "Tulkošana ar MI",
-  "ai.translate.consentWhat": "tulkojamo tekstu (vārdam — kopā ar tā teikumu lappusē)"
+  "ai.translate.consentWhat": "tulkojamo tekstu (vārdam — kopā ar tā teikumu lappusē)",
+  "notebooks.arrange.action": "Izkārtot…",
+  "notebooks.arrange.title": "Izkārtot lapu",
+  "notebooks.arrange.page": "Pārvietojiet lapu un mainiet tās izmēru"
 }

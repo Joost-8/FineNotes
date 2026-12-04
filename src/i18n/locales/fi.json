@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Käännä: {label}",
   "ai.translate.onDevice": "Käännä tällä laitteella",
   "ai.translate.consentAction": "Kääntäminen tekoälyllä",
-  "ai.translate.consentWhat": "käännettävä teksti (sanasta myös sen lause sivulla)"
+  "ai.translate.consentWhat": "käännettävä teksti (sanasta myös sen lause sivulla)",
+  "notebooks.arrange.action": "Järjestä…",
+  "notebooks.arrange.title": "Järjestä sivu",
+  "notebooks.arrange.page": "Siirrä sivua ja muuta sen kokoa"
 }

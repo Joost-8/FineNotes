@@ -4424,5 +4424,8 @@
   "ai.translate.withAi": "ترجمة باستخدام {label}",
   "ai.translate.onDevice": "ترجمة على هذا الجهاز",
   "ai.translate.consentAction": "الترجمة بالذكاء الاصطناعي",
-  "ai.translate.consentWhat": "النص الذي تترجمه (وللكلمة الواحدة، مع جملتها في الصفحة)"
+  "ai.translate.consentWhat": "النص الذي تترجمه (وللكلمة الواحدة، مع جملتها في الصفحة)",
+  "notebooks.arrange.action": "ترتيب…",
+  "notebooks.arrange.title": "ترتيب الصفحة",
+  "notebooks.arrange.page": "حرّك الصفحة وغيّر حجمها"
 }

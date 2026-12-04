@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "{label} bilan tarjima qilish",
   "ai.translate.onDevice": "Shu qurilmada tarjima qilish",
   "ai.translate.consentAction": "AI bilan tarjima",
-  "ai.translate.consentWhat": "tarjima qilinadigan matn (bitta soʻz boʻlsa, sahifadagi gapi bilan)"
+  "ai.translate.consentWhat": "tarjima qilinadigan matn (bitta soʻz boʻlsa, sahifadagi gapi bilan)",
+  "notebooks.arrange.action": "Joylashtirish…",
+  "notebooks.arrange.title": "Sahifani joylashtirish",
+  "notebooks.arrange.page": "Sahifani siljiting va o'lchamini o'zgartiring"
 }

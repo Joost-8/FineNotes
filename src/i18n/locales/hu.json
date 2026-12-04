@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Fordítás ezzel: {label}",
   "ai.translate.onDevice": "Fordítás ezen az eszközön",
   "ai.translate.consentAction": "Fordítás MI-vel",
-  "ai.translate.consentWhat": "a lefordítandó szöveg (szó esetén az oldalon lévő mondatával együtt)"
+  "ai.translate.consentWhat": "a lefordítandó szöveg (szó esetén az oldalon lévő mondatával együtt)",
+  "notebooks.arrange.action": "Elrendezés…",
+  "notebooks.arrange.title": "Az oldal elrendezése",
+  "notebooks.arrange.page": "Az oldal mozgatása és átméretezése"
 }

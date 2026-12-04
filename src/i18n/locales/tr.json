@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "{label} ile çevir",
   "ai.translate.onDevice": "Bu cihazda çevir",
   "ai.translate.consentAction": "YZ ile çeviri",
-  "ai.translate.consentWhat": "çevirdiğin metin (bir sözcük için, sayfadaki cümlesiyle birlikte)"
+  "ai.translate.consentWhat": "çevirdiğin metin (bir sözcük için, sayfadaki cümlesiyle birlikte)",
+  "notebooks.arrange.action": "Düzenle…",
+  "notebooks.arrange.title": "Sayfayı düzenle",
+  "notebooks.arrange.page": "Sayfayı taşıyın ve yeniden boyutlandırın"
 }

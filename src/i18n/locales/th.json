@@ -3836,5 +3836,8 @@
   "ai.translate.withAi": "แปลด้วย {label}",
   "ai.translate.onDevice": "แปลบนอุปกรณ์นี้",
   "ai.translate.consentAction": "การแปลด้วย AI",
-  "ai.translate.consentWhat": "ข้อความที่คุณแปล (หากเป็นคำเดียว จะส่งพร้อมประโยคของมันในหน้า)"
+  "ai.translate.consentWhat": "ข้อความที่คุณแปล (หากเป็นคำเดียว จะส่งพร้อมประโยคของมันในหน้า)",
+  "notebooks.arrange.action": "จัดวาง…",
+  "notebooks.arrange.title": "จัดวางหน้า",
+  "notebooks.arrange.page": "ย้ายและปรับขนาดหน้า"
 }

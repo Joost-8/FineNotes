@@ -4190,5 +4190,8 @@
   "ai.translate.withAi": "Перевести через {label}",
   "ai.translate.onDevice": "Перевести на этом устройстве",
   "ai.translate.consentAction": "Перевод с помощью ИИ",
-  "ai.translate.consentWhat": "текст, который вы переводите (для слова, вместе с его предложением на странице)"
+  "ai.translate.consentWhat": "текст, который вы переводите (для слова, вместе с его предложением на странице)",
+  "notebooks.arrange.action": "Расположить…",
+  "notebooks.arrange.title": "Расположить страницу",
+  "notebooks.arrange.page": "Перемещайте страницу и меняйте её размер"
 }

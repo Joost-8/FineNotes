@@ -4190,5 +4190,8 @@
   "ai.translate.withAi": "Preložiť cez {label}",
   "ai.translate.onDevice": "Preložiť v tomto zariadení",
   "ai.translate.consentAction": "Prekladanie pomocou AI",
-  "ai.translate.consentWhat": "text, ktorý prekladáte (pri slove aj s jeho vetou na strane)"
+  "ai.translate.consentWhat": "text, ktorý prekladáte (pri slove aj s jeho vetou na strane)",
+  "notebooks.arrange.action": "Usporiadať…",
+  "notebooks.arrange.title": "Usporiadať stránku",
+  "notebooks.arrange.page": "Presuňte stránku a zmeňte jej veľkosť"
 }

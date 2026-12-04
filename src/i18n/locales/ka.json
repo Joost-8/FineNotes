@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "თარგმნა: {label}",
   "ai.translate.onDevice": "თარგმნა ამ მოწყობილობაზე",
   "ai.translate.consentAction": "თარგმნა AI-ით",
-  "ai.translate.consentWhat": "ტექსტი, რომელსაც თარგმნი (სიტყვის შემთხვევაში, გვერდზე მისი წინადადებითურთ)"
+  "ai.translate.consentWhat": "ტექსტი, რომელსაც თარგმნი (სიტყვის შემთხვევაში, გვერდზე მისი წინადადებითურთ)",
+  "notebooks.arrange.action": "განლაგება…",
+  "notebooks.arrange.title": "გვერდის განლაგება",
+  "notebooks.arrange.page": "გადაიტანეთ გვერდი და შეცვალეთ მისი ზომა"
 }

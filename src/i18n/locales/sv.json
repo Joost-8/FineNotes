@@ -3956,5 +3956,8 @@
   "ai.translate.withAi": "Översätt med {label}",
   "ai.translate.onDevice": "Översätt på den här enheten",
   "ai.translate.consentAction": "Översättning med AI",
-  "ai.translate.consentWhat": "texten du översätter (för ett ord, med dess mening på sidan)"
+  "ai.translate.consentWhat": "texten du översätter (för ett ord, med dess mening på sidan)",
+  "notebooks.arrange.action": "Ordna…",
+  "notebooks.arrange.title": "Ordna sidan",
+  "notebooks.arrange.page": "Flytta sidan och ändra storlek"
 }
