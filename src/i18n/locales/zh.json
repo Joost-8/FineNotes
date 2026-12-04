@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "留空：Grape。或另一个模型在库中的路径。",
   "settings.desynchronized.line": "降低笔迹延迟。如果笔迹显示错乱请关闭。",
   "settings.debugHud.line": "在页面上显示原始的笔和触摸事件。",
+  "settings.predictInk.name": "在笔尖前方绘制",
+  "settings.predictInk.line": "实验性功能，适用于老旧或墨迹显示延迟的设备。",
   "settings.barrel.bothLine": "书写时，以及在页面上方单击时。",
   "settings.barrel.whileWriting": "书写时",
   "settings.recognition.auto": "云端 AI，书写后自动进行",

@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "空欄: Grape。または別のモデルの保管庫内パス。",
   "settings.desynchronized.line": "インクの遅延を減らします。表示が乱れる場合はオフに。",
   "settings.debugHud.line": "ペンとタッチの生のイベントをページ上に表示します。",
+  "settings.predictInk.name": "ペンの先を先読みして描く",
+  "settings.predictInk.line": "試験的：古い端末や、インクの表示が遅い端末向け。",
   "settings.barrel.bothLine": "書いている間と、ページの上でのクリック。",
   "settings.barrel.whileWriting": "書いている間",
   "settings.recognition.auto": "クラウドAI、書いたあとに自動で",

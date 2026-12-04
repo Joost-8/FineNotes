@@ -11,6 +11,7 @@ import { type GuardStore, ReadingGuard } from "../../src/recognition/reading-gua
 import { ReadingStoppedError } from "../../src/recognition/hwr/page-run";
 import { pageContentHash } from "../../src/recognition/page-transcripts";
 import { WriteHold } from "../../src/view/write-hold";
+import { WordCheckTimer } from "../../src/view/word-check-timer";
 import type { InkView as InkViewClass } from "../../src/view/ink-view";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -75,6 +76,7 @@ function view(
     columnNotes: { penDown: vi.fn() },
     writeHold: new WriteHold(),
     quietTimer: 0,
+    wordCheckWait: new WordCheckTimer(() => undefined),
     deviceTimer: 0,
     plugin: {
       readingGuard: guard,

@@ -2280,6 +2280,8 @@
   "settings.hwrModelFile.line": "Пуста: Grape. Або шлях у сховішчы да іншай мадэлі.",
   "settings.desynchronized.line": "Малюе чарніла з меншай затрымкай. Выключыце, калі яны скажоныя.",
   "settings.debugHud.line": "Выводзіць сырыя падзеі пяра і дотыкаў па-над старонкай.",
+  "settings.predictInk.name": "Маляваць наперад пяра",
+  "settings.predictInk.line": "Эксперыментальна, для старых або павольных прылад.",
   "settings.barrel.bothLine": "Пры пісьме і пры націсканні над старонкай.",
   "settings.barrel.whileWriting": "Пры пісьме",
   "settings.recognition.auto": "Воблачны ШІ, сам пасля пісьма",
