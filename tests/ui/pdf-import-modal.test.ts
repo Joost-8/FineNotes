@@ -139,7 +139,12 @@ describe("PDF import dialog", () => {
   });
   describe("Arrange… (the editor, from the Room for notes row)", () => {
     const ARRANGED = {
-      arrangement: { size: "a4", landscape: false, widthPercent: 70, alignX: 0.5, alignY: 0 },
+      arrangement: {
+        sheet: { width: 1024, height: 1448 },
+        frameShare: 0.7,
+        alignX: 0.5,
+        alignY: 0,
+      },
       paper: "lined" as const,
     };
     function openArranging(arrange: NonNullable<PdfImportOptions["arrange"]>, create = false) {

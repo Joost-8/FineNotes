@@ -4969,13 +4969,10 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   background: var(--gob-well, var(--background-secondary));
 }
 
+/* The stage: the sheet, its edge pills and the page are all drawn on it. */
 .goodobsidian-arrange-canvas {
   display: block;
   max-width: 100%;
-  border-radius: var(--gob-radius-s);
-  box-shadow:
-    0 0 0 1px var(--gob-line),
-    var(--gob-shadow-paper);
   cursor: grab;
   touch-action: none;
 }
@@ -4994,18 +4991,6 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   visibility: hidden;
   pointer-events: none;
   color: var(--color-red, #e03131);
-}
-
-.goodobsidian-arrange-paper {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.goodobsidian-arrange-paper select.dropdown {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .goodobsidian-margin-scope button {

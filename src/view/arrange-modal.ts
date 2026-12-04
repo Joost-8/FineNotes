@@ -1,16 +1,22 @@
 /**
- * The arrange editor: a page (its PDF or its paper, with its ink) on a sheet
- * of paper. Drag it with a finger anywhere, pull a corner or pinch to size it;
- * the room round it becomes the page's margins, on the margin paper chosen,
- * its lines continuing the page's (`snapArrangement` pulls the page onto them
- * as a turn pulls to its angles). Nothing is made into a picture: the page
- * stays its PDF or paper in its frame.
+ * The arrange editor: "the sheet is the page; the PDF is live on it" (Joost,
+ * 2026-12-04). The sheet is the page's own size; its PDF page or paper page,
+ * ink and all, lies on it in a frame.
  *
- * The interaction (a drag with red guides, keys, double tap, a dialog that
- * fits a phone) is adapted from PR #410 by koltensaccount, built there for
- * JPEG slides; the geometry is `model/arrange-preview.ts`.
+ * - A pill on each sheet edge (a dot on each sheet corner moves two) drags
+ *   that edge: the margins are the sheet's size. An edge stops at the frame
+ *   and at what is written in the margin.
+ * - The frame is dragged to move it on the sheet; a PDF page's corner dots
+ *   resize it (aspect kept). Nothing is made into a picture: the PDF stays
+ *   drawn by pdf.js at any size.
+ * - Edges, the frame and its size are pulled onto guides when near them, as a
+ *   turn snaps to its angles (`model/arrange-snap.ts`): equal margins and the
+ *   middle, then the A4 and Letter shapes, then the room's lines.
  *
- * It only reports what was chosen; the caller makes the margins.
+ * The interaction (red guides, keys, double tap, a dialog that fits a phone)
+ * is adapted from PR #410 by koltensaccount, built there for JPEG slides; the
+ * geometry is `model/arrange-layout.ts`. It only reports what was chosen; the
+ * caller makes it so (`model/arrange-command.ts`).
  */
 
 import { type App, Modal, setIcon } from "obsidian";
@@ -18,40 +24,46 @@ import { pageLinesOf } from "../canvas/arrange-lines";
 import { type BackdropPainter, renderPageThumbnail } from "../canvas/renderer";
 import { t } from "../i18n/translate";
 import {
-  SNAP_CSS,
-  MIN_HIT_CSS,
-  arrangeView,
-  cssToPage,
-  guideSegments,
-  handleAt,
-  moveArrangement,
-  nudgeArrangement,
-  onPage,
-  previewSize,
-  resetPosition,
-  resizeArrangement,
-  scaleArrangement,
-  spread,
-  type ArrangeView,
+  type ArrangeLimits,
   type GuideSegment,
-  type Handle,
-  HANDLES,
-  corner,
-} from "../model/arrange-preview";
+  type Hit,
+  type Layout,
+  type PreviewView,
+  PILL_LENGTH_CSS,
+  PILL_THICKNESS_CSS,
+  SNAP_CSS,
+  centreFrame,
+  dragSheet,
+  edgeGuideSegments,
+  fitView,
+  frameCorners,
+  hitTest,
+  layoutOf,
+  moveFrame,
+  moveGuideSegments,
+  nudgeFrame,
+  resizeFrame,
+  resizeGuideSegments,
+  sheetPoints,
+  stageSize,
+  toCss,
+  toPage,
+} from "../model/arrange-layout";
 import type { Backdrop, Page } from "../model/document";
 import {
+  ARRANGE_SHARE_MIN,
   type PageArrangement,
-  arrangedMargin,
-  clampArrangement,
-  snapArrangement,
+  type ScaleRange,
+  type Size,
+  arrangementFrom,
 } from "../model/page-arrange";
 import {
   MARGIN_PAPERS,
   type MarginPaperChoice,
   type MarginScope,
+  type PageMargin,
   marginRuling,
 } from "../model/page-margin";
-import { PAGE_SIZES } from "../model/templates";
 import type { PageDrawer } from "./arrange-draw";
 import { winOf } from "./host-window";
 import { releaseCanvas } from "./image-import";
@@ -66,8 +78,14 @@ export interface ArrangeResult {
 export interface ArrangeOptions {
   /** The heading. */
   title: string;
-  /** The page's own size, page px: the frame it keeps. */
-  frame: { width: number; height: number };
+  /** The first page's own PDF or paper as it is now (its frame), page px. */
+  content: Size;
+  /** Whether the frame may be resized: a PDF page's. */
+  resizable: boolean;
+  /** The narrowest margins: what is written in them. */
+  floor?: PageMargin;
+  /** How far the frame may be scaled from `content`, for the text on it. */
+  range?: ScaleRange | null;
   /** The page's own paper or PDF, without margins: the room's lines continue its. */
   backdrop: Backdrop;
   /** Paints the margin paper (and the swatches). */
@@ -85,10 +103,14 @@ export interface ArrangeOptions {
 
 /** The longest edge of the page's bitmap, px. */
 const BITMAP_EDGE = 1000;
-/** The preview is at most this wide, CSS px. */
-const PREVIEW_MAX_WIDTH = 440;
-/** A corner dot's drawn radius, CSS px. */
+/** The preview's stage is at most this wide, CSS px. */
+const STAGE_MAX_WIDTH = 440;
+/** Room left round the sheet, CSS px: the pills sit half outside it. */
+const FIT_PAD = 34;
+/** A frame corner dot's drawn radius, CSS px. */
 const DOT_RADIUS = 7;
+/** A sheet corner dot's drawn radius, CSS px. */
+const CORNER_RADIUS = 5;
 
 const SCOPE_NAMES: Record<MarginScope, () => string> = {
   page: () => t("surface.margin.scope.page"),
@@ -103,42 +125,26 @@ const PAPER_NAMES: Record<MarginPaperChoice, () => string> = {
   dotted: () => t("surface.margin.paper.dotted"),
 };
 
-type Mode =
-  | {
-      kind: "move";
-      id: number;
-      start: PageArrangement;
-      from: { x: number; y: number };
-      moved: boolean;
-    }
-  | { kind: "resize"; id: number; handle: Handle; start: PageArrangement }
-  | {
-      kind: "pinch";
-      start: PageArrangement;
-      distance: number;
-      centre: { x: number; y: number };
-    };
+/** What a finger is doing: the layout and view as they were when it came down. */
+type Mode = { id: number; start: Layout; view: PreviewView; hit: Hit; moved: boolean };
 
 export class ArrangeModal extends Modal {
-  private arrangement: PageArrangement;
+  private layout: Layout;
+  private view: PreviewView = { k: 1, ox: 0, oy: 0 };
+  private stage: Size = { width: 0, height: 0 };
   private paper: MarginPaperChoice;
   private chosenScope: MarginScope;
   private guides: GuideSegment[] = [];
   private canvas: HTMLCanvasElement | null = null;
   private bitmap: HTMLCanvasElement | null = null;
-  private cssWidth = 0;
   private frameHandle = 0;
   private mode: Mode | null = null;
-  private readonly pointers = new Map<number, { x: number; y: number }>();
   private lastTap: { t: number; x: number; y: number } | null = null;
   private guideColour = "#e03131";
   private probe: HTMLElement | null = null;
   private closeWatch: MutationObserver | null = null;
   private done = false;
   private disposed = false;
-  private readonly sizeSelect: HTMLSelectElement[] = [];
-  private portrait: HTMLButtonElement | null = null;
-  private landscape: HTMLButtonElement | null = null;
   private readonly paperButtons = new Map<MarginPaperChoice, HTMLButtonElement>();
   private readonly scopeButtons = new Map<MarginScope, HTMLButtonElement>();
   private onResize: (() => void) | null = null;
@@ -148,7 +154,11 @@ export class ArrangeModal extends Modal {
     private readonly options: ArrangeOptions,
   ) {
     super(app);
-    this.arrangement = clampArrangement(options.initial);
+    this.layout = layoutOf(options.content, options.initial, {
+      resizable: options.resizable,
+      ...(options.floor ? { floor: options.floor } : {}),
+      range: options.range ?? null,
+    });
     this.paper = options.paper;
     this.chosenScope =
       options.scope && options.scopes?.includes(options.scope) ? options.scope : "page";
@@ -235,22 +245,6 @@ export class ArrangeModal extends Modal {
   }
 
   private buildControls(body: HTMLElement): void {
-    const row = body.createDiv({ cls: "goodobsidian-arrange-paper" });
-    const size = row.createEl("select", { cls: "dropdown" });
-    size.setAttribute("aria-label", t("notebooks.designer.pageSize"));
-    for (const s of PAGE_SIZES) size.createEl("option", { text: s.label, value: s.id });
-    size.addEventListener("change", () => this.change({ size: size.value }));
-    this.sizeSelect.push(size);
-    const orient = row.createDiv({ cls: "goodobsidian-segmented is-icons" });
-    this.portrait = orient.createEl("button", { cls: "clickable-icon" });
-    setIcon(this.portrait, "rectangle-vertical");
-    this.portrait.setAttribute("aria-label", t("notebooks.designer.portrait"));
-    this.landscape = orient.createEl("button", { cls: "clickable-icon" });
-    setIcon(this.landscape, "rectangle-horizontal");
-    this.landscape.setAttribute("aria-label", t("notebooks.designer.landscape"));
-    this.portrait.addEventListener("click", () => this.change({ landscape: false }));
-    this.landscape.addEventListener("click", () => this.change({ landscape: true }));
-
     // The margin paper: the Margin popover's own swatches.
     const papers = body.createDiv({ cls: "goodobsidian-margin-papers" });
     papers.setAttribute("role", "radiogroup");
@@ -311,32 +305,20 @@ export class ArrangeModal extends Modal {
   }
 
   private syncControls(): void {
-    const a = this.arrangement;
-    for (const select of this.sizeSelect) select.value = a.size;
     const mark = (button: HTMLButtonElement | null | undefined, on: boolean): void => {
       if (!button) return;
       button.toggleClass("is-active", on);
       button.setAttribute("aria-checked", String(on));
     };
-    mark(this.portrait, !a.landscape);
-    mark(this.landscape, a.landscape);
     for (const [paper, button] of this.paperButtons) mark(button, paper === this.paper);
     for (const [scope, button] of this.scopeButtons) mark(button, scope === this.chosenScope);
-  }
-
-  private change(part: Partial<PageArrangement>): void {
-    this.arrangement = clampArrangement({ ...this.arrangement, ...part });
-    this.guides = [];
-    this.syncControls();
-    this.measure();
-    this.schedule();
   }
 
   private finish(): void {
     if (this.done) return;
     this.done = true;
     const result: ArrangeResult = {
-      arrangement: this.arrangement,
+      arrangement: arrangementFrom(this.layout.sheet, this.layout.frame),
       paper: this.paper,
       ...(this.scopeButtons.size > 0 ? { scope: this.chosenScope } : {}),
     };
@@ -347,11 +329,11 @@ export class ArrangeModal extends Modal {
   // --- Drawing --------------------------------------------------------------
 
   private async loadBitmap(): Promise<void> {
-    const { frame, drawPage } = this.options;
-    const k = BITMAP_EDGE / Math.max(frame.width, frame.height);
+    const { content, drawPage } = this.options;
+    const k = BITMAP_EDGE / Math.max(content.width, content.height);
     const bitmap = createEl("canvas");
-    bitmap.width = Math.max(1, Math.round(frame.width * k));
-    bitmap.height = Math.max(1, Math.round(frame.height * k));
+    bitmap.width = Math.max(1, Math.round(content.width * k));
+    bitmap.height = Math.max(1, Math.round(content.height * k));
     const ctx = bitmap.getContext("2d");
     if (!ctx) return;
     // A PDF page is drawn on white; a paper page lies on the sheet's own paper, drawn under it.
@@ -372,23 +354,26 @@ export class ArrangeModal extends Modal {
     this.schedule();
   }
 
-  /** The preview's CSS size: the sheet, as wide as the dialog allows and no taller than the window. */
+  /** The stage: as wide as the dialog allows and no taller than half the window; the sheet is fitted in it. */
   private measure(): void {
     const canvas = this.canvas;
     if (!canvas) return;
     const win = winOf(canvas);
-    const view = arrangeView(this.options.frame, this.arrangement);
-    const room = (canvas.parentElement?.clientWidth ?? 0) || PREVIEW_MAX_WIDTH;
-    const size = previewSize(
-      view.paper,
-      Math.max(120, Math.min(PREVIEW_MAX_WIDTH, room - 8)),
-      Math.max(160, Math.min(520, win.innerHeight * 0.48)),
+    const room = (canvas.parentElement?.clientWidth ?? 0) || STAGE_MAX_WIDTH;
+    this.stage = stageSize(
+      Math.min(STAGE_MAX_WIDTH, room - 24),
+      Math.min(560, win.innerHeight * 0.5),
     );
-    this.cssWidth = size.width;
     const dpr = win.devicePixelRatio || 1;
-    canvas.width = Math.round(size.width * dpr);
-    canvas.height = Math.round(size.height * dpr);
-    canvas.setCssStyles({ width: `${size.width}px`, height: `${size.height}px` });
+    canvas.width = Math.round(this.stage.width * dpr);
+    canvas.height = Math.round(this.stage.height * dpr);
+    canvas.setCssStyles({ width: `${this.stage.width}px`, height: `${this.stage.height}px` });
+    this.refit();
+  }
+
+  /** The sheet fitted in the stage again: after a drag ends, so the edge dragged is on view. */
+  private refit(): void {
+    this.view = fitView(this.layout.sheet, this.stage, FIT_PAD);
   }
 
   private schedule(): void {
@@ -399,17 +384,16 @@ export class ArrangeModal extends Modal {
     });
   }
 
-  private roomPage(a: PageArrangement): Page {
-    const { frame, backdrop } = this.options;
-    const m = arrangedMargin(frame, a);
+  private roomPage(layout: Layout): Page {
+    const { backdrop } = this.options;
     const { frame: _frame, marginPaper: _paper, ...rest } = backdrop;
     return {
       id: "arrange",
       kind: "ink",
-      geometry: { width: m.left + frame.width + m.right, height: m.top + frame.height + m.bottom },
+      geometry: { width: layout.sheet.width, height: layout.sheet.height },
       backdrop: {
         ...rest,
-        frame: { x: m.left, y: m.top, width: frame.width, height: frame.height },
+        frame: { ...layout.frame },
         ...(this.paper !== "plain" ? { marginPaper: this.paper } : {}),
       },
       strokes: [],
@@ -422,16 +406,28 @@ export class ArrangeModal extends Modal {
     const canvas = this.canvas;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    const win = winOf(canvas);
-    const dpr = win.devicePixelRatio || 1;
-    const view = arrangeView(this.options.frame, this.arrangement);
-    const k = canvas.width / view.paper.width;
+    const dpr = winOf(canvas).devicePixelRatio || 1;
+    const { layout, view } = this;
+    const k = view.k * dpr;
+    const css = (x: number, y: number): { x: number; y: number } => toCss(view, { x, y });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const sheetBox = {
+      x: view.ox * dpr,
+      y: view.oy * dpr,
+      w: layout.sheet.width * k,
+      h: layout.sheet.height * k,
+    };
     const colour =
       this.options.backdrop.kind !== "pdf" ? this.options.backdrop.paperColor : undefined;
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
+    ctx.shadowBlur = 8 * dpr;
+    ctx.shadowOffsetY = 2 * dpr;
     ctx.fillStyle = colour ?? "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(sheetBox.x, sheetBox.y, sheetBox.w, sheetBox.h);
+    ctx.restore();
 
     // The sheet's paper, drawn as the page draws it: the room's, and for a paper
     // page its own ruling in its frame, so one pass puts every rule on one grid.
@@ -441,53 +437,90 @@ export class ArrangeModal extends Modal {
     const ownPaper = this.options.backdrop.kind !== "pdf";
     if (ownPaper || this.paper !== "plain") {
       const room = createEl("canvas");
-      const sheet = this.roomPage(this.arrangement);
+      const sheet = this.roomPage(layout);
       renderPageThumbnail(room, sheet, this.options.painter, sheet.geometry.width, 1, {
         usePressure: false,
         ...(ownPaper ? {} : { transparent: true }),
-        ruleWeight: Math.max(1, sheet.geometry.width / canvas.width),
+        ruleWeight: Math.max(1, 1 / k),
       });
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(room, 0, 0, canvas.width, canvas.height);
+      ctx.drawImage(room, sheetBox.x, sheetBox.y, sheetBox.w, sheetBox.h);
       releaseCanvas(room);
     }
 
-    const r = view.rect;
+    const f = layout.frame;
+    const fx = sheetBox.x + f.x * k;
+    const fy = sheetBox.y + f.y * k;
     if (this.bitmap) {
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(this.bitmap, r.x * k, r.y * k, r.width * k, r.height * k);
+      ctx.drawImage(this.bitmap, fx, fy, f.width * k, f.height * k);
     } else {
       ctx.fillStyle = "rgba(128, 128, 128, 0.14)";
-      ctx.fillRect(r.x * k, r.y * k, r.width * k, r.height * k);
+      ctx.fillRect(fx, fy, f.width * k, f.height * k);
     }
-    // A hairline round the page keeps it legible on matching paper.
+    // A hairline round the frame keeps it legible on matching paper.
     ctx.strokeStyle = "rgba(0, 0, 0, 0.22)";
     ctx.lineWidth = dpr;
-    ctx.strokeRect(r.x * k, r.y * k, r.width * k, r.height * k);
+    ctx.strokeRect(fx, fy, f.width * k, f.height * k);
 
+    const accent = this.accent();
     if (this.guides.length > 0) {
       ctx.strokeStyle = this.guideColour;
+      ctx.fillStyle = this.guideColour;
       ctx.lineWidth = dpr;
+      ctx.font = `${Math.round(11 * dpr)}px sans-serif`;
       for (const g of this.guides) {
         ctx.beginPath();
         ctx.setLineDash(g.dashed ? [4 * dpr, 3 * dpr] : []);
-        ctx.moveTo(g.x1 * k, g.y1 * k);
-        ctx.lineTo(g.x2 * k, g.y2 * k);
+        const a = css(g.x1, g.y1);
+        const b = css(g.x2, g.y2);
+        ctx.moveTo(a.x * dpr, a.y * dpr);
+        ctx.lineTo(b.x * dpr, b.y * dpr);
         ctx.stroke();
+        if (g.label) {
+          ctx.setLineDash([]);
+          ctx.textBaseline = "top";
+          const vertical = g.x1 === g.x2;
+          ctx.textAlign = vertical ? (g.x1 === 0 ? "left" : "right") : "center";
+          const at = vertical
+            ? { x: (g.x1 === 0 ? 4 : -4) + a.x, y: a.y + 6 }
+            : { x: (a.x + b.x) / 2, y: a.y + (g.y1 === 0 ? 4 : -16) };
+          ctx.fillText(g.label, at.x * dpr, at.y * dpr);
+        }
       }
       ctx.setLineDash([]);
     }
 
-    // The corners: round dots to pull.
+    // The sheet's edges: a pill on each, and a dot on each corner.
     ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = this.accent();
+    ctx.strokeStyle = accent;
     ctx.lineWidth = 2 * dpr;
-    for (const handle of HANDLES) {
-      const c = corner(r, handle);
+    const points = sheetPoints(layout, view);
+    for (const mid of points.mids) {
+      const along = mid.edge === "left" || mid.edge === "right";
+      const w = (along ? PILL_THICKNESS_CSS : PILL_LENGTH_CSS) * dpr;
+      const h = (along ? PILL_LENGTH_CSS : PILL_THICKNESS_CSS) * dpr;
       ctx.beginPath();
-      ctx.arc(c.x * k, c.y * k, DOT_RADIUS * dpr, 0, Math.PI * 2);
+      ctx.roundRect(mid.x * dpr - w / 2, mid.y * dpr - h / 2, w, h, Math.min(w, h) / 2);
       ctx.fill();
       ctx.stroke();
+    }
+    ctx.fillStyle = accent;
+    for (const corner of points.corners) {
+      ctx.beginPath();
+      ctx.arc(corner.x * dpr, corner.y * dpr, CORNER_RADIUS * dpr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // The frame's corners: round dots to pull, on a PDF page only.
+    if (this.options.resizable) {
+      ctx.fillStyle = "#ffffff";
+      ctx.strokeStyle = accent;
+      for (const corner of frameCorners(layout, view)) {
+        ctx.beginPath();
+        ctx.arc(corner.x * dpr, corner.y * dpr, DOT_RADIUS * dpr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
     }
   }
 
@@ -502,65 +535,50 @@ export class ArrangeModal extends Modal {
 
   // --- Pointer and keys --------------------------------------------------------
 
-  private toPaper(event: PointerEvent, canvas: HTMLCanvasElement): { x: number; y: number } {
+  private cssPoint(event: PointerEvent, canvas: HTMLCanvasElement): { x: number; y: number } {
     const box = canvas.getBoundingClientRect();
-    const view = arrangeView(this.options.frame, this.arrangement);
     return {
-      x: ((event.clientX - box.left) / Math.max(1, box.width)) * view.paper.width,
-      y: ((event.clientY - box.top) / Math.max(1, box.height)) * view.paper.height,
+      x: ((event.clientX - box.left) / Math.max(1, box.width)) * this.stage.width,
+      y: ((event.clientY - box.top) / Math.max(1, box.height)) * this.stage.height,
     };
   }
 
-  /** Paper px that `css` CSS px come to. */
-  private cssToPaper(css: number, view: ArrangeView): number {
-    return (css / Math.max(1, this.cssWidth)) * view.paper.width;
-  }
-
-  private applySnap(next: PageArrangement, view: ArrangeView): void {
-    const lines = pageLinesOf(this.options.backdrop, this.options.frame, this.paper);
-    const snapped = snapArrangement(
-      this.options.frame,
-      next,
-      lines,
-      cssToPage(SNAP_CSS, this.cssWidth, view),
-    );
-    this.arrangement = snapped.arrangement;
-    this.guides = guideSegments(arrangeView(this.options.frame, this.arrangement), snapped.guides);
+  /** What the pull leaves the frame to do, for the first page. */
+  private limits(start: Layout): ArrangeLimits {
+    const { content, range } = this.options;
+    const floor = this.options.floor ?? { left: 0, right: 0, top: 0, bottom: 0 };
+    return {
+      floor,
+      resizable: this.options.resizable,
+      aspect: start.frame.width / Math.max(1, start.frame.height),
+      minShare: ARRANGE_SHARE_MIN,
+      // The range is of the page's own size: as a share of the frame it has now.
+      scale: range
+        ? {
+            min: (range.min * content.width) / start.frame.width,
+            max: (range.max * content.width) / start.frame.width,
+          }
+        : null,
+      lines: pageLinesOf(this.options.backdrop, content, this.paper),
+    };
   }
 
   private bindPointer(canvas: HTMLCanvasElement): void {
-    const frame = this.options.frame;
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 && event.pointerType === "mouse") return;
-      const view = arrangeView(frame, this.arrangement);
-      const at = this.toPaper(event, canvas);
-      this.pointers.set(event.pointerId, at);
+      if (this.mode) return;
+      const at = this.cssPoint(event, canvas);
+      const hit = hitTest(this.layout, this.view, at, this.options.resizable);
+      if (!hit) return;
       this.guideColour = this.readGuideColour();
-      if (this.pointers.size === 2 && this.mode?.kind === "move") {
-        const [a, b] = [...this.pointers.values()];
-        this.mode = {
-          kind: "pinch",
-          start: this.arrangement,
-          distance: Math.max(1, spread(a, b)),
-          centre: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
-        };
-        return;
-      }
-      if (this.pointers.size > 1) return;
-      const handle = handleAt(view.rect, at, this.cssToPaper(MIN_HIT_CSS / 2, view));
-      if (handle) {
-        this.mode = { kind: "resize", id: event.pointerId, handle, start: this.arrangement };
-      } else if (onPage(view.rect, at, this.cssToPaper(MIN_HIT_CSS, view))) {
-        this.mode = {
-          kind: "move",
-          id: event.pointerId,
-          start: this.arrangement,
-          from: at,
-          moved: false,
-        };
-      } else {
-        return;
-      }
+      this.mode = {
+        id: event.pointerId,
+        start: this.layout,
+        view: this.view,
+        hit,
+        moved: false,
+      };
+      this.from = at;
       event.preventDefault();
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -570,47 +588,53 @@ export class ArrangeModal extends Modal {
     });
 
     canvas.addEventListener("pointermove", (event) => {
-      if (!this.pointers.has(event.pointerId)) return;
-      const at = this.toPaper(event, canvas);
-      this.pointers.set(event.pointerId, at);
       const mode = this.mode;
-      if (!mode) return;
-      const view = arrangeView(frame, this.arrangement);
-      if (mode.kind === "move" && mode.id === event.pointerId) {
-        const dx = at.x - mode.from.x;
-        const dy = at.y - mode.from.y;
-        if (Math.hypot(dx, dy) > this.cssToPaper(6, view)) mode.moved = true;
-        this.applySnap(moveArrangement(frame, mode.start, dx, dy), view);
-      } else if (mode.kind === "resize" && mode.id === event.pointerId) {
-        this.arrangement = resizeArrangement(frame, mode.start, mode.handle, at);
-        this.guides = [];
-        this.measure();
-      } else if (mode.kind === "pinch" && this.pointers.size >= 2) {
-        const [a, b] = [...this.pointers.values()];
-        this.arrangement = scaleArrangement(
-          frame,
-          mode.start,
-          spread(a, b) / mode.distance,
-          mode.centre,
-        );
-        this.guides = [];
-        this.measure();
+      if (!mode || mode.id !== event.pointerId) return;
+      const raw = this.cssPoint(event, canvas);
+      // The edge stays on view: the stage is the finger's whole world.
+      const at = {
+        x: Math.min(this.stage.width, Math.max(0, raw.x)),
+        y: Math.min(this.stage.height, Math.max(0, raw.y)),
+      };
+      if (Math.hypot(raw.x - this.from.x, raw.y - this.from.y) > 6) mode.moved = true;
+      const limits = this.limits(mode.start);
+      const threshold = SNAP_CSS / mode.view.k;
+      const page = toPage(mode.view, at);
+      const hit = mode.hit;
+      if (hit.kind === "corner" || hit.kind === "edge") {
+        const result = dragSheet(mode.start, hit.edges, page, limits, threshold);
+        this.layout = result.layout;
+        this.guides = edgeGuideSegments(result.layout, result.guides);
+        // The frame stays under the finger; the sheet's origin moves round it.
+        this.view = {
+          k: mode.view.k,
+          ox: mode.view.ox + (mode.start.frame.x - result.layout.frame.x) * mode.view.k,
+          oy: mode.view.oy + (mode.start.frame.y - result.layout.frame.y) * mode.view.k,
+        };
+      } else if (hit.kind === "handle") {
+        const result = resizeFrame(mode.start, hit.handle, page, limits, threshold);
+        this.layout = result.layout;
+        this.guides = resizeGuideSegments(result.layout, result.guide);
       } else {
-        return;
+        const dx = (at.x - this.from.x) / mode.view.k;
+        const dy = (at.y - this.from.y) / mode.view.k;
+        const result = moveFrame(mode.start, dx, dy, limits, threshold);
+        this.layout = result.layout;
+        this.guides = moveGuideSegments(result.layout, result.guides);
       }
-      this.syncControls();
       this.schedule();
     });
 
     const end = (event: PointerEvent): void => {
-      if (!this.pointers.delete(event.pointerId)) return;
       const mode = this.mode;
+      if (!mode || mode.id !== event.pointerId) return;
+      this.mode = null;
       if (canvas.hasPointerCapture?.(event.pointerId))
         canvas.releasePointerCapture(event.pointerId);
-      if (mode?.kind === "move" && mode.id === event.pointerId && !mode.moved)
-        this.tapped(event, canvas);
-      if (!mode || mode.kind === "pinch" || mode.id === event.pointerId) this.mode = null;
+      if (mode.hit.kind === "frame" && !mode.moved) this.tapped(event, canvas);
       this.guides = [];
+      // Rescale on release, so the dragged edge was under the finger all the while.
+      this.refit();
       this.schedule();
     };
     canvas.addEventListener("pointerup", end);
@@ -618,19 +642,17 @@ export class ArrangeModal extends Modal {
     canvas.addEventListener("lostpointercapture", end);
   }
 
-  /** A second tap soon after the first, on the page: back to the default place. */
+  /** Where the finger came down, CSS px. */
+  private from = { x: 0, y: 0 };
+
+  /** A second tap soon after the first, on the frame: back to the middle of the sheet. */
   private tapped(event: PointerEvent, canvas: HTMLCanvasElement): void {
-    const at = this.toPaper(event, canvas);
-    const view = arrangeView(this.options.frame, this.arrangement);
+    const at = this.cssPoint(event, canvas);
     const now = event.timeStamp || Date.now();
     const last = this.lastTap;
-    if (
-      last &&
-      now - last.t < 350 &&
-      Math.hypot(last.x - at.x, last.y - at.y) < this.cssToPaper(30, view)
-    ) {
+    if (last && now - last.t < 350 && Math.hypot(last.x - at.x, last.y - at.y) < 30) {
       this.lastTap = null;
-      this.arrangement = resetPosition(this.arrangement);
+      this.layout = centreFrame(this.layout, this.limits(this.layout));
       return;
     }
     this.lastTap = { t: now, x: at.x, y: at.y };
@@ -646,13 +668,13 @@ export class ArrangeModal extends Modal {
       else if (event.key === "ArrowDown") dy = 1;
       else if (event.key === "Home" || event.key === "0") {
         event.preventDefault();
-        this.arrangement = resetPosition(this.arrangement);
+        this.layout = centreFrame(this.layout, this.limits(this.layout));
         this.guides = [];
         this.schedule();
         return;
       } else return;
       event.preventDefault();
-      this.arrangement = nudgeArrangement(this.options.frame, this.arrangement, dx, dy);
+      this.layout = nudgeFrame(this.layout, dx, dy, this.limits(this.layout));
       this.guides = [];
       this.schedule();
     });

@@ -3670,6 +3670,8 @@ export default class GoodObsidianPlugin extends Plugin {
           folder,
           read,
           source.kind === "vault" ? source.file.path : { name },
+          true,
+          true,
         );
       },
       onCreate: ({ title, choices, folder, template }) => {

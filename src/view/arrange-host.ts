@@ -9,37 +9,27 @@
 import type { App } from "obsidian";
 import type { BackdropPainter } from "../canvas/renderer";
 import type { Page, PageGeometry } from "../model/document";
-import { pdfPageGeometry } from "../model/scan-commands";
-import { VaultBackdropRenderer } from "./backdrop-renderer";
-import { pdfFrameOf } from "../model/document";
+import { type ArrangeTarget } from "../model/arrange-command";
 import {
   type ArrangedRoom,
-  DEFAULT_ARRANGEMENT,
   type PageArrangement,
-  arrangedMargin,
+  arrangeFloor,
   arrangementOf,
+  defaultArrangement,
+  resizableFrame,
+  slideScaleRange,
 } from "../model/page-arrange";
-import {
-  type MarginPaperChoice,
-  type MarginScope,
-  type PageMargin,
-  hasMargin,
-  withoutMargins,
-} from "../model/page-margin";
+import { type MarginPaperChoice, type MarginScope, withoutMargins } from "../model/page-margin";
+import { pdfPageGeometry } from "../model/scan-commands";
 import { t } from "../i18n/translate";
+import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { ArrangeModal } from "./arrange-modal";
 import { type PageDrawer, layered, pageDrawer, pdfPagePicture } from "./arrange-draw";
 
-export interface MarginTarget {
-  page: Page;
-  margin: PageMargin;
-  paper: MarginPaperChoice;
-}
-
 /**
  * The editor for the pages `reach(scope)` names, the first one shown. Done
- * hands `apply` each page in the chosen scope with the margins that put its
- * own frame on the paper chosen, and the paper.
+ * hands `apply` each page in the chosen scope with the arrangement chosen
+ * (each page keeps its own aspect) and the paper.
  */
 export async function openArrangeMargins(options: {
   app: App;
@@ -49,12 +39,12 @@ export async function openArrangeMargins(options: {
   paper: MarginPaperChoice;
   reach: (scope: MarginScope) => Page[];
   highlighterAlpha?: number;
-  apply: (targets: MarginTarget[]) => void;
+  apply: (targets: ArrangeTarget[]) => void;
 }): Promise<void> {
   const first = options.reach(options.scope)[0];
   if (!first) return;
   const bare = withoutMargins(first);
-  const frame = { width: bare.geometry.width, height: bare.geometry.height };
+  const content = { width: bare.geometry.width, height: bare.geometry.height };
   const alpha = options.highlighterAlpha;
   const paintOptions = alpha === undefined ? {} : { highlighterAlpha: alpha };
   // A paper page lies on the sheet's own paper (the preview draws that); a PDF falls back to its placeholder.
@@ -82,10 +72,13 @@ export async function openArrangeMargins(options: {
       console.warn("FineNotes: the arrange editor could not read the PDF", error);
     }
   }
-  const initial: PageArrangement = hasMargin(first) ? arrangementOf(first) : DEFAULT_ARRANGEMENT;
+  const initial: PageArrangement = arrangementOf(first);
   new ArrangeModal(options.app, {
     title: t("notebooks.arrange.title"),
-    frame,
+    content,
+    resizable: resizableFrame(first),
+    floor: arrangeFloor(first),
+    range: slideScaleRange(first),
     backdrop: bare.backdrop,
     painter: options.painter,
     drawPage: draw,
@@ -96,11 +89,7 @@ export async function openArrangeMargins(options: {
     onDone: (result) => {
       const pages = options.reach(result.scope ?? options.scope);
       options.apply(
-        pages.map((page) => ({
-          page,
-          margin: arrangedMargin(pdfFrameOf(page.backdrop, page.geometry), result.arrangement),
-          paper: result.paper,
-        })),
+        pages.map((page) => ({ page, arrangement: result.arrangement, paper: result.paper })),
       );
     },
     onClosed: release,
@@ -120,22 +109,25 @@ export async function arrangePdfPage(options: {
   size: { width: number; height: number };
   shape: PageGeometry;
   initial?: ArrangedRoom | null;
+  /** The room's paper where nothing was arranged before; default lined. */
+  paper?: MarginPaperChoice;
   /** The PDF's vault path or name, for its password dialog. */
   label?: string;
 }): Promise<ArrangedRoom | null> {
   const picture = await pdfPagePicture(options.bytes, options.pageIndex, options.label);
-  const frame = pdfPageGeometry(options.shape, options.size);
+  const content = pdfPageGeometry(options.shape, options.size);
   return new Promise((resolve) => {
     let chosen: ArrangedRoom | null = null;
     new ArrangeModal(options.app, {
       title: t("notebooks.arrange.title"),
-      frame,
+      content: { width: content.width, height: content.height },
+      resizable: true,
       backdrop: { kind: "pdf", path: "", page: options.pageIndex },
       // No vault to read from: only the room's paper is painted.
       painter: new VaultBackdropRenderer(null),
       drawPage: picture.draw,
-      initial: options.initial?.arrangement ?? DEFAULT_ARRANGEMENT,
-      paper: options.initial?.paper ?? "lined",
+      initial: options.initial?.arrangement ?? defaultArrangement(options.shape),
+      paper: options.initial?.paper ?? options.paper ?? "lined",
       onDone: (result) => {
         chosen = { arrangement: result.arrangement, paper: result.paper };
       },
