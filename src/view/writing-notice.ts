@@ -28,7 +28,8 @@ export interface HintPill {
     onShow?: () => void,
     action?: { label: string; run: () => void },
   ): void;
-  hideTextHint(): void;
+  /** With `onlyFor`, only while the hint shown is the one with that `onDismiss`. */
+  hideTextHint(onlyFor?: () => void): void;
 }
 
 export interface WritingNoticeHost {
@@ -48,25 +49,23 @@ export function showWritingNotice(
 ): () => void {
   if (host.off()) return () => {};
   let open = true;
+  const dismissed = () => {
+    open = false;
+  };
+  // Another hint may have taken the pill since (a tool's hint, a second
+  // rewrite): only this one is taken away.
   const close = () => {
     if (!open) return;
     open = false;
-    pill.hideTextHint();
+    pill.hideTextHint(dismissed);
   };
-  pill.showTextHint(
-    t("ai.hand.writingInStyle"),
-    () => {
+  pill.showTextHint(t("ai.hand.writingInStyle"), dismissed, undefined, {
+    label: t("ai.hand.dontShowAgain"),
+    run: () => {
       open = false;
+      host.turnOff();
     },
-    undefined,
-    {
-      label: t("ai.hand.dontShowAgain"),
-      run: () => {
-        open = false;
-        host.turnOff();
-      },
-    },
-  );
+  });
   const shownAt = clock.now();
   return () => {
     if (!open) return;

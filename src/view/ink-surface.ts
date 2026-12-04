@@ -17959,10 +17959,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.syncSectionRibbons();
   }
 
-  /**
-   * Mark the word whose card is open (its underline turns red, and an
-   * underline is drawn for a word that had none), or none with `null`.
-   */
   /** Take one word's underline away now (its correction was just picked). */
   dropWordFlag(pageId: string, strokeIds: readonly string[]): void {
     const key = strokeKey(strokeIds);
@@ -17975,6 +17971,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.syncSectionRibbons();
   }
 
+  /**
+   * Mark the word whose card is open (its underline turns red, and an
+   * underline is drawn for a word that had none), or none with `null`.
+   */
   setActiveWordFlag(pageId: string | null, strokeIds: readonly string[] = []): void {
     this.activeWordFlag =
       pageId === null ? null : { pageId, key: strokeKey(strokeIds), strokes: [...strokeIds] };
@@ -23733,7 +23733,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.surfaceEl.toggleClass("is-toast-top", side === "top");
   }
 
-  hideTextHint(): void {
+  /** Hide the hint pill; with `onlyFor`, only while it is the hint shown with that `onDismiss`. */
+  hideTextHint(onlyFor?: () => void): void {
+    if (onlyFor && this.textHintDismiss !== onlyFor) return;
     this.textHintDismiss = null;
     this.textHintShow = null;
     this.textHintEl.addClass("is-hidden");

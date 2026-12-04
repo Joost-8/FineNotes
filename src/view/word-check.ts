@@ -78,8 +78,8 @@ export interface CheckedWord {
 
 /** Writing a checked word in the writer's own hand (`write-in-hand.ts`), when the writer can. */
 export interface WriteWordInHand {
-  /** After an answer: offer to write `text` in place of the word's ink. */
-  offer(text: string): void;
+  /** After an answer: offer to write `text` in place of the word's ink; `written` gets the new ink's ids. */
+  offer(text: string, written: (strokeIds: readonly string[]) => void): void;
   /** Write `text` in place of the word's ink now; the new ink's stroke ids (none when nothing was written). */
   write(text: string): Promise<readonly string[]>;
   /** Whether the model can write `text` (every letter one it has). */
@@ -263,7 +263,11 @@ export class WordCheck {
     words: readonly ReadWord[],
     found: ReadonlyMap<string, LexiconSuggestion | null> | undefined,
     language: PageLanguage = "en",
+    note?: string,
+    pageId = "",
   ): { flags: string[][]; spelling: Set<string> } {
+    // A word settled while the page's suggestions were looked up stays unmarked.
+    if (note !== undefined) words = this.settled.keep(note, pageId, words);
     const keys = words.map((w) => strokeKey(w.strokeIds));
     const spelt = keys.filter((k, i) => this.spellingOf(words[i], found?.get(k), language).length);
     return { flags: words.map((w) => w.strokeIds), spelling: new Set(spelt) };
@@ -378,7 +382,7 @@ export class WordCheck {
         if (!hand) return;
         // The new ink is the word as meant: not underlined again either.
         if (write) void hand.write(text).then(settle);
-        else hand.offer(text);
+        else hand.offer(text, settle);
       });
     };
     const fixes = this.spellingOf(asRead, found, word.language ?? "en");

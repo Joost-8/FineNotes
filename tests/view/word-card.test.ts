@@ -154,6 +154,31 @@ describe("the word card", () => {
     expect(await check.flags(note, "p1", [misspelt(["s7"])])).toHaveLength(1);
   });
 
+  it("ink written from the offer after an answer is not underlined either", async () => {
+    const { check } = await setup();
+    const hand = {
+      ...fakeHand(),
+      writes: () => false,
+      offer: vi.fn((_text: string, written: (ids: readonly string[]) => void) => written(["n9"])),
+    };
+    const note = "Notes/Week 3.notebook.md";
+    open(check, { margin: 2.4, words: ["receive"] }, false, hand).onChip("receive");
+    await vi.waitFor(() => expect(hand.offer).toHaveBeenCalled());
+    const word = { text: "recieve", strokeIds: ["n9"] };
+    expect(await check.flags(note, "p1", [word])).toEqual([]);
+  });
+
+  it("a word settled while its page's suggestions were looked up is not marked again", async () => {
+    const { check } = await setup();
+    const note = "Notes/Week 3.notebook.md";
+    const word = { text: "recieve", strokeIds: ["s1", "s2"] };
+    const flagged = await check.flags(note, "p1", [word]);
+    expect(flagged).toHaveLength(1);
+    open(check, { margin: 2.4, words: ["receive"] }, false, fakeHand()).onChip("receive");
+    expect(check.marks(flagged, undefined, "en", note, "p1").flags).toEqual([]);
+    expect(check.marks(flagged, undefined, "en", note, "p2").flags).toHaveLength(1);
+  });
+
   it("a misread put right is never offered in the hand: on a reading card or through Grape misread it", async () => {
     const { check, store } = await setup();
     const hand = fakeHand();

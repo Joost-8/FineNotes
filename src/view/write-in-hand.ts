@@ -395,7 +395,7 @@ export function wordInHand(
     write,
     picked,
     writes: (text) => service.writable(text) !== null,
-    offer: (text) => {
+    offer: (text, written) => {
       if (service.writable(text) === null || locked()) return;
       shown(
         new WordPopover(at, {
@@ -403,7 +403,11 @@ export function wordInHand(
           chips: [],
           onChip: () => {},
           rows: [
-            { icon: "signature", label: t("ai.word.writeInHand"), run: () => void write(text) },
+            {
+              icon: "signature",
+              label: t("ai.word.writeInHand"),
+              run: () => void write(text).then(written),
+            },
           ],
         }),
       );

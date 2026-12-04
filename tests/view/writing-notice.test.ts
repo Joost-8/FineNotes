@@ -18,7 +18,8 @@ function rig(off = false) {
     ) {
       this.shown = { text, dismiss, action };
     },
-    hideTextHint() {
+    hideTextHint(onlyFor?: () => void) {
+      if (onlyFor && this.shown?.dismiss !== onlyFor) return;
       this.hidden++;
       this.shown = null;
     },
@@ -73,6 +74,28 @@ describe("the writing notice", () => {
     hide();
     advance(NOTICE_MIN_MS * 2);
     expect(pill.hidden).toBe(0);
+  });
+
+  it("takes away only itself: a hint that took the pill since stays", () => {
+    const { pill, host, clock, advance } = rig();
+    const hide = showWritingNotice(pill, host, clock);
+    pill.showTextHint("Tap to type", () => {});
+    hide();
+    advance(NOTICE_MIN_MS * 2);
+    expect(pill.hidden).toBe(0);
+    expect(pill.shown?.text).toBe("Tap to type");
+  });
+
+  it("a second rewrite's notice outlives the first one's end", () => {
+    const { pill, host, clock, advance } = rig();
+    const hideA = showWritingNotice(pill, host, clock);
+    const hideB = showWritingNotice(pill, host, clock);
+    hideA();
+    advance(NOTICE_MIN_MS * 2);
+    expect(pill.shown).not.toBeNull();
+    hideB();
+    advance(NOTICE_MIN_MS * 2);
+    expect(pill.shown).toBeNull();
   });
 
   it("shows nothing once turned off", () => {
