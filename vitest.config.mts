@@ -58,6 +58,7 @@ export default defineConfig({
         "src/import/**/*.ts",
         "src/ink/freehand.ts",
         "src/ink/run-window.ts",
+        "src/ink/predicted-tail.ts",
         "src/ink/chisel.ts",
         "src/ink/stroke-builder.ts",
         "src/ink/shape-recognizer.ts",

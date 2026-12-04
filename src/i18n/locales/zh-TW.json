@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "留空：Grape。或另一個模型在保管庫中的路徑。",
   "settings.desynchronized.line": "降低筆跡延遲。若筆跡顯示錯亂請關閉。",
   "settings.debugHud.line": "在頁面上顯示原始的筆與觸控事件。",
+  "settings.predictInk.name": "在筆尖前方繪製",
+  "settings.predictInk.line": "實驗性：預測筆的去向，減少墨跡延遲。",
   "settings.barrel.bothLine": "書寫時，以及在頁面上方點按時。",
   "settings.barrel.whileWriting": "書寫時",
   "settings.recognition.auto": "雲端 AI，書寫後自動進行",

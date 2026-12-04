@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Tom: Grape. Eller valvsökvägen till en annan modell.",
   "settings.desynchronized.line": "Ritar bläck med kortare fördröjning. Stäng av om bläcket ser trasigt ut.",
   "settings.debugHud.line": "Visar de råa penn- och pekhändelserna över sidan.",
+  "settings.predictInk.name": "Rita framför pennan",
+  "settings.predictInk.line": "Experimentellt: gissar pennans väg för att minska fördröjningen.",
   "settings.barrel.bothLine": "Medan du skriver, och ett klick ovanför sidan.",
   "settings.barrel.whileWriting": "Medan du skriver",
   "settings.recognition.auto": "Moln-AI, av sig själv efter att du skrivit",

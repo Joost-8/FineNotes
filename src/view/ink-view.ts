@@ -5466,6 +5466,7 @@ export class InkView extends TextFileView {
         highlighterSnapsToText: () => this.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(this.settings.highlighterTip),
         pencilTilt: () => this.settings.pencilTilt === true,
+        predictInk: () => this.settings.predictInk === true,
         textDragSize: () => this.settings.textDragSize === true,
         fingerTapUndo: () => this.settings.fingerTapUndo !== false,
         lassoAnyPart: () => this.settings.lassoTouches !== false,

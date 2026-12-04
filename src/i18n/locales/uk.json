@@ -2142,6 +2142,8 @@
   "settings.hwrModelFile.line": "Порожньо: Grape. Або шлях у сховищі до іншої моделі.",
   "settings.desynchronized.line": "Малює чорнило з меншою затримкою. Вимкніть, якщо воно спотворене.",
   "settings.debugHud.line": "Виводить сирі події пера й дотиків поверх сторінки.",
+  "settings.predictInk.name": "Малювати попереду пера",
+  "settings.predictInk.line": "Експериментально: вгадує шлях пера, щоб зменшити затримку.",
   "settings.barrel.bothLine": "Під час письма й при кліку над сторінкою.",
   "settings.barrel.whileWriting": "Під час письма",
   "settings.recognition.auto": "Хмарний ШІ, сам після письма",

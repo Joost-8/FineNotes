@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Boşsa: Grape. Ya da başka bir modelin kasadaki yolu.",
   "settings.desynchronized.line": "Mürekkebi daha az gecikmeyle çizer. Bozuk görünürse kapat.",
   "settings.debugHud.line": "Ham kalem ve dokunma olaylarını sayfanın üstünde gösterir.",
+  "settings.predictInk.name": "Kalemin önüne çiz",
+  "settings.predictInk.line": "Deneysel: kalemin yolunu tahmin edip gecikmeyi azaltır.",
   "settings.barrel.bothLine": "Yazarken ve sayfanın üstünde bir tıklamayla.",
   "settings.barrel.whileWriting": "Yazarken",
   "settings.recognition.auto": "Bulut yapay zekâsı, yazdıktan sonra kendiliğinden",

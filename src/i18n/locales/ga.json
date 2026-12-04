@@ -2367,6 +2367,8 @@
   "settings.hwrModelFile.line": "Folamh: Grape. Nó cosán samhla eile sa stór.",
   "settings.desynchronized.line": "Tarraingíonn sé dúch le níos lú moille. As má tá an dúch craptha.",
   "settings.debugHud.line": "Taispeánann sé imeachtaí amha pinn agus tadhaill ar an leathanach.",
+  "settings.predictInk.name": "Tarraing roimh an bpeann",
+  "settings.predictInk.line": "Turgnamhach: tuaimíonn sé conair an phinn chun moill a laghdú.",
   "settings.barrel.bothLine": "Agus tú ag scríobh, agus cliceáil os cionn an leathanaigh.",
   "settings.barrel.whileWriting": "Le linn scríofa",
   "settings.recognition.auto": "AI scamall, leis féin tar éis duit scríobh",

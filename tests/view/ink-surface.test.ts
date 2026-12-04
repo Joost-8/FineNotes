@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PointerDebugRecord } from "../../src/input/pointer-controller";
 import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/freehand";
+import { PenPrediction } from "../../src/ink/predicted-tail";
 import { StrokeBuilder } from "../../src/ink/stroke-builder";
 import { ALL_INK, eraserFilterOf } from "../../src/ink/stroke-eraser";
 import { WHEEL_PULL_REST, layoutPages } from "../../src/canvas/page-layout";
@@ -2340,6 +2341,7 @@ describe("the wet stroke", () => {
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
+      prediction: new PenPrediction(),
       builder,
       activePage: { index: 0 },
       snap: null,
@@ -2362,6 +2364,23 @@ describe("the wet stroke", () => {
     expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0] }]);
   });
 
+  it("draws the pen's guesses only as a short tail on the frame, never in the stroke (#287)", () => {
+    const { builder, surface, frame } = writing(false);
+    Object.assign(surface, {
+      toPage: (_box: unknown, s: { x: number; y: number }) => s,
+      atFitZoom: (n: number) => n,
+    });
+    builder.add({ x: 0, y: 0, pressure: 0.5 });
+    builder.add({ x: 5, y: 0, pressure: 0.5 });
+    const prediction = surface.prediction as PenPrediction;
+    prediction.set([{ x: 30, y: 0 }], 0);
+    // Cut at PREDICT_MAX_PX (6) past the pen's last point.
+    expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0, 11, 0] }]);
+    expect(builder.points()).toHaveLength(6);
+    prediction.clear();
+    expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0] }]);
+  });
+
   it("tells the renderer nothing about sticky notes: wet and dry ink share one colour mapping", () => {
     const calls: unknown[][] = [];
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
@@ -2370,6 +2389,7 @@ describe("the wet stroke", () => {
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
+      prediction: new PenPrediction(),
       builder,
       activePage: { index: 0 },
       snap: null,

@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Vacío: Grape. O la ruta de otro modelo en la bóveda.",
   "settings.desynchronized.line": "Dibuja la tinta con menos retraso. Desactívalo si se ve deformada.",
   "settings.debugHud.line": "Muestra los eventos sin procesar del lápiz y del toque sobre la página.",
+  "settings.predictInk.name": "Dibujar por delante del lápiz",
+  "settings.predictInk.line": "Experimental: predice hacia dónde va el lápiz y reduce el retraso.",
   "settings.barrel.bothLine": "Mientras escribes, y un clic encima de la página.",
   "settings.barrel.whileWriting": "Al escribir",
   "settings.recognition.auto": "IA en la nube, sola después de escribir",

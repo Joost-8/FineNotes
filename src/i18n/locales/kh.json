@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "ទទេ៖ Grape។ ឬផ្លូវក្នុងឃ្លាំងនៃម៉ូដែលផ្សេង។",
   "settings.desynchronized.line": "គូរទឹកថ្នាំដោយយឺតតិចជាង។ បិទប្រសិនបើទឹកថ្នាំមើលទៅរញ៉េរញ៉ៃ។",
   "settings.debugHud.line": "បង្ហាញព្រឹត្តិការណ៍ប៊ិច និងការប៉ះដើមលើទំព័រ។",
+  "settings.predictInk.name": "គូរមុខប៊ិច",
+  "settings.predictInk.line": "ពិសោធន៍៖ ទស្សន៍ទាយទិសដៅប៊ិច ដើម្បីកាត់បន្ថយការយឺតនៃទឹកថ្នាំ។",
   "settings.barrel.bothLine": "ពេលអ្នកសរសេរ និងការចុចពីលើទំព័រ។",
   "settings.barrel.whileWriting": "ពេលសរសេរ",
   "settings.recognition.auto": "AI ពពក ដោយខ្លួនឯងបន្ទាប់ពីអ្នកសរសេរ",

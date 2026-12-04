@@ -2454,6 +2454,8 @@
   "settings.hwrModelFile.line": "فارغ: Grape. أو مسار نموذج آخر في المخزن.",
   "settings.desynchronized.line": "يرسم الحبر بتأخير أقل. عطّله إن بدا الحبر مشوّهًا.",
   "settings.debugHud.line": "يعرض أحداث القلم واللمس الخام فوق الصفحة.",
+  "settings.predictInk.name": "الرسم قبل القلم",
+  "settings.predictInk.line": "تجريبي: يخمّن وجهة القلم لتقليل تأخر الحبر.",
   "settings.barrel.bothLine": "أثناء الكتابة، ونقرة فوق الصفحة.",
   "settings.barrel.whileWriting": "أثناء الكتابة",
   "settings.recognition.auto": "الذكاء الاصطناعي السحابي، تلقائيًا بعد الكتابة",

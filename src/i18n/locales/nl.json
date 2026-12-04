@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Leeg: Grape. Of het kluispad van een ander model.",
   "settings.desynchronized.line": "Tekent inkt met minder vertraging. Uit als inkt vervormd lijkt.",
   "settings.debugHud.line": "Toont de ruwe pen- en aanraakgebeurtenissen boven de pagina.",
+  "settings.predictInk.name": "Vóór de pen tekenen",
+  "settings.predictInk.line": "Experimenteel: raadt het pad van de pen, minder vertraging.",
   "settings.barrel.bothLine": "Tijdens het schrijven, en een klik boven de pagina.",
   "settings.barrel.whileWriting": "Tijdens het schrijven",
   "settings.recognition.auto": "Cloud-AI, vanzelf nadat je schrijft",

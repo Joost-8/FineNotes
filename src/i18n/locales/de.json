@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Leer: Grape. Oder der Tresorpfad eines anderen Modells.",
   "settings.desynchronized.line": "Zeichnet Tinte schneller. Aus, wenn die Tinte verzerrt aussieht.",
   "settings.debugHud.line": "Zeigt die rohen Stift- und Touch-Ereignisse über der Seite.",
+  "settings.predictInk.name": "Vor dem Stift zeichnen",
+  "settings.predictInk.line": "Experimentell: schätzt den Stiftweg, um die Verzögerung zu senken.",
   "settings.barrel.bothLine": "Beim Schreiben und bei einem Klick über der Seite.",
   "settings.barrel.whileWriting": "Beim Schreiben",
   "settings.recognition.auto": "Cloud-KI, von selbst nach dem Schreiben",

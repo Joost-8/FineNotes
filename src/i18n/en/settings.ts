@@ -495,6 +495,8 @@ export const settings = {
   "settings.hwrModelFile.line": "Empty: Grape. Or the vault path of another model.",
   "settings.desynchronized.line": "Draws ink with less delay. Off if ink looks garbled.",
   "settings.debugHud.line": "Prints the raw pen and touch events over the page.",
+  "settings.predictInk.name": "Draw ahead of the pen",
+  "settings.predictInk.line": "Experimental: guesses where the pen goes, to cut ink delay.",
   "settings.barrel.bothLine": "While you write, and a click above the page.",
   "settings.barrel.whileWriting": "While writing",
   "settings.recognition.auto": "Cloud AI, by itself after you write",

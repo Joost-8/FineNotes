@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Vazio: Grape. Ou o caminho no cofre de outro modelo.",
   "settings.desynchronized.line": "Desenha a tinta com menos atraso. Desligue se a tinta parecer distorcida.",
   "settings.debugHud.line": "Mostra os eventos brutos de caneta e toque sobre a página.",
+  "settings.predictInk.name": "Desenhar à frente da caneta",
+  "settings.predictInk.line": "Experimental: prevê o caminho da caneta para reduzir o atraso.",
   "settings.barrel.bothLine": "Enquanto escreve, e um clique por cima da página.",
   "settings.barrel.whileWriting": "Ao escrever",
   "settings.recognition.auto": "IA na nuvem, sozinha depois de escrever",

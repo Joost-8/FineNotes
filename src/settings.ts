@@ -2024,6 +2024,17 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ]),
             "debugHud",
           ),
+          // An experiment for Android's ink delay (FineNotes#287), off.
+          this.tile(
+            toggle("predictInk", t("settings.predictInk.name"), t("settings.predictInk.line"), [
+              "prediction",
+              "latency",
+              "lag",
+              "delay",
+              "experimental",
+            ]),
+            "fast-forward",
+          ),
         ],
       ],
     ]);

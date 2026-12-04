@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "ባዶ፦ Grape። ወይም የሌላ ሞዴል የቮልት ዱካ።",
   "settings.desynchronized.line": "ቀለምን በትንሽ መዘግየት ይስላል። ቀለሙ ከተዘበራረቀ ያጥፉት።",
   "settings.debugHud.line": "ጥሬ የብዕር እና የንክኪ ክስተቶችን በገጹ ላይ ያሳያል።",
+  "settings.predictInk.name": "ከብዕሩ ቀድሞ መሳል",
+  "settings.predictInk.line": "የሙከራ ባህሪ፦ ብዕሩ የሚሄድበትን ገምቶ የቀለም መዘግየትን ይቀንሳል።",
   "settings.barrel.bothLine": "ሲጽፉ፣ እና ከገጹ በላይ የሚደረግ ጠቅታ።",
   "settings.barrel.whileWriting": "ሲጻፍ",
   "settings.recognition.auto": "የደመና AI፣ ከጻፉ በኋላ በራሱ",

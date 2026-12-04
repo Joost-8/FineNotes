@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "Kosong: Grape. Atau path vault untuk model lain.",
   "settings.desynchronized.line": "Menggambar tinta dengan jeda lebih kecil. Matikan jika tinta kacau.",
   "settings.debugHud.line": "Menampilkan peristiwa pena dan sentuhan mentah di atas halaman.",
+  "settings.predictInk.name": "Gambar mendahului pena",
+  "settings.predictInk.line": "Eksperimental: menebak arah pena untuk mengurangi jeda.",
   "settings.barrel.bothLine": "Saat Anda menulis, dan klik di atas halaman.",
   "settings.barrel.whileWriting": "Saat menulis",
   "settings.recognition.auto": "AI cloud, otomatis setelah Anda menulis",
