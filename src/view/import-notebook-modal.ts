@@ -52,6 +52,7 @@ import { isPdf, readPdf } from "../import/pdf";
 import { readPdfPages } from "./pdf-reading";
 import { FolderSuggestModal } from "./folder-suggest";
 import { measurePdfPages, rasterizePdfFirstPage } from "./pdf-pages";
+import { pdfPasswords } from "./pdf-password";
 import { t, tn } from "../i18n/translate";
 
 export interface ImportNotebookOptions {
@@ -334,6 +335,8 @@ export class ImportNotebookModal extends Modal {
       for (const [index, picked] of files.entries()) {
         if (this.closed) break;
         status.setText(progressText(index, files.length, picked.name));
+        // Picked by hand: asks again even if its dialog was cancelled before.
+        pdfPasswords.askAgain(picked.name);
         let one: ImportBatch;
         try {
           const bytes = new Uint8Array(await picked.read());
@@ -346,9 +349,9 @@ export class ImportNotebookModal extends Modal {
           } else {
             // Each notebook is saved, and its files let go, before the next is read.
             one = await importNotebooks(bytes, picked.name, {
-              measurePdf: (pdf) => measurePdfPages(ownBuffer(pdf)),
-              rasterizePdf: (pdf) => rasterizePdfFirstPage(pdf),
-              readPdfInk: async (pdf) => (await readPdfPages(pdf)).pages,
+              measurePdf: (pdf) => measurePdfPages(ownBuffer(pdf), picked.name),
+              rasterizePdf: (pdf) => rasterizePdfFirstPage(pdf, picked.name),
+              readPdfInk: async (pdf) => (await readPdfPages(pdf, picked.name)).pages,
               onResult: async (result) => {
                 written.push({ result, file: await this.save(result) });
               },
@@ -637,7 +640,7 @@ function pickFiles(host: HTMLElement): Promise<Picked[]> {
 async function importPdf(bytes: Uint8Array, name: string): Promise<ImportBatch> {
   const leaf = name.split(/[\\/]/).pop() ?? name;
   const title = leaf.replace(/\.pdf$/i, "") || "Imported notebook";
-  const { pages, madeBy } = await readPdfPages(bytes);
+  const { pages, madeBy } = await readPdfPages(bytes, leaf);
   return { results: [readPdf(bytes, pages, title, madeBy)], failures: [] };
 }
 

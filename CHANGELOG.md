@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
 - **A dictionary in Translate** (discussion #400): translate a single word
   (or a short phrase) and its meanings show under the translation, on the
   device, for every language Translate has; translate a word into its own
