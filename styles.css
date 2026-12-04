@@ -18386,9 +18386,15 @@ button.goodobsidian-library-new:active {
 .goodobsidian-library-card.is-off-home .goodobsidian-library-caption {
   opacity: 0.6;
 }
-.goodobsidian-library-card.is-drop .goodobsidian-library-cover {
+.goodobsidian-library-card.is-drop .goodobsidian-library-cover:not(.is-folder) {
   transform: scale(1.06);
   box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+/* A folder's ring follows the folder, not the notebook-shaped box around it. */
+.goodobsidian-library-card.is-drop .goodobsidian-library-folder-art {
+  transform: scale(1.06);
+  filter: drop-shadow(0 0 1px var(--interactive-accent))
+    drop-shadow(0 0 1px var(--interactive-accent)) drop-shadow(0 0 1px var(--interactive-accent));
 }
 .goodobsidian-library-up.is-drop {
   background: var(--interactive-accent);
