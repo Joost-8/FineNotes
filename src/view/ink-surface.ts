@@ -388,6 +388,7 @@ import { coasting } from "../canvas/coast";
 import { FramePace } from "../canvas/frame-pace";
 import { FrameRun } from "../canvas/frame-run";
 import { type RunBox, type RunMark, boundsSince, unionBox } from "../ink/run-window";
+import { PenPrediction } from "../ink/predicted-tail";
 import { TILT_MAX_FACTOR, tiltFactor, tiltShapes } from "../ink/tilt";
 import { lineOfHighlight } from "../ink/straighten";
 import { ASKED_LEVEL_SLOPE, measureHand, tidyInk } from "../ink/tidy";
@@ -1230,6 +1231,8 @@ export interface InkSurfaceCallbacks {
   highlighterTip?: () => HighlighterTip;
   /** Whether the Brush pen keeps the Pencil's tilt ("Pencil tilt"); off when absent. */
   pencilTilt?: () => boolean;
+  /** Whether the pen's predicted samples draw a short tail ("Draw ahead of the pen", #287); off when absent. */
+  predictInk?: () => boolean;
   /**
    * Where the box the text pill acts on is on screen (client px), or `null`
    * when there is none: the host floats the pill beside it, as GoodNotes
@@ -3070,6 +3073,8 @@ export class InkSurface {
    */
   private wetTracer: InkTracer | null = null;
   private wetRevision = -1;
+  /** The pen's latest guesses, with "Draw ahead of the pen" on (#287). */
+  private readonly prediction = new PenPrediction();
   /**
    * What the last frame of the stroke in progress drew: where the tracer's
    * settled ink ended, and the box of the unsettled tip beyond it. The next
@@ -3537,6 +3542,7 @@ export class InkSurface {
         handHeld: () => this.handHeld,
         route: (event, press) => this.pressRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
+        predictInk: () => this.callbacks.predictInk?.() === true,
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
@@ -9212,6 +9218,7 @@ export class InkSurface {
    */
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
+    this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
     if (this.pressTool === "zoom" || (this.pressTool === null && this.toolState.tool === "zoom")) {
@@ -9285,6 +9292,7 @@ export class InkSurface {
       this.penStart(sample, press);
     },
     onMove: (coalesced) => this.penMove(coalesced),
+    onPredict: (predicted, t) => this.prediction.set(predicted, t),
     onEnd: (sample) => this.penEnd(sample),
     onCancel: () => this.penCancel(),
     // Fingers. Native touch-scroll is off (touch-action: none), so the
@@ -12188,7 +12196,7 @@ export class InkSurface {
 ` +
       this.hudFrames() +
       `
-${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
+${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd()
     );
   }
 
@@ -12297,6 +12305,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     // changes nothing kept.
     const open = runs[runs.length - 1];
     if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
+    // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
+    const page = (s: { x: number; y: number }) => this.toPage(box, s);
+    if (open) open.pts.push(...this.prediction.tail(open.pts, page, this.atFitZoom(1)));
     // What differs from the last frame: the ink settled since, and the tip
     // that was not settled then or is not now. Only that is painted again.
     const seen = this.wetSeen?.tracer === tracer ? this.wetSeen : null;
@@ -12332,6 +12343,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.snap = null;
     this.wetTracer = null;
     this.wetSeen = null;
+    this.prediction.clear();
     this.stopHold();
     this.renderer?.clearWet();
     this.showSnapMarker(null, null);

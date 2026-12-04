@@ -2193,6 +2193,8 @@
   "settings.hwrModelFile.line": "Gol: Grape. Sau calea din seif a altui model.",
   "settings.desynchronized.line": "Desenează cerneala cu mai puțină întârziere. Oprește dacă arată ciudat.",
   "settings.debugHud.line": "Afișează evenimentele brute de stilou și atingere peste pagină.",
+  "settings.predictInk.name": "Desenează înaintea creionului",
+  "settings.predictInk.line": "Experimental, pentru dispozitive vechi sau lente la afișare.",
   "settings.barrel.bothLine": "Cât scrii, și un clic deasupra paginii.",
   "settings.barrel.whileWriting": "Cât scrii",
   "settings.recognition.auto": "AI în cloud, singur după ce scrii",

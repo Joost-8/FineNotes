@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "Tyhjä: Grape. Tai toisen mallin polku holvissa.",
   "settings.desynchronized.line": "Piirtää musteen nopeammin. Pois, jos muste näyttää sotkuiselta.",
   "settings.debugHud.line": "Näyttää kynän ja kosketuksen raakatapahtumat sivun päällä.",
+  "settings.predictInk.name": "Piirrä kynän edelle",
+  "settings.predictInk.line": "Kokeellinen, vanhoille tai hitaasti piirtäville laitteille.",
   "settings.barrel.bothLine": "Kirjoittaessa ja napsautus sivun yläpuolella.",
   "settings.barrel.whileWriting": "Kirjoittaessa",
   "settings.recognition.auto": "Pilvitekoäly, itsestään kirjoittamisen jälkeen",

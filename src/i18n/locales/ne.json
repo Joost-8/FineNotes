@@ -2106,6 +2106,8 @@
   "settings.hwrModelFile.line": "खाली: Grape। वा अर्को मोडेलको भल्ट पथ।",
   "settings.desynchronized.line": "कम ढिलाइमा मसी कोर्छ। मसी बिग्रिएको देखिए बन्द गर्नुहोस्।",
   "settings.debugHud.line": "पृष्ठमाथि कलम र स्पर्शका कच्चा घटनाहरू देखाउँछ।",
+  "settings.predictInk.name": "कलमभन्दा अगाडि कोर्नुहोस्",
+  "settings.predictInk.line": "प्रयोगात्मक, पुराना वा मसी ढिलो देखाउने उपकरणका लागि।",
   "settings.barrel.bothLine": "लेख्दा, र पृष्ठमाथि एउटा क्लिक।",
   "settings.barrel.whileWriting": "लेख्दा",
   "settings.recognition.auto": "क्लाउड AI, लेखेपछि आफैँ",
