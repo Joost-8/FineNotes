@@ -464,6 +464,11 @@ function hasShapeContent(page: Page): boolean {
   );
 }
 
+/** Whether a page has what only `sheet-layout` readers take right: an arranged sheet, or room above the frame. */
+function usesSheetLayout(page: Page): boolean {
+  return page.backdrop.sheet === true || (page.backdrop.frame?.y ?? 0) > 0;
+}
+
 /** The features a document uses that an older reader would lose. */
 function featuresOf(doc: InkDocument): FormatFeature[] {
   const features: FormatFeature[] = [];
@@ -477,6 +482,7 @@ function featuresOf(doc: InkDocument): FormatFeature[] {
   if (pages.some((page) => page.strokes.some(isTape))) features.push("tape");
   if (pages.some((page) => page.backdrop.frame)) features.push("side-space");
   if (pages.some((page) => page.backdrop.turn !== undefined)) features.push("page-turn");
+  if (pages.some(usesSheetLayout)) features.push("sheet-layout");
   if (pages.some(hasShapeContent)) features.push("shape-content");
   if (pages.some((page) => page.textBoxes.some((box) => box.rotation !== undefined))) {
     features.push("text-turn");

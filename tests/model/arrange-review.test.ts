@@ -3,8 +3,14 @@ import { ArrangePages } from "../../src/model/arrange-command";
 import { dragSheet, layoutFromMargins } from "../../src/model/arrange-layout";
 import type { ArrangeLimits } from "../../src/model/arrange-snap";
 import { emptyDocument, type InkDocument, type Page, type Stroke } from "../../src/model/document";
+import { pageLinesOf } from "../../src/canvas/arrange-lines";
 import { History } from "../../src/model/history";
+import { decodeDocument, encodeDocument } from "../../src/model/serialize";
+import { SetPageMargin, unmarginedGeometry, withoutMargins } from "../../src/model/page-margin";
+import { arrangeStep } from "../../src/model/arrange-command";
 import {
+  arrangeBackdrop,
+  arrangementOf,
   arrangeMinSheet,
   slideScaleRange,
   type PageArrangement,
@@ -177,5 +183,70 @@ describe("the slide's smallest scale", () => {
     expect(range).not.toBeNull();
     expect(range!.min).toBeGreaterThanOrEqual(80 / 160 - 1e-9);
     expect(range!.min).toBeGreaterThanOrEqual(24 / 40 - 1e-9);
+  });
+});
+
+describe("a page the editor made a sheet of, then reshaped by Margin", () => {
+  it("is no sheet any more: Add page and Export read the frame, not margins on margins", () => {
+    const { doc, page } = sheetPage();
+    run(page, doc, {
+      sheet: { width: 800, height: 1200 },
+      frameShare: 0.5,
+      alignX: 0.5,
+      alignY: 0,
+    });
+    expect(page.backdrop.sheet).toBe(true);
+    const frame = { ...page.backdrop.frame! };
+    new SetPageMargin([{ page, margin: { left: 100, right: 0, top: 0, bottom: 0 } }]).apply(doc);
+    expect(page.backdrop.sheet).toBeUndefined();
+    expect(page.geometry.width).toBe(100 + frame.width);
+    expect(unmarginedGeometry(page)).toMatchObject({ width: frame.width, height: frame.height });
+    // The Export dialog's size without margins is the frame also while the flag is set.
+    const sheeted = sheetPage();
+    run(sheeted.page, sheeted.doc, {
+      sheet: { width: 800, height: 1200 },
+      frameShare: 0.5,
+      alignX: 0.5,
+      alignY: 0,
+    });
+    expect(unmarginedGeometry(sheeted.page, true)).toMatchObject({
+      width: sheeted.page.backdrop.frame!.width,
+      height: sheeted.page.backdrop.frame!.height,
+    });
+    expect(withoutMargins(sheeted.page).geometry.width).toBe(sheeted.page.backdrop.frame!.width);
+  });
+});
+
+describe("Done without a change", () => {
+  it("is no step", () => {
+    const { page } = sheetPage();
+    expect(arrangeStep(page, arrangementOf(page), "lined")).toBeNull();
+    expect(arrangeStep(page, { ...arrangementOf(page), frameShare: 0.5 }, "lined")).not.toBeNull();
+  });
+});
+
+describe("the preview's room lines", () => {
+  it("keep the page's own pitch, so the pull meets the lines Done makes", () => {
+    const { page } = sheetPage();
+    page.backdrop = { ...page.backdrop, marginPaper: "lined", marginSpacing: 55 } as never;
+    const backdrop = arrangeBackdrop(page);
+    expect(backdrop.marginSpacing).toBe(55);
+    expect(pageLinesOf(backdrop, { width: 940, height: 529 }, "lined")?.pitchY).toBe(55);
+  });
+});
+
+describe("older builds", () => {
+  it("are told about a sheet, a top margin and nothing else", () => {
+    const { doc, page } = sheetPage();
+    const frame = (y: number) => ({ x: 30, y, width: 940, height: 529 });
+    const pdf = { kind: "pdf" as const, path: "Deck.pdf", page: 0 };
+    page.backdrop = { ...pdf, frame: frame(0) };
+    expect(encodeDocument(doc).startsWith("v2+side-space:")).toBe(true);
+    page.backdrop = { ...pdf, frame: frame(40) };
+    expect(encodeDocument(doc).startsWith("v2+side-space+sheet-layout:")).toBe(true);
+    page.backdrop = { ...pdf, frame: frame(0), sheet: true };
+    const text = encodeDocument(doc);
+    expect(text.startsWith("v2+side-space+sheet-layout:")).toBe(true);
+    expect(decodeDocument(text).pages[0].backdrop.sheet).toBe(true);
   });
 });

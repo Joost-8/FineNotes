@@ -9,11 +9,12 @@
 import type { App } from "obsidian";
 import type { BackdropPainter } from "../canvas/renderer";
 import type { Page, PageGeometry } from "../model/document";
-import { ArrangePages } from "../model/arrange-command";
+import { ArrangePages, arrangeStep } from "../model/arrange-command";
 import type { Command } from "../model/commands";
 import {
   type ArrangedRoom,
   type PageArrangement,
+  arrangeBackdrop,
   arrangeFloor,
   arrangeMinSheet,
   arrangementOf,
@@ -82,7 +83,7 @@ export async function openArrangeMargins(options: {
     floor: arrangeFloor(first),
     minSheet: arrangeMinSheet(first),
     range: slideScaleRange(first),
-    backdrop: bare.backdrop,
+    backdrop: arrangeBackdrop(first),
     painter: options.painter,
     drawPage: draw,
     initial,
@@ -91,11 +92,11 @@ export async function openArrangeMargins(options: {
     scope: options.scope,
     onDone: (result) => {
       const pages = options.reach(result.scope ?? options.scope);
-      options.apply(
-        new ArrangePages(
-          pages.map((page) => ({ page, arrangement: result.arrangement, paper: result.paper })),
-        ),
-      );
+      // Nothing to change is no step: it would clear the redo and ask for a save.
+      const targets = pages
+        .map((page) => ({ page, arrangement: result.arrangement, paper: result.paper }))
+        .filter((target) => arrangeStep(target.page, target.arrangement, target.paper) !== null);
+      if (targets.length > 0) options.apply(new ArrangePages(targets));
     },
     onClosed: release,
   }).open();

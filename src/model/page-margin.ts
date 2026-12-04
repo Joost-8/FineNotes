@@ -502,11 +502,12 @@ export function withoutMargins(page: Page): Page {
 }
 
 /** The page as it was before any margin: what a new page after it takes. */
-export function unmarginedGeometry(page: Page): PageGeometry {
+export function unmarginedGeometry(page: Page, frameOnly = false): PageGeometry {
   const frame = page.backdrop.frame;
   if (!frame) return page.geometry;
-  // A frame the arrange editor scaled: the sheet is what the user chose.
-  if ((page.backdrop as { sheet?: true }).sheet) return page.geometry;
+  // A frame the arrange editor scaled: the sheet is what the user chose (the
+  // page as exported without margins, `frameOnly`, is the frame itself).
+  if (!frameOnly && (page.backdrop as { sheet?: true }).sheet) return page.geometry;
   return { ...page.geometry, width: frame.width, height: frame.height };
 }
 
@@ -630,7 +631,13 @@ export class SetPageMargin implements Command {
       if (none) {
         page.backdrop = withoutFrame(page.backdrop);
       } else {
-        const { marginPaper: _paper, marginSpacing: _spacing, ...rest } = page.backdrop;
+        // The margins are the popover's now, not the arranged sheet: the page is no sheet any more.
+        const {
+          marginPaper: _paper,
+          marginSpacing: _spacing,
+          sheet: _sheet,
+          ...rest
+        } = page.backdrop;
         page.backdrop = {
           ...rest,
           frame: { ...frame, x: next.left, y: next.top },

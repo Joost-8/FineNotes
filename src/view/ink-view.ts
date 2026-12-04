@@ -6724,7 +6724,7 @@ export class InkView extends TextFileView {
         if (!shown) return { width: 0, height: 0 };
         const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
-        return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
+        return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page, true);
       },
       folder: exports ?? null,
       chosen,

@@ -23,7 +23,9 @@ import {
   type MarginPaperChoice,
   type NotesRoom,
   type PageMargin,
+  marginSpacingOf,
   withNotesRoom,
+  withoutMargins,
 } from "./page-margin";
 import { KINDS, listOf, spanOf } from "./page-margin";
 import { textScaleRange } from "./selection-commands";
@@ -326,6 +328,17 @@ export function slideScaleRange(page: Page): ScaleRange | null {
   });
   if (boxes.length === 0) return null;
   return textScaleRange(boxes);
+}
+
+/**
+ * The page's own PDF or paper without its margins, for the editor's preview:
+ * the margin paper's pitch is kept (`marginSpacing`), so the room's lines in
+ * the preview are the ones Done makes.
+ */
+export function arrangeBackdrop(page: Page): Backdrop {
+  const bare = withoutMargins(page).backdrop;
+  const pitch = marginSpacingOf(page);
+  return pitch === undefined ? bare : { ...bare, marginSpacing: pitch };
 }
 
 /** The arrangement `page` has now, for opening the editor on it. */

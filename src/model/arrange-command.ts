@@ -76,6 +76,31 @@ interface Done {
   regions: Array<[number, number, number, number]>;
 }
 
+/** What arranging `page` would do: its frame now, the plan and the paper it ends with; null where nothing would change. */
+export function arrangeStep(
+  page: Page,
+  arrangement: PageArrangement,
+  paper: MarginPaperChoice,
+): { old: Box; plan: ArrangedPage; paper: MarginPaperChoice } | null {
+  const old = pdfFrameOf(page.backdrop, page.geometry);
+  const plan = arrangePage(page, arrangement);
+  const fills =
+    plan.frame.x === 0 &&
+    plan.frame.y === 0 &&
+    plan.frame.width === plan.geometry.width &&
+    plan.frame.height === plan.geometry.height;
+  const nextPaper: MarginPaperChoice = fills ? "plain" : paper;
+  if (
+    plan.geometry.width === page.geometry.width &&
+    plan.geometry.height === page.geometry.height &&
+    same(plan.frame, old) &&
+    nextPaper === marginPaperOf(page) &&
+    (page.backdrop.frame !== undefined) === !fills
+  )
+    return null;
+  return { old, plan, paper: nextPaper };
+}
+
 /** Give each page the arrangement asked for: one step, one undo takes every page back. */
 export class ArrangePages implements Command {
   readonly label = t("surface.command.margin");
@@ -100,23 +125,9 @@ export class ArrangePages implements Command {
     for (const { page, arrangement, paper } of this.targets) {
       // By identity, like the other page commands: ids can repeat within a file.
       if (!doc.pages.includes(page)) continue;
-      const old = pdfFrameOf(page.backdrop, page.geometry);
-      const plan = arrangePage(page, arrangement);
-      const fills =
-        plan.frame.x === 0 &&
-        plan.frame.y === 0 &&
-        plan.frame.width === plan.geometry.width &&
-        plan.frame.height === plan.geometry.height;
-      const nextPaper: MarginPaperChoice = fills ? "plain" : paper;
-      if (
-        plan.geometry.width === page.geometry.width &&
-        plan.geometry.height === page.geometry.height &&
-        same(plan.frame, old) &&
-        nextPaper === marginPaperOf(page) &&
-        (page.backdrop.frame !== undefined) === !fills
-      )
-        continue;
-      this.done.push(this.arrange(doc, page, old, plan, nextPaper));
+      const step = arrangeStep(page, arrangement, paper);
+      if (!step) continue;
+      this.done.push(this.arrange(doc, page, step.old, step.plan, step.paper));
     }
   }
 
