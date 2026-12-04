@@ -18,6 +18,7 @@
  *   the Pencil's taps are reported from `pointerup` ({@link PressDragHost.onPenTap}).
  */
 
+import { HoldRest } from "./hold-rest";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 
 export interface PressDragHost<T> {
@@ -33,6 +34,12 @@ export interface PressDragHost<T> {
   end(drop: boolean): void;
   /** A Pencil tap on `item`, which no `click` follows. */
   onPenTap(item: T, target: Element, event: PointerEvent): void;
+  /**
+   * A finger or the Pencil held still on `item` for `hold-rest.ts`'s
+   * PICK_MS: the drag (if it had lifted) is put back first. Without it a
+   * still press just stays lifted.
+   */
+  onRest?(item: T): void;
 }
 
 interface Press<T> {
@@ -47,6 +54,9 @@ interface Press<T> {
   y: number;
   /** The finger's hold timer, while it runs. */
   timer: number;
+  /** Whether it is still resting where it went down, and its timer ({@link PressDragHost.onRest}). */
+  rest: HoldRest;
+  restTimer: number;
 }
 
 export class PressDrag<T> {
@@ -66,7 +76,8 @@ export class PressDrag<T> {
     this.listen(el, "touchstart", (e) => this.onTouchStart(e), { passive: false });
     // The long press's menu (and, on a desktop, a right-click) mid-drag.
     this.listen(el, "contextmenu", (e) => {
-      if (this.press?.kind === "touch" || this.dragging) e.preventDefault();
+      // Also just after a rest picked: the long press's own menu would follow it.
+      if (this.press?.kind === "touch" || this.dragging || this.consumeClick()) e.preventDefault();
     });
   }
 
@@ -125,12 +136,17 @@ export class PressDrag<T> {
       x: event.clientX,
       y: event.clientY,
       timer: 0,
+      rest: new HoldRest(),
+      restTimer: 0,
     };
     const win = this.el.win;
+    // Only the Pencil rests to pick: a mouse has the right-click and the checkbox.
+    if (event.pointerType === "pen") this.armRest(this.press);
     const move = (e: PointerEvent) => {
       if (e.pointerId !== this.press?.id || this.press.kind !== "pointer") return;
       this.press.x = e.clientX;
       this.press.y = e.clientY;
+      this.moveRest(this.press);
       if (!this.dragging) {
         const moved = Math.hypot(e.clientX - this.press.startX, e.clientY - this.press.startY);
         if (moved < POINTER_SLOP_PX || !this.host.canDrag()) return;
@@ -159,6 +175,7 @@ export class PressDrag<T> {
       this.finish(false);
     };
     const done = () => {
+      if (this.press?.kind === "pointer") this.stopRest(this.press);
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointerup", up);
       win.removeEventListener("pointercancel", cancel);
@@ -200,7 +217,10 @@ export class PressDrag<T> {
       x: touch.clientX,
       y: touch.clientY,
       timer: 0,
+      rest: new HoldRest(),
+      restTimer: 0,
     };
+    this.armRest(press);
     // "Nothing moved for N ms" is a timer, never a check in a move handler.
     press.timer = win.setTimeout(() => {
       press.timer = 0;
@@ -216,6 +236,7 @@ export class PressDrag<T> {
       if (!t || this.press !== press) return;
       press.x = t.clientX;
       press.y = t.clientY;
+      this.moveRest(press);
       if (!this.dragging) {
         // Moved before it lifted: a scroll, which the panel already has.
         if (Math.hypot(t.clientX - press.startX, t.clientY - press.startY) > TOUCH_SLOP_PX) {
@@ -237,6 +258,7 @@ export class PressDrag<T> {
     };
     const done = () => {
       win.clearTimeout(press.timer);
+      this.stopRest(press);
       win.removeEventListener("touchmove", move);
       win.removeEventListener("touchend", end);
       win.removeEventListener("touchcancel", end);
@@ -249,10 +271,44 @@ export class PressDrag<T> {
     win.addEventListener("touchcancel", end);
   }
 
+  /** Start the "held still long enough to pick" timer, when the host picks. */
+  private armRest(press: Press<T>): void {
+    if (!this.host.onRest) return;
+    const now = performance.now();
+    press.rest.start(press.startX, press.startY, now);
+    press.restTimer = this.el.win.setTimeout(
+      () => {
+        press.restTimer = 0;
+        if (this.press !== press || !press.rest.resting) return;
+        const item = press.item;
+        // Put the lift back (no drop) and stop following this press.
+        this.finish(false);
+        this.swallowClickUntil = performance.now() + 600;
+        this.host.onRest?.(item);
+      },
+      press.rest.dueIn(now) ?? 0,
+    );
+  }
+
+  private moveRest(press: Press<T>): void {
+    press.rest.move(press.x, press.y);
+    if (!press.rest.resting && press.restTimer) {
+      this.el.win.clearTimeout(press.restTimer);
+      press.restTimer = 0;
+    }
+  }
+
+  private stopRest(press: Press<T>): void {
+    press.rest.stop();
+    if (press.restTimer) this.el.win.clearTimeout(press.restTimer);
+    press.restTimer = 0;
+  }
+
   private finish(drop: boolean): void {
     this.release();
     if (this.press) {
       this.el.win.clearTimeout(this.press.timer);
+      this.stopRest(this.press);
       this.press = null;
     }
     if (!this.dragging) return;

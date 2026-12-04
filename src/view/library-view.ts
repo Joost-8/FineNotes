@@ -85,7 +85,7 @@ import { thumbnailRasterScale } from "./page-sidebar";
 import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
-import { bindCardHold } from "./card-hold";
+import { HomeDrag } from "./home-drag";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
 import { VaultPdfSuggestModal } from "./pdf-import-modal";
@@ -441,7 +441,12 @@ export class LibraryView extends ItemView {
     root.addClass("goodobsidian-library");
     // Obsidian opens the command palette on a pull down; this list pulls to refresh instead.
     root.dataset.ignoreSwipe = "true";
-    bindCardHold(root, (path) => this.pickByHold(path));
+    this.drag = new HomeDrag(root, {
+      unit: (path) => this.actions.unit(path),
+      canMove: (unit, folder) => LibraryActions.canMove(unit, folder),
+      move: (path, folder) => void this.actions.move(path, folder),
+      pick: (path) => this.pickByHold(path),
+    });
 
     const head = root.createDiv({ cls: "goodobsidian-library-head" });
     // The folder rail's own toggle: Obsidian's sidebar button is hidden in the simple look.
@@ -766,6 +771,8 @@ export class LibraryView extends ItemView {
 
   override async onClose(): Promise<void> {
     window.clearTimeout(this.checkTimer);
+    this.drag?.destroy();
+    this.drag = null;
     this.closed = true;
     this.folderStylePopover?.close();
     this.folderStylePopover = null;
@@ -1355,14 +1362,15 @@ export class LibraryView extends ItemView {
     card.dataset.holdKey = folder.path;
     const open = (): void =>
       this.selecting ? this.toggleSelected(card, folder.path) : this.openFolder(folder.path);
-    card.addEventListener("click", open);
+    card.addEventListener("click", () => {
+      if (!this.drag?.consumeClick()) open();
+    });
     card.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         open();
       }
     });
-    this.makeDraggable(card, folder.path, art);
     this.makeDropTarget(card, folder.path);
     card.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -1710,6 +1718,7 @@ export class LibraryView extends ItemView {
     card.toggleClass("is-previewed", this.previewPath === entry.path);
     // One tap shows the preview; a second one on the same cover opens it.
     card.addEventListener("click", () => {
+      if (this.drag?.consumeClick()) return;
       if (this.selecting) {
         this.toggleSelected(card, entry.path);
         return;
@@ -1730,7 +1739,6 @@ export class LibraryView extends ItemView {
         else this.openItem(entry, leftAt);
       }
     });
-    this.makeDraggable(card, entry.path);
     card.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       this.openCardMenu(event, entry);
@@ -2538,55 +2546,12 @@ export class LibraryView extends ItemView {
 
   // --- Dragging into folders ----------------------------------------------------
 
-  /** A notebook (its own folder, when it has one) or folder lifted by a drag; dropped on a folder tile it moves in. */
-  private dragging: string | null = null;
+  /** Home's own drag (a hold lifts, a longer hold picks); see `home-drag.ts`. */
+  private drag: HomeDrag | null = null;
 
-  /**
-   * `handle` is what is dragged, and so what the iPad lifts under the finger:
-   * the whole card unless given. A folder passes its picture, or iPadOS lifts
-   * its notebook-shaped cover box, empty space and name included.
-   */
-  private makeDraggable(card: HTMLElement, path: string, handle: HTMLElement = card): void {
-    handle.draggable = true;
-    handle.addEventListener("dragstart", (event) => {
-      this.dragging = this.actions.unit(path);
-      event.dataTransfer?.setData("text/plain", path);
-      if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-      card.addClass("is-dragging");
-    });
-    handle.addEventListener("dragend", () => {
-      this.dragging = null;
-      card.removeClass("is-dragging");
-      this.contentEl
-        .querySelectorAll(".is-drop")
-        .forEach((el) => (el as HTMLElement).removeClass("is-drop"));
-    });
-  }
-
-  /** Whether what is being dragged may go into `folder`. */
-  private canDropInto(folder: string): boolean {
-    return this.dragging !== null && LibraryActions.canMove(this.dragging, folder);
-  }
-
+  /** A folder tile, rail row or the Up arrow: a dragged item let go on it moves in. */
   private makeDropTarget(el: HTMLElement, where: string | (() => string)): void {
-    const dest = (): string => (typeof where === "function" ? where() : where);
-    el.addEventListener("dragover", (event) => {
-      if (!this.canDropInto(dest())) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      el.addClass("is-drop");
-    });
-    el.addEventListener("dragleave", () => el.removeClass("is-drop"));
-    el.addEventListener("drop", (event) => {
-      event.preventDefault();
-      el.removeClass("is-drop");
-      const folder = dest();
-      const path = this.dragging;
-      const allowed = this.canDropInto(folder);
-      this.dragging = null;
-      if (path === null || !allowed) return;
-      void this.actions.move(path, folder);
-    });
+    this.drag?.dropTarget(el, where);
   }
 
   private openFolder(folder: string): void {
