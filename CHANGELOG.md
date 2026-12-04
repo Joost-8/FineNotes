@@ -11,6 +11,13 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
+- **A dictionary in Translate** (discussion #400): translate a single word
+  (or a short phrase) and its meanings show under the translation, on the
+  device, for every language Translate has; translate a word into its own
+  language to only look it up. Each language's dictionary, from Wiktionary,
+  downloads together with its translation model, and the download card says
+  so; with the models already here, it is offered under the word.
+
 - **Rotate page** in a page's menu in the page sidebar turns the page a
   quarter turn clockwise with everything on it, so a slide that came in
   sideways is turned upright in FineNotes; exports keep the turn (#387).
@@ -94,6 +101,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- In a PDF notebook the next page, seen from the edge of the one you are
+  reading, is drawn sharp once the view rests (#388).
+- Zooming a PDF notebook on a tablet holds up less as the sharper page comes
+  in.
 - Search this notebook in a big book: typing and reading the book's text no
   longer hold up the app, in the sidebar or the list of pages. Pressing several
   results one after another stays on the last one; an earlier result could fly

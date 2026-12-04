@@ -32,6 +32,7 @@ import {
   targetLanguages,
   withoutPrivateUse,
 } from "../translate/languages";
+import { dictionaryLanguage, isLookupText } from "../translate/dictionary";
 import { TRANSLATE_MIN, translatePlace } from "../translate/window-place";
 import { FloatingWindow } from "./floating-window";
 import { writeSystemText } from "./system-clipboard";
@@ -47,6 +48,9 @@ const AI_TYPE_PAUSE_MS = 1000;
 const BUSY_AFTER_MS = 150;
 /** The language last translated from, this session: short text that cannot be told apart is taken as it. */
 let lastSource: string | null = null;
+
+/** Languages whose dictionary was offered (or failed to come) this session: not offered again. */
+const offeredDictionaries = new Set<string>();
 
 /** Text to translate, and what can be done with the translation. */
 export interface TranslateTarget {
@@ -325,6 +329,7 @@ export class TranslateWindow {
     const turn = ++this.turn;
     const text = this.sourceEl.value.trim();
     this.result = "";
+    this.resultEl.removeClass("has-card");
     this.renderActions();
     // Detecting is a mark (the accent colour), not words: the name alone fits.
     this.fromEl.toggleClass("is-auto", this.fromEl.value === AUTO);
@@ -368,10 +373,18 @@ export class TranslateWindow {
       this.note(t("ai.translate.unsupported", { from: languageName(from), to: languageName(to) }));
       return;
     }
+    // The text's language's dictionary comes with its models.
+    const dictionary = this.options.translator.dictionaryStore(from);
     const missing = await this.options.translator.missing(stores);
+    const noDictionary = dictionary
+      ? (await this.options.translator.missing([dictionary])).length > 0
+      : false;
     if (turn !== this.turn || this.closed) return;
     if (missing.length > 0) {
-      this.offerDownload(from, to, missing);
+      const withDictionary = dictionary && noDictionary ? dictionary : null;
+      this.offerDownload(from, to, withDictionary ? [...missing, withDictionary] : missing, {
+        dictionary: withDictionary !== null,
+      });
       return;
     }
     window.clearTimeout(this.busyTimer);
@@ -387,6 +400,17 @@ export class TranslateWindow {
       this.resultEl.removeClass("is-empty");
       this.resultEl.createDiv({ cls: "goodobsidian-tr-output", text: out });
       this.renderActions();
+      if (isLookupText(text)) {
+        if (dictionary && noDictionary) {
+          // Offered once a session, not under every word looked up.
+          const lang = dictionaryLanguage(from);
+          if (offeredDictionaries.has(lang)) return;
+          offeredDictionaries.add(lang);
+          this.offerDownload(from, from, [dictionary], { dictionary: true, after: true });
+        } else {
+          await this.showMeanings(turn, from, text);
+        }
+      }
     } catch (error) {
       if (turn !== this.turn || this.closed) return;
       window.clearTimeout(this.busyTimer);
@@ -462,29 +486,78 @@ export class TranslateWindow {
     this.resultEl.createDiv({ cls: "goodobsidian-tr-note", text });
   }
 
-  /** The download card, in the translation's place: as the model download card looks. */
-  private offerDownload(from: string, to: string, missing: AssetStore[]): void {
+  /** A word's meanings from its language's dictionary, under its translation. */
+  private async showMeanings(turn: number, from: string, text: string): Promise<void> {
+    const found = await this.options.translator.meanings(from, text).catch((error: unknown) => {
+      console.warn("FineNotes: dictionary", error);
+      return [];
+    });
+    if (turn !== this.turn || this.closed || found.length === 0) return;
+    const list = this.resultEl.createEl("ul", { cls: "goodobsidian-tr-notes" });
+    for (const meaning of found) {
+      list.createEl("li", {
+        text: meaning.pos ? `${meaning.pos}: ${meaning.gloss}` : meaning.gloss,
+      });
+    }
+  }
+
+  /**
+   * The download card, as the model download card looks: in the
+   * translation's place, or `after` it for a dictionary alone. With a
+   * `dictionary`, the card says one comes with the download.
+   */
+  private offerDownload(
+    from: string,
+    to: string,
+    missing: AssetStore[],
+    { dictionary = false, after = false }: { dictionary?: boolean; after?: boolean } = {},
+  ): void {
     const size = formatSize(missing.reduce((sum, store) => sum + totalBytes(store.asset), 0));
-    this.resultEl.empty();
+    if (!after) this.resultEl.empty();
     this.resultEl.removeClass("is-empty");
     const card = this.resultEl.createDiv({ cls: "goodobsidian-tr-download" });
     setIcon(card.createDiv({ cls: "goodobsidian-download-card-icon" }), "download");
     const text = card.createDiv({ cls: "goodobsidian-download-card-text" });
+    const language = languageName(dictionaryLanguage(from));
+    // Only a dictionary (or a word looked up in its own language): the card is named for it.
+    const named = dictionary && (after || from === to);
     text.createDiv({
       cls: "goodobsidian-download-card-title",
-      text: t("ai.translate.downloadTitle", { from: languageName(from), to: languageName(to) }),
+      text: named
+        ? t("ai.translate.dictionaryTitle", { language })
+        : t("ai.translate.downloadTitle", { from: languageName(from), to: languageName(to) }),
     });
+    if (dictionary && !named) {
+      text.createDiv({
+        cls: "goodobsidian-download-card-detail",
+        text: t("ai.translate.withDictionary", { language }),
+      });
+    }
     const detail = text.createDiv({
       cls: "goodobsidian-download-card-detail",
       text: t("ai.translate.downloadDetail", { size }),
     });
     const track = text.createDiv({ cls: "goodobsidian-download-card-track" });
     const bar = track.createDiv({ cls: "goodobsidian-download-card-bar" });
-    text.createDiv({ cls: "goodobsidian-tr-fine", text: t("ai.translate.private") });
+    // Under a translation the models' card already said where it all comes from.
+    if (!after) {
+      text.createDiv({
+        cls: "goodobsidian-tr-fine",
+        text: t(dictionary ? "ai.translate.privateDictionary" : "ai.translate.private"),
+      });
+    }
+    // The card is never squeezed into a scroll: the text above gives up the room.
+    this.resultEl.addClass("has-card");
     const button = card.createEl("button", {
       cls: "goodobsidian-download-card-button clickable-icon is-cta",
       text: t("settings.models.download"),
     });
+    // ...and when that is not enough, the window grows (not saved), for
+    // the card and for the actions under it.
+    const body = this.frame.body;
+    const pad = parseFloat(getComputedStyle(body).paddingBottom) || 0;
+    const parts = Array.from(body.children).map((el) => el.getBoundingClientRect().bottom);
+    this.frame.growBy(Math.max(0, ...parts) - (body.getBoundingClientRect().bottom - pad));
     const turn = this.turn;
     button.addEventListener("click", () => {
       button.disabled = true;
@@ -495,9 +568,17 @@ export class TranslateWindow {
           bar.setCssProps({ "--gob-download-progress": `${percent}%` });
           detail.setText(t("ai.translate.downloading", { percent }));
         })
-        .then((ok) => {
+        .then(async (ok) => {
           if (this.closed || turn !== this.turn) return;
-          if (ok) {
+          // A dictionary that would not come does not hold up the translation.
+          const needed = missing.filter((store) => !store.asset.id.startsWith("dictionary-"));
+          const translates =
+            !ok && dictionary && !after
+              ? (await this.options.translator.missing(needed)).length === 0
+              : false;
+          if (this.closed || turn !== this.turn) return;
+          if (ok || translates) {
+            if (translates) offeredDictionaries.add(dictionaryLanguage(from));
             void this.run();
             return;
           }

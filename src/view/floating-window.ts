@@ -149,6 +149,20 @@ export class FloatingWindow {
     window.setTimeout(() => this.el.removeClass("is-raised"), 140);
   }
 
+  /**
+   * Make room for content that does not fit: `px` taller, as far as the view
+   * allows (moved up when it would pass the bottom). Not saved: the size the
+   * user gave it is kept for next time.
+   */
+  growBy(px: number): void {
+    if (px <= 0 || this.place.minimised) return;
+    const bounds = this.bounds();
+    const h = Math.min(this.place.h + Math.ceil(px), bounds.h);
+    const y = Math.max(0, Math.min(this.place.y, bounds.h - h));
+    this.place = clampPlace({ ...this.place, h, y }, bounds, this.min);
+    this.apply();
+  }
+
   private bounds(): { w: number; h: number } {
     const { container } = this.options;
     return { w: container.clientWidth, h: container.clientHeight };

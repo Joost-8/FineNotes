@@ -259,11 +259,44 @@ describe("invertPdfArea", () => {
       },
       fillRect: (x: number, y: number, w: number, h: number) =>
         ops.push(`${op} fill ${fill} ${x},${y},${w},${h}`),
-      drawImage: (source: { id: string }, x: number, y: number, w: number, h: number) =>
-        ops.push(`${op} draw ${source.id} ${x},${y},${w},${h}`),
+      drawImage: (source: { id: string }, ...a: number[]) =>
+        ops.push(`${op} draw ${source.id} ${a.join(",")}`),
     };
     return { ctx: ctx as unknown as CanvasRenderingContext2D, ops, depth: () => depth };
   }
+
+  it("draws a source again only where it was drawn, at the same place and scale", () => {
+    const { ctx, ops } = recorder();
+    const page = { id: "page", width: 1200, height: 1560 } as unknown as CanvasImageSource;
+    invertPdfArea(ctx, 600, 800, [
+      {
+        source: page,
+        x: 0,
+        y: 10,
+        w: 600,
+        h: 780,
+        region: { minX: 100, minY: 110, maxX: 200, maxY: 210 },
+      },
+    ]);
+    // 2 source px per page px; one source px of margin each side.
+    expect(ops[1]).toBe("hue draw page 199,199,202,202,99.5,109.5,101,101");
+  });
+
+  it("draws nothing again for a region that misses the source", () => {
+    const { ctx, ops } = recorder();
+    const patch = { id: "patch", width: 100, height: 100 } as unknown as CanvasImageSource;
+    invertPdfArea(ctx, 600, 800, [
+      {
+        source: patch,
+        x: 0,
+        y: 0,
+        w: 50,
+        h: 50,
+        region: { minX: 300, minY: 300, maxX: 400, maxY: 400 },
+      },
+    ]);
+    expect(ops.some((o) => o.includes("draw patch"))).toBe(false);
+  });
 
   it("inverts, takes each pixel's hue back, then squeezes black and white into the night band", () => {
     const { ctx, ops, depth } = recorder();
