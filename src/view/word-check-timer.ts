@@ -4,19 +4,26 @@
  * (`write-hold.ts`) and each pen landing cancels it, so writing on restarts
  * the wait and a word still being written is never read as finished.
  */
+
 /** How long the page in view must stay before it is checked for misread words, ms. */
 export const SETTLE_MS = 1500;
 
-export class WordCheckTimer {
-  private id: ReturnType<typeof setTimeout> | null = null;
+/** The timers a window has: the view's own in the app, a fake in tests. */
+export type Timers = Pick<Window, "setTimeout" | "clearTimeout">;
 
-  constructor(private readonly run: () => void) {}
+export class WordCheckTimer {
+  private id = 0;
+
+  constructor(
+    private readonly run: () => void,
+    private readonly timers: Timers = window,
+  ) {}
 
   /** Check in `ms`, in place of any check already waiting. */
   in(ms: number): void {
     this.cancel();
-    this.id = setTimeout(() => {
-      this.id = null;
+    this.id = this.timers.setTimeout(() => {
+      this.id = 0;
       this.run();
     }, ms);
   }
@@ -28,12 +35,12 @@ export class WordCheckTimer {
 
   /** Nothing waits any more. */
   cancel(): void {
-    if (this.id !== null) clearTimeout(this.id);
-    this.id = null;
+    this.timers.clearTimeout(this.id);
+    this.id = 0;
   }
 
   /** Whether a check is waiting. */
   get waiting(): boolean {
-    return this.id !== null;
+    return this.id !== 0;
   }
 }
