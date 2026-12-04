@@ -17,7 +17,7 @@
 
 import { annotationLayers } from "../export/annotation-layers";
 import { type ExportFormat, type ExportMargins, mimeTypeOf } from "../export/export-choice";
-import { type PdfLayer, PdfComposer } from "../export/pdf-composer";
+import { type PdfLayer, PdfComposer, PdfSourceEncrypted } from "../export/pdf-composer";
 import { type PaperTheme, inkShade, pageLook } from "../canvas/backdrop";
 import { type BackdropPainter, hasOverInk, renderPageThumbnail } from "../canvas/renderer";
 import { PdfCanvasRecorder } from "../export/pdf-canvas";
@@ -170,11 +170,17 @@ export async function exportPagesToPdf(
       // Margins and plain paper reach a PDF page here; a picture page gets
       // them in paintForExport, which asks the furniture for the original.
       const page = exportedPage(original, sources);
-      await composer.addPdf(page, () =>
-        vector
-          ? renderVectorOverlay(page, sources)
-          : renderAnnotationLayers(page, sources, options),
-      );
+      try {
+        await composer.addPdf(page, () =>
+          vector
+            ? renderVectorOverlay(page, sources)
+            : renderAnnotationLayers(page, sources, options),
+        );
+      } catch (error) {
+        // A PDF locked with a password: its pages go out as pictures.
+        if (!(error instanceof PdfSourceEncrypted)) throw error;
+        await composer.addImage(await renderPageJpeg(original, sources));
+      }
     } else if (composer && vector) {
       const page = exportedPage(original, sources);
       await composer.addLayered(

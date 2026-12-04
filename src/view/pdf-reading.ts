@@ -6,6 +6,7 @@
 
 import { loadPdfJs } from "obsidian";
 import { type PdfAssets, pdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 import type { PdfInkReading, PdfPageReading } from "../import/pdf";
 
 // The slice of pdf.js used here (`loadPdfJs()` is typed `Promise<any>`).
@@ -52,9 +53,10 @@ interface PdfJsLike {
  */
 export async function readPdfPages(
   bytes: Uint8Array,
+  label?: string,
 ): Promise<{ pages: PdfPageReading[]; madeBy: string }> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-  const doc = await lib.getDocument({ data: bytes.slice(0), ...pdfAssets() }).promise;
+  const doc = await openPdf(lib.getDocument({ data: bytes.slice(0), ...pdfAssets() }), label);
   try {
     const pages: PdfPageReading[] = [];
     for (let n = 1; n <= doc.numPages; n++) {

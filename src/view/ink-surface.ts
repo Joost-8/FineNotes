@@ -388,6 +388,7 @@ import { coasting } from "../canvas/coast";
 import { FramePace } from "../canvas/frame-pace";
 import { FrameRun } from "../canvas/frame-run";
 import { type RunBox, type RunMark, boundsSince, unionBox } from "../ink/run-window";
+import { PenPrediction } from "../ink/predicted-tail";
 import { TILT_MAX_FACTOR, tiltFactor, tiltShapes } from "../ink/tilt";
 import { lineOfHighlight } from "../ink/straighten";
 import { ASKED_LEVEL_SLOPE, measureHand, tidyInk } from "../ink/tidy";
@@ -1230,6 +1231,8 @@ export interface InkSurfaceCallbacks {
   highlighterTip?: () => HighlighterTip;
   /** Whether the Brush pen keeps the Pencil's tilt ("Pencil tilt"); off when absent. */
   pencilTilt?: () => boolean;
+  /** Whether the pen's predicted samples draw a short tail ("Draw ahead of the pen", #287); off when absent. */
+  predictInk?: () => boolean;
   /**
    * Where the box the text pill acts on is on screen (client px), or `null`
    * when there is none: the host floats the pill beside it, as GoodNotes
@@ -1336,6 +1339,8 @@ export interface InkSurfaceCallbacks {
   canWriteInHand?: (box: TextBoxElement) => boolean;
   /** Open a link's target: a finger tap on linked ink, or Open link on its selection. */
   onOpenLink?: (target: string) => void;
+  /** A tap on a page whose PDF stayed locked: true when it asks for the password again. */
+  onTapLockedPdf?: (path: string) => boolean;
   /** A comment's marker was tapped (`anchor` is the marker). */
   onTapComment?: (index: number, comment: PageComment, anchor: HTMLElement) => void;
   /** The press menu's Comment: pin a new comment at page point `at` of page `index`. */
@@ -3068,6 +3073,8 @@ export class InkSurface {
    */
   private wetTracer: InkTracer | null = null;
   private wetRevision = -1;
+  /** The pen's latest guesses, with "Draw ahead of the pen" on (#287). */
+  private readonly prediction = new PenPrediction();
   /**
    * What the last frame of the stroke in progress drew: where the tracer's
    * settled ink ended, and the box of the unsettled tip beyond it. The next
@@ -3535,6 +3542,7 @@ export class InkSurface {
         handHeld: () => this.handHeld,
         route: (event, press) => this.pressRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
+        predictInk: () => this.callbacks.predictInk?.() === true,
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
@@ -6791,11 +6799,10 @@ export class InkSurface {
       if (this.fadeWaiting && now() - this.fadeBegan < SHARPEN_WAIT_MAX_MS) this.armSharpenFade();
       return;
     }
-    const cover = (this.fadeCover ??= createEl("canvas", {
-      cls: "goodobsidian-canvas goodobsidian-canvas-dry goodobsidian-canvas-fading",
-    }));
-    if (typeof cover.animate !== "function") return;
-    this.renderer.coverDry(cover);
+    if (typeof this.renderer.dryCanvas.animate !== "function") return;
+    const cover = (this.fadeCover = this.renderer.coverDry());
+    if (!cover) return;
+    this.paneLayers[1] = this.renderer.dryCanvas;
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: PDF_SHARPEN_FADE_MS,
       easing: "ease-out",
@@ -6838,8 +6845,8 @@ export class InkSurface {
     if (!cover) return;
     cover.remove();
     // WebKit frees a canvas's memory only once it has no size.
-    cover.width = 0;
-    cover.height = 0;
+    cover.width = cover.height = 0;
+    this.fadeCover = null;
   };
 
   private zoomHeld = false;
@@ -9211,6 +9218,7 @@ export class InkSurface {
    */
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
+    this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
     if (this.pressTool === "zoom" || (this.pressTool === null && this.toolState.tool === "zoom")) {
@@ -9284,6 +9292,7 @@ export class InkSurface {
       this.penStart(sample, press);
     },
     onMove: (coalesced) => this.penMove(coalesced),
+    onPredict: (predicted, t) => this.prediction.set(predicted, t),
     onEnd: (sample) => this.penEnd(sample),
     onCancel: () => this.penCancel(),
     // Fingers. Native touch-scroll is off (touch-action: none), so the
@@ -12187,7 +12196,7 @@ export class InkSurface {
 ` +
       this.hudFrames() +
       `
-${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
+${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd()
     );
   }
 
@@ -12296,6 +12305,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     // changes nothing kept.
     const open = runs[runs.length - 1];
     if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
+    // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
+    const page = (s: { x: number; y: number }) => this.toPage(box, s);
+    if (open) open.pts.push(...this.prediction.tail(open.pts, page, this.atFitZoom(1)));
     // What differs from the last frame: the ink settled since, and the tip
     // that was not settled then or is not now. Only that is painted again.
     const seen = this.wetSeen?.tracer === tracer ? this.wetSeen : null;
@@ -12331,6 +12343,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.snap = null;
     this.wetTracer = null;
     this.wetSeen = null;
+    this.prediction.clear();
     this.stopHold();
     this.renderer?.clearWet();
     this.showSnapMarker(null, null);
@@ -18042,16 +18055,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /**
-   * A finger tapped page point `p` of page `index`: follow the link of the
-   * page's PDF there (a planner's tab, an index entry, a web address), if
-   * any. A link to another page of the PDF goes to the notebook page that
-   * shows it. A page whose links are not read yet has them read, and the
-   * tap is followed once they are, if that comes soon (`pdfTextReady`),
-   * unless `wait` is false: a right-click has opened the press menu by then.
+   * A finger tapped page point `p` of page `index`: a locked PDF asks for its
+   * password again (`onTapLockedPdf`); else the PDF's link there is followed
+   * (to the notebook page showing a page it names), read first if need be and
+   * followed if that is soon (`pdfTextReady`), unless `wait` is false: a
+   * right-click has opened the press menu by then.
    */
   private followPdfLink(index: number, p: Pt, tolerance: number, wait = true): boolean {
     const page = this.pageAt(index);
     const source = this.textSource;
+    if (page?.backdrop.kind === "pdf" && this.callbacks.onTapLockedPdf?.(page.backdrop.path))
+      return true;
     if (!page || page.backdrop.kind !== "pdf" || !source?.peekLinks) return false;
     const links = source.peekLinks(page.backdrop, page.geometry);
     if (links === null) {

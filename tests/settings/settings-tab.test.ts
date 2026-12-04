@@ -590,6 +590,7 @@ describe("the rows", () => {
       ]),
       ["files", "Handwriting", "Handwriting model file", "text:hwrModelPath"],
       ["troubleshooting", "", "Input debug overlay", "toggle:debugHud"],
+      ["troubleshooting", "", "Draw ahead of the pen", "toggle:predictInk"],
     ]);
   });
 

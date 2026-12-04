@@ -25,6 +25,7 @@
 
 import { type App, type TFile, loadPdfJs } from "obsidian";
 import { type PdfAssets, pdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 import {
   type Matrix,
   type PdfTextItem,
@@ -733,7 +734,11 @@ export class PdfTextCache implements OcrOwner {
     // pdf.js may detach the buffer it is handed; nothing here reads the
     // bytes again, so they are handed over without a copy, which a large
     // PDF on an iPad has no memory to spare for (#107).
-    return await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+    return await openPdf(
+      lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+      path,
+      false,
+    );
   }
 
   /**
@@ -750,7 +755,7 @@ export class PdfTextCache implements OcrOwner {
     const keep = Object.values(opCodes((await this.lib).OPS));
     const pages =
       (await worker.share(path)) ??
-      (await worker.open(path, await this.app.vault.readBinary(file)));
+      (await worker.open(path, await this.app.vault.readBinary(file), false));
     this.via.set(path, worker);
     return workerTextDocument(worker, path, pages, keep);
   }

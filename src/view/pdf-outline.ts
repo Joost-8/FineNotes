@@ -10,6 +10,7 @@
 import { loadPdfJs } from "obsidian";
 import { type OutlineItem, MAX_OUTLINE_ITEMS } from "../model/pdf-outline";
 import { type PdfAssets, pdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 
 /** A destination: `[page ref or index, { name: "XYZ" | "Fit" | … }, …numbers]`. */
 type Destination = unknown[];
@@ -46,12 +47,16 @@ interface PdfJsLike {
  * The outline of the PDF in `bytes`, or `[]` when it has none or cannot be
  * read. pdf.js gets a private copy, since it may detach what it is given.
  */
-export async function readPdfOutline(bytes: ArrayBuffer | Uint8Array): Promise<OutlineItem[]> {
+export async function readPdfOutline(
+  bytes: ArrayBuffer | Uint8Array,
+  label?: string,
+): Promise<OutlineItem[]> {
   let doc: DocumentLike | null = null;
   try {
     const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
     const copy = bytes instanceof Uint8Array ? bytes.slice(0) : new Uint8Array(bytes.slice(0));
-    doc = await lib.getDocument({ data: copy, ...pdfAssets() }).promise;
+    // Never asks: the pages were read (and the PDF unlocked) first.
+    doc = await openPdf(lib.getDocument({ data: copy, ...pdfAssets() }), label, false);
     const outline = await doc.getOutline();
     if (!outline || outline.length === 0) return [];
     return await flatten(doc, outline);

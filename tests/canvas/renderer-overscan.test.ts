@@ -56,6 +56,35 @@ function setUp(): { renderer: Renderer; doc: InkDocument; dry: HTMLCanvasElement
 
 const dryDraws = (): string[] => log.lines.filter((l) => l.startsWith("dry "));
 
+describe("leaving the dry layer's canvas over a new one, to fade it", () => {
+  it("copies nothing, and the new canvas, placed and sized alike, is painted whole", () => {
+    const { renderer, doc, dry } = setUp();
+    const before: unknown[] = [];
+    Object.assign(dry, { before: (el: unknown) => before.push(el) });
+    log.lines.length = 0;
+    const old = renderer.coverDry();
+    expect(old).toBe(dry);
+    expect(renderer.dryCanvas).not.toBe(dry);
+    expect(before).toEqual([renderer.dryCanvas]);
+    expect([renderer.dryCanvas.width, renderer.dryCanvas.height]).toEqual([2080, 1560]);
+    expect(log.lines.filter((l) => l.includes("drawImage"))).toEqual([]);
+    const whole = renderer.stats().wholePaints;
+    renderer.renderDocument(doc, false);
+    expect(renderer.stats().wholePaints).toBe(whole + 1);
+    expect(dryDraws()).toEqual([]);
+  });
+
+  it("changes nothing where no canvas can be had", () => {
+    const { renderer, doc, dry } = setUp();
+    globals.createEl = () => Object.assign(log.canvas(), { getContext: () => null });
+    expect(renderer.coverDry()).toBeNull();
+    expect(renderer.dryCanvas).toBe(dry);
+    const whole = renderer.stats().wholePaints;
+    renderer.renderDocument(doc, false);
+    expect(renderer.stats().wholePaints).toBe(whole);
+  });
+});
+
 describe("the dry layer with overscan", () => {
   it("is larger than the view by its overscan, and placed above and left of it", () => {
     const { dry, renderer } = setUp();

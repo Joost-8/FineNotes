@@ -26,6 +26,8 @@ const pdf = {
     task: { onContinue?: ((next: () => void) => void) | null };
   }>,
   pages: 40,
+  /** The PDF has an open password nobody gives (pdf.js's PasswordException). */
+  locked: false,
   /** Documents opened and destroyed, and the bytes the last one was given. */
   opened: 0,
   destroyed: 0,
@@ -40,6 +42,12 @@ vi.mock("obsidian", async () => ({
       getDocument: ({ data }: { data: Uint8Array }) => {
         pdf.opened++;
         pdf.data = data;
+        if (pdf.locked) {
+          const refusal = Object.assign(new Error("No password given"), {
+            name: "PasswordException",
+          });
+          return { promise: Promise.reject(refusal) };
+        }
         return {
           promise: Promise.resolve({
             numPages: pdf.pages,
@@ -96,6 +104,7 @@ beforeEach(() => {
   pdf.blocked = false;
   pdf.tasks.length = 0;
   pdf.pages = 40;
+  pdf.locked = false;
   pdf.opened = pdf.destroyed = 0;
   pdf.data = null;
   pdf.calls.length = 0;
@@ -133,6 +142,35 @@ async function settle(): Promise<void> {
 }
 
 describe("PdfBackdropCache", () => {
+  it("knows a PDF that stayed locked until it is forgotten, so a tap can ask again", async () => {
+    const c = cache();
+    pdf.locked = true;
+    const entry = await c.resolve("Course/Locked.pdf", 0, 2);
+    expect(entry.ok).toBe(false);
+    expect(c.isLocked("Course/Locked.pdf")).toBe(true);
+    expect(c.isLocked("Other.pdf")).toBe(false);
+    // A tap on an unlocked PDF's page is not ours: its links stay its own.
+    expect(c.askAgain("Other.pdf")).toBe(false);
+    pdf.locked = false;
+    expect(c.askAgain("Course/Locked.pdf")).toBe(true);
+    expect(c.isLocked("Course/Locked.pdf")).toBe(false);
+    expect(c.askAgain("Course/Locked.pdf")).toBe(false);
+    expect((await c.resolve("Course/Locked.pdf", 0, 2)).ok).toBe(true);
+  });
+
+  it("a forgotten PDF's render still reading the old file cannot store its answer", async () => {
+    const c = cache();
+    pdf.blocked = true;
+    c.request("a.pdf", 0, 2);
+    await settle();
+    expect(pdf.tasks).toHaveLength(1);
+    c.forget("a.pdf");
+    pdf.tasks[0].finish();
+    await settle();
+    expect(c.peek("a.pdf", 0, 2)).toBeNull();
+    expect(pdf.tasks[0].cancel).toHaveBeenCalled();
+  });
+
   it("renders and caches individual zoomed PDF regions at display resolution", async () => {
     const c = cache();
     const area = {
@@ -624,6 +662,95 @@ describe("pages across, zoomed until the neighbours show", () => {
     c.destroy();
   });
 
+  /** The PDF worker drawing every request at once; the calls say what was drawn. */
+  function withWorker(c: ReturnType<typeof cache>) {
+    const drawn: Array<{ page: number; width: number; scale: number; tile: boolean }> = [];
+    const worker = {
+      alive: true,
+      open: async () => 63,
+      close: vi.fn(),
+      pageSize: async () => ({ width: 600, height: 800 }),
+      render: (
+        _path: string,
+        page: number,
+        plan: { width: number; height: number; sourceScale: number },
+      ) => {
+        const scale = plan.sourceScale / 2;
+        drawn.push({ page, width: plan.width, scale, tile: plan.width < 1200 * scale - 1 });
+        const bitmap = { width: plan.width, height: plan.height, close: vi.fn() };
+        return { promise: Promise.resolve(bitmap), cancel: vi.fn() };
+      },
+    };
+    c.setWorker(worker as unknown as Parameters<typeof c.setWorker>[0]);
+    return drawn;
+  }
+
+  // FineNotes#388: the next page, seen from the edge of the one being read,
+  // stayed at 1 device px per page px for as long as one stayed there.
+  it("draws the neighbours' strips sharp over the reduced image once the view rests", async () => {
+    const c = cache();
+    const drawn = withWorker(c);
+    const painter = new VaultBackdropRenderer(c);
+    await rest(painter, 1.4);
+    const strips = drawn.filter((d) => d.page !== 23 && d.tile);
+    expect(new Set(strips.map((d) => d.page))).toEqual(new Set([22, 24]));
+    for (const strip of strips) expect(strip.scale).toBeCloseTo(1.4, 2);
+    const wholes = drawn.filter((d) => d.page !== 23 && !d.tile);
+    expect(wholes.map((d) => d.width)).toEqual([1200, 1200]);
+    // And they are painted, over the page image.
+    vi.mocked(ctx.drawImage).mockClear();
+    const [left] = view();
+    painter.paint(ctx, left.backdrop, geometry, 1, { deviceScale: 1.4, region: left.region });
+    expect(vi.mocked(ctx.drawImage).mock.calls.length).toBeGreaterThan(1);
+    c.destroy();
+  });
+
+  it("asks for no strip while the view moves, nor where the reduced image is sharp enough", async () => {
+    const c = cache();
+    const drawn = withWorker(c);
+    const painter = new VaultBackdropRenderer(c);
+    painter.prepare(view(), 1.4, false, true);
+    await settle();
+    await rest(painter, 0.9);
+    expect(drawn.filter((d) => d.page !== 23 && d.tile)).toEqual([]);
+    c.destroy();
+  });
+
+  it("with strips, settles and stays within the budget", async () => {
+    const c = cache();
+    const drawn = withWorker(c);
+    const painter = new VaultBackdropRenderer(c);
+    for (const level of [1.4, 2, 3]) {
+      await rest(painter, level);
+      for (let k = 0; k < 8; k++) {
+        await rest(painter, level);
+      }
+      const renders = drawn.length;
+      await rest(painter, level);
+      expect(drawn.length).toBe(renders);
+      expect(c.bytes).toBeLessThan(PDF_BUDGET.hard);
+    }
+    c.destroy();
+  });
+
+  it("keeps a strip sharp as its page becomes the one read, until that page's image is there", async () => {
+    const c = cache();
+    withWorker(c);
+    const painter = new VaultBackdropRenderer(c);
+    await rest(painter, 1.4);
+    const read = side(24, { minX: 0, minY: 0, maxX: 1200, maxY: 1600 });
+    painter.prepare([read], 1.4, false, true);
+    vi.mocked(ctx.drawImage).mockClear();
+    painter.paint(ctx, read.backdrop, geometry, 1, { deviceScale: 1.4, region: read.region });
+    const now = vi.mocked(ctx.drawImage).mock.calls.length;
+    expect(now).toBeGreaterThan(1);
+    await rest(painter, 1.4, [read]);
+    vi.mocked(ctx.drawImage).mockClear();
+    painter.paint(ctx, read.backdrop, geometry, 1, { deviceScale: 1.4, region: read.region });
+    expect(vi.mocked(ctx.drawImage).mock.calls).toHaveLength(1);
+    c.destroy();
+  });
+
   it("clips a page to its edge, so a raster rounded up cannot poke past it and stay light", async () => {
     const c = cache();
     pdf.pages = 63;
@@ -890,6 +1017,19 @@ describe("rendering in the PDF worker", () => {
   const asWorker = (w: object) =>
     w as unknown as Parameters<InstanceType<typeof PdfBackdropCache>["setWorker"]>[0];
 
+  it("forgets a PDF that the worker unlocked later, so a tap follows links again", async () => {
+    const c = cache();
+    const { worker } = fakeWorker();
+    const refusal = Object.assign(new Error("PDF locked"), { name: "PasswordException" });
+    worker.open.mockRejectedValueOnce(refusal);
+    c.setWorker(asWorker(worker));
+    expect((await c.resolve("Locked.pdf", 0, 2)).ok).toBe(false);
+    expect(c.isLocked("Locked.pdf")).toBe(true);
+    // The next page opens it again, with a password typed for another notebook.
+    expect((await c.resolve("Locked.pdf", 1, 2)).ok).toBe(true);
+    expect(c.isLocked("Locked.pdf")).toBe(false);
+  });
+
   it("draws tiles and pages there, not on this thread, asking a page's size once", async () => {
     const c = cache();
     const { worker } = fakeWorker();
@@ -1011,7 +1151,8 @@ describe("rendering in the PDF worker", () => {
     const { worker } = fakeWorker();
     there.setWorker(asWorker(worker));
     await there.resolve("a.pdf", 0, 1);
-    expect(worker.open.mock.calls[0]).toEqual(["a.pdf", read[1]]);
+    // A cache that is not the notebook view's never asks for a password.
+    expect(worker.open.mock.calls[0]).toEqual(["a.pdf", read[1], false]);
     expect((worker.open.mock.calls[0] as unknown[])[1]).toBe(read[1]);
     here.destroy();
     there.destroy();

@@ -159,13 +159,19 @@ export function visiblePdfArea(
     ].every(Number.isFinite)
   )
     return null;
+  const region = shownRegion(geometry, visible);
+  return region ? { geometry, region } : null;
+}
+
+/** `visible` cut at the page's edges, `null` when none of the page shows. */
+export function shownRegion(geometry: PageGeometry, visible: Bounds): Bounds | null {
   const region = {
     minX: Math.max(0, visible.minX),
     minY: Math.max(0, visible.minY),
     maxX: Math.min(geometry.width, visible.maxX),
     maxY: Math.min(geometry.height, visible.maxY),
   };
-  return region.maxX > region.minX && region.maxY > region.minY ? { geometry, region } : null;
+  return region.maxX > region.minX && region.maxY > region.minY ? region : null;
 }
 
 /**
