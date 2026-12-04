@@ -9,7 +9,8 @@
 import type { App } from "obsidian";
 import type { BackdropPainter } from "../canvas/renderer";
 import type { Page, PageGeometry } from "../model/document";
-import { type ArrangeTarget } from "../model/arrange-command";
+import { ArrangePages } from "../model/arrange-command";
+import type { Command } from "../model/commands";
 import {
   type ArrangedRoom,
   type PageArrangement,
@@ -39,7 +40,7 @@ export async function openArrangeMargins(options: {
   paper: MarginPaperChoice;
   reach: (scope: MarginScope) => Page[];
   highlighterAlpha?: number;
-  apply: (targets: ArrangeTarget[]) => void;
+  apply: (command: Command) => void;
 }): Promise<void> {
   const first = options.reach(options.scope)[0];
   if (!first) return;
@@ -89,7 +90,9 @@ export async function openArrangeMargins(options: {
     onDone: (result) => {
       const pages = options.reach(result.scope ?? options.scope);
       options.apply(
-        pages.map((page) => ({ page, arrangement: result.arrangement, paper: result.paper })),
+        new ArrangePages(
+          pages.map((page) => ({ page, arrangement: result.arrangement, paper: result.paper })),
+        ),
       );
     },
     onClosed: release,

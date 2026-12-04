@@ -201,7 +201,6 @@ import {
   paperName,
 } from "../model/paper-library";
 import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
-import { ArrangePages } from "../model/arrange-command";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
 import { PdfTabStrip, PdfTabsPopover, type StripTab } from "./pdf-tab-strip";
 import {
@@ -9128,8 +9127,8 @@ export class InkView extends TextFileView {
       paper: choice.paper,
       reach,
       highlighterAlpha: this.settings.highlighterAlpha,
-      apply: (targets) => {
-        surface.applyCommand(new ArrangePages(targets));
+      apply: (command) => {
+        surface.applyCommand(command);
         this.requestSave();
       },
     });
