@@ -9917,6 +9917,7 @@ export class InkView extends TextFileView {
               size: pages[first],
               shape: unmarginedGeometry(surface.document.pages[surface.currentPage]),
               initial,
+              label: name,
             }),
         },
       ).open();

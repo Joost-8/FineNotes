@@ -54,6 +54,7 @@ export function askPdfNotebook(
             size: options.sizes[first],
             shape: sizeGeometry(options.choices.size, options.choices.landscape),
             initial,
+            label: options.name,
           }),
       },
     ).open();

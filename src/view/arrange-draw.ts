@@ -11,6 +11,7 @@ import { withoutMargins } from "../model/page-margin";
 import type { ImagePainter } from "../canvas/renderer";
 import { releaseCanvas } from "./image-import";
 import { pdfAssets, type PdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 
 /** The longest edge of a PDF page's preview, px: sharp enough for a preview, small to hold. */
 const PICTURE_EDGE = 1400;
@@ -46,12 +47,19 @@ interface PdfJsLike {
 
 /**
  * Page `pageIndex` (from 0) of the PDF `bytes`, drawn on white. The bytes are
- * copied: pdf.js may take the buffer it is given. Rejects when unreadable.
+ * copied: pdf.js may take the buffer it is given. `label` names the PDF for the
+ * password dialog (the user started this read). Rejects when unreadable or locked.
  */
-export async function pdfPagePicture(bytes: ArrayBuffer, pageIndex: number): Promise<PagePicture> {
+export async function pdfPagePicture(
+  bytes: ArrayBuffer,
+  pageIndex: number,
+  label?: string,
+): Promise<PagePicture> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-  const doc = await lib.getDocument({ data: new Uint8Array(bytes.slice(0)), ...pdfAssets() })
-    .promise;
+  const doc = await openPdf(
+    lib.getDocument({ data: new Uint8Array(bytes.slice(0)), ...pdfAssets() }),
+    label,
+  );
   try {
     const page = await doc.getPage(Math.min(doc.numPages, Math.max(1, pageIndex + 1)));
     const base = page.getViewport({ scale: 1 });

@@ -70,6 +70,7 @@ export async function openArrangeMargins(options: {
         const picture = await pdfPagePicture(
           await options.app.vault.readBinary(file),
           first.backdrop.page,
+          first.backdrop.path,
         );
         release = () => picture.dispose();
         draw = layered(
@@ -119,8 +120,10 @@ export async function arrangePdfPage(options: {
   size: { width: number; height: number };
   shape: PageGeometry;
   initial?: ArrangedRoom | null;
+  /** The PDF's vault path or name, for its password dialog. */
+  label?: string;
 }): Promise<ArrangedRoom | null> {
-  const picture = await pdfPagePicture(options.bytes, options.pageIndex);
+  const picture = await pdfPagePicture(options.bytes, options.pageIndex, options.label);
   const frame = pdfPageGeometry(options.shape, options.size);
   return new Promise((resolve) => {
     let chosen: ArrangedRoom | null = null;
