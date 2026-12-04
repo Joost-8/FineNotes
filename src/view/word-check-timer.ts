@@ -16,13 +16,13 @@ export class WordCheckTimer {
 
   constructor(
     private readonly run: () => void,
-    private readonly timers: Timers = window,
+    private readonly timers: () => Timers = () => window,
   ) {}
 
   /** Check in `ms`, in place of any check already waiting. */
   in(ms: number): void {
     this.cancel();
-    this.id = this.timers.setTimeout(() => {
+    this.id = this.timers().setTimeout(() => {
       this.id = 0;
       this.run();
     }, ms);
@@ -35,7 +35,7 @@ export class WordCheckTimer {
 
   /** Nothing waits any more. */
   cancel(): void {
-    this.timers.clearTimeout(this.id);
+    if (this.id !== 0) this.timers().clearTimeout(this.id);
     this.id = 0;
   }
 

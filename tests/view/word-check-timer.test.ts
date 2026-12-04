@@ -8,7 +8,7 @@ describe("WordCheckTimer", () => {
 
   it("checks once the wait is over", () => {
     const run = vi.fn();
-    const timer = new WordCheckTimer(run, globalThis as unknown as Timers);
+    const timer = new WordCheckTimer(run, () => globalThis as unknown as Timers);
     timer.in(3000);
     expect(timer.waiting).toBe(true);
     vi.advanceTimersByTime(2999);
@@ -20,7 +20,7 @@ describe("WordCheckTimer", () => {
 
   it("writing on restarts the wait: a landing cancels it, the next lift sets it again", () => {
     const run = vi.fn();
-    const timer = new WordCheckTimer(run, globalThis as unknown as Timers);
+    const timer = new WordCheckTimer(run, () => globalThis as unknown as Timers);
     const hold = new WriteHold();
     // A word, a pause of 2 s inside it, then the rest of the word.
     hold.penDown(0);
@@ -41,7 +41,7 @@ describe("WordCheckTimer", () => {
 
   it("a page settled on is checked after the settle wait, a landing cancels it", () => {
     const run = vi.fn();
-    const timer = new WordCheckTimer(run, globalThis as unknown as Timers);
+    const timer = new WordCheckTimer(run, () => globalThis as unknown as Timers);
     timer.settle();
     vi.advanceTimersByTime(SETTLE_MS);
     expect(run).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe("WordCheckTimer", () => {
 
   it("setting it again replaces the check waiting, never adds one", () => {
     const run = vi.fn();
-    const timer = new WordCheckTimer(run, globalThis as unknown as Timers);
+    const timer = new WordCheckTimer(run, () => globalThis as unknown as Timers);
     timer.in(1000);
     timer.in(3000);
     vi.advanceTimersByTime(5000);
