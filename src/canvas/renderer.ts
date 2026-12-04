@@ -376,11 +376,10 @@ export function paintPagePaper(
   const { backdrop, geometry } = page;
   // A grid runs on over a join only where it fills the page edge to edge.
   const { phase: _phase, ...framed } = target;
-  const margin = marginPaper(page);
-  if (margin) {
-    for (const strip of marginStrips(page)) {
-      paintInStrip(painter, ctx, margin, strip, weight, framed);
-    }
+  // Each strip is drawn from its own corner: its paper is phased to meet the page's lines.
+  for (const strip of marginStrips(page)) {
+    const margin = marginPaper(page, strip);
+    if (margin) paintInStrip(painter, ctx, margin, strip, weight, framed);
   }
   if (marginsOnly) return;
   if (backdrop.kind !== "pdf" && backdrop.frame) {

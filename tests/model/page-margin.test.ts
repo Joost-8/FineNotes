@@ -51,17 +51,20 @@ function pdfDoc(pages = 1): { doc: InkDocument; page: Page } {
 describe("SetPageMargin", () => {
   it("widens a page on the right and keeps the PDF and ink where they were", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 330, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 330, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.geometry).toEqual({ width: 1330, height: 1400 });
     expect(page.backdrop.frame).toEqual({ x: 0, y: 0, width: 1000, height: 1400 });
     expect(page.strokes[0].pts[0]).toBe(100);
-    expect(marginOf(page)).toEqual({ left: 0, right: 330, bottom: 0 });
+    expect(marginOf(page)).toEqual({ left: 0, right: 330, top: 0, bottom: 0 });
   });
 
   it("moves everything right with a margin on the left, and undo puts it back", () => {
     const { doc, page } = pdfDoc();
     const history = new History();
-    history.push(doc, new SetPageMargin([{ page, margin: { left: 400, right: 0, bottom: 0 } }]));
+    history.push(
+      doc,
+      new SetPageMargin([{ page, margin: { left: 400, right: 0, top: 0, bottom: 0 } }]),
+    );
     expect(page.backdrop.frame?.x).toBe(400);
     expect(page.strokes[0].pts[0]).toBe(500);
     expect(page.textBoxes[0].x).toBe(450);
@@ -78,8 +81,8 @@ describe("SetPageMargin", () => {
 
   it("changes a margin from one side to the other, moving the ink only by the left's change", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 300, right: 0, bottom: 0 } }]).apply(doc);
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 300, right: 0, top: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 300, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.backdrop.frame?.x).toBe(0);
     expect(page.geometry.width).toBe(1300);
     expect(page.strokes[0].pts[0]).toBe(100);
@@ -87,8 +90,8 @@ describe("SetPageMargin", () => {
 
   it("removes the frame when the margin goes back to none", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 200, right: 200, bottom: 0 } }]).apply(doc);
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 200, right: 200, top: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.backdrop.frame).toBeUndefined();
     expect(page.geometry.width).toBe(1000);
     expect(encodeDocument(doc).startsWith("v2:")).toBe(true);
@@ -96,22 +99,23 @@ describe("SetPageMargin", () => {
 
   it("never makes a margin narrower than the ink in it", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 400, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 400, top: 0, bottom: 0 } }]).apply(doc);
     page.strokes.push({ id: "s2", color: "#000", size: 4, tool: "pen", pts: [1250, 500, 0.5] });
-    expect(marginFloor(page)).toEqual({ left: 0, right: 252, bottom: 0 });
-    const command = new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]);
+    expect(marginFloor(page)).toEqual({ left: 0, right: 252, top: 0, bottom: 0 });
+    const command = new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]);
     command.apply(doc);
-    expect(marginOf(page)).toEqual({ left: 0, right: 252, bottom: 0 });
-    expect(keepContent(page, { left: 0, right: 100, bottom: 0 })).toEqual({
+    expect(marginOf(page)).toEqual({ left: 0, right: 252, top: 0, bottom: 0 });
+    expect(keepContent(page, { left: 0, right: 100, top: 0, bottom: 0 })).toEqual({
       left: 0,
       right: 252,
+      top: 0,
       bottom: 0,
     });
   });
 
   it("does nothing, and keeps no step, when the margin asked for is the one there", () => {
     const { doc, page } = pdfDoc();
-    const command = new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]);
+    const command = new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]);
     command.apply(doc);
     expect(command.changedAny).toBe(false);
   });
@@ -131,7 +135,7 @@ describe("SetPageMargin", () => {
     const page = doc.pages[0];
     page.backdrop = { kind: "ruled-wide" };
     const width = page.geometry.width;
-    new SetPageMargin([{ page, margin: { left: 0, right: 100, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 100, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.backdrop).toMatchObject({ kind: "ruled-wide", frame: { x: 0, width } });
   });
 });
@@ -139,7 +143,7 @@ describe("SetPageMargin", () => {
 describe("closing a margin with ink in it", () => {
   it("deletes what lies wholly in the margin, keeps what reaches onto the page, and undo brings both back", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 300, right: 400, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 300, right: 400, top: 0, bottom: 0 } }]).apply(doc);
     // In the left margin, in the right margin, and an arrow from the right margin onto the slide.
     page.strokes.push({
       id: "l",
@@ -163,20 +167,20 @@ describe("closing a margin with ink in it", () => {
       pts: [1500, 300, 0.5, 1200, 310, 0.5],
     });
     page.textBoxes.push({ id: "t2", x: 1350, y: 500, w: 200, h: 40, text: "Note" } as never);
-    expect(contentCutBy(page, { left: 0, right: 0, bottom: 0 })).toBe(3);
+    expect(contentCutBy(page, { left: 0, right: 0, top: 0, bottom: 0 })).toBe(3);
     const history = new History();
     history.push(
       doc,
-      new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }], true),
+      new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }], true),
     );
-    expect(marginOf(page)).toEqual({ left: 0, right: 0, bottom: 0 });
+    expect(marginOf(page)).toEqual({ left: 0, right: 0, top: 0, bottom: 0 });
     expect(page.geometry.width).toBe(1000);
     expect(page.strokes.map((s) => s.id)).toEqual(["s1", "a"]);
     expect(page.textBoxes.map((t) => t.id)).toEqual(["t1"]);
     // What stayed moved left with the slide: the arrow now runs off its right edge.
     expect(page.strokes[1].pts[0]).toBe(1200);
     history.undo(doc);
-    expect(marginOf(page)).toEqual({ left: 300, right: 400, bottom: 0 });
+    expect(marginOf(page)).toEqual({ left: 300, right: 400, top: 0, bottom: 0 });
     expect(page.strokes.map((s) => s.id)).toEqual(["s1", "l", "r", "a"]);
     expect(page.strokes[1].pts[0]).toBe(50);
     expect(page.textBoxes.map((t) => t.id)).toEqual(["t1", "t2"]);
@@ -184,7 +188,7 @@ describe("closing a margin with ink in it", () => {
 
   it("keeps the margin as wide as its ink unless told to delete", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 400, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 400, top: 0, bottom: 0 } }]).apply(doc);
     page.strokes.push({
       id: "r",
       color: "#000",
@@ -192,7 +196,7 @@ describe("closing a margin with ink in it", () => {
       tool: "pen",
       pts: [1100, 100, 0.5, 1200, 90, 0.5],
     });
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]).apply(doc);
     expect(marginOf(page).right).toBe(202);
     expect(page.strokes.map((s) => s.id)).toContain("r");
   });
@@ -201,9 +205,9 @@ describe("closing a margin with ink in it", () => {
 describe("a page without its margins, for an export", () => {
   it("is a copy as the page was before its margins, and the page keeps them", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 200, right: 0, bottom: 0 }, paper: "lined" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 200, right: 0, top: 0, bottom: 0 }, paper: "lined" },
+    ]).apply(doc);
     expect(hasMargin(page)).toBe(true);
     expect(marginHasContent(page)).toBe(false);
     page.strokes.push({ id: "m", color: "#000", size: 4, tool: "pen", pts: [50, 100, 0.5] });
@@ -233,7 +237,9 @@ describe("margin paper", () => {
     const history = new History();
     history.push(
       doc,
-      new SetPageMargin([{ page, margin: { left: 200, right: 300, bottom: 0 }, paper: "grid" }]),
+      new SetPageMargin([
+        { page, margin: { left: 200, right: 300, top: 0, bottom: 0 }, paper: "grid" },
+      ]),
     );
     expect(marginPaperOf(page)).toBe("grid");
     expect(marginBackdrop(page)).toEqual({ kind: "squared" });
@@ -242,20 +248,20 @@ describe("margin paper", () => {
       { x: 1200, y: 0, width: 300, height: 1400 },
     ]);
     // Absent paper keeps the one there; a new width keeps the grid.
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 300, top: 0, bottom: 0 } }]).apply(doc);
     expect(marginPaperOf(page)).toBe("grid");
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.backdrop.marginPaper).toBeUndefined();
     expect(marginBackdrop(page)).toBeNull();
   });
 
   it("changes the paper alone as a step, and plain stores nothing", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 }, paper: "lined" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 300, top: 0, bottom: 0 }, paper: "lined" },
+    ]).apply(doc);
     const plain = new SetPageMargin([
-      { page, margin: { left: 0, right: 300, bottom: 0 }, paper: "plain" },
+      { page, margin: { left: 0, right: 300, top: 0, bottom: 0 }, paper: "plain" },
     ]);
     plain.apply(doc);
     expect(plain.changedAny).toBe(true);
@@ -269,16 +275,16 @@ describe("margin paper", () => {
     const page = doc.pages[0];
     page.backdrop = { kind: "ruled-wide", paperColor: "#fdf3d8" };
     new SetPageMargin([
-      { page, margin: { left: 0, right: 100, bottom: 0 }, paper: "dotted" },
+      { page, margin: { left: 0, right: 100, top: 0, bottom: 0 }, paper: "dotted" },
     ]).apply(doc);
     expect(marginBackdrop(page)).toEqual({ kind: "dotted", paperColor: "#fdf3d8" });
   });
 
   it("round-trips, and is dropped without a frame or when unknown", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 }, paper: "lined" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 300, top: 0, bottom: 0 }, paper: "lined" },
+    ]).apply(doc);
     expect(decodeDocument(encodeDocument(doc)).pages[0].backdrop.marginPaper).toBe("lined");
     page.backdrop = { ...page.backdrop, marginPaper: "wavy" as never };
     expect(decodeDocument(encodeDocument(doc)).pages[0].backdrop.marginPaper).toBeUndefined();
@@ -289,7 +295,12 @@ describe("margin paper", () => {
   it("keeps a margin pitch exactly, only with a margin paper, and lets null follow again", () => {
     const { doc, page } = pdfDoc();
     const set = new SetPageMargin([
-      { page, margin: { left: 0, right: 300, bottom: 0 }, paper: "lined", spacing: 34.1333 },
+      {
+        page,
+        margin: { left: 0, right: 300, top: 0, bottom: 0 },
+        paper: "lined",
+        spacing: 34.1333,
+      },
     ]);
     set.apply(doc);
     expect(page.backdrop.marginSpacing).toBe(34.13);
@@ -298,27 +309,27 @@ describe("margin paper", () => {
     // Saved and read back to the hundredth: the field reopens on what was typed.
     expect(decodeDocument(encodeDocument(doc)).pages[0].backdrop.marginSpacing).toBe(34.13);
     // Absent keeps it; a new width or paper does too.
-    new SetPageMargin([{ page, margin: { left: 0, right: 400, bottom: 0 }, paper: "grid" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 400, top: 0, bottom: 0 }, paper: "grid" },
+    ]).apply(doc);
     expect(page.backdrop.marginSpacing).toBe(34.13);
     // Plain paper and no margin keep no pitch.
-    new SetPageMargin([{ page, margin: { left: 0, right: 400, bottom: 0 }, paper: "plain" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 400, top: 0, bottom: 0 }, paper: "plain" },
+    ]).apply(doc);
     expect(page.backdrop.marginSpacing).toBeUndefined();
     new SetPageMargin([
-      { page, margin: { left: 0, right: 400, bottom: 0 }, paper: "dotted", spacing: 30 },
+      { page, margin: { left: 0, right: 400, top: 0, bottom: 0 }, paper: "dotted", spacing: 30 },
     ]).apply(doc);
     const follow = new SetPageMargin([
-      { page, margin: { left: 0, right: 400, bottom: 0 }, spacing: null },
+      { page, margin: { left: 0, right: 400, top: 0, bottom: 0 }, spacing: null },
     ]);
     follow.apply(doc);
     expect(follow.changedAny).toBe(true);
     expect(page.backdrop.marginSpacing).toBeUndefined();
     follow.invert(doc);
     expect(page.backdrop.marginSpacing).toBe(30);
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 0 } }]).apply(doc);
     expect(page.backdrop.marginSpacing).toBeUndefined();
   });
 
@@ -345,9 +356,9 @@ describe("margin paper", () => {
 
   it("is not carried to a new page", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 }, paper: "grid" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 300, top: 0, bottom: 0 }, paper: "grid" },
+    ]).apply(doc);
     expect(withoutFrame(page.backdrop)).toEqual({ kind: "pdf", path: "Slides.pdf", page: 0 });
   });
 });
@@ -360,12 +371,12 @@ describe("margin helpers", () => {
     expect(marginSideOf(marginOf(page))).toBe("both");
     expect(marginPercentOf(page)).toBe(25);
     // The share is of the frame, not of the wider page.
-    expect(marginFor(page, "left", 50)).toEqual({ left: 500, right: 0, bottom: 0 });
+    expect(marginFor(page, "left", 50)).toEqual({ left: 500, right: 0, top: 0, bottom: 0 });
   });
 
   it("gives a new page the page's first size and an unframed backdrop", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 300, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 300, top: 0, bottom: 0 } }]).apply(doc);
     expect(unmarginedGeometry(page)).toEqual({ width: 1000, height: 1400 });
     expect(withoutFrame(page.backdrop).frame).toBeUndefined();
   });
@@ -374,7 +385,7 @@ describe("margin helpers", () => {
 describe("a margin on disk", () => {
   it("round-trips, labelled so older builds open it read-only", () => {
     const { doc, page } = pdfDoc();
-    new SetPageMargin([{ page, margin: { left: 300, right: 0, bottom: 0 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 300, right: 0, top: 0, bottom: 0 } }]).apply(doc);
     const text = encodeDocument(doc);
     expect(text.startsWith("v2+side-space:")).toBe(true);
     const read = decodeDocument(text).pages[0];
@@ -437,7 +448,7 @@ describe("room below a slide (discussion #383)", () => {
     expect(page.backdrop.frame).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
     expect(page.strokes[0].pts.slice(0, 2)).toEqual([100, 200]);
     expect(page.textBoxes[0].y).toBe(60);
-    expect(marginOf(page)).toEqual({ left: 0, right: 0, bottom: 1088 });
+    expect(marginOf(page)).toEqual({ left: 0, right: 0, top: 0, bottom: 1088 });
     expect(marginSideOf(marginOf(page))).toBe("below");
     expect(marginPercentOf(page)).toBe(85);
     expect(hasMargin(page)).toBe(true);
@@ -456,12 +467,12 @@ describe("room below a slide (discussion #383)", () => {
 
   it("paints its paper in a strip below the slide, between any side margins", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 }, paper: "lined" }]).apply(
-      doc,
-    );
+    new SetPageMargin([
+      { page, margin: { left: 0, right: 0, top: 0, bottom: 640 }, paper: "lined" },
+    ]).apply(doc);
     expect(marginStrips(page)).toEqual([{ x: 0, y: 720, width: 1280, height: 640 }]);
     expect(marginBackdrop(page)?.kind).toBe("ruled-wide");
-    new SetPageMargin([{ page, margin: { left: 0, right: 200, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 200, top: 0, bottom: 640 } }]).apply(doc);
     expect(marginStrips(page)).toEqual([
       { x: 1280, y: 0, width: 200, height: 1360 },
       { x: 0, y: 720, width: 1280, height: 640 },
@@ -470,9 +481,9 @@ describe("room below a slide (discussion #383)", () => {
 
   it("is never made shorter than the notes written in it", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(doc);
     page.strokes.push({ id: "n1", color: "#000", size: 4, tool: "pen", pts: [300, 1000, 0.5] });
-    expect(marginFloor(page)).toEqual({ left: 0, right: 0, bottom: 1000 + 2 - 720 });
+    expect(marginFloor(page)).toEqual({ left: 0, right: 0, top: 0, bottom: 1000 + 2 - 720 });
     expect(marginHasContent(page)).toBe(true);
     new SetPageMargin([{ page, margin: NO_MARGIN }]).apply(doc);
     expect(marginOf(page).bottom).toBe(282);
@@ -481,7 +492,7 @@ describe("room below a slide (discussion #383)", () => {
 
   it("deletes only what lies wholly below the slide when told to, and undo brings it back", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(doc);
     page.strokes.push({ id: "below", color: "#000", size: 4, tool: "pen", pts: [300, 1000, 0.5] });
     page.strokes.push({
       id: "across",
@@ -502,7 +513,7 @@ describe("room below a slide (discussion #383)", () => {
 
   it("is left out of an export without margins, and a new page takes the slide's size", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(doc);
     expect(withoutMargins(page).geometry).toEqual({ width: 1280, height: 720 });
     expect(page.geometry.height).toBe(1360);
     expect(unmarginedGeometry(page)).toEqual({ width: 1280, height: 720 });
@@ -523,19 +534,21 @@ describe("room below a slide (discussion #383)", () => {
   it("round-trips on disk", () => {
     const { doc, page } = slideDoc();
     new SetPageMargin([
-      { page, margin: { left: 0, right: 0, bottom: 640 }, paper: "dotted" },
+      { page, margin: { left: 0, right: 0, top: 0, bottom: 640 }, paper: "dotted" },
     ]).apply(doc);
     const read = decodeDocument(encodeDocument(doc)).pages[0];
     expect(read.geometry).toEqual({ width: 1280, height: 1360 });
     expect(read.backdrop.frame).toEqual({ x: 0, y: 0, width: 1280, height: 720 });
     expect(read.backdrop.marginPaper).toBe("dotted");
-    expect(marginOf(read)).toEqual({ left: 0, right: 0, bottom: 640 });
+    expect(marginOf(read)).toEqual({ left: 0, right: 0, top: 0, bottom: 640 });
   });
 
   it("tells the Margin popover which sides the ink holds open, over every page in reach", () => {
     const { doc } = slideDoc(2);
     const [first, second] = doc.pages;
-    new SetPageMargin([{ page: second, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page: second, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(
+      doc,
+    );
     second.strokes.push({ id: "n", color: "#000", size: 4, tool: "pen", pts: [300, 1000, 0.5] });
     expect(floorOfPages([first])).toEqual({
       left: false,
@@ -543,6 +556,8 @@ describe("room below a slide (discussion #383)", () => {
       bottom: false,
       percent: 0,
       belowPercent: 0,
+      top: false,
+      topPercent: 0,
     });
     // The room below has its own least share, so a side margin is not held to it.
     expect(floorOfPages([first, second])).toEqual({
@@ -551,19 +566,21 @@ describe("room below a slide (discussion #383)", () => {
       bottom: true,
       percent: 0,
       belowPercent: 23,
+      top: false,
+      topPercent: 0,
     });
   });
 
   it("counts no ink past the page's foot, as a joined page's can be", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(doc);
     page.strokes.push({ id: "far", color: "#000", size: 4, tool: "pen", pts: [300, 1900, 0.5] });
     expect(marginFloor(page).bottom).toBe(640);
   });
 
   it("holds the room open for a text box whose wrapped lines reach into it", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 640 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 640 } }]).apply(doc);
     // No stored height: 100 characters of 20 px type wrap to about seven lines in 200 px.
     page.textBoxes.push({
       id: "long",
@@ -578,7 +595,7 @@ describe("room below a slide (discussion #383)", () => {
 
   it("measures a turned picture in radians", () => {
     const { doc, page } = slideDoc();
-    new SetPageMargin([{ page, margin: { left: 0, right: 0, bottom: 400 } }]).apply(doc);
+    new SetPageMargin([{ page, margin: { left: 0, right: 0, top: 0, bottom: 400 } }]).apply(doc);
     // 400 x 20, a quarter turn about its centre (600, 710): 400 tall, so 190 below the slide.
     page.images.push({
       id: "i1",
@@ -600,11 +617,31 @@ describe("the share below that makes a page A4-shaped", () => {
   });
 
   it("sizes the room for notes chosen at import", () => {
-    expect(notesRoomMargin(1280, 720, "below")).toEqual({ left: 0, right: 0, bottom: 1088 });
+    expect(notesRoomMargin(1280, 720, "below")).toEqual({
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 1088,
+    });
     // An A4 page is already that tall: the default share.
-    expect(notesRoomMargin(1000, 1414, "below")).toEqual({ left: 0, right: 0, bottom: 330 });
-    expect(notesRoomMargin(1000, 1414, "beside")).toEqual({ left: 0, right: 1000, bottom: 0 });
-    expect(notesRoomMargin(1280, 720, "beside")).toEqual({ left: 0, right: 422, bottom: 0 });
+    expect(notesRoomMargin(1000, 1414, "below")).toEqual({
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 330,
+    });
+    expect(notesRoomMargin(1000, 1414, "beside")).toEqual({
+      left: 0,
+      right: 1000,
+      top: 0,
+      bottom: 0,
+    });
+    expect(notesRoomMargin(1280, 720, "beside")).toEqual({
+      left: 0,
+      right: 422,
+      top: 0,
+      bottom: 0,
+    });
     expect(notesRoomMargin(1280, 720, "none")).toEqual(NO_MARGIN);
     const plain = { kind: "pdf" as const, path: "a.pdf", page: 0 };
     expect(withNotesRoom({ width: 10, height: 10 }, plain, "none").backdrop).toBe(plain);

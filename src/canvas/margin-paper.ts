@@ -87,8 +87,16 @@ export function storedMarginSpacing(
  * follows the page, started where the page's rules start; null for plain.
  * The strips are drawn from the page's top, so the start is carried as a top
  * margin under one pitch (`margins.top`): rules at `start + n·pitch`.
+ *
+ * `at`: where the strip being drawn begins on the page (the paper is drawn
+ * from the strip's own corner), so the phase is counted from there: the room
+ * below a frame, or beside a frame that is not at the page's left, still
+ * meets the page's lines, and so do the columns of a grid or dots.
  */
-export function marginPaper(page: Page): SyntheticBackdrop | null {
+export function marginPaper(
+  page: Page,
+  at: { x: number; y: number } = { x: 0, y: 0 },
+): SyntheticBackdrop | null {
   const margin = marginBackdrop(page);
   if (!margin) return null;
   const spacing = marginSpacing(page);
@@ -98,10 +106,23 @@ export function marginPaper(page: Page): SyntheticBackdrop | null {
   if (followed !== null && Math.abs(followed - spacing) < 0.005 && page.backdrop.kind !== "pdf") {
     const frame = pdfFrameOf(page.backdrop, page.geometry);
     const area = ruledArea(page.backdrop, { width: frame.width, height: frame.height });
-    const start = frame.y + (area?.y ?? 0);
-    const phase = ((start % spacing) + spacing) % spacing;
     // Whole page px, as `ruledArea` rounds the page's own start.
-    if (Math.round(phase) > 0) paper.margins = { top: Math.round(phase) };
+    const phaseY = whole(frame.y + (area?.y ?? 0) - at.y, spacing);
+    const phaseX =
+      margin.kind === "squared" || margin.kind === "dotted"
+        ? whole(frame.x + (area?.x ?? 0) - at.x, spacing)
+        : 0;
+    if (phaseY > 0 || phaseX > 0) {
+      paper.margins = {
+        ...(phaseY > 0 ? { top: phaseY } : {}),
+        ...(phaseX > 0 ? { left: phaseX } : {}),
+      };
+    }
   }
   return paper;
+}
+
+/** `start` modulo `spacing`, rounded to a whole page px. */
+function whole(start: number, spacing: number): number {
+  return Math.round(((start % spacing) + spacing) % spacing);
 }

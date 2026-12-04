@@ -33,14 +33,20 @@ import { POINT_STRIDE, pdfFrameOf } from "./document";
 import { TranslateElements } from "./selection-commands";
 import { t } from "../i18n/translate";
 
-/** A page's margin on each side, and the room below its frame, page px. */
+/** A page's margin on each side of its frame, page px. */
 export interface PageMargin {
   left: number;
   right: number;
+  top: number;
   bottom: number;
 }
 
-export type MarginSide = "none" | "left" | "right" | "both" | "below";
+/**
+ * Which of the popover's choices a margin is. "custom": any other shape
+ * (room above the frame, or room below together with room beside it, as the
+ * page arrangement makes); the popover selects no side for it.
+ */
+export type MarginSide = "none" | "left" | "right" | "both" | "below" | "custom";
 
 /** Which pages a choice in the Margin popover reaches. */
 export type MarginScope = "page" | "pdf" | "all";
@@ -62,7 +68,7 @@ export const MARGIN_MIN_PERCENT = 10;
 export const MARGIN_MAX_PERCENT = 100;
 export const MARGIN_DEFAULT_PERCENT = 33;
 
-export const NO_MARGIN: PageMargin = { left: 0, right: 0, bottom: 0 };
+export const NO_MARGIN: PageMargin = { left: 0, right: 0, top: 0, bottom: 0 };
 
 /** The width of the page's own PDF or paper: the page before any margin. */
 export function frameWidth(page: Page): number {
@@ -76,25 +82,28 @@ export function marginOf(page: Page): PageMargin {
   return {
     left: Math.max(0, frame.x),
     right: Math.max(0, page.geometry.width - frame.x - frame.width),
+    top: Math.max(0, frame.y),
     bottom: Math.max(0, page.geometry.height - frame.y - frame.height),
   };
 }
 
-/** Which sides have a margin. */
+/** Which sides have a margin: one of the popover's five shapes, else "custom". */
 export function marginSideOf(margin: PageMargin): MarginSide {
-  if (margin.left > 0 && margin.right > 0) return "both";
-  if (margin.left > 0) return "left";
-  if (margin.right > 0) return "right";
-  if (margin.bottom > 0) return "below";
+  const { left, right, top, bottom } = margin;
+  if (top > 0) return "custom";
+  if (bottom > 0) return left === 0 && right === 0 ? "below" : "custom";
+  if (left > 0 && right > 0) return "both";
+  if (left > 0) return "left";
+  if (right > 0) return "right";
   return "none";
 }
 
 /** A margin as a share of `page`'s frame width, %, rounded: the widest side when they differ. */
 export function marginPercentOf(page: Page): number {
-  const { left, right, bottom } = marginOf(page);
+  const { left, right, top, bottom } = marginOf(page);
   const width = frameWidth(page);
   if (!(width > 0)) return 0;
-  return Math.round((Math.max(left, right, bottom) / width) * 100);
+  return Math.round((Math.max(left, right, top, bottom) / width) * 100);
 }
 
 /** The margin `side` at `percent` of `page`'s frame, page px. */
@@ -103,6 +112,7 @@ export function marginFor(page: Page, side: MarginSide, percent: number): PageMa
   return {
     left: side === "left" || side === "both" ? px : 0,
     right: side === "right" || side === "both" ? px : 0,
+    top: 0,
     bottom: side === "below" ? px : 0,
   };
 }
@@ -139,7 +149,9 @@ export function notesRoomMargin(width: number, height: number, room: NotesRoom):
         ? MARGIN_MAX_PERCENT
         : MARGIN_DEFAULT_PERCENT;
   const px = Math.round((width * share) / 100);
-  return room === "below" ? { left: 0, right: 0, bottom: px } : { left: 0, right: px, bottom: 0 };
+  return room === "below"
+    ? { left: 0, right: 0, top: 0, bottom: px }
+    : { left: 0, right: px, top: 0, bottom: 0 };
 }
 
 /**
@@ -171,14 +183,18 @@ export function withNotesRoom<T extends Backdrop>(
 /**
  * The sides that must keep a margin for what is written in them, and the
  * narrowest share, %: `percent` for a side margin, `belowPercent` for the
- * room below, each from its own ink only.
+ * room below and `topPercent` for the room above, each from its own ink only.
  */
 export interface MarginFloor {
   left: boolean;
   right: boolean;
+  /** Ink above the frame. */
+  top: boolean;
   bottom: boolean;
   percent: number;
   belowPercent: number;
+  /** The narrowest room above the frame, % of its width. */
+  topPercent: number;
 }
 
 /** What the ink on `pages` allows the Margin popover: {@link MarginFloor}, `floorOf` each page's. */
@@ -189,20 +205,24 @@ export function floorOfPages(
   const floor: MarginFloor = {
     left: false,
     right: false,
+    top: false,
     bottom: false,
     percent: 0,
     belowPercent: 0,
+    topPercent: 0,
   };
   for (const page of pages) {
     const f = floorOf(page);
     const width = frameWidth(page);
     floor.left ||= f.left > 0;
     floor.right ||= f.right > 0;
+    floor.top ||= f.top > 0;
     floor.bottom ||= f.bottom > 0;
     if (width > 0) {
       const share = (px: number): number => Math.ceil((px / width) * 100);
       floor.percent = Math.max(floor.percent, share(Math.max(f.left, f.right)));
       floor.belowPercent = Math.max(floor.belowPercent, share(f.bottom));
+      floor.topPercent = Math.max(floor.topPercent, share(f.top));
     }
   }
   return floor;
@@ -211,7 +231,7 @@ export function floorOfPages(
 /**
  * The narrowest margin that keeps everything on `page` on it: how far its
  * ink, pictures, text boxes, tables and graphs reach past the frame on each
- * side and below it, page px, rounded up. Zero where nothing reaches.
+ * side, above it and below it, page px, rounded up. Zero where nothing reaches.
  * Below, only what is on the page counts: ink running past its foot over a
  * join (`canvas/mirrors.ts`) belongs to the next page, not to room below.
  */
@@ -223,6 +243,7 @@ export function marginFloor(page: Page): PageMargin {
   return {
     left: Math.max(0, Math.ceil(frame.x - edges.minX)),
     right: Math.max(0, Math.ceil(edges.maxX - (frame.x + frame.width))),
+    top: Math.max(0, Math.ceil(frame.y - edges.minY)),
     bottom: Math.max(0, Math.ceil(foot - (frame.y + frame.height))),
   };
 }
@@ -327,16 +348,18 @@ function contentEdges(page: Page): Span | null {
 
 /**
  * Whether `span` lies wholly in what narrowing `page`'s margin to `next`
- * cuts away: left of the new left edge, right of the new right edge, or
- * below the new foot.
+ * cuts away: left of the new left edge, right of the new right edge, above
+ * the new top edge, or below the new foot.
  */
 function cutAway(page: Page, next: PageMargin, span: Span): boolean {
   const old = marginOf(page);
   const leftCut = old.left - next.left;
   const rightCut = old.right - next.right;
+  const topCut = old.top - next.top;
   const bottomCut = old.bottom - next.bottom;
   return (
     (leftCut > 0 && span.maxX <= leftCut) ||
+    (topCut > 0 && span.maxY <= topCut) ||
     (rightCut > 0 && span.minX >= page.geometry.width - rightCut) ||
     (bottomCut > 0 && span.minY >= page.geometry.height - bottomCut)
   );
@@ -365,6 +388,7 @@ export function keepContent(page: Page, margin: PageMargin): PageMargin {
   return {
     left: Math.max(margin.left, floor.left),
     right: Math.max(margin.right, floor.right),
+    top: Math.max(margin.top, floor.top),
     bottom: Math.max(margin.bottom, floor.bottom),
   };
 }
@@ -416,16 +440,17 @@ function pitchOf(spacing: number | null | undefined): number | undefined {
 /**
  * The margins of `page` as rectangles, page px, left first, the room below
  * last: none without a margin. Side strips run the page's full height; the
- * room below runs between them, so no paper is drawn twice.
+ * room above and the room below run between them, so no paper is drawn twice.
  */
 export function marginStrips(page: Page): PdfFrame[] {
-  const { left, right, bottom } = marginOf(page);
+  const { left, right, top, bottom } = marginOf(page);
   const height = page.geometry.height;
   const strips: PdfFrame[] = [];
   if (left > 0) strips.push({ x: 0, y: 0, width: left, height });
   if (right > 0) strips.push({ x: page.geometry.width - right, y: 0, width: right, height });
+  const width = page.geometry.width - left - right;
+  if (top > 0 && width > 0) strips.push({ x: left, y: 0, width, height: top });
   if (bottom > 0) {
-    const width = page.geometry.width - left - right;
     if (width > 0) strips.push({ x: left, y: height - bottom, width, height: bottom });
   }
   return strips;
@@ -434,13 +459,13 @@ export function marginStrips(page: Page): PdfFrame[] {
 /** Whether anything on `page` reaches into its margin. */
 export function marginHasContent(page: Page): boolean {
   const floor = marginFloor(page);
-  return floor.left > 0 || floor.right > 0 || floor.bottom > 0;
+  return floor.left > 0 || floor.right > 0 || floor.top > 0 || floor.bottom > 0;
 }
 
 /** Whether `page` has a margin at all. */
 export function hasMargin(page: Page): boolean {
-  const { left, right, bottom } = marginOf(page);
-  return left > 0 || right > 0 || bottom > 0;
+  const { left, right, top, bottom } = marginOf(page);
+  return left > 0 || right > 0 || top > 0 || bottom > 0;
 }
 
 /**
@@ -484,9 +509,9 @@ export class SetPageMargin implements Command {
     page: Page;
     geometry: PageGeometry;
     backdrop: Backdrop;
-    comments: number[];
-    sections: number[];
-    regions: number[];
+    comments: Array<[number, number]>;
+    sections: Array<[number, number]>;
+    regions: Array<[number, number]>;
     moved: TranslateElements | null;
     lists: Partial<Record<Kind, unknown[]>> | null;
   }> = [];
@@ -525,7 +550,7 @@ export class SetPageMargin implements Command {
       if (!doc.pages.includes(page)) continue;
       const next = this.dropContent ? margin : keepContent(page, margin);
       const old = marginOf(page);
-      const none = next.left === 0 && next.right === 0 && next.bottom === 0;
+      const none = next.left === 0 && next.right === 0 && next.top === 0 && next.bottom === 0;
       // No margin, no margin paper: it is chosen again with the next margin.
       const nextPaper = none ? "plain" : (paper ?? marginPaperOf(page));
       const nextSpacing =
@@ -535,6 +560,7 @@ export class SetPageMargin implements Command {
       if (
         next.left === old.left &&
         next.right === old.right &&
+        next.top === old.top &&
         next.bottom === old.bottom &&
         nextPaper === marginPaperOf(page) &&
         nextSpacing === marginSpacingOf(page)
@@ -544,9 +570,9 @@ export class SetPageMargin implements Command {
         page,
         geometry: page.geometry,
         backdrop: page.backdrop,
-        comments: (page.comments ?? []).map((comment) => comment.x),
-        sections: (page.sections ?? []).map((section) => section.x),
-        regions: (page.regions ?? []).map((region) => region.x),
+        comments: (page.comments ?? []).map((comment): [number, number] => [comment.x, comment.y]),
+        sections: (page.sections ?? []).map((section): [number, number] => [section.x, section.y]),
+        regions: (page.regions ?? []).map((region): [number, number] => [region.x, region.y]),
         moved: null as TranslateElements | null,
         lists: null as Partial<Record<Kind, unknown[]>> | null,
       };
@@ -567,14 +593,14 @@ export class SetPageMargin implements Command {
       }
       const frame = pdfFrameOf(page.backdrop, page.geometry);
       const width = frame.width;
-      // With no margin left, a frame at the page's top fills it again.
-      if (none && frame.y === 0) {
+      // With no margin left, the frame fills the page again.
+      if (none) {
         page.backdrop = withoutFrame(page.backdrop);
       } else {
         const { marginPaper: _paper, marginSpacing: _spacing, ...rest } = page.backdrop;
         page.backdrop = {
           ...rest,
-          frame: { ...frame, x: next.left },
+          frame: { ...frame, x: next.left, y: next.top },
           ...(nextPaper !== "plain" ? { marginPaper: nextPaper } : {}),
           ...(nextSpacing !== undefined ? { marginSpacing: nextSpacing } : {}),
         };
@@ -582,10 +608,11 @@ export class SetPageMargin implements Command {
       page.geometry = {
         ...page.geometry,
         width: next.left + width + next.right,
-        height: frame.y + frame.height + next.bottom,
+        height: next.top + frame.height + next.bottom,
       };
       const dx = next.left - old.left;
-      if (dx !== 0) {
+      const dy = next.top - old.top;
+      if (dx !== 0 || dy !== 0) {
         record.moved = new TranslateElements(
           page.id,
           {
@@ -597,12 +624,21 @@ export class SetPageMargin implements Command {
             equations: [...(page.equations ?? [])],
           },
           dx,
-          0,
+          dy,
         );
         record.moved.apply(doc);
-        for (const comment of page.comments ?? []) comment.x += dx;
-        for (const section of page.sections ?? []) section.x += dx;
-        for (const region of page.regions ?? []) region.x += dx;
+        for (const comment of page.comments ?? []) {
+          comment.x += dx;
+          comment.y += dy;
+        }
+        for (const section of page.sections ?? []) {
+          section.x += dx;
+          section.y += dy;
+        }
+        for (const region of page.regions ?? []) {
+          region.x += dx;
+          region.y += dy;
+        }
       }
       this.done.push(record);
     }
@@ -621,13 +657,13 @@ export class SetPageMargin implements Command {
         }
       }
       (page.comments ?? []).forEach((comment, at) => {
-        comment.x = record.comments[at] ?? comment.x;
+        [comment.x, comment.y] = record.comments[at] ?? [comment.x, comment.y];
       });
       (page.sections ?? []).forEach((section, at) => {
-        section.x = record.sections[at] ?? section.x;
+        [section.x, section.y] = record.sections[at] ?? [section.x, section.y];
       });
       (page.regions ?? []).forEach((region, at) => {
-        region.x = record.regions[at] ?? region.x;
+        [region.x, region.y] = record.regions[at] ?? [region.x, region.y];
       });
       page.geometry = record.geometry;
       page.backdrop = record.backdrop;

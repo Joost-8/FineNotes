@@ -40,7 +40,12 @@ function withMargin(
 ): Page {
   const { doc, page } = pageWith(backdrop);
   new SetPageMargin([
-    { page, margin: { left: 200, right: 300, bottom: 0 }, paper, ...(spacing ? { spacing } : {}) },
+    {
+      page,
+      margin: { left: 200, right: 300, top: 0, bottom: 0 },
+      paper,
+      ...(spacing ? { spacing } : {}),
+    },
   ]).apply(doc);
   return page;
 }
@@ -120,7 +125,7 @@ describe("the margin's lines are level with the page's", () => {
 
   it("from the top on an ordinary page: nothing to shift", () => {
     expect(
-      marginPaper(withMargin({ kind: "squared", spacing: 35 }, "grid"))?.margins,
+      marginPaper(withMargin({ kind: "squared", spacing: 35 }, "grid"))?.margins?.top,
     ).toBeUndefined();
   });
 });

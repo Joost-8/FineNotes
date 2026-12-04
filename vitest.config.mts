@@ -12,6 +12,7 @@ export default defineConfig({
         "src/changelog.ts",
         "src/ink/tidy.ts",
         "src/model/tidy-commands.ts",
+        "src/model/page-arrange.ts",
         "src/model/neaten-commands.ts",
         "src/recognition/writer/rows.ts",
         "src/recognition/writer/repair.ts",

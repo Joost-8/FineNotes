@@ -8988,7 +8988,7 @@ export class InkView extends TextFileView {
     });
     const before = new Map(pages.map((p) => [p, stateOf(p)] as const));
     const same = (a: PageMargin, b: PageMargin): boolean =>
-      a.left === b.left && a.right === b.right && a.bottom === b.bottom;
+      a.left === b.left && a.right === b.right && a.top === b.top && a.bottom === b.bottom;
     const here = marginOf(page);
     const floors = new Map(pages.map((p) => [p, marginFloor(p)] as const));
     // As it was when the popover opened: a deletion earlier in the visit is
