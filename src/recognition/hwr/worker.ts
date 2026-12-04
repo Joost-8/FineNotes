@@ -11,16 +11,29 @@
 import { simdAvailable } from "./blstm";
 import { type HwrBundle, parseBundle } from "./bundle";
 import { type LineLogp, Lexicon, suggest } from "./lexicon";
-import { HWR_TAG, type HwrReply, type HwrRequest, type HwrResult } from "./protocol";
-import { type LanguageModel, readLine, readPage } from "./recognizer";
+import { pageRun, type PageRun } from "./page-run";
+import {
+  HWR_TAG,
+  type HwrCancel,
+  type HwrReply,
+  type HwrRequest,
+  type HwrResult,
+} from "./protocol";
+import { type LanguageModel, type PageReading, readLine, readPageSteps } from "./recognizer";
 import { parseLanguagePack } from "./language-pack";
 import type { PageLanguage } from "./page-language";
 import { writeBundle } from "./bundle-write";
 import { tune } from "./tune";
 import { readRowsSure, rowsMatch, tagLine } from "../writer/grape-rows";
 
+type HwrCancelMessage = { [HWR_TAG]: true } & HwrCancel;
+
 interface WorkerScope {
-  onmessage: ((event: MessageEvent<{ [HWR_TAG]: true; id: number } & HwrRequest>) => void) | null;
+  onmessage:
+    | ((
+        event: MessageEvent<({ [HWR_TAG]: true; id: number } & HwrRequest) | HwrCancelMessage>,
+      ) => void)
+    | null;
   postMessage(message: unknown): void;
 }
 
@@ -37,8 +50,23 @@ const kept = new Map<number, { lines: LineLogp[]; language: PageLanguage }>();
 /** Pages kept: the one just checked, and the one before (a few MB each). */
 const KEEP_PAGES = 2;
 let nextReading = 1;
+/** The page readings under way, by request: each can be stopped between two lines. */
+const reading = new Map<number, PageRun>();
+/** Let the messages waiting (a pen that landed: `HwrCancel`) be handled. */
+const letIn = (): Promise<void> => new Promise((done) => self.setTimeout(done, 0));
 
-function handle(request: HwrRequest, id: number): HwrResult {
+/** Run a page's steps, with the messages let in between, until done or stopped. */
+async function runPage(id: number, steps: ReturnType<typeof readPageSteps>): Promise<PageReading> {
+  const run = pageRun(steps, letIn);
+  reading.set(id, run);
+  try {
+    return await run.done;
+  } finally {
+    reading.delete(id);
+  }
+}
+
+async function handle(request: HwrRequest, id: number): Promise<HwrResult> {
   if (request.type === "load") {
     const t0 = now();
     bundle = parseBundle(request.bytes);
@@ -112,20 +140,26 @@ function handle(request: HwrRequest, id: number): HwrResult {
     if (!request.keep) {
       return {
         type: "page",
-        reading: readPage(bundle, request.strokes, { useLm: request.useLm, now, ...context }),
+        reading: await runPage(
+          id,
+          readPageSteps(bundle, request.strokes, { useLm: request.useLm, now, ...context }),
+        ),
       };
     }
     const lines: LineLogp[] = [];
-    const reading = readPage(bundle, request.strokes, {
-      useLm: request.useLm,
-      now,
-      ...context,
-      logp: (line, logp, frames) => (lines[line] = { logp, frames }),
-    });
+    const read = await runPage(
+      id,
+      readPageSteps(bundle, request.strokes, {
+        useLm: request.useLm,
+        now,
+        ...context,
+        logp: (line, logp, frames) => (lines[line] = { logp, frames }),
+      }),
+    );
     const readingId = nextReading++;
-    kept.set(readingId, { lines, language: reading.language ?? "en" });
+    kept.set(readingId, { lines, language: read.language ?? "en" });
     for (const old of kept.keys()) if (kept.size > KEEP_PAGES) kept.delete(old);
-    return { type: "page", reading: { ...reading, id: readingId } };
+    return { type: "page", reading: { ...read, id: readingId } };
   }
   if (request.type === "suggest") {
     const page = kept.get(request.reading);
@@ -176,9 +210,14 @@ function handle(request: HwrRequest, id: number): HwrResult {
 scope.onmessage = (event) => {
   const message = event.data;
   if (!message || message[HWR_TAG] !== true) return;
+  if ("cancel" in message) reading.get(message.cancel)?.stop();
+  else void answer(message);
+};
+
+async function answer(message: { id: number } & HwrRequest): Promise<void> {
   let reply: HwrReply;
   try {
-    reply = { id: message.id, ok: true, result: handle(message, message.id) };
+    reply = { id: message.id, ok: true, result: await handle(message, message.id) };
   } catch (error) {
     reply = {
       id: message.id,
@@ -187,4 +226,4 @@ scope.onmessage = (event) => {
     };
   }
   scope.postMessage({ [HWR_TAG]: true, ...reply });
-};
+}
