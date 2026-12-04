@@ -140,6 +140,8 @@ class Rig {
   readonly onlyStylus = { on: false };
   /** Fingers draw (the Pencil is away); a pen event turns it off, as the plugin does. */
   readonly fingerDraw = { on: false };
+  /** "Draw ahead of the pen" on (FineNotes#287). */
+  readonly predictInk = { on: false };
 
   /** `pixelRatio`: the screen's, handed to the controller; absent, it reads the element's window. */
   constructor(only?: "required", pixelRatio?: number) {
@@ -169,6 +171,7 @@ class Rig {
             onPinch: (i) => log.push(`pinch x${i.scaleFactor} at ${i.centerX},${i.centerY}`),
             onPinchEnd: () => log.push("pinchEnd"),
             onFingerDoubleTap: (fingers) => log.push(`doubleTap ${fingers}`),
+            onPredict: (p, t) => log.push(`predict [${p.map(show).join(" | ")}] t=${t}`),
             onPenReturned: () => {
               log.push("penReturned");
               this.fingerDraw.on = false;
@@ -189,6 +192,7 @@ class Rig {
         route: () => "draw",
         onlyStylus: () => this.onlyStylus.on,
         fingerDraws: () => this.fingerDraw.on,
+        predictInk: () => this.predictInk.on,
         ...(pixelRatio === undefined ? {} : { pixelRatio: () => pixelRatio }),
       },
     );
@@ -264,7 +268,8 @@ describe("a drawing pointer", () => {
     });
     expect(rig.take()).toEqual([
       "debug move pen#1 p=0.6 c=3 t=6",
-      // The predicted samples are left out: drawn, they made the ink swing.
+      // The predicted samples are left out: drawn, they made the ink swing
+      // (unless "Draw ahead of the pen" is on, "predicted samples" below).
       "move [1012,2022 p=0.51 tilt=0,0 | 1020,2030 p=0.55 tilt=0,0 | 1030,2040 p=0.6 tilt=0,0]",
     ]);
     expect(move.prevented).toBe(true);
@@ -274,6 +279,40 @@ describe("a drawing pointer", () => {
     expect(rig.take()).toEqual(["debug up pen#1 p=0 c=0 t=7", "end 1031,2041 p=0 tilt=0,0"]);
     expect(up.prevented).toBe(true);
     expect(rig.captured).toEqual([]);
+  });
+
+  it("hands over predicted samples apart from the stroke, only with Draw ahead of the pen on", () => {
+    const rig = new Rig();
+    const moveWith = (t: number, predicted?: Contact[]) =>
+      rig.pen("pointermove", 1, {
+        x: 20 + t,
+        y: 40,
+        t,
+        coalesced: [{ x: 20 + t, y: 40, t }],
+        predicted,
+      });
+    rig.pen("pointerdown", 1, { x: 10, y: 20, t: 5 });
+    rig.take();
+    // Off (the default): nothing changes, guesses or not.
+    moveWith(6, [{ x: 40, y: 50 }]);
+    expect(rig.take().filter((l) => l.startsWith("predict"))).toEqual([]);
+    rig.predictInk.on = true;
+    moveWith(7, [{ x: 40, y: 50, t: 15 }]);
+    expect(rig.take()).toEqual([
+      "debug move pen#1 p=0.5 c=1 t=7",
+      "predict [1040,2050 p=0.5 tilt=0,0] t=7",
+      "move [1027,2040 p=0.5 tilt=0,0]",
+    ]);
+    // An empty list clears the tail; a browser without the method sends nothing.
+    moveWith(8, []);
+    expect(rig.take()).toContain("predict [] t=8");
+    moveWith(9);
+    expect(rig.take().filter((l) => l.startsWith("predict"))).toEqual([]);
+    // A mouse is never predicted.
+    rig.fire("pointerup", 1, "pen", { x: 30, y: 40, t: 10 });
+    rig.fire("pointerdown", 2, "mouse", { x: 0, y: 0, t: 11 });
+    rig.fire("pointermove", 2, "mouse", { x: 5, y: 5, t: 12, predicted: [{ x: 9, y: 9 }] });
+    expect(rig.take().filter((l) => l.startsWith("predict"))).toEqual([]);
   });
 
   it("hands over samples and HUD records with exactly these fields", () => {

@@ -2019,6 +2019,8 @@
   "settings.hwrModelFile.line": "Kosong: Grape. Atau laluan vault model lain.",
   "settings.desynchronized.line": "Melukis dakwat dengan kurang lengah. Matikan jika dakwat kacau.",
   "settings.debugHud.line": "Memaparkan peristiwa pen dan sentuhan mentah di atas halaman.",
+  "settings.predictInk.name": "Lukis mendahului pen",
+  "settings.predictInk.line": "Eksperimen, untuk peranti lama atau lambat papar dakwat.",
   "settings.barrel.bothLine": "Semasa anda menulis, dan klik di atas halaman.",
   "settings.barrel.whileWriting": "Semasa menulis",
   "settings.recognition.auto": "AI awan, sendiri selepas anda menulis",

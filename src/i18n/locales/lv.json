@@ -2075,6 +2075,8 @@
   "settings.hwrModelFile.line": "Tukšs: Grape. Vai cita modeļa ceļš glabātuvē.",
   "settings.desynchronized.line": "Zīmē tinti ar mazāku aizturi. Izslēdz, ja tinte izskatās sajaukta.",
   "settings.debugHud.line": "Rāda neapstrādātos pildspalvas un pieskārienu notikumus virs lappuses.",
+  "settings.predictInk.name": "Zīmēt pildspalvai pa priekšu",
+  "settings.predictInk.line": "Eksperimentāls, vecām vai lēni attēlojošām ierīcēm.",
   "settings.barrel.bothLine": "Kamēr raksti, un klikšķis virs lappuses.",
   "settings.barrel.whileWriting": "Rakstot",
   "settings.recognition.auto": "Mākoņa MI, pats pēc rakstīšanas",

@@ -248,6 +248,7 @@ import {
   stepSnippetHover,
 } from "../model/snippet";
 import { RenameModal } from "./rename-modal";
+import { WordCheckTimer } from "./word-check-timer";
 import { WriteHold } from "./write-hold";
 import { QuietWork } from "./quiet-work";
 import { PEN_OPTIONS_RETURN_MS, returnsAfterLift, tucksOnWrite } from "./tool-return";
@@ -685,8 +686,6 @@ const LAST_PAGE_DEBOUNCE_MS = 500;
 /** How long a PDF's tab rests before where it is read is kept in the notebook, ms. */
 const TAB_VIEW_SETTLE_MS = 2000;
 
-/** How long the page in view must stay before it is checked for misread words, ms. */
-const WORD_CHECK_WAIT_MS = 1500;
 /** How long after one "this notebook is read-only" notice the next may show, ms. */
 const READ_ONLY_NOTICE_MS = 4000;
 /** A drag event this long after the last one starts a new drag, for the debug HUD. */
@@ -1035,7 +1034,7 @@ export class InkView extends TextFileView {
   /** Stops the gear's update mark following the plugin's check. */
   private unwatchUpdates: (() => void) | null = null;
   /** The wait before the page in view is checked for misread words. */
-  private wordCheckTimer = 0;
+  private readonly wordCheckWait = new WordCheckTimer(() => void this.checkPageInView());
   /** Pages read on the device this session, by key, at the hash they were read at. */
   private readonly deviceRead = new Map<string, string>();
   /** The pen is on the page. */
@@ -1939,6 +1938,7 @@ export class InkView extends TextFileView {
     this.penIsDown = down;
     window.clearTimeout(this.quietTimer);
     this.quietTimer = 0;
+    this.wordCheckWait.cancel();
     const t = performance.now();
     if (down) {
       this.readStop.abort();
@@ -1956,16 +1956,16 @@ export class InkView extends TextFileView {
     // Waited too long: made now, in the gap between two strokes.
     if (this.writeHold.overdue(t)) void this.saveNow();
     this.quietTimer = window.setTimeout(() => this.penQuiet(), this.writeHold.quietIn(t));
+    if (this.wordsChecked && !this.onPdfTab) this.wordCheckWait.in(this.writeHold.checkQuietIn(t));
   }
 
   /**
-   * The pen has been up a moment: check the words just written, rasterise what waited,
+   * The pen has been up a moment: rasterise what waited,
    * and make the save that did once the pen has rested a little longer (write-hold.ts).
    */
   private penQuiet(): void {
     this.quietTimer = 0;
     this.quietWork.flush();
-    if (!this.onPdfTab) void this.checkPageInView();
     this.pdfCache?.setHeld(false);
     this.pdfText?.setHeld(false);
     if (!this.writeHold.savePending) return;
@@ -2080,8 +2080,7 @@ export class InkView extends TextFileView {
     this.deviceTimer = 0;
     window.clearTimeout(this.pdfIndexTimer);
     this.pdfIndexTimer = 0;
-    window.clearTimeout(this.wordCheckTimer);
-    this.wordCheckTimer = 0;
+    this.wordCheckWait.cancel();
     this.wordPopover?.close();
     this.wordPopover = null;
     window.clearTimeout(this.quietTimer);
@@ -4490,7 +4489,7 @@ export class InkView extends TextFileView {
         this.writeTranscripts([{ page: step.page, text, hash: step.hash, device: true }]);
       }
       await this.offerHandwrittenLinks(step.page, reading);
-      await this.checkWords(step.page, step.hash, reading);
+      await this.checkWords(step.page, step.hash, reading, signal);
       this.scheduleDeviceReading(DEVICE_READ_NEXT_MS);
     } finally {
       guard.end();
@@ -4516,21 +4515,13 @@ export class InkView extends TextFileView {
    */
   wordCheckingChanged(): void {
     if (this.wordsChecked) {
-      this.scheduleWordCheck();
+      this.wordCheckWait.settle();
       return;
     }
-    window.clearTimeout(this.wordCheckTimer);
-    this.wordCheckTimer = 0;
+    this.wordCheckWait.cancel();
     this.wordPopover?.close();
     for (const id of this.checkedWords.keys()) this.surface?.setWordFlags(id, []);
     this.checkedWords.clear();
-  }
-
-  /** Check the page in view once the reader has settled on it. */
-  private scheduleWordCheck(): void {
-    if (!this.wordsChecked) return;
-    window.clearTimeout(this.wordCheckTimer);
-    this.wordCheckTimer = window.setTimeout(() => void this.checkPageInView(), WORD_CHECK_WAIT_MS);
   }
 
   /**
@@ -4539,14 +4530,13 @@ export class InkView extends TextFileView {
    * background reader is busy: then it waits for the next settle.
    */
   private async checkPageInView(): Promise<void> {
-    this.wordCheckTimer = 0;
     const surface = this.surface;
     const page = surface?.document.pages[surface.currentPage];
     if (!surface || !page || !this.wordsChecked || this.guard.locked) return;
     const hash = pageContentHash(page);
     if (this.checkedWords.get(page.id)?.hash === hash) return;
     if (this.deviceBusy || this.penIsDown) {
-      this.scheduleWordCheck();
+      this.wordCheckWait.settle();
       return;
     }
     this.deviceBusy = true;
@@ -4557,7 +4547,7 @@ export class InkView extends TextFileView {
         signal,
       });
       if (this.surface === surface && surface.document.pages.includes(page)) {
-        await this.checkWords(page, hash, reading);
+        await this.checkWords(page, hash, reading, signal);
       }
     } catch {
       // The model failed to load, the page could not be read, or the pen landed
@@ -4567,8 +4557,13 @@ export class InkView extends TextFileView {
     }
   }
 
-  /** Underline the words of a page just read that Grape may have misread. */
-  private async checkWords(page: Page, hash: string, reading: PageReading): Promise<void> {
+  /** Underline the words of a page just read that Grape may have misread; see `stop` below. */
+  private async checkWords(
+    page: Page,
+    hash: string,
+    reading: PageReading,
+    stop: AbortSignal,
+  ): Promise<void> {
     const file = this.file;
     const surface = this.surface;
     if (!file || !surface) return;
@@ -4579,13 +4574,17 @@ export class InkView extends TextFileView {
       return;
     }
     const words = readWords(reading.lines);
-    const checked: CheckedPage = { hash, words };
-    this.checkedWords.set(page.id, checked);
     // A page in another language is checked against its own pack, if any (word-check.ts flags).
     const language = reading.language ?? "en";
     const flagged = await this.plugin.wordCheck.flags(file.path, page.id, words, language);
+    // The pen landed since the read: a word may be half written. Nothing new
+    // shows, and what shows keeps its entry; the next rest checks again.
+    if (stop.aborted) return;
+    const checked: CheckedPage = { hash, words };
+    this.checkedWords.set(page.id, checked);
     this.showFlags(page.id, flagged, language);
     checked.suggestions = await this.suggestFor(reading, flagged);
+    if (stop.aborted) checked.hash = ""; // shown, so taps still answer; checked again
     this.showFlags(page.id, flagged, language, checked);
   }
 
@@ -5479,6 +5478,7 @@ export class InkView extends TextFileView {
         highlighterSnapsToText: () => this.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(this.settings.highlighterTip),
         pencilTilt: () => this.settings.pencilTilt === true,
+        predictInk: () => this.settings.predictInk === true,
         textDragSize: () => this.settings.textDragSize === true,
         fingerTapUndo: () => this.settings.fingerTapUndo !== false,
         lassoAnyPart: () => this.settings.lassoTouches !== false,
@@ -5527,7 +5527,7 @@ export class InkView extends TextFileView {
           this.scheduleLastPage();
           this.scheduleTabView();
           // Words are checked in the notes, not on a PDF's slides.
-          if (!this.onPdfTab) this.scheduleWordCheck();
+          if (!this.onPdfTab && this.wordsChecked) this.wordCheckWait.settle();
           this.focusPdfText(index);
           this.presenter?.refresh();
         },

@@ -6,7 +6,10 @@
  * event (`getCoalescedEvents`, which the Pencil fills at up to 240 Hz),
  * mapped into the surface's space by the function the surface passes in;
  * nothing here knows the layout. WebKit's predicted samples are not passed
- * on: drawn, they made the ink swing (see `ink/freehand.ts`).
+ * on: drawn, they made the ink swing (see `ink/freehand.ts`). Only with the
+ * experimental "Draw ahead of the pen" (`predictInk`, FineNotes#287) does a
+ * pen's move hand them over too, apart from the stroke (`onPredict`), for a
+ * short tail on the wet layer (`ink/predicted-tail.ts`).
  *
  * Fingers scroll and zoom, through `FingerGesture`. The page has
  * `touch-action: none` because on iOS a Pencil drag over anything the browser
@@ -160,6 +163,12 @@ export interface PointerControllerCallbacks {
   onStart(sample: PointerSample, press: PressInput): void;
   /** The samples since the last move. */
   onMove(coalesced: PointerSample[]): void;
+  /**
+   * The pen's predicted samples at this move, just before its `onMove`;
+   * empty when it has none; `t` is the move's own time. Never part of the stroke. Heard only while
+   * `PointerControllerOptions.predictInk` says so.
+   */
+  onPredict?: (predicted: PointerSample[], t: number) => void;
   onEnd(sample: PointerSample): void;
   onCancel(): void;
   /** A finger gesture began, or was re-anchored, at this client point. */
@@ -209,6 +218,8 @@ export interface PointerControllerOptions {
   route?: (event: PointerEvent, press: PressInput) => PressRoute;
   /** Stylus-only mode: every pointer but the pen is ignored on the page. */
   onlyStylus?: () => boolean;
+  /** Hand a pen's predicted samples to `onPredict` (FineNotes#287, experimental). */
+  predictInk?: () => boolean;
   /** Fingers draw (`finger-draw.ts`): one finger writes, two pan and pinch. Wins over Stylus-only. */
   fingerDraws?: () => boolean;
   /** A touch point on a control layered over the page may still be handled. */
@@ -883,7 +894,19 @@ export class PointerController {
     const samples = events.filter((_, i) => fresh.has(raw[i])).map((e) => this.sample(e));
     if (event.pointerType === "pen") for (const e of events) this.notePen(e);
     this.debug("move", event, samples.length, taken);
+    if (event.pointerType === "pen") this.predict(event);
     if (samples.length > 0) this.listener.onMove(samples);
+  }
+
+  /** The pen's predicted samples to `onPredict`, while wanted and where the browser has them. */
+  private predict(event: PointerEvent): void {
+    const heard = this.listener.onPredict;
+    if (!heard || this.options.predictInk?.() !== true) return;
+    if (typeof event.getPredictedEvents !== "function") return;
+    heard(
+      event.getPredictedEvents().map((e) => this.sample(e)),
+      event.timeStamp,
+    );
   }
 
   /** A move of the held-back press: wait on, become the press it was, or be the click. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CHECK_QUIET_MS,
   LOST_LIFT_MS,
   MAX_SAVE_HOLD_MS,
   QUIET_MS,
@@ -42,6 +43,21 @@ describe("WriteHold", () => {
     expect(hold.quietIn(100 + QUIET_MS)).toBe(0);
     expect(hold.holdSave(100 + QUIET_MS)).toBe(true);
     expect(hold.saveQuietIn(100 + QUIET_MS)).toBe(SAVE_QUIET_MS - QUIET_MS);
+  });
+
+  it("checks words only after a longer rest, and every stroke starts the wait again", () => {
+    expect(CHECK_QUIET_MS).toBeGreaterThan(QUIET_MS);
+    const hold = new WriteHold();
+    hold.penDown(0);
+    hold.penUp(100);
+    expect(hold.checkQuietIn(100)).toBe(CHECK_QUIET_MS);
+    expect(hold.checkQuietIn(100 + QUIET_MS)).toBe(CHECK_QUIET_MS - QUIET_MS);
+    // Writing again before the wait is over: it starts from the new lift.
+    hold.penDown(2000);
+    expect(hold.checkQuietIn(2500)).toBe(LOST_LIFT_MS - 500);
+    hold.penUp(2600);
+    expect(hold.checkQuietIn(2600)).toBe(CHECK_QUIET_MS);
+    expect(hold.checkQuietIn(2600 + CHECK_QUIET_MS)).toBe(0);
   });
 
   it("never saves with the pen down", () => {
