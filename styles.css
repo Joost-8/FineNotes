@@ -6808,6 +6808,10 @@ button.goodobsidian-cover-swatch.clickable-icon {
   -webkit-user-select: text;
 }
 
+.goodobsidian-tr-result.has-card {
+  flex: 1 0 auto;
+}
+
 .goodobsidian-tr-output {
   font-size: 16px;
   line-height: 1.45;
