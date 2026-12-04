@@ -64,6 +64,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Home: holding a notebook or folder lifts its picture and you drag it into a folder (no more dark box behind it on the iPad); holding it still a moment longer selects it instead. A picked folder is ringed along its own outline.
 - A task ticked in the Tasks plugin stays ticked: since 3.0 the notebook
   wrote it back as not done at its next save, keeping the done date (#413).
 - Spelling and reading suggestions wait until the pen has rested 3 seconds, and writing again restarts the wait, so a word still being written is no longer underlined.

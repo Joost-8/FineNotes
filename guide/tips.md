@@ -528,7 +528,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Drag into folders
 
 - **Id:** `homeDrag`
-- **What:** On Home, drag a notebook's cover onto a folder to move it there.
+- **What:** On Home, hold a notebook, then drag it onto a folder to move it. Hold it still a moment longer to select it.
 - **In the guide:** `homeDrag`
 
 ### Colour your folders

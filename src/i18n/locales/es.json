@@ -3445,7 +3445,7 @@
   "notebooks.tips.homePreview.title": "Echa un vistazo a un cuaderno",
   "notebooks.tips.homePreview.body": "En Inicio, un toque en una portada muestra una vista previa de sus páginas. Un segundo toque lo abre.",
   "notebooks.tips.homeDrag.title": "Arrastra a carpetas",
-  "notebooks.tips.homeDrag.body": "En Inicio, arrastra la portada de un cuaderno sobre una carpeta para moverlo allí.",
+  "notebooks.tips.homeDrag.body": "En Inicio, mantén pulsada la portada de un cuaderno y arrástrala sobre una carpeta para moverlo allí. Mantenla quieta un momento más para seleccionarlo.",
   "notebooks.tips.folderColour.title": "Da color a tus carpetas",
   "notebooks.tips.folderColour.body": "En Inicio, abre el menú ⌄ de una carpeta y elige Estilo… para escoger su color e icono.",
   "notebooks.tips.newBoard.title": "Pizarras infinitas",

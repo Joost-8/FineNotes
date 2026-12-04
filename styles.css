@@ -18386,9 +18386,57 @@ button.goodobsidian-library-new:active {
 .goodobsidian-library-card.is-off-home .goodobsidian-library-caption {
   opacity: 0.6;
 }
-.goodobsidian-library-card.is-drop .goodobsidian-library-cover {
+.goodobsidian-library-card.is-drop .goodobsidian-library-cover:not(.is-folder) {
   transform: scale(1.06);
   box-shadow: 0 0 0 3px var(--interactive-accent);
+}
+/* A folder's ring (dropping on it, or picked) follows the folder, not the
+   notebook-shaped box around it; above the hover lift, which sticks after a tap. */
+.goodobsidian-library .goodobsidian-library-card.is-drop .goodobsidian-library-folder-art,
+.goodobsidian-library .goodobsidian-library-card.is-selected .goodobsidian-library-folder-art {
+  /* Four hard shadows a few px out: an outline of the whole shape, tab included. */
+  filter: drop-shadow(3px 0 0 var(--interactive-accent))
+    drop-shadow(-3px 0 0 var(--interactive-accent)) drop-shadow(0 3px 0 var(--interactive-accent))
+    drop-shadow(0 -3px 0 var(--interactive-accent));
+}
+/* Picked: the whole folder takes the accent's tint, back and front. */
+.goodobsidian-library-card.is-selected .goodobsidian-library-folder-back {
+  fill: color-mix(
+    in srgb,
+    var(--interactive-accent) 45%,
+    color-mix(in srgb, var(--gob-folder) 78%, #000)
+  );
+}
+.goodobsidian-library-card.is-selected .goodobsidian-library-folder-front {
+  background: color-mix(in srgb, var(--interactive-accent) 45%, var(--gob-folder));
+}
+.goodobsidian-library-card.is-drop .goodobsidian-library-folder-art {
+  transform: scale(1.06);
+}
+/* Home's own lift (home-drag.ts): a copy of the picture under the finger. */
+.goodobsidian-library-ghost {
+  position: fixed;
+  z-index: var(--layer-dragged-item, 2000);
+  top: 0;
+  left: 0;
+  display: flex;
+  pointer-events: none;
+  will-change: transform;
+}
+.goodobsidian-library-ghost > * {
+  flex: 1;
+  width: 100%;
+  margin: 0;
+  transition: none;
+}
+.goodobsidian-library-ghost > .goodobsidian-library-folder-art {
+  filter: drop-shadow(0 12px 14px rgb(0 0 0 / 32%));
+}
+.goodobsidian-library-ghost > .goodobsidian-library-cover:not(.is-folder) {
+  box-shadow: var(--gob-shadow-float);
+}
+body .goodobsidian-library-ghost button.clickable-icon {
+  display: none;
 }
 .goodobsidian-library-up.is-drop {
   background: var(--interactive-accent);
@@ -18490,7 +18538,7 @@ button.goodobsidian-library-new:active {
 .goodobsidian-library.is-selecting .goodobsidian-library-caret {
   display: none;
 }
-.goodobsidian-library-card.is-selected .goodobsidian-library-cover::after {
+.goodobsidian-library-card.is-selected .goodobsidian-library-cover:not(.is-folder)::after {
   content: "";
   display: block;
   position: absolute;
