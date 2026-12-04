@@ -57,7 +57,11 @@ export async function openArrangeMargins(options: {
   const frame = { width: bare.geometry.width, height: bare.geometry.height };
   const alpha = options.highlighterAlpha;
   const paintOptions = alpha === undefined ? {} : { highlighterAlpha: alpha };
-  let draw: PageDrawer = pageDrawer(first, options.painter, paintOptions);
+  // A paper page lies on the sheet's own paper (the preview draws that); a PDF falls back to its placeholder.
+  let draw: PageDrawer = pageDrawer(first, options.painter, {
+    ...paintOptions,
+    transparent: first.backdrop.kind !== "pdf",
+  });
   let release = (): void => undefined;
   if (first.backdrop.kind === "pdf") {
     const file = options.app.vault.getFileByPath(first.backdrop.path);

@@ -72,7 +72,7 @@ export interface ArrangeOptions {
   backdrop: Backdrop;
   /** Paints the margin paper (and the swatches). */
   painter: BackdropPainter;
-  /** Draws the page, ink included, into a `w` x `h` box. */
+  /** Draws the page, ink included, into a `w` x `h` box: for a paper page without its paper, which the editor draws. */
   drawPage: PageDrawer;
   initial: PageArrangement;
   paper: MarginPaperChoice;
@@ -354,8 +354,11 @@ export class ArrangeModal extends Modal {
     bitmap.height = Math.max(1, Math.round(frame.height * k));
     const ctx = bitmap.getContext("2d");
     if (!ctx) return;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+    // A PDF page is drawn on white; a paper page lies on the sheet's own paper, drawn under it.
+    if (this.options.backdrop.kind === "pdf") {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, bitmap.width, bitmap.height);
+    }
     try {
       await drawPage(ctx, bitmap.width, bitmap.height);
     } catch (error) {
@@ -430,20 +433,21 @@ export class ArrangeModal extends Modal {
     ctx.fillStyle = colour ?? "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // The room's paper, drawn as the page draws it.
-    if (this.paper !== "plain") {
+    // The sheet's paper, drawn as the page draws it: the room's, and for a paper
+    // page its own ruling in its frame, so one pass puts every rule on one grid.
+    // It is drawn at page scale, where a rule is the one crisp pixel the notebook
+    // draws, then shrunk; rules heavy enough to stay a device pixel after that
+    // look alike wherever they fall, which a rule drawn small would not.
+    const ownPaper = this.options.backdrop.kind !== "pdf";
+    if (ownPaper || this.paper !== "plain") {
       const room = createEl("canvas");
-      renderPageThumbnail(
-        room,
-        this.roomPage(this.arrangement),
-        this.options.painter,
-        this.cssWidth,
-        dpr,
-        {
-          usePressure: false,
-          transparent: true,
-        },
-      );
+      const sheet = this.roomPage(this.arrangement);
+      renderPageThumbnail(room, sheet, this.options.painter, sheet.geometry.width, 1, {
+        usePressure: false,
+        ...(ownPaper ? {} : { transparent: true }),
+        ruleWeight: Math.max(1, sheet.geometry.width / canvas.width),
+      });
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(room, 0, 0, canvas.width, canvas.height);
       releaseCanvas(room);
     }
