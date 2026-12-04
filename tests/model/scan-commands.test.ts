@@ -244,6 +244,39 @@ describe("buildScanInsert", () => {
     expect(doc.pages[1].backdrop).toEqual({ kind: "pdf", path: "Sheet.pdf", page: 0 });
   });
 
+  it("places each page on the sheet an arrangement describes, in one undo step", () => {
+    const doc = notebook();
+    const before = snapshot(doc);
+    const slide = { width: 960, height: 540 };
+    const arrangement = {
+      size: "standard",
+      landscape: false,
+      widthPercent: 80,
+      alignX: 0.5,
+      alignY: 0,
+    };
+    const insert = buildScanInsert(doc, 0, [
+      {
+        kind: "pdf",
+        path: "Deck.pdf",
+        pages: [slide, slide],
+        room: { arrangement, paper: "dotted" },
+      },
+    ])!;
+    insert.command.apply(doc);
+    const page = doc.pages[1];
+    const frame = page.backdrop.frame!;
+    expect(frame.width).toBe(1820);
+    expect(frame.x).toBeGreaterThan(0);
+    expect(frame.y).toBe(0);
+    expect(page.geometry.width).toBeGreaterThan(frame.width);
+    expect(page.geometry.height).toBeGreaterThan(frame.height);
+    expect(page.backdrop.marginPaper).toBe("dotted");
+    expect(doc.pages[2].backdrop.frame).toEqual(frame);
+    insert.command.invert(doc);
+    expect(snapshot(doc)).toBe(before);
+  });
+
   it("imports selected source pages in range order and restores exact bytes on undo/redo", () => {
     const doc = notebook();
     const before = snapshot(doc);

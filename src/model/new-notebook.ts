@@ -22,6 +22,7 @@ import {
 } from "../constants";
 import { BOARD_RULINGS, boardStartGeometry } from "./board";
 import { coverMonogramBox, coverTitleBox } from "./cover";
+import { type RoomChoice, withRoom } from "./page-arrange";
 import { pdfPageGeometry } from "./scan-commands";
 import {
   type AttachmentFolders,
@@ -29,6 +30,7 @@ import {
   type InkDocument,
   type Page,
   type PageGeometry,
+  type PdfBackdrop,
   type Ruling,
   type SyntheticBackdrop,
   RULINGS,
@@ -498,21 +500,33 @@ export function buildPdfNotebook(
   sizes: ReadonlyArray<{ width: number; height: number }>,
   /** The PDF is a copy of a template from My templates: its pages are marked so. */
   fromTemplate = false,
+  /**
+   * Which of the PDF's pages (0-based, in this order; default all) and the
+   * room each gets, from Import PDF's dialog in its new-notebook form.
+   */
+  chosen: { pages?: readonly number[]; room?: RoomChoice } = {},
 ): InkDocument {
   const doc = buildNewDocument({ ...choices, type: "notebook" }, title, attachments);
   if (sizes.length === 0) return doc;
   const base = sizeGeometry(choices.size, choices.landscape);
-  doc.pages = sizes.map((size, index) => ({
-    id: `p${index + 1}`,
-    kind: "ink",
-    geometry: pdfPageGeometry(base, size),
-    backdrop: fromTemplate
+  const indices = (chosen.pages ?? sizes.map((_, index) => index)).filter((i) => sizes[i]);
+  if (indices.length === 0) return doc;
+  doc.pages = indices.map((index, at) => {
+    const geometry = pdfPageGeometry(base, sizes[index]);
+    const backdrop: PdfBackdrop = fromTemplate
       ? { kind: "pdf", path, page: index, template: true }
-      : { kind: "pdf", path, page: index },
-    strokes: [],
-    images: [],
-    textBoxes: [],
-  }));
+      : { kind: "pdf", path, page: index };
+    const shaped = withRoom(geometry, backdrop, chosen.room ?? "none");
+    return {
+      id: `p${at + 1}`,
+      kind: "ink",
+      geometry: shaped.geometry,
+      backdrop: shaped.backdrop,
+      strokes: [],
+      images: [],
+      textBoxes: [],
+    };
+  });
   doc.view.width = doc.pages[0].geometry.width;
   return doc;
 }

@@ -13,7 +13,12 @@
 
 import type { Backdrop, Page, PageGeometry } from "./document";
 import { pdfFrameOf } from "./document";
-import { type MarginPaperChoice, type PageMargin } from "./page-margin";
+import {
+  type MarginPaperChoice,
+  type NotesRoom,
+  type PageMargin,
+  withNotesRoom,
+} from "./page-margin";
 import { PAGE_SIZES, sizeGeometry } from "./templates";
 
 /** A {@link PAGE_SIZES} id: the paper sizes the New notebook dialog offers. */
@@ -255,4 +260,24 @@ function snapAxis(
     if (px >= 0 && px <= room && off <= threshold) best = { px, guide: "lines", off };
   }
   return best ? { align: best.px / room, guide: best.guide } : { align };
+}
+
+/** A page arrangement with the margin paper it was made on: what the arrange editor returns. */
+export interface ArrangedRoom {
+  arrangement: PageArrangement;
+  paper: MarginPaperChoice;
+}
+
+/** The room a PDF's pages get on import: one of Import PDF's presets, or an arrangement. */
+export type RoomChoice = NotesRoom | ArrangedRoom;
+
+/** A new page with `room` applied to its own `geometry`: `withNotesRoom` or {@link withArrangement}. */
+export function withRoom<T extends Backdrop>(
+  geometry: PageGeometry,
+  backdrop: T,
+  room: RoomChoice,
+): { geometry: PageGeometry; backdrop: T } {
+  return typeof room === "string"
+    ? withNotesRoom(geometry, backdrop, room)
+    : withArrangement(geometry, backdrop, room.arrangement, room.paper);
 }
