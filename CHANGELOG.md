@@ -64,6 +64,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- A task ticked in the Tasks plugin stays ticked: since 3.0 the notebook
+  wrote it back as not done at its next save, keeping the done date (#413).
 - Spelling and reading suggestions wait until the pen has rested 3 seconds, and writing again restarts the wait, so a word still being written is no longer underlined.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
