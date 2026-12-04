@@ -156,6 +156,9 @@ import {
   vaultKeyOf,
 } from "./search-store";
 
+/** How often a paint put off for a held card looks again whether it was let go, ms. */
+const HELD_PAINT_RETRY_MS = 150;
+
 /** What the view needs from the plugin. */
 /** What Home's one card is showing. */
 export type HomeCard =
@@ -773,6 +776,8 @@ export class LibraryView extends ItemView {
     window.clearTimeout(this.checkTimer);
     this.drag?.destroy();
     this.drag = null;
+    window.clearTimeout(this.heldTimer);
+    this.heldPaints.clear();
     this.closed = true;
     this.folderStylePopover?.close();
     this.folderStylePopover = null;
@@ -1057,6 +1062,7 @@ export class LibraryView extends ItemView {
 
   /** One notebook's cards drawn again where they stand: nothing else on the page moves or fades in. */
   private redrawCards(file: TFile): void {
+    if (this.afterHold(`card:${file.path}`, () => this.redrawCards(file))) return;
     const shown = this.cards.get(file.path);
     if (!shown) return;
     this.cards.delete(file.path);
@@ -1080,6 +1086,7 @@ export class LibraryView extends ItemView {
    */
   private paintNow(animate = false): void {
     if (!this.bodyEl) return;
+    if (this.afterHold("page", () => this.paintNow(animate))) return;
     this.before = animate ? new Set() : this.painted;
     this.painted = new Set();
     this.cards.clear();
@@ -2548,6 +2555,31 @@ export class LibraryView extends ItemView {
 
   /** Home's own drag (a hold lifts, a longer hold picks); see `home-drag.ts`. */
   private drag: HomeDrag | null = null;
+  /** Paints put off while a card is held (`afterHold`), by what they paint. */
+  private readonly heldPaints = new Map<string, () => void>();
+  private heldTimer = 0;
+
+  /**
+   * While a card is pressed or dragged, keep `paint` (by `key`, the last
+   * one wins) for when it is let go, and say so: a repaint would take the
+   * card from under the finger and lose the touch.
+   */
+  private afterHold(key: string, paint: () => void): boolean {
+    if (!this.drag?.busy) return false;
+    this.heldPaints.set(key, paint);
+    const retry = (): void => {
+      if (this.drag?.busy) {
+        this.heldTimer = window.setTimeout(retry, HELD_PAINT_RETRY_MS);
+        return;
+      }
+      this.heldTimer = 0;
+      const paints = [...this.heldPaints.values()];
+      this.heldPaints.clear();
+      for (const run of paints) run();
+    };
+    if (this.heldTimer === 0) this.heldTimer = window.setTimeout(retry, HELD_PAINT_RETRY_MS);
+    return true;
+  }
 
   /** A folder tile, rail row or the Up arrow: a dragged item let go on it moves in. */
   private makeDropTarget(el: HTMLElement, where: string | (() => string)): void {

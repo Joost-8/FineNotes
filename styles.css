@@ -18432,10 +18432,10 @@ button.goodobsidian-library-new:active {
 .goodobsidian-library-ghost > .goodobsidian-library-folder-art {
   filter: drop-shadow(0 12px 14px rgb(0 0 0 / 32%));
 }
-.goodobsidian-library-ghost > .goodobsidian-library-cover {
+.goodobsidian-library-ghost > .goodobsidian-library-cover:not(.is-folder) {
   box-shadow: var(--gob-shadow-float);
 }
-.goodobsidian-library-ghost button {
+body .goodobsidian-library-ghost button.clickable-icon {
   display: none;
 }
 .goodobsidian-library-up.is-drop {

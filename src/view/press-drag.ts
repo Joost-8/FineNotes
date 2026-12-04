@@ -19,6 +19,7 @@
  */
 
 import { HoldRest } from "./hold-rest";
+import { isElement } from "./host-window";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 
 export interface PressDragHost<T> {
@@ -125,7 +126,8 @@ export class PressDrag<T> {
   private onPointerDown(event: PointerEvent): void {
     if (event.pointerType === "touch" || event.button !== 0 || this.press || this.dragging) return;
     const item = this.host.itemAt(event.target);
-    if (item === null || !(event.target instanceof Element)) return;
+    // Not `instanceof Element`: in a popout window the page's Element is another one.
+    if (item === null || !isElement(event.target)) return;
     this.press = {
       kind: "pointer",
       id: event.pointerId,
@@ -205,7 +207,7 @@ export class PressDrag<T> {
     }
     if (this.press || this.dragging) return;
     const item = this.host.itemAt(event.target);
-    if (item === null || !this.host.canDrag() || !(event.target instanceof Element)) return;
+    if (item === null || !this.host.canDrag() || !isElement(event.target)) return;
     const win = this.el.win;
     const press: Press<T> = {
       kind: "touch",
@@ -250,7 +252,17 @@ export class PressDrag<T> {
     const end = (e: TouchEvent) => {
       if (!find(e) || this.press !== press) return;
       const dragged = this.dragging;
+      // iPadOS may claim a finger held still as its own long press and cancel
+      // it (ipad-input.md, 2026-09-21): a still hold that was lifted is then
+      // the hold it interrupted, and picks as resting would have.
+      const held = e.type === "touchcancel" && dragged && press.rest.resting;
       done();
+      if (held && this.host.onRest) {
+        this.finish(false);
+        this.swallowClickUntil = performance.now() + 600;
+        this.host.onRest(press.item);
+        return;
+      }
       if (!dragged) return;
       // Lifted and let go: no tap, and no click.
       if (e.cancelable) e.preventDefault();

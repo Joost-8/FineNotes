@@ -38,8 +38,8 @@ interface Drag {
   frame: number;
 }
 
-/** What a card lifts: its picture, never the box around it or its name. */
-const PICTURE = ".goodobsidian-library-folder-art, .goodobsidian-library-cover";
+/** What a card lifts: its picture, never the box around it or its name (a folder's art sits inside its cover box). */
+const PICTURES = [".goodobsidian-library-folder-art", ".goodobsidian-library-cover"];
 /** How big the lifted picture is against the card's. */
 const LIFT_SCALE = 0.62;
 /** What scrolls on Home. */
@@ -49,6 +49,8 @@ export class HomeDrag {
   private readonly input: PressDrag<HTMLElement>;
   private readonly targets = new WeakMap<HTMLElement, () => string>();
   private drag: Drag | null = null;
+  /** The click a Pencil tap is turned into is being sent: it is a tap, not a drag's end. */
+  private penClick = false;
 
   constructor(
     private readonly root: HTMLElement,
@@ -62,6 +64,9 @@ export class HomeDrag {
       end: (drop) => this.end(drop),
       onPenTap: (_card, target, event) => {
         // The Pencil's touchstart was cancelled, so no click comes: make it.
+        // PressDrag swallows clicks for a moment after a Pencil tap (the
+        // click Android may still send); this one is let through.
+        this.penClick = true;
         target.dispatchEvent(
           new MouseEvent("click", {
             bubbles: true,
@@ -71,6 +76,7 @@ export class HomeDrag {
             detail: 1,
           }),
         );
+        this.penClick = false;
       },
       onRest: (card) => {
         const key = card.dataset.holdKey;
@@ -90,6 +96,17 @@ export class HomeDrag {
         root.doc.addEventListener("pointercancel", off, true);
       },
     });
+    // The long press's menu (each card has its own): not while a card is
+    // held or dragged, nor just after a hold picked. Capture, before the card's.
+    root.addEventListener(
+      "contextmenu",
+      (event) => {
+        if (!this.busy && !this.input.consumeClick()) return;
+        event.preventDefault();
+        event.stopPropagation();
+      },
+      { capture: true },
+    );
     // A cover is an <img>, which a mouse (and iPadOS) would drag natively.
     root.addEventListener("dragstart", (event) => {
       if (this.cardAt(event.target)) event.preventDefault();
@@ -103,7 +120,16 @@ export class HomeDrag {
 
   /** True for the click a drag, or a hold that picked, ends with. */
   consumeClick(): boolean {
-    return this.input.consumeClick();
+    return !this.penClick && this.input.consumeClick();
+  }
+
+  /**
+   * A card is pressed or dragged: Home must not paint its cards again now,
+   * or the card the touch began on leaves the page and the touch is lost
+   * (ipad-input.md, 2026-11-27).
+   */
+  get busy(): boolean {
+    return this.drag !== null || this.input.point !== null;
   }
 
   cancel(): void {
@@ -123,7 +149,8 @@ export class HomeDrag {
   private begin(card: HTMLElement, x: number, y: number): void {
     const key = card.dataset.holdKey;
     if (key === undefined) return;
-    const picture = card.querySelector<HTMLElement>(PICTURE) ?? card;
+    const picture =
+      PICTURES.map((s) => card.querySelector<HTMLElement>(s)).find((el) => el !== null) ?? card;
     const rect = picture.getBoundingClientRect();
     const ghost = liftedCopy(picture, rect);
     card.doc.body.appendChild(ghost);
