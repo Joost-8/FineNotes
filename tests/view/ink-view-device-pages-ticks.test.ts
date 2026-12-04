@@ -6,6 +6,7 @@ vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkView } = await import("../../src/view/ink-view");
 
 type FakeInkView = Record<string, unknown>;
+type Ticks = { body: string; base: string | null };
 
 const PATH = "Lists.notebook.md";
 
@@ -26,7 +27,7 @@ function notebook(box: string): InkDocument {
   return doc;
 }
 
-/** The note's text around the ink, as the Tasks plugin leaves it after a tick. */
+/** The note's text around the ink with one checklist line. */
 function noteBody(line: string): string {
   return [
     "<!--goodobsidian-text-->",
@@ -38,7 +39,11 @@ function noteBody(line: string): string {
   ].join("\n");
 }
 
-function makeView(body: string, pages: InkDocument, syncing = false) {
+const OPEN = noteBody("- [ ] Buy milk [[#Page 1]] ^ft-tb1-0");
+const TICKED = noteBody("- [x] Buy milk [[#Page 1]] ✅ 2026-12-03 ^ft-tb1-0");
+
+/** A view whose page files are about to be read, with the note's ticks waiting (or not). */
+function makeView(pending: Ticks | null, pages: InkDocument, syncing = false) {
   const requestSaveOf = vi.fn();
   const view: FakeInkView = Object.assign(Object.create(InkView.prototype), {
     mounted: false,
@@ -46,7 +51,8 @@ function makeView(body: string, pages: InkDocument, syncing = false) {
     loadedPath: PATH,
     // What the notebook file's own payload held before its pages were read.
     doc: notebook("☐ Buy milk"),
-    noteBody: body,
+    noteBody: pending?.body ?? OPEN,
+    ticksPending: pending,
     plugin: { settings: { paperWidth: 800 } },
     guard: { locked: false },
     devicePages: {
@@ -77,41 +83,48 @@ function boxText(view: FakeInkView): string | undefined {
 
 describe("InkView: ticks made in the note reach a notebook kept as page files (#413)", () => {
   it("takes a Tasks plugin tick into the pages just read, and saves that page", async () => {
-    const { view, requestSaveOf } = makeView(
-      noteBody("- [x] Buy milk [[#Page 1]] ✅ 2026-12-03 ^ft-tb1-0"),
-      notebook("☐ Buy milk"),
-    );
+    const { view, requestSaveOf } = makeView({ body: TICKED, base: null }, notebook("☐ Buy milk"));
     await readPages(view);
     expect(boxText(view)).toBe("☑ Buy milk");
     expect(requestSaveOf).toHaveBeenCalledWith(["p1"]);
+    expect(view.ticksPending).toBeNull();
   });
 
-  it("takes an untick the same way", async () => {
-    const { view } = makeView(
-      noteBody("- [ ] Buy milk [[#Page 1]] ^ft-tb1-0"),
-      notebook("☑ Buy milk"),
-    );
+  it("takes a tick made while the notebook was open: only what changed in the note", async () => {
+    const { view } = makeView({ body: TICKED, base: OPEN }, notebook("☐ Buy milk"));
+    await readPages(view);
+    expect(boxText(view)).toBe("☑ Buy milk");
+  });
+
+  it("takes an untick made in the note", async () => {
+    const { view } = makeView({ body: OPEN, base: TICKED }, notebook("☑ Buy milk"));
     await readPages(view);
     expect(boxText(view)).toBe("☐ Buy milk");
   });
 
-  it("saves nothing when the note and the pages agree", async () => {
-    const { view, requestSaveOf } = makeView(
-      noteBody("- [x] Buy milk [[#Page 1]] ✅ 2026-12-03 ^ft-tb1-0"),
-      notebook("☑ Buy milk"),
-    );
+  it("keeps a tick made in the notebook that the note has not caught up on", async () => {
+    // Another device's page file arrived: the pages are read again, and the
+    // note still says what it said before this device's tick was saved.
+    const { view, requestSaveOf } = makeView(null, notebook("☑ Buy milk"));
     await readPages(view);
+    expect(boxText(view)).toBe("☑ Buy milk");
     expect(requestSaveOf).not.toHaveBeenCalled();
   });
 
-  it("leaves pages that are still syncing alone: they take no edits", async () => {
-    const { view, requestSaveOf } = makeView(
-      noteBody("- [x] Buy milk [[#Page 1]] ✅ 2026-12-03 ^ft-tb1-0"),
-      notebook("☐ Buy milk"),
-      true,
-    );
+  it("keeps an unsaved tick in the notebook when the note changed elsewhere", async () => {
+    // The file was read again for another reason (another task ticked): this
+    // box is the same in the note as before, so the notebook's tick stands.
+    const { view } = makeView({ body: OPEN, base: OPEN }, notebook("☑ Buy milk"));
+    await readPages(view);
+    expect(boxText(view)).toBe("☑ Buy milk");
+  });
+
+  it("waits while the pages are still syncing: they take no edits", async () => {
+    const pending = { body: TICKED, base: null };
+    const { view, requestSaveOf } = makeView(pending, notebook("☐ Buy milk"), true);
     await readPages(view);
     expect(boxText(view)).toBe("☐ Buy milk");
     expect(requestSaveOf).not.toHaveBeenCalled();
+    expect(view.ticksPending).toBe(pending);
   });
 });

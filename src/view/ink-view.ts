@@ -917,6 +917,8 @@ export class InkView extends TextFileView {
   private devicePagesTimer = 0;
   /** The notebook whose "still syncing" notice has shown, so a reread does not repeat it. */
   private devicePagesNoticed: string | null = null;
+  /** The note's ticks waiting for the page files, and the note last read to compare with (#413). */
+  private ticksPending: { body: string; base: string | null } | null = null;
   /**
    * A one-file notebook as it was read, for its move to page files at its
    * first save (#274): the payload it moves with, and the clock its new ids
@@ -1363,6 +1365,7 @@ export class InkView extends TextFileView {
     const stayOn = sameFile ? this.activeTab : NOTES_TAB;
     // What this view has, saved or not, to carry onto the file as it is now.
     const mine = again ? this.sinceKnown() : null;
+    const known = again ? this.knownText : null;
     const { body, doc, payload, json } = parseInkFile(data, this.settings.paperWidth);
     // Kept as one file per page per device: its pages come from their files.
     // Without an id in its label its folder is unknown: held, as ink that will not load.
@@ -1430,8 +1433,10 @@ export class InkView extends TextFileView {
     // Files it points at that moved while it was closed (#14), and notes
     // its links lead to that Obsidian renamed in the links list.
     if (doc && !held && this.relinkDoc() + this.adoptRenamedLinks(body) > 0) this.requestSave();
-    // Ticks made in the note (the Tasks plugin); with page files, once they are read (#413).
-    if (doc && !held && !pageFolder) this.adoptTicks(body);
+    // Ticks made in the note since it was last read; with page files, once those are read (#413).
+    const base = this.ticksPending ? this.ticksPending.base : known;
+    this.ticksPending = !held && pageFolder ? { body, base } : null;
+    if (doc && !held && !pageFolder) this.adoptTicks({ body, base });
     this.handOverWaitingPages(this.loadedPath, this.file?.path ?? null);
     // What this view carried over is not on disk yet.
     if (merged) this.requestSave();
@@ -1524,8 +1529,9 @@ export class InkView extends TextFileView {
       this.devicePagesNoticed = null;
       // Files it points at that moved while it was closed (#14).
       if (this.relinkDoc() > 0) this.requestSave();
-      // Ticks made in the note, into the pages just read: else a save unticks them (#413).
-      this.adoptTicks(this.noteBody);
+      // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
+      if (this.ticksPending) this.adoptTicks(this.ticksPending);
+      this.ticksPending = null;
       // Pages from other devices: the companion PDF may be behind them.
       this.companion.changed();
     }
@@ -1697,9 +1703,9 @@ export class InkView extends TextFileView {
   }
 
   /** Ticks made in the note's checklist (the Tasks plugin, or by hand), into the notebook and saved. */
-  private adoptTicks(body: string): void {
+  private adoptTicks(ticks: { body: string; base: string | null }): void {
     if (this.guard.locked) return;
-    const pages = adoptTaskStates(this.doc, body);
+    const pages = adoptTaskStates(this.doc, ticks.body, ticks.base);
     if (pages.length > 0) this.requestSaveOf(pages);
   }
 
@@ -1757,6 +1763,7 @@ export class InkView extends TextFileView {
     // The worker holds this notebook's pages: let it go with them.
     this.saver.stop();
     this.noteBody = "";
+    this.ticksPending = null;
     this.doc = this.blankNotebook();
     if (!this.mounted) return;
     this.showDocument();

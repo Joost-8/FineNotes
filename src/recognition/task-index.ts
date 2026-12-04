@@ -146,18 +146,31 @@ export function syncTaskIndex(body: string, entries: readonly TaskEntry[]): stri
   return writeTextSection(body, writeTaskIndex(section, next));
 }
 
+/** The checklist lines of a note body, by block id. */
+function listedIn(body: string): Map<string, ListedTask> {
+  return readTaskBlock(splitTaskIndex(readTextSection(body) ?? ""));
+}
+
 /**
  * Take ticks made in the note (by the Tasks plugin, or by hand) into the
  * notebook: each item whose box on disk says otherwise is ticked or
  * unticked in place. Returns the ids of the pages that changed.
+ *
+ * `base` is the note (or its whole file) as the view last read or wrote it, when it has one:
+ * then only boxes that changed in the note since are taken. A box the note
+ * has not caught up on (a tick made in the notebook, not saved yet) is the
+ * notebook's, and stays (#413).
  */
-export function adoptTaskStates(doc: InkDocument, body: string): string[] {
-  const listed = readTaskBlock(splitTaskIndex(readTextSection(body) ?? ""));
+export function adoptTaskStates(doc: InkDocument, body: string, base?: string | null): string[] {
+  const listed = listedIn(body);
   if (listed.size === 0) return [];
+  const before = base == null ? null : listedIn(base);
   const changed = new Set<string>();
   for (const entry of notebookTasks(doc)) {
     const disk = listed.get(entry.id);
     if (!disk || isDone(disk.status) === entry.done) continue;
+    const was = before?.get(entry.id);
+    if (was && isDone(was.status) === isDone(disk.status)) continue;
     const done = isDone(disk.status);
     const page = doc.pages[entry.ref.pageIndex];
     const { ref } = entry;
