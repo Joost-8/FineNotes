@@ -84,6 +84,8 @@ export interface ArrangeOptions {
   resizable: boolean;
   /** The narrowest margins: what is written in them. */
   floor?: PageMargin;
+  /** The smallest sheet: what lies across the frame is kept whole on it. */
+  minSheet?: Size;
   /** How far the frame may be scaled from `content`, for the text on it. */
   range?: ScaleRange | null;
   /** The page's own paper or PDF, without margins: the room's lines continue its. */
@@ -157,6 +159,7 @@ export class ArrangeModal extends Modal {
     this.layout = layoutOf(options.content, options.initial, {
       resizable: options.resizable,
       ...(options.floor ? { floor: options.floor } : {}),
+      ...(options.minSheet ? { minSheet: options.minSheet } : {}),
       range: options.range ?? null,
     });
     this.paper = options.paper;
@@ -549,6 +552,7 @@ export class ArrangeModal extends Modal {
     const floor = this.options.floor ?? { left: 0, right: 0, top: 0, bottom: 0 };
     return {
       floor,
+      ...(this.options.minSheet ? { minSheet: this.options.minSheet } : {}),
       resizable: this.options.resizable,
       aspect: start.frame.width / Math.max(1, start.frame.height),
       minShare: ARRANGE_SHARE_MIN,

@@ -41,7 +41,12 @@ export const PILL_THICKNESS_CSS = 10;
 export function layoutOf(
   content: Size,
   arrangement: PageArrangement,
-  options: { resizable: boolean; floor?: PageMargin; range?: ScaleRange | null },
+  options: {
+    resizable: boolean;
+    floor?: PageMargin;
+    range?: ScaleRange | null;
+    minSheet?: Size;
+  },
 ): Layout {
   const placed = placeFrame(content, arrangement, options);
   return { sheet: placed.sheet, frame: placed.frame };
@@ -77,22 +82,27 @@ export function dragSheet(
   limits: ArrangeLimits,
   threshold: number,
 ): SheetDrag {
-  const margins = marginsOf(start);
+  const base = marginsOf(start);
+  const margins = { ...base };
   const frame = start.frame;
   const guides: Partial<Record<Edge, SnapGuide>> = {};
-  for (const edge of edges) {
+  let current = start;
+  edges.forEach((edge, at) => {
     const asked =
       edge === "left"
-        ? margins.left - pointer.x
+        ? base.left - pointer.x
         : edge === "right"
           ? pointer.x - (frame.x + frame.width)
           : edge === "top"
-            ? margins.top - pointer.y
+            ? base.top - pointer.y
             : pointer.y - (frame.y + frame.height);
-    const result = snapSheetEdge(start, edge, asked, limits, threshold);
+    // The last edge to move reads the sheet as the others left it, so a shape
+    // it is pulled to is the shape the sheet ends with.
+    const result = snapSheetEdge(current, edge, asked, limits, threshold, at === edges.length - 1);
     margins[edge] = result.margin;
     if (result.guide) guides[edge] = result.guide;
-  }
+    current = layoutFromMargins(frame, margins);
+  });
   return { layout: layoutFromMargins(frame, margins), guides };
 }
 

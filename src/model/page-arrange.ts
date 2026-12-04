@@ -138,7 +138,13 @@ const round2 = (n: number): number => Math.round(n * 100) / 100;
 export function placeFrame(
   content: Size,
   a: PageArrangement,
-  options: { resizable: boolean; floor?: PageMargin; range?: ScaleRange | null },
+  options: {
+    resizable: boolean;
+    floor?: PageMargin;
+    range?: ScaleRange | null;
+    /** The smallest sheet: what lies across the frame needs its width or height ({@link arrangeMinSheet}). */
+    minSheet?: Size;
+  },
 ): PlacedFrame {
   const arrangement = clampArrangement(a);
   const floor = options.floor ?? { left: 0, right: 0, top: 0, bottom: 0 };
@@ -155,8 +161,20 @@ export function placeFrame(
   }
   const width = round2(content.width * scale);
   const height = round2(content.height * scale);
-  const sheetW = Math.round(Math.max(arrangement.sheet.width, width + floor.left + floor.right));
-  const sheetH = Math.round(Math.max(arrangement.sheet.height, height + floor.top + floor.bottom));
+  const sheetW = Math.round(
+    Math.max(
+      arrangement.sheet.width,
+      width + floor.left + floor.right,
+      options.minSheet?.width ?? 0,
+    ),
+  );
+  const sheetH = Math.round(
+    Math.max(
+      arrangement.sheet.height,
+      height + floor.top + floor.bottom,
+      options.minSheet?.height ?? 0,
+    ),
+  );
   const roomX = sheetW - width;
   const roomY = sheetH - height;
   const x = Math.min(
@@ -244,6 +262,61 @@ export function arrangeFloor(page: Page): PageMargin {
   return floor;
 }
 
+/**
+ * The smallest sheet that keeps what lies across the frame whole: a note
+ * below or above the slide (its centre within the frame's width) follows the
+ * frame along x and is as wide as it is, one beside the slide as tall as it is.
+ * Page px, rounded up; 0 where nothing lies so.
+ */
+export function arrangeMinSheet(page: Page): Size {
+  const frame = pdfFrameOf(page.backdrop, page.geometry);
+  const min = { width: 0, height: 0 };
+  for (const kind of KINDS) {
+    for (const element of listOf(page, kind)) {
+      const span = spanOf(kind, element);
+      const at = centreOf(kind, element);
+      if (!span || !at) continue;
+      const bands = bandsOf(frame, at);
+      if (onSlide(bands)) continue;
+      if (bands.x === "within") min.width = Math.max(min.width, Math.ceil(span.maxX - span.minX));
+      if (bands.y === "within") min.height = Math.max(min.height, Math.ceil(span.maxY - span.minY));
+    }
+  }
+  return min;
+}
+
+/**
+ * How far an element in the margin (not on the slide) moves when the frame
+ * goes from `old` to `next` on a sheet of `sheet`: with the frame along an
+ * axis it lies within the frame's span, with the frame's far edge when it lies
+ * beyond it, not at all before it. Kept whole on the sheet: it is never moved
+ * past an edge ({@link arrangeMinSheet} keeps the sheet wide enough).
+ */
+export function marginShift(
+  bands: Bands,
+  span: { minX: number; maxX: number; minY: number; maxY: number },
+  old: Box,
+  next: Box,
+  sheet: Size,
+): { dx: number; dy: number } {
+  const along = (
+    band: Band,
+    oldStart: number,
+    oldEnd: number,
+    nextStart: number,
+    nextEnd: number,
+  ): number =>
+    band === "before" ? 0 : band === "within" ? nextStart - oldStart : nextEnd - oldEnd;
+  const dx = along(bands.x, old.x, old.x + old.width, next.x, next.x + next.width);
+  const dy = along(bands.y, old.y, old.y + old.height, next.y, next.y + next.height);
+  const keep = (d: number, lo: number, hi: number, extent: number): number =>
+    Math.max(-lo, Math.min(extent - hi, d));
+  return {
+    dx: keep(dx, span.minX, span.maxX, sheet.width),
+    dy: keep(dy, span.minY, span.maxY, sheet.height),
+  };
+}
+
 /** How far the page's text boxes allow its slide to be scaled; null for none, or a paper page. */
 export function slideScaleRange(page: Page): ScaleRange | null {
   const frame = pdfFrameOf(page.backdrop, page.geometry);
@@ -280,6 +353,7 @@ export function arrangePage(page: Page, arrangement: PageArrangement): ArrangedP
   const placed = placeFrame({ width: old.width, height: old.height }, arrangement, {
     resizable: resizableFrame(page),
     floor: arrangeFloor(page),
+    minSheet: arrangeMinSheet(page),
     range: resizableFrame(page) ? slideScaleRange(page) : null,
   });
   return {

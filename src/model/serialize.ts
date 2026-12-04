@@ -41,7 +41,13 @@ import { normalizeRegions } from "./regions";
 import { normalizeTasks } from "./tasks";
 import { isStyledConnector, liveConnectors, readConnectors } from "./connectors";
 import { isTape } from "./cover-tape";
-import { MIN_TEXT_BOX_WIDTH, isCornerRadius, isTextPadding, normalizeBorder } from "./text-style";
+import {
+  MIN_TEXT_BOX_HEIGHT,
+  MIN_TEXT_BOX_WIDTH,
+  isCornerRadius,
+  isTextPadding,
+  normalizeBorder,
+} from "./text-style";
 import { SAVE_LEVEL, deflateToBase64, inflateFromBase64 } from "./compress";
 import { readDash, readFill, readHeads, readRadius } from "./shape-style";
 import { readPalette } from "./palette";
@@ -1111,7 +1117,7 @@ function normalizeTextBox(raw: unknown, mintId: () => string): TextBoxElement | 
     w: Math.max(raw.fit === true ? 8 : MIN_TEXT_BOX_WIDTH, num(raw.w, 320)),
     // Absent means "grows with its text"; only a real, positive height is kept.
     ...(typeof raw.h === "number" && Number.isFinite(raw.h) && raw.h > 0
-      ? { h: Math.max(24, raw.h) }
+      ? { h: Math.max(MIN_TEXT_BOX_HEIGHT, raw.h) }
       : {}),
     ...(raw.fit === true ? { fit: true as const } : {}),
     text: raw.text,

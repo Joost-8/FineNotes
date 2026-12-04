@@ -28,11 +28,11 @@ import type { Backdrop, InkDocument, Page, PageGeometry } from "./document";
 import { pdfFrameOf } from "./document";
 import {
   type ArrangedPage,
-  type Bands,
   type Box,
   type PageArrangement,
   arrangePage,
   bandsOf,
+  marginShift,
   onSlide,
 } from "./page-arrange";
 import {
@@ -61,23 +61,6 @@ interface Moved {
   dx: number;
   dy: number;
   lists: Lists;
-}
-
-/** Where `bands` puts an element's shift, page px, for a frame moved/resized as given. */
-function shiftOf(bands: Bands, old: Box, next: Box): { dx: number; dy: number } {
-  const dx =
-    bands.x === "before"
-      ? 0
-      : bands.x === "within"
-        ? next.x - old.x
-        : next.x + next.width - (old.x + old.width);
-  const dy =
-    bands.y === "before"
-      ? 0
-      : bands.y === "within"
-        ? next.y - old.y
-        : next.y + next.height - (old.y + old.height);
-  return { dx, dy };
 }
 
 const same = (a: Box, b: Box): boolean =>
@@ -173,7 +156,7 @@ export class ArrangePages implements Command {
           (slide[kind] ??= []).push(element);
           continue;
         }
-        const { dx, dy } = shiftOf(bands, old, next);
+        const { dx, dy } = marginShift(bands, span, old, next, plan.geometry);
         if (dx === 0 && dy === 0) continue;
         const key = `${dx}|${dy}`;
         let bucket = buckets.get(key);
@@ -211,7 +194,13 @@ export class ArrangePages implements Command {
       if (onSlide(bands)) {
         return [next.x + (x - old.x) * plan.scale, next.y + (y - old.y) * plan.scale, true];
       }
-      const { dx, dy } = shiftOf(bands, old, next);
+      const { dx, dy } = marginShift(
+        bands,
+        { minX: x, maxX: x, minY: y, maxY: y },
+        old,
+        next,
+        plan.geometry,
+      );
       return [x + dx, y + dy, false];
     };
     for (const comment of page.comments ?? []) {

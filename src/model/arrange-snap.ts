@@ -44,6 +44,8 @@ export interface ArrangeLines {
 export interface ArrangeLimits {
   /** The narrowest each margin may be: what is written in it. */
   floor: PageMargin;
+  /** The smallest sheet: what lies across the frame is kept whole on it. */
+  minSheet?: { width: number; height: number };
   /** Whether the frame may be resized: a PDF page's. */
   resizable: boolean;
   /** The frame's width / height. */
@@ -134,7 +136,9 @@ export function marginRange(
   const used = horizontal
     ? layout.frame.width + m[OPPOSITE[edge]]
     : layout.frame.height + m[OPPOSITE[edge]];
-  const lo = Math.max(0, limits.floor[edge]);
+  const across = horizontal ? limits.minSheet?.width : limits.minSheet?.height;
+  const extent = horizontal ? layout.frame.width : layout.frame.height;
+  const lo = Math.max(0, limits.floor[edge], (across ?? 0) - extent - m[OPPOSITE[edge]]);
   return { lo, hi: Math.max(lo, MAX_SHEET - used) };
 }
 
@@ -168,6 +172,8 @@ export function snapSheetEdge(
   margin: number,
   limits: ArrangeLimits,
   threshold: number,
+  /** Whether a sheet shape may pull: not while the other edge of a corner is still to move. */
+  shapes = true,
 ): { margin: number; guide?: SnapGuide } {
   const { lo, hi } = marginRange(start, edge, limits);
   const asked = Math.min(hi, Math.max(lo, margin));
@@ -175,7 +181,7 @@ export function snapSheetEdge(
   const other = m[OPPOSITE[edge]];
   const horizontal = edge === "left" || edge === "right";
   const candidates: Candidate[] = [{ value: other, guide: { kind: "equal" } }];
-  for (const shape of SHEET_SHAPES) {
+  for (const shape of shapes ? SHEET_SHAPES : []) {
     const target = horizontal
       ? shape.ratio * start.sheet.height - start.frame.width - other
       : start.sheet.width / shape.ratio - start.frame.height - other;
