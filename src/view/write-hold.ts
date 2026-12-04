@@ -32,6 +32,14 @@ export const QUIET_MS = 1000;
 /** A save waits until the pen has been up this long (ms). */
 export const SAVE_QUIET_MS = 5000;
 
+/**
+ * The page in view is read for misspelt and misread words once the pen has
+ * been up this long (ms). Longer than {@link QUIET_MS}: at 1 s a pause inside
+ * a word (a dot, a crossbar, the next word's start) was taken for its end,
+ * and a word still being written was underlined.
+ */
+export const CHECK_QUIET_MS = 3000;
+
 /** A save put off this long (ms) is made at the next lift anyway. */
 export const MAX_SAVE_HOLD_MS = 60_000;
 
@@ -87,6 +95,11 @@ export class WriteHold {
   /** {@link quietIn} for a save: until the pen has been up {@link SAVE_QUIET_MS}. */
   saveQuietIn(now: number): number {
     return this.quietAfter(now, SAVE_QUIET_MS);
+  }
+
+  /** {@link quietIn} for the word check: until the pen has been up {@link CHECK_QUIET_MS}. */
+  checkQuietIn(now: number): number {
+    return this.quietAfter(now, CHECK_QUIET_MS);
   }
 
   /** Whether a save is waiting. */

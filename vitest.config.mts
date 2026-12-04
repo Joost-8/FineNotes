@@ -192,6 +192,7 @@ export default defineConfig({
         "src/view/pointer-hud.ts",
         "src/view/surface-size.ts",
         "src/view/write-hold.ts",
+        "src/view/word-check-timer.ts",
         "src/view/hold-press.ts",
         "src/view/quiet-work.ts",
         "src/view/pdf-worker-text.ts",
