@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Xatingiz bilan tuzatishlar",
   "ai.hand.needsSheet": "Soʻz matnda tuzatildi. Tuzatilgan soʻzlar ham oʻz xatingizda qayta yozilishi uchun mashq varagʻidan kamida {min} qatorni koʻchirib yozing. Grape ham shu varaqdan oʻrganadi.",
   "ai.hand.failed": "FineNotes: xatingiz bilan yozib boʻlmadi.",
+  "ai.hand.writingInStyle": "Uslubingizda yozilmoqda…",
+  "ai.hand.dontShowAgain": "Boshqa koʻrsatilmasin",
   "ai.hand.missing": "FineNotes: xatingiz bilan {chars} yozib boʻlmaydi.",
   "ai.hand.noRoomLine": "FineNotes: soʻz oʻz qatorini sahifadan tashqariga siqib chiqaradi.",
   "ai.hand.noRoom": "FineNotes: matn bu sahifada blok ostiga sigʻmaydi.",

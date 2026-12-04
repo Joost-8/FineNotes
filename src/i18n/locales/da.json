@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Rettelser med din hånd",
   "ai.hand.needsSheet": "Ordet blev rettet i teksten. For at rettede ord også skrives igen med din egen hånd, skal du kopiere mindst {min} linjer af øvearket. Grape lærer af det samme ark.",
   "ai.hand.failed": "FineNotes: det kunne ikke skrives med din håndskrift.",
+  "ai.hand.writingInStyle": "Skriver det i din stil…",
+  "ai.hand.dontShowAgain": "Vis ikke igen",
   "ai.hand.missing": "FineNotes: din håndskrift kan ikke skrives med {chars}.",
   "ai.hand.noRoomLine": "FineNotes: ordet ville skubbe sin linje ud over siden.",
   "ai.hand.noRoom": "FineNotes: teksten er der ikke plads til på denne side under feltet.",

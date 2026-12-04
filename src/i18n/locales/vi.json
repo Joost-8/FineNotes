@@ -3799,6 +3799,8 @@
   "ai.hand.needsSheetTitle": "Sửa bằng chữ tay của bạn",
   "ai.hand.needsSheet": "Từ đã được sửa trong văn bản. Để các từ đã sửa cũng được viết lại bằng chữ tay của chính bạn, hãy chép ít nhất {min} dòng của phiếu luyện viết. Grape học từ cùng phiếu đó.",
   "ai.hand.failed": "FineNotes: không thể viết bằng chữ tay của bạn.",
+  "ai.hand.writingInStyle": "Đang viết theo phong cách của bạn…",
+  "ai.hand.dontShowAgain": "Không hiện lại",
   "ai.hand.missing": "FineNotes: chữ tay của bạn không thể viết {chars}.",
   "ai.hand.noRoomLine": "FineNotes: từ này sẽ đẩy dòng của nó ra khỏi trang.",
   "ai.hand.noRoom": "FineNotes: văn bản không vừa trang này bên dưới khung.",

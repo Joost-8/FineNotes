@@ -3799,6 +3799,8 @@
   "ai.hand.needsSheetTitle": "用你的筆跡更正",
   "ai.hand.needsSheet": "這個字已在文字中更正。若要讓更正後的字也用你自己的筆跡重新書寫，請抄寫練習紙上至少 {min} 行。Grape 也從同一張練習紙學習。",
   "ai.hand.failed": "FineNotes：無法用你的筆跡書寫。",
+  "ai.hand.writingInStyle": "正在以你的風格書寫…",
+  "ai.hand.dontShowAgain": "不再顯示",
   "ai.hand.missing": "FineNotes：你的筆跡無法寫出 {chars}。",
   "ai.hand.noRoomLine": "FineNotes：這個字會把它所在的行擠出頁面。",
   "ai.hand.noRoom": "FineNotes：文字放不進這一頁方框下方的空間。",

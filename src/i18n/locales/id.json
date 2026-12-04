@@ -3799,6 +3799,8 @@
   "ai.hand.needsSheetTitle": "Koreksi dengan tanganmu",
   "ai.hand.needsSheet": "Kata itu dikoreksi di teks. Agar kata yang dikoreksi juga ditulis ulang dengan tanganmu sendiri, salin setidaknya {min} baris lembar latihan. Grape belajar dari lembar yang sama.",
   "ai.hand.failed": "FineNotes: tidak bisa menulis dengan tulisan tanganmu.",
+  "ai.hand.writingInStyle": "Menulis dengan gayamu…",
+  "ai.hand.dontShowAgain": "Jangan tampilkan lagi",
   "ai.hand.missing": "FineNotes: tulisan tanganmu tidak bisa menulis dengan {chars}.",
   "ai.hand.noRoomLine": "FineNotes: kata itu akan mendorong barisnya keluar halaman.",
   "ai.hand.noRoom": "FineNotes: teks tidak muat di halaman ini di bawah kotak.",

@@ -44,6 +44,7 @@ import type { PageLanguage } from "../recognition/hwr/page-language";
 import type { PackWords } from "./language-packs";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
+import { SettledWords } from "./settled-words";
 import { WordPopover, type WordPopoverRow } from "./word-popover";
 import { errorMessage } from "../util/errors";
 import { HANDWRITING_FOLDER, correctionsFile, legacyCorrectionsFile } from "../model/vault-folders";
@@ -79,10 +80,12 @@ export interface CheckedWord {
 export interface WriteWordInHand {
   /** After an answer: offer to write `text` in place of the word's ink. */
   offer(text: string): void;
-  /** Write `text` in place of the word's ink now. */
-  write(text: string): void;
+  /** Write `text` in place of the word's ink now; the new ink's stroke ids (none when nothing was written). */
+  write(text: string): Promise<readonly string[]>;
   /** Whether the model can write `text` (every letter one it has). */
   writes(text: string): boolean;
+  /** An answer was just picked: take the word's underline away now. */
+  picked(): void;
 }
 
 export class WordCheck {
@@ -97,6 +100,8 @@ export class WordCheck {
   private loading: Promise<void> | null = null;
   /** Said once a session: there is no word list, so nothing is underlined. */
   private toldNoList = false;
+  /** Words just put right, and the ink written for them: never underlined again this session. */
+  private readonly settled = new SettledWords();
   /** Language packs' word lists, as `flags` last read them, for the card's Should be. */
   private readonly packLists = new Map<PageLanguage, ReadonlySet<string>>();
   /** Told after each answer is saved, with how many answers there are now. */
@@ -224,7 +229,7 @@ export class WordCheck {
       const pack = await this.packs(language);
       if (pack) this.packLists.set(language, pack.words);
       if (!pack?.underline) return [];
-      return flagWords(words, pack.words, this.personal, answered);
+      return this.settled.keep(note, pageId, flagWords(words, pack.words, this.personal, answered));
     }
     if (!this.words || this.words.size === 0) {
       if (!this.toldNoList) {
@@ -233,7 +238,7 @@ export class WordCheck {
       }
       return [];
     }
-    return flagWords(words, this.words, this.personal, answered);
+    return this.settled.keep(note, pageId, flagWords(words, this.words, this.personal, answered));
   }
 
   /**
@@ -330,8 +335,9 @@ export class WordCheck {
    * is still never guessed from the ink (RESEARCH-LOG 2026-11-25): the card
    * only picks the question, and the answer picked says the kind.
    *
-   * `done` runs after an answer is saved, to take the underline away;
-   * `closed` whenever the card closes, answered or not.
+   * The moment an answer is picked its underline goes (`hand.picked`;
+   * Joost, 2026-12-04: nothing underlined, then the notice); `done` runs
+   * after it is saved; `closed` whenever the card closes, answered or not.
    *
    * `asked`: opened by hand ("Correct" on any word, underlined or not).
    * Whoever asks thinks it misread, so Type what it says comes first, and
@@ -347,12 +353,16 @@ export class WordCheck {
   ): WordPopover {
     const read = word.word.text;
     const found = word.suggestion;
-    // A word answered as misread is offered in the writer's hand, as the answer says it.
-    const reply = (kind: CorrectionKind, text: string) =>
-      void this.answer(word, kind, text).then(() => {
-        done();
-        if (hand && kind === "misread") hand.offer(text);
-      });
+    const settle = (ids: readonly string[]) => this.settled.settle(word.note, word.pageId, ids);
+    const pick = () => {
+      settle(word.word.strokeIds);
+      hand?.picked();
+    };
+    // A misread put right is never offered in the hand: the ink already says it (Joost, 2026-12-04).
+    const reply = (kind: CorrectionKind, text: string) => {
+      pick();
+      void this.answer(word, kind, text).then(() => done());
+    };
     // What the ink spells before the list's second look, only when the writer
     // opened the card: Beautify asks about words that look unsure, and nearly
     // every word the second look changed is Grape putting itself right.
@@ -361,13 +371,16 @@ export class WordCheck {
     if (before === undefined) delete asRead.wrote;
     // Written wrong: the text shows `text`; the label is what the ink says (corrections.ts).
     const written = before ?? read;
-    const meant = (text: string, write: boolean) =>
+    const meant = (text: string, write: boolean) => {
+      pick();
       void this.answer(word, "mistake", written, undefined, text).then(() => {
         done();
         if (!hand) return;
-        if (write) hand.write(text);
+        // The new ink is the word as meant: not underlined again either.
+        if (write) void hand.write(text).then(settle);
         else hand.offer(text);
       });
+    };
     const fixes = this.spellingOf(asRead, found, word.language ?? "en");
     // Stored as "ignore", the kind's name since the first corrections files.
     const add: WordPopoverRow = {

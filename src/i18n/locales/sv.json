@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Rättelser med din handstil",
   "ai.hand.needsSheet": "Ordet rättades i texten. För att även rättade ord ska skrivas om med din egen handstil, kopiera minst {min} rader av övningsbladet. Grape lär sig av samma blad.",
   "ai.hand.failed": "FineNotes: det gick inte att skriva med din handstil.",
+  "ai.hand.writingInStyle": "Skriver i din stil…",
+  "ai.hand.dontShowAgain": "Visa inte igen",
   "ai.hand.missing": "FineNotes: din handstil kan inte skriva med {chars}.",
   "ai.hand.noRoomLine": "FineNotes: ordet skulle trycka raden utanför sidan.",
   "ai.hand.noRoom": "FineNotes: texten ryms inte på den här sidan under rutan.",

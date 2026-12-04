@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Correccions amb la teva lletra",
   "ai.hand.needsSheet": "La paraula s'ha corregit al text. Perquè les paraules corregides també es tornin a escriure amb la teva lletra, copia almenys {min} línies del full de pràctica. Grape aprèn del mateix full.",
   "ai.hand.failed": "FineNotes: no s'ha pogut escriure amb la teva lletra.",
+  "ai.hand.writingInStyle": "S'està escrivint amb el teu estil…",
+  "ai.hand.dontShowAgain": "No ho tornis a mostrar",
   "ai.hand.missing": "FineNotes: la teva lletra no es pot escriure amb {chars}.",
   "ai.hand.noRoomLine": "FineNotes: la paraula empenyeria la seva línia fora de la pàgina.",
   "ai.hand.noRoom": "FineNotes: el text no cap en aquesta pàgina sota el quadre.",

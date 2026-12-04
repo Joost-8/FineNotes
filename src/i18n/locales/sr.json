@@ -4036,6 +4036,8 @@
   "ai.hand.needsSheetTitle": "Исправке вашим рукописом",
   "ai.hand.needsSheet": "Реч је исправљена у тексту. Да би се и исправљене речи поново писале вашим рукописом, прекопирајте најмање {min} редова листа за вежбу. Grape учи са истог листа.",
   "ai.hand.failed": "FineNotes: није могуће написати вашим рукописом.",
+  "ai.hand.writingInStyle": "Пише се вашим стилом…",
+  "ai.hand.dontShowAgain": "Не приказуј поново",
   "ai.hand.missing": "FineNotes: вашим рукописом не може да се напише {chars}.",
   "ai.hand.noRoomLine": "FineNotes: реч би гурнула ред ван странице.",
   "ai.hand.noRoom": "FineNotes: текст не стаје на ову страницу испод оквира.",

@@ -4,6 +4,7 @@
  * fixes the text, and the ink keeps its reading as label (RESEARCH-LOG 2026-11-25).
  */
 import { describe, expect, it, vi } from "vitest";
+import type { WriteWordInHand } from "../../src/view/word-check";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
 
@@ -27,6 +28,14 @@ const { WordCheck } = await import("../../src/view/word-check");
 const { parseCorrections, strokeKey } = await import("../../src/recognition/hwr/corrections");
 
 const FILE = "FineNotes assets/Handwriting sheets/corrections.json";
+
+/** A hand that writes the word as new ink `n1`. */
+const fakeHand = () => ({
+  offer: vi.fn(),
+  write: vi.fn(async (_text: string): Promise<readonly string[]> => ["n1"]),
+  writes: () => true,
+  picked: vi.fn(),
+});
 
 async function setup() {
   const store = new Map<string, string>();
@@ -65,7 +74,7 @@ function open(
   check: InstanceType<typeof WordCheck>,
   suggestion: { margin: number; words: string[] } | null,
   asked = false,
-  hand?: { offer: (t: string) => void; write: (t: string) => void; writes: (t: string) => boolean },
+  hand?: WriteWordInHand,
 ): Content {
   shown.length = 0;
   check.ask(
@@ -96,9 +105,11 @@ describe("the word card", () => {
 
   it("a spelling fix: the text says the meant word, the label stays the ink's, and that word is written in the hand", async () => {
     const { check, store } = await setup();
-    const hand = { offer: vi.fn(), write: vi.fn(), writes: () => true };
+    const hand = fakeHand();
     const card = open(check, { margin: 2.4, words: ["receive"] }, false, hand);
     card.onChip("receive");
+    // The underline goes at once, before the answer is saved.
+    expect(hand.picked).toHaveBeenCalledTimes(1);
     const [answer] = await saved(store);
     expect(answer).toMatchObject({
       kind: "mistake",
@@ -122,9 +133,36 @@ describe("the word card", () => {
 
   it("a spelling fix the model cannot write yet: the hand is asked to write, which starts its setup", async () => {
     const { check } = await setup();
-    const hand = { offer: vi.fn(), write: vi.fn(), writes: () => true };
+    const hand = fakeHand();
     open(check, { margin: 2.4, words: ["receive"] }, false, hand).onChip("receive");
     await vi.waitFor(() => expect(hand.write).toHaveBeenCalledWith("receive"));
+  });
+
+  it("a word put right, and the ink written for it, are not underlined again (no grey underline after the pick)", async () => {
+    const { check } = await setup();
+    const hand = fakeHand();
+    const note = "Notes/Week 3.notebook.md";
+    const misspelt = (strokeIds: string[]) => ({ text: "recieve", strokeIds });
+    expect(await check.flags(note, "p1", [misspelt(["n1"])])).toHaveLength(1);
+    open(check, { margin: 2.4, words: ["receive"] }, false, hand).onChip("receive");
+    await vi.waitFor(() => expect(hand.write).toHaveBeenCalled());
+    await vi.waitFor(async () =>
+      expect(await check.flags(note, "p1", [misspelt(["n1"])])).toEqual([]),
+    );
+    expect(await check.flags(note, "p1", [misspelt(["s1", "s2"])])).toEqual([]);
+    // Another word on the page is still checked.
+    expect(await check.flags(note, "p1", [misspelt(["s7"])])).toHaveLength(1);
+  });
+
+  it("a misread put right is never offered in the hand: on a reading card or through Grape misread it", async () => {
+    const { check, store } = await setup();
+    const hand = fakeHand();
+    open(check, { margin: 0.3, words: ["receive", "recline"] }, false, hand).onChip("receive");
+    expect(hand.picked).toHaveBeenCalledTimes(1);
+    await saved(store);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(hand.offer).not.toHaveBeenCalled();
+    expect(hand.write).not.toHaveBeenCalled();
   });
 
   it("asks a reading question when the ink fits list words as well: chips first, and a chip teaches", async () => {

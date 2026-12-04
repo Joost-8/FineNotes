@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Javítások a kezeddel",
   "ai.hand.needsSheet": "A szót javítottuk a szövegben. Hogy a javított szavakat a saját kezeddel is újraírja, másolj le legalább {min} sort a gyakorlólapról. A Grape ugyanabból a lapból tanul.",
   "ai.hand.failed": "FineNotes: nem sikerült a kézírásoddal leírni.",
+  "ai.hand.writingInStyle": "Írás a te stílusodban…",
+  "ai.hand.dontShowAgain": "Ne jelenjen meg újra",
   "ai.hand.missing": "FineNotes: a kézírásod nem írható le ezekkel: {chars}.",
   "ai.hand.noRoomLine": "FineNotes: a szó kitolná a sorát az oldalról.",
   "ai.hand.noRoom": "FineNotes: a szöveg nem fér el ezen az oldalon a doboz alatt.",

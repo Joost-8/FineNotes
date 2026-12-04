@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Korjaukset omalla käsialallasi",
   "ai.hand.needsSheet": "Sana korjattiin tekstiin. Jotta korjatut sanat kirjoitetaan uudelleen myös omalla käsialallasi, kopioi harjoituslomakkeesta vähintään {min} riviä. Grape oppii samasta lomakkeesta.",
   "ai.hand.failed": "FineNotes: omalla käsialallasi kirjoittaminen ei onnistunut.",
+  "ai.hand.writingInStyle": "Kirjoitetaan omalla tyylilläsi…",
+  "ai.hand.dontShowAgain": "Älä näytä uudelleen",
   "ai.hand.missing": "FineNotes: käsialaasi ei voi kirjoittaa merkeillä {chars}.",
   "ai.hand.noRoomLine": "FineNotes: sana työntäisi rivinsä sivun ulkopuolelle.",
   "ai.hand.noRoom": "FineNotes: teksti ei mahdu tälle sivulle laatikon alle.",

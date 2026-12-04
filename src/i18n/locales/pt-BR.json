@@ -3919,6 +3919,8 @@
   "ai.hand.needsSheetTitle": "Correções com a sua letra",
   "ai.hand.needsSheet": "A palavra foi corrigida no texto. Para que as palavras corrigidas também sejam reescritas com a sua própria letra, copie pelo menos {min} linhas da folha de prática. O Grape aprende com a mesma folha.",
   "ai.hand.failed": "FineNotes: não foi possível escrever com a sua letra.",
+  "ai.hand.writingInStyle": "Escrevendo no seu estilo…",
+  "ai.hand.dontShowAgain": "Não mostrar novamente",
   "ai.hand.missing": "FineNotes: a sua letra não consegue escrever {chars}.",
   "ai.hand.noRoomLine": "FineNotes: a palavra empurraria a linha para fora da página.",
   "ai.hand.noRoom": "FineNotes: o texto não cabe nesta página abaixo da caixa.",

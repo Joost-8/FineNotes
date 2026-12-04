@@ -3918,6 +3918,8 @@
   "ai.hand.needsSheetTitle": "Labojumi tavā rokrakstā",
   "ai.hand.needsSheet": "Vārds tika izlabots tekstā. Lai izlabotie vārdi tiktu arī pārrakstīti tavā rokrakstā, pārraksti vismaz {min} vingrinājumu lapas rindas. Grape mācās no tās pašas lapas.",
   "ai.hand.failed": "FineNotes: neizdevās uzrakstīt tavā rokrakstā.",
+  "ai.hand.writingInStyle": "Raksta tavā stilā…",
+  "ai.hand.dontShowAgain": "Vairs nerādīt",
   "ai.hand.missing": "FineNotes: tavu rokrakstu nevar uzrakstīt ar {chars}.",
   "ai.hand.noRoomLine": "FineNotes: vārds izspiestu rindu ārpus lappuses.",
   "ai.hand.noRoom": "FineNotes: teksts neietilpst lappusē zem lodziņa.",

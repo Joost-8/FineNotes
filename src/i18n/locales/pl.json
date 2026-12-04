@@ -4153,6 +4153,8 @@
   "ai.hand.needsSheetTitle": "Poprawki Twoim pismem",
   "ai.hand.needsSheet": "Słowo poprawiono w tekście. Aby poprawione słowa były też zapisywane na nowo Twoim własnym pismem, przepisz co najmniej {min} wierszy arkusza ćwiczeń. Grape uczy się z tego samego arkusza.",
   "ai.hand.failed": "FineNotes: nie udało się napisać tego Twoim pismem.",
+  "ai.hand.writingInStyle": "Pisanie w Twoim stylu…",
+  "ai.hand.dontShowAgain": "Nie pokazuj ponownie",
   "ai.hand.missing": "FineNotes: Twoim pismem nie da się napisać {chars}.",
   "ai.hand.noRoomLine": "FineNotes: słowo wypchnęłoby swój wiersz poza stronę.",
   "ai.hand.noRoom": "FineNotes: tekst nie mieści się na tej stronie pod polem.",

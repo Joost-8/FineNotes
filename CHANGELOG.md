@@ -63,6 +63,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Picking a spelling correction leaves nothing underlined, and the word
+  rewritten in your hand shows "Writing it in your style…" (with Don't show
+  again); putting right a word Grape misread no longer offers a rewrite.
 - Dragging a text box right after selecting it moves only the box: the page
   no longer scrolls with it under a finger, and the Pencil no longer starts
   a lasso under it (#389).

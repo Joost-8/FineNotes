@@ -283,6 +283,8 @@ export const ai = {
   "ai.hand.missing": "FineNotes: your handwriting cannot be written with {chars}.",
   "ai.hand.noRoomLine": "FineNotes: the word would push its line off the page.",
   "ai.hand.noRoom": "FineNotes: the text does not fit on this page below the box.",
+  "ai.hand.writingInStyle": "Writing it in your style…",
+  "ai.hand.dontShowAgain": "Don't show again",
   "ai.task.edit": "Edit task",
   "ai.task.make": "Make a task",
   "ai.task.note":

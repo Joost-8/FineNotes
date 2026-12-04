@@ -599,6 +599,8 @@ export interface GoodObsidianSettings {
   settingsOpen: string[];
   /** The iPad's "switch off Scribble" tip was dismissed with its ✕. */
   scribbleTipDismissed: boolean;
+  /** "Writing it in your style" no longer shows while a corrected word is rewritten. */
+  writingNoticeOff: boolean;
 
   /**
    * The calculator's switches and its history per notebook path. Checked
@@ -767,6 +769,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
 
   settingsOpen: [],
   scribbleTipDismissed: false,
+  writingNoticeOff: false,
 };
 
 /** A stored laser colour, or the built-in red when a vault contains bad data. */

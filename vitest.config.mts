@@ -192,6 +192,8 @@ export default defineConfig({
         "src/view/pointer-hud.ts",
         "src/view/surface-size.ts",
         "src/view/write-hold.ts",
+        "src/view/settled-words.ts",
+        "src/view/writing-notice.ts",
         "src/view/hold-press.ts",
         "src/view/quiet-work.ts",
         "src/view/pdf-worker-text.ts",

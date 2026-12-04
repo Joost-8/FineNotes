@@ -4153,6 +4153,8 @@
   "ai.hand.needsSheetTitle": "Opravy vaším rukopisem",
   "ai.hand.needsSheet": "Slovo bylo opraveno v textu. Aby se opravená slova znovu psala i vaším vlastním rukopisem, opište alespoň {min} řádků z cvičného listu. Grape se učí ze stejného listu.",
   "ai.hand.failed": "FineNotes: nepodařilo se napsat to vaším rukopisem.",
+  "ai.hand.writingInStyle": "Píšu to vaším stylem…",
+  "ai.hand.dontShowAgain": "Znovu nezobrazovat",
   "ai.hand.missing": "FineNotes: váš rukopis nelze napsat pomocí {chars}.",
   "ai.hand.noRoomLine": "FineNotes: slovo by vytlačilo svůj řádek mimo stránku.",
   "ai.hand.noRoom": "FineNotes: text se na této stránce pod rámeček nevejde.",
