@@ -1923,6 +1923,9 @@ export class InkView extends TextFileView {
     this.penIsDown = down;
     window.clearTimeout(this.quietTimer);
     this.quietTimer = 0;
+    // The word check waits for a longer rest, from this lift (write-hold.ts).
+    window.clearTimeout(this.wordCheckTimer);
+    this.wordCheckTimer = 0;
     const t = performance.now();
     if (down) {
       this.readStop.abort();
@@ -1940,16 +1943,20 @@ export class InkView extends TextFileView {
     // Waited too long: made now, in the gap between two strokes.
     if (this.writeHold.overdue(t)) void this.saveNow();
     this.quietTimer = window.setTimeout(() => this.penQuiet(), this.writeHold.quietIn(t));
+    if (this.wordsChecked && !this.onPdfTab)
+      this.wordCheckTimer = window.setTimeout(
+        () => void this.checkPageInView(),
+        this.writeHold.checkQuietIn(t),
+      );
   }
 
   /**
-   * The pen has been up a moment: check the words just written, rasterise what waited,
+   * The pen has been up a moment: rasterise what waited,
    * and make the save that did once the pen has rested a little longer (write-hold.ts).
    */
   private penQuiet(): void {
     this.quietTimer = 0;
     this.quietWork.flush();
-    if (!this.onPdfTab) void this.checkPageInView();
     this.pdfCache?.setHeld(false);
     this.pdfText?.setHeld(false);
     if (!this.writeHold.savePending) return;
@@ -4474,7 +4481,7 @@ export class InkView extends TextFileView {
         this.writeTranscripts([{ page: step.page, text, hash: step.hash, device: true }]);
       }
       await this.offerHandwrittenLinks(step.page, reading);
-      await this.checkWords(step.page, step.hash, reading);
+      await this.checkWords(step.page, step.hash, reading, signal);
       this.scheduleDeviceReading(DEVICE_READ_NEXT_MS);
     } finally {
       guard.end();
@@ -4541,7 +4548,7 @@ export class InkView extends TextFileView {
         signal,
       });
       if (this.surface === surface && surface.document.pages.includes(page)) {
-        await this.checkWords(page, hash, reading);
+        await this.checkWords(page, hash, reading, signal);
       }
     } catch {
       // The model failed to load, the page could not be read, or the pen landed
@@ -4551,8 +4558,17 @@ export class InkView extends TextFileView {
     }
   }
 
-  /** Underline the words of a page just read that Grape may have misread. */
-  private async checkWords(page: Page, hash: string, reading: PageReading): Promise<void> {
+  /**
+   * Underline the words of a page just read that Grape may have misread. A
+   * pen landing on the way (`stop`) shows nothing: the word may be half
+   * written, and the next rest checks the page again.
+   */
+  private async checkWords(
+    page: Page,
+    hash: string,
+    reading: PageReading,
+    stop: AbortSignal,
+  ): Promise<void> {
     const file = this.file;
     const surface = this.surface;
     if (!file || !surface) return;
@@ -4568,8 +4584,15 @@ export class InkView extends TextFileView {
     // A page in another language is checked against its own pack, if any (word-check.ts flags).
     const language = reading.language ?? "en";
     const flagged = await this.plugin.wordCheck.flags(file.path, page.id, words, language);
+    const landed = (): boolean => {
+      if (!stop.aborted) return false;
+      if (this.checkedWords.get(page.id) === checked) this.checkedWords.delete(page.id);
+      return true;
+    };
+    if (landed()) return;
     this.showFlags(page.id, flagged, language);
     checked.suggestions = await this.suggestFor(reading, flagged);
+    if (landed()) return;
     this.showFlags(page.id, flagged, language, checked);
   }
 
