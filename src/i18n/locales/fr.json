@@ -3415,7 +3415,7 @@
   "notebooks.tips.homePreview.title": "Jeter un œil dans un carnet",
   "notebooks.tips.homePreview.body": "Sur Accueil, un toucher sur une couverture montre un aperçu de ses pages. Un second toucher l'ouvre.",
   "notebooks.tips.homeDrag.title": "Glisser dans des dossiers",
-  "notebooks.tips.homeDrag.body": "Sur Accueil, faites glisser la couverture d'un carnet sur un dossier pour l'y déplacer.",
+  "notebooks.tips.homeDrag.body": "Sur Accueil, maintenez la couverture d'un carnet, puis faites-la glisser sur un dossier pour l'y déplacer. Maintenez-la immobile un instant de plus pour le sélectionner.",
   "notebooks.tips.folderColour.title": "Colorer vos dossiers",
   "notebooks.tips.folderColour.body": "Sur Accueil, ouvrez le menu ⌄ d'un dossier et choisissez Style… pour en régler la couleur et l'icône.",
   "notebooks.tips.newBoard.title": "Tableaux infinis",

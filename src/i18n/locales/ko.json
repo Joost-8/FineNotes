@@ -3304,7 +3304,7 @@
   "notebooks.tips.homePreview.title": "노트북 미리보기",
   "notebooks.tips.homePreview.body": "홈에서 표지를 한 번 탭하면 페이지 미리보기가 나와요. 한 번 더 탭하면 열려요.",
   "notebooks.tips.homeDrag.title": "폴더로 끌어넣기",
-  "notebooks.tips.homeDrag.body": "홈에서 노트북 표지를 폴더 위로 끌면 그 폴더로 이동해요.",
+  "notebooks.tips.homeDrag.body": "홈에서 노트북 표지를 길게 누른 채 폴더 위로 끌면 그 폴더로 이동해요. 조금 더 오래 가만히 누르면 선택돼요.",
   "notebooks.tips.folderColour.title": "폴더 색상 꾸미기",
   "notebooks.tips.folderColour.body": "홈에서 폴더의 ⌄ 메뉴를 열고 스타일…을 선택하면 색상과 아이콘을 고를 수 있어요.",
   "notebooks.tips.newBoard.title": "끝없는 보드",

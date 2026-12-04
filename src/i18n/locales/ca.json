@@ -3438,7 +3438,7 @@
   "notebooks.tips.homePreview.title": "Fes una ullada a un quadern",
   "notebooks.tips.homePreview.body": "A Inici, un toc a una coberta mostra una previsualització de les pàgines. Un segon toc l'obre.",
   "notebooks.tips.homeDrag.title": "Arrossega a carpetes",
-  "notebooks.tips.homeDrag.body": "A Inici, arrossega la coberta d'un quadern sobre una carpeta per moure'l-hi.",
+  "notebooks.tips.homeDrag.body": "A Inici, mantén premuda la coberta d'un quadern i arrossega-la sobre una carpeta per moure'l-hi. Mantén-la quieta una mica més per seleccionar-lo.",
   "notebooks.tips.folderColour.title": "Posa color a les carpetes",
   "notebooks.tips.folderColour.body": "A Inici, obre el menú ⌄ d'una carpeta i tria Estil… per escollir-ne el color i la icona.",
   "notebooks.tips.newBoard.title": "Pissarres infinites",

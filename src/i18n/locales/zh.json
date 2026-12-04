@@ -3304,7 +3304,7 @@
   "notebooks.tips.homePreview.title": "预览笔记本",
   "notebooks.tips.homePreview.body": "在主页点一下封面可预览它的页面。再点一下即可打开。",
   "notebooks.tips.homeDrag.title": "拖到文件夹",
-  "notebooks.tips.homeDrag.body": "在主页把笔记本封面拖到文件夹上，即可移到那里。",
+  "notebooks.tips.homeDrag.body": "在主页按住笔记本封面，再拖到文件夹上，即可移到那里。多按住不动一会儿则可选中它。",
   "notebooks.tips.folderColour.title": "为文件夹上色",
   "notebooks.tips.folderColour.body": "在主页打开文件夹的 ⌄ 菜单，选择“样式…”即可挑选颜色和图标。",
   "notebooks.tips.newBoard.title": "无限白板",

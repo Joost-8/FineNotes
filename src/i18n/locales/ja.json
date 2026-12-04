@@ -3304,7 +3304,7 @@
   "notebooks.tips.homePreview.title": "ノートブックをのぞく",
   "notebooks.tips.homePreview.body": "ホームで表紙を一度タップするとページのプレビューが出ます。もう一度タップで開きます。",
   "notebooks.tips.homeDrag.title": "フォルダへドラッグ",
-  "notebooks.tips.homeDrag.body": "ホームで、ノートブックの表紙をフォルダへドラッグすると移動できます。",
+  "notebooks.tips.homeDrag.body": "ホームで、ノートブックの表紙を長押ししてからフォルダへドラッグすると移動できます。そのまま少し長く押し続けると選択できます。",
   "notebooks.tips.folderColour.title": "フォルダに色をつける",
   "notebooks.tips.folderColour.body": "ホームでフォルダの⌄メニューを開き、「スタイル…」を選ぶと、色とアイコンを選べます。",
   "notebooks.tips.newBoard.title": "無限ボード",

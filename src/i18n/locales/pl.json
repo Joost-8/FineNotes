@@ -3637,7 +3637,7 @@
   "notebooks.tips.homePreview.title": "Zerknij do notatnika",
   "notebooks.tips.homePreview.body": "Na stronie głównej jedno dotknięcie okładki pokazuje podgląd stron. Drugie ją otwiera.",
   "notebooks.tips.homeDrag.title": "Przeciągaj do folderów",
-  "notebooks.tips.homeDrag.body": "Na stronie głównej przeciągnij okładkę notatnika na folder, by go tam przenieść.",
+  "notebooks.tips.homeDrag.body": "Na stronie głównej przytrzymaj okładkę notatnika, a potem przeciągnij ją na folder, by go tam przenieść. Przytrzymaj ją chwilę dłużej w miejscu, by go zaznaczyć.",
   "notebooks.tips.folderColour.title": "Pokoloruj foldery",
   "notebooks.tips.folderColour.body": "Na stronie głównej otwórz menu ⌄ folderu i wybierz Styl…, aby wybrać jego kolor i ikonę.",
   "notebooks.tips.newBoard.title": "Nieskończone tablice",
