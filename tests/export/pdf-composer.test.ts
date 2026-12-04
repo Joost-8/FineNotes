@@ -110,6 +110,36 @@ describe("PDF composition", () => {
     },
   );
 
+  it.each([1, 2, 3])(
+    "places a page rotated %i quarter turns as the PDF's own /Rotate would (Rotate page)",
+    async (turn) => {
+      const pageStream = async (rotation: number, pageTurn: 0 | 1 | 2 | 3) => {
+        const composer = await PdfComposer.create("Turned", () => source(rotation));
+        const sideways = turn % 2 === 1;
+        const page = {
+          ...blankPage(
+            "p1",
+            sideways ? { width: 1400, height: 1000 } : { width: 1000, height: 1400 },
+          ),
+          backdrop: {
+            kind: "pdf" as const,
+            path: "slides.pdf",
+            page: 0,
+            ...(pageTurn ? { turn: pageTurn as 1 | 2 | 3 } : {}),
+          },
+        };
+        await composer.addPdf(page, overlay);
+        const doc = await PDFDocument.load(await composer.save());
+        const contents = doc.getPage(0).node.Contents() as PDFArray;
+        const stream = doc.context.lookup(contents.asArray()[0]) as PDFRawStream;
+        return Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+      };
+      const turned = await pageStream(0, turn as 1 | 2 | 3);
+      expect(turned).toBe(await pageStream(90 * turn, 0));
+      expect(turned).not.toBe(await pageStream(0, 0));
+    },
+  );
+
   it("exports ordinary JPEG pages alongside preserved PDF pages, with multiply highlighting", async () => {
     const composer = await PdfComposer.create("Mixed", () => source());
     await composer.addImage({

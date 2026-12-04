@@ -16,6 +16,11 @@ import type { Rows, TaggedLine } from "../writer/rows";
 /** Tags this module's messages. */
 export const HWR_TAG = "fineNotesHwr";
 
+/** Stop the page reading `cancel` (its request's id): the pen landed. No reply of its own. */
+export interface HwrCancel {
+  cancel: number;
+}
+
 export type HwrRequest =
   /** Parse a recogniser file (the bytes are transferred). */
   | { type: "load"; bytes: ArrayBuffer }

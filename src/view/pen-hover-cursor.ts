@@ -99,6 +99,7 @@ export class PenHoverCursor {
       this.clientY,
       this.host.getBoundingClientRect(),
       cursor,
+      this.host.win.devicePixelRatio,
     );
     this.el.setCssStyles({ transform: `translate(${at.x}px, ${at.y}px)` });
   }

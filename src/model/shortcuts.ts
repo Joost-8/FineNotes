@@ -126,6 +126,7 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
     line("toolbar.shortcut.nextPage", [key("Page Down"), fixedKey("→")], {
       binding: "view.next-page",
     }),
+    line("toolbar.searchNotebook", [key("Mod", "F")], { binding: "view.search" }),
     line("toolbar.shortcut.sheet.toggleList", [key("?")], { binding: "view.shortcuts" }),
   ]),
   group("toolbar.shortcut.group.stylus", [

@@ -23,6 +23,7 @@ import { t } from "../i18n/translate";
 import type { AiMenuItem } from "../recognition/ai-menu-model";
 import { menuAnchor, menuPlace } from "./bar-dock-model";
 import { docOf, shownDoc, winOf } from "./host-window";
+import { menuDrop } from "./menu-drop";
 import { type NeatnessControl, renderNeatnessRow } from "./neatness-row";
 
 const POPOVER_WIDTH = 320;
@@ -261,7 +262,7 @@ export class AiMenuPopover {
     // held to the room there, so a menu that does not fit scrolls (styles.css)
     // instead of running off the screen, however its height was measured.
     const top = r.bottom + 6;
-    const room = Math.max(160, winOf(this.el).innerHeight - top - 8);
+    const room = Math.max(160, winOf(this.el).innerHeight - top - menuDrop(this.el) - 8);
     this.el.setCssStyles({ left: `${left}px`, top: `${top}px`, maxHeight: `${room}px` });
   }
 

@@ -56,6 +56,7 @@ import { marginLinePlan, ruledArea } from "../model/paper-extras";
 import { TEXTURES, type TextureRegion, isDarkTextureGround, textureMarks } from "./paper-texture";
 import { type InkShade, NIGHT_PAPER, nightColor, nightRule, paperFlips } from "./night";
 import { t } from "../i18n/translate";
+import { wrapText } from "./text-layout";
 
 /** Colours a page is painted with. Chrome colours come from Obsidian's CSS vars;
  *  these are the *paper*, which is deliberately theme-independent. */
@@ -1298,10 +1299,11 @@ const WRITING_LINES: Partial<Record<Ruling, (g: PageGeometry, s: number) => Line
 
 /**
  * The lines a page with this backdrop is written on, or none: PDF pages,
- * blank paper, grids, planners, music and covers have no lines.
+ * blank paper, grids, planners, music and covers have no lines, and nor
+ * has a rotated page, whose lines run down it (`model/page-turn.ts`).
  */
 export function writingLines(backdrop: Backdrop, geometry: PageGeometry): LineBlock[] {
-  if (backdrop.kind === "pdf") return [];
+  if (backdrop.kind === "pdf" || backdrop.turn !== undefined) return [];
   if (!Object.prototype.hasOwnProperty.call(WRITING_LINES, backdrop.kind)) return [];
   const plan = WRITING_LINES[backdrop.kind];
   if (!plan) return [];
@@ -1665,6 +1667,9 @@ function drawPrinted(
   ctx.restore();
 }
 
+/** A very long vault path stops here: the box stays a label, not a page of text. */
+const MISSING_LINES = 5;
+
 /**
  * Placeholder drawn when a PDF backdrop cannot be resolved (file missing,
  * page index out of range, pdf.js unavailable).
@@ -1681,33 +1686,45 @@ export function drawMissingSource(
 ): void {
   fillPaper(ctx, geometry, theme);
 
-  const pad = 24;
-  const boxH = 34;
-  const boxW = Math.min(geometry.width - pad * 2, 520);
+  // Sized to the page, so it can be read with the whole page in view, and near
+  // the top, so a portrait page shows it before it is scrolled.
+  const size = Math.max(12, Math.min(40, geometry.width * 0.032));
+  const pad = size;
+  const maxText = Math.max(size, Math.min(size * 26, geometry.width - pad * 4));
 
   ctx.save();
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = theme.marker;
-  ctx.globalAlpha = 0.12;
-  ctx.fillRect(pad, pad, boxW, boxH);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = theme.marker;
-  ctx.lineWidth = 1;
-  ctx.setLineDash([4, 3]);
-  ctx.strokeRect(pad + 0.5, pad + 0.5, boxW, boxH);
-  ctx.setLineDash([]);
-  ctx.fillStyle = theme.marker;
   // Canvas `font` is a CSS font shorthand string, not a style declaration:
   // `var(--…)` does not resolve here, so name real families.
-  ctx.font = '16px system-ui, -apple-system, "Segoe UI", sans-serif';
+  ctx.font = `${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   ctx.textBaseline = "middle";
-  // Canvas has no text clipping; keep the label inside the marker box.
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(pad, pad, boxW, boxH);
-  ctx.clip();
-  ctx.fillText(label, pad + 12, pad + boxH / 2);
-  ctx.restore();
+  // Never "start": on a canvas in a right-to-left interface that is the right.
+  ctx.textAlign = "center";
+  const measure = (text: string): number => ctx.measureText(text).width;
+  const wrapped = wrapText(label, maxText, measure).map((line) => line.text.trim());
+  // Too long for the box: the middle goes, so the file's name at the end stays.
+  const lines =
+    wrapped.length <= MISSING_LINES
+      ? wrapped
+      : [...wrapped.slice(0, 2), "…", ...wrapped.slice(3 - MISSING_LINES)];
+  const pitch = size * 1.4;
+  const boxW = Math.min(geometry.width - pad * 2, Math.max(...lines.map(measure)) + pad * 2);
+  const boxH = lines.length * pitch + pad;
+  const left = (geometry.width - boxW) / 2;
+  const top = Math.max(pad, geometry.height * 0.16);
+
+  ctx.fillStyle = theme.marker;
+  ctx.globalAlpha = 0.12;
+  ctx.fillRect(left, top, boxW, boxH);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = theme.marker;
+  ctx.lineWidth = Math.max(1, size / 16);
+  ctx.setLineDash([size / 4, size / 5]);
+  ctx.strokeRect(left, top, boxW, boxH);
+  ctx.setLineDash([]);
+  ctx.fillStyle = theme.marker;
+  lines.forEach((line, i) => {
+    ctx.fillText(line, geometry.width / 2, top + pad / 2 + pitch * (i + 0.5));
+  });
   ctx.restore();
 }
 

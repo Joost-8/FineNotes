@@ -16,6 +16,7 @@ import {
   canvasFont,
   cornerRadiusOf,
   decorationMetrics,
+  fitRoom,
   fitTextWidth,
   layoutTextBox,
   textDecorationOf,
@@ -174,6 +175,35 @@ describe("drawing helpers", () => {
     expect(m.underline).toBeGreaterThan(0);
     expect(m.strike).toBeLessThan(0);
     expect(decorationMetrics(4).thickness).toBe(1);
+  });
+});
+
+describe("fitRoom", () => {
+  it("is the page's width less the box's x for an upright box", () => {
+    expect(fitRoom({ x: 100, y: 50 }, 800, 600)).toBe(700);
+    expect(fitRoom({ x: 100, y: 50, rotation: 0 }, 800, 600)).toBe(700);
+  });
+
+  it("runs down the page for a box turned a quarter, as on a rotated page", () => {
+    // Near the right edge, a turned box still has the page's height below it.
+    expect(fitRoom({ x: 780, y: 50, rotation: Math.PI / 2 }, 800, 600)).toBeCloseTo(550);
+    expect(fitRoom({ x: 780, y: 500, rotation: -Math.PI / 2 }, 800, 600)).toBeCloseTo(500);
+    expect(fitRoom({ x: 700, y: 50, rotation: Math.PI }, 800, 600)).toBeCloseTo(700);
+  });
+
+  it("keeps the upright room for a box tilted by anything but quarters", () => {
+    // A tilted heading in an older notebook wraps as it always did.
+    expect(fitRoom({ x: 40, y: 30, rotation: -0.1 }, 595, 842)).toBe(555);
+    expect(fitRoom({ x: 0, y: 0, rotation: Math.PI / 4 }, 800, 100)).toBe(800);
+  });
+
+  it("takes a quarter turn met by rounding as a quarter turn", () => {
+    const r = Math.PI / 2 + 1e-9;
+    expect(fitRoom({ x: 780, y: 50, rotation: r }, 800, 600)).toBeCloseTo(550);
+  });
+
+  it("is never less than nothing", () => {
+    expect(fitRoom({ x: 10, y: 700, rotation: Math.PI / 2 }, 800, 600)).toBe(0);
   });
 });
 

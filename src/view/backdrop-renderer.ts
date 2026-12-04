@@ -34,6 +34,7 @@ import {
   visiblePdfArea,
 } from "../canvas/pdf-raster";
 import type { Bounds, Backdrop, PageGeometry, PdfBackdrop, PdfFrame } from "../model/document";
+import { turnMatrix, turnOf, turnedSize, unturnBounds } from "../model/page-turn";
 import {
   type PdfBackdropCache,
   type PdfEntry,
@@ -126,7 +127,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const entry = await this.pdf.renderExact(
       backdrop.path,
       backdrop.page,
-      inFrame(backdrop, geometry).geometry,
+      sourceOf(backdrop, geometry).geometry,
       deviceScale,
     );
     this.exact = { path: backdrop.path, page: backdrop.page, entry };
@@ -193,16 +194,16 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const sides = new Set<string>();
     // The page being read shows the most; only a page showing less than it,
     // and little of itself, is a side page. A lone page zoomed far in is not.
-    const shows = (at: ReturnType<typeof inFrame>, item: { region: Bounds }) =>
+    const shows = (at: ReturnType<typeof sourceOf>, item: { region: Bounds }) =>
       shownArea(at.geometry, at.region ?? item.region);
     let most = 0;
     for (const item of visible) {
       if (item.backdrop.kind !== "pdf") continue;
-      most = Math.max(most, shows(inFrame(item.backdrop, item.geometry, item.region), item));
+      most = Math.max(most, shows(sourceOf(item.backdrop, item.geometry, item.region), item));
     }
     for (const item of visible) {
       if (item.backdrop.kind !== "pdf") continue;
-      const at = inFrame(item.backdrop, item.geometry, item.region);
+      const at = sourceOf(item.backdrop, item.geometry, item.region);
       const { backdrop, geometry } = at;
       const region = at.region ?? item.region;
       const side = shows(at, item) < most && this.isSide(backdrop, geometry, region);
@@ -286,7 +287,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     let bytes = 0;
     for (const item of near) {
       if (item.backdrop.kind !== "pdf") continue;
-      const { backdrop, geometry } = inFrame(item.backdrop, item.geometry);
+      const { backdrop, geometry } = sourceOf(item.backdrop, item.geometry);
       const cost = imageBytes(geometry, pageRasterScale(geometry, level));
       // Always the next one, however large.
       if (out.length > 0 && bytes + cost > room) break;
@@ -319,11 +320,11 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     },
   ): void {
     const theme = target?.paper ?? this.theme;
-    if (backdrop.kind !== "pdf") {
+    if (backdrop.kind !== "pdf" && !backdrop.turn) {
       drawSynthetic(ctx, backdrop, geometry, theme, weight, target?.region, target?.phase);
       return;
     }
-    if (backdrop.frame) {
+    if (backdrop.kind === "pdf" && backdrop.frame) {
       const at = inFrame(backdrop, geometry, target?.region);
       ctx.save();
       ctx.beginPath();
@@ -338,6 +339,11 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       ctx.restore();
       return;
     }
+    if (turnOf(backdrop) !== 0) {
+      this.paintTurned(ctx, backdrop, geometry, weight, target);
+      return;
+    }
+    if (backdrop.kind !== "pdf") return;
     // Inverted or kept, the page is painted as it is first.
     const invert = pageLook(backdrop, theme).night;
     const paper = theme.night ? LIGHT_PAPER : theme;
@@ -411,6 +417,33 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     if (invert) invertPdfArea(ctx, geometry.width, geometry.height, draws);
   }
 
+  /**
+   * A rotated page (Rotate page): its paper or PDF page painted as it lies,
+   * turned into the page. The PDF is asked for at its own size, so the
+   * rasters it already had are the ones drawn.
+   */
+  private paintTurned(
+    ctx: CanvasRenderingContext2D,
+    backdrop: Backdrop,
+    geometry: PageGeometry,
+    weight: number,
+    target?: Parameters<BackdropPainter["paint"]>[4],
+  ): void {
+    const turn = turnOf(backdrop);
+    const source = turnedSize(geometry, turn);
+    const { turn: _turn, ...plain } = backdrop;
+    // A grid's phase runs on over joined pages, which a rotated page never is.
+    const { region, phase: _phase, ...rest } = target ?? { deviceScale: this.scale };
+    const local = region && unturnBounds(region, turn, source.width, source.height);
+    ctx.save();
+    ctx.transform(...turnMatrix(turn, source.width, source.height));
+    this.paint(ctx, plain, source, weight, {
+      ...rest,
+      ...(local ? { region: local } : {}),
+    });
+    ctx.restore();
+  }
+
   /** For the diagnostic HUD: see {@link PdfBackdropCache.diagnostics}. */
   diagnostics(): string {
     return this.pdf?.diagnostics() ?? "pdf=-";
@@ -423,7 +456,13 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     geometry: PageGeometry,
   ): Promise<void> {
     if (backdrop.kind !== "pdf") {
-      drawSynthetic(ctx, backdrop, geometry, this.theme);
+      const turn = turnOf(backdrop);
+      const source = turnedSize(geometry, turn);
+      const { turn: _turn, ...plain } = backdrop;
+      ctx.save();
+      if (turn !== 0) ctx.transform(...turnMatrix(turn, source.width, source.height));
+      drawSynthetic(ctx, plain, source, this.theme);
+      ctx.restore();
       return;
     }
     if (!this.pdf) {
@@ -431,17 +470,14 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       return;
     }
     if (backdrop.annotations === false) this.pdf.skipAnnotations(backdrop.path);
-    const at = inFrame(backdrop, geometry);
+    const at = sourceOf(backdrop, geometry);
     const entry = await this.pdf.resolve(backdrop.path, backdrop.page, this.scale, {
       geometry: at.geometry,
     });
     const frame = backdrop.frame;
-    if (!frame) {
-      this.paintEntry(ctx, entry, geometry, this.theme, []);
-      return;
-    }
     ctx.save();
-    ctx.translate(frame.x, frame.y);
+    if (frame) ctx.translate(frame.x, frame.y);
+    if (at.turn !== 0) ctx.transform(...turnMatrix(at.turn, at.geometry.width, at.geometry.height));
     this.paintEntry(ctx, entry, at.geometry, this.theme, []);
     ctx.restore();
   }
@@ -509,6 +545,30 @@ function inFrame(
     backdrop: plain,
     geometry: { ...geometry, width: frame.width, height: frame.height },
     ...(local ? { region: local } : {}),
+  };
+}
+
+/**
+ * A PDF page as its source lies: in its frame ({@link inFrame}), then turned
+ * back if the page was rotated (Rotate page), with `region` taken along.
+ * What the PDF cache is asked for, so a rotated page uses the rasters it
+ * always had; {@link BackdropPainter.paint} draws them turned.
+ */
+function sourceOf(
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+  region?: Bounds,
+): { backdrop: PdfBackdrop; geometry: PageGeometry; region?: Bounds; turn: number } {
+  const at = inFrame(backdrop, geometry, region);
+  const turn = turnOf(at.backdrop);
+  if (turn === 0) return { ...at, turn };
+  const { turn: _turn, ...plain } = at.backdrop;
+  const source = turnedSize(at.geometry, turn);
+  return {
+    backdrop: plain,
+    geometry: source,
+    ...(at.region ? { region: unturnBounds(at.region, turn, source.width, source.height) } : {}),
+    turn,
   };
 }
 

@@ -11,6 +11,103 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **Room for notes below slides.** Import PDF › Write on it has a Room for notes row: none, beside or below each page. The page grows with lined paper and the slide keeps its size. ⋯ › Margin has a fifth side, Room below (discussion #383).
+- **Rotate page** in a page's menu in the page sidebar turns the page a
+  quarter turn clockwise with everything on it, so a slide that came in
+  sideways is turned upright in FineNotes; exports keep the turn (#387).
+- **Copy page and Paste page** in a page's menu in the page sidebar: copy a
+  page in one notebook or imported PDF and paste it after any page of
+  another, with its paper (the PDF page included), ink, text boxes and
+  pictures (#387).
+- **Export without annotations**: in a notebook made from a PDF, the pen switch in the Export dialog leaves your ink, highlights, text boxes and pictures out, so the PDF exports clean; the next export starts with them again (#387).
+- **Text box height**: a text box has a pill on its top and bottom edge too, which makes the box taller or shorter without changing the size of its text; the drag stops at the text, and dragged back to the text the box grows with what you type again; text typed past a set height scrolls inside the box (#387).
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+- **Seven new tips**: copy into other apps, the pen's cursor, a laser of
+  your own, Lock toolbar, keeping tool options open, adding up a column,
+  and Grape learning the words you correct. "Text into your handwriting"
+  now says it needs the practice lines.
+
+### Changed
+
+- **The pen's cursor looks like the pen in hand** (discussion #400): under a
+  Pencil hovering over the iPad the dot is the size of the line it writes
+  instead of up to eight times as wide, the highlighter shows a circle as wide as it marks (a
+  bar with the chisel tip), and a slow move glides.
+- **Full screen hides the iPad's status bar too** (discussion #400): the
+  clock and battery go while you are in a notebook shown full screen, and
+  come back in any other tab or when full screen is off.
+- **Cmd/Ctrl+F searches the notebook**, unless you gave that key to something
+  else, here or in Obsidian's Hotkeys; change it under Settings › Shortcuts
+  (#400).
+- **A page whose PDF is not on the device says so**: "Missing PDF" and where it
+  should be, centred near the top of the page at a size you can read (it was a small
+  grey line in the corner, its path cut off); a PDF that is there but cannot
+  be read is named (discussion #400).
+- **Make shapes snaps boxes level and sizes without turning** (discussion
+  #382): a box sketched within 15° of level snaps level; while you still
+  hold, moving the pen resizes a closed shape at its angle (lines and arrows
+  still turn); a turned shape's selection frame, handles and knob lie along
+  its own sides, and it shows no side dots for linking (a level one does).
+- A selection made with the rectangular lasso shows its resize handles
+  straight away; the button beside ⋯ still hides them.
+
+### Fixed
+
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+- Writing again right after a pause no longer competes with the work FineNotes
+  does in the background while you rest: reading a page of handwriting on
+  the device stops as soon as the pen touches the page, and a big
+  notebook's first save and the search for the next page to read no longer
+  hold the app in one block (#275).
+- Customize toolbar on an upright iPad, or with several pens on the bar: the
+  tray no longer covers the bar's second line, and a pen carried onto the bar
+  lands on the line it is over (discussion #400).
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
+
+### Added
+
+- Two new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
+  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
+  circled.
+- Three new sets of colours: Crimson, Lagoon and Graphite.
+
+### Changed
+
+- Dropdowns inside a menu take the shape of the style: square in Retro,
+  bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
+  Default's round shape in every style.
+- Looks, corrected. The selected tool is easier to see in the light Nord,
+  Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
+  darker). Material and Fluent keep their bars neutral and leave the accent
+  to what is selected. The Paper style is now called Line. The Compact style
+  is gone, since its tools were smaller than a finger needs; if you used it,
+  FineNotes now shows Default.
+
+### Fixed
+
+- Search this notebook in a big book: typing and reading the book's text no
+  longer hold up the app, in the sidebar or the list of pages. Pressing several
+  results one after another stays on the last one; an earlier result could fly
+  the page back (#400).
+- Dragging a text box right after selecting it moves only the box: the page
+  no longer scrolls with it under a finger, and the Pencil no longer starts
+  a lasso under it (#389).
+- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
+- The Line and Fluent looks draw their line under the selected tool; it
+  never showed.
+- Looks in a dark theme: Soft no longer has a white glow round its bars,
+  Glass loses its bright rim, and Brutalist and Retro cast a black shadow
+  instead of a pale block, under the lasso's bars too.
+- The Retro look no longer breaks a long name inside the word in the ⋯ panel.
 
 ## [3.0.0] - 2026-11-30
 

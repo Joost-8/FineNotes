@@ -28,6 +28,7 @@ import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
 import { isTape, tapeColorOf, tapeHeightOf, tapeHeightsOf, tapeModeOf } from "../model/cover-tape";
 import { notebookKeyScope } from "./notebook-keys";
+import { findKeyHost, findKeyIsHosts } from "./find-key";
 import {
   Menu,
   Notice,
@@ -83,14 +84,16 @@ import {
   notebookIdOf,
   readDeviceFileName,
 } from "../model/device-pages";
-import {
-  DevicePagesWriter,
-  legacyPayload,
-  movedNotebook,
-  randomId,
-} from "../model/device-pages-writer";
+import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
-import { DevicePagesSession, deviceIdOf } from "./device-pages-session";
+import {
+  DevicePagesSession,
+  type PlannedMove,
+  inSlices,
+  deviceIdOf,
+  planMove,
+  plannedMove,
+} from "./device-pages-session";
 import { BackgroundSaver } from "./background-save";
 import type { RecognitionProvider } from "../recognition/provider";
 import { MANUAL_PROVIDER_ID } from "../recognition/manual";
@@ -173,7 +176,7 @@ import {
 } from "../recognition/ai-client";
 import { InkSurface, type SearchFocus } from "./ink-surface";
 import { PdfBackdropCache } from "./pdf-backdrop";
-import { PdfTextCache } from "./pdf-text-source";
+import { PdfTextCache, pdfSearchText } from "./pdf-text-source";
 import { type PdfTabReadHost, askPdfTabs, readPdfTab, slideText } from "./ask-pdf-tab-read";
 import {
   type AskPdfReading,
@@ -447,6 +450,7 @@ import { LinkSuggestModal } from "./link-modal";
 import { type ReadingContext, inkForReading, readingText } from "./handwriting";
 import { pageWords } from "../recognition/hwr/page-words";
 import { type HandwrittenLink, findHandwrittenLinks } from "../recognition/handwritten-links";
+import { wasStopped } from "../recognition/hwr/page-run";
 import type { PageReading } from "../recognition/hwr/recognizer";
 import type { PageLanguage } from "../recognition/hwr/page-language";
 import { type ReadWord, readWords, strokeKey } from "../recognition/hwr/corrections";
@@ -477,7 +481,7 @@ import type { WordPopover } from "./word-popover";
 import { type WordCardHost, askUnsureWords } from "./beautify-ask";
 import { wordInHand } from "./write-in-hand";
 import { type TranslateAi, TranslateWindow, type TranslateTarget } from "./translate-window";
-import { nextDeviceStep } from "../recognition/device-reading";
+import { deviceStepSteps } from "../recognition/device-reading";
 import type { LinkableNote } from "../search/link-choices";
 import {
   type Backdrop,
@@ -510,15 +514,17 @@ import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
+import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
 import { penGesturesOf } from "../ink/pen-gestures";
 import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
+import { SearchJump } from "./search-jump";
 import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
-import { layoutPlainText, pdfHitGroups } from "../search/pdf-hits";
+import { pdfHitGroups } from "../search/pdf-hits";
 import {
   type KeptPrinted,
   getPrinted,
@@ -539,7 +545,7 @@ import {
   transcriptSidecarPath,
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
-import { pageLinkLabel } from "./page-embed-model";
+import { copyPage, copyPageLink, pastePageAfter } from "./page-actions";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -655,6 +661,8 @@ import { obsidianOpenUri } from "../model/home-link";
 import { familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
+import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
+import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 
@@ -920,6 +928,7 @@ export class InkView extends TextFileView {
     clock: DotClock;
     /** The notebook as read, ready to write what changes from it. */
     writer: DevicePagesWriter;
+    moved?: PlannedMove;
   } | null = null;
   /** When the "still syncing" notice last showed for an edit refused, ms. */
   private syncingNoticeAt = 0;
@@ -979,6 +988,7 @@ export class InkView extends TextFileView {
   /** Search this notebook: the field and its results, in a sidebar or a window (#112). */
   private searchPanel: SearchPanel | null = null;
   private readonly searchGate = new SearchOpenGate();
+  private readonly searchJump = new SearchJump();
   /** The notebook's body, where search's sidebar docks. */
   private searchBody: HTMLElement | null = null;
   /** The page sidebar was shut when a pinch opened the overview: shut it again after. */
@@ -1024,6 +1034,8 @@ export class InkView extends TextFileView {
   private readonly deviceRead = new Map<string, string>();
   /** The pen is on the page. */
   private penIsDown = false;
+  /** Stops the page read on this device when the pen lands (#275). */
+  private readStop = new AbortController();
 
   /** Whether the input debug overlay is on. */
   private showHud: boolean;
@@ -1426,6 +1438,11 @@ export class InkView extends TextFileView {
     if (merged) this.requestSave();
     this.loadedPath = this.file?.path ?? null;
     this.pendingMove = moveFrom;
+    // Its hash reads the whole file: now, a slice at a time, not in one block at the first save (#275).
+    if (moveFrom && this.loadedPath) {
+      const wanted = (): boolean => this.pendingMove === moveFrom;
+      void planMove(moveFrom, this.loadedPath, wanted, () => this.penIsDown);
+    }
     if (moveFrom) {
       // New ids from now on are this device's dots (a merge may have brought more ids).
       moveFrom.clock.raise(idsIn(this.doc));
@@ -1550,7 +1567,7 @@ export class InkView extends TextFileView {
     // so two devices moving it at once make the same file. What changed since goes
     // to this device's page files.
     const move = this.pendingMove;
-    const moved = move ? movedNotebook(path, move.payload) : null;
+    const moved = move ? plannedMove(move, path) : null;
     let session: DevicePagesSession;
     if (move && moved) {
       session = new DevicePagesSession(
@@ -1910,6 +1927,8 @@ export class InkView extends TextFileView {
     this.quietTimer = 0;
     const t = performance.now();
     if (down) {
+      this.readStop.abort();
+      this.readStop = new AbortController();
       this.calcNotes.penDown();
       this.columnNotes.penDown();
       this.writeHold.penDown(t);
@@ -4162,9 +4181,9 @@ export class InkView extends TextFileView {
         while (this.penIsDown && this.pdfText === cache);
       }
       if (this.pdfText !== cache) return;
-      const layout = await cache.layout(backdrop, page.geometry);
+      // Read in every quarter turn, so a turned page's text is any page's (#387).
+      const text = await pdfSearchText(cache, backdrop, page.geometry);
       if (this.pdfText !== cache) return;
-      const text = layoutPlainText(layout);
       this.pdfSearchText.set(key, text);
       const stamp = this.pdfStamp(backdrop.path);
       if (stamp) kept.set(printedKey(backdrop.path, backdrop.page), { stamp, text });
@@ -4390,17 +4409,24 @@ export class InkView extends TextFileView {
       this.scheduleDeviceReading(); // busy (the word check at a pen rest): come back
       return;
     }
+    const { signal } = this.readStop; // taken now: a pen landing while the model loads stops it
     const doc = this.doc;
     const keys = pageKeys(doc.pages);
-    const step = nextDeviceStep({
-      pages: doc.pages,
+    const steps = deviceStepSteps({
+      pages: doc.pages.slice(), // read across pauses: a page removed meanwhile must not shift it
       keys,
       entries: transcriptSources(readTextSection(this.noteBody)),
       hashOf: pageContentHash,
       read: this.deviceRead,
       skip: guard.skipped(path),
-      current: this.surface.currentPage,
+      current: this.surface?.currentPage ?? 0,
     });
+    // Every page is hashed to find the next: a slice at a time, given up when the pen lands.
+    this.deviceBusy = true;
+    const stop = (): boolean => this.penIsDown || this.doc !== doc;
+    const found = await inSlices(steps, stop).finally(() => (this.deviceBusy = false));
+    if (!found) return this.scheduleDeviceReading();
+    const step = found.value;
     if (!step) return;
     if (step.kind === "clear") {
       this.writeTranscripts([{ key: step.key, text: "", hash: "" }]);
@@ -4425,12 +4451,13 @@ export class InkView extends TextFileView {
       try {
         // TODO(#46 phase 4): a board is read by area, around what changed;
         // its whole page would make every reading slower as it fills.
-        reading = await this.plugin.handwriting.readPage(
-          step.page.strokes,
-          this.wordsChecked,
-          await this.readingContext(step.page),
-        );
-      } catch {
+        reading = await this.plugin.handwriting.readPage(step.page.strokes, this.wordsChecked, {
+          ...(await this.readingContext(step.page)),
+          signal,
+        });
+      } catch (error) {
+        // The pen landed: again once it has rested. Not the page's fault.
+        if (wasStopped(error)) return this.scheduleDeviceReading();
         // An error or a timeout: skip this page until it changes, and go on.
         guard.fail(mark);
         this.scheduleDeviceReading(DEVICE_READ_NEXT_MS);
@@ -4509,17 +4536,18 @@ export class InkView extends TextFileView {
       return;
     }
     this.deviceBusy = true;
+    const { signal } = this.readStop;
     try {
-      const reading = await this.plugin.handwriting.readPage(
-        page.strokes,
-        true,
-        await this.readingContext(page),
-      );
+      const reading = await this.plugin.handwriting.readPage(page.strokes, true, {
+        ...(await this.readingContext(page)),
+        signal,
+      });
       if (this.surface === surface && surface.document.pages.includes(page)) {
         await this.checkWords(page, hash, reading);
       }
     } catch {
-      // The model failed to load, or the page could not be read: nothing to underline.
+      // The model failed to load, the page could not be read, or the pen landed
+      // (checked at its next rest): nothing to underline.
     } finally {
       this.deviceBusy = false;
     }
@@ -5043,7 +5071,11 @@ export class InkView extends TextFileView {
         },
         onLaserColorChange: (color) => {
           this.settings.laserDefaultColor = color;
+          this.surface?.refreshPenCursor();
           void this.plugin.saveSettings();
+        },
+        onLaserInHandChange: () => {
+          this.surface?.refreshPenCursor();
         },
         onLaserSustainChange: (on) => {
           this.plugin.setLaserSustain(on);
@@ -5727,6 +5759,7 @@ export class InkView extends TextFileView {
           this.surface?.noteKey(event, "taken");
           return true;
         }
+        if (findKeyIsHosts(event, findKeyHost(this.app, this.plugin.shortcuts.table))) return false;
         return this.surface?.handleKeyDown(event) ?? false;
       },
       (event, verdict) => this.surface?.noteKey(event, verdict),
@@ -6232,6 +6265,7 @@ export class InkView extends TextFileView {
         onLayout: (mutate) => this.relayoutForSearch(mutate),
         onClose: () => {
           this.searchGate.cancel();
+          this.searchJump.cancel();
           this.surface?.setSearchHits(null);
         },
         features: this.plugin.featureHost(),
@@ -6287,7 +6321,9 @@ export class InkView extends TextFileView {
     const page = surface?.document.pages[index];
     if (!surface || !page) return;
     // A step to the next match on the same page glides there from where it is.
-    const sameAsLit = result !== null && surface.currentPage === index;
+    // Only the result pressed last moves the view; one finishing late stops (#400).
+    const jump = this.searchJump.begin(index, surface.surfaceEl);
+    const sameAsLit = result !== null && surface.currentPage === index && !jump.moving;
     if (!sameAsLit) {
       surface.setSearchHits(null);
       surface.goToPage(index, true);
@@ -6311,6 +6347,7 @@ export class InkView extends TextFileView {
     }
     // The page's transcripts find the words this device misread (2.5.2),
     // each lined up with the reading on its own.
+    if (!jump.alive()) return;
     const pageText = (await this.notebookTextIndex(false))[index];
     const transcripts = pageText?.sources.filter((source) => source.kind === "handwriting") ?? [];
     const transcript = transcripts.map((source) => source.text);
@@ -6327,6 +6364,8 @@ export class InkView extends TextFileView {
         ? pdfHitGroups(query, await this.pdfText.layout(backdrop, page.geometry), phrase)
         : [];
     if (this.surface !== surface || !surface.document.pages.includes(page)) return;
+    if (!jump.alive()) return;
+    this.searchJump.cancel();
     // The results list's match, among the page's (#112). A transcript's
     // match is lined up with the reading on its own, so the list's nth
     // match is its own ink, wherever the reading found more or fewer words;
@@ -6640,13 +6679,16 @@ export class InkView extends TextFileView {
     };
     // The PDF this notebook's export last wrote under its typed name: the only file it replaces (#318).
     // Its Companion PDF's file is its own too (one rule for both, #310).
+    // Without annotations (#387) it replaces neither: those files carry the ink.
+    const clean = { on: false };
     const own = (): string | undefined =>
-      ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
-      this.companion.ownIn(folder);
+      clean.on
+        ? undefined
+        : (ownPdfName(exportNamesOf(this.settings.exportNames)[note.path], folder) ??
+          this.companion.ownIn(folder));
     const preview = this.previewSources();
-    // Plain paper or with the template, with the tapes or without, as the
-    // dialog's switches were last left.
-    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings);
+    // As the dialog's switches stand: paper, tapes, margins, annotations.
+    const exported = (): PdfExportSources => withExportSwitches(preview, this.settings, clean.on);
     const taped = doc.pages.some((page) => page.strokes.some(isTape));
     new ExportPdfModal(this.app, {
       noun: this.isSinglePage ? "page" : "notebook",
@@ -6654,8 +6696,9 @@ export class InkView extends TextFileView {
       currentPage: Math.max(0, Math.min(total - 1, this.surface?.currentPage ?? 0)),
       // As the page exports: without its margins when they are left out.
       pageSize: (i) => {
-        const page = doc.pages[i];
-        if (!page) return { width: 0, height: 0 };
+        const shown = doc.pages[i];
+        if (!shown) return { width: 0, height: 0 };
+        const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
         return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
       },
@@ -6678,6 +6721,7 @@ export class InkView extends TextFileView {
         this.settings.exportPlainPaper = plain;
         void this.plugin.saveSettings();
       },
+      ...annotationsSwitch(doc.pages, clean),
       withoutTapes: this.settings.exportWithoutTapes === true,
       ...(doc.pages.some(hasMargin)
         ? {
@@ -6704,6 +6748,7 @@ export class InkView extends TextFileView {
       },
       pdfName: exportNamesOf(this.settings.exportNames)[note.path]?.name ?? "",
       setPdfName: (typed, file) => {
+        if (clean.on) return; // the notebook's own export stays the one with its ink
         const names = exportNamesOf(this.settings.exportNames);
         this.settings.exportNames = rememberPdfName(names, note.path, typed, file);
         void this.plugin.saveSettings();
@@ -6733,7 +6778,13 @@ export class InkView extends TextFileView {
           const { name, replaces } = pdfName(typed ?? "", free, taken(), own());
           const path = inFolder(name);
           await ensureFolder(exports);
-          const how = { whole: pages.length === total, typed: typed ?? "", replaces, type };
+          const how = {
+            whole: pages.length === total,
+            typed: typed ?? "",
+            replaces,
+            type,
+            clean: clean.on,
+          };
           return this.companion.saveExport(path, bytes, how);
         }
         // Pictures: one file, or a new folder of them. Named at save time too.
@@ -7843,6 +7894,9 @@ export class InkView extends TextFileView {
         if (!this.plugin.fullScreenOffered) return false;
         this.plugin.toggleFullScreen();
         return true;
+      case "view.search":
+        void this.openSearch();
+        return true;
       case "edit.turn-into-text":
         this.turnSelectionIntoText();
         return true;
@@ -8374,9 +8428,10 @@ export class InkView extends TextFileView {
   private pageAction(action: PageAction, index: number, anchor: HTMLElement): void {
     // A PDF's slides are the PDF's: only the marks on one can be cleared.
     if (action !== "clear" && this.refuseOnPdfTab()) return;
-    // Not an edit: a protected note can still be linked to.
-    if (action === "copy-link") {
-      this.copyPageLink(index);
+    // Not edits: a protected note can still be linked to and copied from.
+    if (action === "copy-link" || action === "copy-page") {
+      if (action === "copy-link") this.copyPageLink(index);
+      else copyPage(this.surface?.document, index);
       return;
     }
     if (this.isProtected()) return;
@@ -8396,6 +8451,9 @@ export class InkView extends TextFileView {
       case "change-cover":
         this.openCoverPicker(anchor, index);
         return;
+      case "rotate-page":
+        if (!rotatePage(surface, index)) return;
+        break;
       case "convert-to-notebook":
         this.convertToNotebook();
         return;
@@ -8428,6 +8486,9 @@ export class InkView extends TextFileView {
         surface.goToPage(copy.index, true);
         break;
       }
+      case "paste-page":
+        if (!pastePageAfter(surface, index)) return;
+        break;
       case "move-up":
       case "move-down": {
         const to = action === "move-up" ? index - 1 : index + 1;
@@ -8675,26 +8736,9 @@ export class InkView extends TextFileView {
     this.surface?.copyHighlightedText();
   }
 
-  /**
-   * Copy a link that opens this notebook on page `index` (0-based), in the
-   * vault's own link style: `[[Physics.ink#page=3|Physics, page 3]]`.
-   * GoodNotes' address bar always holds one; here `setEphemeralState` reads
-   * it back. Defaults to the page being read.
-   */
+  /** Copy a link that opens this notebook on page `index` (0-based; the page being read). */
   copyPageLink(index = this.surface?.currentPage ?? 0): void {
-    const file = this.file;
-    if (!file) return;
-    const page = index + 1;
-    const link = this.app.fileManager.generateMarkdownLink(
-      file,
-      "",
-      `#page=${page}`,
-      pageLinkLabel(file.basename, page),
-    );
-    void writeSystemText(link).then(
-      () => new Notice(t("view.link.pageCopied", { page })),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
+    if (this.file) copyPageLink(this.app, this.file, index);
   }
 
   // --- The ⋯ panel -----------------------------------------------------------
@@ -10117,35 +10161,6 @@ function markStroke(
     pts: presetGeometry(preset, { x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh }, 0.5),
     shape: preset,
   };
-}
-
-/**
- * Whether Obsidian's own drag manager is dragging something now (a file, a
- * link, a heading, a tab): such a drop is Obsidian's, never text to write.
- */
-function obsidianDragging(app: unknown): boolean {
-  return !!(app as { dragManager?: { draggable?: unknown } }).dragManager?.draggable;
-}
-
-/**
- * The vault files Obsidian is dragging now (one file, or a selection from its
- * file list), read from its drag manager, which is not in the public API: an
- * empty list when there is none, or when a later Obsidian changes its shape.
- */
-function draggedVaultFiles(app: unknown): TFile[] {
-  const draggable = (
-    app as {
-      dragManager?: { draggable?: { type?: unknown; file?: unknown; files?: unknown } | null };
-    }
-  ).dragManager?.draggable;
-  if (!draggable) return [];
-  const all: unknown[] =
-    draggable.type === "file"
-      ? [draggable.file]
-      : draggable.type === "files" && Array.isArray(draggable.files)
-        ? draggable.files
-        : [];
-  return all.filter((file): file is TFile => file instanceof TFile);
 }
 
 /** Whether an event's target is a field the user types in, which takes its own drops. */

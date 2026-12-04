@@ -1,10 +1,10 @@
 /**
  * The mouse cursor over the page on a computer (FineNotes#27): a dot in the
  * ink colour, as wide as the pen writes at the zoom in use, in place of the
- * arrow. The highlighter shows a slim upright bar in its own see-through
- * colour, the laser a glowing red point, and while the pen is down any pen
- * shrinks to a 2 px dot so it never hides the ink being written, as rnote
- * does.
+ * arrow. The highlighter shows a circle as wide as it marks, in its own
+ * see-through colour (a slim upright bar with the chisel tip), the laser a
+ * glowing point in its colour, and while the pen is down any pen shrinks to a
+ * 2 px dot so it never hides the ink being written, as rnote does.
  *
  * Every shape has a white rim and a faint dark ring around it, so white ink
  * still shows on white paper and black ink on dark paper.
@@ -53,12 +53,22 @@ export interface PenCursor {
 /** The dot's diameter on screen, in CSS px: never a speck, never a disc that hides the page. */
 export const MIN_CURSOR_PX = 6;
 export const MAX_CURSOR_PX = 64;
+/**
+ * The smallest dot drawn under a Pencil hovering over the iPad's screen
+ * (discussion #400): nearly the ink's own size, for the pen itself shows
+ * where it is. A mouse's is larger, as nothing else marks its place, and so
+ * is a desk tablet's pen on Linux (#266), which is far from its dot.
+ */
+export const MIN_HOVER_PX = 3;
 /** The dot a pen shrinks to while it writes. */
 export const DRAWING_DOT_PX = 2;
 
 /** The white rim, and the faint dark ring outside it. */
 const RIM_PX = 1.5;
 const RING_PX = 1;
+/** The same round a hovering pen's dot. */
+const HOVER_RIM_PX = 0.75;
+const HOVER_RING_PX = 0.5;
 const RING = "rgba(0,0,0,0.35)";
 /** Ink used when the colour given cannot be read: the default pen's soft black, `#1a1a1a`. */
 const FALLBACK_INK = { r: 0x1a / 255, g: 0x1a / 255, b: 0x1a / 255, a: 1 };
@@ -66,36 +76,46 @@ const FALLBACK_INK = { r: 0x1a / 255, g: 0x1a / 255, b: 0x1a / 255, a: 1 };
 /**
  * The cursor for `tool` writing in `color` (any colour the page can show:
  * hex, `rgb()` or `rgba()`) with a nib `widthPx` CSS px wide on screen.
- * `highlighterAlpha` is how see-through highlighter ink is drawn. With
- * `drawing`, a pen is down: a pen, highlighter or shape is a 2 px dot, the
- * laser stays as it is.
+ * `highlighterAlpha` is how see-through highlighter ink is drawn, `chisel`
+ * its tip. With `drawing`, a pen is down: a pen, highlighter or shape is a
+ * 2 px dot, the laser stays as it is. With `hovering`, the image is drawn
+ * under a pen in the air.
  */
 export function cursorFor(
   tool: CursorTool,
   color: string,
   widthPx: number,
-  options: { drawing?: boolean; highlighterAlpha?: number } = {},
+  options: {
+    drawing?: boolean;
+    hovering?: boolean;
+    highlighterAlpha?: number;
+    chisel?: boolean;
+  } = {},
 ): PenCursor {
-  if (tool === "laser") return laserCursor();
   const ink = inkOf(color);
+  if (tool === "laser") return laserCursor(ink);
   if (options.drawing === true) return dotCursor(ink);
-  const size = cursorSize(widthPx);
+  const hovering = options.hovering === true;
+  const size = cursorSize(widthPx, hovering);
   if (tool === "highlighter") {
     const alpha = clamp(options.highlighterAlpha ?? 0.4, 0, 1);
-    return barCursor({ ...ink, alpha: ink.alpha * alpha }, size);
+    const marker = { ...ink, alpha: ink.alpha * alpha };
+    return options.chisel === true ? barCursor(marker, size) : discCursor(marker, size);
   }
-  return discCursor(ink, size);
+  return hovering ? discCursor(ink, size, HOVER_RIM_PX, HOVER_RING_PX) : discCursor(ink, size);
 }
 
 /**
  * A nib width on screen as a cursor size: whole px between
- * {@link MIN_CURSOR_PX} and {@link MAX_CURSOR_PX}. Whole px, so a zoom that
+ * {@link MIN_CURSOR_PX} (under a hovering pen {@link MIN_HOVER_PX}) and
+ * {@link MAX_CURSOR_PX}. Whole px, so a zoom that
  * changes the width by a fraction makes no new cursor; non-finite is the
  * smallest.
  */
-export function cursorSize(widthPx: number): number {
-  if (!Number.isFinite(widthPx)) return MIN_CURSOR_PX;
-  return Math.round(clamp(widthPx, MIN_CURSOR_PX, MAX_CURSOR_PX));
+export function cursorSize(widthPx: number, hovering = false): number {
+  const least = hovering ? MIN_HOVER_PX : MIN_CURSOR_PX;
+  if (!Number.isFinite(widthPx)) return least;
+  return Math.round(clamp(widthPx, least, MAX_CURSOR_PX));
 }
 
 /** A cursor as the value of CSS `cursor`, with `fallback` for a browser that refuses the image. */
@@ -180,17 +200,20 @@ export function penHoverAction(event: HoverEventLike): "show" | "hide" | "keep" 
 
 /**
  * Where the drawn cursor's top left goes, in px from the surface's top left,
- * so its hotspot sits on the pen: whole px, as a CSS cursor is.
+ * so its middle sits on the pen: to the screen's own pixel (`dpr` of them to
+ * a px), so a slow move glides rather than steps.
  */
 export function hoverCursorOffset(
   clientX: number,
   clientY: number,
   host: { left: number; top: number },
-  cursor: { hotX: number; hotY: number },
+  cursor: { width: number; height: number },
+  dpr: number,
 ): { x: number; y: number } {
+  const snap = (v: number): number => Math.round(v * dpr) / dpr;
   return {
-    x: Math.round(clientX - host.left) - cursor.hotX,
-    y: Math.round(clientY - host.top) - cursor.hotY,
+    x: snap(clientX - host.left - cursor.width / 2),
+    y: snap(clientY - host.top - cursor.height / 2),
   };
 }
 
@@ -202,19 +225,19 @@ interface Ink {
 }
 
 /** A filled circle as wide as the nib, rimmed in white, ringed in faint dark. */
-function discCursor(ink: Ink, size: number): PenCursor {
-  const box = Math.ceil(size + 2 * (RIM_PX + RING_PX));
+function discCursor(ink: Ink, size: number, rim = RIM_PX, ring = RING_PX): PenCursor {
+  const box = Math.ceil(size + 2 * (rim + ring));
   const c = box / 2;
   const r = size / 2;
   return image(box, box, [
-    circle(c, r + RIM_PX + RING_PX / 2, "none", RING, RING_PX),
-    circle(c, r + RIM_PX / 2, "none", "#fff", RIM_PX),
+    circle(c, r + rim + ring / 2, "none", RING, ring),
+    circle(c, r + rim / 2, "none", "#fff", rim),
     circle(c, r, ink.hex, "none", 0, ink.alpha),
   ]);
 }
 
 /**
- * A slim upright bar as tall as the highlighter's nib, its fill as
+ * The chisel tip: a slim upright bar as tall as the highlighter's nib, its fill as
  * see-through as the highlighter ink, rimmed and ringed as the dot is.
  */
 function barCursor(ink: Ink, size: number): PenCursor {
@@ -246,18 +269,19 @@ function dotCursor(ink: Ink): PenCursor {
   return image(box, box, [circle(box / 2, DRAWING_DOT_PX / 2, ink.hex, "none", 0, ink.alpha)]);
 }
 
-/** The laser: a red point in a soft red glow, unlike any pen. */
-function laserCursor(): PenCursor {
+/** The laser: a glowing point in the chosen laser colour, unlike any pen. */
+function laserCursor(ink: Ink): PenCursor {
   const box = 24;
   const c = box / 2;
   const glow =
-    "<defs><radialGradient id='g'><stop offset='0' stop-color='#ff3b30' stop-opacity='0.55'/>" +
-    "<stop offset='1' stop-color='#ff3b30' stop-opacity='0'/></radialGradient></defs>" +
+    `<defs><radialGradient id='g'><stop offset='0' stop-color='${ink.hex}' stop-opacity='0.55'/>` +
+    `<stop offset='1' stop-color='${ink.hex}' stop-opacity='0'/></radialGradient></defs>` +
     `<circle cx='${c}' cy='${c}' r='${c}' fill='url(#g)'/>`;
   return image(box, box, [
     glow,
+    circle(c, 4.5 + RING_PX / 2, "none", RING, RING_PX),
     circle(c, 4.5, "#fff", "none", 0),
-    circle(c, 3.5, "#ff3b30", "none", 0),
+    circle(c, 3.5, ink.hex, "none", 0),
   ]);
 }
 

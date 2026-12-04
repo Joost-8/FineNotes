@@ -89,6 +89,11 @@ export interface ShortcutAction {
    * Paste): left to `surface-keys.ts` until the row is customized.
    */
   contextual?: boolean;
+  /**
+   * The default key came after users had recorded their own: one that is
+   * another row's by their choice stays that row's, with no conflict.
+   */
+  yields?: boolean;
 }
 
 // --- The registry -------------------------------------------------------------
@@ -303,6 +308,17 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
   },
 
   // View and zoom.
+  {
+    id: "view.search",
+    get label() {
+      return t("toolbar.searchNotebook");
+    },
+    groupKey: "toolbar.shortcut.group.viewZoom",
+    holdable: false,
+    defaults: [key("f", "Mod")],
+    defaultMode: "press",
+    yields: true,
+  },
   {
     id: "view.zoom-in",
     get label() {
@@ -770,11 +786,15 @@ function effective(
  * and all of its inputs then do nothing.
  */
 export function shortcutTable(overrides: ShortcutOverrides = {}): ShortcutTable {
+  const recorded = new Set(
+    Object.values(overrides).flatMap(({ input }) => (input ? [inputKey(input)] : [])),
+  );
   const rows: ShortcutRow[] = SHORTCUT_ACTIONS.map((action) => {
     const { inputs, mode, customized } = effective(action, overrides);
+    const gives = action.yields === true && !customized;
     return {
       action,
-      inputs,
+      inputs: gives ? inputs.filter((input) => !recorded.has(inputKey(input))) : inputs,
       mode,
       customized,
       conflicted: false,

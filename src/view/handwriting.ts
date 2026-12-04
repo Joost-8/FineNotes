@@ -12,6 +12,7 @@ import { type App, normalizePath } from "obsidian";
 import type { Stroke } from "../model/document";
 import type { HwrWorkerClient } from "../recognition/hwr/client";
 import type { PageInk } from "../recognition/hwr/lines";
+import { wasStopped } from "../recognition/hwr/page-run";
 import type { HwrModelInfo, SuggestItem, SuggestResult } from "../recognition/hwr/protocol";
 import type { LineReading, PageReading } from "../recognition/hwr/recognizer";
 import type { PageLanguage } from "../recognition/hwr/page-language";
@@ -61,6 +62,8 @@ export interface ReadingContext {
    * none; absent: no re-reading (a few strokes, not a page).
    */
   lexicon?: WordListSource | null;
+  /** Stops the reading when the pen lands (`wasStopped`, page-run.ts). */
+  signal?: AbortSignal;
 }
 
 /** The strokes the recogniser reads: pen ink, not highlighter, cover tape, snapped shapes or tables. */
@@ -177,14 +180,20 @@ export class HandwritingReader {
     try {
       await this.sendLexicon(client, context.lexicon ?? null);
       await this.sendPacks(client);
-      const reading = await client.readPage(inkForReading(strokes), true, keep, {
-        words: context.words,
-        reread: context.lexicon !== undefined ? context.lexicon !== null : false,
-      });
+      const reading = await client.readPage(
+        inkForReading(strokes),
+        true,
+        keep,
+        {
+          words: context.words,
+          reread: context.lexicon !== undefined ? context.lexicon !== null : false,
+        },
+        context.signal,
+      );
       this.onLanguage(reading.language ?? "en");
       return reading;
     } catch (error) {
-      this.dispose();
+      if (!wasStopped(error)) this.dispose();
       throw error;
     }
   }
