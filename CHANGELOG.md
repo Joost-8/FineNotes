@@ -44,7 +44,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
-- **The ruler turns freely** (FineNotes#423): angle snapping is off until a step is picked in the ruler's ⌄, so its angle reads every degree; at 15° a slow turn went 70, 75, 90.
+- **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a
   Pencil hovering over the iPad the dot is the size of the line it writes
   instead of up to eight times as wide, the highlighter shows a circle as wide as it marks (a

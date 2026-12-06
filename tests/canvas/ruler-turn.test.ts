@@ -100,24 +100,35 @@ describe("turnAboutMiddle", () => {
   });
 
   it("is snapped as two fingers' turn is", () => {
-    const rad = (17 * Math.PI) / 180;
+    const rad = (15.6 * Math.PI) / 180;
     const to = { x: 400 + 300 * Math.cos(rad), y: 300 + 300 * Math.sin(rad) };
     expect(turnAboutMiddle(straight, level, end, to, 15).angle).toBe(15);
-    expect(turnAboutMiddle(straight, level, end, to, 0).angle).toBeCloseTo(17, 9);
+    expect(turnAboutMiddle(straight, level, end, to, 0).angle).toBeCloseTo(15.6, 9);
   });
 
-  it("turns freely by default, every degree of a slow sweep its own (FineNotes#423)", () => {
-    // Joost's report: at 15° snapping a slow turn read 70, 75, 90 and 160, 165, 180.
+  it("reads every degree of a slow sweep at the default snapping (FineNotes#423)", () => {
+    // Joost's report: with the old pull a slow turn read 70, 75, 90 and 160, 165, 180.
     const { snap } = rulerSettingsOf(undefined);
     const mid = rulerMiddle(straight, level);
     const at = (deg: number): RulerPt => ({
       x: mid.x + 300 * Math.cos((-deg * Math.PI) / 180),
       y: mid.y + 300 * Math.sin((-deg * Math.PI) / 180),
     });
-    for (let deg = 60; deg <= 179; deg++) {
-      const turned = turnAboutMiddle(straight, level, at(0), at(deg), snap);
-      expect(badgeAngle(turned.angle)).toBe(deg);
+    // A quarter of a degree at a time: the dial never skips a number, and
+    // shows every whole degree, those beside a step and upright included.
+    const read: number[] = [];
+    for (let deg = 60; deg <= 179.5; deg += 0.25) {
+      read.push(badgeAngle(turnAboutMiddle(straight, level, at(0), at(deg), snap).angle));
     }
+    for (let i = 1; i < read.length; i++) {
+      // 179 to 0 is one degree on: past level the dial counts on from 0.
+      expect((read[i]! - read[i - 1]! + 180) % 180).toBeLessThanOrEqual(1);
+    }
+    for (let deg = 60; deg <= 179; deg++) expect(read).toContain(deg);
+    // It rests a moment on each step: 75 holds while the turn sweeps 1.5° to 2°.
+    expect(read.filter((d) => d === 75).length).toBeGreaterThan(
+      read.filter((d) => d === 77).length,
+    );
   });
 
   it("measures from where the pointer took it, so a press does not jump the ruler", () => {
