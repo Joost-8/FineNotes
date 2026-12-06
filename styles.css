@@ -19334,14 +19334,17 @@ button.goodobsidian-library-star:active {
   padding: 0 8px;
 }
 
-/* "All notebooks": a heading that folds, its caret beside the words. */
+/* Continue, Recent and All notebooks: a heading that folds, its caret beside the words. */
 button.goodobsidian-library-fold {
   display: flex;
   align-items: center;
   gap: 4px;
   width: auto;
   height: auto;
-  padding: 0;
+  /* Taller to the finger, not to the eye: the padding comes out of the label's margins. */
+  min-height: 32px;
+  margin: 12px 0 4px;
+  padding: 6px 0;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
@@ -19353,6 +19356,21 @@ button.goodobsidian-library-fold .goodobsidian-library-fold-caret {
 button.goodobsidian-library-fold .svg-icon {
   width: 16px;
   height: 16px;
+}
+/* Folded, nothing follows the heading: a margin of -6 px against the next heading's
+   keeps the 18 px two plain labels have. */
+button.goodobsidian-library-fold[aria-expanded="false"] {
+  margin-bottom: -6px;
+}
+/* Folded headings in a row: Continue and Recent both folded share one line (discussion #425). */
+.goodobsidian-library-fold-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 12px 0 -6px;
+}
+.goodobsidian-library-fold-row > button.goodobsidian-library-fold {
+  margin: 0;
 }
 
 /* ------------------------------------------------------ equation window */
