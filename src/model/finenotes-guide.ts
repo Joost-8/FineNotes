@@ -45,29 +45,36 @@ export interface GuideEntry {
   feature?: string;
 }
 
-export const GUIDE: readonly GuideEntry[] = GUIDE_ENTRIES;
+// The entries are packed in main.js and unpacked when first read
+// (scripts/build/pack.mjs), so nothing here reads them when the plugin loads.
+export { GUIDE_ENTRIES as GUIDE };
 
-const BY_ID: ReadonlyMap<string, GuideEntry> = new Map(GUIDE.map((entry) => [entry.id, entry]));
+let byId: ReadonlyMap<string, GuideEntry> | null = null;
 
 /** The entry called `id`, or null. */
 export function guideEntry(id: string): GuideEntry | null {
-  return BY_ID.get(id) ?? null;
+  byId ??= new Map(GUIDE_ENTRIES.map((entry) => [entry.id, entry]));
+  return byId.get(id) ?? null;
 }
+
+let places: ReadonlyMap<string, string> | null = null;
 
 /**
  * Where each settings key is changed: "Settings › Writing › Pressure-sensitive
  * pens", from the guide's own settings rows. A key no row writes is not here.
  */
-export const SETTING_PLACES: ReadonlyMap<string, string> = (() => {
-  const places = new Map<string, string>();
-  for (const entry of GUIDE) {
+export function settingPlaces(): ReadonlyMap<string, string> {
+  if (places) return places;
+  const found = new Map<string, string>();
+  for (const entry of GUIDE_ENTRIES) {
     if (entry.area !== "settings") continue;
     for (const key of entry.settings ?? []) {
-      if (!places.has(key)) places.set(key, entry.where);
+      if (!found.has(key)) found.set(key, entry.where);
     }
   }
-  return places;
-})();
+  places = found;
+  return found;
+}
 
 /** Each command's name in the command palette, in English, by id. */
 export const COMMAND_NAMES: Readonly<Record<string, string>> = {
@@ -403,7 +410,7 @@ export function searchableOf(entry: GuideEntry): Searchable {
 export function searchGuide(
   question: string,
   limit = 6,
-  entries: readonly GuideEntry[] = GUIDE,
+  entries: readonly GuideEntry[] = GUIDE_ENTRIES,
 ): GuideEntry[] {
   return bestOf(rank(question, entries.map(searchableOf)), limit).map((at) => entries[at]);
 }

@@ -21,7 +21,7 @@ import {
   COMMAND_NAMES,
   GUIDE,
   type GuideEntry,
-  SETTING_PLACES,
+  settingPlaces,
   type Searchable,
   bestOf,
   rank,
@@ -64,7 +64,7 @@ function reachOf(feature: Feature, text: (key: TextKey) => string): string {
 
 function fromGuide(entry: GuideEntry): HelpEntry {
   const settings = (entry.settings ?? [])
-    .map((key) => SETTING_PLACES.get(key))
+    .map((key) => settingPlaces().get(key))
     .filter((place): place is string => place !== undefined && place !== entry.where);
   return {
     id: entry.id,

@@ -15,7 +15,8 @@
 import { type App, Menu, TFile, setIcon } from "obsidian";
 import { VIEW_TYPE_NOTE } from "../constants";
 import { localeTag, t, tn } from "../i18n/translate";
-import { placeholderEntry, whenText } from "../model/library";
+import { placeholderEntry } from "../model/library";
+import { whenText } from "../model/library-when";
 import {
   type Findable,
   type FoundRow,

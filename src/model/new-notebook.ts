@@ -15,7 +15,6 @@ import { newImageElement } from "./images";
 import { t } from "../i18n/translate";
 import {
   FRONTMATTER_FLAG,
-  INK_FILE_SUFFIXES,
   NOTEBOOK_FILE_SUFFIX,
   SCHEMA_VERSION,
   SINGLE_PAGE_FILE_SUFFIX,
@@ -212,27 +211,8 @@ export function fileSuffixFor(type: NotebookType): string {
   return type === "single" ? SINGLE_PAGE_FILE_SUFFIX : NOTEBOOK_FILE_SUFFIX;
 }
 
-/**
- * The ink suffix a file name ends in — `.notebook.md`, `.page.md`, or the
- * legacy `.ink.md` — or `undefined`. Compared case-insensitively, as the
- * file systems a vault syncs to are.
- */
-export function inkFileSuffix(name: string): string | undefined {
-  const lower = name.toLowerCase();
-  return INK_FILE_SUFFIXES.find((suffix) => lower.endsWith(suffix));
-}
-
-/** A file name or basename without its ink suffix: "Physics.notebook" -> "Physics". */
-export function stripInkSuffix(name: string): string {
-  const lower = name.toLowerCase();
-  for (const suffix of INK_FILE_SUFFIXES) {
-    // With or without the ".md" (Obsidian's basename has none).
-    for (const tail of [suffix, suffix.slice(0, -".md".length)]) {
-      if (lower.endsWith(tail) && lower.length > tail.length) return name.slice(0, -tail.length);
-    }
-  }
-  return name;
-}
+import { inkFileSuffix, stripInkSuffix } from "./ink-suffix";
+export { inkFileSuffix, stripInkSuffix };
 
 /** The name a notebook gets when its title leaves nothing usable. */
 export function defaultTitle(type: NotebookType): string {

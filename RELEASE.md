@@ -141,6 +141,32 @@ in `src/recognition/hwr/grape-model.ts` (version, URL, size, SHA-256). A
 format change also bumps `BUNDLE_FORMAT`; older files then read as "needs
 update".
 
+## Bundle size
+
+`main.js` stays under 5 MB: Obsidian Sync's Standard plan does not sync a
+larger file, and the directory's review warns about one. `npm run build`
+(the gates' last step) prints the size and fails over 4.9 MB, unless
+`FINENOTES_BUNDLE_GRAPE=1` (a bridge build, over it on purpose).
+
+What keeps it down (`scripts/build/pack.mjs`, since 2026-12-06; 5.8 to
+4.8 MB):
+
+- Imported `.txt`/`.md` files, the inlined workers and the generated data
+  modules (`DATA_MODULES`) are stored DEFLATEd as base64 and unpack the
+  first time something reads them, never when the plugin loads. A new big
+  generated module belongs in `DATA_MODULES` (its exports must be plain
+  JSON; the build refuses one that is not).
+- `read-worker` is built without the English strings
+  (`STRINGLESS_WORKERS`): it never shows one, and a lookup there throws, so
+  Home reads that notebook on the main thread instead.
+- What's new carries the latest `CHANGELOG_RELEASES` (8) releases and links
+  the rest.
+
+Over budget? Find what grew with esbuild's metafile (`metafile: true`,
+then sum `outputs["main.js"].inputs` by folder) before cutting anything.
+Code downloaded at run time is not an option: the directory does not allow
+a plugin to fetch and run code.
+
 ## History
 
 FineNotes 1.0.0 (2026-09-26) is the root commit of this repository.
