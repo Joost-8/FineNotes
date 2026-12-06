@@ -19303,7 +19303,10 @@ button.goodobsidian-library-fold {
   gap: 4px;
   width: auto;
   height: auto;
-  padding: 0;
+  /* Taller to the finger, not to the eye: the padding comes out of the label's margin. */
+  min-height: 32px;
+  margin: 12px 0 4px;
+  padding: 6px 0;
   background: transparent;
   box-shadow: none;
   cursor: pointer;
@@ -19315,6 +19318,16 @@ button.goodobsidian-library-fold .goodobsidian-library-fold-caret {
 button.goodobsidian-library-fold .svg-icon {
   width: 16px;
   height: 16px;
+}
+/* Continue and Recent both folded: their headings share one line (discussion #425). */
+.goodobsidian-library-fold-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin: 12px 0 4px;
+}
+.goodobsidian-library-fold-row > button.goodobsidian-library-fold {
+  margin: 0;
 }
 
 /* ------------------------------------------------------ equation window */
