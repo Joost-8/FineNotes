@@ -140,9 +140,11 @@ if (production) {
   await context.dispose();
   // Obsidian Sync's Standard plan does not sync a file over 5 MB, and the
   // directory's review warns about one; keep room under it (RELEASE.md,
-  // "Bundle size"). A Grape bridge build is over it on purpose.
+  // "Bundle size"). A Grape bridge build is over it on purpose. CI and the
+  // gates build without "Help improve Grape"; the release build has it and
+  // is ~40 KB larger, so the budget leaves room for that too.
   const bytes = statSync("main.js").size;
-  const budget = 4_900_000;
+  const budget = 4_850_000;
   console.log(`[finenotes] main.js is ${(bytes / 1e6).toFixed(2)} MB (budget ${budget / 1e6} MB)`);
   if (bytes > budget && !BUNDLE_GRAPE) {
     console.error('[finenotes] main.js is over its budget: see RELEASE.md, "Bundle size"');
