@@ -673,6 +673,7 @@ import {
 import { keyboardHeight } from "./keyboard";
 import { type ViewSpot, carriedOutOfSight, revealDelta, showsIn } from "./text-reveal";
 import { DEFAULT_SHAPE_COLOR, pushRecentColor, sameColor } from "../model/colors";
+import { ScribblePreviewGate, scribbleWarningColor } from "../ink/scribble-preview";
 import {
   TEXT_FIT_SLACK,
   canvasFont,
@@ -3089,6 +3090,8 @@ export class InkSurface {
    * frame repaints only from there (`ink/run-window`).
    */
   private wetSeen: { tracer: InkTracer; settled: RunMark; tip: RunBox | null } | null = null;
+  /** Whether the stroke in progress would erase as a scribble (`ink/scribble-preview`). */
+  private readonly wetScribble = new ScribblePreviewGate();
   /** A pane with no size yet is laid out again on the next frames, a bounded number of times. */
   private readonly sizeWait = new SizeWait();
 
@@ -12359,7 +12362,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.renderWetShape(box.index, this.snap.kind, this.snap.pts, styleOfShape(this.snap));
       return;
     }
-    const style = this.currentStyle();
+    const pen = this.currentStyle();
+    // A stroke that would erase as a scribble if the pen lifted now shows it
+    // by its colour, so the moment it counts is plain while writing.
+    const style = this.scribblePreview(box, builder)
+      ? { ...pen, color: scribbleWarningColor(pen.color) }
+      : pen;
     // A straightened highlight is traced afresh each frame: a new sample can
     // move where its runs bend. It has few samples, so that stays cheap.
     const pts = builder.view;
@@ -12422,6 +12430,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.wetTracer = null;
     this.wetSeen = null;
     this.prediction.clear();
+    this.wetScribble.reset();
     this.stopHold();
     this.renderer?.clearWet();
     this.showSnapMarker(null, null);
@@ -13777,17 +13786,60 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private scribbleErase(box: PageBox, page: Page, pts: number[]): boolean {
     const gestures = penGesturesOf(this.toolState.penGestures);
     if (!gestures.scribbleErase || this.toolState.tool !== "pen") return false;
-    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
-    const scribble = detectScribble(pts, { minSize });
     if (this.debug) {
+      const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
       const m = measureScribble(pts, { minSize });
       if (m) {
-        const verdict = scribble ? "✓" : "✗";
+        const verdict = detectScribble(pts, { minSize }) ? "✓" : "✗";
         this.hudLastVerdict = `scribble${verdict} R=${m.reversals} H=${m.hairpins} L=${m.looping.toFixed(2)} ov=${m.overlap.toFixed(2)}`;
         this.scheduleHud();
       }
     }
-    if (!scribble) return false;
+    const ids = this.scribbleTargets(page, pts);
+    if (!ids) return false;
+    const erased = selectionBounds(
+      page.strokes.filter((stroke) => ids.has(stroke.id)),
+      [],
+      [],
+    );
+    // A linked word goes whole, never in part.
+    for (const id of withLinkedStrokes(page, ids)) ids.add(id);
+    this.history.push(
+      this.doc,
+      new RemoveStrokesFromPage(page.id, ids, t("surface.command.scribbleToErase")),
+    );
+    for (const id of ids) this.strokeIndex.remove(id, page.id);
+    if (erased) this.renderer?.invalidateRegion(box.index, erased);
+    if (this.debug) this.hud.mark("scribble");
+    this.inkChanged([page.id]);
+    this.callbacks.onUse?.("erase.scribble");
+    return true;
+  }
+
+  /**
+   * While the pen is down: would this stroke erase as a scribble if it lifted
+   * now? The same test as {@link scribbleErase}, worked out a few times a
+   * second; between checks the last answer stands. Whenever Scribble to
+   * erase is on.
+   */
+  private scribblePreview(box: PageBox, builder: StrokeBuilder): boolean {
+    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
+    if (this.toolState.tool !== "pen") return false;
+    return this.wetScribble.ask(performance.now(), () => {
+      const page = this.pageAt(box.index);
+      return page !== null && this.scribbleTargets(page, builder.points()) !== null;
+    });
+  }
+
+  /**
+   * The ids of the strokes a scribble with these points would erase, without
+   * erasing them; `null` when the points are no scribble or cover nothing.
+   */
+  private scribbleTargets(page: Page, pts: number[]): Set<string> | null {
+    const gestures = penGesturesOf(this.toolState.penGestures);
+    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
+    const scribble = detectScribble(pts, { minSize });
+    if (!scribble) return null;
     // A stroke is covered by its ink, not its centreline: half of both nibs.
     const reach = this.strokeSize() / 2 + this.atFitZoom(SCRIBBLE_MARGIN_PX);
     const b = scribble.bounds;
@@ -13809,24 +13861,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const margin = reach + stroke.size / 2;
       if (scribbleCoverage(scribble, stroke.pts, margin) >= SCRIBBLE_COVERAGE) ids.add(id);
     }
-    if (ids.size === 0) return false;
-    const erased = selectionBounds(
-      page.strokes.filter((stroke) => ids.has(stroke.id)),
-      [],
-      [],
-    );
-    // A linked word goes whole, never in part.
-    for (const id of withLinkedStrokes(page, ids)) ids.add(id);
-    this.history.push(
-      this.doc,
-      new RemoveStrokesFromPage(page.id, ids, t("surface.command.scribbleToErase")),
-    );
-    for (const id of ids) this.strokeIndex.remove(id, page.id);
-    if (erased) this.renderer?.invalidateRegion(box.index, erased);
-    if (this.debug) this.hud.mark("scribble");
-    this.inkChanged([page.id]);
-    this.callbacks.onUse?.("erase.scribble");
-    return true;
+    return ids.size === 0 ? null : ids;
   }
 
   /**
