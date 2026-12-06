@@ -6,7 +6,8 @@
  * for {@link HOLD_MS}, a floating `.goodobsidian-edit-ghost` chip follows the
  * pointer while the dimmed button moves live between its siblings (shifting
  * other pens out of the way). Dragging onto the main toolbar keeps the same
- * ghost chip and live-previews pinning the pen into any bar slot.
+ * ghost chip and live-previews pinning the pen into any bar slot. Dragged
+ * well off the pill instead, it is put away (`putAway`).
  */
 
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
@@ -28,6 +29,14 @@ export interface PenTypeDragOptions {
     onDrop: () => void;
     onCancel: () => void;
   };
+  /**
+   * Optional putting away (`model/pen-put-away.ts`): `off` says the pen has
+   * left the pill far enough; let go there, `onDrop` takes it out of the row.
+   */
+  putAway?: {
+    off: (x: number, y: number) => boolean;
+    onDrop: () => void;
+  };
 }
 
 /** How long after a hold ends its click is swallowed, ms. */
@@ -45,6 +54,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   let startOrder: HTMLElement[] = [];
   let gap = 0;
   let overBar = false;
+  let away = false;
   let swallowUntil = 0;
   /** The pointer id of the finger on the pen, so the window fallback hears only that finger. */
   let touchPointer: number | null = null;
@@ -64,6 +74,11 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     if (options.barDrop) {
       const hit = options.barDrop.onHover(x, y);
       if (hit) {
+        // Over the bar it pins, even after crossing the page off the pill.
+        if (away) {
+          away = false;
+          ghost.removeClass("is-putting-away");
+        }
         if (!overBar) {
           overBar = true;
           restoreRowOrder();
@@ -75,6 +90,16 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
         options.barDrop.onCancel();
       }
     }
+    // Off the pill: the ghost shows it will be put away. The pen stays in
+    // the row, dimmed, until the lift: on Android a touch ends when the
+    // element it began on leaves the page (ipad-input.md, 2026-11-27).
+    const off = options.putAway?.off(x, y) === true;
+    if (off !== away) {
+      away = off;
+      ghost.toggleClass("is-putting-away", off);
+      if (off) restoreRowOrder();
+    }
+    if (off) return;
 
     const rowEl = options.row();
     const upright = options.upright();
@@ -165,14 +190,22 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     }
     if (!ghost) return;
     const droppedOnBar = overBar;
+    const droppedAway = away;
     overBar = false;
+    away = false;
     ghost.remove();
     ghost = null;
     pen.removeClass("is-lifted");
     swallowUntil = Date.now() + SWALLOW_CLICK_MS;
+    // The bar first: a pen let go over it is pinned, whatever it crossed.
     if (droppedOnBar) {
       if (cancelled) options.barDrop?.onCancel();
       else options.barDrop?.onDrop();
+      return;
+    }
+    if (droppedAway) {
+      if (cancelled) restoreRowOrder();
+      else options.putAway?.onDrop();
       return;
     }
     if (cancelled) {

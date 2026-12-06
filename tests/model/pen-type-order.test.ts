@@ -3,6 +3,7 @@ import {
   gapAt,
   gapMark,
   movePenType,
+  withoutHidden,
   penTypeOrderOf,
   shownPenTypes,
 } from "../../src/model/pen-type-order";
@@ -126,5 +127,27 @@ describe("the pens the row shows", () => {
       "brush",
       "calligraphy",
     ]);
+  });
+});
+
+describe("withoutHidden", () => {
+  const order = ["fountain", "ball", "brush", "calligraphy", "highlighter"];
+  it("leaves out the hidden types", () => {
+    expect(withoutHidden(order, ["ball", "brush"], "fountain")).toEqual([
+      "fountain",
+      "calligraphy",
+      "highlighter",
+    ]);
+  });
+  it("keeps the pen in hand even when hidden", () => {
+    expect(withoutHidden(order, ["ball", "brush"], "ball")).toEqual([
+      "fountain",
+      "ball",
+      "calligraphy",
+      "highlighter",
+    ]);
+  });
+  it("shows every type when nothing is hidden", () => {
+    expect(withoutHidden(order, undefined, "fountain")).toEqual(order);
   });
 });
