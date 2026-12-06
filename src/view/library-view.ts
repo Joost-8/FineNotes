@@ -237,12 +237,12 @@ const SORTS: ReadonlyArray<{ by: LibrarySort; label: TextKey }> = [
   { by: "pages", label: "notebooks.home.sortPages" },
 ];
 
-/** How many notebooks the Continue strip shows. */
 /** Whether "All notebooks" is folded on this device. */
 const ALL_FOLDED_KEY = "finenotes-library-all-folded";
 /** Which of Continue and Recent are folded on this device (`home-folds.ts`). */
 const TOP_FOLDED_KEY = "finenotes-library-top-folded";
 
+/** How many notebooks the Continue strip shows. */
 const CONTINUE_COUNT = 3;
 /** How many notebooks the Recent row shows, after the Continue card's. */
 const RECENT_COUNT = 6;
