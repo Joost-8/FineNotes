@@ -66,6 +66,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Pages across: turning to a page of another shape (a slide after an A4
+  page, by a swipe, the arrow keys, Present or the page list) zooms to fit
+  it during the turn, instead of landing at the old size and then jumping.
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.
