@@ -141,6 +141,41 @@ in `src/recognition/hwr/grape-model.ts` (version, URL, size, SHA-256). A
 format change also bumps `BUNDLE_FORMAT`; older files then read as "needs
 update".
 
+## Bundle size
+
+`main.js` stays under 5 MB: Obsidian Sync's Standard plan does not sync a
+larger file, and the directory's review warns about one. `npm run build`
+(the gates' last step) prints the size and fails over 4.85 MB (the release
+build, with "Help improve Grape", is ~40 KB larger than CI's), unless
+`FINENOTES_BUNDLE_GRAPE=1` (a bridge build, over it on purpose).
+
+What keeps it down (`scripts/build/pack.mjs`, since 2026-12-06; 5.8 to
+4.8 MB):
+
+- Imported `.txt`/`.md` files, the inlined workers and the generated data
+  modules (`DATA_MODULES`) are stored DEFLATEd as base64 and unpack the
+  first time something reads them, never when the plugin loads. A new big
+  generated module belongs in `DATA_MODULES` (its exports must be plain
+  JSON; the build refuses one that is not).
+- `read-worker` is built without the English strings
+  (`STRINGLESS_WORKERS`): it never shows one, and a lookup there throws, so
+  Home reads that notebook on the main thread instead.
+- What's new carries the latest `CHANGELOG_RELEASES` (8) releases and links
+  the rest.
+
+Over budget? Find what grew with esbuild's metafile (`metafile: true`,
+then sum `outputs["main.js"].inputs` by folder) before cutting anything.
+Moving something out to a download is a product decision (the design
+rulings: nothing is downloaded by itself; it is offered when used), not a
+way to make room.
+
+A check that greps `main.js` for a string cannot see inside a packed
+payload (a worker, a `.txt`/`.md` import, a data module): grep the output
+of `node scripts/build/unpack.mjs main.js` too. The same command is how a
+directory reviewer reads the packed code; each payload is named after its
+source. If the review asks for the code to be readable in `main.js`, the
+workers can be left unpacked (`packedWorkerModule`) for ~160 KB.
+
 ## History
 
 FineNotes 1.0.0 (2026-09-26) is the root commit of this repository.

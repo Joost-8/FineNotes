@@ -6,7 +6,7 @@ import { featureById } from "../../src/model/feature-index";
 import {
   COMMAND_NAMES,
   GUIDE,
-  SETTING_PLACES,
+  settingPlaces,
   guideEntry,
   guideWords,
   questionTerms,
@@ -83,13 +83,13 @@ describe("FineNotes' guide stays true to the app", () => {
   });
 
   it("says where each settings row is", () => {
-    expect(SETTING_PLACES.get("pressureWidth")).toBe(
+    expect(settingPlaces().get("pressureWidth")).toBe(
       "Settings › Writing › Pressure-sensitive pens",
     );
-    expect(SETTING_PLACES.get("calcNotes")).toBe(
+    expect(settingPlaces().get("calcNotes")).toBe(
       "Settings › Reading and voice › Calculate lines that end in =",
     );
-    for (const place of SETTING_PLACES.values()) expect(place).toMatch(/^Settings › /);
+    for (const place of settingPlaces().values()) expect(place).toMatch(/^Settings › /);
   });
 
   it("speaks to people, not in code", () => {

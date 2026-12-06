@@ -4,6 +4,7 @@ node_modules/
 # Build output (release artifacts are attached to GitHub Releases, not committed)
 main.js
 main.js.map
+main.js.unpacked/
 *.js.map
 
 # Plugin runtime data

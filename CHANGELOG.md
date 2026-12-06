@@ -50,6 +50,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A lighter plugin file.** `main.js` is about 1 MB smaller (5.8 MB to 4.8 MB), under the 5 MB that Obsidian Sync's Standard plan syncs, and FineNotes loads a little faster. Nothing it does changed. What's new carries the latest eight releases and links to the full changelog on GitHub.
 - **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a
   Pencil hovering over the iPad the dot is the size of the line it writes

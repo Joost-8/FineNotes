@@ -1,9 +1,10 @@
 import esbuild from "esbuild";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { builtinModules } from "node:module";
 import { copyArtifacts, resolveDeployDir } from "./scripts/deploy-target.mjs";
+import { STRINGLESS_WORKERS, packPlugin, packedWorkerModule } from "./scripts/build/pack.mjs";
 
 const banner = `/*
 FineNotes — bundled plugin output. Do not edit directly.
@@ -41,6 +42,10 @@ const deployPlugin = {
 
 // `import source from "worker:./worker"` gives the module bundled on its own
 // as a string, to start as a Web Worker from a Blob URL (src/build.d.ts).
+// The string is packed (scripts/build/pack.mjs) and unpacks when the client
+// module that imports it first runs, which is always through `import()`.
+const stringless = new Set(STRINGLESS_WORKERS.map((file) => resolve(file)));
+
 // MathJax is 1.8 MB: it is downloaded on the first equation
 // (src/canvas/mathjax-asset.ts), never bundled into main.js.
 const noMathJax = {
@@ -65,20 +70,15 @@ const inlineWorker = {
     }));
     build.onLoad({ filter: /.*/, namespace: "inline-worker" }, async (args) => {
       const entry = /\.[cm]?[jt]s$/.test(args.path) ? args.path : `${args.path}.ts`;
-      const result = await esbuild.build({
-        entryPoints: [entry],
-        bundle: true,
-        write: false,
-        format: "iife",
-        target: "es2020",
+      const worker = await packedWorkerModule(entry, {
         minify: production,
-        metafile: true,
-        logLevel: "silent",
+        stringless: stringless.has(resolve(entry)),
       });
       return {
-        contents: `export default ${JSON.stringify(result.outputFiles[0].text)};`,
+        contents: worker.contents,
         loader: "js",
-        watchFiles: Object.keys(result.metafile.inputs).map((file) => resolve(file)),
+        resolveDir: resolve("src/model"),
+        watchFiles: worker.inputs.map((file) => resolve(file)),
       };
     });
   },
@@ -148,12 +148,24 @@ const context = await esbuild.context({
   treeShaking: true,
   outfile: "main.js",
   minify: production,
-  plugins: [noMathJax, inlineWorker, deployPlugin],
+  plugins: [noMathJax, packPlugin(process.cwd()), inlineWorker, deployPlugin],
 });
 
 if (production) {
   await context.rebuild();
   await context.dispose();
+  // Obsidian Sync's Standard plan does not sync a file over 5 MB, and the
+  // directory's review warns about one; keep room under it (RELEASE.md,
+  // "Bundle size"). A Grape bridge build is over it on purpose. CI and the
+  // gates build without "Help improve Grape"; the release build has it and
+  // is ~40 KB larger, so the budget leaves room for that too.
+  const bytes = statSync("main.js").size;
+  const budget = 4_850_000;
+  console.log(`[finenotes] main.js is ${(bytes / 1e6).toFixed(2)} MB (budget ${budget / 1e6} MB)`);
+  if (bytes > budget && !BUNDLE_GRAPE) {
+    console.error('[finenotes] main.js is over its budget: see RELEASE.md, "Bundle size"');
+    process.exit(1);
+  }
 } else {
   await context.watch();
 }

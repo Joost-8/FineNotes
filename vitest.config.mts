@@ -50,6 +50,8 @@ export default defineConfig({
         "src/view/settings-art.ts",
         "src/model/contents-drag.ts",
         "src/model/library-rail.ts",
+        "src/model/library-when.ts",
+        "src/model/ink-suffix.ts",
         "src/model/home-folds.ts",
         "src/model/tips.ts",
         "src/model/tip-scenes.ts",

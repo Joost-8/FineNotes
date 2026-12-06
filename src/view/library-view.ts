@@ -129,8 +129,8 @@ import {
   placeholderEntry,
   searchEntries,
   sortEntries,
-  whenText,
 } from "../model/library";
+import { whenText } from "../model/library-when";
 import {
   type LibraryBook,
   type LibraryHit,
