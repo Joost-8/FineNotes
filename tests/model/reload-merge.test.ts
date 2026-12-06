@@ -174,6 +174,30 @@ describe("mergeReload", () => {
     mergeReload(base, local, remote);
     expect(JSON.stringify([base, local, remote])).toBe(before);
   });
+
+  describe("with a file known whole (another view of the notebook here, #426)", () => {
+    it("takes what the file lacks and this side left alone for erased", () => {
+      const base = notebook(["p1", ["s1", "s2"]], ["p2", []]);
+      const local = notebook(["p1", ["s1", "s2", "s3"]], ["p2", []]);
+      const remote = notebook(["p1", ["s2"]]);
+      const { doc } = mergeReload(base, local, remote, { whole: true });
+      expect(strokesOf(doc)).toEqual([["p1", ["s2", "s3"]]]);
+    });
+
+    it("keeps what this side changed, though the file lacks it", () => {
+      const base = notebook(["p1", ["s1"]]);
+      const local = copy(base);
+      local.pages[0].strokes[0].color = "#ff0000";
+      const { doc } = mergeReload(base, local, notebook(["p1", []]), { whole: true });
+      expect(strokesOf(doc)).toEqual([["p1", ["s1"]]]);
+    });
+
+    it("is not the default: a file that may be an older copy drops nothing", () => {
+      const base = notebook(["p1", ["s1", "s2"]]);
+      const { doc } = mergeReload(base, copy(base), notebook(["p1", ["s2"]]));
+      expect(strokesOf(doc)).toEqual([["p1", ["s1", "s2"]]]);
+    });
+  });
 });
 
 describe("OwnTexts", () => {

@@ -81,11 +81,17 @@ type WithId = { id: string } & Record<string, unknown>;
  * notebook), both descended from `base` (the text this view last loaded or
  * wrote). The three are not changed; the result shares no objects with
  * `base`, but may share them with `local` and `remote`.
+ *
+ * `whole`: `remote` is known to hold everything `base` did, as another view
+ * of the notebook on this device left it (#426), not a copy that may be
+ * older. Then a page or element it lacks that `base` had and `local` did not
+ * change was erased over there, and goes.
  */
 export function mergeReload(
   base: InkDocument,
   local: InkDocument,
   remote: InkDocument,
+  options: { whole?: boolean } = {},
 ): ReloadMerge {
   const json = new WeakMap<object, string>();
   const same = (a: Json, b: Json): boolean => {
@@ -93,7 +99,7 @@ export function mergeReload(
     if (a === undefined || b === undefined) return false;
     return stringify(a, json) === stringify(b, json);
   };
-  const doc = merge3(base, local, remote, same) as InkDocument;
+  const doc = merge3(base, local, remote, { same, whole: options.whole === true }) as InkDocument;
   return { doc, carried: missingFrom(doc, remote) };
 }
 
@@ -126,19 +132,26 @@ function stringify(value: Json, cache: WeakMap<object, string>): string {
   return text;
 }
 
-function merge3(base: Json, local: Json, remote: Json, same: (a: Json, b: Json) => boolean): Json {
+/** How a merge compares values, and whether the file holds everything (see mergeReload). */
+interface Merging {
+  same: (a: Json, b: Json) => boolean;
+  whole: boolean;
+}
+
+function merge3(base: Json, local: Json, remote: Json, how: Merging): Json {
+  const { same } = how;
   if (same(remote, base) || same(local, remote)) return local;
   // Looked inside even when nothing changed here: a page this device saved
   // whole may still hold ink the file lacks, and it is kept (see mergeById).
   if (isIdList(local) && isIdList(remote) && (base === undefined || isIdList(base))) {
-    return mergeById(base ?? [], local, remote, same);
+    return mergeById(base ?? [], local, remote, how);
   }
   if (isRecord(local) && isRecord(remote) && (base === undefined || isRecord(base))) {
     const merged: Record<string, Json> = {};
     const from = base ?? {};
     // The local key order first, so a merged object stores like a local one.
     for (const key of unionKeys(local, remote)) {
-      const value = merge3(...listsOf(from[key], local[key], remote[key]), same);
+      const value = merge3(...listsOf(from[key], local[key], remote[key]), how);
       // A list neither side stores (an empty one is left out) stays out.
       if (value === undefined) continue;
       if (isEmptyList(value) && local[key] === undefined && remote[key] === undefined) continue;
@@ -175,8 +188,9 @@ function mergeById(
   base: readonly WithId[],
   local: readonly WithId[],
   remote: readonly WithId[],
-  same: (a: Json, b: Json) => boolean,
+  how: Merging,
 ): WithId[] {
+  const { same } = how;
   const baseBy = byKey(base);
   const localBy = byKey(local);
   const remoteBy = byKey(remote);
@@ -198,20 +212,23 @@ function mergeById(
       out.push({ key: `${key}~theirs`, value: { ...theirs, id: fresh(theirs.id) } });
       continue;
     }
-    out.push({ key, value: merge3(was, ours, theirs, same) as WithId });
+    out.push({ key, value: merge3(was, ours, theirs, how) as WithId });
   }
 
   // What only this side has: added here, or missing from the file. Missing is
   // kept, never taken for an erase over there: the file may be an older copy
   // from another device (a sync landing late) that never had it. The price
   // is that something erased on another device while this one holds the
-  // notebook open comes back.
+  // notebook open comes back. Unless the file is known whole (#426): then
+  // what it lacks and this side left as it was, it erased.
   let previous: string | null = null;
   for (const [key, ours] of localBy) {
     if (remoteBy.has(key)) {
       previous = key;
       continue;
     }
+    const was = baseBy.get(key);
+    if (how.whole && was !== undefined && same(ours, was)) continue;
     const after = previous === null ? -1 : out.findIndex((item) => item.key === previous);
     out.splice(after + 1, 0, { key, value: ours });
     previous = key;
