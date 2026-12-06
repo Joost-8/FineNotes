@@ -12,7 +12,11 @@ import {
 } from "./view/template-ui";
 import type { PickedFile } from "./view/import-notebook-modal";
 import { mimeForExtension } from "./canvas/image-raster";
-import { equationsChanged, setEquationTypesetter } from "./canvas/equation-paint";
+import {
+  equationsChanged,
+  onTypesettingWanted,
+  setEquationTypesetter,
+} from "./canvas/equation-paint";
 import { asyncTypesetter } from "./canvas/async-typesetter";
 import { MATHJAX_RUNTIME } from "./canvas/mathjax-asset";
 import { MathJaxClient } from "./view/mathjax-client";
@@ -1907,13 +1911,16 @@ export default class GoodObsidianPlugin extends Plugin {
 
   /**
    * Set typed equations in print quality: MathJax, run in a worker from a
-   * file downloaded on the first equation (canvas/mathjax-asset), never part
-   * of main.js. Until a formula comes back, and for any it cannot read, the
-   * built-in layout sets it; formulas are drawn again as answers arrive.
+   * file the user downloads (canvas/mathjax-asset), never part of main.js.
+   * Its download is offered when an equation is typed, never fetched by
+   * itself. Until then, and for any formula it cannot read, the built-in
+   * layout sets it; formulas are drawn again as answers arrive.
    */
   private installTypesetter(): void {
-    const client = new MathJaxClient(this.models.register(MATHJAX_RUNTIME));
+    const store = this.models.register(MATHJAX_RUNTIME);
+    const client = new MathJaxClient(store);
     this.register(() => client.dispose());
+    this.register(onTypesettingWanted(() => this.models.offer(MATHJAX_RUNTIME.id, "auto")));
     // Answers come in a burst for a page of formulas: one redraw for the burst.
     let redraw = 0;
     const arrived = (): void => {
@@ -1922,7 +1929,17 @@ export default class GoodObsidianPlugin extends Plugin {
         equationsChanged();
       }, 60);
     };
-    setEquationTypesetter(asyncTypesetter((tex, size) => client.typeset(tex, size), arrived));
+    const install = (): void =>
+      setEquationTypesetter(asyncTypesetter((tex, size) => client.typeset(tex, size), arrived));
+    install();
+    // Once the file is here, the formulas declined meanwhile are set again.
+    let ready = store.state.kind === "ready";
+    this.register(
+      store.subscribe(() => {
+        if (!ready && store.state.kind === "ready") install();
+        ready = store.state.kind === "ready";
+      }),
+    );
   }
 
   // --- API keys and AI configuration -----------------------------------------

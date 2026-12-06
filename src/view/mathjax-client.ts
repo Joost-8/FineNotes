@@ -1,9 +1,10 @@
 /**
- * Sets formulas with MathJax in a Web Worker, from the file downloaded on
- * the first equation (`canvas/mathjax-asset.ts`). The download is quiet:
- * no card, as the built-in layout draws every formula until it is there.
- * Where it cannot be had (offline, a failed download), every formula is
- * declined for the rest of the session and the built-in layout stays.
+ * Sets formulas with MathJax in a Web Worker, from the file the user chose
+ * to download (`canvas/mathjax-asset.ts`: offered when an equation is
+ * typed, and in Settings › Models). Nothing is downloaded from here. While
+ * the file is not on this device every formula is declined and the
+ * built-in layout draws it; once it is (a download, or vault sync), the
+ * next formula starts the worker.
  */
 
 import type { AssetStore } from "../downloads/model-store";
@@ -28,7 +29,12 @@ export class MathJaxClient {
 
   /** `tex` set at `size`, or `null` where the built-in layout should set it. */
   async typeset(tex: string, size: number): Promise<MathLayout | null> {
-    const worker = await (this.worker ??= this.start());
+    // Not there yet is asked again later (the file may arrive); a running worker is kept.
+    this.worker ??= this.start().then((started) => {
+      if (!started) this.worker = null;
+      return started;
+    });
+    const worker = await this.worker;
     if (!worker) return null;
     const id = this.nextId++;
     return new Promise((resolve) => {
@@ -40,8 +46,7 @@ export class MathJaxClient {
 
   private async start(): Promise<Worker | null> {
     try {
-      const ready = (await this.store.check()).kind === "ready" || (await this.store.download());
-      if (!ready) return null;
+      // Read only when it is the pinned file; never fetched from here.
       const bytes = await this.store.bytes();
       if (!bytes) return null;
       this.url = URL.createObjectURL(new Blob([bytes], { type: "text/javascript" }));

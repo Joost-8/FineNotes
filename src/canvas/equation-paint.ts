@@ -57,6 +57,22 @@ export function equationsChanged(): void {
   for (const listener of typesetterListeners) listener();
 }
 
+const wantListeners = new Set<() => void>();
+
+/**
+ * The user is typing an equation (the equation editor opened): the plugin
+ * may offer the typesetter's download then, and only then.
+ */
+export function wantTypesetting(): void {
+  for (const listener of wantListeners) listener();
+}
+
+/** Call `listener` when the user types an equation; the result stops it. */
+export function onTypesettingWanted(listener: () => void): () => void {
+  wantListeners.add(listener);
+  return () => wantListeners.delete(listener);
+}
+
 /** Call `listener` whenever formulas are set differently (a typesetter changed, layouts arrived); the result stops it. */
 export function onEquationTypesetter(listener: () => void): () => void {
   typesetterListeners.add(listener);
