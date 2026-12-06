@@ -20,6 +20,7 @@ import {
   hoverCursorOffset,
   penCursorStyleOf,
   penHoverAction,
+  rimFor,
 } from "../../src/view/pen-cursor";
 import { readFileSync } from "node:fs";
 
@@ -312,5 +313,20 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     const cursor = crosshairCursor();
     expect(svgOf(cursor.url).replace(/ viewBox='[^']*'/, "")).toBe(svgOf(rule![1]));
     expect([cursor.width, cursor.hotX, cursor.hotY]).toEqual([17, 8, 8]);
+  });
+});
+
+describe("rimFor (discussion #404)", () => {
+  it("rims dark ink in white", () => {
+    expect(rimFor("#1a1a1a")).toBe("#fff");
+    expect(rimFor("#1971c2")).toBe("#fff");
+  });
+  it("rims light ink in dark, so the rim does not read as part of the dot", () => {
+    expect(rimFor("#ffffff")).toBe("#1a1a1a");
+    expect(rimFor("#f5ff5f")).toBe("#1a1a1a");
+  });
+  it("draws a white pen's dot with the dark rim", () => {
+    const url = decodeURIComponent(cursorFor("pen", "#ffffff", 4).url);
+    expect(url).toContain("#1a1a1a");
   });
 });

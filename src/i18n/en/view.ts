@@ -407,6 +407,7 @@ export const view = {
   "view.morePanel.marginLeft": "Left {percent} %",
   "view.morePanel.marginRight": "Right {percent} %",
   "view.morePanel.marginBoth": "Both {percent} %",
+  "view.morePanel.marginBelow": "Below {percent} %",
   "view.morePanel.saveTemplate": "Save page as template",
   "view.morePanel.clearOrDelete": "Clear or delete page",
   "view.morePanel.deletePage": "Delete page",

@@ -63,6 +63,13 @@ describe("syncToolState", () => {
     expect(state.color).toBe("#000");
   });
 
+  it("takes the pens put away on another device, so the next save keeps them (#403)", () => {
+    const state = { tool: "pen", penTypesHidden: ["brush"] };
+    const fresh = { tool: "pen", penTypesHidden: ["brush", "calligraphy"] };
+    expect(syncToolState(state, fresh, settings, "ball")).toBe(true);
+    expect(state.penTypesHidden).toEqual(["brush", "calligraphy"]);
+  });
+
   it("leaves a bar alone when nothing it holds changed", () => {
     const state = { tool: "pen", widthPresets: { ball: [2] } };
     syncToolState(state, { ...state }, settings, "ball");

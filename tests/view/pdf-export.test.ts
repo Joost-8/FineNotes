@@ -156,7 +156,7 @@ describe("existing PDF export integration", () => {
 
   it("drops a margin kept for its ink when the ink is left out (#387)", async () => {
     const page = { ...blankPage("p1"), geometry: { width: 1000, height: 1400 } };
-    new SetPageMargin([{ page, margin: { left: 200, right: 0 } }]).apply({
+    new SetPageMargin([{ page, margin: { left: 200, right: 0, top: 0, bottom: 0 } }]).apply({
       pages: [page],
     } as never);
     page.strokes.push({ id: "m", color: "#000", size: 4, tool: "pen", pts: [50, 100, 0.5] });

@@ -101,7 +101,13 @@ export function refillSettings<T extends object>(
 }
 
 /** The fields of a bar's state that it saves whole, besides the colours. */
-const BAR_COPIES = ["widthPresets", "eraserPresets", "penTypeOrder", "penStabilization"] as const;
+const BAR_COPIES = [
+  "widthPresets",
+  "eraserPresets",
+  "penTypeOrder",
+  "penTypesHidden",
+  "penStabilization",
+] as const;
 
 /**
  * Bring `state` (a bar's) up to `fresh` (the same bar state made from the

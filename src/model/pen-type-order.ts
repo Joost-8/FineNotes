@@ -1,7 +1,7 @@
 /**
  * The order of the pen types in the pen's row (PURE). Every pen type is
- * always there, as in Goodnotes: the row cannot gain or lose one, only be
- * put in another order, by holding a pen and dragging it (`pen-type-drag.ts`).
+ * there unless put away (`pen-put-away.ts`), and the row can be put in
+ * another order by holding a pen and dragging it (`pen-type-drag.ts`).
  * The order is kept with the settings, as the colours' row is.
  */
 
@@ -69,4 +69,17 @@ export function shownPenTypes<T extends string>(
   highlighter: T,
 ): T[] {
   return practice ? order.filter((id) => id !== highlighter) : [...order];
+}
+
+/**
+ * The row without the pen types put away (`penTypesHidden`, `pen-put-away.ts`):
+ * the pen in hand always stays, so the row never loses the pen being used.
+ */
+export function withoutHidden<T extends string>(
+  order: readonly T[],
+  hidden: readonly string[] | undefined,
+  inHand: T,
+): T[] {
+  if (!hidden || hidden.length === 0) return [...order];
+  return order.filter((id) => id === inHand || !hidden.includes(id));
 }

@@ -51,7 +51,7 @@ export interface MorePanelPage {
    * The page's margin, shown at the end of its row ("Right 33 %"); absent
    * where a page cannot have one (a cover).
    */
-  margin?: { side: "none" | "left" | "right" | "both"; percent: number };
+  margin?: { side: "none" | "left" | "right" | "both" | "below" | "custom"; percent: number };
   total: number;
   bookmarked: boolean;
   /** Listed in the notebook's contents (it has a title). */
@@ -277,11 +277,12 @@ export class MorePanel {
         run: () => openMargin(page.index),
       });
       const { side, percent } = page.margin;
-      if (side !== "none") {
+      if (side !== "none" && side !== "custom") {
         const key = {
           left: "view.morePanel.marginLeft",
           right: "view.morePanel.marginRight",
           both: "view.morePanel.marginBoth",
+          below: "view.morePanel.marginBelow",
         } as const;
         row.createSpan({ cls: "goodobsidian-more-value", text: t(key[side], { percent }) });
       }
