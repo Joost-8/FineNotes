@@ -305,7 +305,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### A taller text box
 
 - **Id:** `textHeight`
-- **What:** The pill on a text box's top or bottom edge sets its height. The text keeps its size.
+- **What:** Drag the handle on a text box's top or bottom edge to set its height. The text keeps its size.
 - **In the guide:** none
 
 ### Markdown in text boxes
@@ -454,7 +454,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Arrange the page
 
 - **Id:** `arrangePage`
-- **What:** ⋯ › Margin › Arrange…: drag a pill on the sheet for margins, the page to move it. It snaps to equal margins.
+- **What:** ⋯ › Margin › Arrange…: drag a handle on the sheet's edge for margins, the page to move it. Margins snap even.
 - **In the guide:** none
 
 ### Room for notes

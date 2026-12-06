@@ -1367,7 +1367,7 @@ export const notebooks = {
     "A word you correct joins your word list: it is not underlined again, and Beautify stops asking about it.",
   "notebooks.tips.arrangePage.title": "Arrange the page",
   "notebooks.tips.arrangePage.body":
-    "⋯ › Margin › Arrange…: drag a pill on the sheet for margins, the page to move it. It snaps to equal margins.",
+    "⋯ › Margin › Arrange…: drag a handle on the sheet's edge for margins, the page to move it. Margins snap even.",
   "notebooks.tips.roomBelow.title": "Room for notes",
   "notebooks.tips.roomBelow.body":
     "Import PDF › Write on it › Room for notes: none, beside or below each page. ⋯ › Margin changes it later.",
@@ -1376,7 +1376,7 @@ export const notebooks = {
     "A page's ⌄ menu in the sidebar: Rotate page, Copy page, then Paste page into this or another notebook.",
   "notebooks.tips.textHeight.title": "A taller text box",
   "notebooks.tips.textHeight.body":
-    "The pill on a text box's top or bottom edge sets its height. The text keeps its size.",
+    "Drag the handle on a text box's top or bottom edge to set its height. The text keeps its size.",
   "notebooks.tips.exportClean.title": "Export a PDF clean",
   "notebooks.tips.exportClean.body":
     "In a notebook made from a PDF, the pen switch in Export leaves your ink out: the PDF alone.",
