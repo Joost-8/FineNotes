@@ -13,6 +13,8 @@ import {
   toPage,
 } from "../../src/model/arrange-layout";
 import {
+  ARRANGE_SHEET_LONG,
+  ARRANGE_SHEET_SHORT,
   SHEET_SHAPES,
   marginsOf,
   pickSnap,
@@ -147,6 +149,29 @@ describe("dragSheet", () => {
     const start = layout();
     const { layout: next } = dragSheet(start, ["right", "bottom"], { x: 1200, y: 1700 }, LIMITS, 0);
     expect(next.sheet).toEqual({ width: 1200, height: 1700 });
+  });
+
+  it("the sheet stops at A3, either way up: a long side leaves the other at A3's short side", () => {
+    const start = layout();
+    const wide = dragSheet(start, ["right"], { x: 9000, y: 700 }, LIMITS, 0).layout;
+    expect(wide.sheet.width).toBe(ARRANGE_SHEET_LONG);
+    const both = dragSheet(wide, ["bottom"], { x: 0, y: 9000 }, LIMITS, 0).layout;
+    // 1400 tall was under A3's short side; now the width is A3's long side, the height stops at its short side.
+    expect(both.sheet.height).toBe(Math.max(1400, ARRANGE_SHEET_SHORT));
+    const corner = dragSheet(start, ["right", "bottom"], { x: 9000, y: 9000 }, LIMITS, 0).layout;
+    const long = Math.max(corner.sheet.width, corner.sheet.height);
+    const short = Math.min(corner.sheet.width, corner.sheet.height);
+    expect(long).toBeLessThanOrEqual(ARRANGE_SHEET_LONG);
+    expect(short).toBeLessThanOrEqual(ARRANGE_SHEET_SHORT);
+  });
+
+  it("a page larger than A3 on its own keeps its size: the cap never cuts what is there", () => {
+    const big: Layout = {
+      sheet: { width: 3000, height: 3000 },
+      frame: { x: 0, y: 0, width: 3000, height: 3000 },
+    };
+    const { layout: next } = dragSheet(big, ["right"], { x: 4000, y: 0 }, LIMITS, 0);
+    expect(next.sheet.width).toBe(3000);
   });
 
   it("stops at the frame: an edge dragged inward leaves no negative margin", () => {

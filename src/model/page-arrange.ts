@@ -347,6 +347,20 @@ export function arrangementOf(page: Page): PageArrangement {
   return arrangementFrom(page.geometry, frame);
 }
 
+/**
+ * What the editor opens on for `page`: its arrangement where it has one; a
+ * PDF page with no room yet opens as an import does, on an A4-shaped sheet
+ * as wide as the page with the PDF at the top, so the sheet around it shows
+ * at once and its edges can be taken (Joost, 2026-12-06: "the default view
+ * should already have the page engulfing the pdf").
+ */
+export function openingArrangement(page: Page): PageArrangement {
+  if (page.backdrop.kind !== "pdf" || page.backdrop.frame) return arrangementOf(page);
+  const a4 = sizeGeometry(PAGE_SIZES[0].id, false);
+  const width = page.geometry.width;
+  return defaultArrangement({ width, height: (width * a4.height) / a4.width });
+}
+
 /** What {@link arrangePage} makes of a page. */
 export interface ArrangedPage {
   geometry: PageGeometry;

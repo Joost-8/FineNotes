@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultMarginSpacing,
   followedSpacing,
+  marginGrid,
   marginPaper,
   marginSpacing,
   storedMarginSpacing,
@@ -109,12 +110,13 @@ describe("the margin's lines are level with the page's", () => {
   it("on a designed paper whose ruling starts below a top margin", () => {
     const backdrop: Backdrop = { kind: "ruled-wide", spacing: 34.13, margins: { top: 97.52 } };
     const page = withMargin(backdrop, "lined");
-    const paper = marginPaper(page);
-    if (!paper) throw new Error("no margin paper");
+    const grid = marginGrid(page);
+    if (!grid) throw new Error("no margin grid");
     const pageArea = ruledArea(backdrop, { width: 500, height: 1400 });
-    const marginArea = ruledArea(paper, { width: 300, height: 1400 });
     const pageRules = rules(pageArea?.y ?? 0, 34.13, 1400);
-    const marginRules = rules(marginArea?.y ?? 0, 34.13, 1400);
+    // The room's rules: through the grid's origin, every pitch, from the top of the page.
+    const first = grid.origin.y - Math.floor(grid.origin.y / grid.spacing) * grid.spacing;
+    const marginRules = rules(first - grid.spacing, grid.spacing, 1400);
     // Every rule on the page has its twin in the margin, within the rounding of a page px.
     for (const y of pageRules) {
       expect(marginRules.some((m) => Math.abs(m - y) <= 1)).toBe(true);
@@ -123,9 +125,9 @@ describe("the margin's lines are level with the page's", () => {
     expect(marginRules[0]).toBeLessThan(pageRules[0]);
   });
 
-  it("from the top on an ordinary page: nothing to shift", () => {
-    expect(
-      marginPaper(withMargin({ kind: "squared", spacing: 35 }, "grid"))?.margins?.top,
-    ).toBeUndefined();
+  it("from the top on an ordinary page: the room's grid starts at the frame's corner", () => {
+    const page = withMargin({ kind: "squared", spacing: 35 }, "grid");
+    expect(marginPaper(page)?.margins).toBeUndefined();
+    expect(marginGrid(page)?.origin).toEqual({ x: 200, y: 0 });
   });
 });

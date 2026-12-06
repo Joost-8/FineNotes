@@ -9,6 +9,7 @@ import {
   bandsOf,
   clampArrangement,
   defaultArrangement,
+  openingArrangement,
   placeFrame,
   slideScaleRange,
   withArrangement,
@@ -246,5 +247,25 @@ describe("what is written on a page, by where it lies", () => {
     expect(slideScaleRange(page)?.min).toBeCloseTo(12 / 24, 5);
     page.textBoxes[0].x = 1200;
     expect(slideScaleRange(page)).toBeNull();
+  });
+});
+
+describe("openingArrangement", () => {
+  it("a PDF page with no room yet opens on an A4-shaped sheet round it, PDF at the top", () => {
+    const page = pageOf(PDF, SLIDE.width, SLIDE.height);
+    const opening = openingArrangement(page);
+    expect(opening.sheet.width).toBe(SLIDE.width);
+    expect(opening.sheet.height).toBeCloseTo((SLIDE.width * A4.height) / A4.width, 6);
+    expect(opening).toMatchObject({ frameShare: 0.94, alignX: 0.5, alignY: 0 });
+    const placed = arrangePage(page, opening);
+    expect(placed.geometry.height).toBeGreaterThan(placed.frame.y + placed.frame.height);
+  });
+  it("a page already arranged opens as it is", () => {
+    const page = pageOf({ ...PDF, frame: { x: 40, y: 0, width: 900, height: 506 } }, 1024, 1448);
+    expect(openingArrangement(page)).toEqual(arrangementOf(page));
+  });
+  it("a paper page opens as it is", () => {
+    const page = pageOf({ kind: "lined" }, A4.width, A4.height);
+    expect(openingArrangement(page)).toEqual(arrangementOf(page));
   });
 });

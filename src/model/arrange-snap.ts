@@ -125,7 +125,26 @@ export function marginsOf(layout: Layout): PageMargin {
 
 const OPPOSITE: Record<Edge, Edge> = { left: "right", right: "left", top: "bottom", bottom: "top" };
 
-/** The margins' range for `edge`: the ink's floor up to the sheet's largest size. */
+/** The largest sheet the editor makes: A3, either way up (Joost, 2026-12-06: "maximum of the page sizes"). */
+const A3 = PAGE_SIZES.find((size) => size.id === "a3") ?? { width: 1448, height: 2048 };
+export const ARRANGE_SHEET_LONG = Math.max(A3.width, A3.height);
+export const ARRANGE_SHEET_SHORT = Math.min(A3.width, A3.height);
+
+/**
+ * How far the sheet may reach along one side, page px, given its size the
+ * other way (`across`): it fits on A3 either way up, so a side over A3's
+ * short side leaves the other at most that short side. Never below MIN, and
+ * never above {@link MAX_SHEET}.
+ */
+export function sheetReach(across: number): number {
+  const reach = across > ARRANGE_SHEET_SHORT + 0.5 ? ARRANGE_SHEET_SHORT : ARRANGE_SHEET_LONG;
+  return Math.min(MAX_SHEET, reach);
+}
+
+/**
+ * The margins' range for `edge`: the ink's floor up to the largest sheet
+ * ({@link sheetReach}); a page whose own content is larger keeps its size.
+ */
 export function marginRange(
   layout: Layout,
   edge: Edge,
@@ -139,7 +158,8 @@ export function marginRange(
   const across = horizontal ? limits.minSheet?.width : limits.minSheet?.height;
   const extent = horizontal ? layout.frame.width : layout.frame.height;
   const lo = Math.max(0, limits.floor[edge], (across ?? 0) - extent - m[OPPOSITE[edge]]);
-  return { lo, hi: Math.max(lo, MAX_SHEET - used) };
+  const reach = sheetReach(horizontal ? layout.sheet.height : layout.sheet.width);
+  return { lo, hi: Math.max(lo, reach - used) };
 }
 
 /** Margin values where a ruled room's lines meet the sheet's `edge`, as candidates. */

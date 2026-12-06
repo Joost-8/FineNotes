@@ -17,7 +17,7 @@ import {
   arrangeBackdrop,
   arrangeFloor,
   arrangeMinSheet,
-  arrangementOf,
+  openingArrangement,
   defaultArrangement,
   resizableFrame,
   slideScaleRange,
@@ -44,7 +44,10 @@ export async function openArrangeMargins(options: {
   highlighterAlpha?: number;
   apply: (command: Command) => void;
 }): Promise<void> {
-  const first = options.reach(options.scope)[0];
+  // The page it was opened from, where the scope holds it; else the scope's first.
+  const inScope = options.reach(options.scope);
+  const here = options.reach("page")[0];
+  const first = here && inScope.includes(here) ? here : inScope[0];
   if (!first) return;
   const bare = withoutMargins(first);
   const content = { width: bare.geometry.width, height: bare.geometry.height };
@@ -75,7 +78,7 @@ export async function openArrangeMargins(options: {
       console.warn("FineNotes: the arrange editor could not read the PDF", error);
     }
   }
-  const initial: PageArrangement = arrangementOf(first);
+  const initial: PageArrangement = openingArrangement(first);
   new ArrangeModal(options.app, {
     title: t("notebooks.arrange.title"),
     content,
