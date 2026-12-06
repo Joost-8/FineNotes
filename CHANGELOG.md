@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Tool menus from More tools.** A More tools row whose tool has a menu of its own (Ruler, the lasso) ends in the same ⌄ as its button on the bar; tap the ⌄ for the menu (the ruler comes out with it), the rest of the row as before. And a tool held on the bar can be let go anywhere over the open More tools menu to put it there, as well as on the toolbox button.
 - **Put a pen type away** (PR #403 by sage-sage): hold a pen in the pen's row and drag it off the pill, and the row closes behind it. It waits under More pens in the pen menu; tap it to use it, or move it within the row to bring it back.
 - **See when a scribble will erase** (PR #402 by sage-sage): with Scribble to erase on, the stroke turns red while the pen is still down once lifting would erase it (blue for a red pen), and back to the pen's colour if it stops qualifying.
 - **Fold Continue and Recent on Home** (discussion #425): tap either heading to fold it away, as All notebooks already does; this device remembers. With both folded, their headings share one line.

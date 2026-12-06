@@ -147,6 +147,7 @@ it.each([
         [openName]: toggleGuidesPopover,
         closePopover,
         fold: vi.fn(),
+        caretMenus: new Map(),
       });
       const parent = makeEl();
       const button = (
