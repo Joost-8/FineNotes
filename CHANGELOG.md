@@ -72,6 +72,8 @@ extracted from the matching section of this file by `release.yml`.
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).
+- Beautify right after a spelling fix no longer breaks the corrected word or
+  writes part of it again: the word written in your hand is left as it is.
 - Pages across: turning to a page of another shape (a slide after an A4
   page, by a swipe, the arrow keys, Present or the page list) zooms to fit
   it during the turn, instead of landing at the old size and then jumping.
