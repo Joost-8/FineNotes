@@ -85,8 +85,8 @@ import {
   sureWords,
   unsureCandidates,
   writeUnasked,
-  isWrittenWord,
   keepWritten,
+  keepWrittenInk,
   wordCore,
   wordSureness,
   wordsOf,
@@ -195,25 +195,6 @@ interface NeatenJob {
   xHeight: number | null;
   /** Grape's letters on the line, as indices into `strokes`. */
   chars: NonNullable<LineReading["chars"]>;
-}
-
-/** A job with a word a correction just rewrote kept as one word, as written (`keepWritten`). */
-function keptWritten(
-  job: NeatenJob,
-  written: ReadonlySet<string>,
-): Pick<NeatenJob, "text" | "words" | "read" | "rewrite" | "sure" | "known"> {
-  const kept = keepWritten(
-    { words: job.read, ink: job.words, rewrite: job.rewrite, sure: job.sure, known: job.known },
-    written,
-  );
-  return {
-    text: kept.words.join(" "),
-    words: kept.ink,
-    read: kept.words,
-    rewrite: kept.rewrite,
-    sure: kept.sure ?? [],
-    known: kept.known ?? [],
-  };
 }
 
 /** A copied line the writer may be shown: its text and ink, and what identifies it for the cache. */
@@ -444,8 +425,16 @@ export class NeatenService {
       return lines.flatMap((strokes, li) => {
         // For a held word only its own letters must be ones the model has (`workWord`).
         const lineWritable = request.word === undefined ? writable : () => true;
-        const job = this.jobOf(strokes, readings[li], lineWritable, listed, answers, everAnswered);
-        return job ? [{ ...job, ...keptWritten(job, written) }] : [];
+        const job = this.jobOf(
+          strokes,
+          readings[li],
+          lineWritable,
+          listed,
+          answers,
+          everAnswered,
+          written,
+        );
+        return job ? [job] : [];
       });
     };
     let jobs = await jobsWith();
@@ -477,10 +466,7 @@ export class NeatenService {
     jobs = jobs
       .map((job) => ({ ...job, ...writeUnasked(job, asked) }))
       .map((job) => ({ ...job, rewrite: ownInkRewrite(job) }))
-      .map((job) => ({
-        ...job,
-        rewrite: job.rewrite.map((r, w) => r && !isWrittenWord(job.words[w] ?? [], written)),
-      }))
+      .map((job) => ({ ...job, rewrite: keepWrittenInk(job.rewrite, job.words, written) }))
       .filter((job) => job.rewrite.some(Boolean));
     if (jobs.length === 0) return { kind: "tidy" };
     if (request.stop()) return { kind: "stopped" };
@@ -575,6 +561,8 @@ export class NeatenService {
     listed: ReadonlySet<string> | null,
     answers: readonly WordAnswer[],
     everAnswered: ReadonlySet<string> = new Set(),
+    /** Ink a correction just wrote: kept as one word, as written (`keepWritten`). */
+    written: ReadonlySet<string> = new Set(),
   ): NeatenJob | null {
     if (!reading || !reading.wordStrokes || !reading.chars) return null;
     const read = wordsOf(reading.text);
@@ -606,13 +594,18 @@ export class NeatenService {
       ),
       everAnswered,
     );
-    const joined = joinPunctuation({
-      words: answered.words,
-      ink,
-      rewrite,
-      sure,
-      known: answered.words.map((_, i) => answered.known.has(i)),
-    });
+    const joined = joinPunctuation(
+      keepWritten(
+        {
+          words: answered.words,
+          ink,
+          rewrite,
+          sure,
+          known: answered.words.map((_, i) => answered.known.has(i)),
+        },
+        written,
+      ),
+    );
     return {
       text: joined.words.join(" "),
       strokes,

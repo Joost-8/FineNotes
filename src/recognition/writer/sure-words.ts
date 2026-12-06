@@ -402,13 +402,27 @@ export function isWrittenWord(ink: readonly string[], written: ReadonlySet<strin
 }
 
 /**
+ * `rewrite` with every word holding ink a correction wrote set false: after
+ * `joinPunctuation` the kept word may carry the writer's own comma, so any of
+ * its ink, not all, says it is the written word (`keepWritten`).
+ */
+export function keepWrittenInk(
+  rewrite: readonly boolean[],
+  ink: readonly (readonly string[])[],
+  written: ReadonlySet<string>,
+): boolean[] {
+  return rewrite.map((r, w) => r && !(ink[w] ?? []).some((id) => written.has(id)));
+}
+
+/**
  * A word a correction just rewrote in the writer's hand (all its ink in
  * `written`) is kept as written. Grape reads the model's ink afresh and may
  * split it ("hand writing"), and the writer's answer is on the ink it
  * replaced, so a card about one part wrote the whole word again beside the
  * other (Joost, 2026-12-04). Its parts become one word that is never asked
  * about (sure 1), never rewritten, and moves with its line like any word
- * kept in the writer's ink.
+ * kept in the writer's ink. Run it before `joinPunctuation`, so a mark
+ * of the writer's own beside it joins the kept word.
  */
 export function keepWritten(line: LineWords, written: ReadonlySet<string>): LineWords {
   if (written.size === 0) return line;
