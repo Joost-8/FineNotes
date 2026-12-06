@@ -58,7 +58,14 @@ import { SCHEMA_VERSION } from "../constants";
  *   id counts); twice in the frontmatter breaks Obsidian's reading of it.
  * - `page-turn`: a rotated page (`Backdrop.turn`, Rotate page); an older
  *   build would draw its PDF or paper unturned under the turned ink, and
- *   save it so. Last, so the labels of notebooks without it do not change.
+ *   save it so.
+ * - `sheet-layout`: a page laid out by Arrange (`model/page-arrange`): its
+ *   sheet flag (`Backdrop.sheet`, the page's own size is the sheet's), a top
+ *   margin (`Backdrop.frame.y` above 0), which 3.0 builds would count as
+ *   something else, or a PDF frame scaled away from the PDF's own size. An
+ *   older build would take the page's size for the PDF's plus margins and
+ *   make a new page that shape. Last, so the labels of notebooks without it
+ *   do not change.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -72,6 +79,7 @@ export const FORMAT_FEATURES = [
   "pdf-tabs",
   "device-pages",
   "page-turn",
+  "sheet-layout",
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];
