@@ -165,8 +165,9 @@ What keeps it down (`scripts/build/pack.mjs`, since 2026-12-06; 5.8 to
 
 Over budget? Find what grew with esbuild's metafile (`metafile: true`,
 then sum `outputs["main.js"].inputs` by folder) before cutting anything.
-Code downloaded at run time is not an option: the directory does not allow
-a plugin to fetch and run code.
+Moving something out to a download is a product decision (the design
+rulings: nothing is downloaded by itself; it is offered when used), not a
+way to make room.
 
 A check that greps `main.js` for a string cannot see inside a packed
 payload (a worker, a `.txt`/`.md` import, a data module): grep the output

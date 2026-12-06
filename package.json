@@ -39,6 +39,7 @@
   "license": "GPL-3.0-or-later",
   "dependencies": {
     "fflate": "0.8.3",
+    "mathjax-full": "3.2.2",
     "onnxruntime-web": "1.30.0",
     "pdf-lib": "1.17.1"
   },

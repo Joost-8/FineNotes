@@ -45,6 +45,22 @@ const deployPlugin = {
 // The string is packed (scripts/build/pack.mjs) and unpacks when the client
 // module that imports it first runs, which is always through `import()`.
 const stringless = new Set(STRINGLESS_WORKERS.map((file) => resolve(file)));
+
+// MathJax is 1.8 MB: it is downloaded on the first equation
+// (src/canvas/mathjax-asset.ts), never bundled into main.js.
+const noMathJax = {
+  name: "finenotes-no-mathjax",
+  setup(build) {
+    build.onResolve({ filter: /^mathjax-full/ }, (args) => ({
+      errors: [
+        {
+          text: `${args.importer} reaches MathJax: it belongs in the downloaded worker (scripts/mathjax-runtime.mjs), not main.js`,
+        },
+      ],
+    }));
+  },
+};
+
 const inlineWorker = {
   name: "finenotes-inline-worker",
   setup(build) {
@@ -132,7 +148,7 @@ const context = await esbuild.context({
   treeShaking: true,
   outfile: "main.js",
   minify: production,
-  plugins: [packPlugin(process.cwd()), inlineWorker, deployPlugin],
+  plugins: [noMathJax, packPlugin(process.cwd()), inlineWorker, deployPlugin],
 });
 
 if (production) {
