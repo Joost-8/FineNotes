@@ -396,6 +396,54 @@ export function joinPunctuation(line: LineWords): LineWords {
   };
 }
 
+/** Whether a word's ink is all ink a correction wrote in the writer's hand (`keepWritten`). */
+export function isWrittenWord(ink: readonly string[], written: ReadonlySet<string>): boolean {
+  return ink.length > 0 && ink.every((id) => written.has(id));
+}
+
+/**
+ * A word a correction just rewrote in the writer's hand (all its ink in
+ * `written`) is kept as written. Grape reads the model's ink afresh and may
+ * split it ("hand writing"), and the writer's answer is on the ink it
+ * replaced, so a card about one part wrote the whole word again beside the
+ * other (Joost, 2026-12-04). Its parts become one word that is never asked
+ * about (sure 1), never rewritten, and moves with its line like any word
+ * kept in the writer's ink.
+ */
+export function keepWritten(line: LineWords, written: ReadonlySet<string>): LineWords {
+  if (written.size === 0) return line;
+  const parts: Part[] = [];
+  let joining = false;
+  line.words.forEach((word, i) => {
+    const ink = line.ink[i] ?? [];
+    const mine = isWrittenWord(ink, written);
+    const last = parts[parts.length - 1];
+    if (mine && joining && last) {
+      parts[parts.length - 1] = { ...last, word: last.word + word, ink: [...last.ink, ...ink] };
+    } else {
+      parts.push(
+        mine
+          ? { word, ink, rewrite: false, sure: 1, known: true }
+          : {
+              word,
+              ink,
+              rewrite: line.rewrite[i] ?? false,
+              sure: line.sure?.[i] ?? 0,
+              known: line.known?.[i] ?? false,
+            },
+      );
+    }
+    joining = mine;
+  });
+  return {
+    words: parts.map((p) => p.word),
+    ink: parts.map((p) => p.ink),
+    rewrite: parts.map((p) => p.rewrite),
+    ...(line.sure ? { sure: parts.map((p) => p.sure) } : {}),
+    ...(line.known ? { known: parts.map((p) => p.known) } : {}),
+  };
+}
+
 /** Two parts as one word; a bare punctuation mark does not lower how sure the word is. */
 function join(a: Part, b: Part): Part {
   const bare = (p: Part): boolean => !/[\p{L}\p{N}]/u.test(p.word);

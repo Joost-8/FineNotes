@@ -5,7 +5,9 @@ import {
   ASK_BELOW,
   SURE_BARS,
   applyAnswers,
+  isWrittenWord,
   joinPunctuation,
+  keepWritten,
   pickQuestions,
   sureOfAnswered,
   questionBudget,
@@ -411,5 +413,43 @@ describe("questionBudget: cards by the words being beautified", () => {
       { line: 1, word: 0, sure: 0.6 },
     ];
     expect(pickQuestions(candidates, 1, questionBudget(20))).toEqual(candidates);
+  });
+});
+
+describe("keepWritten: a word a correction rewrote stays as written (Joost, 2026-12-04)", () => {
+  const line = {
+    words: ["Can", "hand", "writing", "now"],
+    ink: [["a1"], ["w1", "w2"], ["w3"], ["b1", "b2"]],
+    rewrite: [true, true, true, false],
+    sure: [0.9, 0.4, 0.5, 0.2],
+    known: [true, false, false, false],
+  };
+  const written = new Set(["w1", "w2", "w3"]);
+
+  it("joins the parts Grape split the written word into, kept, sure and known", () => {
+    const kept = keepWritten(line, written);
+    expect(kept.words).toEqual(["Can", "handwriting", "now"]);
+    expect(kept.ink).toEqual([["a1"], ["w1", "w2", "w3"], ["b1", "b2"]]);
+    expect(kept.rewrite).toEqual([true, false, false]);
+    expect(kept.sure).toEqual([0.9, 1, 0.2]);
+    expect(kept.known).toEqual([true, true, false]);
+  });
+
+  it("leaves a word with some ink of the writer's own as it was", () => {
+    const kept = keepWritten(line, new Set(["w1", "w3"]));
+    expect(kept.words).toEqual(line.words);
+    expect(kept.rewrite).toEqual([true, true, false, false]);
+    expect(kept.sure).toEqual([0.9, 0.4, 1, 0.2]);
+  });
+
+  it("returns the line unchanged when nothing was written", () => {
+    expect(keepWritten(line, new Set())).toBe(line);
+    expect(keepWritten(line, new Set(["zz"]))).toEqual(line);
+  });
+
+  it("isWrittenWord needs all of a word's ink, and some ink", () => {
+    expect(isWrittenWord(["w1", "w2"], written)).toBe(true);
+    expect(isWrittenWord(["w1", "a1"], written)).toBe(false);
+    expect(isWrittenWord([], written)).toBe(false);
   });
 });

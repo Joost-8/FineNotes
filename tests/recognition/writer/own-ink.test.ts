@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   type WordAnswer,
   applyAnswers,
+  isWrittenWord,
   joinPunctuation,
+  keepWritten,
+  pickQuestions,
+  unsureCandidates,
   wordSureness,
   writeUnasked,
 } from "../../../src/recognition/writer/sure-words";
@@ -122,5 +126,39 @@ describe("a lone word the writer answered", () => {
     const job = jobOf();
     const after = { ...job, ...writeUnasked(job, new Set<string>()), known: [false, false, false] };
     expect(ownInkRewrite(after)[0]).toBe(false);
+  });
+});
+
+describe("a word a spelling fix just wrote, read again split (Joost, 2026-12-04)", () => {
+  // Grape reads the model's "handwriting" as "hand writing"; its answer is on the old ink.
+  const kept = keepWritten(
+    {
+      words: ["Can", "hand", "writing"],
+      ink: [["a"], ["w1"], ["w2"]],
+      rewrite: [false, false, false],
+      sure: [0.95, 0.3, 0.4],
+      known: [false, false, false],
+    },
+    new Set(["w1", "w2"]),
+  );
+  const job = {
+    read: kept.words,
+    sure: kept.sure ?? [],
+    known: kept.known ?? [],
+    rewrite: kept.rewrite,
+    words: kept.ink,
+  };
+
+  it("is one word nobody is asked about", () => {
+    expect(job.read).toEqual(["Can", "handwriting"]);
+    expect(pickQuestions(unsureCandidates([job]), 8).map((q) => q.word)).not.toContain(1);
+  });
+
+  it("is never written again, even as a known word", () => {
+    const after = { ...job, ...writeUnasked(job, new Set<string>()) };
+    const rewrite = ownInkRewrite(after).map(
+      (r, w) => r && !isWrittenWord(after.words[w] ?? [], new Set(["w1", "w2"])),
+    );
+    expect(rewrite[1]).toBe(false);
   });
 });

@@ -85,6 +85,8 @@ import {
   sureWords,
   unsureCandidates,
   writeUnasked,
+  isWrittenWord,
+  keepWritten,
   wordCore,
   wordSureness,
   wordsOf,
@@ -193,6 +195,25 @@ interface NeatenJob {
   xHeight: number | null;
   /** Grape's letters on the line, as indices into `strokes`. */
   chars: NonNullable<LineReading["chars"]>;
+}
+
+/** A job with a word a correction just rewrote kept as one word, as written (`keepWritten`). */
+function keptWritten(
+  job: NeatenJob,
+  written: ReadonlySet<string>,
+): Pick<NeatenJob, "text" | "words" | "read" | "rewrite" | "sure" | "known"> {
+  const kept = keepWritten(
+    { words: job.read, ink: job.words, rewrite: job.rewrite, sure: job.sure, known: job.known },
+    written,
+  );
+  return {
+    text: kept.words.join(" "),
+    words: kept.ink,
+    read: kept.words,
+    rewrite: kept.rewrite,
+    sure: kept.sure ?? [],
+    known: kept.known ?? [],
+  };
 }
 
 /** A copied line the writer may be shown: its text and ink, and what identifies it for the cache. */
@@ -395,11 +416,13 @@ export class NeatenService {
     }
     if (request.stop()) return { kind: "stopped" };
 
-    // The selected lines, top to bottom, and what Grape reads in each. A word a correction
-    // just rewrote stays as written: read again, it splits, and its answer is on the old ink.
-    const written = (request.note && this.host.written?.(request.note, request.pageId)) || null;
+    // A word a correction just rewrote stays as written (`keepWritten`); held, it is left alone.
+    const written: ReadonlySet<string> =
+      (request.note && this.host.written?.(request.note, request.pageId)) || new Set<string>();
+    if (request.word !== undefined && written.has(request.word)) return { kind: "nothing" };
+    // The selected lines, top to bottom, and what Grape reads in each.
     const selected = request.strokes.filter(
-      (s) => request.selected.has(s.id) && s.tool === "pen" && !s.shape && !written?.has(s.id),
+      (s) => request.selected.has(s.id) && s.tool === "pen" && !s.shape,
     );
     const byId = new Map(selected.map((s) => [s.id, s]));
     // Lines found as Tidy you ask for finds them: a line climbing up to 30 degrees is one line.
@@ -422,7 +445,7 @@ export class NeatenService {
         // For a held word only its own letters must be ones the model has (`workWord`).
         const lineWritable = request.word === undefined ? writable : () => true;
         const job = this.jobOf(strokes, readings[li], lineWritable, listed, answers, everAnswered);
-        return job ? [job] : [];
+        return job ? [{ ...job, ...keptWritten(job, written) }] : [];
       });
     };
     let jobs = await jobsWith();
@@ -454,6 +477,10 @@ export class NeatenService {
     jobs = jobs
       .map((job) => ({ ...job, ...writeUnasked(job, asked) }))
       .map((job) => ({ ...job, rewrite: ownInkRewrite(job) }))
+      .map((job) => ({
+        ...job,
+        rewrite: job.rewrite.map((r, w) => r && !isWrittenWord(job.words[w] ?? [], written)),
+      }))
       .filter((job) => job.rewrite.some(Boolean));
     if (jobs.length === 0) return { kind: "tidy" };
     if (request.stop()) return { kind: "stopped" };
