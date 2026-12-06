@@ -10,6 +10,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Turn the ruler with a mouse** (FineNotes#423): drag the ruler, set square or protractor by one of its ends to turn it about its middle, snapping lightly as two fingers do; the cursor shows ↻ over the ends. Dragging it anywhere else still slides it, and Shift + the wheel over it still turns it a step.
+- **The ruler's angle as a small dial** in its middle, set square and protractor too: a faint badge with the whole degrees inside, 0–179 counted up from level to the right (turned 25° clockwise it reads 155, not -25), turning with the ruler and always upright. It replaces the "30°" readout, which read 0–90 and could not tell the two leans apart.
 - **Tool menus from More tools.** A More tools row whose tool has a menu of its own (Ruler, the lasso) ends in the same ⌄ as its button on the bar; tap the ⌄ for the menu (the ruler comes out with it), the rest of the row as before. And a tool held on the bar can be let go anywhere over the open More tools menu to put it there, as well as on the toolbox button.
 - **Put a pen type away** (PR #403 by sage-sage): hold a pen in the pen's row and drag it off the pill, and the row closes behind it. It waits under More pens in the pen menu; tap it to use it, or move it within the row to bring it back.
 - **See when a scribble will erase** (PR #402 by sage-sage): with Scribble to erase on, the stroke turns red while the pen is still down once lifting would erase it (blue for a red pen), and back to the pen's colour if it stops qualifying.
@@ -46,6 +48,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a
   Pencil hovering over the iPad the dot is the size of the line it writes
   instead of up to eight times as wide, the highlighter shows a circle as wide as it marks (a
