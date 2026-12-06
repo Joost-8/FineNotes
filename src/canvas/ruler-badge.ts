@@ -22,7 +22,8 @@ export const BADGE_TICK_LENGTH = 2.5;
 /**
  * What the badge reads for a ruler turned `angle` degrees (clockwise on
  * screen, as `RulerPose.angle`): 0–179, counter-clockwise from level, the
- * direction of its long edge whichever way round the ruler lies.
+ * direction of its base (the straight ruler's edges, the set square's
+ * bottom leg, the protractor's diameter) whichever way round it lies.
  */
 export function badgeAngle(angle: number): number {
   const up = Math.round(-normalizeAngle(angle));
