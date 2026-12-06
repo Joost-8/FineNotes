@@ -153,4 +153,85 @@ describe("one notebook in two views on one device (#426)", () => {
     const right = await open(app, text, folder);
     expect(stroke(left.doc).id).not.toBe(stroke(right.doc).id);
   });
+
+  // Found by the reviewer agent on the first version of the fix: the merge
+  // took what the other view's files lacked for a stale copy and kept it.
+
+  it("keeps a page the other view deleted deleted, though this one saves", async () => {
+    const folder = "Pages/e5";
+    const { app, files } = vault();
+    const text = payload("e5");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    left.doc.pages = left.doc.pages.filter((p) => p.id !== "p2");
+    await left.session.save(left.doc, null);
+    // The right view's read on the left's write saves first, with nothing changed.
+    await right.session.save(right.doc, new Set());
+    expect(onDiskPages(files, text, folder)).toEqual(["p1"]);
+  });
+
+  it("keeps a stroke the other view erased erased, when this one writes on its page", async () => {
+    const folder = "Pages/f6";
+    const { app, files } = vault();
+    const text = payload("f6");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    left.doc.pages[0].strokes = [];
+    await left.session.save(left.doc, new Set(["p1"]));
+    const theirs = stroke(right.doc);
+    right.doc.pages[0].strokes.push(theirs);
+    await right.session.save(right.doc, new Set(["p1"]));
+    expect(onDisk(files, text, folder)).toEqual([theirs.id]);
+    // And when it closes, saving everything.
+    await right.session.save(right.doc, null);
+    expect(onDisk(files, text, folder)).toEqual([theirs.id]);
+  });
+
+  it("lets the other view erase a stroke this one saved since it last read", async () => {
+    const folder = "Pages/h8";
+    const { app, files } = vault();
+    const text = payload("h8");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    const mine = stroke(right.doc);
+    right.doc.pages[0].strokes.push(mine);
+    await right.session.save(right.doc, new Set(["p1"]));
+    left.doc = left.session.load(await left.session.readFiles(), WIDTH).doc;
+    left.doc.pages[0].strokes = left.doc.pages[0].strokes.filter((s) => s.id !== mine.id);
+    await left.session.save(left.doc, new Set(["p1"]));
+    const more = stroke(right.doc);
+    right.doc.pages[0].strokes.push(more);
+    await right.session.save(right.doc, new Set(["p1"]));
+    expect(onDisk(files, text, folder)).toEqual(["s1", more.id].sort());
+  });
+
+  it("never reads the other view's write half done", async () => {
+    const folder = "Pages/i9";
+    const { app } = vault();
+    const text = payload("i9");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    const mine = stroke(left.doc);
+    left.doc.pages[0].strokes.push(mine);
+    const saving = left.session.save(left.doc, new Set(["p1"]));
+    // The left's save has begun (counted) but not landed.
+    await Promise.resolve();
+    await Promise.resolve();
+    const reading = right.session.readFiles();
+    await saving;
+    right.doc = right.session.load(await reading, WIDTH).doc;
+    // Either it read the stroke, or it knows it is behind and reads again.
+    const read = strokeIds(right.doc).includes(mine.id);
+    expect(read || !right.session.isOwn(pageFileName("p1", DEVICE))).toBe(true);
+  });
 });
+
+/** The pages a view reading the folder afresh would show. */
+function onDiskPages(files: Map<string, string>, text: string, folder: string): string[] {
+  const texts = new Map(
+    [...files]
+      .filter(([p]) => p.startsWith(`${folder}/`))
+      .map(([p, t]) => [p.slice(folder.length + 1), t]),
+  );
+  return readDevicePagesNotebook(text, texts, WIDTH).doc.pages.map((p) => p.id);
+}

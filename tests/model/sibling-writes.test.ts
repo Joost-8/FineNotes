@@ -15,6 +15,27 @@ describe("writes by this device's views of one notebook (#426)", () => {
     expect(left).not.toBe(writes.count("P/a"));
   });
 
+  it("runs one folder's steps one at a time, in order, a failed one included", async () => {
+    const writes = new SiblingWrites();
+    const log: string[] = [];
+    const step =
+      (name: string, fail = false) =>
+      async () => {
+        log.push(`${name} begins`);
+        await new Promise((r) => setTimeout(r, 2));
+        log.push(`${name} ends`);
+        if (fail) throw new Error(name);
+      };
+    const a = writes.queue("P/a", step("a", true));
+    const b = writes.queue("P/a", step("b"));
+    const other = writes.queue("P/b", step("c"));
+    await expect(a).rejects.toThrow("a");
+    await Promise.all([b, other, writes.settled("P/a")]);
+    expect(log.indexOf("a ends")).toBeLessThan(log.indexOf("b begins"));
+    // Another notebook's steps do not wait.
+    expect(log.indexOf("c begins")).toBeLessThan(log.indexOf("a ends"));
+  });
+
   it("counts each notebook's folder apart", () => {
     const writes = new SiblingWrites();
     writes.wrote("P/a", 0);

@@ -21,6 +21,30 @@ import { DotClock } from "./dot-ids";
 export class SiblingWrites {
   private readonly counts = new Map<string, number>();
   private readonly clocks = new Map<string, DotClock>();
+  private readonly queues = new Map<string, Promise<void>>();
+
+  /**
+   * Run `step` once every step queued before it for `folder` is done: the
+   * views of a notebook read and write its folder one step at a time, so a
+   * read never meets another view's write half done.
+   */
+  queue<T>(folder: string, step: () => Promise<T>): Promise<T> {
+    const ran = this.settled(folder).then(step);
+    const done = ran.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.queues.set(folder, done);
+    void done.then(() => {
+      if (this.queues.get(folder) === done) this.queues.delete(folder);
+    });
+    return ran;
+  }
+
+  /** Done once every step queued so far for `folder` is. */
+  settled(folder: string): Promise<void> {
+    return this.queues.get(folder) ?? Promise.resolve();
+  }
 
   /** How many writes this device's views have made to `folder`. */
   count(folder: string): number {
@@ -37,12 +61,16 @@ export class SiblingWrites {
     return seen === before ? before + 1 : seen;
   }
 
-  /** The clock every view of the notebook in `folder` makes this device's ids with. */
-  clock(folder: string, device: string): DotClock {
+  /**
+   * The clock every view of the notebook in `folder` makes this device's ids
+   * with: the first one asked for, `given` (a notebook just moved to page
+   * files brings its own) or a new one.
+   */
+  clock(folder: string, device: string, given?: DotClock): DotClock {
     const key = `${device}\n${folder}`;
     let clock = this.clocks.get(key);
     if (!clock) {
-      clock = new DotClock(device);
+      clock = given?.device === device ? given : new DotClock(device);
       this.clocks.set(key, clock);
     }
     return clock;
