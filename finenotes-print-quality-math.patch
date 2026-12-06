@@ -1,0 +1,1211 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 811ff89..657e98a 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
+ 
+ ### Added
+ 
++- **Equations in print quality**: typed equations are set by MathJax, the engine behind LaTeX in Obsidian, drawn as TeX outlines: real italics, growing brackets and roots, big sums and integrals with their limits, fractions with TeX's spacing, and the same on a desktop, an iPad and a phone, since no font of the device is used. They are drawn as paths, so they stay sharp at any zoom and in the PDF export. A formula MathJax cannot read is set by the built-in layout as before; writing `true` under "finenotes:plain-math" in the device's local storage keeps the built-in layout only. An equation made before keeps its frame and is fitted into it.
+ - **Draw ahead of the pen** (experimental, off; FineNotes#287): in Settings › Troubleshooting, draws a few pixels of the pen's predicted path ahead of the ink while you write, for old or high-latency devices (some Android tablets show ink a little late). It is redrawn as the pen moves and never kept in the stroke.
+ - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
+ - **A dictionary in Translate** (discussion #400): translate a single word
+diff --git a/THIRD_PARTY_NOTICES.txt b/THIRD_PARTY_NOTICES.txt
+index 1f4b02f..fe981b0 100644
+--- a/THIRD_PARTY_NOTICES.txt
++++ b/THIRD_PARTY_NOTICES.txt
+@@ -320,6 +320,28 @@ distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ KIND, either express or implied.
+ 
+ 
++mathjax-full
++------------
++
++Bundled in main.js: MathJax's TeX reader and its SVG writer, which set typed
++equations in print quality (src/canvas/mathjax-typesetter.ts), with the
++MathJax TeX font's outlines. Obsidian's own copy of MathJax is not used.
++
++MathJax, Copyright (c) 2009-2024 The MathJax Consortium.
++https://github.com/mathjax/MathJax-src
++
++Licensed under the Apache License, Version 2.0:
++https://www.apache.org/licenses/LICENSE-2.0
++Unless required by applicable law or agreed to in writing, the software is
++distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
++KIND, either express or implied.
++
++The MathJax TeX font's outlines come from fonts with licences of their own,
++and MathJax's dependencies (mhchemparser, among others) have theirs: see the
++LICENSE and the notices that ship in the mathjax-full package and in
++node_modules before a release.
++
++
+ Test-only dependencies (not bundled)
+ ------------------------------------
+ 
+diff --git a/package.json b/package.json
+index 5ba6a8d..aa3bcfc 100644
+--- a/package.json
++++ b/package.json
+@@ -39,6 +39,7 @@
+   "license": "GPL-3.0-or-later",
+   "dependencies": {
+     "fflate": "0.8.3",
++    "mathjax-full": "3.2.2",
+     "onnxruntime-web": "1.30.0",
+     "pdf-lib": "1.17.1"
+   },
+diff --git a/src/canvas/equation-paint.ts b/src/canvas/equation-paint.ts
+index 44ae1a9..ad846a3 100644
+--- a/src/canvas/equation-paint.ts
++++ b/src/canvas/equation-paint.ts
+@@ -28,6 +28,32 @@ function measurer(ctx: Measuring): MathMeasure {
+   };
+ }
+ 
++/**
++ * Sets `tex` at `size` px to the em in print quality (the plugin gives it a
++ * real typesetter at start, `canvas/mathjax-typesetter`), or declines with
++ * `null` (a formula it cannot read, or no typesetter): the built-in layout
++ * then sets it, so a formula is always drawn.
++ */
++export type EquationTypesetter = (tex: string, size: number) => MathLayout | null;
++
++let typesetter: EquationTypesetter | null = null;
++
++/** Use `next` from now on (`null`: the built-in layout only); the layouts kept are dropped. */
++export function setEquationTypesetter(next: EquationTypesetter | null): void {
++  typesetter = next;
++  layouts.clear();
++}
++
++/** The typesetter's layout of `tex`, `null` when there is none or it fails: never throws. */
++function typeset(tex: string, size: number): MathLayout | null {
++  if (!typesetter) return null;
++  try {
++    return typesetter(tex, size);
++  } catch {
++    return null;
++  }
++}
++
+ /** `tex` laid out at `size` with `ctx`'s measuring, from the cache while it holds. */
+ export function equationLayout(ctx: Measuring, tex: string, size: number): MathLayout {
+   const key = `${size}|${tex}`;
+@@ -38,9 +64,12 @@ export function equationLayout(ctx: Measuring, tex: string, size: number): MathL
+     layouts.set(key, cached);
+     return cached;
+   }
+-  ctx.save();
+-  const layout = layoutMath(parseLatex(tex), size, measurer(ctx));
+-  ctx.restore();
++  let layout = typeset(tex, size);
++  if (!layout) {
++    ctx.save();
++    layout = layoutMath(parseLatex(tex), size, measurer(ctx));
++    ctx.restore();
++  }
+   layouts.set(key, layout);
+   if (layouts.size > CACHE_LIMIT) {
+     const oldest = layouts.keys().next().value;
+@@ -127,7 +156,10 @@ export function paintLayout(
+         for (const seg of op.d) {
+           if (seg[0] === "M") ctx.moveTo(seg[1], seg[2]);
+           else if (seg[0] === "L") ctx.lineTo(seg[1], seg[2]);
+-          else ctx.quadraticCurveTo(seg[1], seg[2], seg[3], seg[4]);
++          else if (seg[0] === "Q") ctx.quadraticCurveTo(seg[1], seg[2], seg[3], seg[4]);
++          else if (seg[0] === "C") {
++            ctx.bezierCurveTo(seg[1], seg[2], seg[3], seg[4], seg[5], seg[6]);
++          } else ctx.closePath();
+         }
+         if (op.fill) ctx.fill();
+         else {
+diff --git a/src/canvas/math-layout.ts b/src/canvas/math-layout.ts
+index cf45234..8acffea 100644
+--- a/src/canvas/math-layout.ts
++++ b/src/canvas/math-layout.ts
+@@ -38,11 +38,19 @@ export interface MathRule {
+   h: number;
+ }
+ 
+-/** A path segment: move, line, or quadratic curve to the last point. */
++/**
++ * A path segment: move, line, quadratic or cubic curve to the last point, or
++ * close the subpath (`Z`). The cubic and the close come from typeset
++ * outlines (`canvas/svg-layout`); the hand-drawn signs use the first three.
++ */
+ export type MathSegment =
+-  ["M", number, number] | ["L", number, number] | ["Q", number, number, number, number];
++  | ["M", number, number]
++  | ["L", number, number]
++  | ["Q", number, number, number, number]
++  | ["C", number, number, number, number, number, number]
++  | ["Z"];
+ 
+-/** A stroked path (a root's sign, a bracket), `w` wide; `fill`: filled instead (a dot, an arrowhead). */
++/** A stroked path (a root's sign, a bracket), `w` wide; `fill`: filled instead (a dot, an arrowhead, a typeset glyph's outline). */
+ export interface MathPath {
+   k: "path";
+   d: MathSegment[];
+@@ -126,13 +134,28 @@ function moved(op: MathOp, dx: number, dy: number): MathOp {
+     case "rule":
+       return { ...op, x: op.x + dx, y: op.y + dy };
+     case "path":
+-      return {
+-        ...op,
+-        d: op.d.map((seg): MathSegment => {
+-          if (seg[0] === "Q") return ["Q", seg[1] + dx, seg[2] + dy, seg[3] + dx, seg[4] + dy];
+-          return [seg[0], seg[1] + dx, seg[2] + dy];
+-        }),
+-      };
++      return { ...op, d: op.d.map((seg) => movedSegment(seg, dx, dy)) };
++  }
++}
++
++function movedSegment(seg: MathSegment, dx: number, dy: number): MathSegment {
++  switch (seg[0]) {
++    case "Q":
++      return ["Q", seg[1] + dx, seg[2] + dy, seg[3] + dx, seg[4] + dy];
++    case "C":
++      return [
++        "C",
++        seg[1] + dx,
++        seg[2] + dy,
++        seg[3] + dx,
++        seg[4] + dy,
++        seg[5] + dx,
++        seg[6] + dy,
++      ];
++    case "Z":
++      return ["Z"];
++    default:
++      return [seg[0], seg[1] + dx, seg[2] + dy];
+   }
+ }
+ 
+diff --git a/src/canvas/mathjax-typesetter.ts b/src/canvas/mathjax-typesetter.ts
+new file mode 100644
+index 0000000..025fd55
+--- /dev/null
++++ b/src/canvas/mathjax-typesetter.ts
+@@ -0,0 +1,91 @@
++/**
++ * Typeset formulas: LaTeX set by MathJax into an SVG, read into a
++ * {@link MathLayout} (`canvas/svg-layout`) that the equation painter draws
++ * like any other. MathJax comes with the plugin and runs without a DOM
++ * (its own lite tree), so a formula is set the same way on a desktop, an iPad
++ * and a phone, from the same TeX outlines, whatever fonts the device has;
++ * Obsidian's own MathJax, which draws with web fonts in the page, is not
++ * used.
++ *
++ * Loaded on demand (`main.ts` imports this module with `import()`), and
++ * MathJax itself is set up on the first formula, not at start.
++ *
++ * Not pure (it holds MathJax), and so not under test: the reading of the SVG
++ * it writes is, in `svg-layout`.
++ */
++
++import { mathjax } from "mathjax-full/js/mathjax.js";
++import { TeX } from "mathjax-full/js/input/tex.js";
++import { AllPackages } from "mathjax-full/js/input/tex/AllPackages.js";
++import { SVG } from "mathjax-full/js/output/svg.js";
++import { liteAdaptor } from "mathjax-full/js/adaptors/liteAdaptor.js";
++import { RegisterHTMLHandler } from "mathjax-full/js/handlers/html.js";
++import type { LiteElement } from "mathjax-full/js/adaptors/lite/Element.js";
++import { unwrapMath } from "../model/latex";
++import type { EquationTypesetter } from "./equation-paint";
++import type { MathLayout } from "./math-layout";
++import { type SvgReader, svgToLayout } from "./svg-layout";
++
++/**
++ * The em and ex MathJax is told: only their ratio matters here, as the
++ * outlines are scaled to the formula's size from the SVG's own units.
++ */
++const EM = 16;
++const EX = 8;
++/** Packages left out: they need a page or a loader that a lite tree does not have. */
++const LEFT_OUT = new Set(["bussproofs", "autoload", "require", "noerrors", "noundefined"]);
++
++/** `source` as a layout at `size`, or `null` when MathJax or the reading of its SVG declines. */
++type Engine = (source: string, size: number) => MathLayout | null;
++
++function makeEngine(): Engine {
++  const adaptor = liteAdaptor();
++  RegisterHTMLHandler(adaptor);
++  const input = new TeX({ packages: AllPackages.filter((name) => !LEFT_OUT.has(name)) });
++  // Each SVG carries the outlines it uses, so it stands alone.
++  const output = new SVG({ fontCache: "local" });
++  const doc = mathjax.document("", { InputJax: input, OutputJax: output });
++  // Text between elements is read as `#text` and passed over before any attribute is asked of it.
++  const reader: SvgReader<LiteElement> = {
++    kind: (node) => adaptor.kind(node),
++    attr: (node, name) => adaptor.getAttribute(node, name),
++    children: (node) => adaptor.childNodes(node) as LiteElement[],
++  };
++  return (source, size) => {
++    const container = doc.convert(source, {
++      display: true,
++      em: EM,
++      ex: EX,
++      containerWidth: 80 * EM,
++    }) as LiteElement;
++    const svg = reader.children(container).find((node) => reader.kind(node) === "svg");
++    return svg ? svgToLayout(svg, reader, size, EM / EX) : null;
++  };
++}
++
++/**
++ * A typesetter for `setEquationTypesetter`. A formula MathJax cannot read
++ * (an unknown command, a brace left open) or that comes out as something the
++ * reading does not draw gives `null`, and the built-in layout sets it.
++ */
++export function createMathJaxTypesetter(): EquationTypesetter {
++  // undefined: not made yet; null: MathJax could not be set up on this device.
++  let engine: Engine | null | undefined;
++  return (tex, size) => {
++    const source = unwrapMath(tex);
++    if (source.trim() === "" || !(size > 0)) return null;
++    if (engine === undefined) {
++      try {
++        engine = makeEngine();
++      } catch {
++        engine = null;
++      }
++    }
++    if (engine === null) return null;
++    try {
++      return engine(source, size);
++    } catch {
++      return null;
++    }
++  };
++}
+diff --git a/src/canvas/svg-layout.ts b/src/canvas/svg-layout.ts
+new file mode 100644
+index 0000000..ae3b2cf
+--- /dev/null
++++ b/src/canvas/svg-layout.ts
+@@ -0,0 +1,452 @@
++/**
++ * A typeset formula's SVG, as MathJax writes it, read into a
++ * {@link MathLayout}: each glyph's outline becomes a filled path and each bar
++ * (a fraction's, a root's line) a rule, in the layout's own coordinates
++ * (origin at the formula's left edge, on its baseline, y down). The painter
++ * that draws a hand-set formula (`paintLayout`) draws these too, on the page,
++ * in the editor's preview and in the PDF export alike.
++ *
++ * The tree is read through {@link SvgReader}, so a DOM element, MathJax's
++ * own lite tree or a test's plain objects all work.
++ *
++ * What it reads is what MathJax's SVG output holds for a formula: groups with
++ * `translate`, `scale` and `matrix` transforms, `<use>` of an outline in
++ * `<defs>`, `<path>` and `<rect>`. Anything else (a nested `<svg>` that clips
++ * a stretched bracket, `<text>`, a rotation, an arc) is not guessed at: the
++ * result is `null`, and the caller sets the formula another way.
++ *
++ * Pure: no DOM.
++ */
++
++import type { MathLayout, MathOp, MathSegment } from "./math-layout";
++
++/** How the tree being read is walked. */
++export interface SvgReader<N> {
++  /** The tag name in lower case (`svg`, `g`, `use`…); text and the like start with `#`. */
++  kind(node: N): string;
++  /** An attribute's value, or nothing when the element has none. */
++  attr(node: N, name: string): string | null | undefined;
++  children(node: N): readonly N[];
++}
++
++/** An SVG transform as a matrix: x' = a·x + c·y + e, y' = b·x + d·y + f. */
++export type Matrix = readonly [number, number, number, number, number, number];
++
++export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
++
++/** The most outline pieces and the deepest nesting read before the formula is left alone. */
++const MAX_OPS = 20000;
++const MAX_DEPTH = 64;
++/** MathJax's own units to the em, when the SVG does not say otherwise. */
++const DEFAULT_UNITS_PER_EM = 1000;
++
++/** `m` × `n`: `n` applied first, as an SVG transform list composes. */
++export function multiply(m: Matrix, n: Matrix): Matrix {
++  return [
++    m[0] * n[0] + m[2] * n[1],
++    m[1] * n[0] + m[3] * n[1],
++    m[0] * n[2] + m[2] * n[3],
++    m[1] * n[2] + m[3] * n[3],
++    m[0] * n[4] + m[2] * n[5] + m[4],
++    m[1] * n[4] + m[3] * n[5] + m[5],
++  ];
++}
++
++/**
++ * A `transform` attribute as a matrix: `translate`, `scale` and `matrix`,
++ * listed left to right as SVG applies them. Nothing is the identity; a
++ * rotation, a skew or text that is not a transform is `null`.
++ */
++export function parseTransform(source: string | null | undefined): Matrix | null {
++  if (source === null || source === undefined || source.trim() === "") return IDENTITY;
++  const call = /([A-Za-z]+)\s*\(([^)]*)\)/g;
++  let total: Matrix = IDENTITY;
++  let rest = source;
++  for (const found of source.matchAll(call)) {
++    const args = found[2]
++      .split(/[\s,]+/)
++      .filter((s) => s !== "")
++      .map(Number);
++    if (args.some((n) => !Number.isFinite(n))) return null;
++    let m: Matrix;
++    switch (found[1]) {
++      case "translate":
++        if (args.length < 1 || args.length > 2) return null;
++        m = [1, 0, 0, 1, args[0], args[1] ?? 0];
++        break;
++      case "scale":
++        if (args.length < 1 || args.length > 2) return null;
++        m = [args[0], 0, 0, args[1] ?? args[0], 0, 0];
++        break;
++      case "matrix":
++        if (args.length !== 6) return null;
++        m = [args[0], args[1], args[2], args[3], args[4], args[5]];
++        break;
++      default:
++        return null;
++    }
++    total = multiply(total, m);
++    rest = rest.replace(found[0], "");
++  }
++  // Anything left over, other than the commas and spaces between calls, is not a transform.
++  return rest.replace(/[\s,]+/g, "") === "" ? total : null;
++}
++
++const PATH_TOKEN = /[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g;
++
++/**
++ * SVG path data as absolute `M L Q C Z` segments. Relative commands, `H`,
++ * `V`, `S` and `T` are resolved; an arc, or data that does not add up, is
++ * `null`.
++ */
++export function parseSvgPath(d: string): MathSegment[] | null {
++  const tokens = d.match(PATH_TOKEN) ?? [];
++  const out: MathSegment[] = [];
++  let i = 0;
++  let cmd = "";
++  let cx = 0;
++  let cy = 0;
++  let startX = 0;
++  let startY = 0;
++  // The last control point and which curve it belonged to, for S and T.
++  let ctrlX = 0;
++  let ctrlY = 0;
++  let ctrlKind: "" | "C" | "Q" = "";
++  const isCommand = (t: string): boolean => /^[A-Za-z]$/.test(t);
++  const take = (count: number): number[] | null => {
++    const got: number[] = [];
++    for (let n = 0; n < count; n++) {
++      const t = tokens[i];
++      if (t === undefined || isCommand(t)) return null;
++      const v = Number(t);
++      if (!Number.isFinite(v)) return null;
++      got.push(v);
++      i++;
++    }
++    return got;
++  };
++  while (i < tokens.length) {
++    const t = tokens[i];
++    if (isCommand(t)) {
++      cmd = t;
++      i++;
++      if (cmd === "Z" || cmd === "z") {
++        out.push(["Z"]);
++        cx = startX;
++        cy = startY;
++        ctrlKind = "";
++        continue;
++      }
++    } else if (cmd === "" || cmd === "Z" || cmd === "z") {
++      return null;
++    }
++    const rel = cmd === cmd.toLowerCase();
++    const ox = rel ? cx : 0;
++    const oy = rel ? cy : 0;
++    switch (cmd.toUpperCase()) {
++      case "M": {
++        const v = take(2);
++        if (!v) return null;
++        cx = v[0] + ox;
++        cy = v[1] + oy;
++        startX = cx;
++        startY = cy;
++        out.push(["M", cx, cy]);
++        // More pairs after a move are lines.
++        cmd = rel ? "l" : "L";
++        ctrlKind = "";
++        break;
++      }
++      case "L": {
++        const v = take(2);
++        if (!v) return null;
++        cx = v[0] + ox;
++        cy = v[1] + oy;
++        out.push(["L", cx, cy]);
++        ctrlKind = "";
++        break;
++      }
++      case "H": {
++        const v = take(1);
++        if (!v) return null;
++        cx = v[0] + ox;
++        out.push(["L", cx, cy]);
++        ctrlKind = "";
++        break;
++      }
++      case "V": {
++        const v = take(1);
++        if (!v) return null;
++        cy = v[0] + oy;
++        out.push(["L", cx, cy]);
++        ctrlKind = "";
++        break;
++      }
++      case "C": {
++        const v = take(6);
++        if (!v) return null;
++        const [x1, y1, x2, y2] = [v[0] + ox, v[1] + oy, v[2] + ox, v[3] + oy];
++        cx = v[4] + ox;
++        cy = v[5] + oy;
++        out.push(["C", x1, y1, x2, y2, cx, cy]);
++        ctrlX = x2;
++        ctrlY = y2;
++        ctrlKind = "C";
++        break;
++      }
++      case "S": {
++        const v = take(4);
++        if (!v) return null;
++        const x1 = ctrlKind === "C" ? 2 * cx - ctrlX : cx;
++        const y1 = ctrlKind === "C" ? 2 * cy - ctrlY : cy;
++        const [x2, y2] = [v[0] + ox, v[1] + oy];
++        cx = v[2] + ox;
++        cy = v[3] + oy;
++        out.push(["C", x1, y1, x2, y2, cx, cy]);
++        ctrlX = x2;
++        ctrlY = y2;
++        ctrlKind = "C";
++        break;
++      }
++      case "Q": {
++        const v = take(4);
++        if (!v) return null;
++        const [x1, y1] = [v[0] + ox, v[1] + oy];
++        cx = v[2] + ox;
++        cy = v[3] + oy;
++        out.push(["Q", x1, y1, cx, cy]);
++        ctrlX = x1;
++        ctrlY = y1;
++        ctrlKind = "Q";
++        break;
++      }
++      case "T": {
++        const v = take(2);
++        if (!v) return null;
++        const x1 = ctrlKind === "Q" ? 2 * cx - ctrlX : cx;
++        const y1 = ctrlKind === "Q" ? 2 * cy - ctrlY : cy;
++        cx = v[0] + ox;
++        cy = v[1] + oy;
++        out.push(["Q", x1, y1, cx, cy]);
++        ctrlX = x1;
++        ctrlY = y1;
++        ctrlKind = "Q";
++        break;
++      }
++      default:
++        // An arc, or a letter that is no command.
++        return null;
++    }
++  }
++  return out;
++}
++
++/** What a read of one formula's tree comes to; thrown inside, `null` outside. */
++class Unsupported extends Error {}
++
++/** Coordinates are kept to a hundredth of a pixel: sharp at any zoom, and small (no -0). */
++function round(n: number): number {
++  return Math.round(n * 100) / 100 + 0;
++}
++
++/** The `viewBox` as [x, y, w, h], or nothing when it is not four numbers. */
++function readViewBox(text: string | null | undefined): [number, number, number, number] | null {
++  if (!text) return null;
++  const v = text
++    .trim()
++    .split(/[\s,]+/)
++    .map(Number);
++  if (v.length !== 4 || v.some((n) => !Number.isFinite(n)) || !(v[2] > 0)) return null;
++  return [v[0], v[1], v[2], v[3]];
++}
++
++/** A number attribute, `fallback` when it is not there; `NaN` when it is not a number. */
++function numberAttr<N>(reader: SvgReader<N>, node: N, name: string, fallback: number): number {
++  const text = reader.attr(node, name);
++  if (text === null || text === undefined || text === "") return fallback;
++  return Number(text);
++}
++
++/**
++ * The units to the em of an SVG, read from its own `width` in `ex` against
++ * its `viewBox`: `emOverEx` is the em over the ex the formula was typeset
++ * with. MathJax uses 1000; the check keeps a formula from coming out the
++ * wrong size if that were ever not so.
++ */
++function unitsPerEm(
++  widthAttr: string | null | undefined,
++  boxWidth: number,
++  emOverEx: number,
++): number {
++  const ex = /^\s*([0-9]*\.?[0-9]+)\s*ex\s*$/.exec(widthAttr ?? "");
++  if (!ex) return DEFAULT_UNITS_PER_EM;
++  const widthEx = Number(ex[1]);
++  const units = (boxWidth * emOverEx) / widthEx;
++  return units >= 500 && units <= 2000 ? units : DEFAULT_UNITS_PER_EM;
++}
++
++/**
++ * The `<svg>` element `root` set at `size` px to the em, as a layout; `null`
++ * when it holds something this does not draw (see the file's comment), or
++ * nothing at all.
++ *
++ * `emOverEx`: the em over the ex that the formula was typeset with (MathJax's
++ * `em` and `ex` options), to check the SVG's units against its width.
++ */
++export function svgToLayout<N>(
++  root: N,
++  reader: SvgReader<N>,
++  size: number,
++  emOverEx = 2,
++): MathLayout | null {
++  const box = readViewBox(reader.attr(root, "viewBox"));
++  if (!box || !(size > 0)) return null;
++  const k = size / unitsPerEm(reader.attr(root, "width"), box[2], emOverEx);
++  const originX = box[0] * k;
++
++  // Every element with an id (the outlines in <defs>), to follow a <use> to.
++  const byId = new Map<string, N>();
++  const collect = (node: N, depth: number): void => {
++    if (depth > MAX_DEPTH) throw new Unsupported();
++    if (reader.kind(node).startsWith("#")) return;
++    const id = reader.attr(node, "id");
++    if (id) byId.set(id, node);
++    for (const child of reader.children(node)) collect(child, depth + 1);
++  };
++
++  const ops: MathOp[] = [];
++  const pathCache = new Map<string, MathSegment[]>();
++  const push = (op: MathOp): void => {
++    if (ops.length >= MAX_OPS) throw new Unsupported();
++    ops.push(op);
++  };
++  const px = (m: Matrix, x: number, y: number): number =>
++    round((m[0] * x + m[2] * y + m[4]) * k - originX);
++  const py = (m: Matrix, x: number, y: number): number =>
++    round((m[1] * x + m[3] * y + m[5]) * k);
++
++  const emitPath = (segs: readonly MathSegment[], m: Matrix): void => {
++    if (segs.length === 0) return;
++    const d: MathSegment[] = segs.map((s): MathSegment => {
++      switch (s[0]) {
++        case "Z":
++          return ["Z"];
++        case "Q":
++          return ["Q", px(m, s[1], s[2]), py(m, s[1], s[2]), px(m, s[3], s[4]), py(m, s[3], s[4])];
++        case "C":
++          return [
++            "C",
++            px(m, s[1], s[2]),
++            py(m, s[1], s[2]),
++            px(m, s[3], s[4]),
++            py(m, s[3], s[4]),
++            px(m, s[5], s[6]),
++            py(m, s[5], s[6]),
++          ];
++        default:
++          return [s[0], px(m, s[1], s[2]), py(m, s[1], s[2])];
++      }
++    });
++    push({ k: "path", w: 0, fill: true, d });
++  };
++
++  const emitRect = (x: number, y: number, w: number, h: number, m: Matrix): void => {
++    if (!(w > 0) || !(h > 0)) return;
++    if (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9) {
++      const x0 = px(m, x, y);
++      const x1 = px(m, x + w, y + h);
++      const y0 = py(m, x, y);
++      const y1 = py(m, x + w, y + h);
++      const rw = Math.abs(x1 - x0);
++      const rh = Math.abs(y1 - y0);
++      if (rw > 0 && rh > 0) {
++        push({ k: "rule", x: Math.min(x0, x1), y: Math.min(y0, y1), w: rw, h: rh });
++      }
++      return;
++    }
++    emitPath(
++      [
++        ["M", x, y],
++        ["L", x + w, y],
++        ["L", x + w, y + h],
++        ["L", x, y + h],
++        ["Z"],
++      ],
++      m,
++    );
++  };
++
++  /** A `<path>`'s outline under `m`, its data read once however many times it is used. */
++  const outline = (node: N, m: Matrix): void => {
++    const d = reader.attr(node, "d") ?? "";
++    let segs = pathCache.get(d);
++    if (!segs) {
++      const parsed = parseSvgPath(d);
++      if (!parsed) throw new Unsupported();
++      segs = parsed;
++      pathCache.set(d, segs);
++    }
++    emitPath(segs, m);
++  };
++
++  const walk = (node: N, parent: Matrix, depth: number): void => {
++    if (depth > MAX_DEPTH) throw new Unsupported();
++    const kind = reader.kind(node);
++    // Text between elements and the like; the title and the definitions are not drawn.
++    if (kind.startsWith("#") || kind === "defs" || kind === "title" || kind === "desc") return;
++    if (reader.attr(node, "data-mml-node") === "merror" || reader.attr(node, "data-mjx-error")) {
++      throw new Unsupported();
++    }
++    const own = parseTransform(reader.attr(node, "transform"));
++    if (!own) throw new Unsupported();
++    const m = multiply(parent, own);
++    switch (kind) {
++      case "g":
++      case "svg":
++        // The outermost <svg> is the formula; one inside it clips (a stretched bracket's pieces).
++        if (kind === "svg" && depth > 0) throw new Unsupported();
++        for (const child of reader.children(node)) walk(child, m, depth + 1);
++        return;
++      case "use": {
++        const href = reader.attr(node, "xlink:href") ?? reader.attr(node, "href") ?? "";
++        const target = href.startsWith("#") ? byId.get(href.slice(1)) : undefined;
++        if (target === undefined) throw new Unsupported();
++        const dx = numberAttr(reader, node, "x", 0);
++        const dy = numberAttr(reader, node, "y", 0);
++        if (!Number.isFinite(dx) || !Number.isFinite(dy)) throw new Unsupported();
++        // The target is read as if it stood here: its own transform goes inside the use's.
++        walk(target, multiply(m, [1, 0, 0, 1, dx, dy]), depth + 1);
++        return;
++      }
++      case "path":
++        outline(node, m);
++        return;
++      case "rect": {
++        const x = numberAttr(reader, node, "x", 0);
++        const y = numberAttr(reader, node, "y", 0);
++        const w = numberAttr(reader, node, "width", 0);
++        const h = numberAttr(reader, node, "height", 0);
++        if (![x, y, w, h].every(Number.isFinite)) throw new Unsupported();
++        emitRect(x, y, w, h, m);
++        return;
++      }
++      default:
++        throw new Unsupported();
++    }
++  };
++
++  try {
++    collect(root, 0);
++    walk(root, IDENTITY, 0);
++  } catch (error) {
++    if (error instanceof Unsupported) return null;
++    throw error;
++  }
++  if (ops.length === 0) return null;
++  return {
++    w: round(box[2] * k),
++    a: Math.max(0, round(-box[1] * k)),
++    d: Math.max(0, round((box[1] + box[3]) * k)),
++    ops,
++  };
++}
+diff --git a/src/main.ts b/src/main.ts
+index 3167bef..43965ed 100644
+--- a/src/main.ts
++++ b/src/main.ts
+@@ -12,6 +12,7 @@ import {
+ } from "./view/template-ui";
+ import type { PickedFile } from "./view/import-notebook-modal";
+ import { mimeForExtension } from "./canvas/image-raster";
++import { setEquationTypesetter } from "./canvas/equation-paint";
+ import { StickerModal } from "./view/sticker-modal";
+ import { stickerFileName, stickerSvg } from "./model/stickers";
+ import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
+@@ -664,6 +665,8 @@ export default class GoodObsidianPlugin extends Plugin {
+     this.providers.set(cloud.id, cloud);
+ 
+     await this.loadSettings();
++    // Not waited for: a notebook is read from disk before any formula is drawn.
++    void this.installTypesetter();
+     // Lock toolbar (toolbar-lock.ts), kept per device as the bar's edge is.
+     initToolbarLock(this.app.loadLocalStorage("goodobsidian:toolbar-locked"), (on) =>
+       this.app.saveLocalStorage("goodobsidian:toolbar-locked", on ? "true" : null),
+@@ -1893,6 +1896,24 @@ export default class GoodObsidianPlugin extends Plugin {
+     new Notice(t("notebooks.notice.ocrCrash", { page: crash.page, name }), 20_000);
+   }
+ 
++  /**
++   * Set typed equations in print quality: MathJax, which comes with the plugin
++   * and draws the same on every device (canvas/mathjax-typesetter). Loaded
++   * apart from start-up and set up on the first formula; a formula it cannot
++   * read is set by the built-in layout, as is every formula if it cannot be
++   * loaded. Writing `true` under "finenotes:plain-math" in this device's local
++   * storage keeps the built-in layout only.
++   */
++  private async installTypesetter(): Promise<void> {
++    if (this.app.loadLocalStorage("finenotes:plain-math") === "true") return;
++    try {
++      const { createMathJaxTypesetter } = await import("./canvas/mathjax-typesetter");
++      setEquationTypesetter(createMathJaxTypesetter());
++    } catch (error) {
++      console.warn("FineNotes: formulas are set with the built-in layout", error);
++    }
++  }
++
+   // --- API keys and AI configuration -----------------------------------------
+ 
+   /**
+diff --git a/tests/canvas/equation-typesetter.test.ts b/tests/canvas/equation-typesetter.test.ts
+new file mode 100644
+index 0000000..6c2f604
+--- /dev/null
++++ b/tests/canvas/equation-typesetter.test.ts
+@@ -0,0 +1,134 @@
++/**
++ * A typeset layout in place of the built-in one (`setEquationTypesetter`):
++ * used when it gives one, passed over when it declines or fails, and drawn,
++ * curves and closes included, by the same painter.
++ */
++
++import { afterEach, describe, expect, it } from "vitest";
++import {
++  equationLayout,
++  paintLayout,
++  setEquationTypesetter,
++} from "../../src/canvas/equation-paint";
++import type { MathLayout } from "../../src/canvas/math-layout";
++
++type Measuring = Parameters<typeof equationLayout>[0];
++
++/** A context that only measures: every character 5 px wide. */
++const measuring = {
++  font: "",
++  measureText: (s: string) => ({ width: s.length * 5 }),
++  save: () => undefined,
++  restore: () => undefined,
++} as unknown as Measuring;
++
++const typeset: MathLayout = {
++  w: 7,
++  a: 8,
++  d: 9,
++  ops: [{ k: "rule", x: 0, y: -1, w: 7, h: 1 }],
++};
++
++afterEach(() => setEquationTypesetter(null));
++
++describe("setting a formula with a typesetter", () => {
++  it("uses the typesetter's layout when it gives one", () => {
++    setEquationTypesetter(() => typeset);
++    expect(equationLayout(measuring, "a+b", 20)).toBe(typeset);
++  });
++
++  it("hands it the source and the size", () => {
++    const seen: [string, number][] = [];
++    setEquationTypesetter((tex, size) => {
++      seen.push([tex, size]);
++      return typeset;
++    });
++    equationLayout(measuring, "\\frac{1}{2}", 30);
++    expect(seen).toEqual([["\\frac{1}{2}", 30]]);
++  });
++
++  it("sets a formula it declines with the built-in layout", () => {
++    setEquationTypesetter(() => null);
++    const layout = equationLayout(measuring, "c+d", 20);
++    expect(layout).not.toBe(typeset);
++    expect(layout.ops.length).toBeGreaterThan(0);
++    expect(layout.w).toBeGreaterThan(0);
++  });
++
++  it("sets a formula with the built-in layout when the typesetter fails", () => {
++    setEquationTypesetter(() => {
++      throw new Error("no MathJax here");
++    });
++    expect(equationLayout(measuring, "e+f", 20).ops.length).toBeGreaterThan(0);
++  });
++
++  it("keeps a layout it made, and drops the kept ones when the typesetter changes", () => {
++    let calls = 0;
++    setEquationTypesetter(() => {
++      calls++;
++      return typeset;
++    });
++    equationLayout(measuring, "g+h", 20);
++    equationLayout(measuring, "g+h", 20);
++    expect(calls).toBe(1);
++    // The same formula, set the other way now.
++    setEquationTypesetter(null);
++    expect(equationLayout(measuring, "g+h", 20)).not.toBe(typeset);
++  });
++});
++
++/** A context that writes down each call made on it. */
++function recorder(): { ctx: CanvasRenderingContext2D; calls: string[] } {
++  const calls: string[] = [];
++  const ctx = new Proxy(
++    {},
++    {
++      get:
++        (_target, name) =>
++        (...args: unknown[]) =>
++          calls.push(`${String(name)}(${args.join(",")})`),
++      set: () => true,
++    },
++  ) as unknown as CanvasRenderingContext2D;
++  return { ctx, calls };
++}
++
++describe("drawing a typeset layout", () => {
++  it("draws curves and closes as one filled path, and a bar as a rectangle", () => {
++    const { ctx, calls } = recorder();
++    paintLayout(
++      ctx,
++      {
++        w: 10,
++        a: 10,
++        d: 0,
++        ops: [
++          {
++            k: "path",
++            w: 0,
++            fill: true,
++            d: [
++              ["M", 1, 2],
++              ["C", 3, 4, 5, 6, 7, 8],
++              ["L", 9, 9],
++              ["Q", 1, 1, 2, 2],
++              ["Z"],
++            ],
++          },
++          { k: "rule", x: 0, y: -3, w: 10, h: 1 },
++        ],
++      },
++      "#123456",
++    );
++    expect(calls.filter((c) => !/^(setLineDash|save|restore)/.test(c))).toEqual([
++      "beginPath()",
++      "moveTo(1,2)",
++      "bezierCurveTo(3,4,5,6,7,8)",
++      "lineTo(9,9)",
++      "quadraticCurveTo(1,1,2,2)",
++      "closePath()",
++      "fill()",
++      "fillRect(0,-3,10,1)",
++    ]);
++  });
++});
+diff --git a/tests/canvas/svg-layout.test.ts b/tests/canvas/svg-layout.test.ts
+new file mode 100644
+index 0000000..141bb6c
+--- /dev/null
++++ b/tests/canvas/svg-layout.test.ts
+@@ -0,0 +1,267 @@
++/**
++ * A typeset formula's SVG (MathJax's output) read into a layout: transforms,
++ * path data, outlines reached through `<use>`, bars, and everything that is
++ * left to the built-in layout instead.
++ */
++
++import { describe, expect, it } from "vitest";
++import {
++  IDENTITY,
++  type SvgReader,
++  parseSvgPath,
++  parseTransform,
++  svgToLayout,
++} from "../../src/canvas/svg-layout";
++
++interface Node {
++  tag: string;
++  attrs?: Record<string, string>;
++  kids?: Node[];
++}
++
++const el = (tag: string, attrs: Record<string, string> = {}, kids: Node[] = []): Node => ({
++  tag,
++  attrs,
++  kids,
++});
++const reader: SvgReader<Node> = {
++  kind: (n) => n.tag,
++  attr: (n, name) => n.attrs?.[name],
++  children: (n) => n.kids ?? [],
++};
++
++/**
++ * A formula as MathJax writes one: 1000 units to the em, the outlines in
++ * `<defs>`, the content under the flip from font units to the page's y-down.
++ * Its box reaches 750 units above the baseline and 250 below.
++ */
++function formula(content: Node[], svg: Record<string, string> = {}): Node {
++  return el("svg", { width: "2ex", viewBox: "0 -750 1000 1000", ...svg }, [
++    el("defs", {}, [el("path", { id: "G1", d: "M0 0L500 0L500 700Z" })]),
++    el("g", { transform: "scale(1,-1)" }, content),
++  ]);
++}
++const use = (id: string, transform?: string): Node =>
++  el("use", { "xlink:href": `#${id}`, ...(transform ? { transform } : {}) });
++
++describe("reading a transform", () => {
++  it("reads translate, scale and matrix", () => {
++    expect(parseTransform("translate(1,2)")).toEqual([1, 0, 0, 1, 1, 2]);
++    expect(parseTransform("translate(7)")).toEqual([1, 0, 0, 1, 7, 0]);
++    expect(parseTransform("scale(1,-1)")).toEqual([1, 0, 0, -1, 0, 0]);
++    expect(parseTransform("scale(2)")).toEqual([2, 0, 0, 2, 0, 0]);
++    expect(parseTransform("matrix(1,2,3,4,5,6)")).toEqual([1, 2, 3, 4, 5, 6]);
++  });
++
++  it("applies a list left to right, as SVG does", () => {
++    // Scaled first, then moved.
++    expect(parseTransform("translate(10 20) scale(2)")).toEqual([2, 0, 0, 2, 10, 20]);
++    expect(parseTransform("translate(1,2),scale(2)")).toEqual([2, 0, 0, 2, 1, 2]);
++  });
++
++  it("takes nothing as the identity and refuses what it does not read", () => {
++    expect(parseTransform(undefined)).toEqual(IDENTITY);
++    expect(parseTransform("")).toEqual(IDENTITY);
++    expect(parseTransform("rotate(90)")).toBeNull();
++    expect(parseTransform("translate(1,2) skewX(3)")).toBeNull();
++    expect(parseTransform("translate(a,2)")).toBeNull();
++    expect(parseTransform("translate(1,2) junk")).toBeNull();
++  });
++});
++
++describe("reading path data", () => {
++  it("reads absolute and relative commands", () => {
++    expect(parseSvgPath("M10 20L30 40Z")).toEqual([["M", 10, 20], ["L", 30, 40], ["Z"]]);
++    expect(parseSvgPath("m10 20l5 5")).toEqual([
++      ["M", 10, 20],
++      ["L", 15, 25],
++    ]);
++  });
++
++  it("takes pairs after a move as lines", () => {
++    expect(parseSvgPath("M0 0 10 10 20 0")).toEqual([
++      ["M", 0, 0],
++      ["L", 10, 10],
++      ["L", 20, 0],
++    ]);
++  });
++
++  it("resolves H and V", () => {
++    expect(parseSvgPath("M0 0H10V5H0Z")).toEqual([
++      ["M", 0, 0],
++      ["L", 10, 0],
++      ["L", 10, 5],
++      ["L", 0, 5],
++      ["Z"],
++    ]);
++  });
++
++  it("reads curves and reflects the control point for S and T", () => {
++    expect(parseSvgPath("M0 0C1 2 3 4 5 6")).toEqual([
++      ["M", 0, 0],
++      ["C", 1, 2, 3, 4, 5, 6],
++    ]);
++    expect(parseSvgPath("M0 0C0 1 1 1 2 0S4 -1 4 0")).toEqual([
++      ["M", 0, 0],
++      ["C", 0, 1, 1, 1, 2, 0],
++      ["C", 3, -1, 4, -1, 4, 0],
++    ]);
++    expect(parseSvgPath("M0 0Q1 1 2 0T4 0")).toEqual([
++      ["M", 0, 0],
++      ["Q", 1, 1, 2, 0],
++      ["Q", 3, -1, 4, 0],
++    ]);
++  });
++
++  it("reads numbers written close together, as font data is", () => {
++    expect(parseSvgPath("M5.5-3.5L.5.5")).toEqual([
++      ["M", 5.5, -3.5],
++      ["L", 0.5, 0.5],
++    ]);
++    expect(parseSvgPath("M1e1 0")).toEqual([["M", 10, 0]]);
++  });
++
++  it("goes on from the start of the subpath after a close", () => {
++    expect(parseSvgPath("M10 10L20 10Zm5 5l1 1")).toEqual([
++      ["M", 10, 10],
++      ["L", 20, 10],
++      ["Z"],
++      ["M", 15, 15],
++      ["L", 16, 16],
++    ]);
++  });
++
++  it("refuses arcs and data that does not add up", () => {
++    expect(parseSvgPath("M0 0A1 1 0 0 1 2 2")).toBeNull();
++    expect(parseSvgPath("10 20")).toBeNull();
++    expect(parseSvgPath("M0")).toBeNull();
++    expect(parseSvgPath("M0 0L1")).toBeNull();
++    expect(parseSvgPath("M0 0Z 5")).toBeNull();
++    expect(parseSvgPath("")).toEqual([]);
++  });
++});
++
++describe("laying out a typeset formula", () => {
++  it("draws the outline where its transforms put it, scaled to the size", () => {
++    const layout = svgToLayout(
++      formula([
++        { tag: "#text" },
++        el("g", {}, [use("G1", "translate(100,0)")]),
++        el("rect", { x: "0", y: "220", width: "1000", height: "60" }),
++      ]),
++      reader,
++      20,
++    );
++    expect(layout).not.toBeNull();
++    if (!layout) return;
++    // 1000 units to the em, 20 px to the em: 0.02 px a unit.
++    expect(layout.w).toBeCloseTo(20, 5);
++    expect(layout.a).toBeCloseTo(15, 5);
++    expect(layout.d).toBeCloseTo(5, 5);
++    expect(layout.ops).toHaveLength(2);
++    expect(layout.ops[0]).toEqual({
++      k: "path",
++      w: 0,
++      fill: true,
++      d: [
++        ["M", 2, 0],
++        ["L", 12, 0],
++        ["L", 12, -14],
++        ["Z"],
++      ],
++    });
++    // A fraction's bar: above the baseline, 1.2 px thick across the width.
++    const bar = layout.ops[1];
++    expect(bar.k).toBe("rule");
++    if (bar.k !== "rule") return;
++    expect(bar.x).toBe(0);
++    expect(bar.y).toBeCloseTo(-5.6, 5);
++    expect(bar.w).toBeCloseTo(20, 5);
++    expect(bar.h).toBeCloseTo(1.2, 5);
++  });
++
++  it("sets the left edge at the box's own left", () => {
++    const layout = svgToLayout(
++      formula([use("G1")], { viewBox: "100 -750 900 1000", width: "1.8ex" }),
++      reader,
++      20,
++    );
++    const op = layout?.ops[0];
++    expect(op?.k).toBe("path");
++    if (op?.k !== "path") return;
++    // The outline's own left (0) is 100 units left of the box.
++    expect(op.d[0]).toEqual(["M", -2, 0]);
++    expect(layout?.w).toBeCloseTo(18, 5);
++  });
++
++  it("draws an outline once for each place it is used", () => {
++    const layout = svgToLayout(formula([use("G1"), use("G1", "translate(600,0)")]), reader, 10);
++    expect(layout?.ops).toHaveLength(2);
++    const [a, b] = layout?.ops ?? [];
++    if (a?.k !== "path" || b?.k !== "path") throw new Error("paths expected");
++    expect(a.d[0]).toEqual(["M", 0, 0]);
++    expect(b.d[0]).toEqual(["M", 6, 0]);
++  });
++
++  it("takes the size of a unit from the SVG's own width", () => {
++    // 4ex wide for the same box: 500 units to the em, so the em is twice as many px.
++    const layout = svgToLayout(formula([use("G1")], { width: "4ex" }), reader, 20);
++    expect(layout?.w).toBeCloseTo(40, 5);
++  });
++
++  it("keeps 1000 units to the em when the width says nothing sensible", () => {
++    expect(svgToLayout(formula([use("G1")], { width: "9px" }), reader, 20)?.w).toBeCloseTo(20, 5);
++    expect(svgToLayout(formula([use("G1")], { width: "0ex" }), reader, 20)?.w).toBeCloseTo(20, 5);
++    expect(svgToLayout(formula([use("G1")], { width: "90ex" }), reader, 20)?.w).toBeCloseTo(20, 5);
++  });
++
++  it("draws a bar under a turn as a path", () => {
++    const layout = svgToLayout(
++      formula([
++        el("rect", {
++          x: "0",
++          y: "0",
++          width: "100",
++          height: "100",
++          transform: "matrix(1,1,0,1,0,0)",
++        }),
++      ]),
++      reader,
++      20,
++    );
++    expect(layout?.ops).toHaveLength(1);
++    const op = layout?.ops[0];
++    expect(op?.k).toBe("path");
++    if (op?.k !== "path") return;
++    expect(op.d.map((s) => s[0])).toEqual(["M", "L", "L", "L", "Z"]);
++  });
++
++  it("leaves a formula to the built-in layout when it holds what it does not draw", () => {
++    const cases: Record<string, Node[]> = {
++      "a nested svg (a stretched bracket's clipped pieces)": [el("svg", {}, [use("G1")])],
++      text: [el("text", {}, [])],
++      "an outline that is not there": [use("MISSING")],
++      "a formula MathJax could not read": [el("g", { "data-mml-node": "merror" }, [use("G1")])],
++      "a transform it does not read": [el("g", { transform: "rotate(45)" }, [use("G1")])],
++      "something it does not know": [el("circle", { r: "5" })],
++      "nothing at all": [],
++    };
++    for (const [what, content] of Object.entries(cases)) {
++      expect([what, svgToLayout(formula(content), reader, 20)]).toEqual([what, null]);
++    }
++    const arc = el("svg", { width: "2ex", viewBox: "0 -750 1000 1000" }, [
++      el("defs", {}, [el("path", { id: "A", d: "M0 0A1 1 0 0 1 2 2" })]),
++      el("g", {}, [use("A")]),
++    ]);
++    expect(svgToLayout(arc, reader, 20)).toBeNull();
++    expect(svgToLayout(formula([use("G1")], { viewBox: "0 0 0 0" }), reader, 20)).toBeNull();
++    expect(svgToLayout(formula([use("G1")], { viewBox: "" }), reader, 20)).toBeNull();
++    expect(svgToLayout(formula([use("G1")]), reader, 0)).toBeNull();
++  });
++
++  it("gives up on a tree nested without end rather than run out of stack", () => {
++    let node: Node = use("G1");
++    for (let i = 0; i < 200; i++) node = el("g", {}, [node]);
++    expect(svgToLayout(formula([node]), reader, 20)).toBeNull();
++  });
++});
+diff --git a/vitest.config.mts b/vitest.config.mts
+index 57209af..4860b9c 100644
+--- a/vitest.config.mts
++++ b/vitest.config.mts
+@@ -75,6 +75,7 @@ export default defineConfig({
+         "src/ink/shape-snap.ts",
+         "src/ink/connector-route.ts",
+         "src/canvas/backdrop.ts",
++        "src/canvas/svg-layout.ts",
+         "src/canvas/paper-extension.ts",
+         "src/canvas/text-box-handles.ts",
+         "src/canvas/graph-painter.ts",

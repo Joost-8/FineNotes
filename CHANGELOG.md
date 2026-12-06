@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Equations in print quality**: typed equations are set by MathJax, the engine behind LaTeX in Obsidian, drawn as TeX outlines: real italics, growing brackets and roots, big sums and integrals with their limits, fractions with TeX's spacing, and the same on a desktop, an iPad and a phone, since no font of the device is used. They are drawn as paths, so they stay sharp at any zoom and in the PDF export. A formula MathJax cannot read is set by the built-in layout as before; writing `true` under "finenotes:plain-math" in the device's local storage keeps the built-in layout only. An equation made before keeps its frame and is fitted into it.
 - **Draw ahead of the pen** (experimental, off; FineNotes#287): in Settings › Troubleshooting, draws a few pixels of the pen's predicted path ahead of the ink while you write, for old or high-latency devices (some Android tablets show ink a little late). It is redrawn as the pen moves and never kept in the stroke.
 - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
 - **A dictionary in Translate** (discussion #400): translate a single word
