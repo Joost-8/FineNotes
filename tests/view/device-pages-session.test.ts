@@ -52,7 +52,17 @@ function vault() {
       },
     },
   };
-  return { app, files };
+  /** The page folder moves with its notebook, as Obsidian moves it. */
+  const move = (from: string, to: string) => {
+    for (const [path, text] of [...files]) {
+      if (!path.startsWith(`${from}/`)) continue;
+      files.delete(path);
+      files.set(to + path.slice(from.length), text);
+    }
+    folders.delete(from);
+    folders.add(to);
+  };
+  return { app, files, move };
 }
 
 /** A notebook of two pages, a stroke `s1` on the first, as its payload. */
@@ -223,6 +233,79 @@ describe("one notebook in two views on one device (#426)", () => {
     // Either it read the stroke, or it knows it is behind and reads again.
     const read = strokeIds(right.doc).includes(mine.id);
     expect(read || !right.session.isOwn(pageFileName("p1", DEVICE))).toBe(true);
+  });
+
+  // Found by the reviewer agent's second pass.
+
+  for (const first of ["left", "right"] as const) {
+    it(`keeps the left view's stroke when the notebook moves, the ${first} view following first`, async () => {
+      const [from, to] = ["X/Pages/j1", "Y/Pages/j1"];
+      const { app, files, move } = vault();
+      const text = payload("j1");
+      const left = await open(app, text, from);
+      const right = await open(app, text, from);
+      const mine = stroke(left.doc);
+      left.doc.pages[0].strokes.push(mine);
+      // Each view's followDevicePages: save everything, then a session at the new place.
+      const follow = async (view: typeof left) => {
+        await view.session.save(view.doc, null);
+        const next = new DevicePagesSession(
+          app as never,
+          "Y/N.notebook.md",
+          text,
+          to,
+          DEVICE,
+          view.session,
+          view.session.clock,
+        );
+        next.writer = view.session.writer;
+        view.session = next;
+      };
+      const [a, b] = first === "left" ? [left, right] : [right, left];
+      await follow(a);
+      await follow(b);
+      move(from, to);
+      const theirs = stroke(right.doc);
+      right.doc.pages[0].strokes.push(theirs);
+      await right.session.save(right.doc, new Set(["p1"]));
+      expect(onDisk(files, text, to)).toEqual(["s1", mine.id, theirs.id].sort());
+    });
+  }
+
+  it("lets a view that is still behind undo what it carried onto the other's", async () => {
+    const folder = "Pages/k2";
+    const { app, files } = vault();
+    const text = payload("k2");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    const other = stroke(left.doc);
+    left.doc.pages[0].strokes.push(other);
+    await left.session.save(left.doc, new Set(["p1"]));
+    const mine = stroke(right.doc);
+    right.doc.pages[0].strokes.push(mine);
+    await right.session.save(right.doc, new Set(["p1"]));
+    // Undone before the right view has read again: a second carry.
+    right.doc.pages[0].strokes = right.doc.pages[0].strokes.filter((s) => s.id !== mine.id);
+    await right.session.save(right.doc, new Set(["p1"]));
+    expect(onDisk(files, text, folder)).toEqual(["s1", other.id].sort());
+  });
+
+  it("moves, not copies, a stroke a view that is still behind moves after carrying it", async () => {
+    const folder = "Pages/l3";
+    const { app, files } = vault();
+    const text = payload("l3");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    const other = stroke(left.doc);
+    left.doc.pages[0].strokes.push(other);
+    await left.session.save(left.doc, new Set(["p1"]));
+    const mine = stroke(right.doc);
+    right.doc.pages[0].strokes.push(mine);
+    await right.session.save(right.doc, new Set(["p1"]));
+    const at = right.doc.pages[0].strokes.findIndex((s) => s.id === mine.id);
+    right.doc.pages[0].strokes[at] = { ...mine, pts: [11, 12, 0.5, 13, 14, 0.5] };
+    await right.session.save(right.doc, new Set(["p1"]));
+    expect(onDisk(files, text, folder)).toEqual(["s1", mine.id, other.id].sort());
   });
 });
 
