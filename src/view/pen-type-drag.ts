@@ -46,7 +46,7 @@ export interface PenTypeDragOptions {
 const SWALLOW_CLICK_MS = 700;
 
 /** How far around the ⌄, CSS px, a held pen counts as on it: it is narrower than a finger. */
-const HIDE_TARGET_PAD = 10;
+const HIDE_TARGET_PAD = 6;
 
 export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): () => void {
   let timer = 0;
@@ -84,6 +84,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
       const hit = options.barDrop.onHover(x, y);
       if (hit) {
         // Over the bar it pins, even after crossing the page off the pill.
+        hideTarget?.removeClass("is-armed");
         if (away) {
           away = false;
           ghostHides(ghost, false);
