@@ -46,7 +46,6 @@ import {
   openingPose,
   projectOntoEdge,
   protractorTicks,
-  readoutAngle,
   rulerEdges,
   rulerMiddle,
   rulerSpecFor,
@@ -56,8 +55,10 @@ import {
   swapKind,
   twoFingerPose,
 } from "../canvas/ruler-geometry";
+import { badgeAngle, badgeDialPath, badgeUpsideDown } from "../canvas/ruler-badge";
 import { RULER_TURN_CURSOR, inTurnZone, turnAboutMiddle } from "../canvas/ruler-turn";
 import { PAGE_PX_PER_MM } from "../model/units";
+import { isHTMLElement } from "./host-window";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -105,7 +106,10 @@ export class RulerOverlay {
   private readonly ticksEl: SVGPathElement;
   private readonly labelsEl: SVGGElement;
   private readonly edgesEl: SVGGElement;
-  private readonly angleEl: SVGTextElement;
+  /** The angle badge: a faint dial with the degrees inside (`ruler-badge.ts`). */
+  private readonly angleEl: SVGGElement;
+  private readonly angleDialEl: SVGPathElement;
+  private readonly angleTextEl: SVGTextElement;
   private edgeEls: SVGPathElement[] = [];
 
   private out = false;
@@ -148,7 +152,15 @@ export class RulerOverlay {
     this.edgesEl = this.svgEl("g", "goodobsidian-ruler-edges") as SVGGElement;
     this.ticksEl = this.svgEl("path", "goodobsidian-ruler-ticks") as SVGPathElement;
     this.labelsEl = this.svgEl("g", "goodobsidian-ruler-labels") as SVGGElement;
-    this.angleEl = this.svgEl("text", "goodobsidian-ruler-angle") as SVGTextElement;
+    this.angleEl = this.svgEl("g", "goodobsidian-ruler-angle") as SVGGElement;
+    // Drawn as the scale's marks are, faded so it stays behind them.
+    this.angleDialEl = this.svgEl("path", "goodobsidian-ruler-ticks") as SVGPathElement;
+    this.angleDialEl.setAttribute("opacity", "0.5");
+    this.angleTextEl = this.svgEl("text") as SVGTextElement;
+    // Centred on the dial's middle (on the element: not every engine inherits these).
+    this.angleTextEl.setAttribute("text-anchor", "middle");
+    this.angleTextEl.setAttribute("dominant-baseline", "central");
+    this.angleEl.append(this.angleDialEl, this.angleTextEl);
     this.svg.append(this.bodyEl, this.edgesEl, this.ticksEl, this.labelsEl, this.angleEl);
 
     const listen = <K extends keyof HTMLElementEventMap>(
@@ -353,16 +365,16 @@ export class RulerOverlay {
   /**
    * The mouse over the page, no button down: over an end of the ruler it
    * wears the turn cursor, elsewhere whatever the page gives it. Set inline
-   * on the element under it (the page's overlay: the ruler takes no pointer
-   * events), so it outranks the pen's cursor there; Space's hand keeps its own.
+   * on the element under it (the page: the ruler takes no pointer events),
+   * so it outranks the pen's cursor there. Only where a press would turn
+   * it: a key held lends the press to another tool.
    */
   private hover(event: PointerEvent): void {
-    const under = event.target instanceof HTMLElement ? event.target : null;
+    // From the element's own window: a notebook may be in a popout (#199).
+    const under = isHTMLElement(event.target) ? event.target : null;
+    const plain = !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
     const turn =
-      this.out &&
-      under !== null &&
-      !under.classList.contains("is-hand") &&
-      inTurnZone(this.spec, this.current, this.local(event));
+      this.out && plain && under !== null && inTurnZone(this.spec, this.current, this.local(event));
     this.showCursor(under, turn ? RULER_TURN_CURSOR : "");
   }
 
@@ -433,6 +445,8 @@ export class RulerOverlay {
   /** A pen or mouse coming down: follow the edge it is within reach of, if it may. */
   private follow(event: PointerEvent, at: RulerPt): void {
     this.endFollowing();
+    // A stroke wears the page's own cursor, never the turn one.
+    this.showCursor(null, "");
     if (!this.hooks.guides(event)) return;
     const edges = rulerEdges(this.spec, this.current);
     const index = nearestEdge(edges, at, RULER_REACH_PX);
@@ -477,16 +491,16 @@ export class RulerOverlay {
     return el;
   }
 
-  /** Place the ruler and keep its angle readout upright. */
+  /** Place the ruler and keep its angle badge's number upright. */
   private drawPose(): void {
     const { x, y, angle } = this.current;
     this.el.setCssStyles({ transform: `translate(${x}px, ${y}px) rotate(${angle}deg)` });
-    const readout = this.angleEl;
-    readout.textContent = `${readoutAngle(angle)}°`;
-    const ax = readout.getAttribute("x") ?? "0";
-    const ay = readout.getAttribute("y") ?? "0";
-    if (Math.abs(angle) > 90) readout.setAttribute("transform", `rotate(180 ${ax} ${ay})`);
-    else readout.removeAttribute("transform");
+    const text = this.angleTextEl;
+    text.textContent = String(badgeAngle(angle));
+    const ax = text.getAttribute("x") ?? "0";
+    const ay = text.getAttribute("y") ?? "0";
+    if (badgeUpsideDown(angle)) text.setAttribute("transform", `rotate(180 ${ax} ${ay})`);
+    else text.removeAttribute("transform");
   }
 
   /** The outline, its edges and the parts that do not depend on the zoom. */
@@ -502,18 +516,20 @@ export class RulerOverlay {
       this.edgesEl.append(path);
       return path;
     });
-    // The readout sits in the ruler's middle; the protractor has none, its scale is its angle.
-    const readoutAt =
+    // The badge sits in the ruler's middle, clear of the scale: on the
+    // straight ruler between its numbers and the lower marks, on the set
+    // square's unmarked band along its long edge (halfway between the edge
+    // and the window), on the protractor between its window and its degrees.
+    const across = SQUARE_WINDOW_INSET / 2 / Math.SQRT2;
+    const badgeAt =
       spec.kind === "straight"
-        ? { x: 0, y: 12 }
+        ? { x: 0, y: 7 }
         : spec.kind === "square"
-          ? { x: -spec.length / 3 + 60, y: spec.length / 3 - 54 }
-          : null;
-    this.angleEl.toggleClass("is-hidden", readoutAt === null);
-    if (readoutAt) {
-      this.angleEl.setAttribute("x", String(readoutAt.x));
-      this.angleEl.setAttribute("y", String(readoutAt.y));
-    }
+          ? { x: spec.length / 6 - across, y: -spec.length / 6 + across }
+          : { x: 0, y: -spec.length * 0.6 };
+    this.angleDialEl.setAttribute("d", badgeDialPath(badgeAt.x, badgeAt.y));
+    this.angleTextEl.setAttribute("x", String(badgeAt.x));
+    this.angleTextEl.setAttribute("y", String(badgeAt.y));
     if (spec.kind === "protractor") this.drawProtractorScale();
     else this.drawScale();
   }

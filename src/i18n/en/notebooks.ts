@@ -1387,7 +1387,7 @@ export const notebooks = {
     "More (⋯) has Dark pages for writing at night, and a Desk row for the colour around them.",
   "notebooks.tips.rulerUse.title": "Draw along a ruler",
   "notebooks.tips.rulerUse.body":
-    "Pick Ruler in More tools. One finger slides it, two turn it (with a mouse, drag an end), and the pen follows its edge.",
+    "Pick Ruler in More tools. One finger slides it, two (or a mouse on an end) turn it; the pen follows its edge.",
   "notebooks.tips.rulerKinds.title": "Set square and protractor",
   "notebooks.tips.rulerKinds.body":
     "Put Ruler on the bar; while it is out, its ⌄ picks set square, protractor and angle snapping.",

@@ -26,7 +26,6 @@ import {
   openingPose,
   projectOntoEdge,
   protractorTicks,
-  readoutAngle,
   rulerEdges,
   rulerMiddle,
   rulerSettingsOf,
@@ -463,21 +462,6 @@ describe("protractorTicks", () => {
     expect(ticks.filter((t) => t.label)).toHaveLength(19);
     expect(ticks[45].level).toBe(1);
     expect(ticks[90]).toEqual({ deg: 90, level: 2, label: "90" });
-  });
-});
-
-describe("readoutAngle", () => {
-  it("reads 0–90 from level, whichever way round the ruler lies", () => {
-    expect(readoutAngle(0)).toBe(0);
-    expect(readoutAngle(-30)).toBe(30);
-    expect(readoutAngle(30)).toBe(30);
-    expect(readoutAngle(150)).toBe(30);
-    expect(readoutAngle(-150)).toBe(30);
-    expect(readoutAngle(180)).toBe(0);
-    expect(readoutAngle(90)).toBe(90);
-    expect(readoutAngle(-90)).toBe(90);
-    expect(readoutAngle(-0.2)).toBe(0);
-    expect(readoutAngle(45.4)).toBe(45);
   });
 });
 

@@ -504,16 +504,6 @@ export function protractorTicks(): ProtractorTick[] {
   return ticks;
 }
 
-/**
- * The ruler's angle as its readout shows it: how far it is from level,
- * 0–90°, whichever way round it lies and whichever way it leans (Apple's
- * ruler reads the same).
- */
-export function readoutAngle(angle: number): number {
-  const a = Math.abs(Math.round(normalizeAngle(angle))) % 180;
-  return a > 90 ? 180 - a : a;
-}
-
 /** What the settings keep of the ruler: its kind and the snapping. */
 export interface RulerSettings {
   kind: RulerKind;
