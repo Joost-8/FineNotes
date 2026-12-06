@@ -205,6 +205,7 @@ import {
   paperGeometry,
   paperName,
 } from "../model/paper-library";
+import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
 import { PdfTabStrip, PdfTabsPopover, type StripTab } from "./pdf-tab-strip";
 import {
@@ -341,13 +342,15 @@ import { type Stroke } from "../model/document";
 import { AddStrokeToPage } from "../model/page-commands";
 import {
   MARGIN_DEFAULT_PERCENT,
+  NO_MARGIN,
+  type MarginFloor,
   type PageMargin,
+  floorOfPages,
   SetPageMargin,
   contentCutBy,
   marginFloor,
   marginFor,
   marginOf,
-  frameWidth,
   hasMargin,
   marginPaperOf,
   marginRuling,
@@ -591,7 +594,7 @@ import {
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
-import { LIGHT_PAPER, type PaperTheme, paperTheme } from "../canvas/backdrop";
+import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
 import { eraserFilterOf } from "../ink/stroke-eraser";
@@ -1741,6 +1744,7 @@ export class InkView extends TextFileView {
     this.syncSingle();
     this.syncPdfTabs();
     this.guides?.sync(); // this file's guides
+    this.syncToolbarNight();
     // Fonts fetched for this vault that the notebook's boxes need, from the vault.
     void vaultFonts(this.app)
       .use(familiesIn(this.doc.pages))
@@ -2330,6 +2334,12 @@ export class InkView extends TextFileView {
     return shownPaperTheme(this.settings, this.containerEl.doc.body.hasClass("theme-dark"));
   }
 
+  /** The bar shows colours as the page in view shows its ink (`swatchesNight`). */
+  private syncToolbarNight(): void {
+    const s = this.surface;
+    if (s) this.toolbar?.setNight(swatchesNight(s.document.pages[s.currentPage], s.paperTheme));
+  }
+
   /** The dark pages settings or Obsidian's theme changed: show the pages as they now say. */
   syncPaperTheme(): void {
     const surface = this.surface;
@@ -2337,7 +2347,7 @@ export class InkView extends TextFileView {
     const theme = this.shownPaper();
     if (surface.paperTheme === theme) return;
     surface.setPaperTheme(theme);
-    this.toolbar?.setNight(theme.night === true);
+    this.syncToolbarNight();
     this.updateSidebarRendering();
   }
 
@@ -5521,6 +5531,7 @@ export class InkView extends TextFileView {
         onSizeScale: () => this.toolbar?.refreshSizeMarks(),
         onTapesToggled: () => this.toolbar?.refreshTape(),
         onPageChange: (index) => {
+          this.syncToolbarNight();
           this.pageShown(index);
           this.toolbar?.refreshTape();
           this.sidebar?.setCurrentPage(index);
@@ -5614,7 +5625,7 @@ export class InkView extends TextFileView {
       },
     );
     this.surface.setBackdropPainter(this.backdrops);
-    this.toolbar?.setNight(this.surface.paperTheme.night === true);
+    this.syncToolbarNight();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());
     this.setPenCursor(this.settings.penCursor);
@@ -6721,7 +6732,7 @@ export class InkView extends TextFileView {
         if (!shown) return { width: 0, height: 0 };
         const page = clean.on ? withoutAnnotations(shown) : shown;
         const margins = exportMarginsOf(this.settings.exportMargins);
-        return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page);
+        return keepsMargins(page, margins) ? page.geometry : unmarginedGeometry(page, true);
       },
       folder: exports ?? null,
       chosen,
@@ -9009,25 +9020,13 @@ export class InkView extends TextFileView {
     });
     const before = new Map(pages.map((p) => [p, stateOf(p)] as const));
     const same = (a: PageMargin, b: PageMargin): boolean =>
-      a.left === b.left && a.right === b.right;
+      a.left === b.left && a.right === b.right && a.top === b.top && a.bottom === b.bottom;
     const here = marginOf(page);
     const floors = new Map(pages.map((p) => [p, marginFloor(p)] as const));
-    const floor = (scope: MarginScope): { left: boolean; right: boolean; percent: number } => {
-      let left = false;
-      let right = false;
-      let percent = 0;
-      for (const p of reach(scope)) {
-        // As it was when the popover opened: a deletion earlier in the visit
-        // is taken back by the next choice, and its ink with it.
-        const f = floors.get(p) ?? marginFloor(p);
-        const width = frameWidth(p);
-        left ||= f.left > 0;
-        right ||= f.right > 0;
-        if (width > 0)
-          percent = Math.max(percent, Math.ceil((Math.max(f.left, f.right) / width) * 100));
-      }
-      return { left, right, percent };
-    };
+    // As it was when the popover opened: a deletion earlier in the visit is
+    // taken back by the next choice, and its ink with it.
+    const floor = (scope: MarginScope): MarginFloor =>
+      floorOfPages(reach(scope), (p) => floors.get(p) ?? marginFloor(p));
     let step: SetPageMargin | null = null;
     const apply = (choice: MarginChoice): void => {
       const scope = new Set(reach(choice.scope));
@@ -9041,7 +9040,8 @@ export class InkView extends TextFileView {
         const spacing = typed === null ? null : storedMarginSpacing(p, choice.paper, typed);
         return {
           page: p,
-          margin: marginFor(p, choice.side, choice.percent),
+          // Arranged margins no side makes keep their shape: only the paper changes.
+          margin: choice.side === "custom" ? was.margin : marginFor(p, choice.side, choice.percent),
           paper: choice.paper,
           spacing,
         };
@@ -9115,16 +9115,42 @@ export class InkView extends TextFileView {
         let items = 0;
         let pagesCut = 0;
         for (const p of reach(scope)) {
-          const n = contentCutBy(p, { left: 0, right: 0 });
+          const n = contentCutBy(p, NO_MARGIN);
           items += n;
           if (n > 0) pagesCut++;
         }
         return { items, pages: pagesCut };
       },
       onChange: change,
+      onArrange: (choice) => this.arrangeMargins(choice, scopes, reach),
       onClose: () => {
         flush();
         this.marginPopover = null;
+      },
+    });
+  }
+
+  /** ⋯ › Margin › Arrange…: the editor over the pages the popover's scope reaches (`arrange-host.ts`). */
+  private arrangeMargins(
+    choice: MarginChoice,
+    scopes: readonly MarginScope[],
+    reach: (scope: MarginScope) => Page[],
+  ): void {
+    const surface = this.surface;
+    const painter = this.thumbBackdrops;
+    this.marginPopover?.close();
+    if (!surface || !painter) return;
+    void openArrangeMargins({
+      app: this.app,
+      painter,
+      scopes,
+      scope: choice.scope,
+      paper: choice.paper,
+      reach,
+      highlighterAlpha: this.settings.highlighterAlpha,
+      apply: (command) => {
+        surface.applyCommand(command);
+        this.requestSave();
       },
     });
   }
@@ -9896,12 +9922,25 @@ export class InkView extends TextFileView {
         this.app,
         name,
         pages.length,
-        async (indices) => {
+        async (indices, room) => {
           if (this.file !== note || this.surface !== surface || this.isProtected()) return false;
           item.pages = indices.map((page) => ({ ...pages[page], page }));
+          item.room = room;
           return this.insertScans([item], t("view.pdf.importLabel"));
         },
         keepBeside,
+        {
+          arrange: (first, initial) =>
+            arrangePdfPage({
+              app: this.app,
+              bytes,
+              pageIndex: first,
+              size: pages[first],
+              shape: unmarginedGeometry(surface.document.pages[surface.currentPage]),
+              initial,
+              label: name,
+            }),
+        },
       ).open();
     } catch (error) {
       new Notice(t("view.pdf.importFailed", { message: errorMessage(error) }), 8000);
@@ -9972,7 +10011,7 @@ export class InkView extends TextFileView {
             this.attachmentFolder("images"),
           )
         ).path;
-        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages });
+        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages, room: item.room });
         continue;
       }
       const name = scanFileName(now, photo++, photos);

@@ -74,6 +74,7 @@ import {
   simplePartClass,
   toggleSimplePart,
 } from "../model/simple-mode";
+import { foldedOf, foldRuns, type HomeFoldSection, toggleFold } from "../model/home-folds";
 import { type HomeCardKind, type Tip, homeCardShown } from "../model/tips";
 import { tipScene } from "../model/tip-scenes";
 import { TipVisual } from "./tip-visual";
@@ -236,10 +237,12 @@ const SORTS: ReadonlyArray<{ by: LibrarySort; label: TextKey }> = [
   { by: "pages", label: "notebooks.home.sortPages" },
 ];
 
-/** How many notebooks the Continue strip shows. */
 /** Whether "All notebooks" is folded on this device. */
 const ALL_FOLDED_KEY = "finenotes-library-all-folded";
+/** Which of Continue and Recent are folded on this device (`home-folds.ts`). */
+const TOP_FOLDED_KEY = "finenotes-library-top-folded";
 
+/** How many notebooks the Continue strip shows. */
 const CONTINUE_COUNT = 3;
 /** How many notebooks the Recent row shows, after the Continue card's. */
 const RECENT_COUNT = 6;
@@ -315,6 +318,8 @@ export class LibraryView extends ItemView {
   private sort: LibrarySort = "edited";
   /** "All notebooks" folded away (this device remembers). */
   private allFolded = this.app.loadLocalStorage(ALL_FOLDED_KEY) === "1";
+  /** Continue and Recent folded away (this device remembers). */
+  private topFolded = foldedOf(this.app.loadLocalStorage(TOP_FOLDED_KEY));
   /** The sort turned around: oldest first, Z to A, fewest pages first. */
   private reverse = false;
   private layout: "grid" | "list" = "grid";
@@ -1197,19 +1202,35 @@ export class LibraryView extends ItemView {
         CONTINUE_COUNT + RECENT_COUNT,
         (path) => left[path]?.at ?? 0,
       );
-      if (recent.length > 0) {
-        this.label(t("notebooks.home.continue"));
-        const [first, ...more] = recent.slice(0, CONTINUE_COUNT);
-        if (first) this.continueCard(first, left[first.path]?.index, more, left);
-      }
-      // The ones read or written before those, newest first.
+      // The ones read or written before the Continue card's, newest first.
       const earlier = recent.slice(CONTINUE_COUNT);
-      if (earlier.length > 0) {
-        this.label(t("notebooks.home.recent"));
-        const row = this.bodyEl.createDiv({
-          cls: `${this.gridClass()} goodobsidian-library-recent-row`,
-        });
-        for (const entry of earlier) this.card(row, entry, left[entry.path]?.index);
+      const shown: HomeFoldSection[] = [];
+      if (recent.length > 0) shown.push("continue");
+      if (earlier.length > 0) shown.push("recent");
+      const names: Record<HomeFoldSection, string> = {
+        continue: t("notebooks.home.continue"),
+        recent: t("notebooks.home.recent"),
+      };
+      // Folded headings side by side take one line (discussion #425).
+      for (const run of foldRuns(shown, (s) => this.topFolded.includes(s))) {
+        const parent = run.folded
+          ? this.bodyEl.createDiv({ cls: "goodobsidian-library-fold-row" })
+          : this.bodyEl;
+        for (const section of run.sections)
+          this.foldButton(parent, names[section], run.folded, () => {
+            this.topFolded = toggleFold(this.topFolded, section);
+            this.app.saveLocalStorage(TOP_FOLDED_KEY, JSON.stringify(this.topFolded));
+          });
+        if (run.folded) continue;
+        if (run.sections[0] === "continue") {
+          const [first, ...more] = recent.slice(0, CONTINUE_COUNT);
+          if (first) this.continueCard(first, left[first.path]?.index, more, left);
+        } else {
+          const row = this.bodyEl.createDiv({
+            cls: `${this.gridClass()} goodobsidian-library-recent-row`,
+          });
+          for (const entry of earlier) this.card(row, entry, left[entry.path]?.index);
+        }
       }
     }
     const folders =
@@ -1266,18 +1287,25 @@ export class LibraryView extends ItemView {
     this.bodyEl.createDiv({ cls: "goodobsidian-library-label", text });
   }
 
-  /** A heading with a caret that folds what is under it; the choice is kept on this device. */
+  /** "All notebooks": a heading that folds what is under it; the choice is kept on this device. */
   private foldLabel(text: string): void {
-    const head = this.bodyEl.createEl("button", {
+    this.foldButton(this.bodyEl, text, this.allFolded, () => {
+      this.allFolded = !this.allFolded;
+      this.app.saveLocalStorage(ALL_FOLDED_KEY, this.allFolded ? "1" : "0");
+    });
+  }
+
+  /** A heading with a caret; a tap runs `toggle` (which keeps the choice) and paints Home again. */
+  private foldButton(parent: HTMLElement, text: string, folded: boolean, toggle: () => void): void {
+    const head = parent.createEl("button", {
       cls: "goodobsidian-library-label goodobsidian-library-fold clickable-icon",
-      attr: { type: "button", "aria-expanded": String(!this.allFolded) },
+      attr: { type: "button", "aria-expanded": String(!folded) },
     });
     head.createSpan({ text });
     const caret = head.createSpan({ cls: "goodobsidian-library-fold-caret" });
-    setIcon(caret, this.allFolded ? "chevron-right" : "chevron-down");
+    setIcon(caret, folded ? "chevron-right" : "chevron-down");
     head.addEventListener("click", () => {
-      this.allFolded = !this.allFolded;
-      this.app.saveLocalStorage(ALL_FOLDED_KEY, this.allFolded ? "1" : "0");
+      toggle();
       this.paintNow();
     });
   }

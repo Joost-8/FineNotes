@@ -320,6 +320,7 @@ import { readPdfOutline } from "./view/pdf-outline";
 import { SetPagesContents } from "./model/contents";
 import { addedEntries, outlineContents } from "./model/pdf-outline";
 import { VaultPdfSuggestModal } from "./view/pdf-import-modal";
+import { type PdfNotebookPick, askPdfNotebook } from "./view/pdf-notebook-ask";
 import type { AttachmentFolders, InkDocument, Page, ScrollDirection } from "./model/document";
 import { type ImageMenuContext, registerImageMenuEntry } from "./view/image-menu";
 import type { InkSurface } from "./view/ink-surface";
@@ -787,6 +788,8 @@ export default class GoodObsidianPlugin extends Plugin {
                   ? this.app.vault.readBinary(source.file)
                   : source.file.arrayBuffer(),
               source.kind === "vault" ? source.file.path : { name },
+              true,
+              true,
             );
           },
           stars: () => this.settings.libraryStars,
@@ -897,7 +900,7 @@ export default class GoodObsidianPlugin extends Plugin {
           item
             .setTitle(t("notebooks.menu.newFromPdf"))
             .setIcon(ICON_NEW_NOTEBOOK)
-            .onClick(() => void this.createNotebookFromPdf(file)),
+            .onClick(() => void this.createNotebookFromPdf(file, true, true)),
         );
         // Beside a notebook's notes, as a tab: the notebook is picked, opened on it.
         menu.addItem((item) =>
@@ -1186,7 +1189,10 @@ export default class GoodObsidianPlugin extends Plugin {
       id: "create-notebook-from-pdf",
       name: t("notebooks.command.newFromPdf"),
       callback: () =>
-        new VaultPdfSuggestModal(this.app, (file) => void this.createNotebookFromPdf(file)).open(),
+        new VaultPdfSuggestModal(
+          this.app,
+          (file) => void this.createNotebookFromPdf(file, true, true),
+        ).open(),
     });
 
     this.notebookCommand(
@@ -3691,6 +3697,8 @@ export default class GoodObsidianPlugin extends Plugin {
           folder,
           read,
           source.kind === "vault" ? source.file.path : { name },
+          true,
+          true,
         );
       },
       onCreate: ({ title, choices, folder, template }) => {
@@ -4305,7 +4313,7 @@ export default class GoodObsidianPlugin extends Plugin {
    * the last notebook choices for size and folder layout. The PDF is only
    * read: it stays where it is, and the notebook follows it if it moves.
    */
-  async createNotebookFromPdf(pdf: TFile, open = true): Promise<TFile | null> {
+  async createNotebookFromPdf(pdf: TFile, open = true, ask = false): Promise<TFile | null> {
     const folder = pdf.parent && !pdf.parent.isRoot() ? pdf.parent.path : "";
     return this.createNotebookFromPdfBytes(
       pdf.basename,
@@ -4314,6 +4322,7 @@ export default class GoodObsidianPlugin extends Plugin {
       () => this.app.vault.readBinary(pdf),
       pdf.path,
       open,
+      ask,
     );
   }
 
@@ -4368,7 +4377,8 @@ export default class GoodObsidianPlugin extends Plugin {
    * one from the device, whose bytes are saved beside the notebook first (a
    * notebook keeps its own files); or a vault PDF to `move` in beside it (the
    * inbox's). `folder` undefined is the new-notebook folder. The notebook, or
-   * `null` when none was made.
+   * `null` when none was made. `ask`: first the Import PDF dialog in its
+   * new-notebook form (pages, room for notes); the inbox and links never ask.
    */
   private async createNotebookFromPdfBytes(
     title: string,
@@ -4377,6 +4387,7 @@ export default class GoodObsidianPlugin extends Plugin {
     read: () => Promise<ArrayBuffer>,
     pdf: string | { name: string } | { move: TFile },
     open = true,
+    ask = false,
   ): Promise<TFile | null> {
     const progress = new Notice(t("notebooks.notice.readingPdf"), 0);
     let sizes: Array<{ width: number; height: number }>;
@@ -4397,6 +4408,15 @@ export default class GoodObsidianPlugin extends Plugin {
       new Notice(t("notebooks.notice.pdfEmpty"));
       return null;
     }
+    const chosen = ask
+      ? await askPdfNotebook(this.app, {
+          name: title,
+          bytes,
+          sizes,
+          choices,
+        })
+      : {};
+    if (!chosen) return null;
     // The PDF's own outline becomes the notebook's contents (discussion #185).
     const outline = await readPdfOutline(bytes, pdfLabel(pdf));
     let outlined = 0;
@@ -4415,6 +4435,7 @@ export default class GoodObsidianPlugin extends Plugin {
       sizes,
       open,
       withOutline,
+      chosen,
     );
     if (made && outlined > 0) {
       const view = this.app.workspace
@@ -4437,6 +4458,7 @@ export default class GoodObsidianPlugin extends Plugin {
     sizes: Array<{ width: number; height: number }>,
     open: boolean,
     shape: (doc: InkDocument, path: string) => InkDocument,
+    chosen: Partial<PdfNotebookPick> = {},
   ): Promise<TFile | null> {
     const ownFolder = this.settings.notebookOwnFolder;
     if (typeof pdf === "string") {
@@ -4445,7 +4467,7 @@ export default class GoodObsidianPlugin extends Plugin {
         choices,
         folder,
         (heading, attachments) =>
-          shape(buildPdfNotebook(choices, heading, attachments, pdf, sizes), pdf),
+          shape(buildPdfNotebook(choices, heading, attachments, pdf, sizes, false, chosen), pdf),
         ownFolder,
         open,
       );
@@ -4466,7 +4488,10 @@ export default class GoodObsidianPlugin extends Plugin {
         }
         if ("move" in pdf) await this.app.fileManager.renameFile(pdf.move, path);
         else await this.app.vault.createBinary(path, bytes);
-        return shape(buildPdfNotebook(choices, heading, attachments, path, sizes), path);
+        return shape(
+          buildPdfNotebook(choices, heading, attachments, path, sizes, false, chosen),
+          path,
+        );
       },
       ownFolder,
       open,

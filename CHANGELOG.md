@@ -10,7 +10,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+<<<<<<< HEAD
 - **Equations in print quality**: typed equations are set by MathJax, the engine behind LaTeX in Obsidian, drawn as TeX outlines: real italics, growing brackets and roots, big sums and integrals with their limits, fractions with TeX's spacing, and the same on a desktop, an iPad and a phone, since no font of the device is used. They are drawn as paths, so they stay sharp at any zoom and in the PDF export. A formula MathJax cannot read is set by the built-in layout as before; writing `true` under "finenotes:plain-math" in the device's local storage keeps the built-in layout only. An equation made before keeps its frame and is fitted into it.
+=======
+- **Fold Continue and Recent on Home** (discussion #425): tap either heading to fold it away, as All notebooks already does; this device remembers. With both folded, their headings share one line.
+- **Arrange the page on its sheet.** ⋯ › Margin has Arrange…: the sheet is the page, and its PDF page (or a paper page, ink and all) lies on it. Drag a pill on any sheet edge, or a corner, to set the margins; drag the page to move it; pull a PDF page's corner dots to make it bigger or smaller, still sharp and selectable, with the ink you wrote on it scaling along. Edges and the page snap to equal margins, A4 and Letter shapes and the paper's lines, with a red guide. Import PDF's Room for notes row has the same fourth icon, and Home's + › Import PDF, the PDF file menu, the command and the New notebook dialog's Import PDF now show a dialog to pick pages and room before the notebook is made. Interaction adapted from PR #410 by koltensaccount.
+- **Room for notes below slides.** Import PDF › Write on it has a Room for notes row: none, beside or below each page. The page grows with lined paper and the slide keeps its size. ⋯ › Margin has a fifth side, Room below (discussion #383).
+>>>>>>> origin/main
 - **Draw ahead of the pen** (experimental, off; FineNotes#287): in Settings › Troubleshooting, draws a few pixels of the pen's predicted path ahead of the ink while you write, for old or high-latency devices (some Android tablets show ink a little late). It is redrawn as the pen moves and never kept in the stroke.
 - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
 - **A dictionary in Translate** (discussion #400): translate a single word
@@ -65,6 +71,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Pages across: turning to a page of another shape (a slide after an A4
+  page, by a swipe, the arrow keys, Present or the page list) zooms to fit
+  it during the turn, instead of landing at the old size and then jumping.
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.
