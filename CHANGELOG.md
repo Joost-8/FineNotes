@@ -64,6 +64,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- A notebook open in two panes on one device (Split right) shows what you
+  write in one pane in the other again, as before 3.0, and writing in both
+  no longer loses the ink of either (discussion #426).
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.
