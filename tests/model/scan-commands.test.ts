@@ -193,6 +193,92 @@ describe("buildScanInsert", () => {
     expect(snapshot(doc)).toBe(before);
   });
 
+  it("gives each slide room for notes below it, in the same undo step (discussion #383)", () => {
+    const doc = notebook();
+    const before = snapshot(doc);
+    const deck = {
+      kind: "pdf" as const,
+      path: "Lecture 7.pdf",
+      pages: [
+        { width: 960, height: 540 },
+        { width: 960, height: 540 },
+      ],
+      room: "below" as const,
+    };
+    const insert = buildScanInsert(doc, 0, [deck])!;
+    insert.command.apply(doc);
+    const slide = doc.pages[1];
+    // The slide at the notebook's short side (1820 x 1024), then 85 % of its width below: A4-shaped.
+    expect(slide.geometry).toEqual({ width: 1820, height: 1024 + 1547 });
+    expect(slide.backdrop).toEqual({
+      kind: "pdf",
+      path: "Lecture 7.pdf",
+      page: 0,
+      frame: { x: 0, y: 0, width: 1820, height: 1024 },
+      marginPaper: "lined",
+    });
+    expect(doc.pages[2].geometry).toEqual(slide.geometry);
+    // A second deck imported after a slide with room keeps the slide's size, not the grown page's.
+    const again = buildScanInsert(doc, 1, [deck])!;
+    again.command.apply(doc);
+    expect(doc.pages[2].geometry).toEqual(slide.geometry);
+    expect(doc.pages[2].backdrop.frame).toEqual({ x: 0, y: 0, width: 1820, height: 1024 });
+    again.command.invert(doc);
+    insert.command.invert(doc);
+    expect(snapshot(doc)).toBe(before);
+  });
+
+  it("puts the room beside an upright page, and none when none is chosen", () => {
+    const doc = notebook();
+    const sheet = { width: 595, height: 842 };
+    const beside = buildScanInsert(doc, 0, [
+      { kind: "pdf", path: "Sheet.pdf", pages: [sheet], room: "beside" },
+    ])!;
+    beside.command.apply(doc);
+    expect(doc.pages[1].geometry).toEqual({ width: 2048, height: 1449 });
+    expect(doc.pages[1].backdrop.frame).toEqual({ x: 0, y: 0, width: 1024, height: 1449 });
+    const none = buildScanInsert(doc, 0, [
+      { kind: "pdf", path: "Sheet.pdf", pages: [sheet], room: "none" },
+    ])!;
+    none.command.apply(doc);
+    expect(doc.pages[1].backdrop).toEqual({ kind: "pdf", path: "Sheet.pdf", page: 0 });
+  });
+
+  it("places each page on the sheet an arrangement describes, in one undo step", () => {
+    const doc = notebook();
+    const before = snapshot(doc);
+    const slide = { width: 960, height: 540 };
+    const arrangement = {
+      sheet: { width: 1000, height: 1400 },
+      frameShare: 0.8,
+      alignX: 0.5,
+      alignY: 0,
+    };
+    const insert = buildScanInsert(doc, 0, [
+      {
+        kind: "pdf",
+        path: "Deck.pdf",
+        pages: [slide, slide],
+        room: { arrangement, paper: "dotted" },
+      },
+    ])!;
+    insert.command.apply(doc);
+    const page = doc.pages[1];
+    const frame = page.backdrop.frame!;
+    // The slide is drawn into a frame at 80 % of the sheet, a sheet the user chose.
+    expect(frame.width).toBe(800);
+    expect(page.geometry.width).toBe(1000);
+    expect(page.backdrop).toMatchObject({ sheet: true });
+    expect(frame.x).toBeGreaterThan(0);
+    expect(frame.y).toBe(0);
+    expect(page.geometry.width).toBeGreaterThan(frame.width);
+    expect(page.geometry.height).toBeGreaterThan(frame.height);
+    expect(page.backdrop.marginPaper).toBe("dotted");
+    expect(doc.pages[2].backdrop.frame).toEqual(frame);
+    insert.command.invert(doc);
+    expect(snapshot(doc)).toBe(before);
+  });
+
   it("imports selected source pages in range order and restores exact bytes on undo/redo", () => {
     const doc = notebook();
     const before = snapshot(doc);

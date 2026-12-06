@@ -316,6 +316,12 @@ export interface SyntheticBackdrop {
    * is plain paper. Absent: the whole page.
    */
   frame?: PdfFrame;
+  /**
+   * `true`: the arrange editor scaled this page's frame, so the page's own
+   * size is the sheet the user chose, and a page added after it takes that
+   * size, not the frame's. Stored only as `true`, and only with a frame.
+   */
+  sheet?: true;
   /** The paper drawn in the margin beside the frame; absent: plain. */
   marginPaper?: MarginPaper;
   /** The margin paper's pitch, page px ({@link MarginSpacing}). */
@@ -409,6 +415,12 @@ export interface PdfBackdrop {
    * space. Absent means the whole page, as before.
    */
   frame?: PdfFrame;
+  /**
+   * `true`: the arrange editor scaled this page's frame, so the page's own
+   * size is the sheet the user chose, and a page added after it takes that
+   * size, not the frame's. Stored only as `true`, and only with a frame.
+   */
+  sheet?: true;
   /** The paper drawn in the margin beside the frame; absent: plain. */
   marginPaper?: MarginPaper;
   /** The margin paper's pitch, page px ({@link MarginSpacing}). */

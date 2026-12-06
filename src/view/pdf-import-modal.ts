@@ -4,9 +4,36 @@ import { DialogKeyboard } from "./dialog-keyboard";
 import { VaultFilePicker } from "./vault-file-picker";
 import { errorMessage } from "../util/errors";
 import { t, tn } from "../i18n/translate";
+import type { ArrangedRoom, RoomChoice } from "../model/page-arrange";
+import { NOTES_ROOMS, type NotesRoom } from "../model/page-margin";
 
 /** Where the last PDF was picked from the vault (this session). */
 const lastPdfFolder = { folder: "" };
+
+/** The room for notes last chosen (this session): a deck is often imported lecture by lecture. */
+let lastRoom: RoomChoice = "none";
+
+/** What the Room for notes row offers: the presets and Arrange… (the editor, `arrange-modal.ts`). */
+type RoomPick = NotesRoom | "arrange";
+
+/** Each room's icon (the Margin popover's own) and name. */
+const ROOMS: Record<RoomPick, { icon: string; label: () => string }> = {
+  none: { icon: "square-slash", label: () => t("notebooks.pdfImport.roomNone") },
+  beside: { icon: "panel-right", label: () => t("notebooks.pdfImport.roomBeside") },
+  below: { icon: "panel-bottom", label: () => t("notebooks.pdfImport.roomBelow") },
+  arrange: { icon: "proportions", label: () => t("notebooks.arrange.action") },
+};
+
+export interface PdfImportOptions {
+  /**
+   * Place the first chosen page on a sheet by hand: the arrangement and
+   * paper, or null where the editor was closed (nothing is imported then).
+   * Without it the row has no Arrange… icon.
+   */
+  arrange?: (firstPage: number, initial: ArrangedRoom | null) => Promise<ArrangedRoom | null>;
+  /** A new notebook from the PDF: its summary, and Create where Import was. */
+  create?: boolean;
+}
 
 /** Import PDF › From vault: the vault's folders, the PDFs in them, search on top (vault-file-picker.ts). */
 export class VaultPdfSuggestModal extends VaultFilePicker {
@@ -28,11 +55,14 @@ export class VaultPdfSuggestModal extends VaultFilePicker {
 /**
  * Import PDF: first how (`keepBeside` given): keep the PDF beside the notes
  * as a tab, or write on it, its pages added to the notes; then, for the
- * latter, which pages, before any attachment is saved or notebook changed.
+ * latter, which pages and whether they get room for notes beside or below
+ * them (discussion #383), before any attachment is saved or notebook changed.
  */
 export class PdfImportModal extends Modal {
   private range = "";
   private all = true;
+  private room: RoomPick = typeof lastRoom === "string" ? lastRoom : "arrange";
+  private arranged: ArrangedRoom | null = typeof lastRoom === "string" ? null : lastRoom;
   private busy = false;
   private keyboard: DialogKeyboard | null = null;
 
@@ -40,21 +70,27 @@ export class PdfImportModal extends Modal {
     app: App,
     private readonly name: string,
     private readonly total: number,
-    private readonly insert: (indices: number[]) => Promise<boolean>,
+    private readonly insert: (indices: number[], room: RoomChoice) => Promise<boolean>,
     /** Keep it beside the notes as a tab instead; whether that was done. */
     private readonly keepBeside?: () => Promise<boolean>,
+    private readonly options: PdfImportOptions = {},
   ) {
     super(app);
+    // A kept arrangement is only offered where the editor is.
+    if (!options.arrange && this.room === "arrange") this.room = "none";
   }
 
   override onOpen(): void {
-    this.titleEl.setText(t("notebooks.pdfImport.title"));
+    this.titleEl.setText(
+      t(this.options.create ? "notebooks.menu.newFromPdf" : "notebooks.pdfImport.title"),
+    );
     this.modalEl.addClass("goodobsidian-dialog");
     // The question first; what Write on it does is said where its pages are picked.
     const summary = this.contentEl.createEl("p", {
-      text: this.keepBeside
-        ? tn("notebooks.pdfImport.size", this.total, { name: this.name })
-        : t("notebooks.pdfImport.summary", { name: this.name, total: this.total }),
+      text:
+        this.keepBeside || this.options.create
+          ? tn("notebooks.pdfImport.size", this.total, { name: this.name })
+          : t("notebooks.pdfImport.summary", { name: this.name, total: this.total }),
     });
     if (this.keepBeside) this.chooseHow(this.keepBeside, summary);
     else this.choosePages();
@@ -133,11 +169,14 @@ export class PdfImportModal extends Modal {
       });
       this.keyboard?.watch(field.inputEl, row.settingEl);
     });
+    this.chooseRoom();
     new Setting(this.contentEl)
       .addButton((button) =>
         button
           .setClass("clickable-icon")
-          .setButtonText(t("notebooks.pdfImport.import"))
+          .setButtonText(
+            t(this.options.create ? "notebooks.newNotebook.create" : "notebooks.pdfImport.import"),
+          )
           .setCta()
           .onClick(async () => {
             if (this.busy) return;
@@ -151,7 +190,18 @@ export class PdfImportModal extends Modal {
             this.busy = true;
             button.setDisabled(true);
             try {
-              if (await this.insert(result.pages)) this.close();
+              let room: RoomChoice;
+              if (this.room === "arrange" && this.options.arrange) {
+                // The editor first; closed without Done, nothing is imported.
+                const arranged = await this.options.arrange(result.pages[0], this.arranged);
+                if (!arranged) return;
+                this.arranged = arranged;
+                room = arranged;
+              } else {
+                room = this.room === "arrange" ? "none" : this.room;
+              }
+              lastRoom = room;
+              if (await this.insert(result.pages, room)) this.close();
               else new Notice(t("notebooks.pdfImport.stopped"));
             } catch (error) {
               new Notice(t("notebooks.pdfImport.failed", { reason: errorMessage(error) }), 8000);
@@ -170,6 +220,38 @@ export class PdfImportModal extends Modal {
           }),
       );
   }
+  /**
+   * Room for notes: none, beside or below each page, as icons, the Margin
+   * popover's own. The page grows by lined paper; ⋯ › Margin changes it later.
+   */
+  private chooseRoom(): void {
+    const name = t("notebooks.pdfImport.room");
+    const row = new Setting(this.contentEl).setName(name);
+    const seg = row.controlEl.createDiv({ cls: "goodobsidian-segmented is-icons" });
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", name);
+    const picks: RoomPick[] = this.options.arrange ? [...NOTES_ROOMS, "arrange"] : [...NOTES_ROOMS];
+    const buttons = picks.map((room) => {
+      // `clickable-icon`: Obsidian pads every other button 20 px on the iPad.
+      const button = seg.createEl("button", { cls: "clickable-icon" });
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", ROOMS[room].label());
+      setIcon(button, ROOMS[room].icon);
+      button.addEventListener("click", () => {
+        this.room = room;
+        sync();
+      });
+      return { room, button };
+    });
+    const sync = (): void => {
+      for (const { room, button } of buttons) {
+        button.toggleClass("is-active", room === this.room);
+        button.setAttribute("aria-checked", String(room === this.room));
+      }
+    };
+    sync();
+  }
+
   override onClose(): void {
     this.keyboard?.end();
     this.contentEl.empty();
