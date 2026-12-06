@@ -745,6 +745,9 @@ export function toolStateFrom(s: GoodObsidianSettings): ToolbarState {
       s.penTypeOrder,
       PEN_TYPES.map((type) => type.id),
     ),
+    penTypesHidden: Array.isArray(s.penTypesHidden)
+      ? PEN_TYPES.map((type) => type.id).filter((id) => s.penTypesHidden?.includes(id))
+      : undefined,
     penStabilization: penStabilizationOf(s.penStabilization),
     rulerKind: rulerSettingsOf(s.ruler).kind,
     rulerSnap: rulerSettingsOf(s.ruler).snap,
@@ -5190,6 +5193,7 @@ export class InkView extends TextFileView {
         onPenColors: (colors) => this.plugin.savePenColors(colors),
         onReservedColors: (defined) => this.plugin.saveReservedColors(defined),
         onPenTypeOrder: (order) => this.plugin.savePenTypeOrder(order),
+        onPenTypesHidden: (hidden) => this.plugin.savePenTypesHidden(hidden),
         onPenInks: (inks) => this.plugin.savePenInks(inks),
         onWidthPresets: (presets) => this.plugin.saveWidthPresets(presets),
         onEraserPresets: (presets) => this.plugin.saveEraserPresets(presets),

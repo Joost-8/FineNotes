@@ -151,6 +151,7 @@ export default defineConfig({
         "src/canvas/lasso.ts",
         "src/canvas/selection-turn.ts",
         "src/canvas/shape-frame.ts",
+        "src/model/pen-put-away.ts",
         "src/model/page-turn.ts",
         "src/canvas/turn-snap.ts",
         "src/canvas/writing-lines.ts",
