@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bringBack,
+  bringBackAt,
   offPill,
   PUT_AWAY_PX,
   putAway,
@@ -63,5 +64,44 @@ describe("putAwayPens", () => {
   it("is empty with nothing put away", () => {
     expect(putAwayPens(order, undefined, "ball")).toEqual([]);
     expect(putAwayPens(order, [], "ball")).toEqual([]);
+  });
+  it("lists nothing for a pen pinned to the bar or a saved pen", () => {
+    expect(putAwayPens(order, ["brush"], "ball", true)).toEqual([]);
+  });
+  it("leaves out a type on the bar as a button of its own", () => {
+    const onBar = new Set(["brush"]);
+    expect(putAwayPens(order, ["brush", "highlighter"], "ball", false, onBar)).toEqual([
+      "highlighter",
+    ]);
+  });
+});
+
+describe("bringBackAt", () => {
+  const order = ["fountain", "ball", "brush", "calligraphy", "highlighter"];
+  const shown = ["fountain", "ball", "calligraphy"];
+  it("puts the pen in the gap it was let go in", () => {
+    expect(bringBackAt(order, ["brush", "highlighter"], "highlighter", shown, 0)).toEqual({
+      hidden: ["brush"],
+      order: ["highlighter", "fountain", "ball", "brush", "calligraphy"],
+    });
+    expect(bringBackAt(order, ["brush", "highlighter"], "highlighter", shown, 2)?.order).toEqual([
+      "fountain",
+      "ball",
+      "brush",
+      "highlighter",
+      "calligraphy",
+    ]);
+  });
+  it("puts it after the last pen shown for the end gap", () => {
+    expect(bringBackAt(order, ["brush", "highlighter"], "brush", shown, 3)?.order).toEqual([
+      "fountain",
+      "ball",
+      "calligraphy",
+      "brush",
+      "highlighter",
+    ]);
+  });
+  it("says nothing changed for a pen that was not put away", () => {
+    expect(bringBackAt(order, ["brush"], "ball", shown, 1)).toBeNull();
   });
 });

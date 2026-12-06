@@ -15,6 +15,7 @@ import { gapAt } from "../model/pen-type-order";
 import { onWindowMoved, winOf } from "./host-window";
 import { moveGhost } from "./bar-direct-gestures";
 import { toolbarLocked } from "./toolbar-lock";
+import { ghostHides, penGhost } from "./put-away-drag";
 
 export interface PenTypeDragOptions {
   /** The row the pens stand in. */
@@ -77,7 +78,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
         // Over the bar it pins, even after crossing the page off the pill.
         if (away) {
           away = false;
-          ghost.removeClass("is-putting-away");
+          ghostHides(ghost, false);
         }
         if (!overBar) {
           overBar = true;
@@ -96,7 +97,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     const off = options.putAway?.off(x, y) === true;
     if (off !== away) {
       away = off;
-      ghost.toggleClass("is-putting-away", off);
+      ghostHides(ghost, off);
       if (off) restoreRowOrder();
     }
     if (off) return;
@@ -143,10 +144,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     }
     startOrder = Array.from(row.querySelectorAll<HTMLElement>(".goodobsidian-pentype"));
     gap = startOrder.indexOf(pen);
-    const doc = pen.ownerDocument;
-    ghost = doc.body.createDiv({ cls: "goodobsidian-edit-ghost" });
-    const svg = pen.querySelector("svg");
-    if (svg) ghost.appendChild(svg.cloneNode(true));
+    ghost = penGhost(pen);
     pen.addClass("is-lifted");
     if (touchId !== null) watchTouchEnd(winOf(pen));
     place(startX, startY);

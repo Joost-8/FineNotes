@@ -210,7 +210,8 @@ import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
 import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
 import { movePenType, penTypeOrderOf, shownPenTypes, withoutHidden } from "../model/pen-type-order";
-import { bringBack, offPill, putAway, putAwayPens } from "../model/pen-put-away";
+import { bringBack, bringBackAt, offPill, putAway, putAwayPens } from "../model/pen-put-away";
+import { bindPutAwayDrag } from "./put-away-drag";
 import { bindPillDrag } from "./pill-drag";
 import {
   type MoreToolsDragHandle,
@@ -6974,14 +6975,21 @@ export class Toolbar {
   }
 
   /**
-   * More pens: the pens put away from the row, as their glyphs. A tap takes
-   * one (it shows in the row while in hand); moving it within the row then
-   * brings it back for good. Nothing shows while none are put away.
+   * Hidden pens: the pens put away from the row, as their glyphs, in the
+   * row's own pen menu only. A tap takes one; held and dragged onto the row
+   * it is back for good (`put-away-drag.ts`). Nothing shows while none are.
    */
   private renderPutAwayPens(body: HTMLElement): void {
     if (this.practice) return;
     const order = penRowTypes(this.state).map((spec) => spec.id);
-    const away = putAwayPens(order, this.state.penTypesHidden, this.activePenType().id);
+    const inHand = this.activePenType().id;
+    const away = putAwayPens(
+      order,
+      this.state.penTypesHidden,
+      inHand,
+      this.penSlotInHand() !== null,
+      penTypesOnBar(this.laid()),
+    );
     if (away.length === 0) return;
     body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.morePens") });
     const row = body.createDiv({ cls: "goodobsidian-put-away-pens" });
@@ -6996,6 +7004,19 @@ export class Toolbar {
       button.addEventListener("click", () => {
         this.closePopover();
         this.choosePenType(spec);
+      });
+      bindPutAwayDrag(button, {
+        pill: () => this.optionsEl,
+        row: () => this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types"),
+        upright: () => isUpright(this.pillDock),
+        onDrop: (gap) => {
+          const next = bringBackAt(order, this.state.penTypesHidden, id, this.penRowOffered(), gap);
+          if (!next) return;
+          this.closePopover();
+          this.state.penTypeOrder = next.order;
+          this.callbacks.onPenTypeOrder?.(next.order);
+          this.setPenTypesHidden(next.hidden);
+        },
       });
     }
     body.createDiv({ cls: "goodobsidian-popover-divider" });

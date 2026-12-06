@@ -786,9 +786,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Put a pen type away",
     words:
       "hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen",
-    what: "Hold a pen type in the pen's row and drag it well off the pill: let go and it leaves the row. Put-away pens wait under More pens in the pen menu; tap one to use it, and move it within the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.",
+    what: "Hold a pen type in the pen's row and drag it well off the pill: its ghost turns into a crossed-out eye, and let go it leaves the row. Hidden pens wait under Hidden pens in the pen's own menu (not a pinned or saved pen's); tap one to use it, or hold it and drag it back onto the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.",
     where:
-      "Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › More pens",
+      "Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › Hidden pens (hold one, drag it onto the row)",
     settings: ["penTypesHidden"],
   },
   {
