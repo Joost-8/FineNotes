@@ -154,6 +154,17 @@ describe("the word card", () => {
     expect(await check.flags(note, "p1", [misspelt(["s7"])])).toHaveLength(1);
   });
 
+  it("tells Beautify the ink a spelling fix wrote, and only that ink, so it is left as written", async () => {
+    const { check } = await setup();
+    const hand = fakeHand();
+    const note = "Notes/Week 3.notebook.md";
+    expect(check.writtenOn(note, "p1").size).toBe(0);
+    open(check, { margin: 2.4, words: ["receive"] }, false, hand).onChip("receive");
+    await vi.waitFor(() => expect(check.writtenOn(note, "p1").size).toBe(1));
+    expect([...check.writtenOn(note, "p1")]).toEqual(["n1"]);
+    expect(check.writtenOn(note, "p2").size).toBe(0);
+  });
+
   it("ink written from the offer after an answer is not underlined either", async () => {
     const { check } = await setup();
     const hand = {

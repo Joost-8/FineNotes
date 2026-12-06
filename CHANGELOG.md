@@ -69,6 +69,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Beautify right after a spelling fix no longer breaks the corrected word or
+  writes part of it again: the word written in your hand is left as it is.
 - Pages across: turning to a page of another shape (a slide after an A4
   page, by a swipe, the arrow keys, Present or the page list) zooms to fit
   it during the turn, instead of landing at the old size and then jumping.

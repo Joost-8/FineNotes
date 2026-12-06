@@ -85,6 +85,8 @@ import {
   sureWords,
   unsureCandidates,
   writeUnasked,
+  keepWritten,
+  keepWrittenInk,
   wordCore,
   wordSureness,
   wordsOf,
@@ -127,6 +129,8 @@ export interface NeatenHost {
   } | null;
   /** The writer's answers about words on a page (corrections.json). */
   answers(note: string, pageId: string): Promise<WordAnswer[]>;
+  /** Ink a corrected word was just rewritten as, in the writer's hand (`SettledWords.written`). */
+  written?(note: string, pageId: string): ReadonlySet<string>;
   learningHost(): LearningHost;
   /** Pause the OCR and let its model go; the returned function lets it carry on. */
   pauseOcr(): Promise<() => void>;
@@ -393,6 +397,10 @@ export class NeatenService {
     }
     if (request.stop()) return { kind: "stopped" };
 
+    // A word a correction just rewrote stays as written (`keepWritten`); held, it is left alone.
+    const written: ReadonlySet<string> =
+      (request.note && this.host.written?.(request.note, request.pageId)) || new Set<string>();
+    if (request.word !== undefined && written.has(request.word)) return { kind: "nothing" };
     // The selected lines, top to bottom, and what Grape reads in each.
     const selected = request.strokes.filter(
       (s) => request.selected.has(s.id) && s.tool === "pen" && !s.shape,
@@ -417,7 +425,15 @@ export class NeatenService {
       return lines.flatMap((strokes, li) => {
         // For a held word only its own letters must be ones the model has (`workWord`).
         const lineWritable = request.word === undefined ? writable : () => true;
-        const job = this.jobOf(strokes, readings[li], lineWritable, listed, answers, everAnswered);
+        const job = this.jobOf(
+          strokes,
+          readings[li],
+          lineWritable,
+          listed,
+          answers,
+          everAnswered,
+          written,
+        );
         return job ? [job] : [];
       });
     };
@@ -450,6 +466,7 @@ export class NeatenService {
     jobs = jobs
       .map((job) => ({ ...job, ...writeUnasked(job, asked) }))
       .map((job) => ({ ...job, rewrite: ownInkRewrite(job) }))
+      .map((job) => ({ ...job, rewrite: keepWrittenInk(job.rewrite, job.words, written) }))
       .filter((job) => job.rewrite.some(Boolean));
     if (jobs.length === 0) return { kind: "tidy" };
     if (request.stop()) return { kind: "stopped" };
@@ -544,6 +561,8 @@ export class NeatenService {
     listed: ReadonlySet<string> | null,
     answers: readonly WordAnswer[],
     everAnswered: ReadonlySet<string> = new Set(),
+    /** Ink a correction just wrote: kept as one word, as written (`keepWritten`). */
+    written: ReadonlySet<string> = new Set(),
   ): NeatenJob | null {
     if (!reading || !reading.wordStrokes || !reading.chars) return null;
     const read = wordsOf(reading.text);
@@ -575,13 +594,18 @@ export class NeatenService {
       ),
       everAnswered,
     );
-    const joined = joinPunctuation({
-      words: answered.words,
-      ink,
-      rewrite,
-      sure,
-      known: answered.words.map((_, i) => answered.known.has(i)),
-    });
+    const joined = joinPunctuation(
+      keepWritten(
+        {
+          words: answered.words,
+          ink,
+          rewrite,
+          sure,
+          known: answered.words.map((_, i) => answered.known.has(i)),
+        },
+        written,
+      ),
+    );
     return {
       text: joined.words.join(" "),
       strokes,
