@@ -801,15 +801,21 @@ body:not(.is-mobile) .goodobsidian-view {
 
 /* A pen held to be moved: dimmed in its live slot while the floating ghost
    chip follows the pointer (pen-type-drag.ts). */
-.goodobsidian-options button.goodobsidian-pentype.is-lifted {
+.goodobsidian-options button.goodobsidian-pentype.is-lifted,
+.goodobsidian-put-away-pens button.goodobsidian-pentype.is-lifted {
   background: var(--background-modifier-hover);
   opacity: 0.4;
 }
 
-/* Off the pill, the held pen will be put away: its ghost fades and shrinks. */
-.goodobsidian-edit-ghost.is-putting-away {
-  opacity: 0.45;
-  transform: translate(-50%, -60%) scale(0.85);
+/* Letting go would hide the held pen: its ghost becomes a crossed-out eye
+   (put-away-drag.ts). */
+.goodobsidian-edit-ghost .goodobsidian-ghost-hide,
+.goodobsidian-edit-ghost.is-putting-away > svg {
+  display: none;
+}
+
+.goodobsidian-edit-ghost.is-putting-away .goodobsidian-ghost-hide {
+  display: flex;
 }
 
 /* More pens in the pen menu: the pens put away from the row, in a row. */
@@ -850,6 +856,19 @@ body:not(.is-mobile) .goodobsidian-view {
 .goodobsidian-options .goodobsidian-chevron svg {
   width: 16px;
   height: 16px;
+}
+
+/* A pen held: the pen menu's ⌄ is where it hides (put-away-drag.ts). */
+.goodobsidian-options .goodobsidian-chevron.is-hide-target {
+  min-width: 40px;
+  border-radius: var(--gob-tool-radius, 10px);
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.goodobsidian-options .goodobsidian-chevron.is-hide-target.is-armed {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
 }
 
 /* The saved pens' star, right after the pen type (FineNotes#24). */
