@@ -24,6 +24,16 @@ describe("SettledWords", () => {
     expect(settled.keep("b.md", "p1", [word("s1")])).toHaveLength(1);
   });
 
+  it("keeps the ink a rewrite wrote apart, per page, for Beautify to leave alone", () => {
+    const settled = new SettledWords();
+    settled.settle("a.md", "p1", ["s1", "s2"]);
+    settled.settle("a.md", "p1", ["n1", "n2"], true);
+    expect([...settled.written("a.md", "p1")]).toEqual(["n1", "n2"]);
+    expect(settled.written("a.md", "p2").size).toBe(0);
+    // Written ink is settled too: never underlined.
+    expect(settled.keep("a.md", "p1", [word("n2"), word("s7")])).toEqual([word("s7")]);
+  });
+
   it("adds to what a page already settled", () => {
     const settled = new SettledWords();
     settled.settle("a.md", "p1", ["s1"]);

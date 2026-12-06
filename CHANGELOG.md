@@ -10,6 +10,14 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Turn the ruler with a mouse** (FineNotes#423): drag the ruler, set square or protractor by one of its ends to turn it about its middle, snapping lightly as two fingers do; the cursor shows ↻ over the ends. Dragging it anywhere else still slides it, and Shift + the wheel over it still turns it a step.
+- **The ruler's angle as a small dial** in its middle, set square and protractor too: a faint badge with the whole degrees inside, 0–179 counted up from level to the right (turned 25° clockwise it reads 155, not -25), turning with the ruler and always upright. It replaces the "30°" readout, which read 0–90 and could not tell the two leans apart.
+- **Tool menus from More tools.** A More tools row whose tool has a menu of its own (Ruler, the lasso) ends in the same ⌄ as its button on the bar; tap the ⌄ for the menu (the ruler comes out with it), the rest of the row as before. And a tool held on the bar can be let go anywhere over the open More tools menu to put it there, as well as on the toolbox button.
+- **Put a pen type away** (PR #403 by sage-sage): hold a pen in the pen's row and drag it off the pill, and the row closes behind it. While a pen is held, the pen menu's ⌄ shows a crossed-out eye: let go on it (or well off the pill) to hide the pen. It waits under Hidden pens in the pen's menu (not a pinned or saved pen's); tap it to use it, or hold it there and drag it back onto the row. The pen in hand can be hidden too; the next pen in the row takes over.
+- **See when a scribble will erase** (PR #402 by sage-sage): with Scribble to erase on, the stroke turns red while the pen is still down once lifting would erase it (blue for a red pen), and back to the pen's colour if it stops qualifying.
+- **Fold Continue and Recent on Home** (discussion #425): tap either heading to fold it away, as All notebooks already does; this device remembers. With both folded, their headings share one line.
+- **Arrange the page on its sheet.** ⋯ › Margin has Arrange…: the sheet is the page, and its PDF page (or a paper page, ink and all) lies on it. Drag a pill on any sheet edge, or a corner, to set the margins; drag the page to move it; pull a PDF page's corner dots to make it bigger or smaller, still sharp and selectable, with the ink you wrote on it scaling along. Edges and the page snap to equal margins, A4 and Letter shapes and the paper's lines, with a red guide. Import PDF's Room for notes row has the same fourth icon, and Home's + › Import PDF, the PDF file menu, the command and the New notebook dialog's Import PDF now show a dialog to pick pages and room before the notebook is made. Interaction adapted from PR #410 by koltensaccount.
+- **Room for notes below slides.** Import PDF › Write on it has a Room for notes row: none, beside or below each page. The page grows with lined paper and the slide keeps its size. ⋯ › Margin has a fifth side, Room below (discussion #383).
 - **Draw ahead of the pen** (experimental, off; FineNotes#287): in Settings › Troubleshooting, draws a few pixels of the pen's predicted path ahead of the ink while you write, for old or high-latency devices (some Android tablets show ink a little late). It is redrawn as the pen moves and never kept in the stroke.
 - **PDFs with a password** open: FineNotes asks for the password once and keeps it in Obsidian's keychain on this device, so the PDF opens without asking next time, and other PDFs with the same password (a course's handouts) open too. The PDF itself stays locked. Cancelled? Tap the locked page to be asked again.
 - **A dictionary in Translate** (discussion #400): translate a single word
@@ -41,6 +49,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a
   Pencil hovering over the iPad the dot is the size of the line it writes
   instead of up to eight times as wide, the highlighter shows a circle as wide as it marks (a
@@ -74,6 +83,14 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- A notebook open in two panes on one device (Split right) shows what you
+  write in one pane in the other again, as before 3.0, and writing in both
+  no longer loses the ink of either (discussion #426).
+- Beautify right after a spelling fix no longer breaks the corrected word or
+  writes part of it again: the word written in your hand is left as it is.
+- Pages across: turning to a page of another shape (a slide after an A4
+  page, by a swipe, the arrow keys, Present or the page list) zooms to fit
+  it during the turn, instead of landing at the old size and then jumping.
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.

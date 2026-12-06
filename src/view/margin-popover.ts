@@ -1,10 +1,10 @@
 /**
  * The Margin popover, opened from the ⋯ panel's Margin row: where the
- * margin goes (none, left, right, both), how wide it is, its paper, and
- * which pages get it.
+ * margin goes (none, left, right, both, or room below), how wide it is, its
+ * paper, and which pages get it.
  *
  *   ┌───────────────────────────────┐
- *   │ [⊘] [▌▭] [▭▐] [▌▭▐]           │
+ *   │ [⊘] [▌▭] [▭▐] [▌▭▐] [▭▁]      │
  *   │ ───────●─────────────   33 %  │
  *   │ [ ] [≡] [#] [:]               │  paper: plain, lined, grid, dotted
  *   │ [−  8.2 mm  +]                │  its pitch; only on a ruled paper
@@ -25,6 +25,7 @@ import {
   MARGIN_MAX_PERCENT,
   MARGIN_MIN_PERCENT,
   MARGIN_PAPERS,
+  type MarginFloor,
   type MarginPaperChoice,
   type MarginScope,
   type MarginSide,
@@ -67,7 +68,7 @@ export interface MarginPopoverOptions {
    * What ink already in a margin allows for `scope`: the sides that must
    * keep a margin and the narrowest share, %.
    */
-  floor: (scope: MarginScope) => { left: boolean; right: boolean; percent: number };
+  floor: (scope: MarginScope) => MarginFloor;
   /**
    * What closing the margins of `scope` would delete: how many things, on
    * how many pages.
@@ -78,6 +79,12 @@ export interface MarginPopoverOptions {
   /** Draw a swatch of `paper` into `canvas`, {@link MARGIN_SWATCH_CSS_WIDTH} CSS px wide. */
   paintPaper?: (canvas: HTMLCanvasElement, paper: MarginPaperChoice) => void;
   onChange: (choice: MarginChoice) => void;
+  /**
+   * "Arrange…": place the page on a sheet of paper by hand (`arrange-modal.ts`).
+   * Shown as the selected choice while the page's margins are one no other
+   * choice makes ("custom"), whose width the slider no longer sets.
+   */
+  onArrange?: (choice: MarginChoice) => void;
   onClose?: () => void;
 }
 
@@ -115,6 +122,13 @@ const SIDES: ReadonlyArray<{ side: MarginSide; icon: string; label: string }> = 
       return t("surface.margin.both");
     },
   },
+  {
+    side: "below",
+    icon: "panel-bottom",
+    get label() {
+      return t("surface.margin.below");
+    },
+  },
 ];
 
 const PAPER_NAMES: Record<MarginPaperChoice, string> = {
@@ -148,6 +162,7 @@ export class MarginPopover {
   private readonly el: HTMLElement;
   private readonly dispose: Array<() => void> = [];
   private readonly buttons = new Map<MarginSide, HTMLButtonElement>();
+  private arrangeButton: HTMLButtonElement | null = null;
   private readonly papers = new Map<MarginPaperChoice, HTMLButtonElement>();
   private readonly scopes = new Map<MarginScope, HTMLButtonElement>();
   private slider!: HTMLInputElement;
@@ -210,6 +225,15 @@ export class MarginPopover {
         this.change({ side });
       });
       this.buttons.set(side, button);
+    }
+    if (this.options.onArrange) {
+      const button = seg.createEl("button", { cls: "clickable-icon" });
+      button.setAttribute("role", "radio");
+      button.setAttribute("aria-label", t("notebooks.arrange.action"));
+      // Not "move": that is Explore graph's. A sheet with its proportions.
+      setIcon(button, "proportions");
+      button.addEventListener("click", () => this.options.onArrange?.({ ...this.choice }));
+      this.arrangeButton = button;
     }
 
     // Closing a margin with ink in it: asked here, and only while asking.
@@ -302,7 +326,7 @@ export class MarginPopover {
    */
   private askBeforeClosing(): boolean {
     const floor = this.options.floor(this.choice.scope);
-    if (!floor.left && !floor.right) return false;
+    if (!floor.left && !floor.right && !floor.bottom && !floor.top) return false;
     const { items, pages } = this.options.cut?.(this.choice.scope) ?? { items: 0, pages: 0 };
     if (items === 0) {
       // Only things that reach onto the page are there: nothing is deleted.
@@ -338,25 +362,45 @@ export class MarginPopover {
 
   /** `choice`, with every side the ink reaches into kept and the width at least its floor. */
   private allowed(choice: MarginChoice): MarginChoice {
-    if (choice.drop) return choice;
+    // Margins no side choice makes stay as they are: only the paper or scope changes.
+    if (choice.drop || choice.side === "custom") return choice;
     const floor = this.options.floor(choice.scope);
-    const left = choice.side === "left" || choice.side === "both" || floor.left;
-    const right = choice.side === "right" || choice.side === "both" || floor.right;
-    const side: MarginSide = left && right ? "both" : left ? "left" : right ? "right" : "none";
-    const min = Math.max(MARGIN_MIN_PERCENT, Math.min(MARGIN_MAX_PERCENT, floor.percent));
+    // Room below is a choice of its own: the host keeps any side margin with
+    // ink in it beside it (`keepContent`), and the slider is the room's.
+    const below = choice.side === "below";
+    const left = !below && (choice.side === "left" || choice.side === "both" || floor.left);
+    const right = !below && (choice.side === "right" || choice.side === "both" || floor.right);
+    const side: MarginSide = below
+      ? "below"
+      : left && right
+        ? "both"
+        : left
+          ? "left"
+          : right
+            ? "right"
+            : floor.bottom
+              ? "below"
+              : "none";
+    const least = side === "below" ? floor.belowPercent : floor.percent;
+    const min = Math.max(MARGIN_MIN_PERCENT, Math.min(MARGIN_MAX_PERCENT, least));
     const percent = Math.round(Math.min(MARGIN_MAX_PERCENT, Math.max(min, choice.percent)));
     return { ...choice, side, percent };
   }
 
   private sync(): void {
     const { side, percent, paper, scope } = this.choice;
-    for (const [option, button] of this.buttons) mark(button, option === side);
+    // Ink above the frame keeps its room: no side choice makes that, so None is not what is shown.
+    const kept = side === "none" && Boolean(this.options.floor(scope).top);
+    for (const [option, button] of this.buttons) mark(button, option === side && !kept);
     // The track keeps its scale; a value under the ink's floor springs back to it.
     this.slider.value = String(percent);
     syncRangeFill(this.slider);
-    this.slider.disabled = side === "none";
+    // On arranged margins the slider would close them to one side: it waits for a side choice.
+    const custom = side === "custom" || kept;
+    this.slider.disabled = side === "none" || custom;
     this.readout.setText(`${percent} %`);
-    this.readout.toggleClass("is-faint", side === "none");
+    this.readout.toggleClass("is-faint", side === "none" || custom);
+    if (this.arrangeButton) mark(this.arrangeButton, custom);
     for (const [option, button] of this.papers) mark(button, option === paper);
     for (const [option, button] of this.scopes) mark(button, option === scope);
     if (this.spacing) {

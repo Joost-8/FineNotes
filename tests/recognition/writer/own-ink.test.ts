@@ -3,6 +3,10 @@ import {
   type WordAnswer,
   applyAnswers,
   joinPunctuation,
+  keepWritten,
+  keepWrittenInk,
+  pickQuestions,
+  unsureCandidates,
   wordSureness,
   writeUnasked,
 } from "../../../src/recognition/writer/sure-words";
@@ -122,5 +126,62 @@ describe("a lone word the writer answered", () => {
     const job = jobOf();
     const after = { ...job, ...writeUnasked(job, new Set<string>()), known: [false, false, false] };
     expect(ownInkRewrite(after)[0]).toBe(false);
+  });
+});
+
+describe("a word a spelling fix just wrote, read again split (Joost, 2026-12-04)", () => {
+  // Grape reads the model's "handwriting" as "hand writing"; its answer is on the old ink.
+  // The steps NeatenService.jobOf and work take: keepWritten, joinPunctuation, then
+  // writeUnasked, ownInkRewrite and keepWrittenInk.
+  const written = new Set(["w1", "w2"]);
+  const run = (words: string[], ink: string[][], sure: number[]) => {
+    const joined = joinPunctuation(
+      keepWritten(
+        {
+          words,
+          ink,
+          rewrite: words.map(() => false),
+          sure,
+          known: words.map(() => false),
+        },
+        written,
+      ),
+    );
+    const job = {
+      read: joined.words,
+      sure: joined.sure ?? [],
+      known: joined.known ?? [],
+      rewrite: joined.rewrite,
+      words: joined.ink,
+    };
+    const after = { ...job, ...writeUnasked(job, new Set<string>()) };
+    return {
+      job,
+      asked: pickQuestions(unsureCandidates([job]), 8).map((q) => q.word),
+      rewrite: keepWrittenInk(ownInkRewrite(after), after.words, written),
+    };
+  };
+
+  it("is one word nobody is asked about, and is never written again", () => {
+    const { job, asked, rewrite } = run(
+      ["Can", "hand", "writing"],
+      [["a"], ["w1"], ["w2"]],
+      [0.95, 0.3, 0.4],
+    );
+    expect(job.read).toEqual(["Can", "handwriting"]);
+    expect(asked).not.toContain(1);
+    expect(rewrite[1]).toBe(false);
+  });
+
+  it("stays so with the writer's own comma after it and bracket before it (the reviewer's case)", () => {
+    const { job, asked, rewrite } = run(
+      ["(", "hand", "writing", ",", "now"],
+      [["b"], ["w1"], ["w2"], ["c"], ["d"]],
+      [0.9, 0.3, 0.6, 0.9, 0.95],
+    );
+    expect(job.read).toEqual(["(handwriting,", "now"]);
+    expect(job.words[0]).toEqual(["b", "w1", "w2", "c"]);
+    expect(asked).toEqual([]);
+    expect(rewrite[0]).toBe(false);
   });
 });

@@ -209,7 +209,16 @@ import { bindPenTypeDrag } from "./pen-type-drag";
 import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
 import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
-import { movePenType, penTypeOrderOf, shownPenTypes } from "../model/pen-type-order";
+import { movePenType, penTypeOrderOf, shownPenTypes, withoutHidden } from "../model/pen-type-order";
+import {
+  bringBack,
+  bringBackAt,
+  offPill,
+  putAway,
+  putAwayPens,
+  takesOver,
+} from "../model/pen-put-away";
+import { bindPutAwayDrag } from "./put-away-drag";
 import { bindPillDrag } from "./pill-drag";
 import {
   type MoreToolsDragHandle,
@@ -259,6 +268,7 @@ import { closingPressStops } from "./popover-dismiss";
 import { formatMm } from "../model/units";
 import { chosenWidth, nearestStop, widthStops } from "../model/pen-widths";
 import { dragRange } from "./range-drag";
+import { addRowCaret, tapsRowCaret } from "./more-tools-rows";
 import { RowDrag } from "./row-drag";
 import { moveTo } from "./row-drag-model";
 import { syncRangeFill } from "./range-fill";
@@ -752,6 +762,8 @@ export interface ToolbarState {
    * `undefined`: their own order.
    */
   penTypeOrder?: PenType[];
+  /** Pen types put away from the pen's row (`model/pen-put-away.ts`). `undefined`: none. */
+  penTypesHidden?: PenType[];
   /** Scribble to erase and Circle to lasso. `undefined` counts as GoodNotes' defaults. */
   penGestures?: PenGestures;
   /** Eraser mode. `undefined` counts as "standard". */
@@ -977,6 +989,8 @@ export interface ToolbarCallbacks {
   onReservedColors?: (defined: string[]) => void;
   /** The pen types were put in another order in the pen's row; the host keeps it. */
   onPenTypeOrder?: (order: PenType[]) => void;
+  /** The pen types left out of the pen's row changed. */
+  onPenTypesHidden?: (hidden: PenType[]) => void;
   /** A pen type's own colour or row changed (`ToolbarState.penInks`). Hosts persist them. */
   onPenInks?: (inks: PenInks) => void;
   // --- Saved pens (FineNotes#24, #25). Without `savedPens`, no star in the pill.
@@ -1316,6 +1330,8 @@ export class Toolbar {
   private readonly barItems = new Map<BarItemId, HTMLButtonElement>();
   /** What a tap on each button does, run from the More tools menu with its button. */
   private readonly itemRuns = new Map<BarItemId, (anchor: HTMLElement) => void>();
+  /** Each button with a caret: what its caret opens, from its More tools row too (more-tools-rows.ts). */
+  private readonly caretMenus = new Map<BarItemId, (anchor: HTMLElement) => void>();
   /** Where every button is now (`toolbar-layout.ts`). */
   private layoutNow: ToolbarLayout = defaultLayout();
   /** The bar's three zones, start to end. */
@@ -1825,6 +1841,10 @@ export class Toolbar {
           barEl: this.barEl,
           zones: () => this.zoneEls,
           accessoriesButton: () => this.accessoriesButton,
+          moreMenu: () =>
+            this.popoverKind === "accessories"
+              ? (this.popover?.querySelector<HTMLElement>(".goodobsidian-popover-body") ?? null)
+              : null,
           penRowTarget: () =>
             this.optionsVisible && (this.state.tool === "pen" || this.state.tool === "highlighter")
               ? (this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types") ??
@@ -2342,6 +2362,17 @@ export class Toolbar {
       button.addClass("has-caret");
       iconOrText(button.createSpan({ cls: "goodobsidian-tool-caret" }), "chevron-down", "");
       button.setAttribute("aria-haspopup", "dialog");
+      // From More tools: the lasso in hand, its types and filters showing.
+      this.caretMenus.set("select", (anchor) => {
+        if (this.state.tool !== "select") this.tapTool("select", anchor);
+        // Docked across, its types and filters are its row (docking design B).
+        if (!this.dockedAcross()) {
+          if (this.popoverKind !== "lasso") this.toggleLassoPopover(anchor);
+        } else if (!this.optionsVisible) {
+          this.optionsVisible = true;
+          this.showOptions(true);
+        }
+      });
     }
     if (tool === "pen") {
       button.addClass("goodobsidian-tool-pen");
@@ -2823,10 +2854,17 @@ export class Toolbar {
           attr: { role: "menuitem", "data-more-item": id },
         });
         iconOrText(row.createSpan({ cls: "goodobsidian-accessory-icon" }), BAR_ITEM_ICONS[id], "");
-        row.createSpan({ text: BAR_ITEM_LABELS[id] });
+        row.createSpan({ cls: "goodobsidian-accessory-label", text: BAR_ITEM_LABELS[id] });
         rows++;
         row.toggleClass("is-active", button.hasClass("is-on") || button.hasClass("is-active"));
-        row.addEventListener("click", () => {
+        const caret = this.caretMenus.get(id);
+        if (caret) addRowCaret(row);
+        row.addEventListener("click", (event) => {
+          if (caret && tapsRowCaret(row, event)) {
+            this.closePopover();
+            caret(anchor);
+            return;
+          }
           // Sticky notes swap this menu for their colours, hanging from the same place.
           if (id !== "sticky") this.closePopover();
           run(anchor);
@@ -3032,6 +3070,11 @@ export class Toolbar {
     this.fold(FOLD_RANK.ruler, button, "ruler", t("toolbar.tool.ruler"), () =>
       this.callbacks.onRuler?.(),
     );
+    // From More tools: out first, as its options act on the ruler on the page.
+    this.caretMenus.set("ruler", (anchor) => {
+      if (!button.hasClass("is-on")) this.callbacks.onRuler?.();
+      this.toggleRulerPopover(anchor);
+    });
     this.rulerButton = button;
     return button;
   }
@@ -3543,8 +3586,8 @@ export class Toolbar {
    * The pen types as a row, as Goodnotes has them: each drawn in its own ink,
    * the one in hand marked. A tap picks one; a tap on the one in hand opens
    * its menu (as a tap on the colour in use opens its picker). Hold one and
-   * drag it to put it elsewhere (`pen-type-drag.ts`); none can be added or
-   * taken away. All show while the pill has the room (styles.css,
+   * drag it to put it elsewhere (`pen-type-drag.ts`), or off the pill to put
+   * it away (`model/pen-put-away.ts`). All show while the pill has the room (styles.css,
    * FineNotes#164); on a narrow pane the rest scroll, across the pill or,
    * upright, down it.
    */
@@ -3556,7 +3599,11 @@ export class Toolbar {
     if (this.penSlotInHand()?.startsWith("saved:")) return [];
     const order = penRowTypes(this.state).map((spec) => spec.id);
     return penRowOffers(
-      shownPenTypes(order, this.practice, "highlighter"),
+      withoutHidden(
+        shownPenTypes(order, this.practice, "highlighter"),
+        this.state.penTypesHidden,
+        this.activePenType().id,
+      ),
       penTypesOnBar(this.laid()),
       this.activePenType().id,
     );
@@ -3610,6 +3657,9 @@ export class Toolbar {
           row: () => row,
           upright: () => isUpright(this.pillDock),
           onMove: (gap) => {
+            // A put-away pen moved within the row is back for good.
+            const back = bringBack(this.state.penTypesHidden, spec.id);
+            if (back) this.setPenTypesHidden(back);
             // Gaps count the pens shown; a practice sheet hides the highlighter.
             const before = shown[gap];
             const at = before === undefined ? order.length : order.indexOf(before);
@@ -3674,6 +3724,31 @@ export class Toolbar {
                     }
                     penStartLayout = null;
                     penPreviewLayout = null;
+                  },
+                }
+              : undefined,
+          // Dragged well off the pill: put away, to More pens in the pen menu.
+          putAway:
+            !this.practice && this.callbacks.onPenTypesHidden
+              ? {
+                  // The eye only when letting go will put it away (the row keeps two pens).
+                  off: (x, y) =>
+                    offPill(x, y, this.optionsEl.getBoundingClientRect()) &&
+                    putAway(this.state.penTypesHidden, spec.id, shown) !== null,
+                  // The ⌄ after the row, while this pen can go.
+                  target: () =>
+                    putAway(this.state.penTypesHidden, spec.id, shown) &&
+                    row.nextElementSibling?.hasClass("goodobsidian-chevron")
+                      ? (row.nextElementSibling as HTMLElement)
+                      : null,
+                  onDrop: () => {
+                    const now = putAway(this.state.penTypesHidden, spec.id, shown);
+                    if (!now) return this.buildOptions();
+                    this.setPenTypesHidden(now);
+                    // The pen in hand hidden: the one beside it takes over.
+                    const next = spec.id === this.activePenType().id && takesOver(shown, spec.id);
+                    const nextSpec = next && PEN_TYPES.find((type) => type.id === next);
+                    if (nextSpec) this.choosePenType(nextSpec);
                   },
                 }
               : undefined,
@@ -6733,6 +6808,7 @@ export class Toolbar {
     openSettings: () => void,
     openGestures: () => void,
   ): void {
+    this.renderPutAwayPens(body);
     // The pen in hand's type as a button of its own on the bar, or off it
     // again (FineNotes#211). Not on a practice sheet, whose bar is fixed.
     if (this.callbacks.onLayout && !this.practice) {
@@ -6903,6 +6979,63 @@ export class Toolbar {
       cls: "goodobsidian-popover-hint",
       text: t("toolbar.pen.returnHint"),
     });
+  }
+
+  /** The pens put away from the pen's row changed (`model/pen-put-away.ts`): keep and show it. */
+  private setPenTypesHidden(hidden: PenType[]): void {
+    this.state.penTypesHidden = hidden;
+    this.callbacks.onPenTypesHidden?.(hidden);
+    this.buildOptions();
+    this.syncActive();
+  }
+
+  /**
+   * Hidden pens: the pens put away from the row, as their glyphs, in the
+   * row's own pen menu only. A tap takes one; held and dragged onto the row
+   * it is back for good (`put-away-drag.ts`). Nothing shows while none are.
+   */
+  private renderPutAwayPens(body: HTMLElement): void {
+    if (this.practice) return;
+    const order = penRowTypes(this.state).map((spec) => spec.id);
+    const inHand = this.activePenType().id;
+    const away = putAwayPens(
+      order,
+      this.state.penTypesHidden,
+      inHand,
+      this.penSlotOfState() !== null,
+      penTypesOnBar(this.laid()),
+    );
+    if (away.length === 0) return;
+    body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.morePens") });
+    const row = body.createDiv({ cls: "goodobsidian-put-away-pens" });
+    for (const id of away) {
+      const spec = PEN_TYPES.find((type) => type.id === id);
+      if (!spec) continue;
+      const button = row.createEl("button", { cls: "goodobsidian-pentype clickable-icon" });
+      button.append(
+        penGlyph(spec.id, this.shown(this.inkColorOf(spec), spec.tool === "highlighter")),
+      );
+      button.setAttribute("aria-label", spec.label);
+      button.addEventListener("click", () => {
+        this.closePopover();
+        this.choosePenType(spec);
+      });
+      bindPutAwayDrag(button, {
+        pill: () => this.optionsEl,
+        canDrop: () => !this.optionsEl.hasClass("is-collapsed") && this.penRowShown(),
+        row: () => this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types"),
+        upright: () => isUpright(this.pillDock),
+        onDrop: (gap) => {
+          const next = bringBackAt(order, this.state.penTypesHidden, id, this.penRowOffered(), gap);
+          if (!next) return;
+          this.closePopover();
+          this.state.penTypeOrder = next.order;
+          this.callbacks.onPenTypeOrder?.(next.order);
+          this.setPenTypesHidden(next.hidden);
+        },
+      });
+    }
+    body.createDiv({ cls: "goodobsidian-popover-divider" });
   }
 
   /**

@@ -523,6 +523,13 @@ export const notebooks = {
   "notebooks.pdfImport.rangeInfo": "For example: 1-3, 5. Pages are imported in the order entered.",
   "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Import",
+  "notebooks.pdfImport.room": "Room for notes",
+  "notebooks.pdfImport.roomNone": "None",
+  "notebooks.pdfImport.roomBeside": "Beside each page",
+  "notebooks.pdfImport.roomBelow": "Below each page",
+  "notebooks.arrange.action": "Arrange…",
+  "notebooks.arrange.title": "Arrange the page",
+  "notebooks.arrange.page": "Move and resize the page",
   "notebooks.pdfImport.size.one": "{name} · 1 page",
   "notebooks.pdfImport.size.other": "{name} · {count} pages",
   "notebooks.pdfImport.keepBeside": "Keep beside notes",
@@ -1187,9 +1194,9 @@ export const notebooks = {
   "notebooks.tips.tableResize.title": "Resize table columns",
   "notebooks.tips.tableResize.body":
     "While editing a table, drag any column or row border to change its size.",
-  "notebooks.tips.margins.title": "Room beside slides",
+  "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
-    "More (⋯) has Margin: add writing space beside a PDF, for this page or every PDF page.",
+    "More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.",
   "notebooks.tips.joinedPages.title": "Write across pages",
   "notebooks.tips.joinedPages.body":
     "In Notebook settings, Join pages removes the gap so ink runs over the join.",
@@ -1387,7 +1394,7 @@ export const notebooks = {
     "More (⋯) has Dark pages for writing at night, and a Desk row for the colour around them.",
   "notebooks.tips.rulerUse.title": "Draw along a ruler",
   "notebooks.tips.rulerUse.body":
-    "Pick Ruler in More tools. One finger slides it, two turn it, and the pen follows its edge.",
+    "Pick Ruler in More tools. One finger slides it, two (or a mouse on an end) turn it; the pen follows its edge.",
   "notebooks.tips.rulerKinds.title": "Set square and protractor",
   "notebooks.tips.rulerKinds.body":
     "Put Ruler on the bar; while it is out, its ⌄ picks set square, protractor and angle snapping.",

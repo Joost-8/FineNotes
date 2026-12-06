@@ -439,10 +439,10 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In the all-pages grid, select pages and choose Move, then To another notebook.
 - **In the guide:** `moveToNotebook`
 
-### Room beside slides
+### Room beside or below slides
 
 - **Id:** `margins`
-- **What:** More (⋯) has Margin: add writing space beside a PDF, for this page or every PDF page.
+- **What:** More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.
 - **In the guide:** `moreMargin`, `pageMargin`
 
 ### Dark pages at night
@@ -838,7 +838,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Draw along a ruler
 
 - **Id:** `rulerUse`
-- **What:** Pick Ruler in More tools. One finger slides it, two turn it, and the pen follows its edge.
+- **What:** Pick Ruler in More tools. One finger slides it, two (or a mouse on an end) turn it; the pen follows its edge.
 - **In the guide:** `ruler`
 
 ### Set square and protractor

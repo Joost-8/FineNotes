@@ -177,6 +177,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `highlighterAlpha`, `straightHighlighter`, `highlighterSnapText`
 - **Tip:** `snap`
 
+### Put a pen type away
+
+- **Id:** `penPutAway`
+- **What:** Hold a pen type in the pen's row and drag it onto the pen menu's ⌄, which shows a crossed-out eye while a pen is held (or well off the pill): let go and it leaves the row. Hidden pens wait under Hidden pens in the pen's own menu (not a pinned or saved pen's); tap one to use it, or hold it and drag it back onto the row to bring it back for good. The pen in hand can go too: the next pen in the row takes over. The row always keeps two pens.
+- **Where:** Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › Hidden pens (hold one, drag it onto the row)
+- **Words:** hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen
+- **Settings:** `penTypesHidden`
+
 ### Pen settings: Hide pen options while writing
 
 - **Id:** `hidePenOptionsWhileWriting`
@@ -207,10 +215,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Pen gestures: Scribble to erase
 
 - **Id:** `scribbleErase`
-- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too.
+- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. The scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.
 - **Where:** With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, and Erase shapes and highlighter.
 - **Notes:** (pen tool only, not the highlighter)
-- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase
+- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase, scribble turns red, scribble preview, when does scribble erase
 - **Settings:** `penGestures`, `penGestures.scribbleErase`, `penGestures.scribbleErasesAll`
 - **Tip:** `scribble`
 
@@ -446,7 +454,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Ruler (Ruler, Set square, Protractor)
 
 - **Id:** `ruler`
-- **What:** A ruler over the page: one finger slides it, two turn it (snapped), the mouse slides it and Shift+wheel turns it. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping.
+- **What:** A ruler over the page: one finger or the mouse slides it, two fingers or the mouse on an end turn it (the cursor shows ↻ there), snapping lightly to each step, level and upright, and Shift+wheel over it turns it a step. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping.
 - **Where:** Toolbar › More tools › Ruler (its chevron, while it is out, picks the kind).
 - **Words:** ruler, straight edge, set square, protractor, angle, draw straight line
 - **Settings:** `ruler`
