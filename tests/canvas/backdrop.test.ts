@@ -27,6 +27,7 @@ import {
   pageLook,
   paperTheme,
   resolveSpacing,
+  swatchesNight,
   withDesk,
 } from "../../src/canvas/backdrop";
 import { contrastRatio } from "../../src/model/cover";
@@ -874,5 +875,24 @@ describe("deskFor", () => {
     const desk = deskFor(LIGHT_PAPER, ["#ffffff", "#3b3e45"]);
     expect(contrastRatio(desk, "#ffffff")).toBeGreaterThanOrEqual(DESK_MIN_CONTRAST);
     expect(contrastRatio(desk, "#3b3e45")).toBeGreaterThanOrEqual(DESK_MIN_CONTRAST);
+  });
+});
+
+describe("swatchesNight", () => {
+  const dotted = (paperColor: string) => ({
+    backdrop: { kind: "dotted" as const, paperColor, color: "#57585b", spacing: 37 },
+  });
+  it("inverts the swatches for a light page shown dark", () => {
+    expect(swatchesNight(dotted("#ffffff"), DARK_PAPER)).toBe(true);
+  });
+  it("keeps the true colours on a page whose own paper is dark", () => {
+    expect(swatchesNight(dotted("#302f30"), DARK_PAPER)).toBe(false);
+  });
+  it("keeps the true colours by day", () => {
+    expect(swatchesNight(dotted("#ffffff"), LIGHT_PAPER)).toBe(false);
+  });
+  it("follows the theme before a page is shown", () => {
+    expect(swatchesNight(undefined, DARK_PAPER)).toBe(true);
+    expect(swatchesNight(undefined, LIGHT_PAPER)).toBe(false);
   });
 });

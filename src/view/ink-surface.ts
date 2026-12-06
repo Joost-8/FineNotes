@@ -351,6 +351,7 @@ import {
   zoomAnchorFor,
   zoomKeepingScale,
 } from "../canvas/zoom";
+import { ROW_TURN_FIT_MS, rowTurnFit } from "../canvas/row-turn-fit";
 import { KineticScroller, easeOutCubic, softZoom } from "../canvas/scroll-physics";
 import { pairsAsDoubleTap, type PlainTap } from "../input/multi-finger-tap";
 import { scrollThumb } from "../canvas/scroll-thumb";
@@ -672,6 +673,7 @@ import {
 import { keyboardHeight } from "./keyboard";
 import { type ViewSpot, carriedOutOfSight, revealDelta, showsIn } from "./text-reveal";
 import { DEFAULT_SHAPE_COLOR, pushRecentColor, sameColor } from "../model/colors";
+import { ScribblePreviewGate, scribbleWarningColor } from "../ink/scribble-preview";
 import {
   TEXT_FIT_SLACK,
   canvasFont,
@@ -2454,14 +2456,19 @@ export class InkSurface {
     cy: number;
     /** Where a double tap's view comes to rest after (`settleAfterZoom`). */
     settle?: ZoomSettle;
+    /** Its length, ms; the zoom spring's by default. */
+    ms?: number;
   } | null = null;
+  /** A turn eased the zoom to the new page's fit (`row-turn-fit.ts`): lay the row out for it on rest. */
+  private rowTurnRefit = false;
   /**
    * A row settling on page `page`, centred, as a pinch lets go: `dx`, `dy`
    * is how far off centre it was at `t0`, and it eases to nothing over the
    * zoom spring's time, so the zoom and the centring land as one motion
    * (`stepRowSettle`).
    */
-  private rowSettle: { page: number; dx: number; dy: number; t0: number } | null = null;
+  private rowSettle: { page: number; dx: number; dy: number; t0: number; ms?: number } | null =
+    null;
   /** Whether a pinch well past the fit opens the page overview (`setPinchToOverview`). */
   private pinchOverviewEnabled = false;
   private wheelZoomTimer = 0;
@@ -3083,6 +3090,8 @@ export class InkSurface {
    * frame repaints only from there (`ink/run-window`).
    */
   private wetSeen: { tracer: InkTracer; settled: RunMark; tip: RunBox | null } | null = null;
+  /** Whether the stroke in progress would erase as a scribble (`ink/scribble-preview`). */
+  private readonly wetScribble = new ScribblePreviewGate();
   /** A pane with no size yet is laid out again on the next frames, a bounded number of times. */
   private readonly sizeWait = new SizeWait();
 
@@ -4901,8 +4910,10 @@ export class InkSurface {
     }
     const x = row ? this.rowX(clamped) : this.scroller.position.x;
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
-    if (animate) this.scroller.glideTo(x, y, now());
-    else this.scroller.setPosition(x, y);
+    // Keys, Present, the sidebar: a page of another shape fits as it arrives.
+    const fitted = animate && row && this.turnToFit(clamped);
+    if (!fitted && animate) this.scroller.glideTo(x, y, now());
+    else if (!fitted) this.scroller.setPosition(x, y);
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
@@ -6341,7 +6352,7 @@ export class InkSurface {
       newFloor: this.floorForPane(cssH),
       initialised: this.zoomInitialised,
       // A pane made short by the keyboard must not re-fit the page into it.
-      keyboard: hold || this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0,
+      keyboard: hold || this.keyboardHolds(),
     });
     this.minZoom = step.floor;
     this.zoomInitialised = true;
@@ -6352,6 +6363,11 @@ export class InkSurface {
     }
   }
 
+  /** A text box is typed in or the keyboard is up: the pane's height is not the page's. */
+  private keyboardHolds(): boolean {
+    return this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0;
+  }
+
   /**
    * The zoom floor for a pane `cssH` px tall. A column fits its tallest page,
    * so the floor holds while scrolling. A row of separate pages fits the page
@@ -6359,7 +6375,7 @@ export class InkSurface {
    * other pages are; turning to a page of another shape re-fits it on rest
    * (`refitRowPage`). Joined pages are one sheet and keep the tallest.
    */
-  private floorForPane(cssH: number): number {
+  private floorForPane(cssH: number, index?: number): number {
     const layout = this.pageLayout;
     let tallest = 0;
     let widest = 0;
@@ -6367,7 +6383,7 @@ export class InkSurface {
       tallest = Math.max(tallest, box.height);
       widest = Math.max(widest, box.width);
     }
-    const reading = layout.boxes[this.heldPage ?? this.pageIndex] ?? null;
+    const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
       return fitPageZoom(tallest, this.baseScale, cssH);
     }
@@ -6381,6 +6397,11 @@ export class InkSurface {
    */
   private refitRowPage(): void {
     if (this.direction !== "horizontal" || this.board || this.joined) return;
+    if (this.rowTurnRefit && this.isScrollIdle) {
+      this.rowTurnRefit = false;
+      this.scheduleRelayout();
+      return;
+    }
     if (!this.atZoomFloor || !this.isScrollIdle || this.pinch || this.zoomAnim) return;
     const floor = this.floorForPane(this.cssH);
     if (Math.abs(floor / this.minZoom - 1) > 0.005) this.scheduleRelayout();
@@ -7014,7 +7035,7 @@ export class InkSurface {
   private stepZoomAnim(t: number): boolean {
     const anim = this.zoomAnim;
     if (!anim) return false;
-    const progress = (t - anim.t0) / ZOOM_SPRING_MS;
+    const progress = (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
     const zoom =
       progress >= 1 ? anim.to : anim.from * Math.pow(anim.to / anim.from, easeOutCubic(progress));
     this.applyZoom(zoom, anim.cx, anim.cy);
@@ -7327,7 +7348,7 @@ export class InkSurface {
       this.rowSettle = null;
       return false;
     }
-    const progress = (t - settle.t0) / ZOOM_SPRING_MS;
+    const progress = (t - settle.t0) / (settle.ms ?? ZOOM_SPRING_MS);
     const left = progress >= 1 ? 0 : 1 - easeOutCubic(progress);
     // Centred at the scale of this frame: the zoom may still be springing.
     this.scroller.setPosition(
@@ -7384,8 +7405,52 @@ export class InkSurface {
       this.scale,
       this.cssW,
     );
-    this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
+    if (!this.turnToFit(index)) this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
     this.requestFrame();
+  }
+
+  /**
+   * At the floor, a turn to a page of another shape eases the zoom to that
+   * page's fit as it carries the page into the middle (`row-turn-fit.ts`),
+   * instead of re-fitting after it lands. False where the snap does it alone.
+   */
+  private turnToFit(index: number): boolean {
+    if (this.direction !== "horizontal" || this.board || this.joined) return false;
+    // A pane made short by the keyboard is not the page's fit (`nextZoomFloor`).
+    if (this.keyboardHolds()) return false;
+    const fit = rowTurnFit({
+      zoom: this.userZoom,
+      floor: this.minZoom,
+      targetFloor: this.floorForPane(this.cssH, index),
+      turning: this.rowTurnRefit,
+    });
+    if (!fit) return false;
+    // Laid out for the smaller fit while it moves; the spot in the middle stays there.
+    const at = this.rowPointAt(this.cssW / 2, this.cssH / 2);
+    this.minZoom = fit.holdFloor;
+    const shown = this.doc.pages.filter((page) => page.board !== true);
+    this.rowSlot = rowSlotGap(shown, this.cssW, this.baseScale * fit.slotFloor);
+    this.rowGap = Number.NaN;
+    this.syncRowGap();
+    this.ensurePaperSize();
+    const box = at ? this.pageLayout.boxes[at.index] : null;
+    if (at && box) {
+      this.scroller.setPosition(
+        (box.x + at.local.x) * this.scale - this.cssW / 2,
+        (box.y + at.local.y) * this.scale - this.cssH / 2,
+      );
+    }
+    this.scroller.stop();
+    const rect = this.surfaceEl.getBoundingClientRect();
+    const t0 = now();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    this.zoomAnim = { from: this.userZoom, to: fit.to, t0, cx, cy, ms: ROW_TURN_FIT_MS };
+    const { x, y } = this.scroller.position;
+    const [dx, dy] = [x - this.rowX(index), y - this.rowY(index)];
+    this.rowSettle = { page: index, dx, dy, t0, ms: ROW_TURN_FIT_MS };
+    this.rowTurnRefit = true;
+    return true;
   }
 
   /** How far the page is stretched past the last page, along the way the pages run. */
@@ -9326,7 +9391,9 @@ export class InkSurface {
         // A pen moving the page (space, the hand tool, a barrel set to pan)
         // is no finger tap: lifting it must not undo, open a link or double-tap.
         this.fingerTap =
-          this.penPanning || this.scroller.isAnimating || this.handHeld ? null : { x, y, t };
+          this.penPanning || this.scroller.isAnimating || this.rowSettle || this.handHeld
+            ? null
+            : { x, y, t };
         if (this.fingerTap && !this.lasso) {
           this.readTextUnder(x, y);
           this.fingerHold.begin(x, y, t);
@@ -9477,6 +9544,8 @@ export class InkSurface {
       if (this.inlineWidthLocked) return;
       this.zoomAnim = null;
       this.rowSettle = null;
+      // Mid-turn the zoom is under the floor held for the turn: start from it, no jump.
+      if (this.rowTurnRefit) this.minZoom = Math.min(this.minZoom, this.userZoom);
       this.pinch = { raw: this.userZoom, centerX, centerY };
     },
     onPinch: (info) => {
@@ -12293,7 +12362,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.renderWetShape(box.index, this.snap.kind, this.snap.pts, styleOfShape(this.snap));
       return;
     }
-    const style = this.currentStyle();
+    const pen = this.currentStyle();
+    // A stroke that would erase as a scribble if the pen lifted now shows it
+    // by its colour, so the moment it counts is plain while writing.
+    const style = this.scribblePreview(box, builder)
+      ? { ...pen, color: scribbleWarningColor(pen.color) }
+      : pen;
     // A straightened highlight is traced afresh each frame: a new sample can
     // move where its runs bend. It has few samples, so that stays cheap.
     const pts = builder.view;
@@ -12356,6 +12430,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.wetTracer = null;
     this.wetSeen = null;
     this.prediction.clear();
+    this.wetScribble.reset();
     this.stopHold();
     this.renderer?.clearWet();
     this.showSnapMarker(null, null);
@@ -13711,17 +13786,60 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private scribbleErase(box: PageBox, page: Page, pts: number[]): boolean {
     const gestures = penGesturesOf(this.toolState.penGestures);
     if (!gestures.scribbleErase || this.toolState.tool !== "pen") return false;
-    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
-    const scribble = detectScribble(pts, { minSize });
     if (this.debug) {
+      const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
       const m = measureScribble(pts, { minSize });
       if (m) {
-        const verdict = scribble ? "✓" : "✗";
+        const verdict = detectScribble(pts, { minSize }) ? "✓" : "✗";
         this.hudLastVerdict = `scribble${verdict} R=${m.reversals} H=${m.hairpins} L=${m.looping.toFixed(2)} ov=${m.overlap.toFixed(2)}`;
         this.scheduleHud();
       }
     }
-    if (!scribble) return false;
+    const ids = this.scribbleTargets(page, pts);
+    if (!ids) return false;
+    const erased = selectionBounds(
+      page.strokes.filter((stroke) => ids.has(stroke.id)),
+      [],
+      [],
+    );
+    // A linked word goes whole, never in part.
+    for (const id of withLinkedStrokes(page, ids)) ids.add(id);
+    this.history.push(
+      this.doc,
+      new RemoveStrokesFromPage(page.id, ids, t("surface.command.scribbleToErase")),
+    );
+    for (const id of ids) this.strokeIndex.remove(id, page.id);
+    if (erased) this.renderer?.invalidateRegion(box.index, erased);
+    if (this.debug) this.hud.mark("scribble");
+    this.inkChanged([page.id]);
+    this.callbacks.onUse?.("erase.scribble");
+    return true;
+  }
+
+  /**
+   * While the pen is down: would this stroke erase as a scribble if it lifted
+   * now? The same test as {@link scribbleErase}, worked out a few times a
+   * second; between checks the last answer stands. Whenever Scribble to
+   * erase is on.
+   */
+  private scribblePreview(box: PageBox, builder: StrokeBuilder): boolean {
+    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
+    if (this.toolState.tool !== "pen") return false;
+    return this.wetScribble.ask(performance.now(), () => {
+      const page = this.pageAt(box.index);
+      return page !== null && this.scribbleTargets(page, builder.points()) !== null;
+    });
+  }
+
+  /**
+   * The ids of the strokes a scribble with these points would erase, without
+   * erasing them; `null` when the points are no scribble or cover nothing.
+   */
+  private scribbleTargets(page: Page, pts: number[]): Set<string> | null {
+    const gestures = penGesturesOf(this.toolState.penGestures);
+    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
+    const scribble = detectScribble(pts, { minSize });
+    if (!scribble) return null;
     // A stroke is covered by its ink, not its centreline: half of both nibs.
     const reach = this.strokeSize() / 2 + this.atFitZoom(SCRIBBLE_MARGIN_PX);
     const b = scribble.bounds;
@@ -13743,24 +13861,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const margin = reach + stroke.size / 2;
       if (scribbleCoverage(scribble, stroke.pts, margin) >= SCRIBBLE_COVERAGE) ids.add(id);
     }
-    if (ids.size === 0) return false;
-    const erased = selectionBounds(
-      page.strokes.filter((stroke) => ids.has(stroke.id)),
-      [],
-      [],
-    );
-    // A linked word goes whole, never in part.
-    for (const id of withLinkedStrokes(page, ids)) ids.add(id);
-    this.history.push(
-      this.doc,
-      new RemoveStrokesFromPage(page.id, ids, t("surface.command.scribbleToErase")),
-    );
-    for (const id of ids) this.strokeIndex.remove(id, page.id);
-    if (erased) this.renderer?.invalidateRegion(box.index, erased);
-    if (this.debug) this.hud.mark("scribble");
-    this.inkChanged([page.id]);
-    this.callbacks.onUse?.("erase.scribble");
-    return true;
+    return ids.size === 0 ? null : ids;
   }
 
   /**
