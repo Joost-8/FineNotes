@@ -17,14 +17,18 @@ import {
   readPageFile,
 } from "../model/device-pages";
 import {
+  type DeviceFileWrite,
   DevicePagesWriter,
   movedNotebook,
   movedNotebookSteps,
   randomId,
 } from "../model/device-pages-writer";
 import { type Steps, runSliced } from "../model/steps";
-import { DotClock, attachDotClock } from "../model/dot-ids";
+import { type DotClock, attachDotClock } from "../model/dot-ids";
 import { isDeviceId } from "../model/provenance";
+import { mergeReload } from "../model/reload-merge";
+import { decodeDocument, encodeDocument } from "../model/serialize";
+import { siblingWrites } from "../model/sibling-writes";
 
 /** Where this install keeps its device id: the app's local storage, never data.json (it syncs). */
 const DEVICE_ID_KEY = "finenotes-device-id";
@@ -46,25 +50,53 @@ export function deviceIdOf(app: App): string {
   return id;
 }
 
+/** The last part of a vault path. */
+function lastSegment(path: string): string {
+  return path.slice(path.lastIndexOf("/") + 1);
+}
+
 /** The folder a vault path is in ("" for the root). */
 function parentOf(path: string): string {
   const slash = path.lastIndexOf("/");
   return slash < 0 ? "" : path.slice(0, slash);
 }
 
+/** The count of this device's writes a read of the page folder began at (#426). */
+const readAt = new WeakMap<ReadonlyMap<string, string>, number>();
+
 /** One open notebook kept as one file per page per device. */
 export class DevicePagesSession {
   /** Set once the notebook is read whole (nothing still syncing): then it can be written. */
   writer: DevicePagesWriter | null = null;
   readonly clock: DotClock;
-  /** The writes under way, one save after another. */
-  private writing: Promise<void> = Promise.resolve();
   /**
    * The last text of each file that read whole, by name. A file a sync is
    * writing (empty first, or cut short) is read as this meanwhile, so the
    * page it holds never blanks; it is read again once it is whole.
    */
   private readonly whole = new Map<string, string>();
+  /**
+   * The count of this device's writes to the page folder this session has
+   * read up to (`siblingWrites`): behind it, another view of the notebook
+   * wrote, and this one reads again before it writes over anything (#426).
+   */
+  private seen: number;
+  /**
+   * What a merge starts from, and the width the files were read at: the
+   * files as this session knows them (as last loaded, with its own writes
+   * since), or, once it has carried its changes onto another view's, the
+   * notebook it carried (as stored).
+   */
+  private base: {
+    width: number;
+    texts: ReadonlyMap<string, string> | null;
+    doc: InkDocument | null;
+  } | null = null;
+  /**
+   * The notebook's id, which names its page folder: how its views find each
+   * other in `siblingWrites`, before and after the notebook moves.
+   */
+  private readonly notebook: string;
 
   constructor(
     private readonly app: App,
@@ -80,23 +112,53 @@ export class DevicePagesSession {
     /** The clock the notebook's ids already come from (a notebook moving here), if any. */
     clock: DotClock | null = null,
   ) {
-    this.clock = clock ?? new DotClock(device);
-    if (previous) {
-      this.writing = previous.writing;
-      if (previous.folder === folder)
-        for (const [name, text] of previous.whole) this.whole.set(name, text);
+    this.notebook = lastSegment(folder);
+    this.clock = siblingWrites.clock(this.notebook, device, clock ?? undefined);
+    this.seen = siblingWrites.count(this.notebook);
+    if (!previous) return;
+    if (previous.notebook === this.notebook) {
+      // The same notebook, moved or not: its files keep their names, and its views' writes count on.
+      for (const [name, text] of previous.whole) this.whole.set(name, text);
+      this.base = previous.base;
+      this.seen = previous.seen;
+    } else {
+      // Another notebook's writes come first.
+      void siblingWrites.queue(this.notebook, () => siblingWrites.settled(previous.notebook));
     }
   }
 
-  /** Whether `name` (a file in the page folder) is one this device writes. */
+  /** The writes and reads of this notebook's folder under way, by any of its views. */
+  private get writing(): Promise<void> {
+    return siblingWrites.settled(this.notebook);
+  }
+
+  /**
+   * Whether a change to `name` (a file in the page folder) is this session's
+   * own write: a file this device writes, while no other view of the
+   * notebook here has written since this one last read (#426).
+   */
   isOwn(name: string): boolean {
-    return readDeviceFileName(name)?.device === this.device;
+    return readDeviceFileName(name)?.device === this.device && !this.behind();
+  }
+
+  /** Whether another view of this notebook on this device wrote since this session last read. */
+  private behind(): boolean {
+    return siblingWrites.count(this.notebook) !== this.seen;
   }
 
   /** The text of every file of the layout in the page folder, by name. */
-  async readFiles(): Promise<Map<string, string>> {
-    // A save still being written is read once it is on disk.
-    await this.writing;
+  readFiles(): Promise<Map<string, string>> {
+    // In turn with every view's writes: a save is read once it is on disk, never half way.
+    return siblingWrites.queue(this.notebook, async () => {
+      const at = siblingWrites.count(this.notebook);
+      const texts = await this.readTexts();
+      readAt.set(texts, at);
+      return texts;
+    });
+  }
+
+  /** The files' texts as they are now, without waiting for the writes under way. */
+  private async readTexts(): Promise<Map<string, string>> {
     const texts = new Map<string, string>();
     const folder = this.app.vault.getAbstractFileByPath(this.folder);
     const children = folder instanceof TFolder ? folder.children : [];
@@ -141,6 +203,8 @@ export class DevicePagesSession {
     this.writer = load.syncing
       ? null
       : DevicePagesWriter.fromRead(this.device, this.clock, load.doc, load.sources, load.union);
+    this.seen = readAt.get(texts) ?? this.seen;
+    this.base = { texts, width: fallbackWidth, doc: null };
     return load;
   }
 
@@ -170,24 +234,115 @@ export class DevicePagesSession {
   save(doc: InkDocument, changed: ReadonlySet<string> | null = null): Promise<void> {
     const writer = this.writer;
     if (!writer) return this.writing;
+    // Another view of the notebook wrote: what this one changed goes onto that (#426).
+    if (this.behind()) return this.queue(() => this.carryOnto(doc, changed));
     const writes = writer.save(doc, changed);
     if (writes.length === 0) return this.writing;
-    this.writing = this.writing.then(async () => {
-      try {
-        await this.ensureFolder(this.folder);
-        for (const { name, text } of writes) {
-          const path = normalizePath(`${this.folder}/${name}`);
-          const file = this.app.vault.getAbstractFileByPath(path);
-          if (file instanceof TFile) await this.app.vault.modify(file, text);
-          else await this.app.vault.create(path, text);
-        }
-      } catch (error) {
-        console.error("FineNotes: could not save a page of this notebook", error);
-        // Written again whole at the next save.
+    return this.queue(async () => {
+      if (this.behind()) {
+        // Another view wrote while this save waited its turn.
         writer.unwritten();
+        await this.carryOnto(doc, changed);
+        return;
+      }
+      // Counted before the files change, so the other views' file events see it.
+      this.seen = siblingWrites.wrote(this.notebook, this.seen);
+      // What it wrote is what it knows the files hold: a later merge starts there.
+      const base = this.base;
+      if ((await this.write(writes, writer)) && base?.texts) {
+        const texts = new Map(base.texts);
+        for (const { name, text } of writes) texts.set(name, text);
+        this.base = { texts, width: base.width, doc: null };
       }
     });
-    return this.writing;
+  }
+
+  /** Run `step` in turn with every view's reads and writes of this notebook's folder. */
+  private queue(step: () => Promise<void>): Promise<void> {
+    return siblingWrites.queue(this.notebook, step);
+  }
+
+  /**
+   * Write what `doc` changed since this session last read onto the files as
+   * another view of the notebook left them (#426): read them, merge (as a
+   * one-file notebook merges a reload, `mergeReload`) and write the pages
+   * `changed` names. The session stays behind until the view reads the files
+   * again, so every save until then merges too.
+   */
+  private async carryOnto(doc: InkDocument, changed: ReadonlySet<string> | null): Promise<void> {
+    const base = this.base;
+    const stale = this.writer;
+    if (!base || !stale) {
+      // Never read (just moved to page files): nothing to tell its changes from the other's.
+      const writes = stale?.save(doc, changed) ?? [];
+      if (!stale || writes.length === 0) return;
+      this.seen = siblingWrites.wrote(this.notebook, this.seen);
+      await this.write(writes, stale);
+      return;
+    }
+    try {
+      const texts = await this.readTexts();
+      const width = base.width;
+      const now = readDevicePagesNotebook(this.payload, texts, width);
+      // Files another device is still syncing: written whole once the view has read them.
+      if (now.syncing) {
+        stale.unwritten();
+        return;
+      }
+      attachDotClock(now.doc, this.clock);
+      const writer = DevicePagesWriter.fromRead(
+        this.device,
+        this.clock,
+        now.doc,
+        now.sources,
+        now.union,
+      );
+      // All three as stored, so state the view keeps at run time never looks like a change.
+      const stored = (notebook: InkDocument): InkDocument =>
+        decodeDocument(encodeDocument(notebook), width);
+      const before =
+        base.doc ??
+        stored(readDevicePagesNotebook(this.payload, base.texts ?? new Map(), width).doc);
+      const mine = stored(doc);
+      // The other view's files are not an older copy: what they lack, it erased.
+      const merged = mergeReload(before, mine, stored(now.doc), { whole: true }).doc;
+      this.writer = writer;
+      // A later carry, before the view reads again, starts from what this one carried:
+      // else a change it made to something it carried would look made over there.
+      this.base = { width, texts: null, doc: stored(doc) };
+      const writes = writer.save(merged, changed);
+      if (writes.length === 0) return;
+      this.seen = siblingWrites.wrote(this.notebook, this.seen);
+      await this.write(writes, writer);
+    } catch (error) {
+      console.error("FineNotes: could not save a page of this notebook", error);
+      stale.unwritten();
+    }
+  }
+
+  /**
+   * Write `writes` to the page folder: whether they all landed. On a
+   * failure, `writer` writes everything again next time.
+   */
+  private async write(
+    writes: readonly DeviceFileWrite[],
+    writer: DevicePagesWriter,
+  ): Promise<boolean> {
+    try {
+      await this.ensureFolder(this.folder);
+      for (const { name, text } of writes) {
+        const path = normalizePath(`${this.folder}/${name}`);
+        const file = this.app.vault.getAbstractFileByPath(path);
+        if (file instanceof TFile) await this.app.vault.modify(file, text);
+        else await this.app.vault.create(path, text);
+      }
+      return true;
+    } catch (error) {
+      console.error("FineNotes: could not save a page of this notebook", error);
+      // Written again whole at the next save.
+      writer.unwritten();
+      return false;
+    }
   }
 
   /** Make `path` and the folders above it, as far as they are missing. */

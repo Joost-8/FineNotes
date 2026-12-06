@@ -594,6 +594,7 @@ export default class GoodObsidianPlugin extends Plugin {
     lexicon: () => this.wordCheck.lexicon(),
     learningHost: () => this.learningHost(),
     answers: (note, pageId) => this.wordCheck.answersOn(note, pageId),
+    written: (note, pageId) => this.wordCheck.writtenOn(note, pageId),
     pauseOcr: () => this.ocr.pause(),
     neatness: () => neatnessOf(this.settings.beautifyNeatness),
   });

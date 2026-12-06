@@ -26,7 +26,6 @@ import {
   openingPose,
   projectOntoEdge,
   protractorTicks,
-  readoutAngle,
   rulerEdges,
   rulerMiddle,
   rulerSettingsOf,
@@ -269,34 +268,42 @@ describe("hitsRuler", () => {
 });
 
 describe("snapAngle", () => {
-  it("settles near a step and turns freely between", () => {
-    expect(snapAngle(13, 15)).toBe(15);
-    expect(snapAngle(33, 15)).toBe(30);
+  it("catches within a degree of a step and turns freely between", () => {
+    expect(snapAngle(14.2, 15)).toBe(15);
+    expect(snapAngle(30.9, 15)).toBe(30);
+    expect(snapAngle(-45.6, 15)).toBe(-45);
+    expect(snapAngle(13.9, 15)).toBe(13.9);
     expect(snapAngle(22, 15)).toBe(22);
-    expect(snapAngle(-47, 15)).toBe(-45);
   });
 
-  it("pulls harder to level and upright", () => {
-    expect(snapTolerance(15)).toEqual({ step: 5, cardinal: 10 });
-    expect(snapAngle(9, 15)).toBe(0);
-    expect(snapAngle(81, 15)).toBe(90);
-    expect(snapAngle(-171, 15)).toBe(180);
-    expect(snapAngle(268, 15)).toBe(-90);
-    // But a step away from level still holds its own.
-    expect(snapAngle(14, 15)).toBe(15);
+  it("catches level and upright as lightly (FineNotes#423)", () => {
+    expect(snapTolerance(15)).toEqual({ step: 1, cardinal: 1 });
+    expect(snapTolerance(45)).toEqual({ step: 1, cardinal: 1 });
+    expect(snapAngle(0.8, 15)).toBe(0);
+    expect(snapAngle(89.3, 15)).toBe(90);
+    expect(snapAngle(-179.5, 15)).toBe(180);
+    expect(snapAngle(269.5, 15)).toBe(-90);
+    // Joost's jumps: a pull of 5° (10° at level and upright) took 71-80 to 75, 81-99 to 90, 170-190 to level.
+    expect(snapAngle(71, 15)).toBe(71);
+    expect(snapAngle(81, 15)).toBe(81);
+    expect(snapAngle(88, 15)).toBe(88);
+    expect(snapAngle(171, 15)).toBe(171);
   });
 
-  it("never lets the pull to level swallow the neighbouring step", () => {
-    const tol = snapTolerance(5);
-    expect(tol.cardinal).toBeLessThan(5 - tol.step + 1e-9);
-    expect(snapAngle(5, 5)).toBe(5);
-    expect(snapAngle(3, 5)).toBe(0);
-    expect(snapAngle(6.5, 5)).toBe(5);
-    expect(snapAngle(7.5, 5)).toBe(7.5);
+  it("keeps every whole degree on the dial within reach, beside a step too", () => {
+    // A dial reads the angle rounded, so a degree is reachable while some of its
+    // half-degree either side is not caught by a neighbouring step.
+    for (const step of [5, 15, 45]) {
+      const { step: pull, cardinal } = snapTolerance(step);
+      expect(Math.max(pull, cardinal)).toBeLessThan(1.5);
+    }
+    expect(snapTolerance(5).step).toBe(1);
+    expect(snapAngle(3.6, 5)).toBe(3.6);
+    expect(snapAngle(4.2, 5)).toBe(5);
   });
 
   it("snaps a turn that rounding left a hair outside the pull", () => {
-    expect(snapAngle(-20.000000000000018, 15)).toBe(-15);
+    expect(snapAngle(-16.000000000000018, 15)).toBe(-15);
   });
 
   it("does nothing with snapping off", () => {
@@ -359,8 +366,9 @@ describe("moving the ruler", () => {
         { x: 50 * Math.cos(r), y: 50 * Math.sin(r) },
       ];
     };
-    expect(twoFingerPose(start, from, turn(7), 15).angle).toBe(0);
-    expect(twoFingerPose(start, from, turn(28), 15).angle).toBe(30);
+    expect(twoFingerPose(start, from, turn(0.7), 15).angle).toBe(0);
+    expect(twoFingerPose(start, from, turn(29.4), 15).angle).toBe(30);
+    expect(twoFingerPose(start, from, turn(28), 15).angle).toBeCloseTo(28, 9);
     expect(twoFingerPose(start, from, turn(22), 15).angle).toBeCloseTo(22, 9);
   });
 
@@ -463,21 +471,6 @@ describe("protractorTicks", () => {
     expect(ticks.filter((t) => t.label)).toHaveLength(19);
     expect(ticks[45].level).toBe(1);
     expect(ticks[90]).toEqual({ deg: 90, level: 2, label: "90" });
-  });
-});
-
-describe("readoutAngle", () => {
-  it("reads 0–90 from level, whichever way round the ruler lies", () => {
-    expect(readoutAngle(0)).toBe(0);
-    expect(readoutAngle(-30)).toBe(30);
-    expect(readoutAngle(30)).toBe(30);
-    expect(readoutAngle(150)).toBe(30);
-    expect(readoutAngle(-150)).toBe(30);
-    expect(readoutAngle(180)).toBe(0);
-    expect(readoutAngle(90)).toBe(90);
-    expect(readoutAngle(-90)).toBe(90);
-    expect(readoutAngle(-0.2)).toBe(0);
-    expect(readoutAngle(45.4)).toBe(45);
   });
 });
 

@@ -5,7 +5,8 @@
  *    ghost chip (reusing `ToolbarEditor`'s `.goodobsidian-edit-ghost`), live-
  *    reorder across `start` / `middle` / `end` via `toolbar-layout.ts`'s pure
  *    `moveTo` / `swapItems`, or drop any non-pinned icon onto the Toolbox
- *    button (or a pinned pen onto the open pen row) to tuck/unpin it.
+ *    button or into the open More tools menu (or a pinned pen onto the open
+ *    pen row) to tuck/unpin it (`more-tools-drop.ts`).
  * 2. **Hold any item in the More tools menu ({@link HOLD_MS}) + drag** → lift
  *    out as a floating ghost chip, dismiss the menu, and drop directly into any
  *    slot on the main toolbar.
@@ -25,6 +26,7 @@ import { isElement, onWindowMoved, winOf } from "./host-window";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { toolbarLocked } from "./toolbar-lock";
 import { holdsBarEdge } from "./bar-hold-edge";
+import { BAR_HIT_PAD_PX, type CarryTarget, carryTarget } from "./more-tools-drop";
 import { keepInPage } from "./touch-keeper";
 import {
   BAR_ITEM_ICONS,
@@ -47,6 +49,8 @@ export interface DirectBarGesturesHost {
   barEl: HTMLElement;
   zones: () => Partial<Record<Zone, HTMLElement>>;
   accessoriesButton?: () => HTMLElement | null;
+  /** The More tools menu while it is open: a tool let go over it goes into it. */
+  moreMenu?: () => HTMLElement | null;
   /** Open pen-types row / pen pill drop target for unpinning a bar pen back into the pen row. */
   penRowTarget?: () => HTMLElement | null;
   barDock: () => BarDock;
@@ -78,7 +82,6 @@ interface StableSlot {
 
 const DRAG_START_PX = 6;
 const SWALLOW_CLICK_MS = 450;
-const BAR_HIT_PAD_PX = 28;
 
 function vibrate(): void {
   if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
@@ -291,6 +294,31 @@ export function bindDirectBarGestures(ctx: DirectBarGesturesHost): () => void {
 
   const setMoreToolsHighlight = (on: boolean): void => {
     ctx.accessoriesButton?.()?.toggleClass("is-drop-target", on);
+    ctx.moreMenu?.()?.toggleClass("is-drop-target", on);
+  };
+
+  /** Where `id`, carried from `before`, would land at (`x`, `y`) (more-tools-drop.ts). */
+  const targetAt = (x: number, y: number, id: BarItemId, before: ToolbarLayout): CarryTarget => {
+    const penRow = isPenSlot(id) ? (ctx.penRowTarget?.() ?? null) : null;
+    const toolbox = ctx.accessoriesButton?.() ?? null;
+    // A pen never shows as a More tools row (it goes back to the pen row), so the list takes none.
+    const menu = isPenSlot(id) ? null : (ctx.moreMenu?.() ?? null);
+    const canTuck =
+      (toolbox !== null || menu !== null) &&
+      ctx.preset() !== "essentials" &&
+      id !== "accessories" &&
+      !isPinnedIn(before, id);
+    return carryTarget(
+      x,
+      y,
+      {
+        bar: barEl.getBoundingClientRect(),
+        penRow: penRow?.getBoundingClientRect() ?? null,
+        toolbox: toolbox?.getBoundingClientRect() ?? null,
+        menu: menu?.isConnected ? menu.getBoundingClientRect() : null,
+      },
+      canTuck,
+    );
   };
 
   const setPenRowHighlight = (el: HTMLElement | null): void => {
@@ -446,41 +474,13 @@ export function bindDirectBarGestures(ctx: DirectBarGesturesHost): () => void {
       if (!hasDragged) return;
       draggedButton.addClass("is-dragging");
 
-      // 1. Pinned pen dragged down onto open pen row/pill unpins back into the pen row.
-      const penTarget = isPenSlot(draggedId) ? (ctx.penRowTarget?.() ?? null) : null;
-      const hittingPenRow =
-        penTarget !== null &&
-        pointInBox(e.clientX, e.clientY, penTarget.getBoundingClientRect(), 8);
-      setPenRowHighlight(hittingPenRow ? penTarget : null);
-      if (hittingPenRow) {
-        setMoreToolsHighlight(false);
-        if (!sameLayout(currentLayout, startLayout)) {
-          currentLayout = startLayout;
-          ctx.onPreviewLayout?.(startLayout);
-        }
-        return;
-      }
-
-      // 2. Non-pinned button dragged onto Toolbox tucks into More tools.
-      const accBtn = ctx.accessoriesButton?.() ?? null;
-      const canTuckToMore =
-        accBtn !== null &&
-        ctx.preset() !== "essentials" &&
-        draggedId !== "accessories" &&
-        !isPinnedIn(startLayout, draggedId);
-      const hittingMore =
-        canTuckToMore && pointInBox(e.clientX, e.clientY, accBtn.getBoundingClientRect(), 6);
-      setMoreToolsHighlight(hittingMore);
-      if (hittingMore) {
-        if (!sameLayout(currentLayout, startLayout)) {
-          currentLayout = startLayout;
-          ctx.onPreviewLayout?.(startLayout);
-        }
-        return;
-      }
-
-      // 3. Require the pointer to stay over the bar; releasing over the page cancels.
-      if (!pointInBox(e.clientX, e.clientY, barEl.getBoundingClientRect(), BAR_HIT_PAD_PX)) {
+      // A pinned pen over the open pen row goes back to it; a tool over the
+      // toolbox or the open More tools menu goes into More tools; off the
+      // bar, letting go cancels. Only over the bar does it take a place.
+      const target = targetAt(e.clientX, e.clientY, draggedId, startLayout);
+      setPenRowHighlight(target === "penRow" ? (ctx.penRowTarget?.() ?? null) : null);
+      setMoreToolsHighlight(target === "more");
+      if (target !== "bar") {
         if (!sameLayout(currentLayout, startLayout)) {
           currentLayout = startLayout;
           ctx.onPreviewLayout?.(startLayout);
@@ -520,24 +520,10 @@ export function bindDirectBarGestures(ctx: DirectBarGesturesHost): () => void {
     let returnedToPenRow = false;
 
     if (wasHeld && wasMode === "icon" && didDrag && before && id) {
-      const penTarget = isPenSlot(id) ? (ctx.penRowTarget?.() ?? null) : null;
-      returnedToPenRow =
-        penTarget !== null &&
-        pointInBox(e.clientX, e.clientY, penTarget.getBoundingClientRect(), 8);
-      const accBtn = ctx.accessoriesButton?.() ?? null;
-      const canTuckToMore =
-        accBtn !== null &&
-        ctx.preset() !== "essentials" &&
-        id !== "accessories" &&
-        !isPinnedIn(before, id);
-      tuckedToMore =
-        !returnedToPenRow &&
-        canTuckToMore &&
-        pointInBox(e.clientX, e.clientY, accBtn.getBoundingClientRect(), 6);
-      landedOnBar =
-        !returnedToPenRow &&
-        !tuckedToMore &&
-        pointInBox(e.clientX, e.clientY, barEl.getBoundingClientRect(), BAR_HIT_PAD_PX);
+      const target = targetAt(e.clientX, e.clientY, id, before);
+      returnedToPenRow = target === "penRow";
+      tuckedToMore = target === "more";
+      landedOnBar = target === "bar";
       if (landedOnBar && after) {
         after = computeBarPlacement(
           ctx,

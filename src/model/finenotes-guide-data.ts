@@ -161,8 +161,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Style and colours of FineNotes' bars and menus",
     words:
-      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, lagoon, graphite, high contrast, appearance",
-    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
+      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, clay, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, sakura, lagoon, graphite, high contrast, appearance",
+    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
     where:
       "Settings › General › Style and Colours. Also in Customize toolbar, and the commands Look: next style / Look: next colours.",
     settings: ["lookStyle", "lookPalette"],
@@ -786,9 +786,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Put a pen type away",
     words:
       "hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen",
-    what: "Hold a pen type in the pen's row and drag it well off the pill: let go and it leaves the row. Put-away pens wait under More pens in the pen menu; tap one to use it, and move it within the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.",
+    what: "Hold a pen type in the pen's row and drag it onto the pen menu's ⌄, which shows a crossed-out eye while a pen is held (or well off the pill): let go and it leaves the row. Hidden pens wait under Hidden pens in the pen's own menu (not a pinned or saved pen's); tap one to use it, or hold it and drag it back onto the row to bring it back for good. The pen in hand can go too: the next pen in the row takes over. The row always keeps two pens.",
     where:
-      "Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › More pens",
+      "Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › Hidden pens (hold one, drag it onto the row)",
     settings: ["penTypesHidden"],
   },
   {
@@ -1120,7 +1120,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Ruler (Ruler, Set square, Protractor)",
     words: "ruler, straight edge, set square, protractor, angle, draw straight line",
-    what: "A ruler over the page: one finger slides it, two turn it (snapped), the mouse slides it and Shift+wheel turns it. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping.",
+    what: "A ruler over the page: one finger or the mouse slides it, two fingers or the mouse on an end turn it (the cursor shows ↻ there), snapping lightly to each step, level and upright, and Shift+wheel over it turns it a step. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping.",
     where: "Toolbar › More tools › Ruler (its chevron, while it is out, picks the kind).",
     settings: ["ruler"],
     feature: "rulerUse",
@@ -3209,7 +3209,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Looks: style and colours of FineNotes' bars",
     words: "theme, look, style, colours, palette, Nord, Dracula, Catppuccin, glass, material, skin",
-    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages and ink stay as they are.",
+    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Graphite, High contrast). Pages and ink stay as they are.",
     where:
       'Settings › General › Style / Colours; command palette "Look: next style", "Look: next colours"',
     settings: ["lookStyle", "lookPalette"],

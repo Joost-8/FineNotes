@@ -45,6 +45,15 @@ export const RULER_SNAP_STEPS: readonly number[] = [0, 5, 15, 45];
 
 export const DEFAULT_RULER_SNAP = 15;
 
+/**
+ * How far either side of a snapped angle the snapping catches, degrees: a
+ * light catch, so a slow turn reads every whole degree on the dial and
+ * only rests a moment on each step (FineNotes#423: a pull of 5°, and 10°
+ * at level and upright, read 70, 75, 90 and 165, 180 to Joost). Under 1.5,
+ * the degree either side of a step can still be reached.
+ */
+export const RULER_SNAP_PULL = 1;
+
 /** Where the ruler lies: its frame's origin on screen and its turn. */
 export interface RulerPose {
   x: number;
@@ -302,24 +311,25 @@ export function hitsRuler(spec: RulerSpec, pose: RulerPose, p: RulerPt, slop = 0
 }
 
 /**
- * The magnetic pull of the angle snapping, degrees: `step` around each
- * multiple of the step, `cardinal` around level and upright, which never
- * swallows the neighbouring multiples. See {@link snapAngle}.
+ * The pull of the angle snapping, degrees: `step` around each multiple of
+ * the step, `cardinal` around level and upright. Both are the light
+ * {@link RULER_SNAP_PULL}, less for a step too small to hold it. See
+ * {@link snapAngle}.
  */
 export function snapTolerance(step: number): { step: number; cardinal: number } {
   if (!(step > 0)) return { step: 0, cardinal: 0 };
-  const tolerance = Math.min(step * 0.4, 5);
-  return { step: tolerance, cardinal: Math.min(tolerance * 2, step - tolerance) };
+  const tolerance = Math.min(step * 0.2, RULER_SNAP_PULL);
+  return { step: tolerance, cardinal: tolerance };
 }
 
 /** Rounding in a turn summed from finger angles must not push it out of a pull, degrees. */
 const SNAP_EPSILON = 1e-6;
 
 /**
- * A turn the fingers asked for, snapped: within a few degrees of a multiple
- * of `step` it settles on that multiple, and within twice that of level or
- * upright (0, 90, 180, 270) on those, so a ruler is easy to lay straight.
- * Between the pulls it turns freely. `step` 0 is no snapping at all.
+ * A turn the fingers or the mouse asked for, snapped: within a degree of a
+ * multiple of `step`, or of level or upright (0, 90, 180, 270), it settles
+ * there, so a ruler is easy to lay straight; between, it turns freely.
+ * `step` 0 is no snapping at all.
  */
 export function snapAngle(deg: number, step: number): number {
   const angle = normalizeAngle(deg);
@@ -502,16 +512,6 @@ export function protractorTicks(): ProtractorTick[] {
     ticks.push(tick);
   }
   return ticks;
-}
-
-/**
- * The ruler's angle as its readout shows it: how far it is from level,
- * 0–90°, whichever way round it lies and whichever way it leans (Apple's
- * ruler reads the same).
- */
-export function readoutAngle(angle: number): number {
-  const a = Math.abs(Math.round(normalizeAngle(angle))) % 180;
-  return a > 90 ? 180 - a : a;
 }
 
 /** What the settings keep of the ruler: its kind and the snapping. */
