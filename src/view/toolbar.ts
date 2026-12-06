@@ -210,7 +210,14 @@ import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
 import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
 import { movePenType, penTypeOrderOf, shownPenTypes, withoutHidden } from "../model/pen-type-order";
-import { bringBack, bringBackAt, offPill, putAway, putAwayPens } from "../model/pen-put-away";
+import {
+  bringBack,
+  bringBackAt,
+  offPill,
+  putAway,
+  putAwayPens,
+  takesOver,
+} from "../model/pen-put-away";
 import { bindPutAwayDrag } from "./put-away-drag";
 import { bindPillDrag } from "./pill-drag";
 import {
@@ -3724,22 +3731,24 @@ export class Toolbar {
           putAway:
             !this.practice && this.callbacks.onPenTypesHidden
               ? {
-                  // Faded only when letting go will put it away (not the pen in hand, nor the last other).
+                  // The eye only when letting go will put it away (the row keeps two pens).
                   off: (x, y) =>
                     offPill(x, y, this.optionsEl.getBoundingClientRect()) &&
-                    putAway(this.state.penTypesHidden, spec.id, this.activePenType().id, shown) !==
-                      null,
+                    putAway(this.state.penTypesHidden, spec.id, shown) !== null,
                   // The ⌄ after the row, while this pen can go.
                   target: () =>
-                    putAway(this.state.penTypesHidden, spec.id, this.activePenType().id, shown) &&
+                    putAway(this.state.penTypesHidden, spec.id, shown) &&
                     row.nextElementSibling?.hasClass("goodobsidian-chevron")
                       ? (row.nextElementSibling as HTMLElement)
                       : null,
                   onDrop: () => {
-                    const id = this.activePenType().id;
-                    const now = putAway(this.state.penTypesHidden, spec.id, id, shown);
-                    if (now) this.setPenTypesHidden(now);
-                    else this.buildOptions();
+                    const now = putAway(this.state.penTypesHidden, spec.id, shown);
+                    if (!now) return this.buildOptions();
+                    this.setPenTypesHidden(now);
+                    // The pen in hand hidden: the one beside it takes over.
+                    const next = spec.id === this.activePenType().id && takesOver(shown, spec.id);
+                    const nextSpec = next && PEN_TYPES.find((type) => type.id === next);
+                    if (nextSpec) this.choosePenType(nextSpec);
                   },
                 }
               : undefined,

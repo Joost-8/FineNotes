@@ -30,23 +30,30 @@ export function offPill(x: number, y: number, pill: ScreenBox, margin = PUT_AWAY
 }
 
 /**
- * The put-away list with `id` added, or `null` when it cannot go: the pen
- * in hand stays (the row would only show it again), and so does the last
- * pen the row has besides it.
+ * The put-away list with `id` added, or `null` when it cannot go: the row
+ * keeps two pens, or it would go, and a folded pill would lose its way to
+ * the pen menu with it. The pen in hand can go too: the pen beside it takes
+ * over (`takesOver`).
  */
 export function putAway<T extends string>(
   hidden: readonly T[] | undefined,
   id: T,
-  inHand: T,
   shown: readonly T[],
 ): T[] | null {
-  if (id === inHand) return null;
   if (!shown.includes(id)) return null;
-  // The row keeps one pen besides the one in hand, or it would go, and a
-  // folded pill would lose its way to the pen menu with it.
-  if (shown.filter((each) => each !== inHand).length <= 1) return null;
+  if (shown.filter((each) => each !== id).length < 2) return null;
   const now = (hidden ?? []).filter((each) => each !== id);
   return [...now, id];
+}
+
+/**
+ * The pen that takes over when the pen in hand, `id`, is hidden: the next
+ * one in the row, or for the last pen the one before it.
+ */
+export function takesOver<T extends string>(shown: readonly T[], id: T): T | null {
+  const at = shown.indexOf(id);
+  if (at < 0) return null;
+  return shown[at + 1] ?? shown[at - 1] ?? null;
 }
 
 /** The put-away list without `id`, or `null` when `id` was not put away. */

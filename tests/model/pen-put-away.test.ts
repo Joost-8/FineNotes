@@ -6,6 +6,7 @@ import {
   PUT_AWAY_PX,
   putAway,
   putAwayPens,
+  takesOver,
 } from "../../src/model/pen-put-away";
 
 const pill = { left: 100, top: 50, right: 400, bottom: 100 };
@@ -27,21 +28,36 @@ describe("offPill", () => {
 describe("putAway", () => {
   const shown = ["fountain", "ball", "brush"] as const;
   it("adds a pen the row shows", () => {
-    expect(putAway(undefined, "brush", "ball", shown)).toEqual(["brush"]);
-    expect(putAway(["calligraphy"], "brush", "ball", shown)).toEqual(["calligraphy", "brush"]);
+    expect(putAway(undefined, "brush", shown)).toEqual(["brush"]);
+    expect(putAway(["calligraphy"], "brush", shown)).toEqual(["calligraphy", "brush"]);
   });
-  it("never puts away the pen in hand", () => {
-    expect(putAway([], "ball", "ball", shown)).toBeNull();
+  it("puts away the pen in hand too", () => {
+    expect(putAway([], "ball", shown)).toEqual(["ball"]);
   });
   it("ignores a pen the row does not show", () => {
-    expect(putAway([], "highlighter", "ball", shown)).toBeNull();
+    expect(putAway([], "highlighter", shown)).toBeNull();
   });
-  it("keeps the last pen the row has besides the one in hand", () => {
-    expect(putAway(["fountain"], "brush", "ball", ["ball", "brush"])).toBeNull();
-    expect(putAway([], "brush", "ball", ["brush", "ball", "fountain"])).toEqual(["brush"]);
+  it("keeps two pens in the row", () => {
+    expect(putAway(["fountain"], "brush", ["ball", "brush"])).toBeNull();
+    expect(putAway([], "brush", ["brush", "ball", "fountain"])).toEqual(["brush"]);
   });
   it("lists a pen once", () => {
-    expect(putAway(["brush"], "brush", "ball", shown)).toEqual(["brush"]);
+    expect(putAway(["brush"], "brush", shown)).toEqual(["brush"]);
+  });
+});
+
+describe("takesOver", () => {
+  const shown = ["fountain", "ball", "brush"];
+  it("hands over to the next pen in the row", () => {
+    expect(takesOver(shown, "fountain")).toBe("ball");
+    expect(takesOver(shown, "ball")).toBe("brush");
+  });
+  it("hands the last pen over to the one before it", () => {
+    expect(takesOver(shown, "brush")).toBe("ball");
+  });
+  it("has none for a pen the row does not show, or a row of one", () => {
+    expect(takesOver(shown, "highlighter")).toBeNull();
+    expect(takesOver(["ball"], "ball")).toBeNull();
   });
 });
 
