@@ -2352,7 +2352,13 @@ export class Toolbar {
       // From More tools: the lasso in hand, its types and filters showing.
       this.caretMenus.set("select", (anchor) => {
         if (this.state.tool !== "select") this.tapTool("select", anchor);
-        if (this.popoverKind !== "lasso" && !this.dockedAcross()) this.toggleLassoPopover(anchor);
+        // Docked across, its types and filters are its row (docking design B).
+        if (!this.dockedAcross()) {
+          if (this.popoverKind !== "lasso") this.toggleLassoPopover(anchor);
+        } else if (!this.optionsVisible) {
+          this.optionsVisible = true;
+          this.showOptions(true);
+        }
       });
     }
     if (tool === "pen") {
@@ -2976,7 +2982,6 @@ export class Toolbar {
     this.fold(FOLD_RANK.guides, button, WRITING_GUIDES_ICON, label, (anchor) =>
       this.openGuidesFromMenu(anchor),
     );
-    this.caretMenus.set("guides", (anchor) => this.openGuidesFromMenu(anchor));
     this.guidesButton = button;
     return button;
   }
@@ -3052,7 +3057,11 @@ export class Toolbar {
     this.fold(FOLD_RANK.ruler, button, "ruler", t("toolbar.tool.ruler"), () =>
       this.callbacks.onRuler?.(),
     );
-    this.caretMenus.set("ruler", (anchor) => this.toggleRulerPopover(anchor));
+    // From More tools: out first, as its options act on the ruler on the page.
+    this.caretMenus.set("ruler", (anchor) => {
+      if (!button.hasClass("is-on")) this.callbacks.onRuler?.();
+      this.toggleRulerPopover(anchor);
+    });
     this.rulerButton = button;
     return button;
   }

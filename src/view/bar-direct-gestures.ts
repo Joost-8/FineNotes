@@ -301,7 +301,8 @@ export function bindDirectBarGestures(ctx: DirectBarGesturesHost): () => void {
   const targetAt = (x: number, y: number, id: BarItemId, before: ToolbarLayout): CarryTarget => {
     const penRow = isPenSlot(id) ? (ctx.penRowTarget?.() ?? null) : null;
     const toolbox = ctx.accessoriesButton?.() ?? null;
-    const menu = ctx.moreMenu?.() ?? null;
+    // A pen never shows as a More tools row (it goes back to the pen row), so the list takes none.
+    const menu = isPenSlot(id) ? null : (ctx.moreMenu?.() ?? null);
     const canTuck =
       (toolbox !== null || menu !== null) &&
       ctx.preset() !== "essentials" &&
