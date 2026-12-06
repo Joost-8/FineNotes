@@ -347,6 +347,8 @@ export interface GoodObsidianSettings {
   penColors?: string[];
   /** The pen types' order in the pen's row (`model/pen-type-order.ts`). Checked where it is read. */
   penTypeOrder?: string[];
+  /** Pen types left out of the pen's row (dragged off the row; `model/pen-put-away.ts`). Checked where it is read. */
+  penTypesHidden?: string[];
   /**
    * Each pen type's own colour and row (`model/pen-inks.ts`), so switching
    * pens brings each one's colours back. Checked where it is read.

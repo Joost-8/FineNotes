@@ -732,7 +732,8 @@ body:not(.is-mobile) .goodobsidian-view {
   border-color: var(--interactive-accent);
 }
 
-.goodobsidian-pen-types button.goodobsidian-pentype svg {
+.goodobsidian-pen-types button.goodobsidian-pentype svg,
+.goodobsidian-put-away-pens button.goodobsidian-pentype svg {
   width: 30px;
   height: 30px;
 }
@@ -803,6 +804,27 @@ body:not(.is-mobile) .goodobsidian-view {
 .goodobsidian-options button.goodobsidian-pentype.is-lifted {
   background: var(--background-modifier-hover);
   opacity: 0.4;
+}
+
+/* Off the pill, the held pen will be put away: its ghost fades and shrinks. */
+.goodobsidian-edit-ghost.is-putting-away {
+  opacity: 0.45;
+  transform: translate(-50%, -60%) scale(0.85);
+}
+
+/* More pens in the pen menu: the pens put away from the row, in a row. */
+.goodobsidian-put-away-pens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0 6px;
+}
+
+.goodobsidian-put-away-pens button.goodobsidian-pentype {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--text-muted);
 }
 
 /* A stroke width, drawn as a literal stroke; the active one is boxed. */

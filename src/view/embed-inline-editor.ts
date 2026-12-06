@@ -508,6 +508,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onPenColors: (colors) => plugin.savePenColors(colors),
         onReservedColors: (defined) => plugin.saveReservedColors(defined),
         onPenTypeOrder: (order) => plugin.savePenTypeOrder(order),
+        onPenTypesHidden: (hidden) => plugin.savePenTypesHidden(hidden),
         onPenInks: (inks) => plugin.savePenInks(inks),
         onPenStabilization: (all) => plugin.savePenStabilization(all),
         // A block's surface wears no pen cursor, so its pen settings offer none.

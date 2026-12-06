@@ -177,6 +177,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `highlighterAlpha`, `straightHighlighter`, `highlighterSnapText`
 - **Tip:** `snap`
 
+### Put a pen type away
+
+- **Id:** `penPutAway`
+- **What:** Hold a pen type in the pen's row and drag it well off the pill: let go and it leaves the row. Put-away pens wait under More pens in the pen menu; tap one to use it, and move it within the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.
+- **Where:** Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › More pens
+- **Words:** hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen
+- **Settings:** `penTypesHidden`
+
 ### Pen settings: Hide pen options while writing
 
 - **Id:** `hidePenOptionsWhileWriting`
@@ -207,10 +215,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Pen gestures: Scribble to erase
 
 - **Id:** `scribbleErase`
-- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too.
+- **What:** Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. The scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.
 - **Where:** With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, and Erase shapes and highlighter.
 - **Notes:** (pen tool only, not the highlighter)
-- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase
+- **Words:** scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase, scribble turns red, scribble preview, when does scribble erase
 - **Settings:** `penGestures`, `penGestures.scribbleErase`, `penGestures.scribbleErasesAll`
 - **Tip:** `scribble`
 

@@ -781,6 +781,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "snap",
   },
   {
+    id: "penPutAway",
+    area: "toolbar",
+    title: "Put a pen type away",
+    words:
+      "hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen",
+    what: "Hold a pen type in the pen's row and drag it well off the pill: let go and it leaves the row. Put-away pens wait under More pens in the pen menu; tap one to use it, and move it within the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.",
+    where:
+      "Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › More pens",
+    settings: ["penTypesHidden"],
+  },
+  {
     id: "hidePenOptionsWhileWriting",
     area: "toolbar",
     title: "Pen settings: Hide pen options while writing",
@@ -818,8 +829,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Pen gestures: Scribble to erase",
     words:
-      "scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase",
-    what: "Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too.",
+      "scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase, scribble turns red, scribble preview, when does scribble erase",
+    what: "Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. The scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.",
     where:
       "With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, and Erase shapes and highlighter.",
     notes: "(pen tool only, not the highlighter)",
