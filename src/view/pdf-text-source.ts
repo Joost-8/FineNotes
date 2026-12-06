@@ -25,6 +25,7 @@
 
 import { type App, type TFile, loadPdfJs } from "obsidian";
 import { type PdfAssets, pdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 import {
   type Matrix,
   type PdfTextItem,
@@ -40,6 +41,15 @@ import {
   readLinks,
 } from "../canvas/pdf-links";
 import { type PageGeometry, type PdfBackdrop, pdfFrameOf } from "../model/document";
+import {
+  type QuarterTurns,
+  composeMatrix,
+  mapBounds,
+  turnMatrix,
+  turnOf,
+  turnedSize,
+} from "../model/page-turn";
+import { layoutPlainText } from "../search/pdf-hits";
 import { classifyPage } from "../recognition/ocr/figures";
 import { wordsOfLayout } from "../recognition/ocr/ocr-text";
 import { parseWordList } from "../recognition/hwr/corrections";
@@ -178,6 +188,25 @@ function pageKey(path: string, page: number): string {
   return `${path}:${page}`;
 }
 
+/**
+ * Where a page's PDF lies, for its text and links: `size` is the area the
+ * PDF is fitted into as it lies (its frame, turned back if the page was
+ * rotated), and `toPage` takes that area's px to the page's.
+ */
+function sourcePlacement(
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+): { size: { width: number; height: number }; toPage: Matrix } {
+  const frame = pdfFrameOf(backdrop, geometry);
+  const turn = turnOf(backdrop);
+  const size = turnedSize({ width: frame.width, height: frame.height }, turn);
+  const toPage = composeMatrix(
+    [1, 0, 0, 1, frame.x, frame.y],
+    turnMatrix(turn, size.width, size.height),
+  );
+  return { size, toPage };
+}
+
 export class PdfTextCache implements OcrOwner {
   /** A page's text was read: whatever waits on it can look again. */
   onReady: ((path: string, page: number) => void) | null = null;
@@ -233,10 +262,13 @@ export class PdfTextCache implements OcrOwner {
     if (!text) return null;
     // Where the PDF sits on the page: the whole page, or its frame on a widened one.
     const frame = pdfFrameOf(backdrop, geometry);
-    const layoutKey = `${key}:${geometry.width}x${geometry.height}:${frame.x},${frame.y},${frame.width}x${frame.height}`;
+    const turn = turnOf(backdrop);
+    const layoutKey = `${key}:${geometry.width}x${geometry.height}:${frame.x},${frame.y},${frame.width}x${frame.height}:${turn}`;
     let layout = this.layouts.get(layoutKey);
     if (!layout) {
-      layout = layoutText(text.items, pdfToPage(text.viewport, text.source, frame));
+      const place = sourcePlacement(backdrop, geometry);
+      const toPage = composeMatrix(place.toPage, pdfToPage(text.viewport, text.source, place.size));
+      layout = layoutText(text.items, toPage);
       this.layouts.set(layoutKey, layout);
     }
     return layout;
@@ -249,9 +281,12 @@ export class PdfTextCache implements OcrOwner {
   peekLinks(backdrop: PdfBackdrop, geometry: PageGeometry): PageLink[] | null {
     const text = this.pages.get(pageKey(backdrop.path, backdrop.page));
     if (!text) return null;
-    return text.links.length === 0
-      ? []
-      : linksOnPage(text.links, text.viewport, text.source, pdfFrameOf(backdrop, geometry));
+    if (text.links.length === 0) return [];
+    const place = sourcePlacement(backdrop, geometry);
+    return linksOnPage(text.links, text.viewport, text.source, place.size).map((link) => ({
+      ...mapBounds(place.toPage, link),
+      target: link.target,
+    }));
   }
 
   /**
@@ -699,7 +734,11 @@ export class PdfTextCache implements OcrOwner {
     // pdf.js may detach the buffer it is handed; nothing here reads the
     // bytes again, so they are handed over without a copy, which a large
     // PDF on an iPad has no memory to spare for (#107).
-    return await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+    return await openPdf(
+      lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+      path,
+      false,
+    );
   }
 
   /**
@@ -716,8 +755,32 @@ export class PdfTextCache implements OcrOwner {
     const keep = Object.values(opCodes((await this.lib).OPS));
     const pages =
       (await worker.share(path)) ??
-      (await worker.open(path, await this.app.vault.readBinary(file)));
+      (await worker.open(path, await this.app.vault.readBinary(file), false));
     this.via.set(path, worker);
     return workerTextDocument(worker, path, pages, keep);
   }
+}
+
+/**
+ * A PDF page's text for search, the same however its page is turned: the
+ * page read upright, then the lines each quarter turn reads that upright
+ * reading leaves out (a slide's sideways words). It is kept per PDF page and
+ * shared by every notebook that shows the page, so it must not depend on
+ * one notebook's turn (#387). A line reads in one turn at most.
+ */
+export async function pdfSearchText(
+  cache: Pick<PdfTextCache, "layout">,
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+): Promise<string> {
+  const { turn: _turn, frame: _frame, ...plain } = backdrop;
+  const frame = pdfFrameOf(backdrop, geometry);
+  const source = turnedSize({ width: frame.width, height: frame.height }, turnOf(backdrop));
+  const texts: string[] = [];
+  for (const turn of [0, 1, 2, 3] as QuarterTurns[]) {
+    const at: PdfBackdrop = turn === 0 ? plain : { ...plain, turn };
+    const text = layoutPlainText(await cache.layout(at, turnedSize(source, turn)));
+    if (text) texts.push(text);
+  }
+  return texts.join("\n");
 }

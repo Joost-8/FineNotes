@@ -92,6 +92,7 @@ import {
 import { penCursorStyleOf } from "./view/pen-cursor";
 import { LearnWindow } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
+import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
@@ -311,11 +312,14 @@ export interface TransferReceipt {
 }
 import { FileMoveTracker } from "./view/file-moves";
 import { measurePdfPages } from "./view/pdf-pages";
+import { setUpPdfPasswords } from "./view/pdf-password-modal";
+import { pdfLabel, pdfPasswords } from "./view/pdf-password";
 import { NotebookPickModal } from "./view/notebook-pick-modal";
 import { readPdfOutline } from "./view/pdf-outline";
 import { SetPagesContents } from "./model/contents";
 import { addedEntries, outlineContents } from "./model/pdf-outline";
 import { VaultPdfSuggestModal } from "./view/pdf-import-modal";
+import { type PdfNotebookPick, askPdfNotebook } from "./view/pdf-notebook-ask";
 import type { AttachmentFolders, InkDocument, Page, ScrollDirection } from "./model/document";
 import { type ImageMenuContext, registerImageMenuEntry } from "./view/image-menu";
 import type { InkSurface } from "./view/ink-surface";
@@ -591,7 +595,13 @@ export default class GoodObsidianPlugin extends Plugin {
   });
 
   /** Known text (a corrected word, a text box, an answer) written in the writer's hand. */
-  readonly writeInHand = new WriteInHand(this.neaten);
+  readonly writeInHand = new WriteInHand(this.neaten, {
+    off: () => this.settings.writingNoticeOff,
+    turnOff: () => {
+      this.settings.writingNoticeOff = true;
+      void this.saveSettings();
+    },
+  });
 
   /** "Help improve Grape", in a build that has it (`view/sharing-load.ts`); else null. */
   sharing: SharingFeature | null = null;
@@ -688,6 +698,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // The chosen speech model shows under Settings › Models on this device from the start.
     this.speech.store();
     await this.setUpKeyStore();
+    setUpPdfPasswords(this.app);
     // A pen picked just before the plugin stops is still kept.
     this.register(() => {
       if (!this.lastPenTimer) return;
@@ -774,6 +785,8 @@ export default class GoodObsidianPlugin extends Plugin {
                   ? this.app.vault.readBinary(source.file)
                   : source.file.arrayBuffer(),
               source.kind === "vault" ? source.file.path : { name },
+              true,
+              true,
             );
           },
           stars: () => this.settings.libraryStars,
@@ -884,7 +897,7 @@ export default class GoodObsidianPlugin extends Plugin {
           item
             .setTitle(t("notebooks.menu.newFromPdf"))
             .setIcon(ICON_NEW_NOTEBOOK)
-            .onClick(() => void this.createNotebookFromPdf(file)),
+            .onClick(() => void this.createNotebookFromPdf(file, true, true)),
         );
         // Beside a notebook's notes, as a tab: the notebook is picked, opened on it.
         menu.addItem((item) =>
@@ -1147,7 +1160,8 @@ export default class GoodObsidianPlugin extends Plugin {
     this.addCommand({
       id: "next-look-style",
       name: t("notebooks.command.nextLookStyle"),
-      callback: () => void this.setLook(nextLook(LOOK_STYLES, this.settings.lookStyle), undefined),
+      callback: () =>
+        void this.setLook(nextLook(LOOK_STYLES, lookStyleOf(this.settings.lookStyle)), undefined),
     });
     this.addCommand({
       id: "next-look-palette",
@@ -1172,7 +1186,10 @@ export default class GoodObsidianPlugin extends Plugin {
       id: "create-notebook-from-pdf",
       name: t("notebooks.command.newFromPdf"),
       callback: () =>
-        new VaultPdfSuggestModal(this.app, (file) => void this.createNotebookFromPdf(file)).open(),
+        new VaultPdfSuggestModal(
+          this.app,
+          (file) => void this.createNotebookFromPdf(file, true, true),
+        ).open(),
     });
 
     this.notebookCommand(
@@ -2563,7 +2580,8 @@ export default class GoodObsidianPlugin extends Plugin {
     storePenPreferences(this.settings, patch);
     for (const view of this.openNotebooks()) {
       view.syncPenPreferences();
-      if (patch.cursor) view.setPenCursor(this.settings.penCursor);
+      // The highlighter's cursor shows its tip.
+      if (patch.cursor || patch.highlighterTip) view.setPenCursor(this.settings.penCursor);
       // Opacity is how highlights already on the page are drawn too.
       if (this.settings.highlighterAlpha !== alpha) view.setHighlighterAlpha();
     }
@@ -3118,6 +3136,10 @@ export default class GoodObsidianPlugin extends Plugin {
   fullScreen = false;
   /** The tab groups given the full-screen class, each to get its chrome back. */
   private fullScreenGroups = new Set<HTMLElement>();
+  /** The iPad's clock and battery, hidden with them (`system-status-bar.ts`). */
+  private statusBar = new SystemStatusBar(
+    Platform.isIosApp && Platform.isTablet ? findStatusBar(window) : null,
+  );
 
   /**
    * Full screen is a tablet's: there Obsidian's tab bar and view header take
@@ -3155,6 +3177,7 @@ export default class GoodObsidianPlugin extends Plugin {
     for (const group of this.fullScreenGroups) if (!groups.has(group)) group.removeClass(cls);
     for (const group of groups) group.addClass(cls);
     this.fullScreenGroups = groups;
+    this.statusBar.set(statusBarHidden(groups));
   }
 
   private installFullScreen(): void {
@@ -3166,11 +3189,14 @@ export default class GoodObsidianPlugin extends Plugin {
     this.registerEvent(this.app.workspace.on("layout-change", sync));
     this.registerEvent(this.app.workspace.on("active-leaf-change", sync));
     this.app.workspace.onLayoutReady(sync);
+    // Another vault opens by a reload that unloads no plugin.
+    this.registerDomEvent(window, "pagehide", () => this.statusBar.release());
     this.register(() => {
       for (const group of this.fullScreenGroups) {
         group.removeClass(GoodObsidianPlugin.FULL_SCREEN_CLASS);
       }
       this.fullScreenGroups.clear();
+      this.statusBar.release();
     });
   }
 
@@ -3650,6 +3676,8 @@ export default class GoodObsidianPlugin extends Plugin {
           folder,
           read,
           source.kind === "vault" ? source.file.path : { name },
+          true,
+          true,
         );
       },
       onCreate: ({ title, choices, folder, template }) => {
@@ -4264,7 +4292,7 @@ export default class GoodObsidianPlugin extends Plugin {
    * the last notebook choices for size and folder layout. The PDF is only
    * read: it stays where it is, and the notebook follows it if it moves.
    */
-  async createNotebookFromPdf(pdf: TFile, open = true): Promise<TFile | null> {
+  async createNotebookFromPdf(pdf: TFile, open = true, ask = false): Promise<TFile | null> {
     const folder = pdf.parent && !pdf.parent.isRoot() ? pdf.parent.path : "";
     return this.createNotebookFromPdfBytes(
       pdf.basename,
@@ -4273,6 +4301,7 @@ export default class GoodObsidianPlugin extends Plugin {
       () => this.app.vault.readBinary(pdf),
       pdf.path,
       open,
+      ask,
     );
   }
 
@@ -4327,7 +4356,8 @@ export default class GoodObsidianPlugin extends Plugin {
    * one from the device, whose bytes are saved beside the notebook first (a
    * notebook keeps its own files); or a vault PDF to `move` in beside it (the
    * inbox's). `folder` undefined is the new-notebook folder. The notebook, or
-   * `null` when none was made.
+   * `null` when none was made. `ask`: first the Import PDF dialog in its
+   * new-notebook form (pages, room for notes); the inbox and links never ask.
    */
   private async createNotebookFromPdfBytes(
     title: string,
@@ -4336,6 +4366,7 @@ export default class GoodObsidianPlugin extends Plugin {
     read: () => Promise<ArrayBuffer>,
     pdf: string | { name: string } | { move: TFile },
     open = true,
+    ask = false,
   ): Promise<TFile | null> {
     const progress = new Notice(t("notebooks.notice.readingPdf"), 0);
     let sizes: Array<{ width: number; height: number }>;
@@ -4343,7 +4374,9 @@ export default class GoodObsidianPlugin extends Plugin {
     try {
       bytes = await read();
       // pdf.js may take the buffer it is given: measure a copy, keep the original.
-      sizes = await measurePdfPages(bytes.slice(0));
+      // A notebook made by hand asks again for a PDF whose dialog was cancelled.
+      pdfPasswords.askAgain(pdfLabel(pdf));
+      sizes = await measurePdfPages(bytes.slice(0), pdfLabel(pdf));
     } catch (error) {
       new Notice(t("notebooks.notice.pdfUnreadable", { reason: errorMessage(error) }), 8000);
       return null;
@@ -4354,8 +4387,17 @@ export default class GoodObsidianPlugin extends Plugin {
       new Notice(t("notebooks.notice.pdfEmpty"));
       return null;
     }
+    const chosen = ask
+      ? await askPdfNotebook(this.app, {
+          name: title,
+          bytes,
+          sizes,
+          choices,
+        })
+      : {};
+    if (!chosen) return null;
     // The PDF's own outline becomes the notebook's contents (discussion #185).
-    const outline = await readPdfOutline(bytes);
+    const outline = await readPdfOutline(bytes, pdfLabel(pdf));
     let outlined = 0;
     const withOutline = (doc: InkDocument, path: string): InkDocument => {
       const contents = outlineContents(doc, path, outline);
@@ -4372,6 +4414,7 @@ export default class GoodObsidianPlugin extends Plugin {
       sizes,
       open,
       withOutline,
+      chosen,
     );
     if (made && outlined > 0) {
       const view = this.app.workspace
@@ -4394,6 +4437,7 @@ export default class GoodObsidianPlugin extends Plugin {
     sizes: Array<{ width: number; height: number }>,
     open: boolean,
     shape: (doc: InkDocument, path: string) => InkDocument,
+    chosen: Partial<PdfNotebookPick> = {},
   ): Promise<TFile | null> {
     const ownFolder = this.settings.notebookOwnFolder;
     if (typeof pdf === "string") {
@@ -4402,7 +4446,7 @@ export default class GoodObsidianPlugin extends Plugin {
         choices,
         folder,
         (heading, attachments) =>
-          shape(buildPdfNotebook(choices, heading, attachments, pdf, sizes), pdf),
+          shape(buildPdfNotebook(choices, heading, attachments, pdf, sizes, false, chosen), pdf),
         ownFolder,
         open,
       );
@@ -4423,7 +4467,10 @@ export default class GoodObsidianPlugin extends Plugin {
         }
         if ("move" in pdf) await this.app.fileManager.renameFile(pdf.move, path);
         else await this.app.vault.createBinary(path, bytes);
-        return shape(buildPdfNotebook(choices, heading, attachments, path, sizes), path);
+        return shape(
+          buildPdfNotebook(choices, heading, attachments, path, sizes, false, chosen),
+          path,
+        );
       },
       ownFolder,
       open,

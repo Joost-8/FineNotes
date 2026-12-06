@@ -42,6 +42,8 @@ export const MIN_TEXT_SIZE = 12;
  * anything narrower to this on load, so an importer must not write one.
  */
 export const MIN_TEXT_BOX_WIDTH = 80;
+/** The loader raises a fixed height to this (`normalizeTextBox`). */
+export const MIN_TEXT_BOX_HEIGHT = 24;
 export const MAX_TEXT_SIZE = 400;
 
 /** The size dropdown. 22 is the size every box was created at before 0.5. */

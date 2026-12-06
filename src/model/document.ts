@@ -316,10 +316,18 @@ export interface SyntheticBackdrop {
    * is plain paper. Absent: the whole page.
    */
   frame?: PdfFrame;
+  /**
+   * `true`: the arrange editor scaled this page's frame, so the page's own
+   * size is the sheet the user chose, and a page added after it takes that
+   * size, not the frame's. Stored only as `true`, and only with a frame.
+   */
+  sheet?: true;
   /** The paper drawn in the margin beside the frame; absent: plain. */
   marginPaper?: MarginPaper;
   /** The margin paper's pitch, page px ({@link MarginSpacing}). */
   marginSpacing?: number;
+  /** {@link PageTurn}: the page was rotated (Rotate page). */
+  turn?: PageTurn;
   /** Rule/grid pitch in page px. Ignored for "blank". Default per ruling. */
   spacing?: number;
   /** Rule colour, hex. Default per ruling. */
@@ -407,11 +415,27 @@ export interface PdfBackdrop {
    * space. Absent means the whole page, as before.
    */
   frame?: PdfFrame;
+  /**
+   * `true`: the arrange editor scaled this page's frame, so the page's own
+   * size is the sheet the user chose, and a page added after it takes that
+   * size, not the frame's. Stored only as `true`, and only with a frame.
+   */
+  sheet?: true;
   /** The paper drawn in the margin beside the frame; absent: plain. */
   marginPaper?: MarginPaper;
   /** The margin paper's pitch, page px ({@link MarginSpacing}). */
   marginSpacing?: number;
+  /** {@link PageTurn}: the page was rotated (Rotate page). */
+  turn?: PageTurn;
 }
+
+/**
+ * Quarter turns clockwise the paper or PDF page is drawn at, after Rotate
+ * page (`model/page-turn.ts`). The page's geometry is already the turned
+ * one; the source (the PDF page, the ruling) is drawn turned into it, so
+ * its rasters and text stay the ones it always had. Absent: as it lies.
+ */
+export type PageTurn = 1 | 2 | 3;
 
 /** A margin's paper (`model/page-margin.ts`); absent on a backdrop means plain. */
 export type MarginPaper = "lined" | "grid" | "dotted";

@@ -8,6 +8,10 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { type Page, type Stroke, blankPage } from "../../src/model/document";
 import { type GuardStore, ReadingGuard } from "../../src/recognition/reading-guard";
+import { ReadingStoppedError } from "../../src/recognition/hwr/page-run";
+import { pageContentHash } from "../../src/recognition/page-transcripts";
+import { WriteHold } from "../../src/view/write-hold";
+import { WordCheckTimer } from "../../src/view/word-check-timer";
 import type { InkView as InkViewClass } from "../../src/view/ink-view";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -48,7 +52,14 @@ function storage(initial?: string): GuardStore & { value: string | undefined } {
 const reading = { lines: [], segment: 0, wordGap: 1 };
 
 /** A view without its DOM: the members the reading loop uses. */
-function view(readPage: (strokes: unknown) => Promise<unknown>, guard: ReadingGuard) {
+function view(
+  readPage: (
+    strokes: unknown,
+    keep: unknown,
+    context: { signal?: AbortSignal },
+  ) => Promise<unknown>,
+  guard: ReadingGuard,
+) {
   const doc = { pages: pages() };
   const members = {
     surface: { currentPage: 0 },
@@ -60,6 +71,12 @@ function view(readPage: (strokes: unknown) => Promise<unknown>, guard: ReadingGu
     checkedWords: new Map(),
     pageReadings: new Map(),
     penIsDown: false,
+    readStop: new AbortController(),
+    calcNotes: { penDown: vi.fn() },
+    columnNotes: { penDown: vi.fn() },
+    writeHold: new WriteHold(),
+    quietTimer: 0,
+    wordCheckWait: new WordCheckTimer(() => undefined),
     deviceTimer: 0,
     plugin: {
       readingGuard: guard,
@@ -118,6 +135,85 @@ describe("reading pages on the device", () => {
     // Not kept for suggestions: checking words is off.
     // The page goes with the notebook's own words and the word list (none here).
     expect(read).toHaveBeenLastCalledWith(v.doc.pages[1].strokes, false, expect.any(Object));
+  });
+
+  it("stops the page being read when the pen lands, and blames no page (#275)", async () => {
+    const store = storage();
+    const guard = new ReadingGuard(store, "1");
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    const stopped = vi.fn();
+    const { v, next } = view(
+      (_strokes, _keep, context) =>
+        new Promise((resolve, reject) => {
+          context.signal?.addEventListener("abort", () => {
+            stopped();
+            reject(new ReadingStoppedError());
+          });
+          // Without a stop the page is read to its end.
+          setTimeout(() => resolve(reading), 500);
+        }),
+      guard,
+    );
+    const reads = next();
+    await vi.waitFor(() => expect(v.plugin.handwriting.readPage).toHaveBeenCalledOnce());
+    expect(stopped).not.toHaveBeenCalled();
+    const pen = v as unknown as { penActivity(down: boolean): void; quietTimer: number };
+    pen.penActivity(true);
+    clearTimeout(pen.quietTimer);
+    await reads;
+    vi.unstubAllGlobals();
+    expect(stopped).toHaveBeenCalledOnce();
+    expect(guard.skipped("A.notebook.md").size).toBe(0);
+    expect(JSON.parse(store.value as string).reading).toBeNull();
+    expect(v.writeTranscripts).not.toHaveBeenCalled();
+    // Again once the pen has rested, not the next page at once.
+    expect(v.scheduleDeviceReading).toHaveBeenCalledWith();
+    expect(v.deviceBusy).toBe(false);
+  });
+
+  it("stops a read whose pen landed while the model loaded (#275)", async () => {
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    const { v, next } = view(
+      async (_strokes, _keep, context) => {
+        if (context.signal?.aborted) throw new ReadingStoppedError();
+        return reading;
+      },
+      new ReadingGuard(storage(), "1"),
+    );
+    let loaded = (): void => {};
+    v.plugin.handwriting.model.mockReturnValueOnce(
+      new Promise((done) => (loaded = () => done({}))),
+    );
+    const reads = next();
+    await vi.waitFor(() => expect(v.plugin.handwriting.model).toHaveBeenCalled());
+    const pen = v as unknown as { penActivity(down: boolean): void; quietTimer: number };
+    pen.penActivity(true);
+    clearTimeout(pen.quietTimer);
+    loaded();
+    await reads;
+    vi.unstubAllGlobals();
+    expect(v.writeTranscripts).not.toHaveBeenCalled();
+    expect(v.scheduleDeviceReading).toHaveBeenCalledWith();
+  });
+
+  it("finds the next page although a page is removed between two slices (#275)", async () => {
+    const { v, next } = view(async () => reading, new ReadingGuard(storage(), "1"));
+    // The first page read: the search hashes it, pauses, and goes on to the second.
+    v.deviceRead.set("p1", pageContentHash(v.doc.pages[0]));
+    let t = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => (t += 10));
+    vi.stubGlobal("window", {
+      clearTimeout,
+      setTimeout: (done: () => void, ms: number) => {
+        v.doc.pages.splice(1, 1); // undo of "add page", meanwhile
+        return setTimeout(done, ms);
+      },
+    });
+    await next();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    expect(v.deviceBusy).toBe(false);
+    expect(v.plugin.handwriting.readPage).toHaveBeenCalledOnce();
   });
 
   it("blames no page when the model fails to load", async () => {

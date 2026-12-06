@@ -118,7 +118,7 @@ export interface TextWorker {
   /** One more use of `path` if it is open there already: its page count, else `null`. */
   share(path: string): Promise<number | null>;
   /** Open `bytes` (handed over) as `path` there: its page count. */
-  open(path: string, bytes: ArrayBuffer): Promise<number>;
+  open(path: string, bytes: ArrayBuffer, interactive?: boolean): Promise<number>;
   /** `page` is 0-based. */
   pageText(path: string, page: number): Promise<WorkerPageText>;
   operators(

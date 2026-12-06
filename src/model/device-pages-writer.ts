@@ -36,7 +36,8 @@ import {
   explodeStored,
   orderKeyAt,
 } from "./device-pages-union";
-import { metaFileText, pageFileText, payloadHash } from "./device-pages";
+import { metaFileText, pageFileText, payloadHash, payloadHashSteps } from "./device-pages";
+import { type Steps, finish } from "./steps";
 import { type FormatFeature, payloadLabel } from "./format-features";
 import { orderKeys } from "./order-keys";
 import { type VersionVector, joinVersionVectors, readDot } from "./provenance";
@@ -535,8 +536,16 @@ export function movedNotebook(
   path: string,
   loaded: string,
 ): { id: string; payload: string } | null {
+  return finish(movedNotebookSteps(path, loaded));
+}
+
+/** {@link movedNotebook} a slice at a time (`steps.ts`): its hash reads the whole notebook. */
+export function* movedNotebookSteps(
+  path: string,
+  loaded: string,
+): Steps<{ id: string; payload: string } | null> {
   const text = loaded.trim();
-  const id = payloadHash(`${path}\n${text}`).slice(0, 8);
+  const id = (yield* payloadHashSteps(`${path}\n${text}`)).slice(0, 8);
   const payload = withPagesIdOrNull(text, id);
   return payload === null ? null : { id, payload };
 }

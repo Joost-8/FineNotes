@@ -151,7 +151,8 @@ export class VaultPaperLibrary implements PaperLibraryHost {
         } else {
           entries = paperEntries(
             file.path,
-            await measurePdfPages(await this.app.vault.readBinary(file)),
+            // Listing templates never asks: a locked one is opened when it is used.
+            await measurePdfPages(await this.app.vault.readBinary(file), file.path, false),
           );
         }
         this.sizes.set(file.path, { stamp, entries });
@@ -265,7 +266,7 @@ export class VaultPaperLibrary implements PaperLibraryHost {
       const kind = paperFileKind(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 16)));
       if (!kind) throw new Error(t("notebooks.library.wrongKind"));
       const pdf = kind === "pdf" ? new Uint8Array(bytes) : await pictureAsPdf(bytes, label);
-      const pages = await measurePdfPages(pdf.slice().buffer);
+      const pages = await measurePdfPages(pdf.slice().buffer, name);
       if (pages.length === 0) throw new Error(t("notebooks.library.noPages"));
       const folder = this.folder;
       if (!this.app.vault.getFolderByPath(folder)) {

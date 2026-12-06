@@ -527,6 +527,7 @@ const SHORTCUT_ICONS: Record<string, string> = {
   "view.zoom-fit": "maximize-2",
   "view.next-page": "arrow-down",
   "view.previous-page": "arrow-up",
+  "view.search": "search",
   "view.fullscreen": "expand",
   "view.shortcuts": "circle-help",
   "bar.image": "image-plus",
@@ -2022,6 +2023,17 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
               "support",
             ]),
             "debugHud",
+          ),
+          // An experiment for Android's ink delay (FineNotes#287), off.
+          this.tile(
+            toggle("predictInk", t("settings.predictInk.name"), t("settings.predictInk.line"), [
+              "prediction",
+              "latency",
+              "lag",
+              "delay",
+              "experimental",
+            ]),
+            "fast-forward",
           ),
         ],
       ],

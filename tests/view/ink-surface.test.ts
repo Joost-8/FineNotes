@@ -14,6 +14,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PointerDebugRecord } from "../../src/input/pointer-controller";
 import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/freehand";
+import { PenPrediction } from "../../src/ink/predicted-tail";
 import { StrokeBuilder } from "../../src/ink/stroke-builder";
 import { ALL_INK, eraserFilterOf } from "../../src/ink/stroke-eraser";
 import { WHEEL_PULL_REST, layoutPages } from "../../src/canvas/page-layout";
@@ -2340,6 +2341,7 @@ describe("the wet stroke", () => {
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
+      prediction: new PenPrediction(),
       builder,
       activePage: { index: 0 },
       snap: null,
@@ -2362,6 +2364,23 @@ describe("the wet stroke", () => {
     expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0] }]);
   });
 
+  it("draws the pen's guesses only as a short tail on the frame, never in the stroke (#287)", () => {
+    const { builder, surface, frame } = writing(false);
+    Object.assign(surface, {
+      toPage: (_box: unknown, s: { x: number; y: number }) => s,
+      atFitZoom: (n: number) => n,
+    });
+    builder.add({ x: 0, y: 0, pressure: 0.5 });
+    builder.add({ x: 5, y: 0, pressure: 0.5 });
+    const prediction = surface.prediction as PenPrediction;
+    prediction.set([{ x: 30, y: 0 }], 0);
+    // Cut at PREDICT_MAX_PX (6) past the pen's last point.
+    expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0, 11, 0] }]);
+    expect(builder.points()).toHaveLength(6);
+    prediction.clear();
+    expect(frame()).toEqual([{ width: 3, pts: [0, 0, 2.5, 0, 5, 0] }]);
+  });
+
   it("tells the renderer nothing about sticky notes: wet and dry ink share one colour mapping", () => {
     const calls: unknown[][] = [];
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
@@ -2370,6 +2389,7 @@ describe("the wet stroke", () => {
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
+      prediction: new PenPrediction(),
       builder,
       activePage: { index: 0 },
       snap: null,
@@ -2962,6 +2982,7 @@ describe("pens and shortcuts (FineNotes#25)", () => {
       baseScale: 1,
       userZoom: 1,
       pinch: null,
+      callbacks: {},
       surfaceEl: {
         toggleClass: (name: string, on: boolean) => classes.set(name, on),
         removeClass: (name: string) => classes.set(name, false),
@@ -3004,6 +3025,7 @@ describe("pens and shortcuts (FineNotes#25)", () => {
         userZoom: 1,
         pinch: null,
         renderer: { highlighterAlpha: 0.4 },
+        callbacks: {},
         surfaceEl: {
           toggleClass: (name: string, on: boolean) => classes.set(name, on),
           removeClass: (name: string) => classes.set(name, false),
@@ -3025,6 +3047,22 @@ describe("pens and shortcuts (FineNotes#25)", () => {
       expect(hover).toMatch(/^url\("data:image\/svg\+xml,.*"\) \d+ \d+, crosshair$/);
       expect(decodeURIComponent(hover)).toContain("fill='#2563eb'");
       expect(decodeURIComponent(down)).toContain("r='1'");
+    });
+
+    it("shows the highlighter's tip: a circle, or a bar with the chisel", () => {
+      let tip = "round";
+      const { surface, props } = inkSurface({
+        toolState: { tool: "highlighter", penType: "ball", color: "#facc15", size: 4 },
+        callbacks: { highlighterTip: () => tip },
+      });
+      run(surface, "setPenCursor", "ink");
+      tip = "chisel";
+      run(surface, "refreshPenCursor");
+      expect(props).toHaveLength(2);
+      const [round, chisel] = props.map((p) => decodeURIComponent(p["--goodobsidian-pen-cursor"]));
+      expect(round).toContain("<circle");
+      expect(round).not.toContain("<rect");
+      expect(chisel).toContain("<rect");
     });
 
     it("draws again only when the tool, colour, width or zoom changes it", () => {
@@ -3406,6 +3444,7 @@ describe("writing in the Zoom box", () => {
   function boxSurface(extra: State = {}): State {
     return surfaceWith({
       zoomBox: { pageId: "p1", box: { ...box }, originX: box.x },
+      prediction: new PenPrediction(),
       zoomCanvas: {
         getBoundingClientRect: () => ({ left: 10, top: 20, width: 400, height: 200 }),
       },
@@ -3520,6 +3559,7 @@ describe("an Alt press with the Zoom box on", () => {
     const s = surfaceWith({
       toolState: { tool, zoomBox: true },
       zoomBox: null,
+      prediction: new PenPrediction(),
       callbacks: {},
       pressOverrideOf: (press: { altKey?: boolean }) => (press.altKey ? "zoom" : null),
       startZoomMarquee: () => {

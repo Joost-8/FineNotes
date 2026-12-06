@@ -53,6 +53,7 @@ vi.mock("../../src/view/dialog-keyboard", () => ({
   },
 }));
 vi.mock("../../src/view/enter-key", () => ({ onEnterKey: () => undefined }));
+import type { PdfImportOptions } from "../../src/view/pdf-import-modal";
 const { PdfImportModal, VaultPdfSuggestModal } = await import("../../src/view/pdf-import-modal");
 const { Setting } = await import("../fakes/obsidian");
 beforeEach(() => {
@@ -67,7 +68,8 @@ function open(insert = vi.fn(async (_pages: number[]) => true)) {
     modal: modal as unknown as InstanceType<typeof Modal>,
     insert,
     range: Setting.created[1],
-    buttons: Setting.created[2],
+    room: Setting.created[2],
+    buttons: Setting.created[3],
   };
 }
 describe("PDF import dialog", () => {
@@ -75,7 +77,7 @@ describe("PDF import dialog", () => {
     const { modal, insert, range, buttons } = open();
     expect(range.settingEl.hidden).toBe(true);
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5]);
+    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "none");
     expect(modal.isOpen).toBe(false);
   });
   it("imports selected pages in entered order and deduplicates them", async () => {
@@ -84,7 +86,7 @@ describe("PDF import dialog", () => {
     expect(range.settingEl.hidden).toBe(false);
     await range.texts[0].type("5, 3-1, 5");
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([4, 2, 1, 0]);
+    expect(insert).toHaveBeenCalledWith([4, 2, 1, 0], "none");
   });
   it("rejects an invalid page before saving anything, and allows correction", async () => {
     const { modal, insert, range, buttons } = open();
@@ -96,7 +98,7 @@ describe("PDF import dialog", () => {
     expect(modal.isOpen).toBe(true);
     await range.texts[0].type("2-3");
     await buttons.button("Import").click();
-    expect(insert).toHaveBeenCalledWith([1, 2]);
+    expect(insert).toHaveBeenCalledWith([1, 2], "none");
   });
   it("cancel changes nothing", async () => {
     const { insert, modal, buttons } = open();
@@ -134,6 +136,100 @@ describe("PDF import dialog", () => {
     await buttons.button("Import").click();
     expect(modal.isOpen).toBe(true);
     expect(state.notices[0]).toContain("Disk full");
+  });
+  describe("Arrange… (the editor, from the Room for notes row)", () => {
+    const ARRANGED = {
+      arrangement: {
+        sheet: { width: 1024, height: 1448 },
+        frameShare: 0.7,
+        alignX: 0.5,
+        alignY: 0,
+      },
+      paper: "lined" as const,
+    };
+    function openArranging(arrange: NonNullable<PdfImportOptions["arrange"]>, create = false) {
+      const insert = vi.fn(async (_pages: number[], _room: unknown) => true);
+      const modal = new PdfImportModal({} as never, "Lecture.pdf", 6, insert, undefined, {
+        arrange,
+        create,
+      });
+      const first = Setting.created.length;
+      modal.open();
+      return {
+        modal: modal as unknown as InstanceType<typeof Modal>,
+        insert,
+        range: Setting.created[first + 1],
+        room: Setting.created[first + 2],
+        buttons: Setting.created[first + 3],
+      };
+    }
+    it("is a fourth icon, only where the editor is offered", async () => {
+      const { room } = openArranging(vi.fn(async () => null));
+      const choices = room.controlEl.children[0].children;
+      expect(choices.map((b) => b.getAttribute("aria-label"))).toEqual([
+        "None",
+        "Beside each page",
+        "Below each page",
+        "Arrange…",
+      ]);
+    });
+    it("opens the editor on the first chosen page, and imports with what it returned", async () => {
+      const arrange = vi.fn(async () => ARRANGED);
+      const { room, range, buttons, insert, modal } = openArranging(arrange);
+      state.changes[0]("custom");
+      await range.texts[0].type("4, 2");
+      room.controlEl.children[0].children[3].dispatch("click");
+      await buttons.button("Import").click();
+      expect(arrange).toHaveBeenCalledWith(3, null);
+      expect(insert).toHaveBeenCalledWith([3, 1], ARRANGED);
+      expect(modal.isOpen).toBe(false);
+      // The next dialog starts on the arrangement, and hands it back to the editor.
+      const next = vi.fn(async () => null);
+      const again = openArranging(next);
+      const marks = again.room.controlEl.children[0].children.map((b) =>
+        b.getAttribute("aria-checked"),
+      );
+      expect(marks).toEqual(["false", "false", "false", "true"]);
+      await again.buttons.button("Import").click();
+      expect(next).toHaveBeenCalledWith(0, ARRANGED);
+      // Closing the editor without Done imports nothing and keeps the dialog.
+      expect(again.insert).not.toHaveBeenCalled();
+      expect(again.modal.isOpen).toBe(true);
+      // Put the remembered room back for the tests after this one.
+      again.room.controlEl.children[0].children[0].dispatch("click");
+      await again.buttons.button("Import").click();
+      expect(again.insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "none");
+    });
+    it("as a new notebook says Create, and its title and summary are the notebook's", async () => {
+      const { modal, buttons, insert } = openArranging(
+        vi.fn(async () => null),
+        true,
+      );
+      expect(modal.titleEl.text).toBe("New notebook from PDF");
+      expect(Setting.created[0].settingEl).toBeDefined();
+      await buttons.button("Create").click();
+      expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "none");
+    });
+  });
+  // Last in the file: the room chosen is remembered for the next dialog (discussion #383).
+  it("asks for room for notes, none at first, and remembers the choice", async () => {
+    const { room, buttons, insert } = open();
+    const choices = room.controlEl.children[0].children;
+    expect(choices.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "None",
+      "Beside each page",
+      "Below each page",
+    ]);
+    expect(choices.map((b) => b.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    choices[2].dispatch("click");
+    expect(choices[2].getAttribute("aria-checked")).toBe("true");
+    await buttons.button("Import").click();
+    expect(insert).toHaveBeenCalledWith([0, 1, 2, 3, 4, 5], "below");
+    const again = open();
+    const marks = again.room.controlEl.children[0].children.map((b) =>
+      b.getAttribute("aria-checked"),
+    );
+    expect(marks).toEqual(["false", "false", "true"]);
   });
   it("browses the vault's folders that hold PDFs, opens one in place, and takes a PDF", () => {
     const files = [

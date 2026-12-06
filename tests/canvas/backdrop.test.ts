@@ -358,13 +358,47 @@ describe("drawMissingSource", () => {
     expect(ctx.depth).toBe(0);
   });
 
-  it("clips the label so a long vault path cannot run off the page", () => {
-    const ctx = fakeContext();
-    drawMissingSource(asCanvasContext(ctx), A4, LIGHT_PAPER, "x".repeat(400));
-    const clipAt = ctx.ops.findIndex((o) => o.op === "clip");
-    const textAt = ctx.ops.findIndex((o) => o.op === "fillText");
-    expect(clipAt).toBeGreaterThanOrEqual(0);
-    expect(textAt).toBeGreaterThan(clipAt);
+  it("wraps a long vault path inside its box, and stops a very long one", () => {
+    const texts = (label: string) => {
+      const ctx = fakeContext();
+      drawMissingSource(asCanvasContext(ctx), A4, LIGHT_PAPER, label);
+      const box = ctx.ops.find((o) => o.op === "strokeRect") as {
+        x: number;
+        w: number;
+        y: number;
+        h: number;
+      };
+      const size = parseFloat(ctx.font);
+      const lines = ctx.ops.filter((o) => o.op === "fillText") as Array<{
+        text: string;
+        x: number;
+        y: number;
+      }>;
+      for (const line of lines) {
+        // Centred: half its width either side of x.
+        const half = line.text.length * size * 0.25;
+        expect(line.x - half).toBeGreaterThanOrEqual(box.x);
+        expect(line.x + half).toBeLessThanOrEqual(box.x + box.w);
+        expect(line.y).toBeLessThan(box.y + box.h);
+      }
+      return lines.map((line) => line.text);
+    };
+    const path = "University/Second year/Algorithms and data structures/W3 Hashing.pdf";
+    const wrapped = texts(`Missing PDF — ${path}`);
+    expect(wrapped.length).toBeGreaterThan(1);
+    expect(wrapped.join(" ")).toBe(`Missing PDF — ${path}`);
+    const long = texts(`Missing PDF — ${"folder/".repeat(200)} W3 Hashing.pdf`);
+    expect(long.length).toBe(5);
+    expect(long.at(-1)).toContain("Hashing.pdf");
+  });
+
+  it("is large enough to read with the whole page in view, on slides and paper alike", () => {
+    for (const geometry of [A4, { width: 1820, height: 1024 }]) {
+      const ctx = fakeContext();
+      drawMissingSource(asCanvasContext(ctx), geometry, LIGHT_PAPER, "missing");
+      // On an iPad a page's width is about 800 px.
+      expect((parseFloat(ctx.font) * 800) / geometry.width).toBeGreaterThanOrEqual(16);
+    }
   });
 
   it("keeps the marker box inside a narrow page", () => {
@@ -406,8 +440,8 @@ describe("SyntheticBackdropRenderer", () => {
     return renderer
       .draw(asCanvasContext(ctx), { kind: "pdf", path: "Slides/week1.pdf", page: 2 }, A4)
       .then(() => {
-        const label = ctx.ops.find((o) => o.op === "fillText") as { text: string };
-        expect(label.text).toContain("Slides/week1.pdf");
+        const label = ctx.ops.filter((o) => o.op === "fillText") as Array<{ text: string }>;
+        expect(label.map((line) => line.text).join(" ")).toContain("Slides/week1.pdf");
         // The paper is still painted, so ink drawn after this is visible.
         expect(ctx.ops.some((o) => o.op === "fillRect")).toBe(true);
       });

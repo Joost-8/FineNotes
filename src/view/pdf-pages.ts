@@ -6,6 +6,7 @@
 
 import { loadPdfJs } from "obsidian";
 import { type PdfAssets, pdfAssets } from "./pdf-worker";
+import { openPdf } from "./pdf-password";
 
 // The slice of pdf.js used here. `loadPdfJs()` is typed `Promise<any>`, and
 // `any` is an error in this repo (pdf-backdrop.ts types its own slice too).
@@ -39,10 +40,15 @@ interface PdfJsLike {
  */
 export async function measurePdfPages(
   bytes: ArrayBuffer,
+  label?: string,
+  interactive = true,
 ): Promise<Array<{ width: number; height: number }>> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-  const doc = await lib.getDocument({ data: new Uint8Array(bytes.slice(0)), ...pdfAssets() })
-    .promise;
+  const doc = await openPdf(
+    lib.getDocument({ data: new Uint8Array(bytes.slice(0)), ...pdfAssets() }),
+    label,
+    interactive,
+  );
   try {
     const sizes: Array<{ width: number; height: number }> = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -66,9 +72,15 @@ const PICTURE_EDGE = 2000;
  * longer side: what a PDF placed on a page as a picture looks like. Rejects
  * when the bytes are not a readable PDF.
  */
-export async function rasterizePdfFirstPage(bytes: Uint8Array): Promise<Uint8Array> {
+export async function rasterizePdfFirstPage(
+  bytes: Uint8Array,
+  label?: string,
+): Promise<Uint8Array> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-  const doc = await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+  const doc = await openPdf(
+    lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+    label,
+  );
   try {
     const page = await doc.getPage(1);
     const base = page.getViewport({ scale: 1 });

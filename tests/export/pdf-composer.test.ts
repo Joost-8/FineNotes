@@ -10,7 +10,7 @@ import {
   decodePDFRawStream,
   degrees,
 } from "pdf-lib";
-import { PdfComposer } from "../../src/export/pdf-composer";
+import { PdfComposer, PdfSourceEncrypted } from "../../src/export/pdf-composer";
 import { blankPage } from "../../src/model/document";
 import { POINTS_PER_PAGE_PX } from "../../src/export/pdf-writer";
 
@@ -110,6 +110,36 @@ describe("PDF composition", () => {
     },
   );
 
+  it.each([1, 2, 3])(
+    "places a page rotated %i quarter turns as the PDF's own /Rotate would (Rotate page)",
+    async (turn) => {
+      const pageStream = async (rotation: number, pageTurn: 0 | 1 | 2 | 3) => {
+        const composer = await PdfComposer.create("Turned", () => source(rotation));
+        const sideways = turn % 2 === 1;
+        const page = {
+          ...blankPage(
+            "p1",
+            sideways ? { width: 1400, height: 1000 } : { width: 1000, height: 1400 },
+          ),
+          backdrop: {
+            kind: "pdf" as const,
+            path: "slides.pdf",
+            page: 0,
+            ...(pageTurn ? { turn: pageTurn as 1 | 2 | 3 } : {}),
+          },
+        };
+        await composer.addPdf(page, overlay);
+        const doc = await PDFDocument.load(await composer.save());
+        const contents = doc.getPage(0).node.Contents() as PDFArray;
+        const stream = doc.context.lookup(contents.asArray()[0]) as PDFRawStream;
+        return Buffer.from(decodePDFRawStream(stream).decode()).toString("latin1");
+      };
+      const turned = await pageStream(0, turn as 1 | 2 | 3);
+      expect(turned).toBe(await pageStream(90 * turn, 0));
+      expect(turned).not.toBe(await pageStream(0, 0));
+    },
+  );
+
   it("exports ordinary JPEG pages alongside preserved PDF pages, with multiply highlighting", async () => {
     const composer = await PdfComposer.create("Mixed", () => source());
     await composer.addImage({
@@ -164,5 +194,18 @@ describe("PDF composition", () => {
     const encrypted = (await encryptedDoc.save()).slice().buffer as ArrayBuffer;
     const composer = await PdfComposer.create("Encrypted", async () => encrypted);
     await expect(composer.addPdf(notebookPage(), overlay)).rejects.toThrow(/encrypted/);
+  });
+
+  it("names a PDF locked with a password, so the export draws its pages as pictures", async () => {
+    // AES-256 (R6), open password "tue2026", made with pikepdf: as university handouts are.
+    const locked = readFileSync(
+      new URL("./fixtures/locked/open-password-tue2026.pdf", import.meta.url),
+    );
+    const composer = await PdfComposer.create("Locked", async () =>
+      locked.buffer.slice(locked.byteOffset, locked.byteOffset + locked.byteLength),
+    );
+    const failure = await composer.addPdf(notebookPage(), overlay).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(PdfSourceEncrypted);
+    expect((failure as PdfSourceEncrypted).path).toBe("slides.pdf");
   });
 });

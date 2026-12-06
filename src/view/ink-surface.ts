@@ -80,6 +80,7 @@ import {
 import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
 import { pageTabs } from "../model/page-tabs";
+import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
 import type { WindowPlace } from "../model/calculator-store";
 import {
   ZOOM_AUTO_ADVANCE_DELAY_MS,
@@ -149,6 +150,8 @@ import {
   smoothPath,
   selectionBounds,
   isLoneShape,
+  startsWithHandles,
+  type HandlesStart,
   strokeInLasso,
   textBoxFrame,
 } from "../canvas/lasso";
@@ -175,7 +178,14 @@ import {
   transformOf,
   withRotation,
 } from "../canvas/image-geometry";
-import { TurnSnap, shapeAngleOf } from "../canvas/turn-snap";
+import { TurnSnap } from "../canvas/turn-snap";
+import {
+  type ShapeFrame,
+  fromFrame,
+  shapeAngle,
+  shapeFrameOf,
+  toFrame,
+} from "../canvas/shape-frame";
 import {
   cropResult,
   croppedBox,
@@ -341,6 +351,7 @@ import {
   zoomAnchorFor,
   zoomKeepingScale,
 } from "../canvas/zoom";
+import { ROW_TURN_FIT_MS, rowTurnFit } from "../canvas/row-turn-fit";
 import { KineticScroller, easeOutCubic, softZoom } from "../canvas/scroll-physics";
 import { pairsAsDoubleTap, type PlainTap } from "../input/multi-finger-tap";
 import { scrollThumb } from "../canvas/scroll-thumb";
@@ -378,6 +389,7 @@ import { coasting } from "../canvas/coast";
 import { FramePace } from "../canvas/frame-pace";
 import { FrameRun } from "../canvas/frame-run";
 import { type RunBox, type RunMark, boundsSince, unionBox } from "../ink/run-window";
+import { PenPrediction } from "../ink/predicted-tail";
 import { TILT_MAX_FACTOR, tiltFactor, tiltShapes } from "../ink/tilt";
 import { lineOfHighlight } from "../ink/straighten";
 import { ASKED_LEVEL_SLOPE, measureHand, tidyInk } from "../ink/tidy";
@@ -409,6 +421,7 @@ import {
   presetKind,
   presetGeometry,
   shapePivot,
+  followPen,
   transformShape,
   ELBOW_RADIUS,
 } from "../ink/shape-geometry";
@@ -623,10 +636,10 @@ import {
 import {
   type TextCorner,
   type TextFrame,
-  type TextSide,
+  type TextPill,
   anchorOf,
   dragCorner,
-  dragTurnedSide,
+  dragPill,
   isDrag,
   onTurnedBox,
   turnAboutMiddle,
@@ -634,6 +647,7 @@ import {
   turnedBounds,
   turnedPoint,
 } from "../canvas/text-box-handles";
+import { heldPress, spotOf } from "./held-text-press";
 import {
   type ListKind,
   type TextEdit,
@@ -662,6 +676,7 @@ import { DEFAULT_SHAPE_COLOR, pushRecentColor, sameColor } from "../model/colors
 import {
   TEXT_FIT_SLACK,
   canvasFont,
+  fitRoom,
   fitTextWidth,
   layoutTextBox,
   textDecorationOf,
@@ -1217,6 +1232,8 @@ export interface InkSurfaceCallbacks {
   highlighterTip?: () => HighlighterTip;
   /** Whether the Brush pen keeps the Pencil's tilt ("Pencil tilt"); off when absent. */
   pencilTilt?: () => boolean;
+  /** Whether the pen's predicted samples draw a short tail ("Draw ahead of the pen", #287); off when absent. */
+  predictInk?: () => boolean;
   /**
    * Where the box the text pill acts on is on screen (client px), or `null`
    * when there is none: the host floats the pill beside it, as GoodNotes
@@ -1323,6 +1340,8 @@ export interface InkSurfaceCallbacks {
   canWriteInHand?: (box: TextBoxElement) => boolean;
   /** Open a link's target: a finger tap on linked ink, or Open link on its selection. */
   onOpenLink?: (target: string) => void;
+  /** A tap on a page whose PDF stayed locked: true when it asks for the password again. */
+  onTapLockedPdf?: (path: string) => boolean;
   /** A comment's marker was tapped (`anchor` is the marker). */
   onTapComment?: (index: number, comment: PageComment, anchor: HTMLElement) => void;
   /** The press menu's Comment: pin a new comment at page point `at` of page `index`. */
@@ -2053,6 +2072,8 @@ interface GroupScale {
   anchor: Pt;
   /** The grabbed corner of the bounds less the pointer-down point: the corner follows the pen from where it was. */
   grab: Pt;
+  /** A lone turned shape's frame: `grab` and the pen are in its space (`toFrame`). */
+  tilt: ShapeFrame | null;
   /** Scale so far, and the range it may take (the minimum size, the text sizes). */
   k: number;
   min: number;
@@ -2377,6 +2398,8 @@ export class InkSurface {
   private textHintDismiss: (() => void) | null = null;
   /** What a tap on the hint's line does, when it leads somewhere. */
   private textHintShow: (() => void) | null = null;
+  private readonly textHintAction: HTMLElement;
+  private textHintRun: (() => void) | null = null;
   /** "Part of this stroke is outside the page", with Undo (`noteOffPage`). */
   private readonly offPageEl: HTMLElement;
   /** The stroke the notice's Undo takes back; `null` while it is hidden. */
@@ -2432,14 +2455,19 @@ export class InkSurface {
     cy: number;
     /** Where a double tap's view comes to rest after (`settleAfterZoom`). */
     settle?: ZoomSettle;
+    /** Its length, ms; the zoom spring's by default. */
+    ms?: number;
   } | null = null;
+  /** A turn eased the zoom to the new page's fit (`row-turn-fit.ts`): lay the row out for it on rest. */
+  private rowTurnRefit = false;
   /**
    * A row settling on page `page`, centred, as a pinch lets go: `dx`, `dy`
    * is how far off centre it was at `t0`, and it eases to nothing over the
    * zoom spring's time, so the zoom and the centring land as one motion
    * (`stepRowSettle`).
    */
-  private rowSettle: { page: number; dx: number; dy: number; t0: number } | null = null;
+  private rowSettle: { page: number; dx: number; dy: number; t0: number; ms?: number } | null =
+    null;
   /** Whether a pinch well past the fit opens the page overview (`setPinchToOverview`). */
   private pinchOverviewEnabled = false;
   private wheelZoomTimer = 0;
@@ -3053,6 +3081,8 @@ export class InkSurface {
    */
   private wetTracer: InkTracer | null = null;
   private wetRevision = -1;
+  /** The pen's latest guesses, with "Draw ahead of the pen" on (#287). */
+  private readonly prediction = new PenPrediction();
   /**
    * What the last frame of the stroke in progress drew: where the tracer's
    * settled ink ended, and the box of the unsettled tip beyond it. The next
@@ -3261,6 +3291,16 @@ export class InkSurface {
       swallowGhostClick(this.surfaceEl.ownerDocument, up);
       this.hideTextHint();
       show();
+    });
+    // A word's choice beside the hint ("Don't show again"), only when one is given.
+    this.textHintAction = this.textHintEl.createEl("button", {
+      cls: "goodobsidian-text-hint-action clickable-icon is-hidden",
+    });
+    this.textHintAction.addEventListener("pointerdown", (event) => event.preventDefault());
+    this.textHintAction.addEventListener("click", () => {
+      const run = this.textHintRun;
+      this.hideTextHint();
+      run?.();
     });
     const hintClose = this.textHintEl.createEl("button", {
       cls: "goodobsidian-text-hint-close clickable-icon",
@@ -3520,6 +3560,7 @@ export class InkSurface {
         handHeld: () => this.handHeld,
         route: (event, press) => this.pressRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
+        predictInk: () => this.callbacks.predictInk?.() === true,
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
@@ -4866,8 +4907,10 @@ export class InkSurface {
     }
     const x = row ? this.rowX(clamped) : this.scroller.position.x;
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
-    if (animate) this.scroller.glideTo(x, y, now());
-    else this.scroller.setPosition(x, y);
+    // Keys, Present, the sidebar: a page of another shape fits as it arrives.
+    const fitted = animate && row && this.turnToFit(clamped);
+    if (!fitted && animate) this.scroller.glideTo(x, y, now());
+    else if (!fitted) this.scroller.setPosition(x, y);
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
@@ -5620,9 +5663,8 @@ export class InkSurface {
 
   /**
    * Draw the ink cursor for the pen in hand: its colour as this page shows
-   * it (dark pages show ink lighter), and its width on screen at this zoom,
-   * in whole px. Cheap when nothing changed, so it is called after every
-   * zoom step; skipped during a pinch, and drawn once it ends.
+   * it (dark pages show ink lighter), its width at this zoom (true size under
+   * the iPad's Pencil). Called after every zoom step (but a pinch, until it ends).
    */
   private syncInkCursor(): void {
     if (this.shownCursor() !== "ink" || this.pinch) return;
@@ -5630,21 +5672,24 @@ export class InkSurface {
     if (!tool) return;
     const page = this.doc.pages[this.pageIndex];
     const shade = page ? inkShade(pageLook(page.backdrop, this.paper)) : "day";
-    const color = this.strokeColor();
+    const color = tool === "laser" ? this.laserNow().color : this.strokeColor();
     const shown =
-      shade !== "day" && tool === "highlighter"
-        ? nightHighlighter(color)
-        : shownColor(color, shade === "night");
-    const width = cursorSize(this.strokeSize() * this.unitScale);
+      tool === "laser"
+        ? color
+        : shade !== "day" && tool === "highlighter"
+          ? nightHighlighter(color)
+          : shownColor(color, shade === "night");
+    const width = this.strokeSize() * this.unitScale;
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
-    const key = `${tool} ${shown} ${width} ${highlighterAlpha}`;
+    const look = { highlighterAlpha, chisel: this.callbacks.highlighterTip?.() === "chisel" };
+    const key = `${tool} ${shown} ${cursorSize(width, true)} ${highlighterAlpha} ${look.chisel}`;
     if (key === this.inkCursorKey) return;
     this.inkCursorKey = key;
-    const hover = cursorFor(tool, shown, width, { highlighterAlpha });
-    const down = cursorFor(tool, shown, width, { highlighterAlpha, drawing: true });
-    this.penHover?.setImage(hover);
+    const down = cursorFor(tool, shown, width, { ...look, drawing: true });
+    const air = { ...look, hovering: Platform.isIosApp };
+    this.penHover?.setImage(cursorFor(tool, shown, width, air));
     this.surfaceEl.setCssProps({
-      "--goodobsidian-pen-cursor": cursorCss(hover, "crosshair"),
+      "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),
     });
   }
@@ -6304,7 +6349,7 @@ export class InkSurface {
       newFloor: this.floorForPane(cssH),
       initialised: this.zoomInitialised,
       // A pane made short by the keyboard must not re-fit the page into it.
-      keyboard: hold || this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0,
+      keyboard: hold || this.keyboardHolds(),
     });
     this.minZoom = step.floor;
     this.zoomInitialised = true;
@@ -6315,6 +6360,11 @@ export class InkSurface {
     }
   }
 
+  /** A text box is typed in or the keyboard is up: the pane's height is not the page's. */
+  private keyboardHolds(): boolean {
+    return this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0;
+  }
+
   /**
    * The zoom floor for a pane `cssH` px tall. A column fits its tallest page,
    * so the floor holds while scrolling. A row of separate pages fits the page
@@ -6322,7 +6372,7 @@ export class InkSurface {
    * other pages are; turning to a page of another shape re-fits it on rest
    * (`refitRowPage`). Joined pages are one sheet and keep the tallest.
    */
-  private floorForPane(cssH: number): number {
+  private floorForPane(cssH: number, index?: number): number {
     const layout = this.pageLayout;
     let tallest = 0;
     let widest = 0;
@@ -6330,7 +6380,7 @@ export class InkSurface {
       tallest = Math.max(tallest, box.height);
       widest = Math.max(widest, box.width);
     }
-    const reading = layout.boxes[this.heldPage ?? this.pageIndex] ?? null;
+    const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
       return fitPageZoom(tallest, this.baseScale, cssH);
     }
@@ -6344,6 +6394,11 @@ export class InkSurface {
    */
   private refitRowPage(): void {
     if (this.direction !== "horizontal" || this.board || this.joined) return;
+    if (this.rowTurnRefit && this.isScrollIdle) {
+      this.rowTurnRefit = false;
+      this.scheduleRelayout();
+      return;
+    }
     if (!this.atZoomFloor || !this.isScrollIdle || this.pinch || this.zoomAnim) return;
     const floor = this.floorForPane(this.cssH);
     if (Math.abs(floor / this.minZoom - 1) > 0.005) this.scheduleRelayout();
@@ -6774,11 +6829,10 @@ export class InkSurface {
       if (this.fadeWaiting && now() - this.fadeBegan < SHARPEN_WAIT_MAX_MS) this.armSharpenFade();
       return;
     }
-    const cover = (this.fadeCover ??= createEl("canvas", {
-      cls: "goodobsidian-canvas goodobsidian-canvas-dry goodobsidian-canvas-fading",
-    }));
-    if (typeof cover.animate !== "function") return;
-    this.renderer.coverDry(cover);
+    if (typeof this.renderer.dryCanvas.animate !== "function") return;
+    const cover = (this.fadeCover = this.renderer.coverDry());
+    if (!cover) return;
+    this.paneLayers[1] = this.renderer.dryCanvas;
     const fade = cover.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: PDF_SHARPEN_FADE_MS,
       easing: "ease-out",
@@ -6821,8 +6875,8 @@ export class InkSurface {
     if (!cover) return;
     cover.remove();
     // WebKit frees a canvas's memory only once it has no size.
-    cover.width = 0;
-    cover.height = 0;
+    cover.width = cover.height = 0;
+    this.fadeCover = null;
   };
 
   private zoomHeld = false;
@@ -6978,7 +7032,7 @@ export class InkSurface {
   private stepZoomAnim(t: number): boolean {
     const anim = this.zoomAnim;
     if (!anim) return false;
-    const progress = (t - anim.t0) / ZOOM_SPRING_MS;
+    const progress = (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
     const zoom =
       progress >= 1 ? anim.to : anim.from * Math.pow(anim.to / anim.from, easeOutCubic(progress));
     this.applyZoom(zoom, anim.cx, anim.cy);
@@ -7291,7 +7345,7 @@ export class InkSurface {
       this.rowSettle = null;
       return false;
     }
-    const progress = (t - settle.t0) / ZOOM_SPRING_MS;
+    const progress = (t - settle.t0) / (settle.ms ?? ZOOM_SPRING_MS);
     const left = progress >= 1 ? 0 : 1 - easeOutCubic(progress);
     // Centred at the scale of this frame: the zoom may still be springing.
     this.scroller.setPosition(
@@ -7348,8 +7402,52 @@ export class InkSurface {
       this.scale,
       this.cssW,
     );
-    this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
+    if (!this.turnToFit(index)) this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
     this.requestFrame();
+  }
+
+  /**
+   * At the floor, a turn to a page of another shape eases the zoom to that
+   * page's fit as it carries the page into the middle (`row-turn-fit.ts`),
+   * instead of re-fitting after it lands. False where the snap does it alone.
+   */
+  private turnToFit(index: number): boolean {
+    if (this.direction !== "horizontal" || this.board || this.joined) return false;
+    // A pane made short by the keyboard is not the page's fit (`nextZoomFloor`).
+    if (this.keyboardHolds()) return false;
+    const fit = rowTurnFit({
+      zoom: this.userZoom,
+      floor: this.minZoom,
+      targetFloor: this.floorForPane(this.cssH, index),
+      turning: this.rowTurnRefit,
+    });
+    if (!fit) return false;
+    // Laid out for the smaller fit while it moves; the spot in the middle stays there.
+    const at = this.rowPointAt(this.cssW / 2, this.cssH / 2);
+    this.minZoom = fit.holdFloor;
+    const shown = this.doc.pages.filter((page) => page.board !== true);
+    this.rowSlot = rowSlotGap(shown, this.cssW, this.baseScale * fit.slotFloor);
+    this.rowGap = Number.NaN;
+    this.syncRowGap();
+    this.ensurePaperSize();
+    const box = at ? this.pageLayout.boxes[at.index] : null;
+    if (at && box) {
+      this.scroller.setPosition(
+        (box.x + at.local.x) * this.scale - this.cssW / 2,
+        (box.y + at.local.y) * this.scale - this.cssH / 2,
+      );
+    }
+    this.scroller.stop();
+    const rect = this.surfaceEl.getBoundingClientRect();
+    const t0 = now();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    this.zoomAnim = { from: this.userZoom, to: fit.to, t0, cx, cy, ms: ROW_TURN_FIT_MS };
+    const { x, y } = this.scroller.position;
+    const [dx, dy] = [x - this.rowX(index), y - this.rowY(index)];
+    this.rowSettle = { page: index, dx, dy, t0, ms: ROW_TURN_FIT_MS };
+    this.rowTurnRefit = true;
+    return true;
   }
 
   /** How far the page is stretched past the last page, along the way the pages run. */
@@ -7505,7 +7603,7 @@ export class InkSurface {
         // until it lands.
         let width = frame.w;
         if (frame.fit) {
-          width = this.fittedWidth(view, textBox, frame.x, box.width);
+          width = this.fittedWidth(view, textBox, frame, page.geometry);
           if (frame === textBox) textBox.w = width;
         }
         // A lasso selection being dragged carries its text boxes along.
@@ -7528,6 +7626,7 @@ export class InkSurface {
         const heightModeChanged = view.fixed !== fixedHeight;
         view.fixed = fixedHeight;
         root.toggleClass("has-fixed-height", fixedHeight);
+        root.toggleClass("is-on-shape", textBox.onShape !== undefined); // its shape sets its height
         const border = normalizeBorder(textBox.border);
         const inset = textInset(textBox);
         const turn = this.shownTurn(page.id, textBox, key);
@@ -7827,11 +7926,11 @@ export class InkSurface {
   private fittedWidth(
     view: TextBoxView,
     textBox: TextBoxElement,
-    x: number,
-    pageWidth: number,
+    at: { x: number; y: number; rotation?: number },
+    page: PageGeometry,
   ): number {
     const font = canvasFont(textBox, textBox.fontSize);
-    const room = pageWidth - x;
+    const room = fitRoom(at, page.width, page.height);
     const inset = textInset(textBox).x;
     const shown = shownCase(textBox.text, textBox);
     const markdown = textBox.markdown === true;
@@ -7849,7 +7948,7 @@ export class InkSurface {
     // so it keeps its width as it is edited and let go (a heading is larger).
     if (markdown) {
       const formatted = fitMarkdownWidth(
-        { ...textBox, x, w: room },
+        { ...textBox, x: at.x, w: room },
         min,
         room,
         markdownMeasure(ctx, textBox),
@@ -7981,14 +8080,18 @@ export class InkSurface {
       cls: "goodobsidian-page-textbox-input",
       attr: { "aria-label": t("surface.textBox.page"), rows: "1" },
     });
-    // Goodnotes' handles: a pill on each side sets the width, a square on
-    // each corner scales the text, the knob turns the box, and the box
-    // itself moves it (`pressHeldText`).
-    const sideHandles = (["w", "e"] as const).map((side) => ({
+    // Goodnotes' handles: a pill on each side sets the width (top and bottom:
+    // the height, #387), a square on each corner scales the text, the knob
+    // turns the box, and the box itself moves it (`pressHeldText`).
+    const sideHandles = (["w", "e", "n", "s"] as const).map((side) => ({
       side,
       el: root.createDiv({
         cls: `goodobsidian-page-textbox-handle is-side is-${side}`,
-        attr: { "aria-label": t("surface.textBox.resize") },
+        attr: {
+          "aria-label": t(
+            side === "w" || side === "e" ? "surface.textBox.resize" : "surface.textBox.height",
+          ),
+        },
       }),
     }));
     const cornerHandles = (["nw", "ne", "sw", "se"] as const).map((corner) => ({
@@ -8221,12 +8324,16 @@ export class InkSurface {
    * before that, or with a mouse, the tap focuses it here.
    */
   private pressHeldText(view: TextBoxView, key: string, event: PointerEvent): void {
-    if (this.heldText !== view || this.callbacks.isLocked?.()) return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
-    const target = event.target as HTMLElement | null;
-    if (target?.closest(".goodobsidian-page-textbox-handle")) return;
-    // A link or a checkbox in the text keeps its own tap.
-    if (target?.closest("a, .goodobsidian-textbox-check")) return;
+    // A handle, a link or a checkbox in the text keeps its own press.
+    const press = heldPress({
+      held: this.heldText === view,
+      locked: this.callbacks.isLocked?.() === true,
+      mouseButton: event.pointerType === "mouse" ? event.button : null,
+      spot: spotOf(event.target as Element | null, view.input),
+    });
+    if (!press.takes) return;
+    // The box's alone: the page must not scroll or draw from it (FineNotes#389).
+    if (press.stop) event.stopPropagation();
     const native = event.target === view.input && view.root.hasClass("is-tappable");
     // A mouse would focus the field on the press: held until it is clear
     // whether this is a tap or a drag.
@@ -8270,14 +8377,14 @@ export class InkSurface {
 
   /**
    * Move a text box (pressing the box itself), or set its width by a side
-   * pill. The frame is previewed live and committed as one undoable command
-   * when the pointer lifts. A turned box widens along its own edge, and the
-   * height keeps following the text.
+   * pill or its height by a top or bottom one (never below its text). The
+   * frame is previewed live and committed as one undoable command when the
+   * pointer lifts. A turned box changes along its own axes.
    */
   private startFrameDrag(
     view: TextBoxView,
     key: string,
-    mode: "move" | TextSide,
+    mode: "move" | TextPill,
     event: PointerEvent,
     grip?: HTMLElement,
     landed?: () => void,
@@ -8310,8 +8417,9 @@ export class InkSurface {
     const turn = live.rotation ?? 0;
     const startH = live.h ?? view.root.offsetHeight / scale;
     const start: TextBoxFrame = { x: live.x, y: live.y, w: live.w, h: live.h };
-    // A move keeps a fitted box fitted; a width drag gives it the width dragged to.
-    if (live.fit && mode === "move") start.fit = true;
+    // A move or height drag keeps a fitted box fitted; a width drag gives it the width dragged to.
+    if (live.fit && mode !== "w" && mode !== "e") start.fit = true;
+    const textH = mode === "n" || mode === "s" ? this.labelTextHeight(live, live.w) : 0;
 
     const onMove = (e: PointerEvent): void => {
       if (e.pointerId !== event.pointerId) return;
@@ -8328,21 +8436,11 @@ export class InkSurface {
             : start.y + dy;
         frame = { ...start, x, y };
       } else {
-        const next = dragTurnedSide(
-          { x: start.x, y: start.y, w: start.w, h: startH },
-          turn,
-          mode,
-          dx,
-          dy,
-          pageBox.width,
-          TEXT_MIN_W,
-        );
-        frame = {
-          x: next.x,
-          y: next.y,
-          w: next.w,
-          ...(start.h !== undefined ? { h: start.h } : {}),
-        };
+        const sized = { x: start.x, y: start.y, w: start.w, h: startH };
+        const snap = 6 / scale; // back within 6 screen px of the text: grows with it again
+        const fixed = start.h !== undefined;
+        const next = dragPill(sized, fixed, turn, mode, dx, dy, pageBox, TEXT_MIN_W, textH, snap);
+        frame = start.fit ? { ...next, fit: true } : next;
       }
       this.frameDraft = { key, frame };
       this.syncTextBoxes();
@@ -8994,14 +9092,16 @@ export class InkSurface {
       const backdrop = page.backdrop;
       if (backdrop.kind !== "pdf" || backdrop.path !== path || backdrop.page !== pdfPage) return;
       // A page with a margin draws its PDF as the page it was before the
-      // margin (`backdrop-renderer.ts`): it is the frame's size that matches.
+      // margin (`backdrop-renderer.ts`), and turned back if rotated: that size matches.
       const frame = pdfFrameOf(backdrop, page.geometry);
-      if (area && (area.geometry.width !== frame.width || area.geometry.height !== frame.height))
+      const turn = turnOf(backdrop);
+      const source = turnedSize(frame, turn);
+      if (area && (area.geometry.width !== source.width || area.geometry.height !== source.height))
         return;
       // Only the PDF changed: painted again in place, a few tiles a frame,
       // and no ink reaches further for it.
       if (area?.region) {
-        const r = area.region;
+        const r = turnBounds(area.region, turn, source.width, source.height);
         renderer.invalidateBackdrop(index, {
           minX: r.minX + frame.x,
           minY: r.minY + frame.y,
@@ -9192,6 +9292,7 @@ export class InkSurface {
    */
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
+    this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
     if (this.pressTool === "zoom" || (this.pressTool === null && this.toolState.tool === "zoom")) {
@@ -9265,6 +9366,7 @@ export class InkSurface {
       this.penStart(sample, press);
     },
     onMove: (coalesced) => this.penMove(coalesced),
+    onPredict: (predicted, t) => this.prediction.set(predicted, t),
     onEnd: (sample) => this.penEnd(sample),
     onCancel: () => this.penCancel(),
     // Fingers. Native touch-scroll is off (touch-action: none), so the
@@ -9286,7 +9388,9 @@ export class InkSurface {
         // A pen moving the page (space, the hand tool, a barrel set to pan)
         // is no finger tap: lifting it must not undo, open a link or double-tap.
         this.fingerTap =
-          this.penPanning || this.scroller.isAnimating || this.handHeld ? null : { x, y, t };
+          this.penPanning || this.scroller.isAnimating || this.rowSettle || this.handHeld
+            ? null
+            : { x, y, t };
         if (this.fingerTap && !this.lasso) {
           this.readTextUnder(x, y);
           this.fingerHold.begin(x, y, t);
@@ -9437,6 +9541,8 @@ export class InkSurface {
       if (this.inlineWidthLocked) return;
       this.zoomAnim = null;
       this.rowSettle = null;
+      // Mid-turn the zoom is under the floor held for the turn: start from it, no jump.
+      if (this.rowTurnRefit) this.minZoom = Math.min(this.minZoom, this.userZoom);
       this.pinch = { raw: this.userZoom, centerX, centerY };
     },
     onPinch: (info) => {
@@ -11468,9 +11574,9 @@ export class InkSurface {
   /** How the laser in hand draws: a saved laser's own look (FineNotes#374), else the settings'. */
   private laserNow(): LaserLook {
     return laserLook(this.toolState.laserPen, {
-      color: this.options.laserColor?.() ?? LASER_COLOR,
+      color: this.options?.laserColor?.() ?? LASER_COLOR,
       width: LASER_DEFAULT_WIDTH,
-      hold: this.options.laserSustain?.() ?? true,
+      hold: this.options?.laserSustain?.() ?? true,
     });
   }
 
@@ -12168,7 +12274,7 @@ export class InkSurface {
 ` +
       this.hudFrames() +
       `
-${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
+${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd()
     );
   }
 
@@ -12277,6 +12383,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     // changes nothing kept.
     const open = runs[runs.length - 1];
     if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
+    // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
+    const page = (s: { x: number; y: number }) => this.toPage(box, s);
+    if (open) open.pts.push(...this.prediction.tail(open.pts, page, this.atFitZoom(1)));
     // What differs from the last frame: the ink settled since, and the tip
     // that was not settled then or is not now. Only that is painted again.
     const seen = this.wetSeen?.tracer === tracer ? this.wetSeen : null;
@@ -12312,6 +12421,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.snap = null;
     this.wetTracer = null;
     this.wetSeen = null;
+    this.prediction.clear();
     this.stopHold();
     this.renderer?.clearWet();
     this.showSnapMarker(null, null);
@@ -12821,18 +12931,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /**
-   * The held shape following the pen at `pen`, turned and sized about its
-   * pivot, with the corner or far end nearest another shape's point carried
-   * onto it: the pen position that does that is solved exactly
-   * (`penForPoint`), so the shape stays the shape. Circles and ellipses
-   * have no corners to snap.
+   * The held shape following the pen at `pen` (`followPen`: a closed shape
+   * sized about its middle, a line or arrow also turned), with the corner or
+   * far end nearest another shape's point carried onto it: a line's pen
+   * position is solved exactly (`penForPoint`); a closed shape, which does
+   * not turn, is moved the last bit onto it. Circles and ellipses have no
+   * corners to snap.
    */
   private snapHeldShape(
     box: PageBox,
     snap: { kind: ShapeKind; base: number[]; pivot: Pt; from: Pt },
     pen: Pt,
   ): number[] {
-    const pts = transformShape(snap.base, snap.pivot, snap.from, pen);
+    const pts = followPen(snap.kind, snap.base, snap.pivot, snap.from, pen);
     const open = snap.kind === "line" || snap.kind === "arrow";
     const corners = open ? 2 : snap.base.length / 3 - 1;
     // A path's far end is its head: it turns with the pen, unsnapped.
@@ -12862,8 +12973,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       this.showSnapMarker(null, null);
       return pts;
     }
-    const v0 = { x: snap.base[vertex * 3], y: snap.base[vertex * 3 + 1] };
     const target = { x: tx, y: ty };
+    if (isClosedKind(snap.kind)) {
+      this.showSnapMarker(box, target);
+      return translatePoints(pts, tx - pts[vertex * 3], ty - pts[vertex * 3 + 1]);
+    }
+    const v0 = { x: snap.base[vertex * 3], y: snap.base[vertex * 3 + 1] };
     const at = penForPoint(snap.pivot, snap.from, v0, target);
     if (!at) return pts;
     this.showSnapMarker(box, target);
@@ -14567,7 +14682,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       this.showEmptyLasso(lasso.box, lasso.mode === "rect" ? loop : smoothPath(loop), lasso.to);
       return;
     }
-    this.selectInside(lasso.box, loop);
+    this.selectInside(lasso.box, loop, lasso.mode);
     const made = this.liveSelection();
     const picked = made ? this.groupBounds(made) : null;
     if (made && picked && b) this.selectionArea = { pageId: made.pageId, loop: { ...b }, picked };
@@ -14864,7 +14979,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /** Select what the lasso encloses on its page, as far as its switches allow. */
-  private selectInside(box: PageBox, loop: readonly number[]): void {
+  private selectInside(box: PageBox, loop: readonly number[], mode?: LassoMode): void {
     const page = this.pageAt(box.index);
     if (!page) return;
     // A new selection: what an earlier one picked up and left unused goes back.
@@ -14891,7 +15006,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
         (lists.equations ??= []).push(...picked.movedOf("equations"));
       }
     }
-    this.select(page.id, lists);
+    this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
     if (picked && this.selection) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
@@ -15299,7 +15414,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Make a selection on one page: nothing, one picture on its own (it keeps
    * its resize and rotate handles), or the group frame for anything else.
    */
-  private select(pageId: string, elements: ElementLists): void {
+  private select(pageId: string, elements: ElementLists, start: HandlesStart = {}): void {
     this.clearSelection();
     this.deselectImage();
     const { textBoxes } = elements;
@@ -15347,10 +15462,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     };
     // A lone connector (a line, a curve, an elbow) shows its bend handles
     // straight away and no resize frame, as Goodnotes' does; other shapes
-    // their resize handles, the corner points behind the bar's button.
+    // their resize handles, and so on (`startsWithHandles`).
     const connector = this.loneShape(this.selection)?.handles.connector !== undefined;
-    this.selectionCorners =
-      !connector && (isLoneShape(this.selection) || this.loneTape(this.selection) !== null);
+    const lone = isLoneShape(this.selection) || this.loneTape(this.selection) !== null;
+    this.selectionCorners = startsWithHandles({ lone, connector, ...start });
     this.shapePointsOn = connector;
     this.syncSelectionOverlay();
   }
@@ -15493,12 +15608,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * Where a lasso drag has the selection's bounds now, page space. A turn
    * leaves them where they were: the frame turns with the selection instead.
    */
-  private draggedBounds(drag: GroupDrag): Bounds {
-    if (drag.fingers) return turnFrame(drag.bounds, drag.fingers.motion);
-    if (drag.turn) return drag.bounds;
+  private draggedBounds(drag: GroupDrag, base = drag.bounds): Bounds {
+    if (drag.fingers) return turnFrame(base, drag.fingers.motion);
+    if (drag.turn) return base;
     return drag.scale
-      ? scaleBounds(drag.bounds, drag.scale.anchor, drag.scale.k)
-      : shiftBounds(drag.bounds, drag.dx, drag.dy);
+      ? scaleBounds(base, drag.scale.anchor, drag.scale.k)
+      : shiftBounds(base, drag.dx, drag.dy);
+  }
+
+  /** A lone turned shape's frame along its own sides (discussion #382); null: upright. */
+  private tiltOf(sel: GroupSelection): ShapeFrame | null {
+    const stroke = this.loneLinkShape(sel);
+    return stroke?.shape && !this.outlineShown(sel) ? shapeFrameOf(stroke.shape, stroke.pts) : null;
   }
 
   /** The part of the paper element on screen, in its own (scaled layout) px. */
@@ -15524,13 +15645,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const box = sel ? this.boxForPage(sel.pageId) : null;
     const drag = this.groupDrag?.lifted ? this.groupDrag : null;
     const stretched = this.tapeStretch?.draft;
+    // A turned shape's frame is its own box, drawn turned (`tilt.angle`).
+    const tilt = sel && box && !stretched ? this.tiltOf(sel) : null;
     const bounds =
       sel && box
         ? drag
-          ? this.draggedBounds(drag)
+          ? this.draggedBounds(drag, tilt?.bounds)
           : stretched
             ? tapeBounds(stretched.pts, stretched.size)
-            : this.groupBounds(sel)
+            : (tilt?.bounds ?? this.groupBounds(sel))
         : null;
     this.selectionFrameEl.toggleClass("is-hidden", !box || !bounds);
     this.selectionFrameEl.toggleClass("no-corners", !this.selectionCorners);
@@ -15548,7 +15671,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       });
       this.selectionFrameEl.toggleClass("is-dragging", drag !== null);
       // While the knob turns it, the frame turns with the selection about its middle.
-      const angle = drag?.fingers?.motion.angle ?? drag?.turn?.angle ?? 0;
+      const angle = (tilt?.angle ?? 0) + (drag?.fingers?.motion.angle ?? drag?.turn?.angle ?? 0);
       this.selectionFrameEl.setCssStyles({ transform: angle !== 0 ? `rotate(${angle}rad)` : "" });
       // The loop that made the selection, while it is still those elements.
       const outline = this.selectionOutline;
@@ -15663,9 +15786,34 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     if (this.outlineShown(sel) && !this.selectionCorners) return bounds;
     if (this.connectorChrome) return bounds;
     const scale = this.unitScale;
-    const knob = selectionKnobPoint(this.selectionFrameOf(bounds), ROTATE_HANDLE_OFFSET_PX / scale);
-    const r = ROTATE_KNOB_RADIUS_PX / scale;
-    return { ...bounds, maxY: Math.max(bounds.maxY, knob.y + r - this.framePad / scale) };
+    // A turned shape's knob may hang to one side: reach it whichever way.
+    const tilt = this.tiltOf(sel);
+    const knob = this.knobPoint(bounds, tilt);
+    const out = (ROTATE_KNOB_RADIUS_PX - this.framePad) / scale;
+    const reach: Bounds = {
+      minX: Math.min(bounds.minX, knob.x - out),
+      minY: Math.min(bounds.minY, knob.y - out),
+      maxX: Math.max(bounds.maxX, knob.x + out),
+      maxY: Math.max(bounds.maxY, knob.y + out),
+    };
+    // And its frame's corner squares, which stand out past its own bounds
+    // (an ellipse's furthest).
+    if (tilt) {
+      const f = this.selectionFrameOf(tilt.bounds);
+      for (const [x, y] of [
+        [f.minX, f.minY],
+        [f.maxX, f.minY],
+        [f.maxX, f.maxY],
+        [f.minX, f.maxY],
+      ]) {
+        const p = fromFrame(tilt, { x, y });
+        reach.minX = Math.min(reach.minX, p.x);
+        reach.minY = Math.min(reach.minY, p.y);
+        reach.maxX = Math.max(reach.maxX, p.x);
+        reach.maxY = Math.max(reach.maxY, p.y);
+      }
+    }
+    return reach;
   }
 
   /** What a lone picture's chrome covers, page space: the rotated picture and its knob. */
@@ -17889,6 +18037,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.syncSectionRibbons();
   }
 
+  /** Take one word's underline away now (its correction was just picked). */
+  dropWordFlag(pageId: string, strokeIds: readonly string[]): void {
+    const key = strokeKey(strokeIds);
+    const flags = (this.wordFlags.get(pageId) ?? []).filter((s) => strokeKey(s) !== key);
+    this.setWordFlags(
+      pageId,
+      flags.map((s) => [...s]),
+    );
+    if (this.activeWordFlag?.key === key) this.activeWordFlag = null;
+    this.syncSectionRibbons();
+  }
+
   /**
    * Mark the word whose card is open (its underline turns red, and an
    * underline is drawn for a word that had none), or none with `null`.
@@ -17985,16 +18145,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /**
-   * A finger tapped page point `p` of page `index`: follow the link of the
-   * page's PDF there (a planner's tab, an index entry, a web address), if
-   * any. A link to another page of the PDF goes to the notebook page that
-   * shows it. A page whose links are not read yet has them read, and the
-   * tap is followed once they are, if that comes soon (`pdfTextReady`),
-   * unless `wait` is false: a right-click has opened the press menu by then.
+   * A finger tapped page point `p` of page `index`: a locked PDF asks for its
+   * password again (`onTapLockedPdf`); else the PDF's link there is followed
+   * (to the notebook page showing a page it names), read first if need be and
+   * followed if that is soon (`pdfTextReady`), unless `wait` is false: a
+   * right-click has opened the press menu by then.
    */
   private followPdfLink(index: number, p: Pt, tolerance: number, wait = true): boolean {
     const page = this.pageAt(index);
     const source = this.textSource;
+    if (page?.backdrop.kind === "pdf" && this.callbacks.onTapLockedPdf?.(page.backdrop.path))
+      return true;
     if (!page || page.backdrop.kind !== "pdf" || !source?.peekLinks) return false;
     const links = source.peekLinks(page.backdrop, page.geometry);
     if (links === null) {
@@ -18391,6 +18552,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     this.renderDry();
     this.syncTextBoxes();
+    const kept = this.selectionCorners;
     this.select(
       sel.pageId,
       sel === own
@@ -18400,6 +18562,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
             strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
+      { kept },
     );
     this.changed([sel.pageId]);
   }
@@ -18982,17 +19145,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   private knobGrabbed(bounds: Bounds, from: Pt): GroupTurn | null {
     if (this.connectorChrome) return null;
     const scale = this.unitScale;
-    const frame = this.selectionFrameOf(bounds);
+    const sel = this.selection;
+    // A turned shape's knob hangs below its own frame, and turns it about its middle.
+    const tilt = sel ? this.tiltOf(sel) : null;
+    const frame = this.selectionFrameOf(tilt?.bounds ?? bounds);
     const hit = hitSelectionKnob(
       frame,
-      from,
+      tilt ? toFrame(tilt, from) : from,
       ROTATE_HANDLE_OFFSET_PX / scale,
       HANDLE_HIT_RADIUS_PX / scale,
     );
     if (!hit) return null;
-    const centre = boundsCentre(bounds);
+    const centre = tilt?.centre ?? boundsCentre(bounds);
     const radius = Math.hypot(from.x - centre.x, from.y - centre.y) * scale;
-    const sel = this.selection;
     return { centre, from, angle: 0, snap: new TurnSnap(radius, sel ? this.pageAngleOf(sel) : 0) };
   }
 
@@ -19003,8 +19168,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    */
   private pageAngleOf(sel: GroupSelection): number {
     const only = selectedCount(sel) === 1;
-    if (only && sel.strokes.length === 1 && sel.strokes[0].shape !== undefined) {
-      return shapeAngleOf(sel.strokes[0].pts) ?? 0;
+    const lone = sel.strokes[0];
+    if (only && sel.strokes.length === 1 && lone.shape !== undefined) {
+      return shapeAngle(lone.shape, lone.pts) ?? 0;
     }
     // A picture, or a sticky note with its ink.
     if (sel.images.length === 1 && loneNote(sel) !== null) return rotationOf(sel.images[0]);
@@ -19047,8 +19213,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     el.removeClass("is-hidden");
   }
 
-  private cornerGrabbed(sel: GroupSelection, bounds: Bounds, from: Pt): GroupScale | null {
+  private cornerGrabbed(sel: GroupSelection, upright: Bounds, press: Pt): GroupScale | null {
     if (!this.selectionCorners) return null;
+    // A turned shape's corners are hit and scaled in its own frame; the anchor goes back out.
+    const tilt = this.tiltOf(sel);
+    const bounds = tilt?.bounds ?? upright;
+    const from = tilt ? toFrame(tilt, press) : press;
     const scale = this.unitScale;
     const pad = this.framePad / scale;
     const frame: Bounds = {
@@ -19060,10 +19230,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const corner = hitSelectionCorner(frame, from, HANDLE_HIT_RADIUS_PX / scale);
     if (!corner) return null;
     const at = boundsCorner(bounds, corner);
+    const anchor = anchorCorner(bounds, corner);
     return {
       corner,
-      anchor: anchorCorner(bounds, corner),
+      anchor: tilt ? fromFrame(tilt, anchor) : anchor,
       grab: { x: at.x - from.x, y: at.y - from.y },
+      tilt,
       k: 1,
       ...this.groupScaleRange(sel, bounds),
     };
@@ -19086,8 +19258,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
       turn.angle = turn.snap.turn(sweptTurn(turn.centre, turn.from, p, 0));
       this.showTurnLabel(box, p, turn.snap.pageAngle(turn.angle), turn.snap.snapped);
     } else if (scale) {
-      const pointer = { x: p.x + scale.grab.x, y: p.y + scale.grab.y };
-      scale.k = cornerScale(drag.bounds, scale.corner, pointer, scale.min, scale.max);
+      const q = scale.tilt ? toFrame(scale.tilt, p) : p;
+      const pointer = { x: q.x + scale.grab.x, y: q.y + scale.grab.y };
+      const frame = scale.tilt?.bounds ?? drag.bounds;
+      scale.k = cornerScale(frame, scale.corner, pointer, scale.min, scale.max);
     } else {
       // A move may carry it onto another page: the one under the pen.
       const own = this.boxForPage(drag.selection.pageId) ?? box;
@@ -19646,7 +19820,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
   }
 
   /** The heights the view measured for a selection's text boxes and tables, for a turn. */
-  private measuredHeights(sel: GroupSelection): Map<TextBoxElement | TableElement, number> {
+  measuredHeights(sel: Pick<GroupSelection, "pageId" | "textBoxes" | "tables">) {
     const heights = new Map<TextBoxElement | TableElement, number>();
     for (const textBox of sel.textBoxes) {
       heights.set(textBox, this.textBoxFrameOf(sel.pageId, textBox).h);
@@ -19919,9 +20093,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return isWholeClosedShape(stroke) ? stroke : null;
   }
 
-  /** Where the dot for `side` sits, page space: just outside the frame's side. */
+  /**
+   * Where the dot for `side` sits, page space: just outside the middle of
+   * that side of the bounds, however far out the frame stands (a level
+   * shape's only: `linkableShape`).
+   */
   private linkDotPoint(bounds: Bounds, side: ConnectorSide): Pt {
-    // Just outside the frame, however far out the frame stands.
     const pad = (this.framePad + LINK_DOT_GAP_PX) / this.unitScale;
     const grown: Bounds = {
       minX: bounds.minX - pad,
@@ -19932,9 +20109,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     return sideMiddle(grown, side);
   }
 
+  /** Where the rotate knob is, page space: below the frame, a turned shape's own. */
+  private knobPoint(bounds: Bounds, tilt: ShapeFrame | null): Pt {
+    const frame = this.selectionFrameOf(tilt?.bounds ?? bounds);
+    const at = selectionKnobPoint(frame, ROTATE_HANDLE_OFFSET_PX / this.unitScale);
+    return tilt ? fromFrame(tilt, at) : at;
+  }
+
+  /**
+   * The lone closed shape a selection holds, when it is level enough to link
+   * from its side dots. A turned one has none: its arrows leave along the
+   * page's axes (`sideAnchor`), and dots there would crowd its turned
+   * frame's corner squares (discussion #382).
+   */
+  private linkableShape(sel: GroupSelection | null): Stroke | null {
+    return sel && !this.tiltOf(sel) ? this.loneLinkShape(sel) : null;
+  }
+
   /** Put a dot beside each side of the lone closed shape selected; none otherwise. */
   private syncLinkDots(sel: GroupSelection | null, box: PageBox | null): void {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     const bounds = stroke && sel ? this.groupBounds(sel) : null;
     const dragging =
       this.groupDrag?.lifted === true ||
@@ -19971,10 +20165,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * dragging out a linked copy from that side, and say so.
    */
   private grabLinkDot(event: PointerEvent, sel: GroupSelection, bounds: Bounds, from: Pt): boolean {
-    const stroke = this.loneLinkShape(sel);
+    const stroke = this.linkableShape(sel);
     if (!stroke) return false;
     const scale = this.unitScale;
-    const knob = selectionKnobPoint(this.selectionFrameOf(bounds), ROTATE_HANDLE_OFFSET_PX / scale);
+    const knob = this.knobPoint(bounds, null);
     const toKnob = Math.hypot(knob.x - from.x, knob.y - from.y);
     let side: ConnectorSide | null = null;
     let best = LINK_DOT_HIT_RADIUS_PX / scale;
@@ -20496,14 +20690,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const before = lone ? strokeBounds(lone.stroke) : null;
     if (!lone || !before) return false;
     const reach = POINT_HIT_RADIUS_PX / this.unitScale;
-    const f = this.selectionFrameOf(this.groupBounds(sel) ?? before);
-    // The frame's corner squares, while they show, keep the presses nearer them.
+    // The frame's corner squares, while they show, keep the presses nearer
+    // them: a turned shape's where its turned frame draws them.
+    const tilt = this.tiltOf(sel);
+    const f = this.selectionFrameOf(tilt?.bounds ?? this.groupBounds(sel) ?? before);
+    const square = (x: number, y: number): Pt => (tilt ? fromFrame(tilt, { x, y }) : { x, y });
     const corners = this.selectionCorners
       ? [
-          { x: f.minX, y: f.minY },
-          { x: f.maxX, y: f.minY },
-          { x: f.maxX, y: f.maxY },
-          { x: f.minX, y: f.maxY },
+          square(f.minX, f.minY),
+          square(f.maxX, f.minY),
+          square(f.maxX, f.maxY),
+          square(f.minX, f.maxY),
         ]
       : [];
     const handle = pickPointHandle(lone.handles.at, from, reach, corners);
@@ -22245,6 +22442,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     const ctx = this.measureCtx;
     const lines = Math.max(1, textBox.text.split("\n").length);
     if (!ctx) return textBox.fontSize * 1.25 * lines + 2 * textInset(textBox).y;
+    // Markdown is as tall as it is drawn: headings, lists (#387's height floor).
+    const md: MarkdownBox = { ...textBox, x: 0, y: 0, w: width };
+    delete md.h;
+    if (textBox.markdown === true) return layoutMarkdownOn(ctx, md).height;
     ctx.font = canvasFont(textBox, textBox.fontSize);
     const measured = { ...textBox, w: width, text: shownCase(textBox.text, textBox) };
     delete measured.h;
@@ -23576,7 +23777,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
    * With `onShow` the line itself can be tapped, to see how (an earned hint
    * opens its tip).
    */
-  showTextHint(text: string, onDismiss: () => void, onShow?: () => void): void {
+  showTextHint(
+    text: string,
+    onDismiss: () => void,
+    onShow?: () => void,
+    action?: { label: string; run: () => void },
+  ): void {
+    this.textHintAction.setText(action?.label ?? "");
+    this.textHintAction.toggleClass("is-hidden", !action);
+    this.textHintRun = action?.run ?? null;
     this.textHintLabel.setText(text);
     this.textHintShow = onShow ?? null;
     this.textHintLabel.toggleClass("is-link", onShow !== undefined);
@@ -23602,7 +23811,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"}`
     this.surfaceEl.toggleClass("is-toast-top", side === "top");
   }
 
-  hideTextHint(): void {
+  /** Hide the hint pill; with `onlyFor`, only while it is the hint shown with that `onDismiss`. */
+  hideTextHint(onlyFor?: () => void): void {
+    if (onlyFor && this.textHintDismiss !== onlyFor) return;
     this.textHintDismiss = null;
     this.textHintShow = null;
     this.textHintEl.addClass("is-hidden");
