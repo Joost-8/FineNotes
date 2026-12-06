@@ -64,6 +64,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Beautify right after a spelling fix no longer breaks the corrected word or
+  writes part of it again: the word written in your hand is left as it is.
 - Picking a spelling correction leaves nothing underlined, and the word
   rewritten in your hand shows "Writing it in your style…" (with Don't show
   again); putting right a word Grape misread no longer offers a rewrite.

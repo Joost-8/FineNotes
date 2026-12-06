@@ -127,6 +127,8 @@ export interface NeatenHost {
   } | null;
   /** The writer's answers about words on a page (corrections.json). */
   answers(note: string, pageId: string): Promise<WordAnswer[]>;
+  /** Ink a corrected word was just rewritten as, in the writer's hand (`SettledWords.written`). */
+  written?(note: string, pageId: string): ReadonlySet<string>;
   learningHost(): LearningHost;
   /** Pause the OCR and let its model go; the returned function lets it carry on. */
   pauseOcr(): Promise<() => void>;
@@ -393,9 +395,11 @@ export class NeatenService {
     }
     if (request.stop()) return { kind: "stopped" };
 
-    // The selected lines, top to bottom, and what Grape reads in each.
+    // The selected lines, top to bottom, and what Grape reads in each. A word a correction
+    // just rewrote stays as written: read again, it splits, and its answer is on the old ink.
+    const written = (request.note && this.host.written?.(request.note, request.pageId)) || null;
     const selected = request.strokes.filter(
-      (s) => request.selected.has(s.id) && s.tool === "pen" && !s.shape,
+      (s) => request.selected.has(s.id) && s.tool === "pen" && !s.shape && !written?.has(s.id),
     );
     const byId = new Map(selected.map((s) => [s.id, s]));
     // Lines found as Tidy you ask for finds them: a line climbing up to 30 degrees is one line.
