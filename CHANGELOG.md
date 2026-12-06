@@ -36,11 +36,12 @@ extracted from the matching section of this file by `release.yml`.
   pictures (#387).
 - **Export without annotations**: in a notebook made from a PDF, the pen switch in the Export dialog leaves your ink, highlights, text boxes and pictures out, so the PDF exports clean; the next export starts with them again (#387).
 - **Text box height**: a text box has a pill on its top and bottom edge too, which makes the box taller or shorter without changing the size of its text; the drag stops at the text, and dragged back to the text the box grows with what you type again; text typed past a set height scrolls inside the box (#387).
-- Two new styles (Settings › General › Style, or Customize toolbar). Island
-  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
-  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
-  circled.
-- Three new sets of colours: Crimson, Lagoon and Graphite.
+- Three new styles (Settings › General › Style, or Customize toolbar). Island
+  makes the toolbar a capsule that floats clear of the screen's edges. Clay
+  makes it soft and puffy: round shapes, no outlines, and the tool in hand
+  pressed in. Sketch looks drawn with a pen: uneven corners, ink outlines,
+  and the tool in hand circled.
+- Four new sets of colours: Crimson, Sakura, Lagoon and Graphite.
 - **Seven new tips**: copy into other apps, the pen's cursor, a laser of
   your own, Lock toolbar, keeping tool options open, adding up a column,
   and Grape learning the words you correct. "Text into your handwriting"
@@ -70,6 +71,15 @@ extracted from the matching section of this file by `release.yml`.
   its own sides, and it shows no side dots for linking (a level one does).
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
+- Dropdowns inside a menu take the shape of the style: square in Retro,
+  bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
+  Default's round shape in every style.
+- Looks, corrected. The selected tool is easier to see in the light Nord,
+  Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
+  darker). Material and Fluent keep their bars neutral and leave the accent
+  to what is selected. The Paper style is now called Line. The Compact style
+  is gone, since its tools were smaller than a finger needs; if you used it,
+  FineNotes now shows Default.
 
 ### Fixed
 
@@ -99,33 +109,7 @@ extracted from the matching section of this file by `release.yml`.
 - Customize toolbar on an upright iPad, or with several pens on the bar: the
   tray no longer covers the bar's second line, and a pen carried onto the bar
   lands on the line it is over (discussion #400).
-- Dragging a text box right after selecting it moves only the box: the page
-  no longer scrolls with it under a finger, and the Pencil no longer starts
-  a lasso under it (#389).
 - Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
-
-### Added
-
-- Two new styles (Settings › General › Style, or Customize toolbar). Island
-  makes the toolbar a capsule that floats clear of the screen's edges. Sketch
-  looks drawn with a pen: uneven corners, ink outlines, and the tool in hand
-  circled.
-- Three new sets of colours: Crimson, Lagoon and Graphite.
-
-### Changed
-
-- Dropdowns inside a menu take the shape of the style: square in Retro,
-  bordered in Brutalist, Line and Fluent, pressed in for Soft. They kept
-  Default's round shape in every style.
-- Looks, corrected. The selected tool is easier to see in the light Nord,
-  Rosé Pine, Solarized and Tokyo Night palettes (their accent is a shade
-  darker). Material and Fluent keep their bars neutral and leave the accent
-  to what is selected. The Paper style is now called Line. The Compact style
-  is gone, since its tools were smaller than a finger needs; if you used it,
-  FineNotes now shows Default.
-
-### Fixed
-
 - In a PDF notebook the next page, seen from the edge of the one you are
   reading, is drawn sharp once the view rests (#388).
 - Zooming a PDF notebook on a tablet holds up less as the sharper page comes
@@ -134,10 +118,6 @@ extracted from the matching section of this file by `release.yml`.
   longer hold up the app, in the sidebar or the list of pages. Pressing several
   results one after another stays on the last one; an earlier result could fly
   the page back (#400).
-- Dragging a text box right after selecting it moves only the box: the page
-  no longer scrolls with it under a finger, and the Pencil no longer starts
-  a lasso under it (#389).
-- Turn into › Handwriting writes every line at one size, writes a word it got wrong again on its own, and draws a lone "/", "+" or arrow with the pen, so a longer text reads like one page of your writing.
 - The Line and Fluent looks draw their line under the selected tool; it
   never showed.
 - Looks in a dark theme: Soft no longer has a white glow round its bars,

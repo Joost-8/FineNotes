@@ -3695,6 +3695,17 @@ button.goodobsidian-nav-back.clickable-icon {
   opacity: 0.45;
 }
 
+/* Clay: a bar with no outline, one shade off its card, on a shadow in the accent's colour. */
+.goodobsidian-art-svg .ga-bar-clay {
+  fill: var(--background-primary);
+  stroke: none;
+}
+
+.goodobsidian-art-svg .ga-shadow-clay.ga-when.is-on {
+  fill: var(--interactive-accent);
+  opacity: 0.35;
+}
+
 .goodobsidian-art-svg .ga-glint {
   fill: none;
   stroke: var(--text-on-accent);
@@ -21701,6 +21712,108 @@ body.finenotes-palette-crimson
   --mono-rgb-0: 43, 30, 32;
   --color-base-35: color-mix(in srgb, #f7ebe9 12%, #2b1e20);
 }
+body.theme-light .goodobsidian-look-preview.is-palette-sakura,
+body.finenotes-palette-sakura.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #fdf6f9;
+  --background-primary-alt: color-mix(in srgb, #2d1a24 4%, #fdf6f9);
+  --background-secondary: #f8eaf0;
+  --background-secondary-alt: #f0dbe5;
+  --background-modifier-border: #e5c9d6;
+  --background-modifier-border-hover: color-mix(in srgb, #2d1a24 20%, #e5c9d6);
+  --background-modifier-border-focus: #b0306f;
+  --background-modifier-hover: color-mix(in srgb, #2d1a24 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #b0306f 15%, transparent);
+  --background-modifier-form-field: #fdf6f9;
+  --modal-background: #fdf6f9;
+  --modal-border-color: #e5c9d6;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #fdf6f9;
+  --interactive-hover: color-mix(in srgb, #2d1a24 7%, #fdf6f9);
+  --interactive-accent: #b0306f;
+  --interactive-accent-hover: color-mix(in srgb, #2d1a24 10%, #b0306f);
+  --interactive-accent-hsl: 330, 57%, 44%;
+  --color-accent: #b0306f;
+  --text-normal: #2d1a24;
+  --text-muted: #6e4c5e;
+  --text-faint: color-mix(in srgb, #6e4c5e 70%, #f8eaf0);
+  --text-accent: #b0306f;
+  --text-on-accent: #ffffff;
+  --text-error: #c93a45;
+  --color-red: #c93a45;
+  --icon-color: #6e4c5e;
+  --icon-color-hover: #2d1a24;
+  --icon-color-active: #b0306f;
+  --mono-rgb-100: 45, 26, 36;
+  --mono-rgb-0: 253, 246, 249;
+  --color-base-35: color-mix(in srgb, #2d1a24 12%, #fdf6f9);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-sakura,
+body.finenotes-palette-sakura.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-sakura
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #2b1f27;
+  --background-primary-alt: color-mix(in srgb, #f8ebf1 4%, #2b1f27);
+  --background-secondary: #241921;
+  --background-secondary-alt: #1b1219;
+  --background-modifier-border: #4b3643;
+  --background-modifier-border-hover: color-mix(in srgb, #f8ebf1 20%, #4b3643);
+  --background-modifier-border-focus: #f5a3c7;
+  --background-modifier-hover: color-mix(in srgb, #f8ebf1 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #f5a3c7 15%, transparent);
+  --background-modifier-form-field: #2b1f27;
+  --modal-background: #2b1f27;
+  --modal-border-color: #4b3643;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #2b1f27;
+  --interactive-hover: color-mix(in srgb, #f8ebf1 7%, #2b1f27);
+  --interactive-accent: #f5a3c7;
+  --interactive-accent-hover: color-mix(in srgb, #f8ebf1 10%, #f5a3c7);
+  --interactive-accent-hsl: 334, 80%, 80%;
+  --color-accent: #f5a3c7;
+  --text-normal: #f8ebf1;
+  --text-muted: #d8bfcc;
+  --text-faint: color-mix(in srgb, #d8bfcc 70%, #241921);
+  --text-accent: #f5a3c7;
+  --text-on-accent: #2b1220;
+  --text-error: #ff7a85;
+  --color-red: #ff7a85;
+  --icon-color: #d8bfcc;
+  --icon-color-hover: #f8ebf1;
+  --icon-color-active: #f5a3c7;
+  --mono-rgb-100: 248, 235, 241;
+  --mono-rgb-0: 43, 31, 39;
+  --color-base-35: color-mix(in srgb, #f8ebf1 12%, #2b1f27);
+}
 body.theme-light .goodobsidian-look-preview.is-palette-lagoon,
 body.finenotes-palette-lagoon.theme-light
   :is(
@@ -22305,7 +22418,7 @@ body.finenotes-style-retro .goodobsidian-more .goodobsidian-more-docks {
   --gob-hard: initial;
 }
 
-/* Island and Sketch, and dropdowns that follow a style. */
+/* Island, Clay and Sketch, and dropdowns that follow a style. */
 .goodobsidian-look-preview.is-style-island,
 body.finenotes-style-island,
 body.finenotes-style-island .theme-light,
@@ -22371,6 +22484,80 @@ body.finenotes-style-island
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.12),
     0 3px 8px rgba(0, 0, 0, 0.14);
+}
+.goodobsidian-look-preview.is-style-clay,
+body.finenotes-style-clay,
+body.finenotes-style-clay .theme-light,
+body.finenotes-style-clay .theme-dark,
+body.finenotes-style-clay
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-tool-radius: 16px;
+  --gob-well-radius: 14px;
+  --gob-radius-m: 16px;
+  --gob-radius-l: 22px;
+  --gob-pop-radius: 24px;
+  --gob-options-radius: 26px;
+  --gob-card-radius: 22px;
+  --gob-dialog-radius: 28px;
+  --gob-bar-border: 0 none transparent;
+  --gob-shadow-float:
+    0 8px 18px color-mix(in srgb, var(--interactive-accent) 26%, transparent),
+    inset 0 -5px 8px rgba(0, 0, 0, 0.09), inset 0 5px 8px rgba(255, 255, 255, 0.7);
+  --gob-shadow-sheet:
+    0 16px 40px color-mix(in srgb, var(--interactive-accent) 30%, transparent),
+    inset 0 -6px 10px rgba(0, 0, 0, 0.09), inset 0 6px 10px rgba(255, 255, 255, 0.7);
+  --gob-active-bg: var(--interactive-accent);
+  --gob-active-fg: var(--text-on-accent);
+  --gob-icon-size: 23px;
+  --gob-icon-stroke: 2px;
+}
+
+/* Clay: puffy shapes, lit from above, with a shadow in the accent's colour. */
+body.theme-dark .goodobsidian-look-preview.is-style-clay,
+body.finenotes-style-clay .theme-dark,
+body.finenotes-style-clay.theme-dark,
+body.finenotes-style-clay.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-shadow-float:
+    0 8px 18px rgba(0, 0, 0, 0.45), inset 0 -5px 8px rgba(0, 0, 0, 0.3),
+    inset 0 4px 6px rgba(255, 255, 255, 0.08);
+  --gob-shadow-sheet:
+    0 16px 40px rgba(0, 0, 0, 0.55), inset 0 -6px 10px rgba(0, 0, 0, 0.3),
+    inset 0 5px 8px rgba(255, 255, 255, 0.08);
+}
+body.finenotes-style-clay
+  :is(.goodobsidian-options, .goodobsidian-popover, .goodobsidian-more, .goodobsidian-addpage) {
+  border-color: transparent;
+}
+/* The tool in hand is a pressed lump of clay, in the bar and in its chip. */
+body.finenotes-style-clay .goodobsidian-toolbar button.is-active,
+.goodobsidian-look-preview.is-style-clay .goodobsidian-look-tool.is-active {
+  box-shadow:
+    inset 0 -3px 4px rgba(0, 0, 0, 0.22),
+    inset 0 3px 4px rgba(255, 255, 255, 0.35),
+    0 3px 8px color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+}
+/* Its chip in Customize toolbar: the bar has no outline. */
+.goodobsidian-look-preview.is-style-clay .goodobsidian-look-bar {
+  border-color: transparent;
 }
 .goodobsidian-look-preview.is-style-sketch,
 body.finenotes-style-sketch,
@@ -22504,7 +22691,7 @@ body.finenotes-style-soft.theme-dark select.goodobsidian-choice-select {
     inset 2px 2px 5px rgba(0, 0, 0, 0.5),
     inset -2px -2px 5px rgba(255, 255, 255, 0.05);
 }
-/* End of Island and Sketch. */
+/* End of Island, Clay and Sketch. */
 
 /* Customize toolbar's look chips (toolbar-edit.ts, lookPreview): a small
    bar of two tools, the pen pressed. The token blocks above name
