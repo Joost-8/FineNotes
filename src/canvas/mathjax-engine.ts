@@ -1,17 +1,15 @@
 /**
  * Typeset formulas: LaTeX set by MathJax into an SVG, read into a
  * {@link MathLayout} (`canvas/svg-layout`) that the equation painter draws
- * like any other. MathJax comes with the plugin and runs without a DOM
- * (its own lite tree), so a formula is set the same way on a desktop, an iPad
- * and a phone, from the same TeX outlines, whatever fonts the device has;
- * Obsidian's own MathJax, which draws with web fonts in the page, is not
- * used.
+ * like any other. MathJax runs without a DOM (its own lite tree), so a
+ * formula is set the same way on a desktop, an iPad and a phone, from the
+ * same TeX outlines, whatever fonts the device has.
  *
- * Loaded on demand (`main.ts` imports this module with `import()`), and
- * MathJax itself is set up on the first formula, not at start.
- *
- * Not pure (it holds MathJax), and so not under test: the reading of the SVG
- * it writes is, in `svg-layout`.
+ * Never part of main.js: MathJax is 1.8 MB. This module is built with its
+ * worker (`mathjax-worker.ts`) into a file of its own
+ * (`scripts/mathjax-runtime.mjs`), downloaded on the first equation
+ * (`canvas/mathjax-asset.ts`, `view/mathjax-client.ts`). The build fails if
+ * main.js reaches it (esbuild.config.mjs).
  */
 
 import { mathjax } from "mathjax-full/js/mathjax.js";
@@ -69,6 +67,8 @@ function makeEngine(): Engine {
     children: (node) => adaptor.childNodes(node) as LiteElement[],
   };
   return (source, size) => {
+    // Labels and equation numbers are the document's: forget the last formula's.
+    input.reset();
     const container = doc.convert(source, {
       display: true,
       em: EM,
@@ -85,12 +85,21 @@ function makeEngine(): Engine {
  * (an unknown command, a brace left open) or that comes out as something the
  * reading does not draw gives `null`, and the built-in layout sets it.
  */
+/**
+ * Commands that define commands, in packages that stay in (ams, mathtools,
+ * extpfeil, and the core's own): a definition would outlive its formula and
+ * change every formula set after it. Such a formula goes to the built-in
+ * layout.
+ */
+const DEFINES =
+  /\\(?:(?:re)?newcommand|providecommand|(?:re)?newenvironment|[gexl]?def|let|DeclareMathOperator|DeclarePairedDelimiter\w*|Newextarrow|(?:re)?newtagform)(?![a-zA-Z])/;
+
 export function createMathJaxTypesetter(): EquationTypesetter {
   // undefined: not made yet; null: MathJax could not be set up on this device.
   let engine: Engine | null | undefined;
   return (tex, size) => {
     const source = unwrapMath(tex);
-    if (source.trim() === "" || !(size > 0)) return null;
+    if (source.trim() === "" || !(size > 0) || DEFINES.test(source)) return null;
     if (engine === undefined) {
       try {
         engine = makeEngine();

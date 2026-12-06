@@ -30,7 +30,7 @@ function measurer(ctx: Measuring): MathMeasure {
 
 /**
  * Sets `tex` at `size` px to the em in print quality (the plugin gives it a
- * real typesetter at start, `canvas/mathjax-typesetter`), or declines with
+ * typesetter at start, `canvas/async-typesetter`), or declines with
  * `null` (a formula it cannot read, or no typesetter): the built-in layout
  * then sets it, so a formula is always drawn.
  */
@@ -45,11 +45,19 @@ const typesetterListeners = new Set<() => void>();
  */
 export function setEquationTypesetter(next: EquationTypesetter | null): void {
   typesetter = next;
+  equationsChanged();
+}
+
+/**
+ * The typesetter now sets some formulas differently (its layouts arrived):
+ * the layouts kept are dropped and whatever drew formulas draws them again.
+ */
+export function equationsChanged(): void {
   layouts.clear();
   for (const listener of typesetterListeners) listener();
 }
 
-/** Call `listener` whenever the typesetter changes; the result stops it. */
+/** Call `listener` whenever formulas are set differently (a typesetter changed, layouts arrived); the result stops it. */
 export function onEquationTypesetter(listener: () => void): () => void {
   typesetterListeners.add(listener);
   return () => typesetterListeners.delete(listener);

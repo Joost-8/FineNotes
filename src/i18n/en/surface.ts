@@ -56,6 +56,9 @@ export const surface = {
   "surface.command.editEquation": "Edit equation",
   "surface.equation.title": "Equation",
   "surface.equation.source": "Equation in LaTeX",
+  "surface.equation.typesetterLabel": "Equation typesetting",
+  "surface.equation.typesetterPurpose":
+    "Sets typed equations as LaTeX does, the same on every device. Without it they are drawn plainer.",
   "surface.equation.place": "Place equation",
   "surface.command.bringToFront": "Bring to front",
   "surface.command.sendToBack": "Send to back",

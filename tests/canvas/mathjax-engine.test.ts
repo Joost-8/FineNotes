@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { createMathJaxTypesetter } from "../../src/canvas/mathjax-typesetter";
+import { createMathJaxTypesetter } from "../../src/canvas/mathjax-engine";
 import type { MathLayout } from "../../src/canvas/math-layout";
 
 const typeset = createMathJaxTypesetter();
@@ -33,9 +33,26 @@ describe("MathJax's output, read", () => {
   });
 
   it("keeps a macro from one formula out of the next", () => {
-    typeset("\\newcommand{\\qq}{7}\\qq", 20);
-    typeset("\\def\\qq{7}\\qq", 20);
+    const plain = typeset("\\sin x", 20);
+    for (const define of [
+      "\\newcommand{\\qq}{7}\\qq",
+      "\\def\\qq{7}\\qq",
+      "\\DeclareMathOperator{\\sin}{XXXXXX} y",
+      "\\DeclarePairedDelimiter\\abs{\\lvert}{\\rvert}",
+      "\\Newextarrow{\\xfoo}{5,10}{0x2192}",
+    ]) {
+      expect([define, typeset(define, 20)]).toEqual([define, null]);
+    }
     expect(typeset("\\qq", 20)).toBeNull();
+    expect(typeset("\\abs{x}", 20)).toBeNull();
+    expect(typeset("\\xfoo{a}", 20)).toBeNull();
+    expect(typeset("\\sin x", 20)?.w).toBe(plain?.w);
+  });
+
+  it("sets a labelled formula every time, not only the first", () => {
+    expect(typeset("\\label{a} x=1", 20)).not.toBeNull();
+    expect(typeset("\\label{a} x=1", 24)).not.toBeNull();
+    expect(typeset("\\label{a} x=1", 20)).not.toBeNull();
   });
 
   it("gives a formula it cannot read to the built-in layout", () => {

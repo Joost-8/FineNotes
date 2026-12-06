@@ -12,8 +12,10 @@ import {
 } from "./view/template-ui";
 import type { PickedFile } from "./view/import-notebook-modal";
 import { mimeForExtension } from "./canvas/image-raster";
-import { setEquationTypesetter } from "./canvas/equation-paint";
-import { lazyTypesetter } from "./canvas/lazy-typesetter";
+import { equationsChanged, setEquationTypesetter } from "./canvas/equation-paint";
+import { asyncTypesetter } from "./canvas/async-typesetter";
+import { MATHJAX_RUNTIME } from "./canvas/mathjax-asset";
+import { MathJaxClient } from "./view/mathjax-client";
 import { StickerModal } from "./view/sticker-modal";
 import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
@@ -1903,19 +1905,23 @@ export default class GoodObsidianPlugin extends Plugin {
   }
 
   /**
-   * Set typed equations in print quality: MathJax, which comes with the plugin
-   * and draws the same on every device (canvas/mathjax-typesetter). It is
-   * loaded on the first formula drawn, not at start-up (about half a second);
-   * until then, and for any formula it cannot read, the built-in layout sets it.
+   * Set typed equations in print quality: MathJax, run in a worker from a
+   * file downloaded on the first equation (canvas/mathjax-asset), never part
+   * of main.js. Until a formula comes back, and for any it cannot read, the
+   * built-in layout sets it; formulas are drawn again as answers arrive.
    */
   private installTypesetter(): void {
-    setEquationTypesetter(
-      lazyTypesetter(
-        async () => (await import("./canvas/mathjax-typesetter")).createMathJaxTypesetter(),
-        setEquationTypesetter,
-        (error) => console.warn("FineNotes: formulas are set with the built-in layout", error),
-      ),
-    );
+    const client = new MathJaxClient(this.models.register(MATHJAX_RUNTIME));
+    this.register(() => client.dispose());
+    // Answers come in a burst for a page of formulas: one redraw for the burst.
+    let redraw = 0;
+    const arrived = (): void => {
+      redraw ||= window.setTimeout(() => {
+        redraw = 0;
+        equationsChanged();
+      }, 60);
+    };
+    setEquationTypesetter(asyncTypesetter((tex, size) => client.typeset(tex, size), arrived));
   }
 
   // --- API keys and AI configuration -----------------------------------------

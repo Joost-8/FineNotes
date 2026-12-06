@@ -8,7 +8,12 @@
 
 import { setIcon } from "obsidian";
 import type { WindowPlace } from "../model/calculator-store";
-import { equationFrameSize, equationLayout, paintLayout } from "../canvas/equation-paint";
+import {
+  equationFrameSize,
+  equationLayout,
+  onEquationTypesetter,
+  paintLayout,
+} from "../canvas/equation-paint";
 import { FloatingWindow } from "./floating-window";
 import { t } from "../i18n/translate";
 import { sizeObserver, winOf } from "./host-window";
@@ -44,6 +49,8 @@ export class EquationEditor {
   private readonly placeButton: HTMLButtonElement;
   private closed = false;
   private resizeWatch: ResizeObserver | null = null;
+  /** Stops redrawing the preview when typeset formulas arrive. */
+  private stopTypesetWatch: () => void = () => {};
 
   constructor(private readonly options: EquationEditorOptions) {
     this.frame = new FloatingWindow({
@@ -112,6 +119,8 @@ export class EquationEditor {
       this.resizeWatch = sizeObserver(this.preview, () => this.draw());
       this.resizeWatch.observe(this.preview);
     }
+    // The first formula fetches MathJax; its layout replaces the plain one when it comes.
+    this.stopTypesetWatch = onEquationTypesetter(() => this.draw());
     this.draw();
     this.field.focus();
     this.field.setSelectionRange(this.field.value.length, this.field.value.length);
@@ -127,6 +136,7 @@ export class EquationEditor {
     if (this.closed) return;
     this.closed = true;
     this.resizeWatch?.disconnect();
+    this.stopTypesetWatch();
     this.frame.destroy();
     if (!placed) this.options.cancel?.();
   }

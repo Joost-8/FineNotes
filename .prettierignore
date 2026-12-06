@@ -23,3 +23,6 @@ marketing/
 # The speech runtime build (generated).
 scripts/whisper-runtime/.build/
 scripts/whisper-runtime/out/
+
+# The downloaded MathJax worker, built by scripts/mathjax-runtime.mjs (gitignored).
+build/

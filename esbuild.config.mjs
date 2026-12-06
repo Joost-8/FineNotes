@@ -41,6 +41,21 @@ const deployPlugin = {
 
 // `import source from "worker:./worker"` gives the module bundled on its own
 // as a string, to start as a Web Worker from a Blob URL (src/build.d.ts).
+// MathJax is 1.8 MB: it is downloaded on the first equation
+// (src/canvas/mathjax-asset.ts), never bundled into main.js.
+const noMathJax = {
+  name: "finenotes-no-mathjax",
+  setup(build) {
+    build.onResolve({ filter: /^mathjax-full/ }, (args) => ({
+      errors: [
+        {
+          text: `${args.importer} reaches MathJax: it belongs in the downloaded worker (scripts/mathjax-runtime.mjs), not main.js`,
+        },
+      ],
+    }));
+  },
+};
+
 const inlineWorker = {
   name: "finenotes-inline-worker",
   setup(build) {
@@ -133,7 +148,7 @@ const context = await esbuild.context({
   treeShaking: true,
   outfile: "main.js",
   minify: production,
-  plugins: [inlineWorker, deployPlugin],
+  plugins: [noMathJax, inlineWorker, deployPlugin],
 });
 
 if (production) {
