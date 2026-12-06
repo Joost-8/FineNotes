@@ -172,6 +172,7 @@ export default defineConfig({
         "src/view/pill-dock-model.ts",
         "src/view/bar-dock-model.ts",
         "src/view/bar-drop.ts",
+        "src/view/more-tools-drop.ts",
         "src/view/toolbar-lock.ts",
         "src/view/bar-hold-edge.ts",
         "src/view/touch-keeper.ts",
