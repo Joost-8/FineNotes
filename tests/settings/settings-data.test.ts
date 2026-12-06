@@ -92,6 +92,7 @@ const FRESH_INSTALL = {
   recognitionProviderId: "manual",
   desynchronizedCanvas: true,
   debugHud: false,
+  predictInk: false,
   scribbleNoticeShown: false,
   lastSeenVersion: "",
   newsSince: "",
@@ -246,6 +247,7 @@ const FRESH_INSTALL = {
   greyWhileErasing: false,
   settingsOpen: [],
   scribbleTipDismissed: false,
+  writingNoticeOff: false,
 };
 
 /**
@@ -305,6 +307,7 @@ const USED_VAULT = {
   twoFileStorage: true,
   desynchronizedCanvas: false,
   debugHud: true,
+  predictInk: true,
   scribbleNoticeShown: true,
   lastSeenVersion: "0.8.1",
   newsSince: "",
@@ -435,6 +438,7 @@ const USED_VAULT = {
   greyWhileErasing: true,
   settingsOpen: ["writing", "ai"],
   scribbleTipDismissed: true,
+  writingNoticeOff: true,
   experimentalFutureFlag: 7,
 };
 

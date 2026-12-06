@@ -345,20 +345,25 @@ export class CompanionSession implements CompanionViewLink {
    * marked behind); any other file is written as the export always was, in
    * place when `replaces` (this notebook's own file). The whole notebook
    * can then become its companion (Keep updated).
+   *
+   * `clean`: exported without annotations (#387). The companion stands for
+   * the notebook with its ink, so such a file is never the companion's:
+   * it is not moved, written through or offered Keep updated.
    */
   async saveExport(
     path: string,
     bytes: Uint8Array,
-    how: { whole: boolean; typed: string; replaces: boolean; type: string },
+    how: { whole: boolean; typed: string; replaces: boolean; type: string; clean?: boolean },
   ): Promise<ExportedFiles> {
     const { vault } = this.host.app;
     const buffer = bytes.slice().buffer;
-    if (how.whole && typedPdfName(how.typed)) await this.moveTo(path);
+    const companion = how.clean !== true;
+    if (companion && how.whole && typedPdfName(how.typed)) await this.moveTo(path);
     const existing = how.replaces ? vault.getFileByPath(path) : null;
-    if (this.writes(path)) await this.writeExport(path, bytes, how.whole);
+    if (companion && this.writes(path)) await this.writeExport(path, bytes, how.whole);
     else if (existing) await vault.modifyBinary(existing, buffer);
     else await vault.createBinary(path, buffer);
-    const keepUpdated = how.whole ? this.keepUpdated(path, bytes) : undefined;
+    const keepUpdated = companion && how.whole ? this.keepUpdated(path, bytes) : undefined;
     const name = path.slice(path.lastIndexOf("/") + 1);
     const files = [new File([buffer], name, { type: how.type })];
     return { paths: [path], where: path, files, ...(keepUpdated ? { keepUpdated } : {}) };

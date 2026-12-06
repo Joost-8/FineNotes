@@ -161,6 +161,11 @@ export interface GoodObsidianSettings {
   desynchronizedCanvas: boolean;
   /** The input overlay: raw pointer events drawn over the page. */
   debugHud: boolean;
+  /**
+   * Draw a short tail of the pen's predicted samples ahead of the stroke
+   * (FineNotes#287, experimental, off): `ink/predicted-tail.ts`.
+   */
+  predictInk: boolean;
   /** The iPad Scribble notice is shown once; this says it has been. */
   scribbleNoticeShown: boolean;
   /** The last version whose changes "What's new" has shown. */
@@ -342,7 +347,7 @@ export interface GoodObsidianSettings {
   penColors?: string[];
   /** The pen types' order in the pen's row (`model/pen-type-order.ts`). Checked where it is read. */
   penTypeOrder?: string[];
-  /** Pen types left out of the pen's row (Pen settings › Pens in the row). Checked where it is read. */
+  /** Pen types left out of the pen's row (dragged off the row; `model/pen-put-away.ts`). Checked where it is read. */
   penTypesHidden?: string[];
   /**
    * Each pen type's own colour and row (`model/pen-inks.ts`), so switching
@@ -601,6 +606,8 @@ export interface GoodObsidianSettings {
   settingsOpen: string[];
   /** The iPad's "switch off Scribble" tip was dismissed with its ✕. */
   scribbleTipDismissed: boolean;
+  /** "Writing it in your style" no longer shows while a corrected word is rewritten. */
+  writingNoticeOff: boolean;
 
   /**
    * The calculator's switches and its history per notebook path. Checked
@@ -648,6 +655,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   recognitionProviderId: MANUAL_PROVIDER_ID,
   desynchronizedCanvas: true,
   debugHud: false,
+  predictInk: false,
   scribbleNoticeShown: false,
   lastSeenVersion: "",
   newsSince: "",
@@ -769,6 +777,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
 
   settingsOpen: [],
   scribbleTipDismissed: false,
+  writingNoticeOff: false,
 };
 
 /** A stored laser colour, or the built-in red when a vault contains bad data. */

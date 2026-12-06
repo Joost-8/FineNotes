@@ -37,6 +37,7 @@ import {
   PdfRenderCancelled,
   pdfAssets,
 } from "./pdf-worker";
+import { PdfLocked, isPdfLocked, openPdf, pdfPasswords } from "./pdf-password";
 import { errorMessage } from "../util/errors";
 import { t } from "../i18n/translate";
 
@@ -145,6 +146,15 @@ export interface PdfMiss {
 
 function noCanvas(): PdfMiss {
   return { ok: false, reason: t("surface.pdf.noCanvas"), retry: true };
+}
+
+/** The file is there but cannot be opened or drawn (half a sync, say): which one. */
+function unreadable(path: string, error: unknown): PdfMiss {
+  console.warn("FineNotes: could not draw a PDF page:", path, errorMessage(error));
+  return {
+    ok: false,
+    reason: t("surface.pdf.unreadable", { name: path.slice(path.lastIndexOf("/") + 1) }),
+  };
 }
 
 export type PdfEntry = PdfRaster | PdfMiss;
@@ -284,6 +294,13 @@ function now(): number {
 
 export class PdfBackdropCache {
   /**
+   * Whether a locked PDF may ask for its password here. Only the notebook
+   * view's cache does: covers, embeds, previews and exports use the kept
+   * passwords and otherwise show the page as locked.
+   */
+  asksForPasswords = false;
+
+  /**
    * Called after a background rasterisation of `page` of `path` lands
    * (success or miss). Repaint only what shows that page: repainting
    * everything is what kept the eviction loop above going.
@@ -294,6 +311,8 @@ export class PdfBackdropCache {
   private readonly entries: ByteLru<Cached>;
   /** How many times in a row each key was refused a canvas ({@link refusedCanvas}). */
   private readonly refused = new Map<string, number>();
+  /** PDFs that stayed locked (cancelled, or nobody asked): a tap on their page asks again. */
+  private readonly lockedPaths = new Set<string>();
   /** Retries waiting out {@link REFUSED_RETRY_MS}, by key. */
   private readonly retries = new Map<string, number>();
   private readonly inflight = new Map<string, Promise<PdfEntry>>();
@@ -692,8 +711,34 @@ export class PdfBackdropCache {
       const area = { geometry, exact: true, ...(frame ? { frame } : {}) };
       return await this.rasterise(path, page, deviceScale, area);
     } catch (error) {
-      return { ok: false, reason: errorMessage(error) };
+      return this.missOf(path, error);
     }
+  }
+
+  /** Whether `path` stayed locked when it was last drawn (`forget` lets it be asked about again). */
+  isLocked(path: string): boolean {
+    return this.lockedPaths.has(path);
+  }
+
+  /**
+   * A page of `path` was tapped. If the PDF stayed locked (its dialog was
+   * cancelled), its password is asked for again as the page is drawn afresh.
+   * False when it is not locked.
+   */
+  askAgain(path: string): boolean {
+    if (!this.lockedPaths.has(path)) return false;
+    pdfPasswords.askAgain(path);
+    this.forget(path);
+    return true;
+  }
+
+  private lockedMiss(path: string): PdfMiss {
+    this.lockedPaths.add(path);
+    return { ok: false, reason: new PdfLocked(path).message };
+  }
+
+  private missOf(path: string, error: unknown): PdfMiss {
+    return isPdfLocked(error) ? this.lockedMiss(path) : unreadable(path, error);
   }
 
   private cancel(job: RasterWork): void {
@@ -717,7 +762,7 @@ export class PdfBackdropCache {
       if (job.cancelled) continue;
       this.running.add(job);
       void this.rasterise(job.path, job.page, job.dprScale, job.area, job)
-        .catch((error: unknown): PdfEntry => ({ ok: false, reason: errorMessage(error) }))
+        .catch((error: unknown): PdfEntry => this.missOf(job.path, error))
         .then((entry) => {
           this.running.delete(job);
           const refused = !entry.ok && entry.retry === true;
@@ -768,6 +813,7 @@ export class PdfBackdropCache {
     this.entries.clear();
     this.deferred.clear();
     this.refused.clear();
+    this.lockedPaths.clear();
     for (const timer of this.retries.values()) window.clearTimeout(timer);
     this.retries.clear();
     this.closeWorkerDocs();
@@ -793,6 +839,10 @@ export class PdfBackdropCache {
    * paint reads it afresh. Whether anything was dropped.
    */
   forget(path: string): boolean {
+    // A render already reading the old file would store its old answer
+    // (a locked miss, say) over the fresh read: stop it.
+    for (const job of [...this.work.values()]) if (job.path === path) this.cancel(job);
+    this.lockedPaths.delete(path);
     let dropped = this.entries.deleteWhere((cached) => cached.path === path) > 0;
     const doc = this.documents.get(path);
     if (doc) {
@@ -858,6 +908,8 @@ export class PdfBackdropCache {
       releasePdfEntry(entry);
       return;
     }
+    // Unlocked without a tap (another notebook's dialog): no longer locked.
+    if (entry.ok) this.lockedPaths.delete(path);
     if (entry.ok) this.refused.delete(key);
     const cached: Cached = {
       key,
@@ -914,7 +966,11 @@ export class PdfBackdropCache {
     // pdf.js may detach the buffer it is handed. Nothing reads these bytes
     // again (every open reads the file afresh), so they are handed over
     // without a copy, as in pdf-text-source.ts (#107).
-    return await lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }).promise;
+    return await openPdf(
+      lib.getDocument({ data: new Uint8Array(bytes), ...pdfAssets() }),
+      path,
+      this.asksForPasswords,
+    );
   }
 
   /** As `rasterise`, drawn by pdf.js in the worker. Throws if the worker fails. */
@@ -967,7 +1023,7 @@ export class PdfBackdropCache {
         // which is moved to the worker as it is: a copy first doubled a
         // textbook's memory at the moment the notebook opened.
         const bytes = await this.app.vault.readBinary(file);
-        return worker.open(path, bytes);
+        return worker.open(path, bytes, this.asksForPasswords);
       })();
       this.workerDocs.set(path, open);
       open.catch(() => this.workerDocs.delete(path));
@@ -1007,6 +1063,8 @@ export class PdfBackdropCache {
         }
         // This thread's canvases come out of the same memory.
         if (error instanceof PdfCanvasUnavailable) return noCanvas();
+        // Locked and not unlocked: trying here would only ask twice.
+        if (isPdfLocked(error)) return this.lockedMiss(path);
         // A worker that died is dropped for good; one page it could not draw
         // is tried here, where it may still work.
         if (!worker.alive && this.worker === worker) this.setWorker(null);

@@ -210,6 +210,7 @@ import { LaserPill, type LaserPillHost } from "./laser-pill";
 import { type SavedLaser, isLaserPen, laserDraft } from "../model/saved-laser";
 import { laserGlyph, savedPenGlyph } from "./laser-pen-ui";
 import { movePenType, penTypeOrderOf, shownPenTypes, withoutHidden } from "../model/pen-type-order";
+import { bringBack, offPill, putAway, putAwayPens } from "../model/pen-put-away";
 import { bindPillDrag } from "./pill-drag";
 import {
   type MoreToolsDragHandle,
@@ -752,7 +753,7 @@ export interface ToolbarState {
    * `undefined`: their own order.
    */
   penTypeOrder?: PenType[];
-  /** Pen types left out of the pen's row (Pen settings). `undefined`: none. */
+  /** Pen types put away from the pen's row (`model/pen-put-away.ts`). `undefined`: none. */
   penTypesHidden?: PenType[];
   /** Scribble to erase and Circle to lasso. `undefined` counts as GoodNotes' defaults. */
   penGestures?: PenGestures;
@@ -834,6 +835,8 @@ export interface ToolbarCallbacks {
   onSizeChange: (size: number) => void;
   /** The laser pointer's colour changed in its pill. Hosts persist it. */
   onLaserColorChange?: (color: string) => void;
+  /** The saved laser in hand changed in its pill (e.g. colour edited). */
+  onLaserInHandChange?: () => void;
   /** The laser pointer's hold/sustain toggle changed in its pill. Hosts persist it. */
   onLaserSustainChange?: (on: boolean) => void;
   onPressureToggle: (enabled: boolean) => void;
@@ -1891,10 +1894,13 @@ export class Toolbar {
       this.placeIndicator(this.indicatorTool, null);
       this.placeUpdateTip();
     };
-    // What the bar's groups leave is the room a docked pill has inside it.
+    // What the bar's groups leave is the room a docked pill has inside it,
+    // and a pill outside it hangs from the bar: a look that changes the bar's
+    // box (Island's margins) left it where the last look had put it. So the
+    // pill is placed again whenever the bar changes size, docked or not.
     const measureAll = (): void => {
       measure();
-      if (this.pillRowOn) this.placePill();
+      this.placePill();
     };
     this.measureBar = measureAll;
     if (typeof ResizeObserver === "function") {
@@ -3542,8 +3548,8 @@ export class Toolbar {
    * The pen types as a row, as Goodnotes has them: each drawn in its own ink,
    * the one in hand marked. A tap picks one; a tap on the one in hand opens
    * its menu (as a tap on the colour in use opens its picker). Hold one and
-   * drag it to put it elsewhere (`pen-type-drag.ts`); none can be added or
-   * taken away. All show while the pill has the room (styles.css,
+   * drag it to put it elsewhere (`pen-type-drag.ts`), or off the pill to put
+   * it away (`model/pen-put-away.ts`). All show while the pill has the room (styles.css,
    * FineNotes#164); on a narrow pane the rest scroll, across the pill or,
    * upright, down it.
    */
@@ -3613,6 +3619,9 @@ export class Toolbar {
           row: () => row,
           upright: () => isUpright(this.pillDock),
           onMove: (gap) => {
+            // A put-away pen moved within the row is back for good.
+            const back = bringBack(this.state.penTypesHidden, spec.id);
+            if (back) this.setPenTypesHidden(back);
             // Gaps count the pens shown; a practice sheet hides the highlighter.
             const before = shown[gap];
             const at = before === undefined ? order.length : order.indexOf(before);
@@ -3677,6 +3686,23 @@ export class Toolbar {
                     }
                     penStartLayout = null;
                     penPreviewLayout = null;
+                  },
+                }
+              : undefined,
+          // Dragged well off the pill: put away, to More pens in the pen menu.
+          putAway:
+            !this.practice && this.callbacks.onPenTypesHidden
+              ? {
+                  // Faded only when letting go will put it away (not the pen in hand, nor the last other).
+                  off: (x, y) =>
+                    offPill(x, y, this.optionsEl.getBoundingClientRect()) &&
+                    putAway(this.state.penTypesHidden, spec.id, this.activePenType().id, shown) !==
+                      null,
+                  onDrop: () => {
+                    const id = this.activePenType().id;
+                    const now = putAway(this.state.penTypesHidden, spec.id, id, shown);
+                    if (now) this.setPenTypesHidden(now);
+                    else this.buildOptions();
                   },
                 }
               : undefined,
@@ -4713,7 +4739,10 @@ export class Toolbar {
     return {
       pill: () => this.optionsEl,
       inHand: () => this.state.laserPen ?? null,
-      setInHand: (laser) => (this.state.laserPen = laser),
+      setInHand: (laser) => {
+        this.state.laserPen = laser;
+        this.callbacks.onLaserInHandChange?.();
+      },
       defaultColor: () => this.options?.laserColor?.(),
       defaultHold: () => this.options?.laserSustain?.(),
       onDefaultColor: (color) => this.callbacks.onLaserColorChange?.(color),
@@ -6733,6 +6762,7 @@ export class Toolbar {
     openSettings: () => void,
     openGestures: () => void,
   ): void {
+    this.renderPutAwayPens(body);
     // The pen in hand's type as a button of its own on the bar, or off it
     // again (FineNotes#211). Not on a practice sheet, whose bar is fixed.
     if (this.callbacks.onLayout && !this.practice) {
@@ -6861,7 +6891,6 @@ export class Toolbar {
     if (this.activePenType().tool === "highlighter") {
       this.renderHighlighterLook(body, prefs, save);
     }
-    if (!this.practice) this.renderPenRowChoice(body);
     body.createDiv({ cls: "goodobsidian-popover-divider" });
     if (prefs.cursor) {
       const names = PEN_CURSOR_STYLES.map((id): [PenCursorStyle, string] => [
@@ -6906,25 +6935,40 @@ export class Toolbar {
     });
   }
 
+  /** The pens put away from the pen's row changed (`model/pen-put-away.ts`): keep and show it. */
+  private setPenTypesHidden(hidden: PenType[]): void {
+    this.state.penTypesHidden = hidden;
+    this.callbacks.onPenTypesHidden?.(hidden);
+    this.buildOptions();
+    this.syncActive();
+  }
+
   /**
-   * Which pen types the pen's row shows: a switch for each, in the row's
-   * order. A type switched off is still in the pen type menu; while it is
-   * in hand it stays in the row.
+   * More pens: the pens put away from the row, as their glyphs. A tap takes
+   * one (it shows in the row while in hand); moving it within the row then
+   * brings it back for good. Nothing shows while none are put away.
    */
-  private renderPenRowChoice(body: HTMLElement): void {
-    body.createDiv({ cls: "goodobsidian-popover-divider" });
-    body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.rowTypes") });
-    for (const spec of penRowTypes(this.state)) {
-      const hidden = this.state.penTypesHidden ?? [];
-      switchRow(body, spec.label, !hidden.includes(spec.id), (on) => {
-        const now = (this.state.penTypesHidden ?? []).filter((id) => id !== spec.id);
-        if (!on) now.push(spec.id);
-        this.state.penTypesHidden = now;
-        this.callbacks.onPenTypesHidden?.(now);
-        this.buildOptions();
-        this.syncActive();
+  private renderPutAwayPens(body: HTMLElement): void {
+    if (this.practice) return;
+    const order = penRowTypes(this.state).map((spec) => spec.id);
+    const away = putAwayPens(order, this.state.penTypesHidden, this.activePenType().id);
+    if (away.length === 0) return;
+    body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.morePens") });
+    const row = body.createDiv({ cls: "goodobsidian-put-away-pens" });
+    for (const id of away) {
+      const spec = PEN_TYPES.find((type) => type.id === id);
+      if (!spec) continue;
+      const button = row.createEl("button", { cls: "goodobsidian-pentype clickable-icon" });
+      button.append(
+        penGlyph(spec.id, this.shown(this.inkColorOf(spec), spec.tool === "highlighter")),
+      );
+      button.setAttribute("aria-label", spec.label);
+      button.addEventListener("click", () => {
+        this.closePopover();
+        this.choosePenType(spec);
       });
     }
+    body.createDiv({ cls: "goodobsidian-popover-divider" });
   }
 
   /**

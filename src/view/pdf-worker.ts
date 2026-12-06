@@ -15,6 +15,7 @@
  */
 
 import { loadPdfJs } from "obsidian";
+import { PdfLocked, type PdfUnlock, pdfPasswords } from "./pdf-password";
 import {
   type TextWorker,
   type WorkerPageText,
@@ -68,6 +69,8 @@ let assets = {};
 const docs = new Map();
 const tasks = new Map();
 const cancelled = new Set();
+const asks = new Map();
+let nextAsk = 1;
 const ownerDocument = {
   fonts: self.fonts,
   createElement: (name) => (name === "canvas" ? new OffscreenCanvas(1, 1) : null),
@@ -82,6 +85,12 @@ self.addEventListener("message", async (event) => {
   const m = event.data;
   if (!m || m[TAG] !== true) return;
   const id = m.id;
+  if (m.type === "password") {
+    const update = asks.get(m.ask);
+    asks.delete(m.ask);
+    if (update) update(typeof m.password === "string" ? m.password : new Error("PDF locked"));
+    return;
+  }
   try {
     if (m.type === "init") {
       if (!lib) {
@@ -95,7 +104,14 @@ self.addEventListener("message", async (event) => {
     } else if (m.type === "open") {
       let open = docs.get(m.path);
       if (!open) {
-        open = { users: 0, promise: lib.getDocument({ data: m.bytes, ownerDocument, ...assets }).promise };
+        const task = lib.getDocument({ data: m.bytes, ownerDocument, ...assets });
+        // A locked PDF: the page asks for its password (pdf-password.ts).
+        task.onPassword = (update, reason) => {
+          const ask = nextAsk++;
+          asks.set(ask, update);
+          self.postMessage({ [TAG]: true, password: true, open: id, ask, reason });
+        };
+        open = { users: 0, promise: task.promise };
         docs.set(m.path, open);
         open.promise.catch(() => docs.get(m.path) === open && docs.delete(m.path));
       }
@@ -163,6 +179,7 @@ self.addEventListener("message", async (event) => {
   } catch (error) {
     reply(id, {
       ok: false,
+      locked: m.type === "open" && !!error && error.name === "PasswordException",
       cancelled: cancelled.delete(id) || (error && error.name === "RenderingCancelledException"),
       error: String((error && error.message) || error),
     });
@@ -175,6 +192,8 @@ interface Reply {
   cancelled?: boolean;
   /** Refused a canvas (`PdfCanvasUnavailable`). */
   memory?: boolean;
+  /** An open failed for want of a password. */
+  locked?: boolean;
   error?: string;
   pages?: number;
   width?: number;
@@ -230,8 +249,18 @@ export function pdfAssets(base = pdfJsBase()): PdfAssets {
   };
 }
 
+/** The worker's pdf.js wants a password for the PDF opening as message `open`. */
+interface PasswordAsk {
+  password: true;
+  open: number;
+  ask: number;
+  reason: number;
+}
+
 export class PdfWorker implements TextWorker {
   private readonly pending = new Map<number, Pending>();
+  /** Openings under way, by message id, for the worker's password questions. */
+  private readonly unlocks = new Map<number, PdfUnlock>();
   private next = 1;
   private dead = false;
 
@@ -241,7 +270,13 @@ export class PdfWorker implements TextWorker {
   ) {
     worker.addEventListener("message", (event: MessageEvent<Reply & { id?: number }>) => {
       const data = event.data as (Reply & { id?: number; [TAG]?: boolean }) | null;
-      if (!data || data[TAG] !== true || data.id === undefined) return;
+      if (!data || data[TAG] !== true) return;
+      const asked = data as unknown as PasswordAsk;
+      if (asked.password === true) {
+        this.answerPassword(asked.open, asked.ask, asked.reason);
+        return;
+      }
+      if (data.id === undefined) return;
       const waiting = this.pending.get(data.id);
       if (!waiting) {
         data.bitmap?.close();
@@ -285,11 +320,37 @@ export class PdfWorker implements TextWorker {
     return !this.dead;
   }
 
-  /** Open `bytes` (which are transferred) as `path`; resolves to its page count. */
-  async open(path: string, bytes: ArrayBuffer): Promise<number> {
-    const reply = await this.call({ type: "open", path, bytes }, [bytes]);
-    if (!reply.ok || reply.pages === undefined) throw new Error(reply.error ?? "PDF did not open");
-    return reply.pages;
+  /**
+   * Open `bytes` (which are transferred) as `path`; resolves to its page
+   * count. A locked PDF is unlocked as on this thread (`pdf-password.ts`);
+   * one that stays locked rejects with `PdfLocked`.
+   */
+  async open(path: string, bytes: ArrayBuffer, interactive = true): Promise<number> {
+    const id = this.next;
+    const unlock = pdfPasswords.unlock(path, interactive);
+    this.unlocks.set(id, unlock);
+    try {
+      const reply = await this.call({ type: "open", path, bytes }, [bytes]);
+      if (reply.ok && reply.pages !== undefined) {
+        unlock.opened();
+        return reply.pages;
+      }
+      if (unlock.gaveUp || reply.locked) throw new PdfLocked(path);
+      throw new Error(reply.error ?? "PDF did not open");
+    } finally {
+      unlock.done();
+      this.unlocks.delete(id);
+    }
+  }
+
+  /** The worker's pdf.js asks for the password of the PDF opening as message `open`. */
+  private answerPassword(open: number, ask: number, reason: number): void {
+    const unlock = this.unlocks.get(open);
+    const reply = (password: string | null): void => {
+      this.post({ type: "password", ask, password });
+    };
+    if (!unlock) return reply(null);
+    unlock.next(reason).then(reply, () => reply(null));
   }
 
   /**

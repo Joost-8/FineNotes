@@ -523,6 +523,13 @@ export const notebooks = {
   "notebooks.pdfImport.rangeInfo": "For example: 1-3, 5. Pages are imported in the order entered.",
   "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Import",
+  "notebooks.pdfImport.room": "Room for notes",
+  "notebooks.pdfImport.roomNone": "None",
+  "notebooks.pdfImport.roomBeside": "Beside each page",
+  "notebooks.pdfImport.roomBelow": "Below each page",
+  "notebooks.arrange.action": "Arrange…",
+  "notebooks.arrange.title": "Arrange the page",
+  "notebooks.arrange.page": "Move and resize the page",
   "notebooks.pdfImport.size.one": "{name} · 1 page",
   "notebooks.pdfImport.size.other": "{name} · {count} pages",
   "notebooks.pdfImport.keepBeside": "Keep beside notes",
@@ -607,6 +614,11 @@ export const notebooks = {
     "Plain paper: lines, grid and dots are left out. Tap to export them.",
   "notebooks.export.templateHint":
     "Template: the paper's lines, grid and dots are exported. Tap for plain paper.",
+  "notebooks.export.annotations": "Annotations",
+  "notebooks.export.annotationsHint":
+    "Annotations: exported with the pages. Tap to export only the PDF and paper under them.",
+  "notebooks.export.annotationsOffHint":
+    "Annotations: left out, only the PDF and paper export. Tap to export them.",
   "notebooks.export.tapes": "Cover tapes",
   "notebooks.export.tapesOffHint":
     "Cover tapes: left out, so what is under them shows. Tap to export them.",
@@ -970,7 +982,7 @@ export const notebooks = {
     "Loop round something and lift, then press and hold on the loop.",
   "notebooks.tips.holdResize.title": "Size it while you hold",
   "notebooks.tips.holdResize.body":
-    "After a shape snaps, keep the pen down and move it to resize and turn it.",
+    "After a shape snaps, keep the pen down and move it to resize it.",
   "notebooks.tips.arrow.title": "Arrows in one stroke",
   "notebooks.tips.arrow.body": "Draw a line, go back a little way along it, and hold.",
   "notebooks.tips.coverTape.title": "Cover tape for studying",
@@ -1182,9 +1194,9 @@ export const notebooks = {
   "notebooks.tips.tableResize.title": "Resize table columns",
   "notebooks.tips.tableResize.body":
     "While editing a table, drag any column or row border to change its size.",
-  "notebooks.tips.margins.title": "Room beside slides",
+  "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
-    "More (⋯) has Margin: add writing space beside a PDF, for this page or every PDF page.",
+    "More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.",
   "notebooks.tips.joinedPages.title": "Write across pages",
   "notebooks.tips.joinedPages.body":
     "In Notebook settings, Join pages removes the gap so ink runs over the join.",
@@ -1211,7 +1223,7 @@ export const notebooks = {
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",
   "notebooks.tips.homeDrag.title": "Drag into folders",
   "notebooks.tips.homeDrag.body":
-    "On Home, drag a notebook's cover onto a folder to move it there.",
+    "On Home, hold a notebook, then drag it onto a folder to move it. Hold it still a moment longer to select it.",
   "notebooks.tips.folderColour.title": "Colour your folders",
   "notebooks.tips.folderColour.body":
     "On Home, open a folder's ⌄ menu and choose Style… to pick its colour and icon.",
@@ -1307,7 +1319,7 @@ export const notebooks = {
     "Lasso lines and tap Beautify, or hold a word. With practice sheets copied, it rewrites them in your hand.",
   "notebooks.tips.writeInHand.title": "Text into your handwriting",
   "notebooks.tips.writeInHand.body":
-    "Lasso a text box, then Turn into › Handwriting: it is written out on the page in your own hand.",
+    "With practice lines copied, lasso a text box and tap Turn into › Handwriting: it is written in your hand.",
   "notebooks.tips.pdfTabs.title": "PDFs beside your notes",
   "notebooks.tips.pdfTabs.body":
     "Import a PDF and pick Keep beside notes: it opens as a tab under the toolbar, beside your pages.",
@@ -1332,6 +1344,27 @@ export const notebooks = {
   "notebooks.tips.companionPdf.title": "A PDF that keeps up",
   "notebooks.tips.companionPdf.body":
     "After exporting a whole notebook, tap Keep PDF updated: it is remade when the notebook closes.",
+  "notebooks.tips.copyOut.title": "Copy into other apps",
+  "notebooks.tips.copyOut.body":
+    "Copy a lasso to another app: text boxes paste as formatted text, ink as a picture. Android: plain text only.",
+  "notebooks.tips.penCursor.title": "The pen's cursor",
+  "notebooks.tips.penCursor.body":
+    "Pen settings, under the pen's chevron, sets the cursor on a computer, and the dot under a hovering Pencil.",
+  "notebooks.tips.savedLaser.title": "A laser of your own",
+  "notebooks.tips.savedLaser.body":
+    "In New pen, pick the laser as its type, then pin it to the bar: one tap to point, one tap back to write.",
+  "notebooks.tips.lockToolbar.title": "Lock the toolbar",
+  "notebooks.tips.lockToolbar.body":
+    "In Customize toolbar, tap the padlock beside the bar's edges: holding a tool or the bar then moves nothing.",
+  "notebooks.tips.keepOptions.title": "Tool options stay put",
+  "notebooks.tips.keepOptions.body":
+    "Settings › General › Keep tool options open or closed: open or close them once and every tool follows.",
+  "notebooks.tips.columnSums.title": "Add up a column",
+  "notebooks.tips.columnSums.body":
+    "Draw a line under a column of amounts and tap the glow for the total. A + or − left of an amount is read.",
+  "notebooks.tips.rememberedWords.title": "Grape learns your words",
+  "notebooks.tips.rememberedWords.body":
+    "A word you correct joins your word list: it is not underlined again, and Beautify stops asking about it.",
   "notebooks.tips.spaceDrag.title": "Space to move",
   "notebooks.tips.spaceDrag.body":
     "On a keyboard, hold Space and drag with the pen or mouse to move the page.",

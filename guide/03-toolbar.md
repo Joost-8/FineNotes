@@ -177,12 +177,12 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `highlighterAlpha`, `straightHighlighter`, `highlighterSnapText`
 - **Tip:** `snap`
 
-### Pen settings: Pens in the row
+### Put a pen type away
 
-- **Id:** `penRowTypes`
-- **What:** A switch for each pen type: switched off, it leaves the pen's row (still in the ⌄ menu). The pen in hand always shows. With one type left, the row goes.
-- **Where:** Toolbar › Pen › ⌄ › Pen settings › Pens in the row
-- **Words:** hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row
+- **Id:** `penPutAway`
+- **What:** Hold a pen type in the pen's row and drag it well off the pill: let go and it leaves the row. Put-away pens wait under More pens in the pen menu; tap one to use it, and move it within the row to bring it back for good. The pen in hand, and the last pen beside it, cannot be put away.
+- **Where:** Toolbar › Pen › the pen's row (hold a pen, drag it off); back from the pen menu (tap the pen in hand) › More pens
+- **Words:** hide pen types, remove pens, fewer pens, unused pens, hide brush, hide calligraphy, hide highlighter, pen row, put away pen, more pens, bring back pen
 - **Settings:** `penTypesHidden`
 
 ### Pen settings: Hide pen options while writing
@@ -884,7 +884,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Pen cursor (desktop, iPad hover)
 
 - **Id:** `penCursor`
-- **What:** Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).
+- **What:** Over the page with a pen in hand, the cursor is an ink-coloured dot as wide as the pen writes; the highlighter shows a circle as wide as it marks, a bar with the chisel tip (or crosshair, arrow, none).
 - **Where:** The pen's options › Pen settings › Cursor over the page
 - **Notes:** desktop; on the iPad (in beta) while a Pencil that can hover is above the page
 - **Words:** cursor, mouse pointer, crosshair, ink dot

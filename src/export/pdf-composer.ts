@@ -16,8 +16,28 @@ import {
   type PDFEmbeddedPage,
 } from "pdf-lib";
 import { type Page, pdfFrameOf } from "../model/document";
+import { turnOf } from "../model/page-turn";
 import { POINTS_PER_PAGE_PX, type PdfImagePage } from "./pdf-writer";
 import type { VectorInk } from "./vector-ink";
+
+/**
+ * The source PDF is locked with a password: pdf-lib cannot read it, and with
+ * `ignoreEncryption` it copies the pages still encrypted, which no viewer can
+ * show. The caller draws such a page as a picture instead (pdf.js, unlocked).
+ */
+export class PdfSourceEncrypted extends Error {
+  constructor(readonly path: string) {
+    super(`The PDF is encrypted: ${path}`);
+    this.name = "PdfSourceEncrypted";
+  }
+}
+
+/** pdf-lib's refusal of an encrypted PDF (its `EncryptedPDFError`). */
+function isEncryptedError(error: unknown): boolean {
+  return (
+    error instanceof Error && /document to `PDFDocument\.load` is encrypted/.test(error.message)
+  );
+}
 
 export interface PdfAnnotationRaster {
   png: Uint8Array;
@@ -89,7 +109,13 @@ export class PdfComposer {
     if (!this.readPdf) throw new Error(t("notebooks.export.errNoPdfReader"));
     let source = this.documents.get(backdrop.path);
     if (!source) {
-      source = this.readPdf(backdrop.path).then((bytes) => PDFDocument.load(bytes));
+      const path = backdrop.path;
+      source = this.readPdf(path)
+        .then((bytes) => PDFDocument.load(bytes))
+        .catch((error: unknown) => {
+          // pdf-lib is built for ES5: its EncryptedPDFError fails instanceof, so read its words.
+          throw isEncryptedError(error) ? new PdfSourceEncrypted(path) : error;
+        });
       this.documents.set(backdrop.path, source);
     }
     const original = (await source).getPages()[backdrop.page];
@@ -107,7 +133,9 @@ export class PdfComposer {
     const width = right - left;
     const height = top - bottom;
     if (!(width > 0 && height > 0)) throw new Error(t("notebooks.export.errEmptyPdfCrop"));
-    const rotation = ((original.getRotation().angle % 360) + 360) % 360;
+    // A rotated page (Rotate page) adds its quarter turns to the PDF's own, both clockwise.
+    const turned = original.getRotation().angle + 90 * turnOf(backdrop);
+    const rotation = ((turned % 360) + 360) % 360;
     if (![0, 90, 180, 270].includes(rotation))
       throw new Error(t("notebooks.export.errPdfRotation"));
     const rotated = rotation === 90 || rotation === 270;
