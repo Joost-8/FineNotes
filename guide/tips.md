@@ -838,7 +838,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Draw along a ruler
 
 - **Id:** `rulerUse`
-- **What:** Pick Ruler in More tools. One finger slides it, two turn it, and the pen follows its edge.
+- **What:** Pick Ruler in More tools. One finger slides it, two turn it (with a mouse, drag an end), and the pen follows its edge.
 - **In the guide:** `ruler`
 
 ### Set square and protractor

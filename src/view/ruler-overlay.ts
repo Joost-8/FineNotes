@@ -13,7 +13,9 @@
  *   writing hand (`palm-rejection.ts`) and is left to the page, which
  *   ignores it; so is one landing while the page is already being scrolled
  *   or pinched.
- * - The mouse on the ruler slides it; Shift + the wheel over it turns it a step.
+ * - The mouse on the ruler slides it, or, taken by an end, turns it about its
+ *   middle (`ruler-turn.ts`, FineNotes#423), the cursor over an end showing
+ *   so; Shift + the wheel over it turns it a step.
  * - A pen (or a mouse off the ruler) that comes down within reach of an
  *   edge, with the pen or the highlighter, follows that edge for the whole
  *   stroke: the surface maps every sample of it through {@link guide}. The
@@ -54,6 +56,7 @@ import {
   swapKind,
   twoFingerPose,
 } from "../canvas/ruler-geometry";
+import { RULER_TURN_CURSOR, inTurnZone, turnAboutMiddle } from "../canvas/ruler-turn";
 import { PAGE_PX_PER_MM } from "../model/units";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -117,6 +120,10 @@ export class RulerOverlay {
   /** Pointers holding the ruler, by id, at their latest place (surface px). */
   private readonly grips = new Map<number, RulerPt>();
   private gripType = "";
+  /** The mouse took the ruler by an end: its drag turns it instead of sliding it. */
+  private turning = false;
+  /** The element the ruler last put the turn cursor on, if any. */
+  private cursorOn: HTMLElement | null = null;
   /** Where the surface was when the grip began: client px → surface px. */
   private gripOrigin: RulerPt = { x: 0, y: 0 };
   /** The pose and the first two grips' places when the hold last changed shape. */
@@ -244,6 +251,7 @@ export class RulerOverlay {
   }
 
   destroy(): void {
+    this.showCursor(null, "");
     for (const dispose of this.disposers.splice(0)) dispose();
     this.el.remove();
   }
@@ -292,7 +300,10 @@ export class RulerOverlay {
     if (event.pointerType === "pen" && event.pointerId === this.penPointer) {
       this.penSeenAt = event.timeStamp;
     }
-    if (!this.grips.has(event.pointerId)) return;
+    if (!this.grips.has(event.pointerId)) {
+      if (event.pointerType === "mouse" && event.buttons === 0) this.hover(event);
+      return;
+    }
     event.stopPropagation();
     event.preventDefault();
     this.grips.set(event.pointerId, {
@@ -339,6 +350,33 @@ export class RulerOverlay {
     if (turned) this.drawPose();
   };
 
+  /**
+   * The mouse over the page, no button down: over an end of the ruler it
+   * wears the turn cursor, elsewhere whatever the page gives it. Set inline
+   * on the element under it (the page's overlay: the ruler takes no pointer
+   * events), so it outranks the pen's cursor there; Space's hand keeps its own.
+   */
+  private hover(event: PointerEvent): void {
+    const under = event.target instanceof HTMLElement ? event.target : null;
+    const turn =
+      this.out &&
+      under !== null &&
+      !under.classList.contains("is-hand") &&
+      inTurnZone(this.spec, this.current, this.local(event));
+    this.showCursor(under, turn ? RULER_TURN_CURSOR : "");
+  }
+
+  /** Put `cursor` on `el`, taking it off wherever it was; "" takes it off. */
+  private showCursor(el: HTMLElement | null, cursor: string): void {
+    if (this.cursorOn && (this.cursorOn !== el || !cursor)) {
+      this.cursorOn.setCssStyles({ cursor: "" });
+      this.cursorOn = null;
+    }
+    if (!el || !cursor || this.cursorOn === el) return;
+    el.setCssStyles({ cursor });
+    this.cursorOn = el;
+  }
+
   /** A pen is writing: down, and heard from lately. */
   private penWriting(time: number): boolean {
     return this.penPointer !== null && time - this.penSeenAt < PEN_STALE_MS;
@@ -352,6 +390,9 @@ export class RulerOverlay {
       const rect = this.host.getBoundingClientRect();
       this.gripOrigin = { x: rect.left, y: rect.top };
       this.gripType = event.pointerType;
+      this.turning = event.pointerType === "mouse" && inTurnZone(this.spec, this.current, at);
+      // The captured drag takes the cursor of the surface, which captures it.
+      if (this.turning) this.showCursor(this.host, RULER_TURN_CURSOR);
     }
     this.grips.set(event.pointerId, at);
     try {
@@ -368,6 +409,7 @@ export class RulerOverlay {
     if (this.grips.size === 0) {
       this.gripStart = null;
       this.wheelSum = 0;
+      this.turning = false;
       return;
     }
     const ids = [...this.grips.keys()].slice(0, 2);
@@ -380,8 +422,9 @@ export class RulerOverlay {
     if (!start) return;
     const [first, second] = start.ids.map((id) => this.grips.get(id));
     if (!first) return;
-    this.current =
-      second && start.at.length === 2
+    this.current = this.turning
+      ? turnAboutMiddle(this.spec, start.pose, start.at[0], first, this.snap)
+      : second && start.at.length === 2
         ? twoFingerPose(start.pose, [start.at[0], start.at[1]], [first, second], this.snap)
         : dragPose(start.pose, first.x - start.at[0].x, first.y - start.at[0].y);
     this.drawPose();
@@ -416,7 +459,9 @@ export class RulerOverlay {
     }
     this.grips.clear();
     this.gripStart = null;
+    this.turning = false;
     this.endFollowing();
+    this.showCursor(null, "");
   }
 
   private local(event: { clientX: number; clientY: number }): RulerPt {
