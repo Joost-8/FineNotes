@@ -2397,6 +2397,8 @@ export class InkSurface {
   private textHintDismiss: (() => void) | null = null;
   /** What a tap on the hint's line does, when it leads somewhere. */
   private textHintShow: (() => void) | null = null;
+  private readonly textHintAction: HTMLElement;
+  private textHintRun: (() => void) | null = null;
   /** "Part of this stroke is outside the page", with Undo (`noteOffPage`). */
   private readonly offPageEl: HTMLElement;
   /** The stroke the notice's Undo takes back; `null` while it is hidden. */
@@ -3283,6 +3285,16 @@ export class InkSurface {
       swallowGhostClick(this.surfaceEl.ownerDocument, up);
       this.hideTextHint();
       show();
+    });
+    // A word's choice beside the hint ("Don't show again"), only when one is given.
+    this.textHintAction = this.textHintEl.createEl("button", {
+      cls: "goodobsidian-text-hint-action clickable-icon is-hidden",
+    });
+    this.textHintAction.addEventListener("pointerdown", (event) => event.preventDefault());
+    this.textHintAction.addEventListener("click", () => {
+      const run = this.textHintRun;
+      this.hideTextHint();
+      run?.();
     });
     const hintClose = this.textHintEl.createEl("button", {
       cls: "goodobsidian-text-hint-close clickable-icon",
@@ -17959,6 +17971,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncSectionRibbons();
   }
 
+  /** Take one word's underline away now (its correction was just picked). */
+  dropWordFlag(pageId: string, strokeIds: readonly string[]): void {
+    const key = strokeKey(strokeIds);
+    const flags = (this.wordFlags.get(pageId) ?? []).filter((s) => strokeKey(s) !== key);
+    this.setWordFlags(
+      pageId,
+      flags.map((s) => [...s]),
+    );
+    if (this.activeWordFlag?.key === key) this.activeWordFlag = null;
+    this.syncSectionRibbons();
+  }
+
   /**
    * Mark the word whose card is open (its underline turns red, and an
    * underline is drawn for a word that had none), or none with `null`.
@@ -23687,7 +23711,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * With `onShow` the line itself can be tapped, to see how (an earned hint
    * opens its tip).
    */
-  showTextHint(text: string, onDismiss: () => void, onShow?: () => void): void {
+  showTextHint(
+    text: string,
+    onDismiss: () => void,
+    onShow?: () => void,
+    action?: { label: string; run: () => void },
+  ): void {
+    this.textHintAction.setText(action?.label ?? "");
+    this.textHintAction.toggleClass("is-hidden", !action);
+    this.textHintRun = action?.run ?? null;
     this.textHintLabel.setText(text);
     this.textHintShow = onShow ?? null;
     this.textHintLabel.toggleClass("is-link", onShow !== undefined);
@@ -23713,7 +23745,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.surfaceEl.toggleClass("is-toast-top", side === "top");
   }
 
-  hideTextHint(): void {
+  /** Hide the hint pill; with `onlyFor`, only while it is the hint shown with that `onDismiss`. */
+  hideTextHint(onlyFor?: () => void): void {
+    if (onlyFor && this.textHintDismiss !== onlyFor) return;
     this.textHintDismiss = null;
     this.textHintShow = null;
     this.textHintEl.addClass("is-hidden");

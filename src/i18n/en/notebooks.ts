@@ -1223,7 +1223,7 @@ export const notebooks = {
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",
   "notebooks.tips.homeDrag.title": "Drag into folders",
   "notebooks.tips.homeDrag.body":
-    "On Home, drag a notebook's cover onto a folder to move it there.",
+    "On Home, hold a notebook, then drag it onto a folder to move it. Hold it still a moment longer to select it.",
   "notebooks.tips.folderColour.title": "Colour your folders",
   "notebooks.tips.folderColour.body":
     "On Home, open a folder's ⌄ menu and choose Style… to pick its colour and icon.",

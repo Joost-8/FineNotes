@@ -247,6 +247,7 @@ const FRESH_INSTALL = {
   greyWhileErasing: false,
   settingsOpen: [],
   scribbleTipDismissed: false,
+  writingNoticeOff: false,
 };
 
 /**
@@ -437,6 +438,7 @@ const USED_VAULT = {
   greyWhileErasing: true,
   settingsOpen: ["writing", "ai"],
   scribbleTipDismissed: true,
+  writingNoticeOff: true,
   experimentalFutureFlag: 7,
 };
 

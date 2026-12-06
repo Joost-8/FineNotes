@@ -4593,7 +4593,7 @@ export class InkView extends TextFileView {
 
   /** Underline `words` on page `id`, a spelling as such (word-check.ts `spellingOf`). */
   private showFlags(id: string, words: ReadWord[], lang: PageLanguage, at?: CheckedPage): void {
-    const marks = this.plugin.wordCheck.marks(words, at?.suggestions, lang);
+    const marks = this.plugin.wordCheck.marks(words, at?.suggestions, lang, this.file?.path, id);
     if (this.wordsChecked) this.surface?.setWordFlags(id, marks.flags, at && marks.spelling);
   }
 
