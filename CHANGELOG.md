@@ -71,6 +71,8 @@ extracted from the matching section of this file by `release.yml`.
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
   still turn); a turned shape's selection frame, handles and knob lie along
   its own sides, and it shows no side dots for linking (a level one does).
+- The plugin file is a sixth smaller (main.js 5.8 MB to 4.8 MB), under the
+  5 MB that Obsidian Sync's Standard plan syncs; nothing else changes.
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
 - Dropdowns inside a menu take the shape of the style: square in Retro,
@@ -126,6 +128,16 @@ extracted from the matching section of this file by `release.yml`.
   Glass loses its bright rim, and Brutalist and Retro cast a black shadow
   instead of a pale block, under the lasso's bars too.
 - The Retro look no longer breaks a long name inside the word in the ⋯ panel.
+- On a page whose own paper is dark (a dark template or custom paper), with
+  Dark pages on, the toolbar's colour swatches show the ink as it is drawn: a
+  white pen no longer shows as a black swatch (PR #401 by sage-sage).
+- The pen's cursor has a thin dark rim around light ink, so on dark paper the
+  dot reads as wide as the line it writes (PR #416 by sage-sage).
+- The laser's cursor takes the laser's own colour; it was always red (PR #380
+  by koltensaccount).
+- In the page sidebar, a very short page no longer cuts off its bookmark
+  ribbon (PR #381 by koltensaccount).
+- A beta shows the What's new of the release it leads to.
 
 ## [3.0.0] - 2026-11-30
 

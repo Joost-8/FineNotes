@@ -302,6 +302,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** The Text tool's Σ places a formula. Type LaTeX and see it set.
 - **In the guide:** `textEquation`, `typedEquation`
 
+### A taller text box
+
+- **Id:** `textHeight`
+- **What:** The pill on a text box's top or bottom edge sets its height. The text keeps its size.
+- **In the guide:** none
+
 ### Markdown in text boxes
 
 - **Id:** `markdownText`
@@ -445,6 +451,30 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.
 - **In the guide:** `moreMargin`, `pageMargin`
 
+### Arrange the page
+
+- **Id:** `arrangePage`
+- **What:** ⋯ › Margin › Arrange…: drag a pill on the sheet for margins, the page to move it. It snaps to equal margins.
+- **In the guide:** none
+
+### Room for notes
+
+- **Id:** `roomBelow`
+- **What:** Import PDF › Write on it › Room for notes: none, beside or below each page. ⋯ › Margin changes it later.
+- **In the guide:** none
+
+### Rotate, copy, paste a page
+
+- **Id:** `pageMenu`
+- **What:** A page's ⌄ menu in the sidebar: Rotate page, Copy page, then Paste page into this or another notebook.
+- **In the guide:** none
+
+### PDFs with a password
+
+- **Id:** `pdfPassword`
+- **What:** A locked PDF asks for its password once. It is kept in Obsidian's keychain on this device.
+- **In the guide:** none
+
 ### Dark pages at night
 
 - **Id:** `darkDesk`
@@ -478,6 +508,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In Export, tap Template background to leave out the paper's lines, grid and dots.
 - **Reach:** The command "FineNotes: Export…".
 - **In the guide:** `exportShare`, `exportPlain`
+
+### Export a PDF clean
+
+- **Id:** `exportClean`
+- **What:** In a notebook made from a PDF, the pen switch in Export leaves your ink out: the PDF alone.
+- **In the guide:** none
 
 ### Export as pictures
 
@@ -640,6 +676,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 
 - **Id:** `translate`
 - **What:** Select PDF text or a text box and tap Translate. It is translated on your device.
+- **In the guide:** none
+
+### Look a word up
+
+- **Id:** `dictionary`
+- **What:** Translate a single word and its meanings show under it. Translate it into its own language to just look it up.
 - **In the guide:** none
 
 ### Transcript onto the page
@@ -841,6 +883,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Pick Ruler in More tools. One finger slides it, two (or a mouse on an end) turn it; the pen follows its edge.
 - **In the guide:** `ruler`
 
+### The ruler's angle
+
+- **Id:** `rulerDial`
+- **What:** A small dial in the ruler's middle shows its angle. With a mouse, drag an end to turn it.
+- **In the guide:** none
+
 ### Set square and protractor
 
 - **Id:** `rulerKinds`
@@ -873,6 +921,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In the pen's bar, hold a pen for a moment, then drag it to a new place in the row.
 - **Words:** highlighter quick pen order
 - **In the guide:** `penTypeReorder`
+
+### Hide a pen
+
+- **Id:** `hiddenPens`
+- **What:** Hold a pen in the pen row and drop it on the ⌄. It waits under Hidden pens in the pen's menu: drag it back.
+- **In the guide:** none
 
 ### Drag a colour away
 
@@ -910,6 +964,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 
 - **Id:** `holdToolbar`
 - **What:** Hold a tool and drag it along the bar or into ⋯. Hold the bar's empty space to move it to another edge.
+- **In the guide:** none
+
+### Menus in More tools
+
+- **Id:** `moreToolsMenu`
+- **What:** A tool's row in More tools, the Ruler's, ends in a ⌄ that opens its menu. Drop a held tool on the open menu.
 - **In the guide:** none
 
 ### Looks for FineNotes

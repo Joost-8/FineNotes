@@ -237,6 +237,34 @@ export const TIP_HANDLERS = {
   keepOptions: [`${TOOLBAR}#sharedOptions`, "src/settings-data.ts#keepOptionsAcrossTools"],
   columnSums: ["src/model/column-sum.ts#columnTotal", "src/model/column-sum.ts#isPlusSign"],
   rememberedWords: ["src/recognition/hwr/personal-words.ts#personalWords"],
+  // 3.1.0.
+  arrangePage: [
+    "src/view/arrange-modal.ts#ArrangeModal",
+    "src/model/arrange-snap.ts#snapSheetEdge",
+    "src/model/arrange-snap.ts#snapFrameResize",
+  ],
+  roomBelow: [
+    "src/view/pdf-import-modal.ts#chooseRoom",
+    "src/view/margin-popover.ts#MarginPopover",
+  ],
+  pageMenu: [
+    "src/model/page-turn.ts#TurnPage",
+    "src/model/page-clipboard.ts#pageForClipboard",
+    `${SIDEBAR}#showMenu`,
+  ],
+  textHeight: ["src/canvas/text-box-handles.ts#dragEdge"],
+  exportClean: ["src/model/clean-page.ts#withoutAnnotations", `${EXPORT}#annotationsSwitch`],
+  pdfPassword: [
+    "src/view/pdf-password.ts#PdfPasswords",
+    "src/view/pdf-password.ts#PDF_PASSWORDS_SECRET_ID",
+  ],
+  dictionary: ["src/translate/dictionary.ts#meanings", "src/view/translate-window.ts#showMeanings"],
+  hiddenPens: ["src/model/pen-put-away.ts#putAway", "src/view/put-away-drag.ts#bindPutAwayDrag"],
+  moreToolsMenu: [
+    "src/view/more-tools-rows.ts#addRowCaret",
+    "src/view/more-tools-drop.ts#carryTarget",
+  ],
+  rulerDial: ["src/canvas/ruler-badge.ts#badgeAngle", "src/canvas/ruler-turn.ts#turnAboutMiddle"],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 /** A tip's id: only one with its code named here can be made (`tip` in tips.ts). */
