@@ -168,6 +168,13 @@ then sum `outputs["main.js"].inputs` by folder) before cutting anything.
 Code downloaded at run time is not an option: the directory does not allow
 a plugin to fetch and run code.
 
+A check that greps `main.js` for a string cannot see inside a packed
+payload (a worker, a `.txt`/`.md` import, a data module): grep the output
+of `node scripts/build/unpack.mjs main.js` too. The same command is how a
+directory reviewer reads the packed code; each payload is named after its
+source. If the review asks for the code to be readable in `main.js`, the
+workers can be left unpacked (`packedWorkerModule`) for ~160 KB.
+
 ## History
 
 FineNotes 1.0.0 (2026-09-26) is the root commit of this repository.

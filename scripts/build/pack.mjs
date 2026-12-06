@@ -54,8 +54,14 @@ export const DATA_MODULES = [
   "src/recognition/practice-pool.ts",
 ];
 
-/** Where `inflateFromBase64` lives, for the modules the packing writes. */
-const COMPRESS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/model");
+/** The repository, and where `inflateFromBase64` lives, for the modules the packing writes. */
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const COMPRESS_DIR = path.join(REPO, "src/model");
+
+/** A file's path from the repository's root, with forward slashes: the label a payload carries. */
+export function sourceLabel(file) {
+  return path.relative(REPO, path.resolve(file)).split(path.sep).join("/");
+}
 
 /**
  * A CommonJS module whose exports are getters: `names` pairs each export
@@ -65,8 +71,12 @@ const COMPRESS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
  * property read where it is used, so nothing unpacks when the plugin loads,
  * only when the data is first needed (measured: the changelog and the three
  * data modules cost ~18 ms of a cold load when they unpacked at once).
+ *
+ * `from` (the source's path, `sourceLabel`) stays readable in main.js as
+ * the module's hidden `packedFrom`: `scripts/build/unpack.mjs main.js`
+ * writes every payload out under that name, for anyone reviewing main.js.
  */
-function lazyModule(payload, unpack, names) {
+function lazyModule(payload, unpack, names, from) {
   return (
     `"use strict";\n` +
     `let value;\n` +
@@ -78,6 +88,7 @@ function lazyModule(payload, unpack, names) {
     `  return value;\n` +
     `};\n` +
     `Object.defineProperty(exports, "__esModule", { value: true });\n` +
+    `Object.defineProperty(exports, "packedFrom", { value: ${JSON.stringify(from)} });\n` +
     names
       .map(
         ([name, of]) =>
@@ -88,8 +99,8 @@ function lazyModule(payload, unpack, names) {
 }
 
 /** A module whose default export is `text`, packed; it unpacks when first read. */
-export function packedTextModule(text) {
-  return lazyModule(packText(text), "packed", [["default", "read()"]]);
+export function packedTextModule(text, from = "text") {
+  return lazyModule(packText(text), "packed", [["default", "read()"]], from);
 }
 
 /**
@@ -139,6 +150,7 @@ export async function packedDataModule(source, file = "data module") {
     packText(JSON.stringify(data)),
     "JSON.parse(packed)",
     names.map((name) => [name, `read()[${JSON.stringify(name)}]`]),
+    file,
   );
 }
 
@@ -151,12 +163,13 @@ export function packPlugin(root) {
       build.onLoad({ filter: /\.(txt|md)$/ }, async (args) => {
         let text = await readFile(args.path, "utf8");
         if (path.basename(args.path) === "CHANGELOG.md") text = releasedPart(text);
-        return { contents: packedTextModule(text), loader: "js", resolveDir: COMPRESS_DIR };
+        const from = sourceLabel(args.path);
+        return { contents: packedTextModule(text, from), loader: "js", resolveDir: COMPRESS_DIR };
       });
       build.onLoad({ filter: /\.ts$/ }, async (args) => {
         if (!data.has(path.resolve(args.path))) return undefined;
         const source = await readFile(args.path, "utf8");
-        const contents = await packedDataModule(source, path.relative(root, args.path));
+        const contents = await packedDataModule(source, sourceLabel(args.path));
         return { contents, loader: "js", resolveDir: COMPRESS_DIR };
       });
     },
@@ -183,7 +196,7 @@ export async function packedWorkerModule(entry, { minify, stringless }) {
     plugins,
   });
   return {
-    contents: packedTextModule(result.outputFiles[0].text),
+    contents: packedTextModule(result.outputFiles[0].text, `${sourceLabel(entry)} (worker)`),
     inputs: Object.keys(result.metafile.inputs),
     bytes: result.outputFiles[0].text.length,
   };

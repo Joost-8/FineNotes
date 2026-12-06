@@ -21,6 +21,7 @@ import {
   packPlugin,
   releasedPart,
 } from "../../scripts/build/pack.mjs";
+import { outName, unpackAll } from "../../scripts/build/unpack.mjs";
 import { parseChangelogSections } from "../../src/changelog";
 import { EN } from "../../src/i18n/en";
 import { inflateFromBase64 } from "../../src/model/compress";
@@ -194,6 +195,63 @@ describe("packed modules in a bundle", () => {
     } finally {
       globalThis.atob = realAtob;
     }
+  });
+});
+
+describe("unpack.mjs", () => {
+  it("writes out every payload of a minified bundle, named after its source", async () => {
+    const entry = [
+      `import changelog from ${JSON.stringify(path.join(ROOT, "CHANGELOG.md"))};`,
+      `import { LIGATURE_LEXICON } from ${JSON.stringify(path.join(ROOT, "src/canvas/ligature-lexicon.ts"))};`,
+      `import worker from "worker:./save-worker";`,
+      `export const all = () => [changelog, LIGATURE_LEXICON, worker];`,
+    ].join("\n");
+    const workerPlugin: esbuild.Plugin = {
+      name: "worker",
+      setup(build) {
+        build.onResolve({ filter: /^worker:/ }, () => ({
+          path: path.join(ROOT, "src/view/save-worker.ts"),
+          namespace: "worker",
+        }));
+        build.onLoad({ filter: /.*/, namespace: "worker" }, async (args) => ({
+          contents: (await packedWorkerModule(args.path, { minify: true, stringless: false }))
+            .contents,
+          loader: "js",
+          resolveDir: COMPRESS_DIR,
+        }));
+      },
+    };
+    const built = await esbuild.build({
+      stdin: { contents: entry, resolveDir: path.join(ROOT, "src/view"), loader: "ts" },
+      bundle: true,
+      write: false,
+      minify: true,
+      format: "cjs",
+      target: "es2020",
+      logLevel: "silent",
+      plugins: [packPlugin(ROOT) as esbuild.Plugin, workerPlugin],
+    });
+    const found = unpackAll(built.outputFiles[0].text);
+    const byFrom = new Map(found.map((payload) => [payload.from, payload.text]));
+    expect([...byFrom.keys()].sort()).toEqual([
+      "CHANGELOG.md",
+      "src/canvas/ligature-lexicon.ts",
+      "src/view/save-worker.ts (worker)",
+    ]);
+    expect(byFrom.get("CHANGELOG.md")).toBe(
+      releasedPart(readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8")),
+    );
+    const lexicon = await import("../../src/canvas/ligature-lexicon");
+    expect(JSON.parse(byFrom.get("src/canvas/ligature-lexicon.ts") ?? "")).toEqual({
+      LIGATURE_LEXICON: lexicon.LIGATURE_LEXICON,
+    });
+    expect(outName("src/view/save-worker.ts (worker)", "")).toBe(
+      "src__view__save-worker.ts.worker.js",
+    );
+    expect(outName("src/canvas/ligature-lexicon.ts", "{}")).toBe(
+      "src__canvas__ligature-lexicon.ts.json",
+    );
+    expect(outName("CHANGELOG.md", "# x")).toBe("CHANGELOG.md");
   });
 });
 

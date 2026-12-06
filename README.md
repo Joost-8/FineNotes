@@ -877,6 +877,13 @@ To try a build in a vault, put the plugin folder's path
 (`<vault>/.obsidian/plugins/finenotes`) in a `.deploy-target` file. Every build
 is then copied there.
 
+`main.js` carries its workers, the word list, the changelog and some
+generated data compressed (DEFLATE, then base64), so it stays under 5 MB;
+each unpacks the first time it is used. To read them all, run
+`node scripts/build/unpack.mjs main.js`: every payload is written to
+`main.js.unpacked/` under the name of the source it was built from. How
+they are made is `scripts/build/pack.mjs`.
+
 Bug reports and ideas are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md), or go
 straight to the
 [issues](https://github.com/Joost-8/FineNotes/issues). For an iPad problem, a
