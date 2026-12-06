@@ -273,6 +273,11 @@ export class WordCheck {
     return { flags: words.map((w) => w.strokeIds), spelling: new Set(spelt) };
   }
 
+  /** Ink a corrected word was rewritten as on page `pageId` of `note`, this session (Beautify leaves it). */
+  writtenOn(note: string, pageId: string): ReadonlySet<string> {
+    return this.settled.written(note, pageId);
+  }
+
   /** The answers given on page `pageId` of `note`: what each answered word is, by its strokes (Neaten). */
   async answersOn(
     note: string,
@@ -381,8 +386,10 @@ export class WordCheck {
         done();
         if (!hand) return;
         // The new ink is the word as meant: not underlined again either.
-        if (write) void hand.write(text).then(settle);
-        else hand.offer(text, settle);
+        const wrote = (ids: readonly string[]) =>
+          this.settled.settle(word.note, word.pageId, ids, true);
+        if (write) void hand.write(text).then(wrote);
+        else hand.offer(text, wrote);
       });
     };
     const fixes = this.spellingOf(asRead, found, word.language ?? "en");

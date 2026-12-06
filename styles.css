@@ -1128,9 +1128,12 @@ select.goodobsidian-choice-select {
 }
 
 /* A saved pen, or the laser: its name, then the key that picks it. */
-.goodobsidian-saved-pen-label {
+.goodobsidian-saved-pen-label,
+.goodobsidian-accessory-label {
   flex: 1 1 auto;
+  min-width: 0;
   text-align: start;
+  white-space: normal;
 }
 
 .goodobsidian-saved-pen-key {
@@ -8504,6 +8507,7 @@ textarea.goodobsidian-chat-input:focus-visible {
 }
 
 /* Above `.goodobsidian-toolbar button .svg-icon`, which sized it as a 22 px icon. */
+.goodobsidian-accessory-caret svg,
 .goodobsidian-toolbar button .goodobsidian-tool-caret svg {
   width: var(--gob-caret-size);
   height: var(--gob-caret-size);
@@ -22609,11 +22613,6 @@ select.goodobsidian-choice-select {
   text-align: start;
 }
 
-.goodobsidian-saved-pen-label {
-  min-width: 0;
-  white-space: normal;
-}
-
 .goodobsidian-newnb-under-title button.goodobsidian-newnb-import.clickable-icon {
   max-width: 50%;
   white-space: normal;
@@ -27099,6 +27098,7 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   opacity: 0.4;
 }
 .goodobsidian-toolbar .goodobsidian-accessories-button.is-drop-target,
+.goodobsidian-accessories-popover .goodobsidian-popover-body.is-drop-target,
 .goodobsidian-pen-types.is-drop-target,
 .goodobsidian-options.is-drop-target {
   background: hsla(var(--interactive-accent-hsl), 0.18);

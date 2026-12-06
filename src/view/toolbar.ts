@@ -260,6 +260,7 @@ import { closingPressStops } from "./popover-dismiss";
 import { formatMm } from "../model/units";
 import { chosenWidth, nearestStop, widthStops } from "../model/pen-widths";
 import { dragRange } from "./range-drag";
+import { addRowCaret, tapsRowCaret } from "./more-tools-rows";
 import { RowDrag } from "./row-drag";
 import { moveTo } from "./row-drag-model";
 import { syncRangeFill } from "./range-fill";
@@ -1321,6 +1322,8 @@ export class Toolbar {
   private readonly barItems = new Map<BarItemId, HTMLButtonElement>();
   /** What a tap on each button does, run from the More tools menu with its button. */
   private readonly itemRuns = new Map<BarItemId, (anchor: HTMLElement) => void>();
+  /** Each button with a caret: what its caret opens, from its More tools row too (more-tools-rows.ts). */
+  private readonly caretMenus = new Map<BarItemId, (anchor: HTMLElement) => void>();
   /** Where every button is now (`toolbar-layout.ts`). */
   private layoutNow: ToolbarLayout = defaultLayout();
   /** The bar's three zones, start to end. */
@@ -1830,6 +1833,10 @@ export class Toolbar {
           barEl: this.barEl,
           zones: () => this.zoneEls,
           accessoriesButton: () => this.accessoriesButton,
+          moreMenu: () =>
+            this.popoverKind === "accessories"
+              ? (this.popover?.querySelector<HTMLElement>(".goodobsidian-popover-body") ?? null)
+              : null,
           penRowTarget: () =>
             this.optionsVisible && (this.state.tool === "pen" || this.state.tool === "highlighter")
               ? (this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types") ??
@@ -2347,6 +2354,17 @@ export class Toolbar {
       button.addClass("has-caret");
       iconOrText(button.createSpan({ cls: "goodobsidian-tool-caret" }), "chevron-down", "");
       button.setAttribute("aria-haspopup", "dialog");
+      // From More tools: the lasso in hand, its types and filters showing.
+      this.caretMenus.set("select", (anchor) => {
+        if (this.state.tool !== "select") this.tapTool("select", anchor);
+        // Docked across, its types and filters are its row (docking design B).
+        if (!this.dockedAcross()) {
+          if (this.popoverKind !== "lasso") this.toggleLassoPopover(anchor);
+        } else if (!this.optionsVisible) {
+          this.optionsVisible = true;
+          this.showOptions(true);
+        }
+      });
     }
     if (tool === "pen") {
       button.addClass("goodobsidian-tool-pen");
@@ -2828,10 +2846,17 @@ export class Toolbar {
           attr: { role: "menuitem", "data-more-item": id },
         });
         iconOrText(row.createSpan({ cls: "goodobsidian-accessory-icon" }), BAR_ITEM_ICONS[id], "");
-        row.createSpan({ text: BAR_ITEM_LABELS[id] });
+        row.createSpan({ cls: "goodobsidian-accessory-label", text: BAR_ITEM_LABELS[id] });
         rows++;
         row.toggleClass("is-active", button.hasClass("is-on") || button.hasClass("is-active"));
-        row.addEventListener("click", () => {
+        const caret = this.caretMenus.get(id);
+        if (caret) addRowCaret(row);
+        row.addEventListener("click", (event) => {
+          if (caret && tapsRowCaret(row, event)) {
+            this.closePopover();
+            caret(anchor);
+            return;
+          }
           // Sticky notes swap this menu for their colours, hanging from the same place.
           if (id !== "sticky") this.closePopover();
           run(anchor);
@@ -3037,6 +3062,11 @@ export class Toolbar {
     this.fold(FOLD_RANK.ruler, button, "ruler", t("toolbar.tool.ruler"), () =>
       this.callbacks.onRuler?.(),
     );
+    // From More tools: out first, as its options act on the ruler on the page.
+    this.caretMenus.set("ruler", (anchor) => {
+      if (!button.hasClass("is-on")) this.callbacks.onRuler?.();
+      this.toggleRulerPopover(anchor);
+    });
     this.rulerButton = button;
     return button;
   }
