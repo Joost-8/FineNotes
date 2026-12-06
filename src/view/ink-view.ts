@@ -335,7 +335,7 @@ import {
 } from "../model/graph-element";
 import type { EquationElement, GraphElement } from "../model/document";
 import { AddEquation, EditEquation, makeEquation, nextEquationId } from "../model/equation";
-import { measureEquation } from "../canvas/equation-paint";
+import { measureEquation, onEquationTypesetter } from "../canvas/equation-paint";
 import { EquationEditor } from "./equation-editor";
 import type { GraphSpec } from "../model/graph";
 import { type Stroke } from "../model/document";
@@ -1792,6 +1792,13 @@ export class InkView extends TextFileView {
     this.register(
       vaultFonts(this.app).onLoad(() => {
         this.surface?.fontsLoaded();
+        this.sidebar?.invalidate();
+      }),
+    );
+    // MathJax arrived (main.ts, installTypesetter): formulas are set anew.
+    this.register(
+      onEquationTypesetter(() => {
+        this.surface?.repaint();
         this.sidebar?.invalidate();
       }),
     );

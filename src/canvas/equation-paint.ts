@@ -28,6 +28,67 @@ function measurer(ctx: Measuring): MathMeasure {
   };
 }
 
+/**
+ * Sets `tex` at `size` px to the em in print quality (the plugin gives it a
+ * typesetter at start, `canvas/async-typesetter`), or declines with
+ * `null` (a formula it cannot read, or no typesetter): the built-in layout
+ * then sets it, so a formula is always drawn.
+ */
+export type EquationTypesetter = (tex: string, size: number) => MathLayout | null;
+
+let typesetter: EquationTypesetter | null = null;
+const typesetterListeners = new Set<() => void>();
+
+/**
+ * Use `next` from now on (`null`: the built-in layout only); the layouts
+ * kept are dropped, and whatever drew formulas is told to draw them again.
+ */
+export function setEquationTypesetter(next: EquationTypesetter | null): void {
+  typesetter = next;
+  equationsChanged();
+}
+
+/**
+ * The typesetter now sets some formulas differently (its layouts arrived):
+ * the layouts kept are dropped and whatever drew formulas draws them again.
+ */
+export function equationsChanged(): void {
+  layouts.clear();
+  for (const listener of typesetterListeners) listener();
+}
+
+const wantListeners = new Set<() => void>();
+
+/**
+ * The user is typing an equation (the equation editor opened): the plugin
+ * may offer the typesetter's download then, and only then.
+ */
+export function wantTypesetting(): void {
+  for (const listener of wantListeners) listener();
+}
+
+/** Call `listener` when the user types an equation; the result stops it. */
+export function onTypesettingWanted(listener: () => void): () => void {
+  wantListeners.add(listener);
+  return () => wantListeners.delete(listener);
+}
+
+/** Call `listener` whenever formulas are set differently (a typesetter changed, layouts arrived); the result stops it. */
+export function onEquationTypesetter(listener: () => void): () => void {
+  typesetterListeners.add(listener);
+  return () => typesetterListeners.delete(listener);
+}
+
+/** The typesetter's layout of `tex`, `null` when there is none or it fails: never throws. */
+function typeset(tex: string, size: number): MathLayout | null {
+  if (!typesetter) return null;
+  try {
+    return typesetter(tex, size);
+  } catch {
+    return null;
+  }
+}
+
 /** `tex` laid out at `size` with `ctx`'s measuring, from the cache while it holds. */
 export function equationLayout(ctx: Measuring, tex: string, size: number): MathLayout {
   const key = `${size}|${tex}`;
@@ -38,9 +99,12 @@ export function equationLayout(ctx: Measuring, tex: string, size: number): MathL
     layouts.set(key, cached);
     return cached;
   }
-  ctx.save();
-  const layout = layoutMath(parseLatex(tex), size, measurer(ctx));
-  ctx.restore();
+  let layout = typeset(tex, size);
+  if (!layout) {
+    ctx.save();
+    layout = layoutMath(parseLatex(tex), size, measurer(ctx));
+    ctx.restore();
+  }
   layouts.set(key, layout);
   if (layouts.size > CACHE_LIMIT) {
     const oldest = layouts.keys().next().value;
@@ -127,7 +191,10 @@ export function paintLayout(
         for (const seg of op.d) {
           if (seg[0] === "M") ctx.moveTo(seg[1], seg[2]);
           else if (seg[0] === "L") ctx.lineTo(seg[1], seg[2]);
-          else ctx.quadraticCurveTo(seg[1], seg[2], seg[3], seg[4]);
+          else if (seg[0] === "Q") ctx.quadraticCurveTo(seg[1], seg[2], seg[3], seg[4]);
+          else if (seg[0] === "C") {
+            ctx.bezierCurveTo(seg[1], seg[2], seg[3], seg[4], seg[5], seg[6]);
+          } else ctx.closePath();
         }
         if (op.fill) ctx.fill();
         else {

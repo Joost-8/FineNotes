@@ -12,6 +12,8 @@ export default tseslint.config(
     ignores: [
       "main.js",
       "coverage/**",
+      // The downloaded MathJax worker, built by scripts/mathjax-runtime.mjs (gitignored).
+      "build/**",
       "node_modules/**",
       // Agent worktrees live here, each a full copy of the repo (gitignored).
       ".claude/**",

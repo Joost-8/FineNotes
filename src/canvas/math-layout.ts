@@ -38,11 +38,19 @@ export interface MathRule {
   h: number;
 }
 
-/** A path segment: move, line, or quadratic curve to the last point. */
+/**
+ * A path segment: move, line, quadratic or cubic curve to the last point, or
+ * close the subpath (`Z`). The cubic and the close come from typeset
+ * outlines (`canvas/svg-layout`); the hand-drawn signs use the first three.
+ */
 export type MathSegment =
-  ["M", number, number] | ["L", number, number] | ["Q", number, number, number, number];
+  | ["M", number, number]
+  | ["L", number, number]
+  | ["Q", number, number, number, number]
+  | ["C", number, number, number, number, number, number]
+  | ["Z"];
 
-/** A stroked path (a root's sign, a bracket), `w` wide; `fill`: filled instead (a dot, an arrowhead). */
+/** A stroked path (a root's sign, a bracket), `w` wide; `fill`: filled instead (a dot, an arrowhead, a typeset glyph's outline). */
 export interface MathPath {
   k: "path";
   d: MathSegment[];
@@ -126,13 +134,20 @@ function moved(op: MathOp, dx: number, dy: number): MathOp {
     case "rule":
       return { ...op, x: op.x + dx, y: op.y + dy };
     case "path":
-      return {
-        ...op,
-        d: op.d.map((seg): MathSegment => {
-          if (seg[0] === "Q") return ["Q", seg[1] + dx, seg[2] + dy, seg[3] + dx, seg[4] + dy];
-          return [seg[0], seg[1] + dx, seg[2] + dy];
-        }),
-      };
+      return { ...op, d: op.d.map((seg) => movedSegment(seg, dx, dy)) };
+  }
+}
+
+function movedSegment(seg: MathSegment, dx: number, dy: number): MathSegment {
+  switch (seg[0]) {
+    case "Q":
+      return ["Q", seg[1] + dx, seg[2] + dy, seg[3] + dx, seg[4] + dy];
+    case "C":
+      return ["C", seg[1] + dx, seg[2] + dy, seg[3] + dx, seg[4] + dy, seg[5] + dx, seg[6] + dy];
+    case "Z":
+      return ["Z"];
+    default:
+      return [seg[0], seg[1] + dx, seg[2] + dy];
   }
 }
 
