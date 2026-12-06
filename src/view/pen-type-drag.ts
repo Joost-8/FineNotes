@@ -13,9 +13,9 @@
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { gapAt } from "../model/pen-type-order";
 import { onWindowMoved, winOf } from "./host-window";
-import { moveGhost } from "./bar-direct-gestures";
+import { moveGhost, pointInBox } from "./bar-direct-gestures";
 import { toolbarLocked } from "./toolbar-lock";
-import { ghostHides, penGhost } from "./put-away-drag";
+import { ghostHides, penGhost, showHideTarget } from "./put-away-drag";
 
 export interface PenTypeDragOptions {
   /** The row the pens stand in. */
@@ -37,11 +37,16 @@ export interface PenTypeDragOptions {
   putAway?: {
     off: (x: number, y: number) => boolean;
     onDrop: () => void;
+    /** The pen menu's ⌄, shown as a crossed-out eye while held: let go on it to hide. `null` when it cannot go. */
+    target?: () => HTMLElement | null;
   };
 }
 
 /** How long after a hold ends its click is swallowed, ms. */
 const SWALLOW_CLICK_MS = 700;
+
+/** How far around the ⌄, CSS px, a held pen counts as on it: it is narrower than a finger. */
+const HIDE_TARGET_PAD = 10;
 
 export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): () => void {
   let timer = 0;
@@ -56,6 +61,9 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   let gap = 0;
   let overBar = false;
   let away = false;
+  /** The ⌄ standing in as the hide target, and how to put it back. */
+  let hideTarget: HTMLElement | null = null;
+  let restoreTarget: (() => void) | null = null;
   let swallowUntil = 0;
   /** The pointer id of the finger on the pen, so the window fallback hears only that finger. */
   let touchPointer: number | null = null;
@@ -94,7 +102,10 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     // Off the pill: the ghost shows it will be put away. The pen stays in
     // the row, dimmed, until the lift: on Android a touch ends when the
     // element it began on leaves the page (ipad-input.md, 2026-11-27).
-    const off = options.putAway?.off(x, y) === true;
+    const overTarget =
+      hideTarget !== null && pointInBox(x, y, hideTarget.getBoundingClientRect(), HIDE_TARGET_PAD);
+    hideTarget?.toggleClass("is-armed", overTarget);
+    const off = overTarget || options.putAway?.off(x, y) === true;
     if (off !== away) {
       away = off;
       ghostHides(ghost, off);
@@ -146,6 +157,8 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     gap = startOrder.indexOf(pen);
     ghost = penGhost(pen);
     pen.addClass("is-lifted");
+    hideTarget = options.putAway?.target?.() ?? null;
+    if (hideTarget) restoreTarget = showHideTarget(hideTarget);
     if (touchId !== null) watchTouchEnd(winOf(pen));
     place(startX, startY);
   };
@@ -194,6 +207,9 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     ghost.remove();
     ghost = null;
     pen.removeClass("is-lifted");
+    restoreTarget?.();
+    restoreTarget = null;
+    hideTarget = null;
     swallowUntil = Date.now() + SWALLOW_CLICK_MS;
     // The bar first: a pen let go over it is pinned, whatever it crossed.
     if (droppedOnBar) {

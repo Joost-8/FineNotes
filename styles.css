@@ -858,6 +858,19 @@ body:not(.is-mobile) .goodobsidian-view {
   height: 16px;
 }
 
+/* A pen held: the pen menu's ⌄ is where it hides (put-away-drag.ts). */
+.goodobsidian-options .goodobsidian-chevron.is-hide-target {
+  min-width: 40px;
+  border-radius: var(--gob-tool-radius, 10px);
+  background: var(--background-modifier-hover);
+  color: var(--text-accent);
+}
+
+.goodobsidian-options .goodobsidian-chevron.is-hide-target.is-armed {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
 /* The saved pens' star, right after the pen type (FineNotes#24). */
 .goodobsidian-options .goodobsidian-saved-pens {
   color: var(--gob-icon);

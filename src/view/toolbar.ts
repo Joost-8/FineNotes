@@ -3729,6 +3729,12 @@ export class Toolbar {
                     offPill(x, y, this.optionsEl.getBoundingClientRect()) &&
                     putAway(this.state.penTypesHidden, spec.id, this.activePenType().id, shown) !==
                       null,
+                  // The ⌄ after the row, while this pen can go.
+                  target: () =>
+                    putAway(this.state.penTypesHidden, spec.id, this.activePenType().id, shown) &&
+                    row.nextElementSibling?.hasClass("goodobsidian-chevron")
+                      ? (row.nextElementSibling as HTMLElement)
+                      : null,
                   onDrop: () => {
                     const id = this.activePenType().id;
                     const now = putAway(this.state.penTypesHidden, spec.id, id, shown);

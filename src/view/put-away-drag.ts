@@ -34,6 +34,22 @@ export function ghostHides(ghost: HTMLElement, hides: boolean): void {
   ghost.toggleClass("is-putting-away", hides);
 }
 
+/**
+ * The pen menu's ⌄ as the place to hide a held pen: it shows a crossed-out
+ * eye until the drag ends (`is-hide-target`; `is-armed` while the pen is on
+ * it). Returns what puts the ⌄ back.
+ */
+export function showHideTarget(button: HTMLElement): () => void {
+  const was = Array.from(button.childNodes);
+  button.empty();
+  setIcon(button, "eye-off");
+  button.addClass("is-hide-target");
+  return () => {
+    button.removeClass("is-hide-target", "is-armed");
+    button.replaceChildren(...was);
+  };
+}
+
 export interface PutAwayDragOptions {
   /** The pill the row stands in: a pen let go over it comes back. */
   pill: () => HTMLElement;
