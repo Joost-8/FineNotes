@@ -16,7 +16,8 @@
 import { setIcon } from "obsidian";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { gapAt } from "../model/pen-type-order";
-import { winOf } from "./host-window";
+import { onWindowMoved, winOf } from "./host-window";
+import { toolbarLocked } from "./toolbar-lock";
 import { moveGhost, pointInBox } from "./bar-direct-gestures";
 
 /** The floating chip a held pen leaves the row as: its glyph, and a hidden eye for later. */
@@ -38,6 +39,8 @@ export interface PutAwayDragOptions {
   pill: () => HTMLElement;
   /** The pen's row, if it shows. */
   row: () => HTMLElement | null;
+  /** Whether the pill shows, so there is somewhere to bring the pen back to. */
+  canDrop: () => boolean;
   /** Whether the row runs down (an upright pill) rather than across. */
   upright: () => boolean;
   /** Let go over the pill, in `gap` among the pens the row shows. */
@@ -152,6 +155,9 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
 
   const press = (x: number, y: number): void => {
     window.clearTimeout(timer);
+    // Locked toolbar: a held pen is a tap (toolbar-lock.ts). No pill on
+    // show (the menu opened from the bar): nowhere to bring it back to.
+    if (toolbarLocked() || !options.canDrop()) return;
     startX = x;
     startY = y;
     timer = window.setTimeout(lift, HOLD_MS);
@@ -249,5 +255,9 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
     { capture: true },
   );
 
-  return () => end(true);
+  const stopMove = onWindowMoved(pen, () => end(true));
+  return () => {
+    stopMove();
+    end(true);
+  };
 }

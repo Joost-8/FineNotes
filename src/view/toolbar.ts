@@ -6987,7 +6987,7 @@ export class Toolbar {
       order,
       this.state.penTypesHidden,
       inHand,
-      this.penSlotInHand() !== null,
+      this.penSlotOfState() !== null,
       penTypesOnBar(this.laid()),
     );
     if (away.length === 0) return;
@@ -7007,6 +7007,7 @@ export class Toolbar {
       });
       bindPutAwayDrag(button, {
         pill: () => this.optionsEl,
+        canDrop: () => !this.optionsEl.hasClass("is-collapsed") && this.penRowShown(),
         row: () => this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types"),
         upright: () => isUpright(this.pillDock),
         onDrop: (gap) => {
