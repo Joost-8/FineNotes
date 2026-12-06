@@ -351,6 +351,7 @@ import {
   zoomAnchorFor,
   zoomKeepingScale,
 } from "../canvas/zoom";
+import { ROW_TURN_FIT_MS, rowTurnFit } from "../canvas/row-turn-fit";
 import { KineticScroller, easeOutCubic, softZoom } from "../canvas/scroll-physics";
 import { pairsAsDoubleTap, type PlainTap } from "../input/multi-finger-tap";
 import { scrollThumb } from "../canvas/scroll-thumb";
@@ -2454,14 +2455,19 @@ export class InkSurface {
     cy: number;
     /** Where a double tap's view comes to rest after (`settleAfterZoom`). */
     settle?: ZoomSettle;
+    /** Its length, ms; the zoom spring's by default. */
+    ms?: number;
   } | null = null;
+  /** A turn eased the zoom to the new page's fit (`row-turn-fit.ts`): lay the row out for it on rest. */
+  private rowTurnRefit = false;
   /**
    * A row settling on page `page`, centred, as a pinch lets go: `dx`, `dy`
    * is how far off centre it was at `t0`, and it eases to nothing over the
    * zoom spring's time, so the zoom and the centring land as one motion
    * (`stepRowSettle`).
    */
-  private rowSettle: { page: number; dx: number; dy: number; t0: number } | null = null;
+  private rowSettle: { page: number; dx: number; dy: number; t0: number; ms?: number } | null =
+    null;
   /** Whether a pinch well past the fit opens the page overview (`setPinchToOverview`). */
   private pinchOverviewEnabled = false;
   private wheelZoomTimer = 0;
@@ -4901,8 +4907,10 @@ export class InkSurface {
     }
     const x = row ? this.rowX(clamped) : this.scroller.position.x;
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
-    if (animate) this.scroller.glideTo(x, y, now());
-    else this.scroller.setPosition(x, y);
+    // Keys, Present, the sidebar: a page of another shape fits as it arrives.
+    const fitted = animate && row && this.turnToFit(clamped);
+    if (!fitted && animate) this.scroller.glideTo(x, y, now());
+    else if (!fitted) this.scroller.setPosition(x, y);
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
@@ -6341,7 +6349,7 @@ export class InkSurface {
       newFloor: this.floorForPane(cssH),
       initialised: this.zoomInitialised,
       // A pane made short by the keyboard must not re-fit the page into it.
-      keyboard: hold || this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0,
+      keyboard: hold || this.keyboardHolds(),
     });
     this.minZoom = step.floor;
     this.zoomInitialised = true;
@@ -6352,6 +6360,11 @@ export class InkSurface {
     }
   }
 
+  /** A text box is typed in or the keyboard is up: the pane's height is not the page's. */
+  private keyboardHolds(): boolean {
+    return this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0;
+  }
+
   /**
    * The zoom floor for a pane `cssH` px tall. A column fits its tallest page,
    * so the floor holds while scrolling. A row of separate pages fits the page
@@ -6359,7 +6372,7 @@ export class InkSurface {
    * other pages are; turning to a page of another shape re-fits it on rest
    * (`refitRowPage`). Joined pages are one sheet and keep the tallest.
    */
-  private floorForPane(cssH: number): number {
+  private floorForPane(cssH: number, index?: number): number {
     const layout = this.pageLayout;
     let tallest = 0;
     let widest = 0;
@@ -6367,7 +6380,7 @@ export class InkSurface {
       tallest = Math.max(tallest, box.height);
       widest = Math.max(widest, box.width);
     }
-    const reading = layout.boxes[this.heldPage ?? this.pageIndex] ?? null;
+    const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
       return fitPageZoom(tallest, this.baseScale, cssH);
     }
@@ -6381,6 +6394,11 @@ export class InkSurface {
    */
   private refitRowPage(): void {
     if (this.direction !== "horizontal" || this.board || this.joined) return;
+    if (this.rowTurnRefit && this.isScrollIdle) {
+      this.rowTurnRefit = false;
+      this.scheduleRelayout();
+      return;
+    }
     if (!this.atZoomFloor || !this.isScrollIdle || this.pinch || this.zoomAnim) return;
     const floor = this.floorForPane(this.cssH);
     if (Math.abs(floor / this.minZoom - 1) > 0.005) this.scheduleRelayout();
@@ -7014,7 +7032,7 @@ export class InkSurface {
   private stepZoomAnim(t: number): boolean {
     const anim = this.zoomAnim;
     if (!anim) return false;
-    const progress = (t - anim.t0) / ZOOM_SPRING_MS;
+    const progress = (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
     const zoom =
       progress >= 1 ? anim.to : anim.from * Math.pow(anim.to / anim.from, easeOutCubic(progress));
     this.applyZoom(zoom, anim.cx, anim.cy);
@@ -7327,7 +7345,7 @@ export class InkSurface {
       this.rowSettle = null;
       return false;
     }
-    const progress = (t - settle.t0) / ZOOM_SPRING_MS;
+    const progress = (t - settle.t0) / (settle.ms ?? ZOOM_SPRING_MS);
     const left = progress >= 1 ? 0 : 1 - easeOutCubic(progress);
     // Centred at the scale of this frame: the zoom may still be springing.
     this.scroller.setPosition(
@@ -7384,8 +7402,52 @@ export class InkSurface {
       this.scale,
       this.cssW,
     );
-    this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
+    if (!this.turnToFit(index)) this.scroller.snapTo(this.rowX(index), this.rowY(index), now());
     this.requestFrame();
+  }
+
+  /**
+   * At the floor, a turn to a page of another shape eases the zoom to that
+   * page's fit as it carries the page into the middle (`row-turn-fit.ts`),
+   * instead of re-fitting after it lands. False where the snap does it alone.
+   */
+  private turnToFit(index: number): boolean {
+    if (this.direction !== "horizontal" || this.board || this.joined) return false;
+    // A pane made short by the keyboard is not the page's fit (`nextZoomFloor`).
+    if (this.keyboardHolds()) return false;
+    const fit = rowTurnFit({
+      zoom: this.userZoom,
+      floor: this.minZoom,
+      targetFloor: this.floorForPane(this.cssH, index),
+      turning: this.rowTurnRefit,
+    });
+    if (!fit) return false;
+    // Laid out for the smaller fit while it moves; the spot in the middle stays there.
+    const at = this.rowPointAt(this.cssW / 2, this.cssH / 2);
+    this.minZoom = fit.holdFloor;
+    const shown = this.doc.pages.filter((page) => page.board !== true);
+    this.rowSlot = rowSlotGap(shown, this.cssW, this.baseScale * fit.slotFloor);
+    this.rowGap = Number.NaN;
+    this.syncRowGap();
+    this.ensurePaperSize();
+    const box = at ? this.pageLayout.boxes[at.index] : null;
+    if (at && box) {
+      this.scroller.setPosition(
+        (box.x + at.local.x) * this.scale - this.cssW / 2,
+        (box.y + at.local.y) * this.scale - this.cssH / 2,
+      );
+    }
+    this.scroller.stop();
+    const rect = this.surfaceEl.getBoundingClientRect();
+    const t0 = now();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    this.zoomAnim = { from: this.userZoom, to: fit.to, t0, cx, cy, ms: ROW_TURN_FIT_MS };
+    const { x, y } = this.scroller.position;
+    const [dx, dy] = [x - this.rowX(index), y - this.rowY(index)];
+    this.rowSettle = { page: index, dx, dy, t0, ms: ROW_TURN_FIT_MS };
+    this.rowTurnRefit = true;
+    return true;
   }
 
   /** How far the page is stretched past the last page, along the way the pages run. */
@@ -9326,7 +9388,9 @@ export class InkSurface {
         // A pen moving the page (space, the hand tool, a barrel set to pan)
         // is no finger tap: lifting it must not undo, open a link or double-tap.
         this.fingerTap =
-          this.penPanning || this.scroller.isAnimating || this.handHeld ? null : { x, y, t };
+          this.penPanning || this.scroller.isAnimating || this.rowSettle || this.handHeld
+            ? null
+            : { x, y, t };
         if (this.fingerTap && !this.lasso) {
           this.readTextUnder(x, y);
           this.fingerHold.begin(x, y, t);
@@ -9477,6 +9541,8 @@ export class InkSurface {
       if (this.inlineWidthLocked) return;
       this.zoomAnim = null;
       this.rowSettle = null;
+      // Mid-turn the zoom is under the floor held for the turn: start from it, no jump.
+      if (this.rowTurnRefit) this.minZoom = Math.min(this.minZoom, this.userZoom);
       this.pinch = { raw: this.userZoom, centerX, centerY };
     },
     onPinch: (info) => {

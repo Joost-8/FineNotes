@@ -35,6 +35,8 @@ import {
   MAX_BORDER_WIDTH,
   MAX_CORNER_RADIUS,
   MAX_TEXT_SIZE,
+  MIN_TEXT_BOX_HEIGHT,
+  MIN_TEXT_BOX_WIDTH,
   MIN_TEXT_SIZE,
   roundTextSize,
 } from "./text-style";
@@ -298,12 +300,17 @@ export function scalePoints(pts: readonly number[], ax: number, ay: number, k: n
  * `MIN_TEXT_SIZE`, which the loader would raise it back to (a size that
  * changes on the next open is a silent lie), nor above `MAX_TEXT_SIZE`, the
  * largest the style menu offers; and no border or corner past the most the
- * loader keeps, which would drop it. Without text boxes, anything goes.
+ * loader keeps, which would drop it; and no unfitted box narrower than
+ * `MIN_TEXT_BOX_WIDTH` or a fixed height under `MIN_TEXT_BOX_HEIGHT`, which
+ * the loader widens (a box that reopens wider than it was left). Without text
+ * boxes, anything goes.
  */
 export function textScaleRange(textBoxes: readonly TextBoxElement[]): { min: number; max: number } {
   let min = 0;
   let max = Infinity;
-  for (const { fontSize, border, radius } of textBoxes) {
+  for (const { fontSize, border, radius, w, h, fit } of textBoxes) {
+    if (!fit && w > 0) min = Math.max(min, MIN_TEXT_BOX_WIDTH / w);
+    if (typeof h === "number" && h > 0) min = Math.max(min, MIN_TEXT_BOX_HEIGHT / h);
     if (border && border.width > 0) max = Math.min(max, MAX_BORDER_WIDTH / border.width);
     if (radius !== undefined && radius > 0) max = Math.min(max, MAX_CORNER_RADIUS / radius);
     if (!(fontSize > 0) || !Number.isFinite(fontSize)) continue;

@@ -40,7 +40,7 @@
 import { paintWritingGuides } from "./writing-guides";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { marginBackdrop, marginStrips } from "../model/page-margin";
-import { marginPaper } from "./margin-paper";
+import { marginPaper, marginPhase } from "./margin-paper";
 import { DEFAULT_HIGHLIGHTER_ALPHA } from "../constants";
 import { LIGHT_PAPER, type PaperTheme, deskFor, inkShade, pageLook, shownColor } from "./backdrop";
 import { erasingLook } from "./erase-look";
@@ -376,10 +376,12 @@ export function paintPagePaper(
   const { backdrop, geometry } = page;
   // A grid runs on over a join only where it fills the page edge to edge.
   const { phase: _phase, ...framed } = target;
+  // Each strip is drawn from its own corner, phased so its lines fall on the room's one grid.
   const margin = marginPaper(page);
   if (margin) {
     for (const strip of marginStrips(page)) {
-      paintInStrip(painter, ctx, margin, strip, weight, framed);
+      const phase = marginPhase(page, strip);
+      paintInStrip(painter, ctx, margin, strip, weight, phase ? { ...framed, phase } : framed);
     }
   }
   if (marginsOnly) return;
@@ -3968,6 +3970,11 @@ export interface ThumbnailOptions {
    * them in vectors (`export/vector-ink`). Absent paints everything.
    */
   parts?: "under" | "over";
+  /**
+   * The rule weight, in place of the one that keeps a rule half a CSS pixel
+   * wide: the arrange preview draws at page scale and shrinks the result.
+   */
+  ruleWeight?: number;
 }
 
 /** Whether `page` has anything {@link renderPageThumbnail} paints over its ink (`parts: "over"`). */
@@ -4031,11 +4038,17 @@ export function renderPageThumbnail(
   // A 1 page-px rule is about a tenth of a CSS pixel at thumbnail size and
   // would vanish; draw rules roughly half a CSS pixel wide instead.
   if (!transparent) {
-    paintPagePaper(painter, ctx, page, Math.max(1, (0.5 * width) / cssWidth), {
-      deviceScale: k,
-      paper: options.paper ?? LIGHT_PAPER,
-      ...(region ? { region } : {}),
-    });
+    paintPagePaper(
+      painter,
+      ctx,
+      page,
+      options.ruleWeight ?? Math.max(1, (0.5 * width) / cssWidth),
+      {
+        deviceScale: k,
+        paper: options.paper ?? LIGHT_PAPER,
+        ...(region ? { region } : {}),
+      },
+    );
     if (options.furniture) paintFurniture(ctx, page.geometry, options.furniture, look.night);
   } else if (under && marginBackdrop(page)) {
     // Over a PDF drawn elsewhere (export): the margin's paper is not the PDF's, so it comes along.
@@ -4043,7 +4056,7 @@ export function renderPageThumbnail(
       painter,
       ctx,
       page,
-      Math.max(1, (0.5 * width) / cssWidth),
+      options.ruleWeight ?? Math.max(1, (0.5 * width) / cssWidth),
       { deviceScale: k, paper: options.paper ?? LIGHT_PAPER },
       true,
     );
