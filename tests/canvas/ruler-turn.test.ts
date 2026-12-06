@@ -9,10 +9,12 @@ import {
   type RulerPose,
   type RulerPt,
   rulerMiddle,
+  rulerSettingsOf,
   rulerSpecFor,
   squareCorners,
   toScreen,
 } from "../../src/canvas/ruler-geometry";
+import { badgeAngle } from "../../src/canvas/ruler-badge";
 import {
   RULER_TURN_CURSOR,
   RULER_TURN_ZONE_PX,
@@ -102,6 +104,20 @@ describe("turnAboutMiddle", () => {
     const to = { x: 400 + 300 * Math.cos(rad), y: 300 + 300 * Math.sin(rad) };
     expect(turnAboutMiddle(straight, level, end, to, 15).angle).toBe(15);
     expect(turnAboutMiddle(straight, level, end, to, 0).angle).toBeCloseTo(17, 9);
+  });
+
+  it("turns freely by default, every degree of a slow sweep its own (FineNotes#423)", () => {
+    // Joost's report: at 15° snapping a slow turn read 70, 75, 90 and 160, 165, 180.
+    const { snap } = rulerSettingsOf(undefined);
+    const mid = rulerMiddle(straight, level);
+    const at = (deg: number): RulerPt => ({
+      x: mid.x + 300 * Math.cos((-deg * Math.PI) / 180),
+      y: mid.y + 300 * Math.sin((-deg * Math.PI) / 180),
+    });
+    for (let deg = 60; deg <= 179; deg++) {
+      const turned = turnAboutMiddle(straight, level, at(0), at(deg), snap);
+      expect(badgeAngle(turned.angle)).toBe(deg);
+    }
   });
 
   it("measures from where the pointer took it, so a press does not jump the ruler", () => {

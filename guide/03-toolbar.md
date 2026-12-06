@@ -446,7 +446,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Ruler (Ruler, Set square, Protractor)
 
 - **Id:** `ruler`
-- **What:** A ruler over the page: one finger slides it, two turn it (snapped), the mouse slides it, turns it when dragged by an end (the cursor shows ↻ there), and Shift+wheel over it turns it a step. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping.
+- **What:** A ruler over the page: one finger slides it, two turn it, the mouse slides it, turns it when dragged by an end (the cursor shows ↻ there), and Shift+wheel over it turns it a step. Pen or highlighter strokes near its edge follow it. Its ⌄ picks Ruler, Set square or Protractor and angle snapping (off at first).
 - **Where:** Toolbar › More tools › Ruler (its chevron, while it is out, picks the kind).
 - **Words:** ruler, straight edge, set square, protractor, angle, draw straight line
 - **Settings:** `ruler`

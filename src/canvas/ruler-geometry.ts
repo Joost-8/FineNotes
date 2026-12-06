@@ -43,7 +43,12 @@ export const RULER_KIND_LABELS: Record<RulerKind, string> = {
 /** The angle snapping offered: off, or a step in degrees. */
 export const RULER_SNAP_STEPS: readonly number[] = [0, 5, 15, 45];
 
-export const DEFAULT_RULER_SNAP = 15;
+/**
+ * Off: the ruler turns freely, a degree at a time on its dial, as its
+ * angle is read (FineNotes#423: at 15 a slow turn jumped 70 to 75 to 90
+ * and 170 to 180). A step is picked in the ruler's ⌄.
+ */
+export const DEFAULT_RULER_SNAP = 0;
 
 /** Where the ruler lies: its frame's origin on screen and its turn. */
 export interface RulerPose {
