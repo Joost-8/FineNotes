@@ -6,8 +6,10 @@
  * glowing point in its colour, and while the pen is down any pen shrinks to a
  * 2 px dot so it never hides the ink being written, as rnote does.
  *
- * Every shape has a white rim and a faint dark ring around it, so white ink
- * still shows on white paper and black ink on dark paper.
+ * Every shape has a rim and a faint dark ring around it, so white ink still
+ * shows on white paper and black ink on dark paper. A dot's rim is white,
+ * or dark for a light ink (`rimFor`): white around white ink reads as part
+ * of the dot and makes it look wider than the line.
  *
  * PURE: no DOM, no Obsidian. The cursor is an SVG data URL for CSS `cursor`.
  */
@@ -224,14 +226,26 @@ interface Ink {
   alpha: number;
 }
 
-/** A filled circle as wide as the nib, rimmed in white, ringed in faint dark. */
+/**
+ * The rim around a dot of `hex` ink: white, so dark ink shows on dark
+ * paper; dark for a light ink, whose white rim would read as part of the
+ * dot and make it look wider than the line (discussion #404).
+ */
+export function rimFor(hex: string): string {
+  const v = (i: number): number => parseInt(hex.slice(i, i + 2), 16) / 255;
+  const light = 0.2126 * v(1) + 0.7152 * v(3) + 0.0722 * v(5);
+  return light > 0.6 ? "#1a1a1a" : "#fff";
+}
+
+/** A filled circle as wide as the nib, rimmed to stand apart from its ink (`rimFor`), ringed in faint dark. */
 function discCursor(ink: Ink, size: number, rim = RIM_PX, ring = RING_PX): PenCursor {
   const box = Math.ceil(size + 2 * (rim + ring));
   const c = box / 2;
   const r = size / 2;
   return image(box, box, [
     circle(c, r + rim + ring / 2, "none", RING, ring),
-    circle(c, r + rim / 2, "none", "#fff", rim),
+    // A see-through ink (the highlighter) keeps the white rim: it never reads as solid.
+    circle(c, r + rim / 2, "none", ink.alpha < 1 ? "#fff" : rimFor(ink.hex), rim),
     circle(c, r, ink.hex, "none", 0, ink.alpha),
   ]);
 }
