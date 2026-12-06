@@ -5,6 +5,8 @@
  * Pure: no DOM, no Obsidian.
  *
  * - **Scribble to erase**: scribble over writing with the pen to erase it.
+ *   While the pen is still down, a stroke that would erase if lifted now
+ *   turns a warning colour (`scribble-preview.ts`); no switch of its own.
  * - **Erase shapes and highlighter**: the scribble takes shapes, tables and
  *   highlighter ink too, not only handwriting.
  * - **Circle to lasso**: draw a loop round something with the pen, then hold

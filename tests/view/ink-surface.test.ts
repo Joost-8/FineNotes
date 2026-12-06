@@ -32,6 +32,7 @@ import { PointerHud } from "../../src/view/pointer-hud";
 import { InkLatency } from "../../src/view/ink-latency";
 import { StrokeIndex } from "../../src/view/stroke-index";
 import { SizeWait } from "../../src/view/surface-size";
+import { ScribblePreviewGate } from "../../src/ink/scribble-preview";
 import { type SelectionAction, barItems, menuLayout } from "../../src/view/selection-bar-model";
 
 /** Notices shown, newest last. */
@@ -2346,6 +2347,7 @@ describe("the wet stroke", () => {
       activePage: { index: 0 },
       snap: null,
       doc: { pages: [{ images: [] }] },
+      toolState: { tool: "pen", penGestures: { scribbleErase: false } },
       renderer: { renderWetRuns: (_page: number, runs: InkRun[]) => drawn.push(runs) },
       currentStyle: () => ({ color: "#000", size: 3, tool: "pen", usePressure: pressure }),
     });
@@ -2394,6 +2396,7 @@ describe("the wet stroke", () => {
       activePage: { index: 0 },
       snap: null,
       doc: { pages: [{ images: [note] }] },
+      toolState: { tool: "pen", penGestures: { scribbleErase: false } },
       renderer: { renderWetRuns: (...args: unknown[]) => calls.push(args) },
       currentStyle: () => ({ color: "#000", size: 3, tool: "pen", usePressure: false }),
     });
@@ -2430,6 +2433,78 @@ describe("the wet stroke", () => {
     expect(surface.wetTracer).not.toBe(first);
     expect(runs).toEqual(inkRuns(builder.points(), penOptions(3, true)));
     expect(runs[0].width).toBeCloseTo(2 * 3 * (0.5 - 0.6 * 0.3), 9);
+  });
+});
+
+describe("show when a scribble will erase", () => {
+  /** A surface mid-stroke whose scribble would (or would not) erase, and the colours it draws in. */
+  function scribbling(opts: { erases: boolean; color?: string; erase?: boolean }) {
+    const colors: string[] = [];
+    let checks = 0;
+    const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
+    builder.add({ x: 0, y: 0, pressure: 0.5 });
+    builder.add({ x: 10, y: 0, pressure: 0.5 });
+    const surface = surfaceWith({
+      wetFrame: 7,
+      wetTracer: null,
+      wetRevision: -1,
+      wetScribble: new ScribblePreviewGate(),
+      prediction: new PenPrediction(),
+      builder,
+      activePage: { index: 0 },
+      snap: null,
+      doc: { pages: [{ images: [] }] },
+      toolState: {
+        tool: "pen",
+        penGestures: opts.erase === false ? { scribbleErase: false } : {},
+      },
+      renderer: {
+        renderWetRuns: (_page: number, _runs: InkRun[], style: { color: string }) =>
+          colors.push(style.color),
+      },
+      currentStyle: () => ({
+        color: opts.color ?? "#000000",
+        size: 3,
+        tool: "pen",
+        usePressure: false,
+      }),
+      pageAt: () => ({ id: "p1", strokes: [], images: [] }),
+      scribbleTargets: () => {
+        checks++;
+        return opts.erases ? new Set(["s1"]) : null;
+      },
+    });
+    const frame = (): string => {
+      run(surface, "drawWet");
+      return colors[colors.length - 1];
+    };
+    return { surface, frame, checks: () => checks };
+  }
+
+  it("turns red once the scribble would erase", () => {
+    expect(scribbling({ erases: true }).frame()).toBe("#e53935");
+  });
+
+  it("turns blue instead for a red pen", () => {
+    expect(scribbling({ erases: true, color: "#d32f2f" }).frame()).toBe("#1e88e5");
+  });
+
+  it("keeps the pen's colour while the stroke would erase nothing", () => {
+    expect(scribbling({ erases: false }).frame()).toBe("#000000");
+  });
+
+  it("shows nothing while Scribble to erase itself is off", () => {
+    const s = scribbling({ erases: true, erase: false });
+    expect(s.frame()).toBe("#000000");
+    expect(s.checks()).toBe(0);
+  });
+
+  it("checks a few times a second, not every frame", () => {
+    const s = scribbling({ erases: true });
+    s.frame();
+    s.frame();
+    s.frame();
+    expect(s.checks()).toBe(1);
   });
 });
 

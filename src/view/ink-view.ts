@@ -594,7 +594,7 @@ import {
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
-import { LIGHT_PAPER, type PaperTheme, paperTheme } from "../canvas/backdrop";
+import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
 import { eraserFilterOf } from "../ink/stroke-eraser";
@@ -1747,6 +1747,7 @@ export class InkView extends TextFileView {
     this.syncSingle();
     this.syncPdfTabs();
     this.guides?.sync(); // this file's guides
+    this.syncToolbarNight();
     // Fonts fetched for this vault that the notebook's boxes need, from the vault.
     void vaultFonts(this.app)
       .use(familiesIn(this.doc.pages))
@@ -2336,6 +2337,12 @@ export class InkView extends TextFileView {
     return shownPaperTheme(this.settings, this.containerEl.doc.body.hasClass("theme-dark"));
   }
 
+  /** The bar shows colours as the page in view shows its ink (`swatchesNight`). */
+  private syncToolbarNight(): void {
+    const s = this.surface;
+    if (s) this.toolbar?.setNight(swatchesNight(s.document.pages[s.currentPage], s.paperTheme));
+  }
+
   /** The dark pages settings or Obsidian's theme changed: show the pages as they now say. */
   syncPaperTheme(): void {
     const surface = this.surface;
@@ -2343,7 +2350,7 @@ export class InkView extends TextFileView {
     const theme = this.shownPaper();
     if (surface.paperTheme === theme) return;
     surface.setPaperTheme(theme);
-    this.toolbar?.setNight(theme.night === true);
+    this.syncToolbarNight();
     this.updateSidebarRendering();
   }
 
@@ -5528,6 +5535,7 @@ export class InkView extends TextFileView {
         onSizeScale: () => this.toolbar?.refreshSizeMarks(),
         onTapesToggled: () => this.toolbar?.refreshTape(),
         onPageChange: (index) => {
+          this.syncToolbarNight();
           this.pageShown(index);
           this.toolbar?.refreshTape();
           this.sidebar?.setCurrentPage(index);
@@ -5621,7 +5629,7 @@ export class InkView extends TextFileView {
       },
     );
     this.surface.setBackdropPainter(this.backdrops);
-    this.toolbar?.setNight(this.surface.paperTheme.night === true);
+    this.syncToolbarNight();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());
     this.setPenCursor(this.settings.penCursor);
