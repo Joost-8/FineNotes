@@ -92,6 +92,7 @@ export default defineConfig({
         "src/canvas/hit-test.ts",
         "src/canvas/spatial-index.ts",
         "src/canvas/zoom.ts",
+        "src/canvas/row-turn-fit.ts",
         "src/canvas/scroll-physics.ts",
         "src/canvas/scroll-thumb.ts",
         "src/canvas/tile-grid.ts",
