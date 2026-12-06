@@ -13,6 +13,7 @@ import {
 import type { PickedFile } from "./view/import-notebook-modal";
 import { mimeForExtension } from "./canvas/image-raster";
 import { setEquationTypesetter } from "./canvas/equation-paint";
+import { lazyTypesetter } from "./canvas/lazy-typesetter";
 import { StickerModal } from "./view/sticker-modal";
 import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
@@ -666,8 +667,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.providers.set(cloud.id, cloud);
 
     await this.loadSettings();
-    // Not waited for: a notebook is read from disk before any formula is drawn.
-    void this.installTypesetter();
+    this.installTypesetter();
     // Lock toolbar (toolbar-lock.ts), kept per device as the bar's edge is.
     initToolbarLock(this.app.loadLocalStorage("goodobsidian:toolbar-locked"), (on) =>
       this.app.saveLocalStorage("goodobsidian:toolbar-locked", on ? "true" : null),
@@ -1904,20 +1904,18 @@ export default class GoodObsidianPlugin extends Plugin {
 
   /**
    * Set typed equations in print quality: MathJax, which comes with the plugin
-   * and draws the same on every device (canvas/mathjax-typesetter). Loaded
-   * apart from start-up and set up on the first formula; a formula it cannot
-   * read is set by the built-in layout, as is every formula if it cannot be
-   * loaded. Writing `true` under "finenotes:plain-math" in this device's local
-   * storage keeps the built-in layout only.
+   * and draws the same on every device (canvas/mathjax-typesetter). It is
+   * loaded on the first formula drawn, not at start-up (about half a second);
+   * until then, and for any formula it cannot read, the built-in layout sets it.
    */
-  private async installTypesetter(): Promise<void> {
-    if (this.app.loadLocalStorage("finenotes:plain-math") === "true") return;
-    try {
-      const { createMathJaxTypesetter } = await import("./canvas/mathjax-typesetter");
-      setEquationTypesetter(createMathJaxTypesetter());
-    } catch (error) {
-      console.warn("FineNotes: formulas are set with the built-in layout", error);
-    }
+  private installTypesetter(): void {
+    setEquationTypesetter(
+      lazyTypesetter(
+        async () => (await import("./canvas/mathjax-typesetter")).createMathJaxTypesetter(),
+        setEquationTypesetter,
+        (error) => console.warn("FineNotes: formulas are set with the built-in layout", error),
+      ),
+    );
   }
 
   // --- API keys and AI configuration -----------------------------------------

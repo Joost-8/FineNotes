@@ -32,8 +32,22 @@ import { type SvgReader, svgToLayout } from "./svg-layout";
  */
 const EM = 16;
 const EX = 8;
-/** Packages left out: they need a page or a loader that a lite tree does not have. */
-const LEFT_OUT = new Set(["bussproofs", "autoload", "require", "noerrors", "noundefined"]);
+/**
+ * Packages left out: the first five need a page or a loader that a lite tree
+ * does not have; the rest define macros or options that would outlive their
+ * formula and change every equation set after it, in any notebook.
+ */
+const LEFT_OUT = new Set([
+  "bussproofs",
+  "autoload",
+  "require",
+  "noerrors",
+  "noundefined",
+  "newcommand",
+  "configmacros",
+  "begingroup",
+  "setoptions",
+]);
 
 /** `source` as a layout at `size`, or `null` when MathJax or the reading of its SVG declines. */
 type Engine = (source: string, size: number) => MathLayout | null;

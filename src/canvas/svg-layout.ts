@@ -417,6 +417,19 @@ export function svgToLayout<N>(
         const w = numberAttr(reader, node, "width", 0);
         const h = numberAttr(reader, node, "height", 0);
         if (![x, y, w, h].every(Number.isFinite)) throw new Unsupported();
+        const fill = reader.attr(node, "fill");
+        if (fill === "none") {
+          // A frame (\boxed, \fbox): its outline, as four bars the stroke's width.
+          const s = numberAttr(reader, node, "stroke-width", Number.NaN);
+          if (!(s > 0)) throw new Unsupported();
+          emitRect(x - s / 2, y - s / 2, w + s, s, m);
+          emitRect(x - s / 2, y + h - s / 2, w + s, s, m);
+          emitRect(x - s / 2, y + s / 2, s, h - s, m);
+          emitRect(x + w - s / 2, y + s / 2, s, h - s, m);
+          return;
+        }
+        // A coloured ground (\colorbox) would cover the formula in ink: the built-in layout sets it.
+        if (fill !== undefined && fill !== "currentColor") throw new Unsupported();
         emitRect(x, y, w, h, m);
         return;
       }

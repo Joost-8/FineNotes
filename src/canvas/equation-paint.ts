@@ -37,11 +37,22 @@ function measurer(ctx: Measuring): MathMeasure {
 export type EquationTypesetter = (tex: string, size: number) => MathLayout | null;
 
 let typesetter: EquationTypesetter | null = null;
+const typesetterListeners = new Set<() => void>();
 
-/** Use `next` from now on (`null`: the built-in layout only); the layouts kept are dropped. */
+/**
+ * Use `next` from now on (`null`: the built-in layout only); the layouts
+ * kept are dropped, and whatever drew formulas is told to draw them again.
+ */
 export function setEquationTypesetter(next: EquationTypesetter | null): void {
   typesetter = next;
   layouts.clear();
+  for (const listener of typesetterListeners) listener();
+}
+
+/** Call `listener` whenever the typesetter changes; the result stops it. */
+export function onEquationTypesetter(listener: () => void): () => void {
+  typesetterListeners.add(listener);
+  return () => typesetterListeners.delete(listener);
 }
 
 /** The typesetter's layout of `tex`, `null` when there is none or it fails: never throws. */
