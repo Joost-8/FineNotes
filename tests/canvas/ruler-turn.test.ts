@@ -131,6 +131,21 @@ describe("turnAboutMiddle", () => {
     );
   });
 
+  it("at 45° steps (Joost's setting) turns freely up to a degree from level", () => {
+    // The old pull took anything past 170 to level ("snaps from 170 to 180 instantly").
+    const mid = rulerMiddle(straight, level);
+    const at = (deg: number): RulerPt => ({
+      x: mid.x + 300 * Math.cos((-deg * Math.PI) / 180),
+      y: mid.y + 300 * Math.sin((-deg * Math.PI) / 180),
+    });
+    const dial = (deg: number): number =>
+      badgeAngle(turnAboutMiddle(straight, level, at(0), at(deg), 45).angle);
+    for (const deg of [130, 140, 150, 160, 170, 175, 177, 178]) expect(dial(deg)).toBe(deg);
+    expect(dial(179.2)).toBe(0);
+    expect(dial(135.8)).toBe(135);
+    expect(dial(133.9)).toBe(134);
+  });
+
   it("measures from where the pointer took it, so a press does not jump the ruler", () => {
     const off = { x: end.x, y: end.y + 20 };
     const same = turnAboutMiddle(straight, level, off, off, 0);
