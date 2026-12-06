@@ -283,6 +283,8 @@ export const ai = {
   "ai.hand.missing": "FineNotes: your handwriting cannot be written with {chars}.",
   "ai.hand.noRoomLine": "FineNotes: the word would push its line off the page.",
   "ai.hand.noRoom": "FineNotes: the text does not fit on this page below the box.",
+  "ai.hand.writingInStyle": "Writing it in your style…",
+  "ai.hand.dontShowAgain": "Don't show again",
   "ai.task.edit": "Edit task",
   "ai.task.make": "Make a task",
   "ai.task.note":
@@ -659,6 +661,15 @@ export const ai = {
   "ai.translate.downloadDetail": "One-time download · {size}",
   "ai.translate.downloading": "Downloading · {percent} %",
   "ai.translate.private": "From Mozilla. What you translate stays on this device.",
+  /** {language} is the language of the text ("Dutch"); shown under "Dutch → English". */
+  "ai.translate.withDictionary": "With the {language} dictionary for single words",
+  "ai.translate.privateDictionary":
+    "From Mozilla and Wiktionary. What you translate stays on this device.",
+  /** {language} is a language name ("Dutch"). */
+  "ai.translate.dictionaryTitle": "{language} dictionary",
+  "ai.translate.dictionaryLabel": "Dictionary: {language}",
+  "ai.translate.dictionaryPurpose":
+    "Meanings of single {language} words in Translate, from Wiktionary (CC BY-SA).",
   "ai.translate.unsupported": "{from} → {to} cannot be translated on this device.",
   "ai.translate.failed": "Could not translate: {message}",
   "ai.translate.engineLabel": "Translation engine",

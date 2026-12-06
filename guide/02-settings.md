@@ -17,9 +17,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Style and colours of FineNotes' bars and menus
 
 - **Id:** `settingLook`
-- **What:** Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Paper, Brutalist, Soft, Retro, Compact); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages, ink and the rest of Obsidian stay as they are.
+- **What:** Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.
 - **Where:** Settings › General › Style and Colours. Also in Customize toolbar, and the commands Look: next style / Look: next colours.
-- **Words:** style, theme, look, colours, palette, glass, material, fluent, paper, brutalist, soft, retro, compact, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, high contrast, appearance
+- **Words:** style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, lagoon, graphite, high contrast, appearance
 - **Settings:** `lookStyle`, `lookPalette`
 - **Commands:** `next-look-style`, `next-look-palette`
 - **Tip:** `looks`
@@ -87,7 +87,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **What:** Off (default, as in Goodnotes): every new text box fits its text as you type. On: with the Text tool, drag to draw a box's size; a tap still makes a box.
 - **Where:** Settings › Writing › Drag to size text boxes
 - **Words:** text box width, drag text box, size text box, resize text box, fixed width text
-- **Seen as:** text box will not resize, cannot make a text box bigger
+- **Seen as:** new text box will not take a drawn size
 - **Settings:** `textDragSize`
 - **Tip:** `textDragSize`
 
@@ -342,6 +342,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Seen as:** lag, laggy, slow, choppy, stutter, delay, strokes missing, ink appears late
 - **Settings:** `debugHud`
 - **Commands:** `toggle-input-debug-overlay`
+
+### Draw ahead of the pen (experimental)
+
+- **Id:** `settingPredictInk`
+- **What:** Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; for old or high-latency devices, where the screen shows ink a little late (some Android tablets). Turn it off if the ink's end flicks or hooks at turns.
+- **Where:** Settings › Troubleshooting › Draw ahead of the pen.
+- **Words:** prediction, ink delay, latency, experimental, Android, S Pen
+- **Seen as:** ink lags behind the pen, ink trails the stylus, delay while writing
+- **Settings:** `predictInk`
 
 ### iPad Scribble swallows strokes
 

@@ -40,7 +40,8 @@ const { encodeDocument } = await import("../../src/model/serialize");
 const { VENDORS } = await import("../../src/recognition/llm-request");
 const { StartupLog } = await import("../../src/view/startup-log");
 const dotIds = await import("../../src/model/dot-ids");
-const { MAX_SAVE_HOLD_MS, QUIET_MS, SAVE_QUIET_MS } = await import("../../src/view/write-hold");
+const { CHECK_QUIET_MS, MAX_SAVE_HOLD_MS, QUIET_MS, SAVE_QUIET_MS } =
+  await import("../../src/view/write-hold");
 
 type View = InstanceType<typeof InkView>;
 
@@ -832,6 +833,36 @@ describe("saving while the pen writes", () => {
   function pen(view: View): (down: boolean) => void {
     return (down) => (view as unknown as { penActivity(d: boolean): void }).penActivity(down);
   }
+
+  it("checks words 3 s after the last lift, and writing on restarts the wait", async () => {
+    const proto = InkView.prototype as unknown as Record<string, unknown>;
+    vi.spyOn(proto as { wordsChecked: boolean }, "wordsChecked", "get").mockReturnValue(true);
+    const check = vi
+      .spyOn(proto as { checkPageInView: () => Promise<void> }, "checkPageInView")
+      .mockResolvedValue();
+    const view = openView();
+    const set = pen(view);
+    set(true);
+    clock = 100;
+    set(false);
+    // At the pen's short quiet (1 s) nothing is read any more.
+    clock = 100 + QUIET_MS;
+    await vi.advanceTimersByTimeAsync(QUIET_MS);
+    expect(check).not.toHaveBeenCalled();
+    // A pause inside a word, then the rest of it: the wait starts again.
+    clock = 2000;
+    await vi.advanceTimersByTimeAsync(2000 - 100 - QUIET_MS);
+    set(true);
+    clock = 2500;
+    await vi.advanceTimersByTimeAsync(500);
+    set(false);
+    clock = 2500 + CHECK_QUIET_MS - 1;
+    await vi.advanceTimersByTimeAsync(CHECK_QUIET_MS - 1);
+    expect(check).not.toHaveBeenCalled();
+    clock = 2500 + CHECK_QUIET_MS;
+    await vi.advanceTimersByTimeAsync(1);
+    expect(check).toHaveBeenCalledTimes(1);
+  });
 
   it("saves at once when the pen is not writing", async () => {
     const view = openView();

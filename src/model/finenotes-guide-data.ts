@@ -108,7 +108,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Keyboard shortcuts",
     words:
       "keyboard, shortcuts, hotkeys, keys, magic keyboard, bluetooth keyboard, key bindings, rebind, shortcut sheet",
-    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
+    what: "Default keys: P or W pen, H highlighter, E eraser, V lasso, S shapes, T text, L laser pointer, hold Space to move the page; 1–8 saved pens; Mod+Z undo, Mod+Shift+Z or Ctrl+Y redo, Mod+F search this notebook, Mod+A select everything on the page, Delete or Backspace delete the selection, Mod+C/X/V copy, cut, paste; Page Down/→ next page, Page Up/← previous page; Escape lets go of a selection; ? shows the shortcut sheet. Mod is ⌘ on Mac and iPad, Ctrl elsewhere. Every key can be changed, kept per device; a tool's key can be set to Hold (the tool only while the key is down). Held with the pen: Shift erases, Mod lassoes, Alt zooms.",
     where:
       "Settings › Shortcuts (tap a key to record a new one). The sheet: ? in a notebook, or ⋯ › Keyboard shortcuts.",
     notes:
@@ -161,8 +161,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Style and colours of FineNotes' bars and menus",
     words:
-      "style, theme, look, colours, palette, glass, material, fluent, paper, brutalist, soft, retro, compact, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, high contrast, appearance",
-    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Paper, Brutalist, Soft, Retro, Compact); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
+      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, lagoon, graphite, high contrast, appearance",
+    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
     where:
       "Settings › General › Style and Colours. Also in Customize toolbar, and the commands Look: next style / Look: next colours.",
     settings: ["lookStyle", "lookPalette"],
@@ -242,7 +242,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "text box width, drag text box, size text box, resize text box, fixed width text",
     what: "Off (default, as in Goodnotes): every new text box fits its text as you type. On: with the Text tool, drag to draw a box's size; a tap still makes a box.",
     where: "Settings › Writing › Drag to size text boxes",
-    seen: "text box will not resize, cannot make a text box bigger",
+    seen: "new text box will not take a drawn size",
     settings: ["textDragSize"],
     feature: "textDragSize",
   },
@@ -553,6 +553,16 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     commands: ["toggle-input-debug-overlay"],
   },
   {
+    id: "settingPredictInk",
+    area: "settings",
+    title: "Draw ahead of the pen (experimental)",
+    words: "prediction, ink delay, latency, experimental, Android, S Pen",
+    what: "Draws a few pixels of ink ahead of the pen, where the tablet guesses it is going, so the ink seems to follow the pen more closely. Experimental and off; for old or high-latency devices, where the screen shows ink a little late (some Android tablets). Turn it off if the ink's end flicks or hooks at turns.",
+    where: "Settings › Troubleshooting › Draw ahead of the pen.",
+    seen: "ink lags behind the pen, ink trails the stylus, delay while writing",
+    settings: ["predictInk"],
+  },
+  {
     id: "scribbleOff",
     area: "settings",
     title: "iPad Scribble swallows strokes",
@@ -809,16 +819,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Pen gestures: Scribble to erase",
     words:
       "scribble erase, scratch out, scribble delete, erase by scribbling, scribble, cross out, zigzag erase, scribble turns red, scribble preview, when does scribble erase",
-    what: "Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. With Show when a scribble will erase on, the scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.",
+    what: "Scribble back and forth over handwriting with the pen and the writing under it is erased, the scribble with it. Optionally shapes, tables and highlighter too. The scribble turns red while the pen is still down (blue for a red pen) once lifting would erase.",
     where:
-      "With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, Erase shapes and highlighter, and Show when a scribble will erase.",
+      "With the pen in hand, scribble over the ink. Switches: Toolbar › Pen › ⌄ › Pen gestures › Scribble to erase, and Erase shapes and highlighter.",
     notes: "(pen tool only, not the highlighter)",
-    settings: [
-      "penGestures",
-      "penGestures.scribbleErase",
-      "penGestures.scribbleErasesAll",
-      "penGestures.scribblePreview",
-    ],
+    settings: ["penGestures", "penGestures.scribbleErase", "penGestures.scribbleErasesAll"],
     feature: "scribble",
   },
   {
@@ -1604,7 +1609,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Pen cursor (desktop, iPad hover)",
     words: "cursor, mouse pointer, crosshair, ink dot",
-    what: "Over the page with a pen in hand, the mouse cursor is an ink-coloured dot as wide as the pen writes (or crosshair, arrow, none).",
+    what: "Over the page with a pen in hand, the cursor is an ink-coloured dot as wide as the pen writes; the highlighter shows a circle as wide as it marks, a bar with the chisel tip (or crosshair, arrow, none).",
     where: "The pen's options › Pen settings › Cursor over the page",
     notes: "desktop; on the iPad (in beta) while a Pencil that can hover is above the page",
     settings: ["penCursor"],
@@ -1637,9 +1642,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "holdResize",
     area: "page",
-    title: "Resize and turn a shape while still holding",
-    words: "resize while holding, rotate snapped shape, adjust shape, scale shape",
-    what: "After a shape snaps, keep the pen down and move it: the clean shape grows, shrinks and turns about its pivot until you lift.",
+    title: "Resize a shape while still holding",
+    words: "resize while holding, adjust shape, scale shape, crooked box, shape snaps tilted",
+    what: "After a shape snaps, keep the pen down and move it: a closed shape (box, circle, star…) grows and shrinks about its middle and keeps its angle; a line or arrow also turns to follow the pen. A box sketched within 15° of level snaps level. To turn a shape, select it and drag its rotate knob; the frame of a turned shape lies along its sides.",
     where: "Draw, hold until it snaps, then keep the pen on the glass and move it.",
     settings: ["snapMode"],
     feature: "holdResize",
@@ -1890,7 +1895,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Move, resize and turn a selection",
     words: "move, drag, resize, scale, rotate, turn, handles, knob",
-    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape shows its handles at once.',
+    what: 'Drag the selection to move it. The bar\'s handles switch ("Show resize handles") puts corner handles and a turn knob on it; turns pull gently towards every 45° on the page. A lone shape, or anything the rectangular lasso selects, shows its handles at once.',
     where: "Select, then drag; tap the handles button in the bar for resize handles.",
     feature: "turnKnob",
   },
@@ -2096,8 +2101,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "textBox",
     area: "page",
     title: "Text boxes",
-    words: "type, text box, typing, keyboard text, add text",
-    what: "The Text tool places a typed text box with a tap (or a drag, if Drag to size is on). Selected boxes drag to move and tap to type; they have width handles, a scale handle and a turn knob.",
+    words: "type, text box, typing, keyboard text, add text, text box height, taller text box",
+    what: "The Text tool places a typed text box with a tap (or a drag, if Drag to size is on). Selected boxes drag to move and tap to type; they have width handles (left and right), height handles (top and bottom; the text keeps its size), scale handles on the corners and a turn knob.",
     where: 'Toolbar › Text (key T); or hold a finger › "Text box".',
     settings: ["textDragSize", "textToolPinned", "textStyle"],
   },
@@ -3193,7 +3198,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Looks: style and colours of FineNotes' bars",
     words: "theme, look, style, colours, palette, Nord, Dracula, Catppuccin, glass, material, skin",
-    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Paper, Brutalist, Soft, Retro, Compact) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, High contrast). Pages and ink stay as they are.",
+    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Lagoon, Graphite, High contrast). Pages and ink stay as they are.",
     where:
       'Settings › General › Style / Colours; command palette "Look: next style", "Look: next colours"',
     settings: ["lookStyle", "lookPalette"],

@@ -590,6 +590,7 @@ describe("the rows", () => {
       ]),
       ["files", "Handwriting", "Handwriting model file", "text:hwrModelPath"],
       ["troubleshooting", "", "Input debug overlay", "toggle:debugHud"],
+      ["troubleshooting", "", "Draw ahead of the pen", "toggle:predictInk"],
     ]);
   });
 
@@ -1699,7 +1700,8 @@ describe("pens and shortcuts (FineNotes#24, #25)", () => {
     expect(pc["Lasso select"]).toBe("Ctrl + write");
     expect(pc.Erase).toBe("Write with the eraser end");
     expect(pc["Show or hide this list"]).toBe("?");
-    expect(shortcutList(false)).toHaveLength(24);
+    expect(pc["Search this notebook"]).toBe("Ctrl + F");
+    expect(shortcutList(false)).toHaveLength(25);
   });
 
   it("draws each action as its name and a key slot, with a line only for the two that need one", () => {

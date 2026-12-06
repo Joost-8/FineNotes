@@ -185,7 +185,7 @@ export class AddPagePopover {
     private readonly options: AddPagePopoverOptions,
   ) {
     this.position = options.position;
-    this.el = shownDoc().body.createDiv({ cls: "goodobsidian-addpage" });
+    this.el = shownDoc().body.createDiv({ cls: "goodobsidian-addpage goodobsidian-pagemenu" });
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-label", t("notebooks.picker.addPage"));
     this.build();

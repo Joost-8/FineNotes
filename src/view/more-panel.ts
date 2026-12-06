@@ -42,6 +42,7 @@ import type { DeskChoice } from "../settings-data";
 import { DARK_PAPER, LIGHT_DESK, LIGHT_PAPER } from "../canvas/backdrop";
 import { menuAnchor, menuPlace, menuRoom } from "./bar-dock-model";
 import { docOf, shownDoc, winOf } from "./host-window";
+import { menuDrop } from "./menu-drop";
 
 export interface MorePanelPage {
   /** Zero-based index of the page the panel is about. */
@@ -50,7 +51,7 @@ export interface MorePanelPage {
    * The page's margin, shown at the end of its row ("Right 33 %"); absent
    * where a page cannot have one (a cover).
    */
-  margin?: { side: "none" | "left" | "right" | "both"; percent: number };
+  margin?: { side: "none" | "left" | "right" | "both" | "below" | "custom"; percent: number };
   total: number;
   bookmarked: boolean;
   /** Listed in the notebook's contents (it has a title). */
@@ -276,11 +277,12 @@ export class MorePanel {
         run: () => openMargin(page.index),
       });
       const { side, percent } = page.margin;
-      if (side !== "none") {
+      if (side !== "none" && side !== "custom") {
         const key = {
           left: "view.morePanel.marginLeft",
           right: "view.morePanel.marginRight",
           both: "view.morePanel.marginBoth",
+          below: "view.morePanel.marginBelow",
         } as const;
         row.createSpan({ cls: "goodobsidian-more-value", text: t(key[side], { percent }) });
       }
@@ -638,7 +640,7 @@ export class MorePanel {
       left: `${left}px`,
       top: `${top}px`,
       width: `${width}px`,
-      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - 8)}px`,
+      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - menuDrop(this.el) - 8)}px`,
     });
   }
 

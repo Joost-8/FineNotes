@@ -832,6 +832,8 @@ export interface ToolbarCallbacks {
   onSizeChange: (size: number) => void;
   /** The laser pointer's colour changed in its pill. Hosts persist it. */
   onLaserColorChange?: (color: string) => void;
+  /** The saved laser in hand changed in its pill (e.g. colour edited). */
+  onLaserInHandChange?: () => void;
   /** The laser pointer's hold/sustain toggle changed in its pill. Hosts persist it. */
   onLaserSustainChange?: (on: boolean) => void;
   onPressureToggle: (enabled: boolean) => void;
@@ -1887,10 +1889,13 @@ export class Toolbar {
       this.placeIndicator(this.indicatorTool, null);
       this.placeUpdateTip();
     };
-    // What the bar's groups leave is the room a docked pill has inside it.
+    // What the bar's groups leave is the room a docked pill has inside it,
+    // and a pill outside it hangs from the bar: a look that changes the bar's
+    // box (Island's margins) left it where the last look had put it. So the
+    // pill is placed again whenever the bar changes size, docked or not.
     const measureAll = (): void => {
       measure();
-      if (this.pillRowOn) this.placePill();
+      this.placePill();
     };
     this.measureBar = measureAll;
     if (typeof ResizeObserver === "function") {
@@ -4705,7 +4710,10 @@ export class Toolbar {
     return {
       pill: () => this.optionsEl,
       inHand: () => this.state.laserPen ?? null,
-      setInHand: (laser) => (this.state.laserPen = laser),
+      setInHand: (laser) => {
+        this.state.laserPen = laser;
+        this.callbacks.onLaserInHandChange?.();
+      },
       defaultColor: () => this.options?.laserColor?.(),
       defaultHold: () => this.options?.laserSustain?.(),
       onDefaultColor: (color) => this.callbacks.onLaserColorChange?.(color),
@@ -7129,13 +7137,6 @@ export class Toolbar {
       (on) => set({ scribbleErasesAll: on }),
     );
     all.disabled = !gestures.scribbleErase;
-    const preview = switchRow(
-      scribble,
-      t("toolbar.gesture.scribblePreview"),
-      gestures.scribbleErase && gestures.scribblePreview,
-      (on) => set({ scribblePreview: on }),
-    );
-    preview.disabled = !gestures.scribbleErase;
     body.createDiv({
       cls: "goodobsidian-popover-hint",
       text: t("toolbar.gesture.scribbleEraseHint"),

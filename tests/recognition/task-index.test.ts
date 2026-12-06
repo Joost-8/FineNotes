@@ -27,6 +27,7 @@ import {
   formatTaskIndex,
   notebookTasks,
   syncTaskIndex,
+  ticksDiff,
 } from "../../src/recognition/task-index";
 import { readTextSection, writeTextSection } from "../../src/recognition/text-layer";
 
@@ -121,6 +122,32 @@ describe("adoptTaskStates", () => {
   it("takes nothing from a note without a checklist, or from lines without a block id", () => {
     const doc = notebook();
     expect(adoptTaskStates(doc, "Just prose\n- [x] milk")).toEqual([]);
+  });
+
+  it("with the note last read, takes only the boxes that changed in it (#413)", () => {
+    const doc = notebook();
+    const base = syncTaskIndex("Intro", notebookTasks(doc));
+    // The notebook ticked "milk" and has not saved; the note ticked "Call Anna" meanwhile.
+    doc.pages[0].textBoxes[0].text = `Shopping\n${TASK_DONE}milk\n${TASK_DONE}eggs`;
+    const body = base.replace("- [ ] Call Anna [[#Page 2]]", "- [x] Call Anna [[#Page 2]]");
+    expect(adoptTaskStates(doc, body, base)).toEqual(["p2"]);
+    expect(doc.pages[0].textBoxes[0].text).toBe(`Shopping\n${TASK_DONE}milk\n${TASK_DONE}eggs`);
+    expect(doc.pages[1].tasks?.[0].done).toBe(true);
+  });
+
+  it("ticksDiff tells a box changed in the note from other changes", () => {
+    const doc = notebook();
+    const body = syncTaskIndex("Intro", notebookTasks(doc));
+    expect(ticksDiff(body, body.replace("- [ ] milk", "- [x] milk"))).toBe(true);
+    expect(ticksDiff(body, body.replace("Intro", "Intro, edited"))).toBe(false);
+    expect(ticksDiff(body, null)).toBe(false);
+  });
+
+  it("with the note last read, takes a line that is new in the note", () => {
+    const doc = notebook();
+    const body = syncTaskIndex("Intro", notebookTasks(doc)).replace("- [ ] milk", "- [x] milk");
+    expect(adoptTaskStates(doc, body, "Intro")).toEqual(["p1"]);
+    expect(doc.pages[0].textBoxes[0].text).toBe(`Shopping\n${TASK_DONE}milk\n${TASK_DONE}eggs`);
   });
 });
 

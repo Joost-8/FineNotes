@@ -11,6 +11,7 @@
  */
 
 import type { Page } from "../model/document";
+import { type Steps, finish } from "../model/steps";
 
 /** What to do next: read a page, clear its device reading, or nothing. */
 export type DeviceStep =
@@ -40,6 +41,14 @@ export function hasReadableInk(page: Page): boolean {
 
 /** The next thing to do, or null when every page is up to date. */
 export function nextDeviceStep(state: DeviceReadingState): DeviceStep | null {
+  return finish(deviceStepSteps(state));
+}
+
+/**
+ * {@link nextDeviceStep}, yielding before each page's hash: a notebook of 70
+ * dense pages took an iPad a quarter of a second to hash whole (#275).
+ */
+export function* deviceStepSteps(state: DeviceReadingState): Steps<DeviceStep | null> {
   const { pages, keys, entries, hashOf, read, skip, current } = state;
   const order = pages.map((_, i) => i);
   if (current > 0 && current < pages.length) {
@@ -55,6 +64,7 @@ export function nextDeviceStep(state: DeviceReadingState): DeviceStep | null {
       if (entry) return { kind: "clear", page, key };
       continue;
     }
+    yield;
     const hash = hashOf(page);
     if (entry?.hash === hash || read.get(key) === hash || skip?.get(key) === hash) continue;
     return { kind: "read", page, key, hash };

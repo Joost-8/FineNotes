@@ -140,7 +140,10 @@ export function inkRuns(
  * tip swing into hooks and needles and take them back a frame later. Even
  * cut to 3 screen px along the pen's heading they left 6% of the ink
  * redrawn, against 1.7% without them and Goodnotes' 1.5% (measured on
- * synthetic handwriting, 2026-09-30).
+ * synthetic handwriting, 2026-09-30). The one exception is opt-in and off
+ * by default: "Draw ahead of the pen" (FineNotes#287, an Android
+ * experiment) adds a short tail to the wet layer's copy of the open run
+ * (`predicted-tail.ts`); the tracer never sees it.
  */
 export class InkTracer {
   private pushed = 0;

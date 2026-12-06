@@ -24,6 +24,7 @@ import {
   searchPages,
 } from "../search/notebook-search";
 import { DialogKeyboard } from "./dialog-keyboard";
+import { LazyRows } from "./lazy-rows";
 import { onTap } from "./selection-bar";
 import type { Feature } from "../model/feature-index";
 import { type FeatureHost, featureHits, hideButton } from "./feature-rows";
@@ -64,6 +65,7 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
    * keyboard is up, so the page is still there — at its size — to turn to.
    */
   private readonly keyboard: DialogKeyboard;
+  private readonly lazy: LazyRows;
 
   constructor(
     app: App,
@@ -73,6 +75,7 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
     this.index = host.index;
     this.transcribed = hasTranscripts(host.index);
     this.keyboard = new DialogKeyboard(this.modalEl);
+    this.lazy = new LazyRows(this.resultContainerEl);
     this.modalEl.addClass("goodobsidian-search-modal");
     this.limit = 500;
     this.setPlaceholder(t("view.search.placeholder"));
@@ -93,6 +96,7 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
 
   override onClose(): void {
     super.onClose();
+    this.lazy.restart();
     this.keyboard.end();
   }
 
@@ -107,6 +111,7 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
 
   getSuggestions(query: string): SearchRow[] {
     this.host.onQuery(query);
+    this.lazy.restart();
     this.emptyStateText = this.hint(query);
     // The notebook's own pages first; what FineNotes can do with those words after.
     const hidden = this.host.features?.hiddenFeatures() ?? [];
@@ -137,6 +142,10 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
       return;
     }
     el.addClass("goodobsidian-search-hit");
+    this.lazy.add(el, () => this.renderHit(hit, el));
+  }
+
+  private renderHit(hit: SearchHit, el: HTMLElement): void {
     const head = el.createDiv({ cls: "goodobsidian-search-page" });
     head.createSpan({ text: t("view.search.page", { page: hit.pageIndex + 1 }) });
     head.createSpan({

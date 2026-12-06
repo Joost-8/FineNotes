@@ -41,7 +41,13 @@ import { normalizeRegions } from "./regions";
 import { normalizeTasks } from "./tasks";
 import { isStyledConnector, liveConnectors, readConnectors } from "./connectors";
 import { isTape } from "./cover-tape";
-import { MIN_TEXT_BOX_WIDTH, isCornerRadius, isTextPadding, normalizeBorder } from "./text-style";
+import {
+  MIN_TEXT_BOX_HEIGHT,
+  MIN_TEXT_BOX_WIDTH,
+  isCornerRadius,
+  isTextPadding,
+  normalizeBorder,
+} from "./text-style";
 import { SAVE_LEVEL, deflateToBase64, inflateFromBase64 } from "./compress";
 import { readDash, readFill, readHeads, readRadius } from "./shape-style";
 import { readPalette } from "./palette";
@@ -88,6 +94,7 @@ import {
   type ShapeConnector,
   type PageGeometry,
   type MarginPaper,
+  type PageTurn,
   type PdfFrame,
   type Recording,
   type PracticeInfo,
@@ -457,6 +464,11 @@ function hasShapeContent(page: Page): boolean {
   );
 }
 
+/** Whether a page has what only `sheet-layout` readers take right: an arranged sheet, or room above the frame. */
+function usesSheetLayout(page: Page): boolean {
+  return page.backdrop.sheet === true || (page.backdrop.frame?.y ?? 0) > 0;
+}
+
 /** The features a document uses that an older reader would lose. */
 function featuresOf(doc: InkDocument): FormatFeature[] {
   const features: FormatFeature[] = [];
@@ -469,6 +481,8 @@ function featuresOf(doc: InkDocument): FormatFeature[] {
   if (pages.some((page) => page.strokes.some(hasTilt))) features.push("tilt");
   if (pages.some((page) => page.strokes.some(isTape))) features.push("tape");
   if (pages.some((page) => page.backdrop.frame)) features.push("side-space");
+  if (pages.some((page) => page.backdrop.turn !== undefined)) features.push("page-turn");
+  if (pages.some(usesSheetLayout)) features.push("sheet-layout");
   if (pages.some(hasShapeContent)) features.push("shape-content");
   if (pages.some((page) => page.textBoxes.some((box) => box.rotation !== undefined))) {
     features.push("text-turn");
@@ -987,6 +1001,11 @@ function normalizeFrame(raw: unknown): { frame?: PdfFrame } {
   return { frame: { x, y, width, height } };
 }
 
+/** The arrange editor's mark ({@link PdfBackdrop.sheet}): only `true`, and only beside a frame. */
+function normalizeSheet(raw: unknown, frame: unknown): { sheet?: true } {
+  return raw === true && normalizeFrame(frame).frame ? { sheet: true } : {};
+}
+
 /** A margin's paper, only a known one and only beside a frame. */
 function normalizeMarginPaper(
   raw: unknown,
@@ -998,6 +1017,11 @@ function normalizeMarginPaper(
   // A pitch only with a paper to draw it on; a nonsense one is dropped, so the margin follows the page.
   const pitch = typeof spacing === "number" && Number.isFinite(spacing) && spacing > 0;
   return { marginPaper: raw, ...(pitch ? { marginSpacing: spacing } : {}) };
+}
+
+/** A rotated page's quarter turns (Rotate page): only 1, 2 or 3. */
+function normalizeTurn(raw: unknown): { turn?: PageTurn } {
+  return raw === 1 || raw === 2 || raw === 3 ? { turn: raw } : {};
 }
 
 function normalizeBackdrop(raw: unknown): Backdrop {
@@ -1013,7 +1037,9 @@ function normalizeBackdrop(raw: unknown): Backdrop {
         ...(b.annotations === false ? { annotations: false as const } : {}),
         ...(b.template === true ? { template: true as const } : {}),
         ...normalizeFrame(b.frame),
+        ...normalizeSheet(b.sheet, b.frame),
         ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
+        ...normalizeTurn(b.turn),
       };
     }
     return { kind: "blank" };
@@ -1028,7 +1054,9 @@ function normalizeBackdrop(raw: unknown): Backdrop {
       ...(printed.length > 0 ? { printed } : {}),
       ...readPaperExtras(b),
       ...normalizeFrame(b.frame),
+      ...normalizeSheet(b.sheet, b.frame),
       ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),
+      ...normalizeTurn(b.turn),
     };
   }
   // Unknown ruling from a newer build: keep the page, lose only the paper.
@@ -1095,7 +1123,7 @@ function normalizeTextBox(raw: unknown, mintId: () => string): TextBoxElement | 
     w: Math.max(raw.fit === true ? 8 : MIN_TEXT_BOX_WIDTH, num(raw.w, 320)),
     // Absent means "grows with its text"; only a real, positive height is kept.
     ...(typeof raw.h === "number" && Number.isFinite(raw.h) && raw.h > 0
-      ? { h: Math.max(24, raw.h) }
+      ? { h: Math.max(MIN_TEXT_BOX_HEIGHT, raw.h) }
       : {}),
     ...(raw.fit === true ? { fit: true as const } : {}),
     text: raw.text,

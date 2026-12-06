@@ -82,26 +82,53 @@ export function storedMarginSpacing(
   return own !== null && Math.abs(own - pitch) < 0.005 ? null : pitch;
 }
 
-/**
- * The paper to draw in the margins, its pitch resolved and, where it
- * follows the page, started where the page's rules start; null for plain.
- * The strips are drawn from the page's top, so the start is carried as a top
- * margin under one pitch (`margins.top`): rules at `start + n·pitch`.
- */
+/** The paper to draw in the margins, its pitch resolved; null for plain. */
 export function marginPaper(page: Page): SyntheticBackdrop | null {
   const margin = marginBackdrop(page);
   if (!margin) return null;
   const spacing = marginSpacing(page);
-  if (spacing === null) return margin;
+  return spacing === null ? margin : { ...margin, spacing };
+}
+
+/**
+ * Where the room's lines run on the page, page px: one line through
+ * `origin`, then every `spacing`. Every strip counts from this one origin,
+ * so the room beside and the room below meet: the page's own ruled area
+ * where the margin follows it (a line in the room is level with a line on
+ * the page), else the frame's corner (a PDF's room starts level with the
+ * slide). Null without a ruled margin.
+ */
+export function marginGrid(
+  page: Page,
+): { origin: { x: number; y: number }; spacing: number } | null {
+  const spacing = marginSpacing(page);
+  if (spacing === null) return null;
+  const own = page.backdrop;
+  const frame = pdfFrameOf(own, page.geometry);
   const followed = followedSpacing(page);
-  const paper: SyntheticBackdrop = { ...margin, spacing };
-  if (followed !== null && Math.abs(followed - spacing) < 0.005 && page.backdrop.kind !== "pdf") {
-    const frame = pdfFrameOf(page.backdrop, page.geometry);
-    const area = ruledArea(page.backdrop, { width: frame.width, height: frame.height });
-    const start = frame.y + (area?.y ?? 0);
-    const phase = ((start % spacing) + spacing) % spacing;
-    // Whole page px, as `ruledArea` rounds the page's own start.
-    if (Math.round(phase) > 0) paper.margins = { top: Math.round(phase) };
-  }
-  return paper;
+  const area =
+    own.kind !== "pdf" && followed !== null && Math.abs(followed - spacing) < 0.005
+      ? ruledArea(own, { width: frame.width, height: frame.height })
+      : null;
+  return { origin: { x: frame.x + (area?.x ?? 0), y: frame.y + (area?.y ?? 0) }, spacing };
+}
+
+/**
+ * The painter's phase (`RulingContext.phase`) for a strip of the room that
+ * begins at `at` on the page: its lines fall on {@link marginGrid}'s. A line
+ * on the strip's own edge is drawn, so where two strips meet on a line,
+ * that line is there (the strip before stops short of its edge).
+ */
+export function marginPhase(
+  page: Page,
+  at: { x: number; y: number },
+): { x: number; y: number } | undefined {
+  const grid = marginGrid(page);
+  if (!grid) return undefined;
+  const offset = (start: number, origin: number): number => {
+    const o = (((start - origin) % grid.spacing) + grid.spacing) % grid.spacing;
+    // On a line (or within a hair of one): an offset of a whole pitch draws it at 0.
+    return o < 1e-6 || o > grid.spacing - 1e-6 ? grid.spacing : o;
+  };
+  return { x: offset(at.x, grid.origin.x), y: offset(at.y, grid.origin.y) };
 }

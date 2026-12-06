@@ -88,6 +88,8 @@ export function fakeContext(): FakeContext {
       void ctx.ops.push({ op: "arc", x: x + tx, y: y + ty, r }),
     fillText: (text: string, x: number, y: number) =>
       void ctx.ops.push({ op: "fillText", text, x, y }),
+    // Monospace: half an em a character.
+    measureText: (text: string) => ({ width: text.length * parseFloat(ctx.font) * 0.5 }),
     setLineDash: (segments: number[]) => void ctx.ops.push({ op: "setLineDash", segments }),
     arcTo: (x1: number, y1: number, x2: number, y2: number, r: number) =>
       void ctx.ops.push({ op: "arcTo", x1, y1, x2, y2, r }),

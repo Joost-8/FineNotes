@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
-import { blankPage, type Stroke } from "../../src/model/document";
+import { blankPage, type Page, type Stroke } from "../../src/model/document";
+import { SetPageMargin } from "../../src/model/page-margin";
 import { LIGHT_PAPER } from "../../src/canvas/backdrop";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -13,7 +14,7 @@ vi.mock("../../src/canvas/renderer", () => ({
   hasOverInk: (page: { textBoxes: unknown[] }) => page.textBoxes.length > 0,
 }));
 const { renderPageThumbnail } = await import("../../src/canvas/renderer");
-const { exportPagesToPdf } = await import("../../src/view/pdf-export");
+const { exportPagesToPdf, withExportSwitches } = await import("../../src/view/pdf-export");
 const jpg = readFileSync(new URL("../export/fixtures/white.jpg", import.meta.url));
 const png = Uint8Array.from(
   Buffer.from(
@@ -124,6 +125,48 @@ describe("existing PDF export integration", () => {
     await exportPagesToPdf([page], { ...sources, withoutTapes: true }, { title: "T" });
     expect(drawn()).toEqual(["i"]);
     expect(page.strokes).toHaveLength(2);
+  });
+
+  it("exports the page alone when annotations are left out (#387)", async () => {
+    const ink: Stroke = {
+      id: "i",
+      color: "#000",
+      size: 2,
+      tool: "pen",
+      pts: [0, 0, 0.5, 9, 9, 0.5],
+    };
+    const page = {
+      ...blankPage("p1"),
+      strokes: [ink],
+      textBoxes: [{ id: "t1", x: 10, y: 20, w: 200, text: "Note", fontSize: 16 } as never],
+    };
+    const painted = (): { strokes: Stroke[]; textBoxes: unknown[] } =>
+      vi.mocked(renderPageThumbnail).mock.calls.at(-1)?.[1] as never;
+    await exportPagesToPdf([page], sources, { title: "T" });
+    expect(painted().strokes).toHaveLength(1);
+    expect(painted().textBoxes).toHaveLength(1);
+    const clean = withExportSwitches(sources, {}, true);
+    expect(clean.withoutAnnotations).toBe(true);
+    await exportPagesToPdf([page], clean, { title: "T" });
+    expect(painted().strokes).toEqual([]);
+    expect(painted().textBoxes).toEqual([]);
+    expect(page.strokes).toHaveLength(1);
+    expect(withExportSwitches(sources, {}).withoutAnnotations).toBe(false);
+  });
+
+  it("drops a margin kept for its ink when the ink is left out (#387)", async () => {
+    const page = { ...blankPage("p1"), geometry: { width: 1000, height: 1400 } };
+    new SetPageMargin([{ page, margin: { left: 200, right: 0, top: 0, bottom: 0 } }]).apply({
+      pages: [page],
+    } as never);
+    page.strokes.push({ id: "m", color: "#000", size: 4, tool: "pen", pts: [50, 100, 0.5] });
+    const width = (): number =>
+      (vi.mocked(renderPageThumbnail).mock.calls.at(-1)?.[1] as Page).geometry.width;
+    const inked = { ...sources, margins: "inked" as const };
+    await exportPagesToPdf([page], inked, { title: "T" });
+    expect(width()).toBe(1200);
+    await exportPagesToPdf([page], { ...inked, withoutAnnotations: true }, { title: "T" });
+    expect(width()).toBe(1000);
   });
 
   it("retains the existing ordinary-page export without needing source PDF access", async () => {

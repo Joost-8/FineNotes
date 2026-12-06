@@ -9,12 +9,26 @@ import {
   pageRasterScale,
   pdfAreaKey,
   planPdfRaster,
+  shownRegion,
   visiblePdfArea,
   wholePageScale,
 } from "../../src/canvas/pdf-raster";
 
 const source = { width: 600, height: 800 };
 const geometry = { width: 1024, height: 4096 / 3 };
+describe("the part of a page in view", () => {
+  it("is cut at the page's edges, and nothing when none of it shows", () => {
+    const page = { width: 100, height: 200 };
+    expect(shownRegion(page, { minX: -50, minY: 20, maxX: 30, maxY: 400 })).toEqual({
+      minX: 0,
+      minY: 20,
+      maxX: 30,
+      maxY: 200,
+    });
+    expect(shownRegion(page, { minX: 100, minY: 0, maxX: 150, maxY: 50 })).toBeNull();
+  });
+});
+
 describe("PDF display raster planning", () => {
   it("matches notebook pixels, rather than confusing source PDF points with page pixels", () => {
     const plan = planPdfRaster(source, 2, {
