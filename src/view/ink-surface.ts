@@ -856,6 +856,7 @@ import {
   AddConnector,
   AddLinkedCopy,
   RetypeShape,
+  RerouteConnector,
   liveConnectors,
   type ConnectorStyle,
   RemoveConnector,
@@ -863,6 +864,12 @@ import {
   connectorHeads,
   nextConnectorId,
 } from "../model/connectors";
+import {
+  type ParallelSnapTargets,
+  collectParallelSnapTargets,
+  linkedConnectorPills,
+  slideLinkedConnectorRun,
+} from "../ink/linked-connector-edit";
 import { DEFAULT_RULER_SNAP } from "../canvas/ruler-geometry";
 import {
   docOf,
@@ -15749,6 +15756,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.groupDrag?.lifted === true ||
       this.imageDrag?.lifted === true ||
       this.pointDrag?.lifted === true ||
+      this.connectorSlideDrag?.lifted === true ||
       this.tapeStretch?.lifted === true ||
       this.linkDrag?.lifted === true ||
       // As on iPadOS, the bar steps aside while a handle is dragged.
@@ -20081,6 +20089,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private cancelGroupDrag(): void {
     this.endGroupDrag(false);
     this.endPointDrag(false);
+    this.endConnectorSlideDrag(false);
     this.endTapeStretch(false);
     this.endLinkDrag(false);
   }
@@ -22219,18 +22228,43 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Let go of a connector picked up on its own. */
   private dropConnector(): void {
+    this.endConnectorSlideDrag(false);
     if (!this.connectorSel) return;
     this.connectorSel = null;
     this.syncActionBar();
   }
 
-  /** Draw the picked-up connector's highlight over the page, or hide it. */
+  private connectorPillsEl: HTMLElement | null = null;
+  private connectorSlideDrag: {
+    pointerId: number;
+    pageId: string;
+    connector: ShapeConnector;
+    baseRoute: number[];
+    run: number;
+    snapTargets: ParallelSnapTargets;
+    grab: Pt;
+    clientX: number;
+    clientY: number;
+    before: Bounds | null;
+    lifted: boolean;
+    draft: {
+      route: number[];
+      bends: number[] | undefined;
+      snapped: { axis: "x" | "y"; at: number } | null;
+    } | null;
+    targetEl: HTMLElement;
+  } | null = null;
+
+  /** Draw the picked-up connector's highlight and draggable elbow segment pills, or hide them. */
   private syncConnectorMark(
     picked: { pageId: string; routed: RoutedConnector } | null,
     box: PageBox | null,
   ): void {
-    if (!picked || !box) {
+    const drag = this.connectorSlideDrag;
+    const route = drag?.draft?.route ?? picked?.routed.route ?? null;
+    if (!route || !box) {
       this.connectorMarkEl?.addClass("is-hidden");
+      this.connectorPillsEl?.addClass("is-hidden");
       return;
     }
     const mark = (this.connectorMarkEl ??= this.selectionUiEl.createSvg("svg", {
@@ -22239,7 +22273,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     mark.removeClass("is-hidden");
     mark.empty();
     const scale = this.unitScale;
-    const { route } = picked.routed;
     const points: string[] = [];
     for (let i = 0; i + 1 < route.length; i += 2) {
       const x = ((box.x + route[i]) * scale).toFixed(1);
@@ -22250,14 +22283,185 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       cls: "goodobsidian-connector-mark-line",
       attr: { points: points.join(" ") },
     });
-    for (const end of [points[0], points[points.length - 1]]) {
-      if (!end) continue;
-      const [cx, cy] = end.split(",");
-      mark.createSvg("circle", {
-        cls: "goodobsidian-connector-mark-end",
-        attr: { cx, cy, r: "5" },
-      });
+    const snapped = drag?.draft?.snapped ?? null;
+    if (snapped) {
+      if (snapped.axis === "y") {
+        const y = ((box.y + snapped.at) * scale).toFixed(1);
+        mark.createSvg("line", {
+          cls: "goodobsidian-connector-snap-guide",
+          attr: {
+            x1: `${(box.x * scale).toFixed(1)}`,
+            y1: y,
+            x2: `${((box.x + box.width) * scale).toFixed(1)}`,
+            y2: y,
+          },
+        });
+      } else {
+        const x = ((box.x + snapped.at) * scale).toFixed(1);
+        mark.createSvg("line", {
+          cls: "goodobsidian-connector-snap-guide",
+          attr: {
+            x1: x,
+            y1: `${(box.y * scale).toFixed(1)}`,
+            x2: x,
+            y2: `${((box.y + box.height) * scale).toFixed(1)}`,
+          },
+        });
+      }
     }
+    const pills = linkedConnectorPills(route, scale);
+    const wrap = (this.connectorPillsEl ??= this.selectionUiEl.createDiv({
+      cls: "goodobsidian-connector-pills",
+    }));
+    wrap.removeClass("is-hidden");
+    while (wrap.childElementCount < pills.length) {
+      const pill = wrap.createDiv({
+        cls: "goodobsidian-shape-point is-pill goodobsidian-connector-pill",
+      });
+      pill.addEventListener("pointerdown", this.onConnectorPillPointerDown);
+    }
+    while (wrap.childElementCount > pills.length) wrap.lastElementChild?.remove();
+    for (let i = 0; i < pills.length; i++) {
+      const p = pills[i];
+      const pill = wrap.children[i] as HTMLElement;
+      pill.dataset.run = String(p.run);
+      pill.setCssStyles({
+        left: `${(box.x + p.at.x) * scale}px`,
+        top: `${(box.y + p.at.y) * scale}px`,
+      });
+      pill.toggleClass("is-upright", p.upright);
+      pill.toggleClass("is-dragging", drag?.lifted === true && drag.run === p.run);
+    }
+  }
+
+  private readonly onConnectorPillPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    const picked = this.liveConnector();
+    const wrap = this.connectorPillsEl;
+    if (!picked || !wrap) return;
+    const box = this.boxForPage(picked.pageId);
+    const page = this.doc.pages.find((c) => c.id === picked.pageId);
+    if (!box || !page) return;
+    const targetEl = event.currentTarget as HTMLElement;
+    const run = Number(targetEl.dataset.run);
+    if (!Number.isInteger(run) || run < 0) return;
+    event.stopPropagation();
+    event.preventDefault();
+    try {
+      wrap.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events in tests cannot be captured.
+    }
+    const from = this.pagePoint(box, event.clientX, event.clientY);
+    const pills = linkedConnectorPills(picked.routed.route, this.unitScale);
+    const hit = pills.find((p) => p.run === run);
+    const otherRoutes = routeConnectors(
+      page,
+      undefined,
+      (c) => c.id !== picked.routed.connector.id,
+    ).map((r) => r.route);
+    this.connectorSlideDrag = {
+      pointerId: event.pointerId,
+      pageId: picked.pageId,
+      connector: picked.routed.connector,
+      baseRoute: picked.routed.route.slice(),
+      run,
+      snapTargets: collectParallelSnapTargets(otherRoutes),
+      grab: hit ? { x: hit.at.x - from.x, y: hit.at.y - from.y } : { x: 0, y: 0 },
+      clientX: event.clientX,
+      clientY: event.clientY,
+      before: connectorBounds(picked.routed),
+      lifted: false,
+      draft: null,
+      targetEl: wrap,
+    };
+    wrap.addEventListener("pointermove", this.onConnectorSlideMove);
+    wrap.addEventListener("pointerup", this.onConnectorSlideEnd);
+    wrap.addEventListener("pointercancel", this.onConnectorSlideEnd);
+    wrap.addEventListener("lostpointercapture", this.onConnectorSlideEnd);
+  };
+
+  private readonly onConnectorSlideMove = (event: PointerEvent): void => {
+    const drag = this.connectorSlideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const moved = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    if (!drag.lifted && moved < IMAGE_DRAG_SLOP_PX) return;
+    const box = this.boxForPage(drag.pageId);
+    if (!box) return;
+    const p = this.pagePoint(box, event.clientX, event.clientY);
+    const to = {
+      x: clamp(p.x + drag.grab.x, 0, box.width),
+      y: clamp(p.y + drag.grab.y, 0, box.height),
+    };
+    const next = slideLinkedConnectorRun(
+      drag.baseRoute,
+      drag.run,
+      to,
+      drag.snapTargets,
+      7 / this.unitScale,
+      drag.connector.from.side,
+      drag.connector.to.side,
+    );
+    if (!next) return;
+    drag.draft = next;
+    if (!drag.lifted) {
+      drag.lifted = true;
+      const hidden = new Set([drag.connector.id]);
+      this.renderer?.setHiddenConnectors(hidden);
+      this.invalidateConnectors(drag.pageId, hidden);
+      this.renderDry();
+      this.syncActionBar();
+    }
+    this.renderer?.clearWet();
+    this.renderer?.paintWetConnectors(box.index, [
+      { connector: drag.connector, route: next.route },
+    ]);
+    this.syncConnectorMark(
+      { pageId: drag.pageId, routed: { connector: drag.connector, route: next.route } },
+      box,
+    );
+  };
+
+  private readonly onConnectorSlideEnd = (event: PointerEvent): void => {
+    const drag = this.connectorSlideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    this.endConnectorSlideDrag(event.type === "pointerup");
+  };
+
+  private endConnectorSlideDrag(commit: boolean): void {
+    const drag = this.connectorSlideDrag;
+    if (!drag) return;
+    this.connectorSlideDrag = null;
+    drag.targetEl.removeEventListener("pointermove", this.onConnectorSlideMove);
+    drag.targetEl.removeEventListener("pointerup", this.onConnectorSlideEnd);
+    drag.targetEl.removeEventListener("pointercancel", this.onConnectorSlideEnd);
+    drag.targetEl.removeEventListener("lostpointercapture", this.onConnectorSlideEnd);
+    if (drag.targetEl.hasPointerCapture(drag.pointerId)) {
+      drag.targetEl.releasePointerCapture(drag.pointerId);
+    }
+    if (!drag.lifted) {
+      this.syncActionBar();
+      return;
+    }
+    this.renderer?.setHiddenConnectors(NO_STROKES);
+    this.renderer?.clearWet();
+    const { pageId, connector } = drag;
+    const draft = commit ? drag.draft : null;
+    const done = draft !== null && this.doc.pages.some((page) => page.id === pageId);
+    if (done) {
+      this.history.push(this.doc, new RerouteConnector(pageId, connector, draft.bends));
+    }
+    const box = this.boxForPage(pageId);
+    if (box) {
+      if (drag.before) this.renderer?.invalidateRegion(box.index, drag.before);
+      this.invalidateConnectors(pageId, new Set([connector.id]));
+    }
+    this.renderDry();
+    this.syncActionBar();
+    if (done) this.changed([pageId]);
   }
 
   /**

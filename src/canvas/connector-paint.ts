@@ -38,7 +38,14 @@ export function routeConnectors(
     const a = pts(connector.from.stroke);
     const b = pts(connector.to.stroke);
     if (!a || !b) continue;
-    const route = connectorRoute(a, connector.from.side, b, connector.to.side, CONNECTOR_STUB);
+    const route = connectorRoute(
+      a,
+      connector.from.side,
+      b,
+      connector.to.side,
+      CONNECTOR_STUB,
+      connector.bends,
+    );
     if (route) out.push({ connector, route });
   }
   return out;
