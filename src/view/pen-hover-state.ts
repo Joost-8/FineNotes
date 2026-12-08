@@ -50,9 +50,7 @@ export function nextPenHoverState(
   followsPress: boolean,
 ): PenHoverState {
   if (event.pointerType !== "pen") {
-    return event.type === "pointermove" && event.pointerType === "mouse"
-      ? PEN_HOVER_START
-      : state;
+    return event.type === "pointermove" && event.pointerType === "mouse" ? PEN_HOVER_START : state;
   }
   const pressed: PenOverlay = followsPress ? "press" : "hidden";
   switch (event.type) {

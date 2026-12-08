@@ -85,6 +85,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- On Linux, a pen tablet no longer changes the system cursor at every
+  stroke: with the Ink dot or Crosshair cursor, the page now hides the
+  system cursor once while the pen is over it and draws the dot itself, also
+  while you write. This may fix strokes appearing only after the pen lifts
+  under Wayland (FineNotes#427; not yet confirmed there).
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).
