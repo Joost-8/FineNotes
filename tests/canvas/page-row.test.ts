@@ -20,6 +20,10 @@ import {
   ROW_PAGE_EDGE_PX,
   ROW_PAGING_ZOOM,
   rowPageScrollRange,
+  rowPageScrollRangeY,
+  heldPageRest,
+  rowTurnY,
+  noRoomY,
   rowScrollXForPage,
   rowSlotGap,
   rowTurnsPages,
@@ -379,6 +383,118 @@ describe("one page per screen", () => {
   it("answers an empty layout with a zero range", () => {
     const layout = layoutPages([], { direction: "horizontal" });
     expect(rowPageScrollRange(layout, 0, 1, 1000)).toEqual({ min: 0, max: 0 });
+  });
+});
+
+describe("rowPageScrollRangeY (FineNotes#449: no grey above a held page)", () => {
+  // The reporter's iPad: 1112 x 610 CSS px below the toolbar; an A4 page
+  // (794 x 1123) in a row whose tallest page is about twice its height.
+  const paneW = 1112;
+  const paneH = 610;
+  const mixed = (): ReturnType<typeof layoutPages> =>
+    layoutPages(pages([794, 2275], [794, 1123], [794, 1123]), { direction: "horizontal" });
+
+  it("filled to the pane's width, stops a short page's top and foot on the pane's edges", () => {
+    const layout = mixed();
+    const box = layout.boxes[1];
+    const scale = paneW / box.width;
+    // The band the reporter saw: the row's margin and half the height
+    // difference, about 840 px at this zoom.
+    expect(box.y * scale).toBeGreaterThan(800);
+    const range = rowPageScrollRangeY(layout, 1, scale, paneW, paneH);
+    expect(range.min).toBeCloseTo(box.y * scale, 9);
+    expect(range.max).toBeCloseTo((box.y + box.height) * scale - paneH, 9);
+  });
+
+  it("filled to the width, leaves no margin above or below the row's tallest page", () => {
+    const layout = mixed();
+    const box = layout.boxes[0];
+    const scale = paneW / box.width;
+    const range = rowPageScrollRangeY(layout, 0, scale, paneW, paneH);
+    expect(box.y).toBe(PAGE_MARGIN_Y);
+    expect(range.min).toBeCloseTo(PAGE_MARGIN_Y * scale, 9);
+    expect(range.max).toBeCloseTo((box.y + box.height) * scale - paneH, 9);
+  });
+
+  it("with desk beside the page, allows as much above and below, no more", () => {
+    const layout = mixed();
+    const box = layout.boxes[1];
+    const scale = (paneW - 200) / box.width; // 100 px of desk either side
+    const range = rowPageScrollRangeY(layout, 1, scale, paneW, paneH);
+    expect(range.min).toBeCloseTo(box.y * scale - 100, 9);
+    expect(range.max).toBeCloseTo((box.y + box.height) * scale + 100 - paneH, 9);
+    // The tallest page has only its margin above it: that much, not 100.
+    const tall = rowPageScrollRangeY(layout, 0, scale, paneW, paneH);
+    expect(tall.min).toBeCloseTo(0, 9);
+  });
+
+  it("keeps a page shorter than the pane centred", () => {
+    const layout = layoutPages(pages([1123, 794], [1123, 1600]), { direction: "horizontal" });
+    const box = layout.boxes[0];
+    const scale = 1;
+    const range = rowPageScrollRangeY(layout, 0, scale, 1200, 1000);
+    const centred = (box.y + box.height / 2) * scale - 500;
+    expect(range).toEqual({ min: centred, max: centred });
+  });
+
+  it("is the same for every page of a row of equal pages, and clamps the index", () => {
+    const layout = row();
+    const scale = paneW / layout.boxes[0].width;
+    const first = rowPageScrollRangeY(layout, 0, scale, paneW, paneH);
+    expect(rowPageScrollRangeY(layout, 2, scale, paneW, paneH)).toEqual(first);
+    expect(rowPageScrollRangeY(layout, 9, scale, paneW, paneH)).toEqual(first);
+  });
+
+  it("answers an empty layout or no pane with a zero range", () => {
+    const empty = layoutPages([], { direction: "horizontal" });
+    expect(rowPageScrollRangeY(empty, 0, 1, 1000, 800)).toEqual({ min: 0, max: 0 });
+    expect(rowPageScrollRangeY(row(), 0, 1, 1000, 0)).toEqual({ min: 0, max: 0 });
+  });
+});
+
+describe("heldPageRest, rowTurnY, noRoomY (FineNotes#449)", () => {
+  const paneW = 1112;
+  const paneH = 610;
+  const mixed = (): ReturnType<typeof layoutPages> =>
+    layoutPages(pages([794, 2275], [794, 1123], [794, 1123]), { direction: "horizontal" });
+
+  it("a pinch let go at the row's top rests on the held page's own top", () => {
+    const layout = mixed();
+    const scale = paneW / 794;
+    const view = { scale, width: paneW, height: paneH };
+    const x = layout.boxes[1].x * scale + 40;
+    const rest = heldPageRest(layout, 1, view, { x, y: 0 }, false);
+    expect(rest.x).toBeCloseTo(layout.boxes[1].x * scale, 9);
+    expect(rest.y).toBeCloseTo(layout.boxes[1].y * scale, 9);
+    // A view already inside both ranges stays where it is.
+    const inside = { x: rest.x, y: rest.y + 100 };
+    expect(heldPageRest(layout, 1, view, inside, false)).toEqual(inside);
+  });
+
+  it("with Free page edges, leaves y where it is", () => {
+    const layout = mixed();
+    const scale = paneW / 794;
+    const view = { scale, width: paneW, height: paneH };
+    const rest = heldPageRest(layout, 1, view, { x: 0, y: 0 }, true);
+    expect(rest.y).toBe(0);
+  });
+
+  it("turning to a page of another height lands as far down it", () => {
+    const layout = mixed();
+    const scale = 1.4;
+    const [tall, a4] = layout.boxes;
+    // At the tall page's top, a turn lands at the A4 page's top.
+    expect(rowTurnY(layout, 0, 1, scale, tall.y * scale)).toBeCloseTo(a4.y * scale, 9);
+    // 200 px down one A4 page is 200 px down the next.
+    expect(rowTurnY(layout, 1, 2, scale, 200)).toBe(200);
+    // An index past the row leaves y alone.
+    expect(rowTurnY(layout, 1, 9, scale, 200)).toBe(200);
+  });
+
+  it("noRoomY reads the range's span, not its top", () => {
+    expect(noRoomY({ minY: 0, maxY: 0.5 })).toBe(true);
+    expect(noRoomY({ minY: 830, maxY: 830 })).toBe(true);
+    expect(noRoomY({ minY: 830, maxY: 900 })).toBe(false);
   });
 });
 

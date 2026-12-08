@@ -85,6 +85,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **No grey above a zoomed-in page with pages across**
+  ([FineNotes#449](https://github.com/Joost-8/FineNotes/issues/449)). Zoomed
+  in on a page, its top and foot stop at the screen's edges, as its sides
+  already did. A band of grey used to show above and below every page, and
+  above a page shorter than the notebook's tallest it could fill most of the
+  screen. Turning to a page of another height lands as far down it as you
+  were on the last one.
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).
