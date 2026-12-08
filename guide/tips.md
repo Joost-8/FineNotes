@@ -403,7 +403,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Scan paper into a page
 
 - **Id:** `scan`
-- **What:** Insert image has Scan document: photograph a sheet and it becomes a page.
+- **What:** Add page (+) and Insert image have Scan document: photograph a sheet and it becomes a page.
 - **Reach:** The command "FineNotes: Scan document into this notebook".
 - **In the guide:** `insertImage`, `scanDocument`
 

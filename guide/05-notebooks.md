@@ -521,7 +521,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 
 - **Id:** `importPdf`
 - **What:** Adds a PDF's pages after the current page, each with the PDF page as its paper; a dialog picks All pages or a page range ("1-3, 5", in the order typed). Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).
-- **Where:** Toolbar › PDF ("Insert PDF") › From files / From vault; file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"
+- **Where:** Toolbar › PDF ("Insert PDF") › From files / From vault; Toolbar › Add page (+) › From a PDF or picture… (before, after or at the end); file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"
 - **Words:** import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages
 - **Settings:** `imagesFolder`
 - **Commands:** `import-pdf`, `import-vault-pdf`
@@ -565,8 +565,8 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Scan paper into pages
 
 - **Id:** `scanDocument`
-- **What:** Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo). On an older single page the scan goes onto it.
-- **Where:** Toolbar › Image ("Insert image") › Scan document; command palette "Scan document into this notebook"
+- **What:** Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. On an older single page the scan goes onto it.
+- **Where:** Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; command palette "Scan document into this notebook"
 - **Notes:** camera opens on iPad/phone, a file picker for a photo on a computer
 - **Words:** scan, document scanner, camera, photograph page, scan worksheet, CamScanner
 - **Settings:** `imagesFolder`

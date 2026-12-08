@@ -307,6 +307,8 @@ import type {
 } from "../model/document";
 import { ScanSheet } from "./scan-sheet";
 import type { ScanItem } from "./scan-io";
+import { type PagePlace, pagePlaceFor } from "../model/add-page-sources";
+import { pickPageSource } from "./page-source-picker";
 import {
   type SavedItem,
   buildScanInsert,
@@ -8995,6 +8997,8 @@ export class InkView extends TextFileView {
         this.paintPaperThumbnail(canvas, backdrop, shapeOf(backdrop), cssWidth),
       onPick: (backdrop, at) => this.addTemplatePage(backdrop, shapeOf(backdrop), at, ref),
       onMore: (at) => this.openTemplatePicker("add", ref, at),
+      onScan: (at) => this.scanDocument(pagePlaceFor(at, ref, this.doc.pages)),
+      onFile: (at) => this.addPagesFromFile(pagePlaceFor(at, ref, this.doc.pages)),
       onBoard: (at, ruling) => this.addBoardPage(at, ref, ruling),
     });
     this.addPagePopover = { popover, anchor };
@@ -9889,6 +9893,8 @@ export class InkView extends TextFileView {
     name: string,
     savedPath?: string,
     ask = true,
+    /** Where Add page put them; after the page in view unless given. */
+    place?: PagePlace,
   ): Promise<void> {
     const note = this.file;
     const surface = this.surface;
@@ -9937,7 +9943,7 @@ export class InkView extends TextFileView {
           if (this.file !== note || this.surface !== surface || this.isProtected()) return false;
           item.pages = indices.map((page) => ({ ...pages[page], page }));
           item.room = room;
-          return this.insertScans([item], t("view.pdf.importLabel"));
+          return this.insertScans([item], t("view.pdf.importLabel"), place);
         },
         keepBeside,
         {
@@ -9947,7 +9953,7 @@ export class InkView extends TextFileView {
               bytes,
               pageIndex: first,
               size: pages[first],
-              shape: unmarginedGeometry(surface.document.pages[surface.currentPage]),
+              shape: unmarginedGeometry(surface.document.pages[place?.ref ?? surface.currentPage]),
               initial,
               label: name,
             }),
@@ -9967,17 +9973,38 @@ export class InkView extends TextFileView {
    * sheet, and in the same tap the camera — on a desktop, a file picker for
    * a photo taken elsewhere. Must run synchronously inside the user's tap
    * (see `ScanSheet.pickPhoto`); if the picker does not open, the sheet's own
-   * Take photo / Choose buttons are a fresh tap.
+   * Take photo / Choose buttons are a fresh tap. From Add page, the pages go
+   * where its Before / After / Last page says (`place`).
    */
-  scanDocument(): void {
+  scanDocument(place?: PagePlace): void {
     if (this.isProtected() || !this.file || !this.surface || this.refusePractice()) return;
     this.showTab(NOTES_TAB);
     const sheet = new ScanSheet(this.app, {
       multiPage: !this.isSinglePage,
-      insert: (scans) => this.insertScans(scans),
+      insert: (scans) => this.insertScans(scans, undefined, place),
     });
     sheet.open();
     sheet.pickPhoto(Platform.isMobile);
+  }
+
+  /**
+   * Add page's "From a PDF or picture…" (FineNotes#443): a PDF through Import
+   * PDF's own page picker, a picture as a page of its own, both at `place`.
+   * Must run inside the tap, like the scan sheet.
+   */
+  private addPagesFromFile(place: PagePlace): void {
+    const note = this.file;
+    if (this.isProtected() || !note || !this.surface || this.refusePractice()) return;
+    pickPageSource(this.contentEl, {
+      pdf: (file) =>
+        this.preparePdfImport(() => file.arrayBuffer(), file.name, undefined, true, place),
+      picture: async (scan, name) => {
+        if (this.file !== note || this.isProtected()) return;
+        const folder = this.attachmentFolder("images");
+        scan.savedPath = (await saveImageAttachment(this.app, scan, name, note.path, folder)).path;
+        await this.insertScans([scan], t("view.image.insert"), place);
+      },
+    });
   }
 
   /**
@@ -9995,8 +10022,8 @@ export class InkView extends TextFileView {
   private async insertScans(
     items: ScanItem[],
     label?: string,
-    /** The page they go after; the one in view unless given. */
-    after?: number,
+    /** The page they go after (the one in view unless given), or Add page's place. */
+    after?: number | PagePlace,
   ): Promise<boolean> {
     const note = this.file;
     if (!note || !this.surface || this.isProtected()) return false;
@@ -10035,7 +10062,9 @@ export class InkView extends TextFileView {
     const surface = this.surface;
     if (!surface || surface !== originalSurface || this.file !== note || this.isProtected())
       return false;
-    const insert = buildScanInsert(surface.document, after ?? surface.currentPage, saved, label);
+    const place = typeof after === "object" ? after : undefined;
+    const ref = place?.ref ?? (typeof after === "number" ? after : surface.currentPage);
+    const insert = buildScanInsert(surface.document, ref, saved, label, place?.at);
     const first = insert?.placed[0];
     if (!insert || !first) {
       if (this.isSinglePage) {

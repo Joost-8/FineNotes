@@ -894,6 +894,8 @@ export const notebooks = {
   "notebooks.picker.addPageWith": "Add a page: {name}",
   "notebooks.picker.mine": "My templates",
   "notebooks.picker.more": "More from templates…",
+  "notebooks.picker.scan": "Scan document",
+  "notebooks.picker.fromFile": "From a PDF or picture…",
   "notebooks.picker.currentSize": "Current size",
   "notebooks.picker.paperColour": "Paper colour",
   "notebooks.picker.addTemplates": "Add templates",
@@ -1057,7 +1059,7 @@ export const notebooks = {
   "notebooks.tips.ribbon.body": "In the page sidebar, tap a page's ribbon.",
   "notebooks.tips.scan.title": "Scan paper into a page",
   "notebooks.tips.scan.body":
-    "Insert image has Scan document: photograph a sheet and it becomes a page.",
+    "Add page (+) and Insert image have Scan document: photograph a sheet and it becomes a page.",
   "notebooks.tips.importBooks.title": "Bring your notebooks",
   "notebooks.tips.importBooks.body": "Home's New menu imports from Goodnotes, Notability and more.",
   "notebooks.tips.textTurns.title": "Text boxes turn",
