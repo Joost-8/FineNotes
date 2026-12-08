@@ -58,35 +58,44 @@ describe("readPage routes maths lines", () => {
     }
   });
 
-  it("reads a line as maths exactly when its quick reading is mostly maths", () => {
-    expect(bundle.lm).not.toBeNull();
-    // The same network with six of its characters renamed to the maths symbols: a Grape 3 alphabet.
+  // The same network with six of its characters renamed to the maths symbols: a Grape 3 alphabet.
+  const g3 = (() => {
     const alphabet = [...bundle.meta.alphabet];
     const rare = alphabet
       .map((c, i) => [c, i] as const)
-      .filter(([c]) => !MATH_SIGNS.has(c) && !/\s/u.test(c))
+      .filter(([c]) => !MATH_SIGNS.has(c) && !/s/u.test(c))
       .slice(-6);
-    expect(rare).toHaveLength(6);
     ["∑", "∫", "≤", "≥", "√", "π"].forEach((s, k) => (alphabet[rare[k][1]] = s));
-    const g3 = { ...bundle, meta: { ...bundle.meta, alphabet } };
+    return { ...bundle, meta: { ...bundle.meta, alphabet } };
+  })();
+
+  it("reads a line as maths only when its quick reading is mostly maths", () => {
+    expect(bundle.lm).not.toBeNull();
     expect(routesMaths(g3.meta.alphabet)).toBe(true);
     let routed = 0;
-    let plain = 0;
+    let changed = 0;
     for (const page of golden.pages) {
       const on = readPage(g3, page.strokes);
       const off = readPage(g3, page.strokes, { mathRoute: false });
-      const maths = readPage(g3, page.strokes, { math: true });
       on.lines.forEach((line, i) => {
         if (isMathsLine(line.greedy)) {
           routed++;
-          expect(line.text).toBe(maths.lines[i].text);
+          if (line.text !== off.lines[i].text) changed++;
         } else {
-          plain++;
           expect(line.text).toBe(off.lines[i].text);
         }
       });
     }
-    expect(routed).toBeGreaterThan(0); // the fixture's tiny network reads mostly - and .
-    expect(routed + plain).toBeGreaterThan(0);
+    expect(routed).toBeGreaterThan(0); // the fixture"s tiny network reads mostly - and .
+    expect(changed).toBeGreaterThan(0); // fails without the routing
+  });
+
+  it("leaves a page read with a language pack as it was", () => {
+    const pack = Object.create(bundle.lm) as NonNullable<typeof bundle.lm>;
+    for (const page of golden.pages) {
+      const on = readPage(g3, page.strokes, { lm: pack });
+      const off = readPage(g3, page.strokes, { lm: pack, mathRoute: false });
+      expect(on.lines.map((l) => l.text)).toEqual(off.lines.map((l) => l.text));
+    }
   });
 });

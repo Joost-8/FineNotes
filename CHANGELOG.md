@@ -50,7 +50,6 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
-- **Dates, numbers and sums on any page read as maths** with a handwriting model that knows the maths symbols (Grape 3): a line whose quick reading is mostly digits and signs is read the way calculation notes read, without the prose language model bending "12/03" towards words. On held-out donated handwriting, 7.77 → 7.33 % of characters wrong, digits 6.5 → 4.7 %; prose unchanged. Grape 2.0 reads as before.
 - **A lighter plugin file.** `main.js` is about 1 MB smaller (5.8 MB to 4.8 MB), under the 5 MB that Obsidian Sync's Standard plan syncs, and FineNotes loads a little faster. Nothing it does changed. What's new carries the latest eight releases and links to the full changelog on GitHub.
 - **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a

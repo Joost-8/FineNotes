@@ -287,13 +287,18 @@ function decodeLine(
   const alphabet = bundle.meta.alphabet;
   const lm = options.useLm === false ? null : (options.lm ?? bundle.lm);
   const decoder = { ...bundle.meta.decoder, ...options.beam };
-  const math =
-    options.math === true ||
-    (options.math === undefined &&
-      options.mathRoute !== false &&
-      lm !== null &&
-      routesMaths(alphabet) &&
-      isMathsLine(greedy.text));
+  // Routed only with the model's own (English) language model, as measured;
+  // a language pack's page reads as before. A routed line gets no ln/log
+  // favour (MATH_BIAS): it was not measured, and "in" beside a date could
+  // turn into "ln".
+  const routed =
+    options.math === undefined &&
+    options.mathRoute !== false &&
+    lm !== null &&
+    lm === bundle.lm &&
+    routesMaths(alphabet) &&
+    isMathsLine(greedy.text);
+  const math = options.math === true || routed;
   let text = greedy.text;
   const read = math && lm ? mathLogp(logp, frames, alphabet) : logp;
   if (lm) {
@@ -304,7 +309,7 @@ function decodeLine(
           alphabet,
           lm,
           { ...decoder, alpha: decoder.alpha * MATH_LM_SCALE },
-          MATH_BIAS,
+          routed ? undefined : MATH_BIAS,
         )
       : beamDecode(logp, frames, alphabet, lm, decoder, biasOf(options));
   }

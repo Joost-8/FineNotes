@@ -12,7 +12,9 @@
  * 6.50 → 4.72 %, prose lines 6.47 → 6.42 % (2 of 204 routed), maths lines
  * 10.86 → 9.38 %. Routing by the true text gave 7.39 %: the rule is at the
  * ceiling. With Grape 2.0 it gained nothing (equations worse), so it is on
- * only for a model that knows the six maths symbols (`routesMaths`).
+ * only for a model that knows the six maths symbols (`routesMaths`), and
+ * only with that model's own language model (not a language pack's); a
+ * routed line gets no ln/log favour (both as measured).
  *
  * PURE: no DOM, no Obsidian.
  */
