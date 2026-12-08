@@ -130,6 +130,12 @@ it("writes into a closed notebook whose other device's page has not arrived, but
     doc.pages[0].strokes.push(stroke);
   });
   expect(texts.has(`${folderPath}/${pageFileName("hw-test", device)}`)).toBe(true);
+  // But the embed editor does not open or save that page itself: it would
+  // size the sketch from this device's ink alone.
+  await expect(readClosedNotebook(app, notebook, 1024, "hw-test")).rejects.toThrow(/syncing/);
+  await expect(
+    editClosedNotebook(app, notebook, 1024, () => {}, new Set(["hw-test"])),
+  ).rejects.toThrow(/syncing/);
 
   // This device's own meta names a file that is gone: its next write would replace it.
   texts.set(`${folderPath}/_meta.${device}.md`, meta(device));

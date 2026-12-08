@@ -214,7 +214,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       if (notebookIsOpen(app, notebookFile)) {
         throw new Error(t("notebooks.handwrite.errCloseBeforeEdit"));
       }
-      const fullDoc = await readClosedNotebook(app, notebookFile, plugin.settings.paperWidth);
+      const fullDoc = await readClosedNotebook(
+        app,
+        notebookFile,
+        plugin.settings.paperWidth,
+        pageId,
+      );
       if (this.closed || this.closing || !slotEl.isConnected) {
         this.dispose();
         return;

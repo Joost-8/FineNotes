@@ -119,6 +119,26 @@ describe("adoptTaskStates", () => {
     expect(syncTaskIndex(body, notebookTasks(doc))).toBe(body);
   });
 
+  it("keeps the lines of a page still arriving, Tasks fields and all, while asked to (#450)", () => {
+    const doc = notebook();
+    let body = syncTaskIndex("Intro", notebookTasks(doc));
+    body = body.replace(
+      "- [ ] Call Anna [[#Page 2]]",
+      "- [x] Call Anna [[#Page 2]] 📅 2026-12-10 ✅ 2026-12-08",
+    );
+    // p2's file has not arrived here: its item is not in the notebook.
+    doc.pages[1].tasks = [];
+    const kept = syncTaskIndex(body, notebookTasks(doc), true);
+    expect(kept).toContain("- [x] Call Anna [[#Page 2]] 📅 2026-12-10 ✅ 2026-12-08 ^ft-ck1");
+    expect(kept).toContain("^ft-t1-0");
+    // Without asking, a line the notebook no longer has goes, as before.
+    expect(syncTaskIndex(body, notebookTasks(doc))).not.toContain("Call Anna");
+    // Nothing to do when nothing changed: the same string.
+    expect(syncTaskIndex(kept, notebookTasks(doc), true)).toBe(kept);
+    // Only that page's items left in the list: the list stays.
+    expect(syncTaskIndex(body, [], true)).toContain("^ft-ck1");
+  });
+
   it("takes only the pages named, when some are named (#450)", () => {
     const doc = notebook();
     let body = syncTaskIndex("Intro", notebookTasks(doc));

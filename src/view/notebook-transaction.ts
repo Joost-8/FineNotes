@@ -39,6 +39,8 @@ export async function readClosedNotebook(
   app: App,
   file: TFile,
   paperWidth: number,
+  /** The page to be edited: refused while its file has not arrived from another device (#450). */
+  editing?: string,
 ): Promise<InkDocument> {
   const raw = await app.vault.read(file);
   const parsed = parseInkFile(raw, paperWidth);
@@ -57,7 +59,9 @@ export async function readClosedNotebook(
       );
       const texts = await session.readFiles();
       const load = session.load(texts, paperWidth);
-      if (load.hold.locked) throw new Error(t("notebooks.handwrite.errSyncing"));
+      if (load.hold.locked || (editing !== undefined && load.hold.arriving.includes(editing))) {
+        throw new Error(t("notebooks.handwrite.errSyncing"));
+      }
       session.clock.raise(idsIn(load.doc));
       return load.doc;
     }
@@ -125,7 +129,10 @@ export async function editClosedNotebook<T>(
       );
       const texts = await session.readFiles();
       const load = session.load(texts, paperWidth);
-      if (load.hold.locked || !session.writer) {
+      // A page still arriving is not edited here: its fields (an inline sketch's
+      // height) would be set from this device's ink alone (#450).
+      const arriving = [...(changedPageIds ?? [])].some((id) => load.hold.arriving.includes(id));
+      if (load.hold.locked || !session.writer || arriving) {
         throw new Error(t("notebooks.handwrite.errSyncing"));
       }
       const result = await mutate(load.doc);

@@ -117,10 +117,28 @@ function lineText(text: string): string {
 /**
  * The checklist block for these items, keeping what the Tasks plugin added
  * to each line on disk (`current`); "" when there are none.
+ *
+ * `keepOthers`: the lines on disk for items the notebook does not show stay
+ * as they are, after the rest. For a page that has not arrived from another
+ * device: its items are not in the notebook yet, and are not gone (#450).
  */
-export function formatTaskIndex(entries: readonly TaskEntry[], current = ""): string {
-  if (entries.length === 0) return "";
+export function formatTaskIndex(
+  entries: readonly TaskEntry[],
+  current = "",
+  keepOthers = false,
+): string {
   const listed = readTaskBlock(current);
+  const shown = new Set(entries.map((entry) => entry.id));
+  const others = keepOthers
+    ? current
+        .split("\n")
+        .map((raw) => raw.trim())
+        .filter((line) => {
+          const id = LINE_RE.exec(line)?.[3];
+          return id !== undefined && !shown.has(id);
+        })
+    : [];
+  if (entries.length === 0 && others.length === 0) return "";
   const lines = entries.map((entry) => {
     const before = listed.get(entry.id);
     // The box agrees with the notebook; a status of the Tasks plugin's own
@@ -130,18 +148,22 @@ export function formatTaskIndex(entries: readonly TaskEntry[], current = ""): st
     const extra = before?.extra ? ` ${before.extra}` : "";
     return `- [${status}] ${lineText(entry.text)} [[#Page ${entry.page}]]${extra} ^${entry.id}`;
   });
-  return [TASKS_HEADING, TASKS_MARKER, ...lines].join("\n");
+  return [TASKS_HEADING, TASKS_MARKER, ...lines, ...others].join("\n");
 }
 
 /**
  * A note body with its checklist brought up to date with the notebook's
  * items: the same string when it already is, so a notebook without tasks
- * never gains an empty block.
+ * never gains an empty block. `keepOthers` as in {@link formatTaskIndex}.
  */
-export function syncTaskIndex(body: string, entries: readonly TaskEntry[]): string {
+export function syncTaskIndex(
+  body: string,
+  entries: readonly TaskEntry[],
+  keepOthers = false,
+): string {
   const section = readTextSection(body);
   const current = splitTaskIndex(section ?? "");
-  const next = formatTaskIndex(entries, current);
+  const next = formatTaskIndex(entries, current, keepOthers);
   if (current === next) return body;
   return writeTextSection(body, writeTaskIndex(section, next));
 }

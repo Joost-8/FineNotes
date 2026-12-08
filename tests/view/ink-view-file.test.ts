@@ -1200,8 +1200,11 @@ describe("a notebook kept as one file per page per device (#274)", () => {
     };
     act.pageAction("delete", 2, null);
     act.selectionAction("delete", [1, 2]);
+    // Move to another notebook says so before asking where to.
+    act.selectionAction("move-to", [2]);
     expect(applyCommand).not.toHaveBeenCalled();
     expect(notices.map((n) => n.message)).toEqual([
+      expect.stringContaining("still syncing"),
       expect.stringContaining("still syncing"),
       expect.stringContaining("still syncing"),
     ]);

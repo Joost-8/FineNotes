@@ -175,6 +175,11 @@ describe("InkView: ticks made in the note reach a notebook kept as page files (#
     expect(boxText(view)).toBe("☑ Buy milk");
     expect(requestSaveOf).toHaveBeenCalledWith(["p1"]);
     expect(view.ticksPending).toEqual({ ...pending, pages: ["p2"] });
+    // A save meanwhile keeps p2's line in the note, ticked, for the Tasks plugin.
+    view.arrivingPages = ["p2"];
+    const synced = (InkView.prototype as unknown as { syncedBody(): string }).syncedBody.call(view);
+    expect(synced).toContain("- [x] Call Ann [[#Page 2]] ^ft-tb2-0");
+    expect(synced).toContain("- [x] Buy milk [[#Page 1]] ^ft-tb1-0");
 
     // p2's file arrives. The page is read with the item unticked, and p1 as it
     // is now: unticked again here in the notebook, which the note has not caught up on.

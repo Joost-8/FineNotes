@@ -1277,9 +1277,11 @@ export class InkView extends TextFileView {
   private syncedBody(): string {
     // The text block's links list follows the notebook's handwritten links,
     // so backlinks and the graph see them (FineNotes#20).
-    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc));
+    // While a page has not arrived, what is listed of it stays (#450).
+    const arriving = this.arrivingPages.length > 0;
+    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc), arriving);
     // And its checklist follows the notebook's, for the Tasks plugin (2.5).
-    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc));
+    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc), arriving);
     return this.noteBody;
   }
 
@@ -8611,7 +8613,7 @@ export class InkView extends TextFileView {
     const file = this.file;
     if (!surface || !file || this.isDamaged()) return;
     const pages = this.pagesAt(indexes);
-    if (pages.length === 0) return;
+    if (pages.length === 0 || this.stillArriving(pages)) return;
     let copyOnly: string | null = null;
     if (isReadOnly(surface.document)) {
       copyOnly = t("view.transfer.readOnly");
