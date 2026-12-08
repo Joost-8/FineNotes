@@ -1,20 +1,22 @@
 /**
- * The pen cursor drawn by the page while a tablet pen hovers over it, for
- * computers whose pen never wears the CSS cursor (FineNotes#266: a Linux
- * tablet under Wayland shows the system arrow, a mouse the ink dot).
+ * The pen cursor drawn by the page while a pen is over it, for computers
+ * whose pen never wears the CSS cursor (FineNotes#266: a Linux tablet under
+ * Wayland shows the system arrow, a mouse the ink dot) and for the iPad.
  *
  * One light element over the page holds the same image the CSS cursor uses
  * (`pen-cursor.ts`), at its true size. Pointer handlers only note where the
  * pen is; the element moves in the next frame, which Chromium runs right
- * after the frame's pointer events, so it keeps up with the pen. While it
- * shows, the surface carries `is-pen-hovering` and the page's own cursor is
- * `none` (styles.css), so the two never stack where the system honours it.
+ * after the frame's pointer events, so it keeps up with the pen.
  *
- * Which cursor style and tool wear it is left to the surface's classes, as
- * for the mouse: this only says a pen hovers, where, and with which image.
+ * The system cursor changes only when the device in hand does (#427): while
+ * a pen is the pointer the surface carries `is-pen-pointer` and the page's
+ * cursor is `none` (styles.css), through every stroke, and this element
+ * shows the pen in the air and, where it follows the press, writing. Which
+ * cursor style and tool wear it is left to the surface's classes.
  */
 
-import { type PenCursor, hoverCursorOffset, penHoverAction } from "./pen-cursor";
+import { type PenCursor, hoverCursorOffset } from "./pen-cursor";
+import { PEN_HOVER_START, type PenHoverState, nextPenHoverState } from "./pen-hover-state";
 
 const EVENTS = [
   "pointermove",
@@ -26,17 +28,25 @@ const EVENTS = [
 
 export class PenHoverCursor {
   private readonly el: HTMLElement;
-  private cursor: PenCursor | null = null;
-  private shown = false;
+  private air: PenCursor | null = null;
+  private press: PenCursor | null = null;
+  private state: PenHoverState = PEN_HOVER_START;
+  /** The image the element holds now, so an unchanged one is not set again. */
+  private shownImage: PenCursor | null = null;
   private clientX = 0;
   private clientY = 0;
   private frame = 0;
   private readonly onEvent = (event: PointerEvent): void => this.hear(event);
 
-  /** `host` holds the drawn cursor (the surface); `target` is the page's scroll area. */
+  /**
+   * `host` holds the drawn cursor (the surface); `target` is the page's
+   * scroll area. With `followsPress` the element stays under a writing pen
+   * as the press cursor (Linux); without it, it hides (the iPad's nib is there).
+   */
   constructor(
     private readonly host: HTMLElement,
     private readonly target: HTMLElement,
+    private readonly followsPress: boolean,
   ) {
     this.el = host.createDiv({ cls: "goodobsidian-pen-hover-cursor" });
     for (const type of EVENTS) {
@@ -44,19 +54,11 @@ export class PenHoverCursor {
     }
   }
 
-  /** The image to draw: the pen's ink dot or the crosshair, or none. */
-  setImage(cursor: PenCursor | null): void {
-    this.cursor = cursor;
-    if (!cursor) {
-      this.setShown(false);
-      return;
-    }
-    this.el.setCssStyles({
-      width: `${cursor.width}px`,
-      height: `${cursor.height}px`,
-      backgroundImage: `url("${cursor.url}")`,
-    });
-    if (this.shown) this.place();
+  /** The images to draw: the pen in the air and the pen writing (the ink dot, the crosshair), or none. */
+  setImage(air: PenCursor | null, press: PenCursor | null = air): void {
+    this.air = air;
+    this.press = press;
+    this.show();
   }
 
   destroy(): void {
@@ -71,34 +73,51 @@ export class PenHoverCursor {
   private hear(event: PointerEvent): void {
     // A capture listener also hears each child's own leave: only the page's counts.
     if (event.type === "pointerleave" && event.target !== this.target) return;
-    const action = penHoverAction(event);
-    if (action === "keep") return;
-    if (action === "hide" || !this.cursor) {
-      this.setShown(false);
-      return;
+    const next = nextPenHoverState(this.state, event, this.followsPress);
+    if (next === this.state) return;
+    if (next.penIsPointer !== this.state.penIsPointer) {
+      this.host.toggleClass("is-pen-pointer", next.penIsPointer);
     }
-    this.clientX = event.clientX;
-    this.clientY = event.clientY;
-    this.setShown(true);
+    this.state = next;
+    if (next.overlay !== "hidden") {
+      this.clientX = event.clientX;
+      this.clientY = event.clientY;
+    }
+    this.show();
+  }
+
+  /** Show the image the state asks for, or hide the element; move it in the next frame. */
+  private show(): void {
+    const image = this.imageNow();
+    this.el.toggleClass("is-shown", image !== null);
+    if (!image) return;
+    if (image !== this.shownImage) {
+      this.shownImage = image;
+      this.el.setCssStyles({
+        width: `${image.width}px`,
+        height: `${image.height}px`,
+        backgroundImage: `url("${image.url}")`,
+      });
+    }
     if (!this.frame) this.frame = this.host.win.requestAnimationFrame(() => this.place());
   }
 
-  private setShown(on: boolean): void {
-    if (on === this.shown) return;
-    this.shown = on;
-    this.host.toggleClass("is-pen-hovering", on);
+  private imageNow(): PenCursor | null {
+    if (this.state.overlay === "air") return this.air;
+    if (this.state.overlay === "press") return this.press;
+    return null;
   }
 
   /** Move the element under the pen: one layout read, one transform. */
   private place(): void {
     this.frame = 0;
-    const cursor = this.cursor;
-    if (!this.shown || !cursor) return;
+    const image = this.imageNow();
+    if (!image) return;
     const at = hoverCursorOffset(
       this.clientX,
       this.clientY,
       this.host.getBoundingClientRect(),
-      cursor,
+      image,
       this.host.win.devicePixelRatio,
     );
     this.el.setCssStyles({ transform: `translate(${at.x}px, ${at.y}px)` });

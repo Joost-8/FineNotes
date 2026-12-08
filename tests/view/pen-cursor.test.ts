@@ -19,7 +19,6 @@ import {
   escapeSvg,
   hoverCursorOffset,
   penCursorStyleOf,
-  penHoverAction,
   rimFor,
 } from "../../src/view/pen-cursor";
 import { readFileSync } from "node:fs";
@@ -275,26 +274,6 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     // Android keeps the arrow: its system draws the hover dot.
     expect(penCursorStyleFor("ink", { isLinux: true, isMobile: true })).toBe("arrow");
     expect(penCursorStyleFor("none", { isLinux: false, isMobile: false })).toBe("none");
-  });
-
-  it("shows for a hovering pen and hides when it touches down or leaves", () => {
-    const pen = (type: string, buttons = 0) =>
-      penHoverAction({ type, pointerType: "pen", buttons });
-    expect(pen("pointermove")).toBe("show");
-    expect(pen("pointermove", 1)).toBe("hide");
-    // The side button held while hovering is still a hover.
-    expect(pen("pointermove", 2)).toBe("show");
-    expect(pen("pointerdown", 1)).toBe("hide");
-    expect(pen("pointerup")).toBe("hide");
-    expect(pen("pointercancel")).toBe("hide");
-    expect(pen("pointerleave")).toBe("hide");
-    expect(pen("pointerover")).toBe("keep");
-  });
-
-  it("gives the page back to a mouse the moment it moves, not to a resting palm", () => {
-    expect(penHoverAction({ type: "pointermove", pointerType: "mouse", buttons: 0 })).toBe("hide");
-    expect(penHoverAction({ type: "pointermove", pointerType: "touch", buttons: 1 })).toBe("keep");
-    expect(penHoverAction({ type: "pointerleave", pointerType: "mouse", buttons: 0 })).toBe("keep");
   });
 
   it("puts its middle on the pen, to the screen's own pixel", () => {
