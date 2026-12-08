@@ -5352,7 +5352,8 @@ export class InkView extends TextFileView {
         onSelectPage: (index, fromOverview) => this.surface?.goToPage(index, !fromOverview),
         onPageAction: (action, index, anchor) => this.pageAction(action, index, anchor),
         onSpot: (action, index, spot) => {
-          if (this.surface) spotAction(this.surface, action, index, spot);
+          if (!this.surface || (action === "remove" && this.isProtected())) return;
+          spotAction(this.surface, action, index, spot);
         },
         onSelectSection: (index, section, fromOverview) =>
           this.surface?.goToPagePoint(index, section.y, !fromOverview, section.x),
@@ -8844,8 +8845,8 @@ export class InkView extends TextFileView {
       {
         paintThumbnail: (canvas, at, width) => this.sidebar?.paintThumbnail(canvas, at, width),
         toggleBookmark: (at) => {
-          if (this.showingBoard) toggleSpotHere(surface);
-          else act("bookmark", at);
+          if (!this.showingBoard) act("bookmark", at);
+          else if (!this.isProtected()) toggleSpotHere(surface);
         },
         editTitle: (at) => act("contents", at),
         copyLink: (at) => act("copy-link", at),

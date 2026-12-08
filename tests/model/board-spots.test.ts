@@ -29,6 +29,7 @@ import { DevicePagesWriter, legacyPayload } from "../../src/model/device-pages-w
 import { readDevicePagesNotebook, pagePayloadOf } from "../../src/model/device-pages";
 import { duplicatePageAfter } from "../../src/model/page-commands";
 import { pageForClipboard } from "../../src/model/page-clipboard";
+import { prepareTransfer } from "../../src/model/page-transfer";
 import { WRITING_SCALE } from "../../src/model/units";
 
 /** A notebook of one page and one board among its pages. */
@@ -220,6 +221,29 @@ describe("a copy of a board", () => {
     expect(copy?.spots).toBeUndefined();
     expect(copy?.bookmarked).toBeUndefined();
   });
+
+  it("moved to another notebook keeps its spots under ids that notebook has not used", () => {
+    const from = notebookWithBoard();
+    board(from).spots = [
+      { id: "bs1", x: 1, y: 2, zoom: 1 },
+      { id: "bs2", x: 3, y: 4, zoom: 2 },
+    ];
+    const to = notebookWithBoard();
+    board(to).spots = [{ id: "bs1", x: 9, y: 9, zoom: 1 }];
+    const [moved] = prepareTransfer([board(from)], to);
+    expect(moved.spots).toEqual([
+      { id: "bs2", x: 1, y: 2, zoom: 1 },
+      { id: "bs3", x: 3, y: 4, zoom: 2 },
+    ]);
+    // Read back, none is dropped as a repeat.
+    to.pages.push(moved);
+    const read = decodeDocument(encodeDocument(to));
+    expect(read.pages.flatMap((p) => p.spots ?? []).map((s) => s.id)).toEqual([
+      "bs1",
+      "bs2",
+      "bs3",
+    ]);
+  });
 });
 
 describe("spots in the file", () => {
@@ -338,19 +362,37 @@ function twoDevices(): [Device, Device] {
 }
 
 describe("spots in a notebook kept as page files", () => {
-  it("are written to the board's page file of the device that made them, its label naming no feature for them", () => {
+  it("are written to the board's page file of the device that made them, labelled", () => {
     const [a] = twoDevices();
     a.spot(500);
     const writes = a.save();
     const file = writes.find((w) => w.name.startsWith("p2."));
     expect(file).toBeDefined();
     const payload = pagePayloadOf(file?.text ?? "") ?? "";
-    expect(payloadFeatures(payload)).not.toContain("spots");
-    for (const write of writes) expect(write.text).not.toMatch(/\+spots/);
+    expect(payloadFeatures(payload)).toContain("spots");
     // Read back, the spot is there and the start is still not bookmarked.
     a.open();
     expect(a.doc.pages[1].spots).toEqual([{ id: `${A}.1`, x: 500, y: 100, zoom: 1 }]);
     expect(a.doc.pages[1].bookmarked).toBeUndefined();
+  });
+
+  it("hold the notebook for a build that does not know them, rather than let it rewrite them away", () => {
+    // An older build on the device that made a spot would rewrite its own page
+    // file without it, and the join takes that as the device's word. To such a
+    // build the label is a feature it lacks: the file is from a newer FineNotes,
+    // and a notebook with one is still syncing, which nothing writes.
+    const [a] = twoDevices();
+    a.spot(500);
+    a.save();
+    const older = new Map(
+      [...a.folder].map(([name, text]) => [
+        name,
+        text.replace(/\+spots/g, "+spots-from-the-future"),
+      ]),
+    );
+    const load = readDevicePagesNotebook(a.payload, older);
+    expect(load.newer.some((name) => name.startsWith("p2."))).toBe(true);
+    expect(load.syncing).toBe(true);
   });
 
   it("from two devices at once are both kept", () => {
@@ -366,9 +408,9 @@ describe("spots in a notebook kept as page files", () => {
     expect(ids(b)).toEqual(ids(a));
   });
 
-  it("survive a device that never saw them writing the board (as a build from before spots)", () => {
-    // B opened before A's spot reached it, as an older build reads every
-    // file: without the list. It writes on the board and bookmarks it.
+  it("survive a device that opened before they arrived writing the board", () => {
+    // B opened before A's spot reached it. It writes on the board and
+    // bookmarks its start.
     const [a, b] = twoDevices();
     a.spot(500);
     a.save();
@@ -384,7 +426,7 @@ describe("spots in a notebook kept as page files", () => {
     b.pull(a).open();
     expect(b.doc.pages[1].spots?.map((s) => s.id)).toEqual([`${A}.1`]);
     expect(b.doc.pages[1].strokes.map((s) => s.id)).toEqual([`${B}.9`]);
-    // Its register wrote a plain flag without `spotsOnly`: the start counts as bookmarked.
+    // B bookmarked the start itself, beside A's spot.
     expect(b.doc.pages[1].bookmarked).toBe(true);
   });
 

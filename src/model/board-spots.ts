@@ -14,11 +14,12 @@
  *   and no start bookmark is still written `bookmarked: true`, beside
  *   `spotsOnly: true`: a FineNotes from before spots shows such a board
  *   bookmarked, and this reader knows the start was never bookmarked.
- * - An older FineNotes that saves the whole notebook would drop the spots, so
- *   that form names the `spots` feature (`format-features.ts`) and older
- *   builds hold it read-only. In the per-device layout an older build never
- *   writes another device's spots away (it neither writes them nor erases
- *   them), so its files carry no label for them.
+ * - An older FineNotes that saves the notebook would drop the spots, so its
+ *   files name the `spots` feature (`format-features.ts`) and older builds
+ *   hold it read-only. That holds for the per-device layout too: an older
+ *   build on the device that bookmarked a spot would rewrite that device's
+ *   page file without it, and the join takes a file's absence as its device's
+ *   word.
  *
  * Pure: no DOM, no Obsidian.
  */

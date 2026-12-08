@@ -67,8 +67,8 @@ import { SCHEMA_VERSION } from "../constants";
  *   make a new page that shape. Last, so the labels of notebooks without it
  *   do not change.
  * - `spots`: bookmarked places on a board (`Page.spots`, FineNotes#440,
- *   `model/board-spots`); an older build saving the whole notebook would drop
- *   them. Not named in the per-device layout ({@link LAYOUT_KEEPS}).
+ *   `model/board-spots`); an older build saving the notebook, or rewriting
+ *   its own page file in the per-device layout, would drop them.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -87,19 +87,6 @@ export const FORMAT_FEATURES = [
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];
-
-/**
- * Features the per-device layout (`device-pages`) keeps without naming them
- * in its files' labels: an element list another device's file holds, which an
- * older build of the layout neither writes nor erases, so it never loses one.
- * Naming them would only stop that build reading the notebook at all.
- */
-export const LAYOUT_KEEPS: readonly FormatFeature[] = ["spots"];
-
-/** `features` without those the per-device layout keeps on its own ({@link LAYOUT_KEEPS}). */
-export function layoutLabelFeatures(features: readonly FormatFeature[]): FormatFeature[] {
-  return features.filter((feature) => !LAYOUT_KEEPS.includes(feature));
-}
 
 /** A payload label, read. */
 export interface PayloadLabel {
