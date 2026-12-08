@@ -37,6 +37,7 @@ import {
   orderKeyAt,
 } from "./device-pages-union";
 import { metaFileText, pageFileText, payloadHash, payloadHashSteps } from "./device-pages";
+import { capVector, unseenCaps } from "./device-pages-hold";
 import { type Steps, finish } from "./steps";
 import { type FormatFeature, payloadLabel } from "./format-features";
 import { orderKeys } from "./order-keys";
@@ -74,6 +75,8 @@ interface PageState {
   /** This device's file for the page: its rev, and its content (rev and vector left out). */
   rev: number;
   body: string;
+  /** Devices whose file for the page had not arrived, and how much of each the file may claim (#450). */
+  unseen?: ReadonlyMap<string, number>;
 }
 
 /** A page entry as this device's meta holds it. */
@@ -279,6 +282,10 @@ export class DevicePagesWriter {
         rev: file?.rev ?? this.files.get(page.id)?.rev ?? 0,
         body: "",
       };
+      if (sources && detail) {
+        const unseen = unseenCaps(sources, device, page.id, detail.dots.values());
+        if (unseen.size > 0) state.unseen = unseen;
+      }
       state.body = this.bodyOf(state, stored);
       this.pages.set(page.id, state);
     });
@@ -436,7 +443,9 @@ export class DevicePagesWriter {
       state.rev += 1;
       state.body = body;
       const content = JSON.parse(body) as Record<string, unknown>;
-      const json = { dev: this.device, page: id, rev: state.rev, vv, ...content };
+      // Not what a file that has not arrived holds: that is not seen here (#450).
+      const pageVv = state.unseen ? capVector(vv, state.unseen) : vv;
+      const json = { dev: this.device, page: id, rev: state.rev, vv: pageVv, ...content };
       const features: FormatFeature[] = page.features();
       const payload = labelledPayload(json, features);
       this.files.set(id, { rev: state.rev, hash: payloadHash(payload) });

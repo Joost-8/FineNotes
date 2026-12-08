@@ -169,19 +169,28 @@ function listedIn(body: string): Map<string, ListedTask> {
  * then only boxes that changed in the note since are taken. A box the note
  * has not caught up on (a tick made in the notebook, not saved yet) is the
  * notebook's, and stays (#413).
+ *
+ * `pages`, when given, limits it to those pages' items (by page id): the
+ * ones still to take after a read that lacked them (#450).
  */
-export function adoptTaskStates(doc: InkDocument, body: string, base?: string | null): string[] {
+export function adoptTaskStates(
+  doc: InkDocument,
+  body: string,
+  base?: string | null,
+  pages?: readonly string[],
+): string[] {
   const listed = listedIn(body);
   if (listed.size === 0) return [];
   const before = base == null ? null : listedIn(base);
   const changed = new Set<string>();
   for (const entry of notebookTasks(doc)) {
+    const page = doc.pages[entry.ref.pageIndex];
+    if (pages && !pages.includes(page.id)) continue;
     const disk = listed.get(entry.id);
     if (!disk || isDone(disk.status) === entry.done) continue;
     const was = before?.get(entry.id);
     if (was && isDone(was.status) === isDone(disk.status)) continue;
     const done = isDone(disk.status);
-    const page = doc.pages[entry.ref.pageIndex];
     const { ref } = entry;
     if (ref.kind === "box") {
       const box = page.textBoxes.find((b) => b.id === ref.boxId);

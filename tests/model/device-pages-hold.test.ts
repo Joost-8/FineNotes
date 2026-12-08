@@ -11,7 +11,7 @@ import {
   pageFileName,
 } from "../../src/model/device-pages-writer";
 import { type DevicePagesLoad, readDevicePagesNotebook } from "../../src/model/device-pages";
-import { syncHold } from "../../src/model/device-pages-hold";
+import { capVector, syncHold, unseenCaps } from "../../src/model/device-pages-hold";
 import { DotClock, attachDotClock, mintedId } from "../../src/model/dot-ids";
 import { type InkDocument, type Stroke, blankPage, emptyDocument } from "../../src/model/document";
 import { attachPdf } from "../../src/model/beside-pdfs";
@@ -65,10 +65,12 @@ class Device {
     return writes.map((write) => write.name);
   }
 
-  /** `other`'s files come here (a sync), all but `except`. */
+  /** `other`'s files come here (a sync), all but `except` and its copies of this device's own. */
   pull(other: Device, except: readonly string[] = []): this {
-    for (const [name, text] of other.folder)
-      if (!except.includes(name)) this.folder.set(name, text);
+    for (const [name, text] of other.folder) {
+      if (except.includes(name) || name.includes(`.${this.id}.`)) continue;
+      this.folder.set(name, text);
+    }
     return this;
   }
 
@@ -190,6 +192,120 @@ describe("a page whose file has not arrived (FineNotes#450)", () => {
     const desk = new Device(DESK, payload).pull(ipad, [made as string]).open();
     expect(desk.load.missing.length).toBeGreaterThan(0);
     expect(desk.hold).toEqual({ locked: false, arriving: [] });
+  });
+});
+
+const TAB = "tab33333";
+
+/**
+ * Page p1 holds a legacy stroke, one the desktop drew and one a third device
+ * drew, on every device. Then the iPad recolours all three red, in its first
+ * file for p1.
+ */
+function iPadRecoloursP1(recolour: (s: Stroke) => boolean = () => true): {
+  ipad: Device;
+  desk: Device;
+} {
+  const doc = emptyDocument(1024);
+  doc.pages = [blankPage("p1"), blankPage("p2")];
+  doc.pages[0].strokes.push({
+    id: "L1",
+    tool: "pen",
+    color: "#1a1a1a",
+    size: 3,
+    pts: [10, 20, 0.5, 30, 40, 0.5],
+  } as Stroke);
+  const payload = legacyPayload(doc, "n7k2q9ab");
+  const ipad = new Device(IPAD, payload).open();
+  const desk = new Device(DESK, payload).open();
+  const tab = new Device(TAB, payload).open();
+  desk.doc.pages[0].strokes.push(stroke(desk.doc, 100));
+  desk.save();
+  tab.doc.pages[0].strokes.push(stroke(tab.doc, 200));
+  tab.save();
+  for (const a of [ipad, desk, tab]) for (const b of [ipad, desk, tab]) if (a !== b) a.pull(b);
+  for (const device of [ipad, desk, tab]) device.open();
+  expect(ipad.ids("p1")).toHaveLength(3);
+  for (const s of ipad.doc.pages[0].strokes) if (recolour(s)) s.color = "#ff0000";
+  ipad.save();
+  return { ipad, desk };
+}
+
+/** Each stroke on p1: id, colour and where it starts. */
+function p1(device: Device): string[] {
+  return (device.doc.pages.find((page) => page.id === "p1")?.strokes ?? [])
+    .map((s) => `${s.id} ${s.color} ${s.pts[0]}`)
+    .sort();
+}
+
+/**
+ * The desktop edits p1 with `edit`, then every file reaches both devices.
+ * `unseen`: the desktop has the iPad's meta, but not its file for p1 (#450).
+ * Otherwise it has none of the iPad's change at all: two devices editing at once.
+ */
+function deskEditsP1(
+  unseen: boolean,
+  edit: (strokes: Stroke[]) => void,
+  recolour?: (s: Stroke) => boolean,
+): string[] {
+  const { ipad, desk } = iPadRecoloursP1(recolour);
+  if (unseen) {
+    desk.pull(ipad, [pageFileName("p1", IPAD)]).open();
+    expect(desk.hold).toEqual({ locked: false, arriving: ["p1"] });
+  }
+  // What the desktop shows of p1 is from before the recolour.
+  expect(desk.doc.pages[0].strokes.every((s) => s.color === "#1a1a1a")).toBe(true);
+  edit(desk.doc.pages[0].strokes);
+  desk.save();
+  desk.pull(ipad).open();
+  ipad.pull(desk).open();
+  expect(desk.load.syncing).toBe(false);
+  expect(p1(ipad)).toEqual(p1(desk));
+  return p1(desk);
+}
+
+describe("editing ink the page already shows, before its file arrives (FineNotes#450)", () => {
+  it("an erase does not erase the iPad's unseen recolour, of legacy, own or a third device's ink", () => {
+    const erased = deskEditsP1(true, (strokes) => strokes.splice(0));
+    expect(erased).toHaveLength(3);
+    expect(erased.every((line) => line.includes("#ff0000"))).toBe(true);
+    // As when the two edits are made at once with every file in place.
+    expect(erased).toEqual(deskEditsP1(false, (strokes) => strokes.splice(0)));
+  });
+
+  it("a move joins the iPad's unseen recolour as two edits made at once do", () => {
+    const move = (strokes: Stroke[]) => {
+      for (const s of strokes) s.pts = s.pts.map((v, i) => (i % 3 === 0 ? v + 500 : v));
+    };
+    const moved = deskEditsP1(true, move);
+    expect(moved).toHaveLength(3);
+    expect(moved).toEqual(deskEditsP1(false, move));
+  });
+
+  it("still erases what the iPad did not change", () => {
+    // The iPad recolours the legacy stroke only.
+    const left = deskEditsP1(
+      true,
+      (strokes) => strokes.splice(0),
+      (s) => s.id === "L1",
+    );
+    expect(left).toEqual(["L1 #ff0000 10"]);
+  });
+
+  it("claims of a device whose file is missing only the versions the page shows", () => {
+    const sources = {
+      metas: [
+        { device: IPAD, files: { p1: { rev: 1, hash: "h" } } },
+        { device: TAB, files: { p1: { rev: 1, hash: "h" } } },
+      ],
+      pages: [{ device: TAB, page: "p1" }],
+    } as unknown as Parameters<typeof unseenCaps>[0];
+    const none = unseenCaps(sources, DESK, "p1", [undefined, `${DESK}.4`]);
+    expect(none).toEqual(new Map([[IPAD, 0]]));
+    expect(capVector({ [IPAD]: 9, [DESK]: 5, [TAB]: 7 }, none)).toEqual({ [DESK]: 5, [TAB]: 7 });
+    const some = unseenCaps(sources, DESK, "p1", [`${IPAD}.3`, `${IPAD}.2`]);
+    expect(capVector({ [IPAD]: 9 }, some)).toEqual({ [IPAD]: 3 });
+    expect(unseenCaps(sources, DESK, "p2", [`${IPAD}.3`]).size).toBe(0);
   });
 });
 

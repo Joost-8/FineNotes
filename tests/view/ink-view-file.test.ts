@@ -1189,6 +1189,26 @@ describe("a notebook kept as one file per page per device (#274)", () => {
     await view.save();
     await settle();
     expect([...files.keys()].some((path) => path.includes(ME))).toBe(true);
+
+    // Deleting the page still arriving would hide a1's ink on both devices: refused, with a word.
+    const real = inside(view).surface;
+    const applyCommand = vi.fn();
+    inside(view).surface = { document: inside(view).doc, applyCommand, goToPage: vi.fn() };
+    const act = view as unknown as {
+      pageAction(action: string, index: number, anchor: unknown): void;
+      selectionAction(action: string, indexes: number[]): void;
+    };
+    act.pageAction("delete", 2, null);
+    act.selectionAction("delete", [1, 2]);
+    expect(applyCommand).not.toHaveBeenCalled();
+    expect(notices.map((n) => n.message)).toEqual([
+      expect.stringContaining("still syncing"),
+      expect.stringContaining("still syncing"),
+    ]);
+    // Any other page still goes.
+    act.pageAction("delete", 1, null);
+    expect(applyCommand).toHaveBeenCalledTimes(1);
+    inside(view).surface = real;
   });
 
   it("takes no edits and writes nothing while a file it cannot join safely is not in", async () => {

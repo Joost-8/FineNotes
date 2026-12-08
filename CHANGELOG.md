@@ -85,7 +85,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
-- A page that has not arrived from another device no longer makes the whole notebook read-only (FineNotes#450). The notebook opens and can be written in as usual; only that page shows a small cloud at its top-right corner until its file arrives, and anything written on it meanwhile is kept beside what arrives.
+- A page that has not arrived from another device no longer makes the whole notebook read-only (FineNotes#450). The notebook opens and can be written in as usual; only that page shows a small cloud at its top-right corner until its file arrives, anything written on it meanwhile is kept beside what arrives, and it cannot be deleted or moved until then.
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).

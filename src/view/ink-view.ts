@@ -929,7 +929,8 @@ export class InkView extends TextFileView {
   /** Pages whose file another device wrote has not arrived: marked, the rest editable (#450). */
   private arrivingPages: readonly string[] = [];
   /** The note's ticks waiting for the page files, and the note last read to compare with (#413). */
-  private ticksPending: { body: string; base: string | null } | null = null;
+  private ticksPending: { body: string; base: string | null; pages?: readonly string[] } | null =
+    null;
   /**
    * A one-file notebook as it was read, for its move to page files at its
    * first save (#274): the payload it moves with, and the clock its new ids
@@ -1535,8 +1536,11 @@ export class InkView extends TextFileView {
     const { locked, arriving } = load.hold;
     this.arrivingPages = arriving;
     // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
-    if (this.ticksPending && !locked) this.adoptTicks(this.ticksPending);
-    if (!locked) this.ticksPending = null;
+    // A page still arriving has its ticks taken when it comes (#450).
+    if (this.ticksPending && !locked) {
+      this.adoptTicks(this.ticksPending);
+      this.ticksPending = arriving.length > 0 ? { ...this.ticksPending, pages: arriving } : null;
+    }
     if (load.newer.length > 0) {
       if (this.devicePagesNoticed !== shown.path) new Notice(t("view.notice.newerFormat"), 10000);
       this.devicePagesNoticed = shown.path;
@@ -1720,9 +1724,13 @@ export class InkView extends TextFileView {
   }
 
   /** Ticks made in the note's checklist (the Tasks plugin, or by hand), into the notebook and saved. */
-  private adoptTicks(ticks: { body: string; base: string | null }): void {
+  private adoptTicks(ticks: {
+    body: string;
+    base: string | null;
+    pages?: readonly string[];
+  }): void {
     if (this.guard.locked) return;
-    const pages = adoptTaskStates(this.doc, ticks.body, ticks.base);
+    const pages = adoptTaskStates(this.doc, ticks.body, ticks.base, ticks.pages);
     if (pages.length > 0) this.requestSaveOf(pages);
   }
 
@@ -8554,7 +8562,7 @@ export class InkView extends TextFileView {
         surface.applyCommand(new ClearPage(page.id));
         break;
       case "delete":
-        if (doc.pages.length <= 1) return;
+        if (doc.pages.length <= 1 || this.stillArriving([page])) return;
         surface.applyCommand(new RemovePage(index));
         surface.goToPage(Math.min(index, doc.pages.length - 1));
         new Notice(
@@ -8621,6 +8629,17 @@ export class InkView extends TextFileView {
   }
 
   /**
+   * Whether one of `pages` is still arriving from another device: then it
+   * says so and the caller leaves the pages be. Deleting one would hide the
+   * other device's ink on both, and moving one would move a blank page (#450).
+   */
+  private stillArriving(pages: readonly Page[]): boolean {
+    if (!pages.some((page) => this.arrivingPages.includes(page.id))) return false;
+    new Notice(t("notebooks.handwrite.errSyncing"));
+    return true;
+  }
+
+  /**
    * Copy `pages` into the notebook chosen, then (unless it is a copy) take
    * them out of this one as one undoable step. The copy is made first, so a
    * failure never costs a page. The notice's Undo takes both back.
@@ -8632,7 +8651,7 @@ export class InkView extends TextFileView {
   ): Promise<void> {
     if (this.surface !== surface) return;
     const here = pages.filter((page) => surface.document.pages.includes(page));
-    if (here.length === 0) return;
+    if (here.length === 0 || this.stillArriving(here)) return;
     const receipt: TransferReceipt | string =
       destination.kind === "new"
         ? await this.plugin.sendPagesToNewNotebook(destination.title, here)
@@ -8764,7 +8783,7 @@ export class InkView extends TextFileView {
       }
       case "delete": {
         const n = pages.length;
-        if (n >= surface.document.pages.length) return;
+        if (n >= surface.document.pages.length || this.stillArriving(pages)) return;
         void ConfirmModal.confirm(this.app, {
           title: tn("view.deletePages.title", n),
           message: tn("view.deletePages.message", n),

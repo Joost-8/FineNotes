@@ -119,6 +119,16 @@ describe("adoptTaskStates", () => {
     expect(syncTaskIndex(body, notebookTasks(doc))).toBe(body);
   });
 
+  it("takes only the pages named, when some are named (#450)", () => {
+    const doc = notebook();
+    let body = syncTaskIndex("Intro", notebookTasks(doc));
+    body = body.replace("- [ ] milk", "- [x] milk");
+    body = body.replace("- [ ] Call Anna [[#Page 2]]", "- [x] Call Anna [[#Page 2]]");
+    expect(adoptTaskStates(doc, body, null, ["p2"])).toEqual(["p2"]);
+    expect(doc.pages[0].textBoxes[0].text).toBe(`Shopping\n${TASK_OPEN}milk\n${TASK_DONE}eggs`);
+    expect(doc.pages[1].tasks?.[0].done).toBe(true);
+  });
+
   it("takes nothing from a note without a checklist, or from lines without a block id", () => {
     const doc = notebook();
     expect(adoptTaskStates(doc, "Just prose\n- [x] milk")).toEqual([]);

@@ -140,4 +140,58 @@ describe("InkView: ticks made in the note reach a notebook kept as page files (#
     expect(requestSaveOf).not.toHaveBeenCalled();
     expect(view.ticksPending).toBe(pending);
   });
+
+  it("takes a tick on a page still arriving once its file comes, and the rest at once (#450)", async () => {
+    // p1's item and p2's, both ticked in the note; p2's file has not arrived.
+    const lines = (a: string, b: string) =>
+      noteBody(`- [${a}] Buy milk [[#Page 1]] ^ft-tb1-0\n- [${b}] Call Ann [[#Page 2]] ^ft-tb2-0`);
+    const withP2 = (box: string | null): InkDocument => {
+      const doc = notebook("☐ Buy milk");
+      const p2 = blankPage("p2");
+      if (box !== null) {
+        p2.textBoxes.push({
+          id: "tb2",
+          x: 100,
+          y: 100,
+          w: 300,
+          text: box,
+          fontSize: 16,
+          color: "#000000",
+        });
+      }
+      doc.pages.push(p2);
+      return doc;
+    };
+    const pending = { body: lines("x", "x"), base: lines(" ", " ") };
+    const { view, requestSaveOf } = makeView(pending, withP2(null));
+    const load = view.devicePages as { load: () => unknown };
+    load.load = () => ({
+      doc: withP2(null),
+      newer: [],
+      syncing: true,
+      hold: { locked: false, arriving: ["p2"] },
+    });
+    await readPages(view);
+    expect(boxText(view)).toBe("☑ Buy milk");
+    expect(requestSaveOf).toHaveBeenCalledWith(["p1"]);
+    expect(view.ticksPending).toEqual({ ...pending, pages: ["p2"] });
+
+    // p2's file arrives. The page is read with the item unticked, and p1 as it
+    // is now: unticked again here in the notebook, which the note has not caught up on.
+    const arrived = withP2("☐ Call Ann");
+    arrived.pages[0].textBoxes[0].text = "☐ Buy milk";
+    load.load = () => ({
+      doc: arrived,
+      newer: [],
+      syncing: false,
+      hold: { locked: false, arriving: [] },
+    });
+    requestSaveOf.mockClear();
+    await readPages(view);
+    const doc = view.doc as InkDocument;
+    expect(doc.pages[1].textBoxes[0].text).toBe("☑ Call Ann");
+    expect(boxText(view)).toBe("☐ Buy milk");
+    expect(requestSaveOf).toHaveBeenCalledWith(["p2"]);
+    expect(view.ticksPending).toBeNull();
+  });
 });

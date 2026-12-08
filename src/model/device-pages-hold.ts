@@ -23,7 +23,8 @@
  */
 
 import type { DevicePagesLoad } from "./device-pages";
-import { isVirtualPage } from "./device-pages-union";
+import { type DevicePagesSources, isVirtualPage } from "./device-pages-union";
+import { type VersionVector, readDot } from "./provenance";
 
 /** What a notebook's files allow while some are not up to date. */
 export interface SyncHold {
@@ -54,4 +55,50 @@ export function syncHold(
     load.unreadable.length > 0 ||
     load.newer.length > 0;
   return { locked, arriving: load.missing.filter((page) => !isVirtualPage(page)) };
+}
+
+/**
+ * What this device's file for `page` may claim to have seen of each device
+ * whose file for that page has not arrived (FineNotes#450): no more than
+ * the versions of that device's elements this copy shows on the page
+ * (`dots`, each element's last change), and nothing when it shows none.
+ *
+ * The notebook's vector holds the other device's meta, which counts the
+ * changes in the file that is missing here. A page file that claimed them
+ * would read as having seen those changes: its erase would erase them and
+ * its edit would win over them, unseen. Claiming only what it shows makes
+ * an edit here and one in the missing file edits made at once, joined as
+ * two devices' edits always are.
+ */
+export function unseenCaps(
+  sources: Pick<DevicePagesSources, "metas" | "pages">,
+  device: string,
+  page: string,
+  dots: Iterable<unknown>,
+): Map<string, number> {
+  const caps = new Map<string, number>();
+  for (const meta of sources.metas) {
+    if (meta.device === device || meta.files[page] === undefined) continue;
+    if (sources.pages.some((file) => file.device === meta.device && file.page === page)) continue;
+    caps.set(meta.device, 0);
+  }
+  if (caps.size === 0) return caps;
+  for (const d of dots) {
+    const dot = readDot(d);
+    const cap = dot ? caps.get(dot.device) : undefined;
+    if (dot && cap !== undefined && dot.counter > cap) caps.set(dot.device, dot.counter);
+  }
+  return caps;
+}
+
+/** `vv` with no device above its cap in `caps` (a cap of 0 leaves the device out). */
+export function capVector(vv: VersionVector, caps: ReadonlyMap<string, number>): VersionVector {
+  if (caps.size === 0) return vv;
+  const out: Record<string, number> = { ...vv };
+  for (const [device, cap] of caps) {
+    if ((out[device] ?? 0) <= cap) continue;
+    if (cap > 0) out[device] = cap;
+    else delete out[device];
+  }
+  return out;
 }
