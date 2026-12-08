@@ -33,6 +33,7 @@ import { InkLatency } from "../../src/view/ink-latency";
 import { StrokeIndex } from "../../src/view/stroke-index";
 import { SizeWait } from "../../src/view/surface-size";
 import { ScribblePreviewGate } from "../../src/ink/scribble-preview";
+import { CommandKeyWatch } from "../../src/input/command-key";
 import { type SelectionAction, barItems, menuLayout } from "../../src/view/selection-bar-model";
 
 /** Notices shown, newest last. */
@@ -72,9 +73,13 @@ describe("freehand snapping modes", () => {
   });
 });
 
-/** A surface with the class's methods and only the given state. */
+/**
+ * A surface with the class's methods and only the given state, besides the
+ * key watch every surface is made with (no Cmd or Ctrl seen yet).
+ */
 function surfaceWith(state: State): State {
-  return Object.assign(Object.create(InkSurface.prototype) as object, state) as State;
+  const made = { commandKeys: new CommandKeyWatch() };
+  return Object.assign(Object.create(InkSurface.prototype) as object, made, state) as State;
 }
 
 /** Run one of the surface's own methods (private ones too) on `surface`. */
@@ -2959,12 +2964,16 @@ describe("pens and shortcuts (FineNotes#25)", () => {
   });
 
   it("lends the eraser or the lasso for one press, never while typing", () => {
+    // Ctrl's key-down was heard by the window (FineNotes#439).
+    const ctrlDown = { key: "Control", ctrlKey: true, metaKey: false };
     const surface = routed({ practice: null });
+    (surface.commandKeys as CommandKeyWatch).keyDown(ctrlDown);
     expect(run(surface, "pressOverrideOf", pen({ shiftKey: true }))).toBe("eraser");
     expect(run(surface, "pressOverrideOf", pen({ ctrlKey: true }))).toBe("select");
     expect(run(surface, "pressOverrideOf", pen({ altKey: true }))).toBe("zoom");
     expect(run(surface, "pressOverrideOf", pen())).toBeNull();
     const practice = routed({ practice: { device: "ipad" } });
+    (practice.commandKeys as CommandKeyWatch).keyDown(ctrlDown);
     expect(run(practice, "pressOverrideOf", pen({ ctrlKey: true }))).toBeNull();
     const typing = routed({ editingTextView: () => ({}) });
     expect(run(typing, "pressOverrideOf", pen({ shiftKey: true }))).toBeNull();
@@ -3909,5 +3918,107 @@ describe("Tidy on a selection", () => {
       word[1],
     );
     expect(alone?.id).toBe("beautify-word");
+  });
+});
+
+const { Platform } = (await import("obsidian")) as unknown as {
+  Platform: Record<string, boolean | undefined>;
+};
+
+describe("Cmd or Ctrl on a press counts only when its key was seen going down (FineNotes#439)", () => {
+  afterEach(() => {
+    delete Platform.isIosApp;
+  });
+
+  const penDown = (keys: Partial<typeof noKeys> = {}) => ({
+    pointerType: "pen",
+    button: 0,
+    buttons: 1,
+    ...noKeys,
+    ...keys,
+  });
+
+  /** A window or document that keeps its listeners, so a test can send it events. */
+  function target(extra: State = {}) {
+    const listeners = new Map<string, Set<(event: unknown) => void>>();
+    return {
+      ...extra,
+      addEventListener: (type: string, handler: (event: unknown) => void) => {
+        const set = listeners.get(type) ?? new Set();
+        set.add(handler);
+        listeners.set(type, set);
+      },
+      removeEventListener: (type: string, handler: (event: unknown) => void) => {
+        listeners.get(type)?.delete(handler);
+      },
+      emit: (type: string, event: unknown = {}) => {
+        for (const handler of [...(listeners.get(type) ?? [])]) handler(event);
+      },
+    };
+  }
+
+  /** A surface listening to a window of its own, as `bindWindow` does when it opens. */
+  function surface() {
+    const win = target();
+    const doc = target({ defaultView: win, visibilityState: "visible" });
+    const s = surfaceWith({
+      practice: null,
+      cellEdit: null,
+      editingTextView: () => null,
+      heldShortcut: null,
+      callbacks: { shortcuts: () => shortcutTable(), barrelAction: () => "erase" },
+      commandKeys: new CommandKeyWatch(),
+      surfaceEl: { ownerDocument: doc },
+      windowListeners: null,
+      boundWin: null,
+    });
+    run(s, "bindWindow");
+    const key = (type: "keydown" | "keyup", value: string, keys: Partial<typeof noKeys> = {}) =>
+      win.emit(type, { key: value, ...noKeys, ...keys });
+    const lends = (keys: Partial<typeof noKeys>) => run(s, "pressOverrideOf", penDown(keys));
+    return { s, win, doc, key, lends };
+  }
+
+  it("writes with the pen on iPadOS when a press reports Cmd that no key-down showed", () => {
+    Platform.isIosApp = true;
+    expect(surface().lends({ metaKey: true })).toBeNull();
+  });
+
+  it("writes with the pen elsewhere when a press reports Ctrl that no key-down showed", () => {
+    expect(surface().lends({ ctrlKey: true })).toBeNull();
+  });
+
+  it("lassos while Cmd is held on iPadOS, and writes again from its key-up", () => {
+    Platform.isIosApp = true;
+    const { key, lends } = surface();
+    key("keydown", "Meta", { metaKey: true });
+    expect(lends({ metaKey: true })).toBe("select");
+    key("keyup", "Meta");
+    // WebKit's stale flag after the key-up no longer lends the lasso.
+    expect(lends({ metaKey: true })).toBeNull();
+  });
+
+  it("forgets Cmd when an app switch takes the focus or hides the page (Cmd+Tab, Split View)", () => {
+    Platform.isIosApp = true;
+    const { win, doc, key, lends } = surface();
+    key("keydown", "Meta", { metaKey: true });
+    win.emit("blur");
+    expect(lends({ metaKey: true })).toBeNull();
+
+    key("keydown", "Meta", { metaKey: true });
+    expect(lends({ metaKey: true })).toBe("select");
+    doc.visibilityState = "hidden";
+    doc.emit("visibilitychange");
+    expect(lends({ metaKey: true })).toBeNull();
+  });
+
+  it("lassos with Ctrl held elsewhere, and stops listening when the window is let go", () => {
+    const { s, key, lends } = surface();
+    key("keydown", "Control", { ctrlKey: true });
+    expect(lends({ ctrlKey: true })).toBe("select");
+    run(s, "unbindWindow");
+    key("keyup", "Control");
+    // The key-up went to a window no longer listened to: the key still reads held.
+    expect(lends({ ctrlKey: true })).toBe("select");
   });
 });
