@@ -221,6 +221,21 @@ export function shownLayers(page: Pick<Page, "layers">, hidden: ReadonlySet<stri
 }
 
 /**
+ * Whether `element` is on the topmost layer shown, so nothing on the board
+ * lies over it: a new stroke there can be drawn straight onto cached
+ * tiles. Always true on a page without layers.
+ */
+export function onTopLayer(
+  page: Pick<Page, "layers">,
+  element: Layered,
+  hidden: ReadonlySet<string>,
+): boolean {
+  if (!hasLayers(page)) return true;
+  const shown = shownLayers(page, hidden);
+  return shown.length > 0 && shown[shown.length - 1] === layerOf(page, element);
+}
+
+/**
  * What the page's tiles depend on beyond the page itself: the hidden
  * layers, sorted. Empty when nothing is hidden, so a board without hidden
  * layers keeps the tile keys it has always had.
