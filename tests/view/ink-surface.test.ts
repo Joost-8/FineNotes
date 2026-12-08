@@ -12,6 +12,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BoardLayers } from "../../src/model/board-layers";
 import type { PointerDebugRecord } from "../../src/input/pointer-controller";
 import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/freehand";
 import { PenPrediction } from "../../src/ink/predicted-tail";
@@ -74,7 +75,11 @@ describe("freehand snapping modes", () => {
 
 /** A surface with the class's methods and only the given state. */
 function surfaceWith(state: State): State {
-  return Object.assign(Object.create(InkSurface.prototype) as object, state) as State;
+  return Object.assign(
+    Object.create(InkSurface.prototype) as object,
+    { boardLayers: new BoardLayers() },
+    state,
+  ) as State;
 }
 
 /** Run one of the surface's own methods (private ones too) on `surface`. */

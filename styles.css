@@ -2517,6 +2517,11 @@ select.goodobsidian-choice-select {
   display: none;
 }
 
+/* On a board layer other than the one the tools write on: seen, not touched (#440). */
+.goodobsidian-page-textbox.is-off-layer {
+  pointer-events: none;
+}
+
 .goodobsidian-page-textbox:focus-within,
 .goodobsidian-page-textbox.is-dragging,
 .goodobsidian-page-textbox.is-held {

@@ -13,6 +13,7 @@ export default defineConfig({
         "src/model/layers.ts",
         "src/model/layer-commands.ts",
         "src/model/layer-view.ts",
+        "src/model/board-layers.ts",
         "src/ink/tidy.ts",
         "src/model/tidy-commands.ts",
         "src/model/page-arrange.ts",
