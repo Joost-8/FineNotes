@@ -38,7 +38,7 @@ import {
 } from "./device-pages-union";
 import { metaFileText, pageFileText, payloadHash, payloadHashSteps } from "./device-pages";
 import { type Steps, finish } from "./steps";
-import { type FormatFeature, payloadLabel } from "./format-features";
+import { type FormatFeature, layoutLabelFeatures, payloadLabel } from "./format-features";
 import { orderKeys } from "./order-keys";
 import { type VersionVector, joinVersionVectors, readDot } from "./provenance";
 import {
@@ -143,7 +143,12 @@ interface WriterPage {
 function writerPages(doc: InkDocument): { head: Record<string, unknown>; pages: WriterPage[] } {
   const exploded = explodeStored({ ...storedHead(doc), pages: [] });
   const requires = exploded.head.requires;
-  const headFeatures = Array.isArray(requires) ? (requires as FormatFeature[]) : [];
+  // What the layout keeps on its own is named nowhere in it (`LAYOUT_KEEPS`).
+  const headFeatures = layoutLabelFeatures(
+    Array.isArray(requires) ? (requires as FormatFeature[]) : [],
+  );
+  if (headFeatures.length > 0) exploded.head.requires = headFeatures;
+  else delete exploded.head.requires;
   return {
     head: exploded.head,
     pages: [
@@ -151,7 +156,7 @@ function writerPages(doc: InkDocument): { head: Record<string, unknown>; pages: 
         id: page.id,
         real: true,
         stored: () => storedPage(page),
-        features: () => pageFeatures(doc, page),
+        features: () => layoutLabelFeatures(pageFeatures(doc, page)),
       })),
       ...exploded.pages.map((page) => ({
         id: String(page.id),
@@ -516,7 +521,7 @@ function withPagesIdOrNull(payload: string, id: string): string | null {
   const colon = text.indexOf(":");
   const features = payloadFeatures(text);
   if (colon < 0 || features === null) return null;
-  return `${payloadLabel([...features, "device-pages"], id)}${text.slice(colon)}`;
+  return `${payloadLabel([...layoutLabelFeatures(features), "device-pages"], id)}${text.slice(colon)}`;
 }
 
 function withPagesId(payload: string, id: string): string {

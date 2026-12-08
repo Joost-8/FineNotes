@@ -345,7 +345,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Bookmark a page
 
 - **Id:** `bookmarks`
-- **What:** Tap a thumbnail's ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu.
+- **What:** Tap a thumbnail's ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu. On a board, More › Bookmark this spot keeps the place in view: each spot shows as a small picture under the board; tap it to go there, tap its ribbon to remove it.
 - **Where:** page sidebar › ribbon on a thumbnail; More (⋯) › Bookmark page; page sidebar › ⌄ › Bookmark page; page sidebar › All pages ⌄ › Bookmarks only
 - **Words:** bookmark, ribbon, flag page, mark page, favourite page, bookmarks only
 - **Tip:** `ribbon`

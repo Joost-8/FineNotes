@@ -575,6 +575,7 @@ import { inkFileSuffix, stripInkSuffix, uniqueFileName } from "../model/new-note
 import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-package";
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
+import { spotAction, spotBookmarkedHere, toggleSpotHere } from "./board-spot-actions";
 import { ShortcutsModal } from "../ui/shortcuts-modal";
 import { SHORTCUT_GROUPS } from "../model/shortcuts";
 import { boundShortcutGroups } from "../model/shortcut-bindings";
@@ -5350,6 +5351,9 @@ export class InkView extends TextFileView {
         // overview, which covered the page, it is simply there.
         onSelectPage: (index, fromOverview) => this.surface?.goToPage(index, !fromOverview),
         onPageAction: (action, index, anchor) => this.pageAction(action, index, anchor),
+        onSpot: (action, index, spot) => {
+          if (this.surface) spotAction(this.surface, action, index, spot);
+        },
         onSelectSection: (index, section, fromOverview) =>
           this.surface?.goToPagePoint(index, section.y, !fromOverview, section.x),
         onSectionAction: (action, index, section) => this.sectionAction(action, index, section),
@@ -8811,7 +8815,8 @@ export class InkView extends TextFileView {
       {
         index,
         total: doc.pages.length,
-        bookmarked: page.bookmarked === true,
+        // On a board, the bookmark is the spot in view (FineNotes#440).
+        bookmarked: this.showingBoard ? spotBookmarkedHere(surface) : page.bookmarked === true,
         titled: page.title !== undefined,
         cover: page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind),
         single: this.isSinglePage,
@@ -8838,7 +8843,10 @@ export class InkView extends TextFileView {
       },
       {
         paintThumbnail: (canvas, at, width) => this.sidebar?.paintThumbnail(canvas, at, width),
-        toggleBookmark: (at) => act("bookmark", at),
+        toggleBookmark: (at) => {
+          if (this.showingBoard) toggleSpotHere(surface);
+          else act("bookmark", at);
+        },
         editTitle: (at) => act("contents", at),
         copyLink: (at) => act("copy-link", at),
         duplicate: (at) => act("duplicate", at),

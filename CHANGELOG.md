@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Bookmarks on a board remember their spot** (FineNotes#440): on a board, ⋯ › Bookmark this spot keeps the place in view and its zoom, and a board can hold several. They show as small pictures under the board in the page sidebar, with the red ribbon: tap a picture to go back there, tap its ribbon to take it off (or ⋯ › Remove bookmark while you are there). A board bookmarked before keeps its bookmark, for its start.
 - **Turn the ruler with a mouse** (FineNotes#423): drag the ruler, set square or protractor by one of its ends to turn it about its middle, snapping lightly as two fingers do; the cursor shows ↻ over the ends. Dragging it anywhere else still slides it, and Shift + the wheel over it still turns it a step.
 - **The ruler's angle as a small dial** in its middle, set square and protractor too: a faint badge with the whole degrees inside, 0–179 counted up from level to the right (turned 25° clockwise it reads 155, not -25), turning with the ruler and always upright. It replaces the "30°" readout, which read 0–90 and could not tell the two leans apart.
 - **Tool menus from More tools.** A More tools row whose tool has a menu of its own (Ruler, the lasso) ends in the same ⌄ as its button on the bar; tap the ⌄ for the menu (the ruler comes out with it), the rest of the row as before. And a tool held on the bar can be let go anywhere over the open More tools menu to put it there, as well as on the toolbox button.

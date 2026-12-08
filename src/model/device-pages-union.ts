@@ -57,6 +57,8 @@ export const ELEMENT_LISTS = [
   "links",
   "tasks",
   "connectors",
+  // Bookmarked places on a board (FineNotes#440): two devices' spots are both kept.
+  "spots",
   // Only on the notebook's own page (NOTEBOOK_PAGE): its PDF tabs and recordings.
   "beside",
   "recordings",
@@ -70,6 +72,8 @@ export const PAGE_FIELDS = [
   "board",
   "epoch",
   "bookmarked",
+  // Rides with `bookmarked`: it says that flag was written for the spots alone.
+  "spotsOnly",
   "tab",
   "title",
   "titleLevel",

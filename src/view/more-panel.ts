@@ -210,6 +210,15 @@ export class MorePanel {
     }
 
     if (page.board) {
+      // A board's bookmark keeps the spot in view (FineNotes#440).
+      this.row(this.group(), {
+        icon: page.bookmarked ? "bookmark-minus" : "bookmark",
+        text: page.bookmarked
+          ? t("view.morePanel.removeBookmark")
+          : t("view.morePanel.bookmarkSpot"),
+        cls: page.bookmarked ? "is-bookmarked" : "",
+        run: () => actions.toggleBookmark(page.index),
+      });
       this.viewRows();
       this.row(this.group(), {
         icon: "x-circle",

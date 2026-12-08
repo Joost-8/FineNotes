@@ -405,8 +405,10 @@ export function duplicatePageAfter(
   let equationSeq = maxNumericId(doc, (page) => page.equations ?? [], "q");
   const copy = structuredClone(source);
   copy.id = nextPageId(doc);
-  // A bookmark marks that page, not its content: the copy starts without one.
+  // A bookmark marks that page, not its content: the copy starts without one,
+  // nor the board's bookmarked spots (FineNotes#440).
   delete copy.bookmarked;
+  delete copy.spots;
   // Nor does its line in the contents: the original still starts that section.
   delete copy.title;
   delete copy.titleLevel;
