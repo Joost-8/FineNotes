@@ -61,6 +61,37 @@ export const LAYERED_LISTS = [
 
 export type LayeredList = (typeof LAYERED_LISTS)[number];
 
+/** A layer's name is cut to this many characters on reading. */
+export const MAX_LAYER_NAME = 60;
+
+const ORDER_KEY = /^[0-9a-z]{1,64}$/;
+
+/**
+ * A board's layers as read from a file: each with an id, a name and an
+ * order key, the first of two with one id kept. Fewer than two left: none,
+ * as a board with one layer has no list.
+ */
+export function readLayers(raw: unknown): BoardLayer[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: BoardLayer[] = [];
+  for (const entry of raw) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { id, name, at, locked } = entry as Record<string, unknown>;
+    if (typeof id !== "string" || id.length === 0 || id.length > 64 || seen.has(id)) continue;
+    if (typeof at !== "string" || !ORDER_KEY.test(at)) continue;
+    seen.add(id);
+    const layer: BoardLayer = {
+      id,
+      name: typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_LAYER_NAME) : "",
+      at,
+    };
+    if (locked === true) layer.locked = true;
+    out.push(layer);
+  }
+  return out.length > 1 ? out : [];
+}
+
 /** Whether the page has layers: a list of two or more. */
 export function hasLayers(page: Pick<Page, "layers">): boolean {
   return (page.layers?.length ?? 0) > 1;
@@ -128,12 +159,16 @@ export function layerNumber(page: Pick<Page, "layers">, id: string): number {
   return index + 1;
 }
 
-/** An id for a new layer, not used on the page: `l2`, `l3`, … */
-export function newLayerId(page: Pick<Page, "layers">): string {
+/**
+ * An id for a new layer, not used on the page: `l2`, `l3`, … followed by
+ * `nonce` (a few random letters the view makes), so two devices that each
+ * add a layer at once make two layers, not one.
+ */
+export function newLayerId(page: Pick<Page, "layers">, nonce = ""): string {
   const taken = new Set(layersOf(page).map((layer) => layer.id));
   let n = 2;
-  while (taken.has(`l${n}`)) n++;
-  return `l${n}`;
+  while (taken.has(`l${n}${nonce}`)) n++;
+  return `l${n}${nonce}`;
 }
 
 /** The order key for a layer put just above layer `below` (`null`: at the bottom). */

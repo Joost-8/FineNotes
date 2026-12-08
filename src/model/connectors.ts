@@ -86,7 +86,7 @@ export function readConnectors(
   const out: ShapeConnector[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
-    const { id, from, to, color, size, width, dash, heads } = item as Record<string, unknown>;
+    const { id, from, to, color, size, width, dash, heads, layer } = item as Record<string, unknown>;
     if (typeof id !== "string" || id === "" || seen.has(id)) continue;
     const a = readEnd(from, strokeIds);
     const b = readEnd(to, strokeIds);
@@ -95,7 +95,9 @@ export function readConnectors(
     if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) continue;
     seen.add(id);
     const style = readConnectorStyle({ width, dash, heads });
-    out.push({ id, from: a, to: b, color, size, ...style });
+    // Its board layer (`model/layers`), when it is not on the first.
+    const onLayer = typeof layer === "string" && layer ? { layer } : {};
+    out.push({ id, from: a, to: b, color, size, ...style, ...onLayer });
   }
   return out;
 }

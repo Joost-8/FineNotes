@@ -57,6 +57,8 @@ export const ELEMENT_LISTS = [
   "links",
   "tasks",
   "connectors",
+  // A board's layers (`model/layers`): joined by id, so two devices adding one each keep both.
+  "layers",
   // Only on the notebook's own page (NOTEBOOK_PAGE): its PDF tabs and recordings.
   "beside",
   "recordings",
