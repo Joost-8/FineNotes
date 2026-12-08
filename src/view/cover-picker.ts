@@ -23,7 +23,7 @@ import { COVER_COLORS, COVER_SECTIONS } from "../model/templates";
 import { installPopoverDismiss, paintTemplatePreview, placePopover } from "./template-picker";
 import { currentLanguage, t } from "../i18n/translate";
 import { fitCardNames } from "./card-name-fit";
-import { shownDoc } from "./host-window";
+import { docOf, shownDoc } from "./host-window";
 
 export interface CoverPickerOptions {
   design: CoverChoice;
@@ -322,9 +322,9 @@ export class CoverPopover {
       installPopoverDismiss(
         this.el,
         anchor,
-        // A tap in the picture menu is outside this popover, and keeps it open.
+        // A tap in the picture menu, or in the vault's picture list it opens, keeps this open.
         () => {
-          if (!picker.choosing) this.close();
+          if (!picker.choosing && !docOf(this.el).querySelector(".modal-container")) this.close();
         },
         () => placePopover(this.el, anchor, POPOVER_WIDTH),
       ),

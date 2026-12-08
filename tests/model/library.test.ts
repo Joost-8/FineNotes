@@ -79,6 +79,21 @@ describe("entryFromText", () => {
     expect(entryFromText("P.notebook.md", 1, buildInkFile("", pdf)).pictured).toBeUndefined();
   });
 
+  it("names a cover's picture, so Home redraws the cover when that file changes", () => {
+    const doc = emptyDocument();
+    const cover = blankPage("c1");
+    cover.backdrop = {
+      ...coverBackdrop("cover-plain", "navy"),
+      coverImage: "Images/harbour.jpg",
+    } as never;
+    doc.pages.unshift(cover);
+    expect(entryFromText("C.notebook.md", 1, buildInkFile("", doc)).coverPicture).toBe(
+      "Images/harbour.jpg",
+    );
+    cover.backdrop = coverBackdrop("cover-plain", "navy");
+    expect(entryFromText("C.notebook.md", 1, buildInkFile("", doc)).coverPicture).toBeUndefined();
+  });
+
   it("keeps the placeholder for a note with no readable block", () => {
     const read = entryFromText("Notes/Plain.notebook.md", 9, "just text");
     expect(read).toEqual(placeholderEntry("Notes/Plain.notebook.md", 9));

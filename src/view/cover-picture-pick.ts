@@ -110,8 +110,9 @@ export async function saveCoverPicture(
 
 /**
  * A new notebook's cover (its first page) given the picture `choice`,
- * saved for the notebook at `notePath`. A notebook without a cover page is
- * left as it is. Errors end in a notice; the colour cover stays.
+ * saved for the notebook at `notePath`; whether the cover now has it. A
+ * notebook without a cover page is left as it is. Errors end in a notice; the
+ * colour cover stays.
  */
 export async function applyCoverPicture(
   app: App,
@@ -119,10 +120,12 @@ export async function applyCoverPicture(
   choice: CoverPictureChoice,
   notePath: string,
   folder?: string,
-): Promise<void> {
+): Promise<boolean> {
   const cover = doc.pages[0];
   const backdrop = cover?.backdrop;
-  if (!cover || !backdrop || backdrop.kind === "pdf" || !isCoverRuling(backdrop.kind)) return;
+  if (!cover || !backdrop || backdrop.kind === "pdf" || !isCoverRuling(backdrop.kind)) return false;
   const path = await saveCoverPicture(app, choice, notePath, folder);
-  if (path) cover.backdrop = withCoverPicture(backdrop, path);
+  if (!path) return false;
+  cover.backdrop = withCoverPicture(backdrop, path);
+  return true;
 }

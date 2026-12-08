@@ -73,6 +73,8 @@ export class NotebookPages {
   private readonly painter = new VaultBackdropRenderer(null);
   /** The pictures placed on pages, decoded at the size a page is drawn; made on first use. */
   private pictures: VaultImageCache | null = null;
+  /** Each cover picture's file as last drawn: a changed or missing one is decoded again. */
+  private readonly coverStamps = new Map<string, string>();
   /** PDFs opened for pictures since the last {@link releasePdfs}. */
   private readonly pdfsUsed = new Set<string>();
   private releaseTimer = 0;
@@ -261,7 +263,14 @@ export class NotebookPages {
     const { width, height } = page.geometry;
     if (!(width > 0)) return this.pictures;
     const scale = (cssWidth * dpr) / width;
-    if (cover) await this.pictures.prepareCover(cover, width, height, scale);
+    if (cover) {
+      const shown = this.app.vault.getFileByPath(cover);
+      const stamp = shown ? `${shown.stat.mtime}:${shown.stat.size}` : "";
+      const before = this.coverStamps.get(cover);
+      if (before !== undefined && before !== stamp) this.pictures.forget(cover);
+      this.coverStamps.set(cover, stamp);
+      await this.pictures.prepareCover(cover, width, height, scale);
+    }
     await this.pictures.prepare(page.images, scale);
     return this.pictures;
   }

@@ -108,7 +108,7 @@ import { initToolbarLock } from "./view/toolbar-lock";
 import { parsePillRowOn } from "./view/pill-row-model";
 import { ShortcutStore } from "./view/shortcut-store";
 import { buildInkFile, parseInkFile } from "./model/serialize";
-import { devicePagesNotebookText } from "./model/device-pages-writer";
+import { devicePagesNotebookText, randomId } from "./model/device-pages-writer";
 import { notebookIdOfText } from "./model/device-pages";
 import { movePagesFolder } from "./view/device-pages-files";
 import {
@@ -4079,16 +4079,22 @@ export default class GoodObsidianPlugin extends Plugin {
       const name = paths.fileName;
       const heading = cleanTitle(title) || stripInkSuffix(name);
       const doc = await build(heading, paths.attachments, paths.folder);
-      const notePath = normalizePath(joinVaultPath(paths.folder, name));
-      if (coverPicture) {
-        await applyCoverPicture(this.app, doc, coverPicture, notePath, paths.attachments?.images);
-      }
       if (choices.type === "notebook" && choices.scroll === "horizontal") {
         doc.scroll = "horizontal";
       }
       // Made in one file per page per device (#274) from the start.
-      const content = devicePagesNotebookText(newNoteBody(heading, new Date().toISOString()), doc);
-      const file = await this.app.vault.create(notePath, content);
+      const body = newNoteBody(heading, new Date().toISOString());
+      const id = randomId();
+      const notePath = normalizePath(joinVaultPath(paths.folder, name));
+      const file = await this.app.vault.create(notePath, devicePagesNotebookText(body, doc, id));
+      // Saved once the notebook exists, so the vault's attachment setting can place the picture.
+      const folder = paths.attachments?.images;
+      if (
+        coverPicture &&
+        (await applyCoverPicture(this.app, doc, coverPicture, notePath, folder))
+      ) {
+        await this.app.vault.modify(file, devicePagesNotebookText(body, doc, id));
+      }
       if (choices.type === "endless") this.noteBoard(file.path, true);
       if (!open) return file;
       // Straight into the notebook view, in the current tab, focused; made
