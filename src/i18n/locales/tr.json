@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Kapak yok",
   "notebooks.cover.colour": "Kapak rengi",
   "notebooks.cover.change": "Kapağı değiştir",
+  "notebooks.cover.picture": "Görsel",
   "notebooks.explorer.library": "Defter kütüphanesi",
   "notebooks.folder.choose": "Yeni defter için bir klasör seç",
   "notebooks.welcome.intro": "Goodnotes'taki gibi gerçek sayfalı, el yazılı defterler. Her defter, cihazındaki bu kasada bir dosyadır.",

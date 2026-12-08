@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "ყდის გარეშე",
   "notebooks.cover.colour": "ყდის ფერი",
   "notebooks.cover.change": "ყდის შეცვლა",
+  "notebooks.cover.picture": "სურათი",
   "notebooks.explorer.library": "რვეულების ბიბლიოთეკა",
   "notebooks.folder.choose": "აირჩიეთ საქაღალდე ახალი რვეულისთვის",
   "notebooks.welcome.intro": "ხელნაწერი რვეულები ნამდვილი გვერდებით, როგორც Goodnotes-ში. თითოეული რვეული ფაილია ამ საცავში, თქვენს მოწყობილობაზე.",

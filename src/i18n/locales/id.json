@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "Tanpa sampul",
   "notebooks.cover.colour": "Warna sampul",
   "notebooks.cover.change": "Ganti sampul",
+  "notebooks.cover.picture": "Gambar",
   "notebooks.explorer.library": "Pustaka buku catatan",
   "notebooks.folder.choose": "Pilih folder untuk buku catatan baru",
   "notebooks.welcome.intro": "Buku catatan tulisan tangan dengan halaman sungguhan, seperti di Goodnotes. Setiap buku catatan adalah berkas di vault ini, di perangkat Anda.",

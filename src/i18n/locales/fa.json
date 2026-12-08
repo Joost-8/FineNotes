@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "بدون جلد",
   "notebooks.cover.colour": "رنگ جلد",
   "notebooks.cover.change": "تغییر جلد",
+  "notebooks.cover.picture": "تصویر",
   "notebooks.explorer.library": "کتابخانهٔ دفترچه‌ها",
   "notebooks.folder.choose": "پوشه‌ای برای دفترچهٔ جدید انتخاب کنید",
   "notebooks.welcome.intro": "دفترچه‌های دست‌نویس با صفحه‌های واقعی، مثل Goodnotes. هر دفترچه فایلی در این مخزن است، روی دستگاه شما.",

@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "Tiada kulit",
   "notebooks.cover.colour": "Warna kulit",
   "notebooks.cover.change": "Tukar kulit",
+  "notebooks.cover.picture": "Imej",
   "notebooks.explorer.library": "Pustaka buku nota",
   "notebooks.folder.choose": "Pilih folder untuk buku nota baharu",
   "notebooks.welcome.intro": "Buku nota tulisan tangan dengan halaman sebenar, seperti dalam Goodnotes. Setiap buku nota ialah fail dalam vault ini, pada peranti anda.",

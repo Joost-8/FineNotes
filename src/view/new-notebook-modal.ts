@@ -50,6 +50,11 @@ import {
 } from "./template-picker";
 import { currentLanguage, t } from "../i18n/translate";
 import { fitCardNames } from "./card-name-fit";
+import {
+  type CoverPictureChoice,
+  chooseCoverPicture,
+  coverPicturePreview,
+} from "./cover-picture-pick";
 
 export interface NewNotebookRequest {
   /** As typed; the plugin cleans it and derives the file name. */
@@ -59,6 +64,8 @@ export interface NewNotebookRequest {
   folder: string;
   /** A template from My templates, chosen instead of a paper: every page of it. */
   template?: PaperEntry;
+  /** A picture as the cover, drawn over `choices.cover`; saved once the notebook is made. */
+  coverPicture?: CoverPictureChoice;
 }
 
 /** Where "Import PDF" took its PDF from: a file on the device, or one already in the vault. */
@@ -122,6 +129,8 @@ export class NewNotebookModal extends Modal {
 
   private titleInput: HTMLInputElement | null = null;
   private coverPicker: CoverPicker | null = null;
+  /** The picture chosen as the cover, while it is the cover, and its preview. */
+  private coverPicture: { choice: CoverPictureChoice; release: () => void } | null = null;
   private grid: TemplateGrid | null = null;
   private folderLabel: HTMLElement | null = null;
   private heading: HTMLElement | null = null;
@@ -217,6 +226,8 @@ export class NewNotebookModal extends Modal {
     this.pendingScroll = null;
     this.containerEl.removeClass("is-typing");
     this.releaseCap();
+    this.coverPicture?.release();
+    this.coverPicture = null;
     this.coverPicker = null;
     this.grid = null;
     this.notebookSections = [];
@@ -334,13 +345,30 @@ export class NewNotebookModal extends Modal {
       geometry: this.geometry(),
       allowNone: true,
       previewWidth: PREVIEW_WIDTH,
-      onChange: (design: CoverChoice, paperColor: string) => {
+      onChange: (design: CoverChoice, paperColor: string, pictured: boolean) => {
         this.choices.cover = design;
         const picked = COVER_COLORS.find((c) => c.color === paperColor.toLowerCase());
         if (picked) this.choices.coverColor = picked.id;
+        if (!pictured) this.setCoverPicture(null);
+      },
+      picture: {
+        shown: null,
+        choose: (anchor, done) =>
+          chooseCoverPicture(this.app, anchor, this.contentEl, (choice) => {
+            const preview = coverPicturePreview(this.app, choice);
+            if (!preview) return;
+            this.setCoverPicture({ choice, release: preview.release });
+            done(preview.url);
+          }),
       },
     });
     return section;
+  }
+
+  /** The cover picture now chosen; the one before it is let go. */
+  private setCoverPicture(next: { choice: CoverPictureChoice; release: () => void } | null): void {
+    if (this.coverPicture && this.coverPicture !== next) this.coverPicture.release();
+    this.coverPicture = next;
   }
 
   private buildPaper(body: HTMLElement): HTMLElement {
@@ -604,6 +632,11 @@ export class NewNotebookModal extends Modal {
     const request = this.request();
     // A board is drawn on one of its three papers, never a template's pages.
     if (this.template && this.choices.type !== "endless") request.template = this.template;
+    // A board has no cover; the picture's preview goes with the dialog, its bytes with the request.
+    const picture = this.coverPicture?.choice;
+    if (picture && this.choices.type !== "endless" && this.choices.cover !== "none") {
+      request.coverPicture = picture;
+    }
     this.close();
     this.options.onCreate(request);
   }

@@ -81,6 +81,7 @@ import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
 import { pageTabs } from "../model/page-tabs";
 import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
+import { coverPictureOf } from "../model/cover-picture";
 import type { WindowPlace } from "../model/calculator-store";
 import {
   ZOOM_AUTO_ADVANCE_DELAY_MS,
@@ -9073,6 +9074,10 @@ export class InkSurface {
         renderer.invalidateRegion(index, imageBounds(image));
         shown = true;
       }
+      // A cover's picture fills the page (`model/cover-picture.ts`).
+      if (coverPictureOf(page.backdrop) !== path) return;
+      renderer.invalidatePage(page.id);
+      shown = true;
     });
     if (shown) this.requestFrame();
   }

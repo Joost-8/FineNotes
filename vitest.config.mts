@@ -42,6 +42,7 @@ export default defineConfig({
         "src/view/pdf-password-book.ts",
         "src/model/sponsors.ts",
         "src/model/reserved-swatch.ts",
+        "src/model/cover-picture.ts",
         "src/model/synced-pens.ts",
         "src/model/saved-laser.ts",
         "src/model/sticker-shelf.ts",

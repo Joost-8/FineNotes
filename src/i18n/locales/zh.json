@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "无封面",
   "notebooks.cover.colour": "封面颜色",
   "notebooks.cover.change": "更换封面",
+  "notebooks.cover.picture": "图片",
   "notebooks.explorer.library": "笔记本书架",
   "notebooks.folder.choose": "为新笔记本选择文件夹",
   "notebooks.welcome.intro": "有真实页面的手写笔记本，就像 Goodnotes。每个笔记本都是此库中的一个文件，保存在你的设备上。",

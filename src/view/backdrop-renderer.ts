@@ -36,6 +36,7 @@ import {
 } from "../canvas/pdf-raster";
 import type { Bounds, Backdrop, PageGeometry, PdfBackdrop, PdfFrame } from "../model/document";
 import { turnMatrix, turnOf, turnedSize, unturnBounds } from "../model/page-turn";
+import { coverPictureOf } from "../model/cover-picture";
 import {
   type PdfBackdropCache,
   type PdfEntry,
@@ -99,12 +100,28 @@ function pageKey(backdrop: { path: string; page: number }): string {
   return `${backdrop.page}:${backdrop.path}`;
 }
 
+/** Draws a cover's picture over its design: `VaultImageCache.paintCover`. */
+export interface CoverPicturePainter {
+  paintCover(
+    ctx: CanvasRenderingContext2D,
+    path: string,
+    w: number,
+    h: number,
+    deviceScale: number,
+  ): boolean;
+}
+
 export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter {
   /**
    * Paper colours, where a paint names none (`target.paper`) and for
    * {@link draw}. Paper-white unless set.
    */
   theme: PaperTheme = LIGHT_PAPER;
+  /**
+   * Draws a cover's picture (`model/cover-picture.ts`) over its design.
+   * Unset, a cover with a picture shows its design and colour.
+   */
+  pictures: CoverPicturePainter | null = null;
 
   /** `devicePixelRatio * viewScale`, quantised. Part of the PDF cache key. */
   private scale = 1;
@@ -363,6 +380,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const theme = target?.paper ?? this.theme;
     if (backdrop.kind !== "pdf" && !backdrop.turn) {
       drawSynthetic(ctx, backdrop, geometry, theme, weight, target?.region, target?.phase);
+      this.paintCoverPicture(ctx, backdrop, geometry, target?.deviceScale ?? this.scale);
       return;
     }
     if (backdrop.kind === "pdf" && backdrop.frame) {
@@ -496,6 +514,19 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     ctx.restore();
   }
 
+  /** A cover's picture over its design, when it has one and a painter is set. */
+  private paintCoverPicture(
+    ctx: CanvasRenderingContext2D,
+    backdrop: Backdrop,
+    geometry: PageGeometry,
+    deviceScale: number,
+  ): void {
+    const path = coverPictureOf(backdrop);
+    if (path && this.pictures) {
+      this.pictures.paintCover(ctx, path, geometry.width, geometry.height, deviceScale);
+    }
+  }
+
   /** For the diagnostic HUD: see {@link PdfBackdropCache.diagnostics}. */
   diagnostics(): string {
     return this.pdf?.diagnostics() ?? "pdf=-";
@@ -514,6 +545,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       ctx.save();
       if (turn !== 0) ctx.transform(...turnMatrix(turn, source.width, source.height));
       drawSynthetic(ctx, plain, source, this.theme);
+      this.paintCoverPicture(ctx, plain, source, this.scale);
       ctx.restore();
       return;
     }

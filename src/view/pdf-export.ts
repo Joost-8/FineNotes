@@ -42,6 +42,7 @@ import { releaseCanvas } from "./image-import";
 import type { PdfBackdropCache } from "./pdf-backdrop";
 import { t } from "../i18n/translate";
 import { exportMarginsOf } from "../export/export-choice";
+import { coverPictureOf } from "../model/cover-picture";
 
 /** JPEG quality, in a PDF and a JPG: ink edges stay clean, a PDF slide stays small. */
 const JPEG_QUALITY = 0.9;
@@ -386,6 +387,13 @@ async function preparePage(
   if (sources.images && page.images.length > 0) {
     await sources.images.prepare(page.images, scale);
   }
+  // A cover's picture, drawn with the paper (`model/cover-picture.ts`).
+  const cover = coverPictureOf(page.backdrop);
+  if (sources.images && cover) {
+    painter.pictures = sources.images;
+    const { width, height } = page.geometry;
+    await sources.images.prepareCover(cover, width, height, scale);
+  }
   return painter;
 }
 
@@ -486,7 +494,7 @@ async function* renderVectorPage(
 ): AsyncGenerator<PdfLayer> {
   // The paper and its rulings as paths when nothing under the ink needs a picture.
   const paper =
-    page.images.length === 0
+    page.images.length === 0 && !coverPictureOf(page.backdrop)
       ? await recordUnderInk(
           page,
           sources,

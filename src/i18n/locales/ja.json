@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "表紙なし",
   "notebooks.cover.colour": "表紙の色",
   "notebooks.cover.change": "表紙を変更",
+  "notebooks.cover.picture": "画像",
   "notebooks.explorer.library": "ノートブックライブラリ",
   "notebooks.folder.choose": "新規ノートブックのフォルダを選ぶ",
   "notebooks.welcome.intro": "Goodnotesのような、本物のページがある手書きノートブックです。各ノートブックは、このデバイス上の保管庫にある1つのファイルです。",

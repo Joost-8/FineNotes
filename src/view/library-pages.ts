@@ -34,6 +34,7 @@ import { VaultImageCache } from "./image-cache";
 import type { PdfBackdropCache } from "./pdf-backdrop";
 import { thumbnailRasterScale } from "./page-sidebar";
 import type { ReadResult, ReadWorkerClient } from "./read-worker-client";
+import { coverPictureOf } from "../model/cover-picture";
 
 /** How many notebooks' pages are kept at once. */
 const KEPT = 2;
@@ -252,10 +253,16 @@ export class NotebookPages {
     cssWidth: number,
     dpr: number,
   ): Promise<ImagePainter | undefined> {
-    if (!page.images.some((image) => !image.sticky)) return undefined;
+    const cover = coverPictureOf(page.backdrop);
+    if (!cover && !page.images.some((image) => !image.sticky)) return undefined;
     this.pictures ??= new VaultImageCache(this.app);
-    const width = page.geometry.width;
-    if (width > 0) await this.pictures.prepare(page.images, (cssWidth * dpr) / width);
+    // A cover's picture is drawn with the paper (`model/cover-picture.ts`).
+    this.painter.pictures = this.pictures;
+    const { width, height } = page.geometry;
+    if (!(width > 0)) return this.pictures;
+    const scale = (cssWidth * dpr) / width;
+    if (cover) await this.pictures.prepareCover(cover, width, height, scale);
+    await this.pictures.prepare(page.images, scale);
     return this.pictures;
   }
 

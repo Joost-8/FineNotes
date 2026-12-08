@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Ei kantta",
   "notebooks.cover.colour": "Kannen väri",
   "notebooks.cover.change": "Vaihda kansi",
+  "notebooks.cover.picture": "Kuva",
   "notebooks.explorer.library": "Muistikirjakirjasto",
   "notebooks.folder.choose": "Valitse uuden muistikirjan kansio",
   "notebooks.welcome.intro": "Käsinkirjoitetut muistikirjat oikeilla sivuilla, kuten Goodnotesissa. Jokainen muistikirja on tiedosto tässä holvissa, laitteellasi.",

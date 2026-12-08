@@ -27,9 +27,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Choose a cover
 
 - **Id:** `notebookCover`
-- **What:** The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or "No cover". The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.
+- **What:** The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or "No cover". Picture (the image icon after No cover) uses a photo or a picture from the vault as the cover instead, filling it edge to edge; a photo is saved beside the notebook. The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.
 - **Where:** New notebook dialog › Cover; in a notebook: More (⋯) on the cover page › Change cover; page sidebar › a cover thumbnail's ⌄ › Change cover
-- **Words:** cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover
+- **Words:** cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover, cover picture, cover photo, custom cover, image cover
 
 ### Paper for a new notebook (templates, colour, size, orientation)
 

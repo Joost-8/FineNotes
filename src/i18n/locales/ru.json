@@ -1433,6 +1433,7 @@
   "notebooks.cover.none": "Без обложки",
   "notebooks.cover.colour": "Цвет обложки",
   "notebooks.cover.change": "Сменить обложку",
+  "notebooks.cover.picture": "Изображение",
   "notebooks.explorer.library": "Библиотека блокнотов",
   "notebooks.folder.choose": "Выберите папку для нового блокнота",
   "notebooks.welcome.intro": "Рукописные блокноты с настоящими страницами, как в Goodnotes. Каждый блокнот — файл в этом хранилище, на вашем устройстве.",
