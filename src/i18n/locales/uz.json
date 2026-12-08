@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Qoʻlyozma",
   "surface.selectionBar.translate": "Tarjima",
   "view.notice.devicePagesSyncing": "FineNotes: bu daftarning ayrim sahifalari hali sinxronlanib boʻlmadi, shuning uchun u toʻliq koʻrinmasligi mumkin. U bu yerda faqat oʻqish uchun qoladi; sahifalar kelgach toʻldiriladi.",
+  "view.arrivingPage": "Boshqa qurilmadan hali sinxronlanmoqda",
   "view.ask.doneOutline.one": "Reja yozildi: {count} band",
   "view.ask.doneOutline.other": "Reja yozildi: {count} band",
   "view.ask.doneOutlineAdded.one": "Rejaga {count} band qoʻshildi",

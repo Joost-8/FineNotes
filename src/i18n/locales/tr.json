@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "El yazısı",
   "surface.selectionBar.translate": "Çevir",
   "view.notice.devicePagesSyncing": "FineNotes: bu defterin bazı sayfalarının eşitlenmesi bitmedi, bu yüzden eksik görünebilir. Burada salt okunur kalır; sayfalar geldikçe dolar.",
+  "view.arrivingPage": "Başka bir cihazdan hâlâ eşitleniyor",
   "view.ask.doneOutline.one": "Ana hat yazıldı: {count} girdi",
   "view.ask.doneOutline.other": "Ana hat yazıldı: {count} girdi",
   "view.ask.doneOutlineAdded.one": "Ana hatta {count} girdi eklendi",

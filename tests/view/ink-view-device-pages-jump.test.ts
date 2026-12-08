@@ -64,7 +64,12 @@ describe("InkView DevicePages pending page jumps", () => {
     view.devicePages = {
       path: "Welcome.notebook.md",
       readFiles: () => new Promise<Map<string, string>>((r) => (resolveFiles = r)),
-      load: () => ({ doc: fullDoc, newer: [], syncing: false }),
+      load: () => ({
+        doc: fullDoc,
+        newer: [],
+        syncing: false,
+        hold: { locked: false, arriving: [] },
+      }),
     };
 
     const reading = (
@@ -92,7 +97,12 @@ describe("InkView DevicePages pending page jumps", () => {
     view.devicePages = {
       path: "Welcome.notebook.md",
       readFiles: () => Promise.resolve(new Map()),
-      load: () => ({ doc: makeDoc(10), newer: [], syncing: true }),
+      load: () => ({
+        doc: makeDoc(10),
+        newer: [],
+        syncing: true,
+        hold: { locked: true, arriving: [] },
+      }),
     };
 
     await (
@@ -110,7 +120,12 @@ describe("InkView DevicePages pending page jumps", () => {
     view.devicePages = {
       path: "Welcome.notebook.md",
       readFiles: () => new Promise<Map<string, string>>((r) => (resolveFiles = r)),
-      load: () => ({ doc: makeDoc(12), newer: [], syncing: false }),
+      load: () => ({
+        doc: makeDoc(12),
+        newer: [],
+        syncing: false,
+        hold: { locked: false, arriving: [] },
+      }),
     };
 
     const reading = (
@@ -131,7 +146,12 @@ describe("InkView DevicePages pending page jumps", () => {
     view.devicePages = {
       path: "Welcome.notebook.md",
       readFiles: () => Promise.reject(new Error("gone")),
-      load: () => ({ doc: makeDoc(2), newer: [], syncing: false }),
+      load: () => ({
+        doc: makeDoc(2),
+        newer: [],
+        syncing: false,
+        hold: { locked: false, arriving: [] },
+      }),
     };
 
     await expect(

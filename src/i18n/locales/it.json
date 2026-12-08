@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Scrittura a mano",
   "surface.selectionBar.translate": "Traduci",
   "view.notice.devicePagesSyncing": "FineNotes: alcune pagine di questo quaderno non hanno finito di sincronizzarsi, quindi possono sembrare incomplete. Qui resta in sola lettura; si completano man mano che arrivano.",
+  "view.arrivingPage": "Ancora in sincronizzazione da un altro dispositivo",
   "view.ask.doneOutline.one": "Scritto l'indice: {count} voce",
   "view.ask.doneOutline.other": "Scritto l'indice: {count} voci",
   "view.ask.doneOutlineAdded.one": "Aggiunta {count} voce all'indice",

@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Escrita à mão",
   "surface.selectionBar.translate": "Traduzir",
   "view.notice.devicePagesSyncing": "FineNotes: algumas páginas deste caderno ainda não terminaram de sincronizar, então podem parecer incompletas. Ele continua somente leitura aqui; elas se completam conforme chegam.",
+  "view.arrivingPage": "Ainda sincronizando de outro dispositivo",
   "view.ask.doneOutline.one": "Tópicos escritos: {count} item",
   "view.ask.doneOutline.other": "Tópicos escritos: {count} itens",
   "view.ask.doneOutlineAdded.one": "{count} item adicionado aos tópicos",

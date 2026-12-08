@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Handschrift",
   "surface.selectionBar.translate": "Übersetzen",
   "view.notice.devicePagesSyncing": "FineNotes: Einige Seiten dieses Notizbuchs sind noch nicht fertig synchronisiert und wirken daher evtl. unvollständig. Es bleibt hier schreibgeschützt; sie füllen sich, sobald sie ankommen.",
+  "view.arrivingPage": "Wird noch von einem anderen Gerät synchronisiert",
   "view.ask.doneOutline.one": "Gliederung geschrieben: {count} Eintrag",
   "view.ask.doneOutline.other": "Gliederung geschrieben: {count} Einträge",
   "view.ask.doneOutlineAdded.one": "{count} Eintrag zur Gliederung hinzugefügt",

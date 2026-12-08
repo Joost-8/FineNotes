@@ -78,7 +78,6 @@ import { DocumentEncoder, buildInkFile, inkFileText, parseInkFile } from "../mod
 import { CompanionSession } from "./companion-session";
 import { DotClock, attachDotClock, dotClockOf, idsIn } from "../model/dot-ids";
 import {
-  type DevicePagesLoad,
   devicePagesFolderOf,
   isDevicePagesPayload,
   notebookIdOf,
@@ -927,6 +926,8 @@ export class InkView extends TextFileView {
   private devicePagesTimer = 0;
   /** The notebook whose "still syncing" notice has shown, so a reread does not repeat it. */
   private devicePagesNoticed: string | null = null;
+  /** Pages whose file another device wrote has not arrived: marked, the rest editable (#450). */
+  private arrivingPages: readonly string[] = [];
   /** The note's ticks waiting for the page files, and the note last read to compare with (#413). */
   private ticksPending: { body: string; base: string | null } | null = null;
   /**
@@ -1439,6 +1440,7 @@ export class InkView extends TextFileView {
       }
     }
     this.devicePages = null;
+    this.arrivingPages = [];
     this.devicePagesRead++;
     this.devicePagesLoading = false;
     if (doc && payload !== undefined && !held) this.encoder.remember(payload, json);
@@ -1502,9 +1504,10 @@ export class InkView extends TextFileView {
 
   /**
    * Show a notebook kept as one file per page per device (FineNotes#274)
-   * from its files. When every file is in (nothing still syncing) it can be
-   * written from here on; otherwise it is shown as it is, takes no edits and
-   * writes nothing, and is read again as its files arrive.
+   * from its files. Unless files still syncing hold it (`syncHold`) it can be
+   * written from here on, a page whose file has not arrived marked (#450);
+   * otherwise it is shown as it is, takes no edits and writes nothing. It is
+   * read again as its files arrive.
    */
   private async readDevicePages(): Promise<void> {
     const shown = this.devicePages;
@@ -1519,7 +1522,7 @@ export class InkView extends TextFileView {
     }
     if (read !== this.devicePagesRead || this.devicePages !== shown) return;
     if (this.file?.path !== shown.path) return;
-    let load: DevicePagesLoad;
+    let load: ReturnType<DevicePagesSession["load"]>;
     try {
       load = shown.load(texts, this.settings.paperWidth);
     } catch {
@@ -1529,13 +1532,15 @@ export class InkView extends TextFileView {
       return;
     }
     this.doc = load.doc;
+    const { locked, arriving } = load.hold;
+    this.arrivingPages = arriving;
     // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
-    if (this.ticksPending && !load.syncing) this.adoptTicks(this.ticksPending);
-    if (!load.syncing) this.ticksPending = null;
+    if (this.ticksPending && !locked) this.adoptTicks(this.ticksPending);
+    if (!locked) this.ticksPending = null;
     if (load.newer.length > 0) {
       if (this.devicePagesNoticed !== shown.path) new Notice(t("view.notice.newerFormat"), 10000);
       this.devicePagesNoticed = shown.path;
-    } else if (load.syncing) {
+    } else if (locked) {
       if (this.devicePagesNoticed !== shown.path) {
         new Notice(t("view.notice.devicePagesSyncing"), 10000);
       }
@@ -1544,8 +1549,8 @@ export class InkView extends TextFileView {
       this.devicePagesNoticed = null;
       // Files it points at that moved while it was closed (#14).
       if (this.relinkDoc() > 0) this.requestSave();
-      // Pages from other devices: the companion PDF may be behind them.
-      this.companion.changed();
+      // Pages from other devices: the companion PDF may be behind them (once all are in).
+      if (arriving.length === 0) this.companion.changed();
     }
     if (!this.mounted) return;
     this.showDocument();
@@ -1742,6 +1747,7 @@ export class InkView extends TextFileView {
     // A new document: back on its notes, every tab's session let go.
     this.dropPdfTabs();
     this.surface?.setDocument(this.doc);
+    this.surface?.setArrivingPages(this.arrivingPages);
     this.notesSession = this.surface?.activeSession ?? null;
     this.sidebar?.setDocument(this.doc);
     this.syncSingle();
@@ -1766,6 +1772,7 @@ export class InkView extends TextFileView {
     this.knownText = null;
     this.ownTexts.forget();
     this.devicePages = null;
+    this.arrivingPages = [];
     this.devicePagesRead++;
     this.devicePagesLoading = false;
     this.pendingSubpath = null;
@@ -2696,7 +2703,8 @@ export class InkView extends TextFileView {
           this.requestBodySave();
           return this.saveNow(false, true);
         },
-        writable: () => !this.guard.locked && !this.devicePagesSyncing(),
+        writable: () =>
+          !this.guard.locked && !this.devicePagesSyncing() && this.arrivingPages.length === 0,
         penDown: () => this.writeHold.writing(performance.now()),
         isLeaf: (leaf) => leaf === this.leaf,
         hidden: () => docOf(this.contentEl).visibilityState === "hidden",
@@ -5636,6 +5644,7 @@ export class InkView extends TextFileView {
       },
     );
     this.surface.setBackdropPainter(this.backdrops);
+    this.surface.setArrivingPages(this.arrivingPages);
     this.syncToolbarNight();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());

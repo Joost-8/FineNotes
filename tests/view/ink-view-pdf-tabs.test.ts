@@ -379,6 +379,7 @@ describe("the companion PDF while a PDF's tab is shown", () => {
       }),
       saveNow,
       devicePages: null,
+      arrivingPages: [],
       writeHold: { savePending: true, writing: () => false },
       saver: { busy: false },
       audio: null,

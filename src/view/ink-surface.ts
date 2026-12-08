@@ -809,6 +809,7 @@ import { flashPageRing } from "./page-flash";
 import { newSession, type SurfaceSession, type SurfaceSessionOptions } from "./surface-session";
 import { SnippetDrag, bindSnippetGrip } from "./snippet-drag";
 import { SlideDots } from "./slide-dots";
+import { ArrivingMarks } from "./arriving-marks";
 import {
   claimTilePages,
   clampSavedView,
@@ -2851,6 +2852,8 @@ export class InkSurface {
   } | null = null;
   /** The link dot on each snippet on the notes (`slide-dots.ts`). */
   private readonly slideDots: SlideDots;
+  /** The "still syncing" mark on pages whose file has not arrived (`arriving-marks.ts`, #450). */
+  private readonly arrivingMarks: ArrivingMarks;
   /** An arrow joining two shapes, picked up on its own (a lasso tap on it), by page and id. */
   private connectorSel: { pageId: string; id: string } | null = null;
   /** Its highlight over the page: the route drawn wide in the accent colour. */
@@ -3373,6 +3376,7 @@ export class InkSurface {
       (slide) => this.callbacks.onOpenSlide?.(slide),
       (tab) => this.callbacks.slideTabName?.(tab) ?? "PDF",
     );
+    this.arrivingMarks = new ArrivingMarks(this.paperEl);
     this.regionFrames = new RegionFrames(this.paperEl, (shown, anchor) =>
       this.callbacks.onTapRegion?.(shown, anchor),
     );
@@ -18310,6 +18314,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       scale,
       !this.fixedPages && this.callbacks.onOpenSlide !== undefined,
     );
+    this.arrivingMarks.sync(this.pageLayout.boxes, (i) => this.pageAt(i)?.id ?? null, scale);
+  }
+
+  /** Mark the pages whose file another device wrote has not arrived yet (#450). */
+  setArrivingPages(ids: readonly string[]): void {
+    if (this.arrivingMarks.set(ids)) this.syncCommentMarkers();
   }
 
   private syncLockBadges(): void {

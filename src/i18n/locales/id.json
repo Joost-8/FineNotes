@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "Tulisan tangan",
   "surface.selectionBar.translate": "Terjemahkan",
   "view.notice.devicePagesSyncing": "FineNotes: beberapa halaman buku catatan ini belum selesai disinkronkan, jadi mungkin tampak tidak lengkap. Tetap hanya-baca di sini; halaman terisi saat tiba.",
+  "view.arrivingPage": "Masih disinkronkan dari perangkat lain",
   "view.ask.doneOutline.other": "Menulis kerangka: {count} entri",
   "view.ask.doneOutlineAdded.other": "Menambahkan {count} entri ke kerangka",
   "view.ask.doneUndid.other": "Membatalkan perubahan {list}",

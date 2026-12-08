@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "手書き",
   "surface.selectionBar.translate": "翻訳",
   "view.notice.devicePagesSyncing": "FineNotes: このノートブックの一部のページはまだ同期が完了していないため、不完全に見えることがあります。ここでは読み取り専用のままで、届き次第埋まります。",
+  "view.arrivingPage": "ほかのデバイスからまだ同期中です",
   "view.ask.doneOutline.other": "アウトラインを書きました: {count}件",
   "view.ask.doneOutlineAdded.other": "アウトラインに{count}件追加しました",
   "view.ask.doneUndid.other": "変更{list}を元に戻しました",

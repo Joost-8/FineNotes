@@ -4266,6 +4266,7 @@
   "surface.selectionBar.handwriting": "خط اليد",
   "surface.selectionBar.translate": "ترجمة",
   "view.notice.devicePagesSyncing": "FineNotes: لم تكتمل مزامنة بعض صفحات هذا الدفتر، فقد تبدو ناقصة. يبقى للقراءة فقط هنا؛ وتكتمل الصفحات عند وصولها.",
+  "view.arrivingPage": "لا تزال المزامنة جارية من جهاز آخر",
   "view.ask.doneOutline.zero": "كُتب المخطط: {count} مدخل",
   "view.ask.doneOutline.one": "كُتب المخطط: مدخل واحد",
   "view.ask.doneOutline.two": "كُتب المخطط: مدخلان",

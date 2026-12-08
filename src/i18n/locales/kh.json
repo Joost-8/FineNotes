@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "អក្សរដៃ",
   "surface.selectionBar.translate": "បកប្រែ",
   "view.notice.devicePagesSyncing": "FineNotes៖ ទំព័រខ្លះនៃសៀវភៅកត់ត្រានេះមិនទាន់ធ្វើសមកាលកម្មរួចទេ ដូច្នេះអាចមើលទៅមិនពេញលេញ។ វានៅតែបានតែអានប៉ុណ្ណោះនៅទីនេះ ហើយទំព័រនឹងពេញនៅពេលមកដល់។",
+  "view.arrivingPage": "កំពុងធ្វើសមកាលកម្មពីឧបករណ៍ផ្សេងទៀត",
   "view.ask.doneOutline.other": "បានសរសេរគ្រោងខ្លឹមសារ៖ {count} ធាតុ",
   "view.ask.doneOutlineAdded.other": "បានបន្ថែម {count} ធាតុទៅគ្រោងខ្លឹមសារ",
   "view.ask.doneUndid.other": "បានមិនធ្វើវិញនូវការផ្លាស់ប្តូរ {list}",

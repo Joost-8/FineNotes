@@ -3933,6 +3933,7 @@
   "surface.selectionBar.handwriting": "כתב יד",
   "surface.selectionBar.translate": "תרגום",
   "view.notice.devicePagesSyncing": "FineNotes: חלק מעמודי המחברת עדיין לא סיימו להסתנכרן, ולכן הם עשויים להיראות חלקיים. היא נשארת כאן לקריאה בלבד; העמודים יתמלאו עם הגעתם.",
+  "view.arrivingPage": "עדיין מסתנכרן ממכשיר אחר",
   "view.ask.doneOutline.one": "המתווה נכתב: רשומה אחת",
   "view.ask.doneOutline.two": "המתווה נכתב: שתי רשומות",
   "view.ask.doneOutline.other": "המתווה נכתב: {count} רשומות",

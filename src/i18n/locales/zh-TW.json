@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "手寫",
   "surface.selectionBar.translate": "翻譯",
   "view.notice.devicePagesSyncing": "FineNotes：這本筆記本有部分頁面尚未同步完成，所以可能看起來不完整。它在此仍為唯讀，頁面送達後會補齊。",
+  "view.arrivingPage": "仍在從其他裝置同步",
   "view.ask.doneOutline.other": "已寫好大綱：{count} 個項目",
   "view.ask.doneOutlineAdded.other": "已在大綱中加入 {count} 個項目",
   "view.ask.doneUndid.other": "已復原變更 {list}",

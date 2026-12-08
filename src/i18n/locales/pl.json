@@ -4044,6 +4044,7 @@
   "surface.selectionBar.handwriting": "Pismo odręczne",
   "surface.selectionBar.translate": "Tłumacz",
   "view.notice.devicePagesSyncing": "FineNotes: część stron tego notatnika nie skończyła jeszcze synchronizacji, więc mogą wyglądać na niepełne. Tutaj pozostaje tylko do odczytu; strony uzupełnią się, gdy dotrą.",
+  "view.arrivingPage": "Wciąż synchronizuje się z innego urządzenia",
   "view.ask.doneOutline.one": "Zapisano konspekt: {count} wpis",
   "view.ask.doneOutline.few": "Zapisano konspekt: {count} wpisy",
   "view.ask.doneOutline.many": "Zapisano konspekt: {count} wpisów",

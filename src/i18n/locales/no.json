@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Håndskrift",
   "surface.selectionBar.translate": "Oversett",
   "view.notice.devicePagesSyncing": "FineNotes: noen av sidene i denne notatboken er ikke ferdig synkronisert, så de kan se ufullstendige ut. Den forblir skrivebeskyttet her; sidene fylles ut etter hvert som de kommer.",
+  "view.arrivingPage": "Synkroniseres fortsatt fra en annen enhet",
   "view.ask.doneOutline.one": "Skrev disposisjonen: {count} punkt",
   "view.ask.doneOutline.other": "Skrev disposisjonen: {count} punkter",
   "view.ask.doneOutlineAdded.one": "La til {count} punkt i disposisjonen",

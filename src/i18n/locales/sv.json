@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Handstil",
   "surface.selectionBar.translate": "Översätt",
   "view.notice.devicePagesSyncing": "FineNotes: några av den här anteckningsbokens sidor har inte synkats klart, så den kan se ofullständig ut. Den förblir skrivskyddad här; sidorna fylls i när de kommer.",
+  "view.arrivingPage": "Synkas fortfarande från en annan enhet",
   "view.ask.doneOutline.one": "Skrev dispositionen: {count} post",
   "view.ask.doneOutline.other": "Skrev dispositionen: {count} poster",
   "view.ask.doneOutlineAdded.one": "Lade till {count} post i dispositionen",

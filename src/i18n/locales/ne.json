@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "हस्तलेखन",
   "surface.selectionBar.translate": "अनुवाद",
   "view.notice.devicePagesSyncing": "FineNotes: यो नोटबुकका केही पृष्ठ अझै सिङ्क भइसकेका छैनन्, त्यसैले अपूर्ण देखिन सक्छन्। यहाँ यो पढ्ने-मात्र रहन्छ; पृष्ठ आइपुग्दै गएपछि भरिन्छन्।",
+  "view.arrivingPage": "अर्को उपकरणबाट अझै सिङ्क हुँदैछ",
   "view.ask.doneOutline.one": "रूपरेखा लेखियो: {count} प्रविष्टि",
   "view.ask.doneOutline.other": "रूपरेखा लेखियो: {count} प्रविष्टि",
   "view.ask.doneOutlineAdded.one": "रूपरेखामा {count} प्रविष्टि थपियो",

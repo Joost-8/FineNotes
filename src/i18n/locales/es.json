@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Escritura a mano",
   "surface.selectionBar.translate": "Traducir",
   "view.notice.devicePagesSyncing": "FineNotes: algunas páginas de este cuaderno aún no han terminado de sincronizarse, así que pueden verse incompletas. Aquí sigue en solo lectura; se completan según llegan.",
+  "view.arrivingPage": "Aún se está sincronizando desde otro dispositivo",
   "view.ask.doneOutline.one": "Esquema escrito: {count} entrada",
   "view.ask.doneOutline.other": "Esquema escrito: {count} entradas",
   "view.ask.doneOutlineAdded.one": "Se añadió {count} entrada al esquema",

@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "ลายมือ",
   "surface.selectionBar.translate": "แปล",
   "view.notice.devicePagesSyncing": "FineNotes: บางหน้าของสมุดบันทึกนี้ซิงค์ยังไม่เสร็จ จึงอาจดูไม่ครบ สมุดบันทึกยังเป็นแบบอ่านอย่างเดียวที่นี่ และหน้าจะปรากฏเมื่อมาถึง",
+  "view.arrivingPage": "ยังซิงค์จากอุปกรณ์อื่นอยู่",
   "view.ask.doneOutline.other": "เขียนโครงร่างแล้ว: {count} รายการ",
   "view.ask.doneOutlineAdded.other": "เพิ่ม {count} รายการในโครงร่างแล้ว",
   "view.ask.doneUndid.other": "ย้อนการเปลี่ยนแปลง {list} แล้ว",

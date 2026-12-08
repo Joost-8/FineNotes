@@ -4155,6 +4155,7 @@
   "surface.selectionBar.handwriting": "Lámhscríbhneoireacht",
   "surface.selectionBar.translate": "Aistrigh",
   "view.notice.devicePagesSyncing": "FineNotes: níl roinnt leathanach den leabhar nótaí seo críochnaithe ag sioncronú, mar sin d'fhéadfadh siad bheith neamhiomlán. Fanann sé léite amháin anseo; líontar iad de réir mar a thagann siad.",
+  "view.arrivingPage": "Ag sioncronú fós ó ghléas eile",
   "view.ask.doneOutline.one": "Scríobhadh an creatlach: {count} iontráil",
   "view.ask.doneOutline.two": "Scríobhadh an creatlach: {count} iontráil",
   "view.ask.doneOutline.few": "Scríobhadh an creatlach: {count} iontráil",

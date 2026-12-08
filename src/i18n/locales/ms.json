@@ -3709,6 +3709,7 @@
   "surface.selectionBar.handwriting": "Tulisan tangan",
   "surface.selectionBar.translate": "Terjemah",
   "view.notice.devicePagesSyncing": "FineNotes: sesetengah halaman buku nota ini belum selesai disegerakkan, jadi mungkin kelihatan tidak lengkap. Ia kekal baca sahaja di sini; halaman akan muncul apabila tiba.",
+  "view.arrivingPage": "Masih disegerakkan daripada peranti lain",
   "view.ask.doneOutline.other": "Garis besar ditulis: {count} entri",
   "view.ask.doneOutlineAdded.other": "{count} entri ditambah pada garis besar",
   "view.ask.doneUndid.other": "Perubahan {list} dibatalkan",

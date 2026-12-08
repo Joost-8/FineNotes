@@ -23,6 +23,7 @@ import {
   movedNotebookSteps,
   randomId,
 } from "../model/device-pages-writer";
+import { type SyncHold, syncHold } from "../model/device-pages-hold";
 import { type Steps, runSliced } from "../model/steps";
 import { type DotClock, attachDotClock } from "../model/dot-ids";
 import { isDeviceId } from "../model/provenance";
@@ -66,7 +67,10 @@ const readAt = new WeakMap<ReadonlyMap<string, string>, number>();
 
 /** One open notebook kept as one file per page per device. */
 export class DevicePagesSession {
-  /** Set once the notebook is read whole (nothing still syncing): then it can be written. */
+  /**
+   * Set once the notebook is read so that it can be written: every file in,
+   * or only other devices' page files still to arrive (#450, `syncHold`).
+   */
   writer: DevicePagesWriter | null = null;
   readonly clock: DotClock;
   /**
@@ -193,19 +197,24 @@ export class DevicePagesSession {
   }
 
   /**
-   * The notebook made of `texts`. When nothing is still syncing, this device
-   * may write it from now on ({@link writer}); otherwise it is shown as it is
-   * and nothing is written. Throws when the legacy payload cannot be read.
+   * The notebook made of `texts`, and what its files allow (`hold`). Unless
+   * they hold the whole notebook, this device may write it from now on
+   * ({@link writer}); else it is shown as it is and nothing is written.
+   * Throws when the legacy payload cannot be read.
    */
-  load(texts: ReadonlyMap<string, string>, fallbackWidth: number): DevicePagesLoad {
+  load(
+    texts: ReadonlyMap<string, string>,
+    fallbackWidth: number,
+  ): DevicePagesLoad & { readonly hold: SyncHold } {
     const load = readDevicePagesNotebook(this.payload, texts, fallbackWidth);
+    const hold = syncHold(load, this.device);
     attachDotClock(load.doc, this.clock);
-    this.writer = load.syncing
+    this.writer = hold.locked
       ? null
       : DevicePagesWriter.fromRead(this.device, this.clock, load.doc, load.sources, load.union);
     this.seen = readAt.get(texts) ?? this.seen;
     this.base = { texts, width: fallbackWidth, doc: null };
-    return load;
+    return { ...load, hold };
   }
 
   /** Begin writing a notebook just moved to the layout, with a writer made when it was read. */
@@ -229,7 +238,7 @@ export class DevicePagesSession {
    * page files, then its meta. `changed`: the pages that may have changed
    * (`null`: any). What to write is decided now; the writing waits for the
    * save before it. Nothing when nothing changed, or when the notebook may
-   * not be written (still syncing).
+   * not be written (files still syncing hold it).
    */
   save(doc: InkDocument, changed: ReadonlySet<string> | null = null): Promise<void> {
     const writer = this.writer;
@@ -284,8 +293,8 @@ export class DevicePagesSession {
       const texts = await this.readTexts();
       const width = base.width;
       const now = readDevicePagesNotebook(this.payload, texts, width);
-      // Files another device is still syncing: written whole once the view has read them.
-      if (now.syncing) {
+      // Files still syncing that hold the notebook: written whole once the view has read them.
+      if (syncHold(now, this.device).locked) {
         stale.unwritten();
         return;
       }

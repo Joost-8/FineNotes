@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "የእጅ ጽሑፍ",
   "surface.selectionBar.translate": "ተርጉም",
   "view.notice.devicePagesSyncing": "FineNotes፦ የዚህ ደብተር አንዳንድ ገጾች ማመሳሰል አልጨረሱም፣ ስለዚህ ያልተሟሉ ሊመስሉ ይችላሉ። እዚህ ለንባብ ብቻ ይቆያል፤ ሲደርሱ ይሞላሉ።",
+  "view.arrivingPage": "ከሌላ መሣሪያ አሁንም በማመሳሰል ላይ ነው",
   "view.ask.doneOutline.one": "ዝርዝሩ ተጽፏል፦ {count} ግቤት",
   "view.ask.doneOutline.other": "ዝርዝሩ ተጽፏል፦ {count} ግቤቶች",
   "view.ask.doneOutlineAdded.one": "{count} ግቤት ወደ ዝርዝሩ ታክሏል",

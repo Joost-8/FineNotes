@@ -3933,6 +3933,7 @@
   "surface.selectionBar.handwriting": "Scris de mână",
   "surface.selectionBar.translate": "Traduce",
   "view.notice.devicePagesSyncing": "FineNotes: unele pagini ale acestui caiet nu s-au sincronizat complet, deci pot părea incomplete. Aici rămâne doar pentru citire; se completează pe măsură ce sosesc.",
+  "view.arrivingPage": "Se sincronizează încă de pe alt dispozitiv",
   "view.ask.doneOutline.one": "S-a scris schița: {count} intrare",
   "view.ask.doneOutline.few": "S-a scris schița: {count} intrări",
   "view.ask.doneOutline.other": "S-a scris schița: {count} de intrări",

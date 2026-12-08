@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Escriptura a mà",
   "surface.selectionBar.translate": "Tradueix",
   "view.notice.devicePagesSyncing": "FineNotes: algunes pàgines d'aquest quadern encara no han acabat de sincronitzar-se, així que poden semblar incompletes. Aquí es queda en mode de només lectura; s'ompliran a mesura que arribin.",
+  "view.arrivingPage": "Encara se sincronitza des d'un altre dispositiu",
   "view.ask.doneOutline.one": "Esquema escrit: {count} entrada",
   "view.ask.doneOutline.other": "Esquema escrit: {count} entrades",
   "view.ask.doneOutlineAdded.one": "S'ha afegit {count} entrada a l'esquema",

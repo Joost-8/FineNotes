@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "ხელნაწერი",
   "surface.selectionBar.translate": "თარგმნა",
   "view.notice.devicePagesSyncing": "FineNotes: ამ რვეულის ზოგი გვერდი ჯერ არ დასინქრონებულა, ამიტომ არასრული შეიძლება ჩანდეს. აქ ის მხოლოდ საკითხავად რჩება; გვერდები შეივსება, როგორც კი მოვა.",
+  "view.arrivingPage": "ჯერ კიდევ სინქრონიზდება სხვა მოწყობილობიდან",
   "view.ask.doneOutline.one": "დაიწერა სტრუქტურა: {count} პუნქტი",
   "view.ask.doneOutline.other": "დაიწერა სტრუქტურა: {count} პუნქტი",
   "view.ask.doneOutlineAdded.one": "სტრუქტურას დაემატა {count} პუნქტი",

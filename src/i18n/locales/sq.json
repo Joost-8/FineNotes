@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Shkrim dore",
   "surface.selectionBar.translate": "Përkthe",
   "view.notice.devicePagesSyncing": "FineNotes: disa faqe të kësaj fletoreje nuk e kanë mbaruar ende sinkronizimin, prandaj mund të duken të paplota. Këtu mbetet vetëm për lexim; plotësohen sa vijnë.",
+  "view.arrivingPage": "Ende po sinkronizohet nga një pajisje tjetër",
   "view.ask.doneOutline.one": "U shkrua skema: {count} zë",
   "view.ask.doneOutline.other": "U shkrua skema: {count} zëra",
   "view.ask.doneOutlineAdded.one": "U shtua {count} zë në skemë",

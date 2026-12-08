@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Kézírás",
   "surface.selectionBar.translate": "Fordítás",
   "view.notice.devicePagesSyncing": "FineNotes: a jegyzetfüzet néhány oldala még nem szinkronizálódott, ezért hiányosnak tűnhet. Itt csak olvasható marad; az oldalak megérkezésükkor kitöltődnek.",
+  "view.arrivingPage": "Még szinkronizálódik egy másik eszközről",
   "view.ask.doneOutline.one": "Vázlat megírva: {count} bejegyzés",
   "view.ask.doneOutline.other": "Vázlat megírva: {count} bejegyzés",
   "view.ask.doneOutlineAdded.one": "{count} bejegyzés hozzáadva a vázlathoz",

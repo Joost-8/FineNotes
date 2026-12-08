@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "دست‌خط",
   "surface.selectionBar.translate": "ترجمه",
   "view.notice.devicePagesSyncing": "FineNotes: همگام‌سازی برخی صفحه‌های این دفترچه هنوز تمام نشده و ممکن است ناقص دیده شوند. اینجا فقط‌خواندنی می‌ماند؛ با رسیدن صفحه‌ها پر می‌شود.",
+  "view.arrivingPage": "هنوز از دستگاه دیگر همگام‌سازی می‌شود",
   "view.ask.doneOutline.one": "طرح کلی نوشته شد: {count} مورد",
   "view.ask.doneOutline.other": "طرح کلی نوشته شد: {count} مورد",
   "view.ask.doneOutlineAdded.one": "{count} مورد به طرح کلی افزوده شد",

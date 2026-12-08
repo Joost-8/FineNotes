@@ -3906,6 +3906,7 @@
   "surface.selectionBar.handwriting": "Рукопис",
   "surface.selectionBar.translate": "Перекласти",
   "view.notice.devicePagesSyncing": "FineNotes: частину сторінок цього зошита ще не синхронізовано, тож він може виглядати неповним. Тут він залишається лише для читання; сторінки з'являться, щойно надійдуть.",
+  "view.arrivingPage": "Ще синхронізується з іншого пристрою",
   "view.ask.doneOutline.one": "Складено план: {count} пункт",
   "view.ask.doneOutline.few": "Складено план: {count} пункти",
   "view.ask.doneOutline.many": "Складено план: {count} пунктів",

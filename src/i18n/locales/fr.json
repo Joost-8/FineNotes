@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Écriture manuscrite",
   "surface.selectionBar.translate": "Traduire",
   "view.notice.devicePagesSyncing": "FineNotes : certaines pages de ce carnet n'ont pas fini de se synchroniser et peuvent paraître incomplètes. Il reste en lecture seule ici ; elles se complètent à mesure qu'elles arrivent.",
+  "view.arrivingPage": "Synchronisation en cours depuis un autre appareil",
   "view.ask.doneOutline.one": "Plan rédigé : {count} entrée",
   "view.ask.doneOutline.other": "Plan rédigé : {count} entrées",
   "view.ask.doneOutlineAdded.one": "{count} entrée ajoutée au plan",

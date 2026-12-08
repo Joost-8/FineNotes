@@ -3815,6 +3815,7 @@
   "surface.selectionBar.handwriting": "Rokraksts",
   "surface.selectionBar.translate": "Tulkot",
   "view.notice.devicePagesSyncing": "FineNotes: dažas šīs piezīmju grāmatiņas lappuses vēl nav sinhronizētas, tāpēc var izskatīties nepilnīgas. Šeit tā paliek tikai lasāma; lappuses parādīsies, tiklīdz tiks saņemtas.",
+  "view.arrivingPage": "Vēl tiek sinhronizēts no citas ierīces",
   "view.ask.doneOutline.zero": "Uzrakstīts plāns: {count} ierakstu",
   "view.ask.doneOutline.one": "Uzrakstīts plāns: {count} ieraksts",
   "view.ask.doneOutline.other": "Uzrakstīts plāns: {count} ieraksti",

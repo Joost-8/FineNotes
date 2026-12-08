@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Handschrift",
   "surface.selectionBar.translate": "Vertalen",
   "view.notice.devicePagesSyncing": "FineNotes: sommige pagina's van dit notitieboek zijn nog niet klaar met synchroniseren en zien er misschien onvolledig uit. Het blijft hier alleen-lezen; ze vullen zich zodra ze binnenkomen.",
+  "view.arrivingPage": "Wordt nog gesynchroniseerd vanaf een ander apparaat",
   "view.ask.doneOutline.one": "Overzicht geschreven: {count} item",
   "view.ask.doneOutline.other": "Overzicht geschreven: {count} items",
   "view.ask.doneOutlineAdded.one": "{count} item aan het overzicht toegevoegd",

@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "手写",
   "surface.selectionBar.translate": "翻译",
   "view.notice.devicePagesSyncing": "FineNotes：这本笔记本有部分页面尚未同步完成，所以可能看起来不完整。它在此仍为只读，页面到达后会补全。",
+  "view.arrivingPage": "仍在从其他设备同步",
   "view.ask.doneOutline.other": "已写好大纲：{count} 个条目",
   "view.ask.doneOutlineAdded.other": "已在大纲中添加 {count} 个条目",
   "view.ask.doneUndid.other": "已撤销更改 {list}",

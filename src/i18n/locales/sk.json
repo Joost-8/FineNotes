@@ -4044,6 +4044,7 @@
   "surface.selectionBar.handwriting": "Rukopis",
   "surface.selectionBar.translate": "Preložiť",
   "view.notice.devicePagesSyncing": "FineNotes: niektoré strany tohto zošita sa ešte nedosynchronizovali, preto môže vyzerať neúplne. Tu zostáva len na čítanie; dopĺňajú sa, ako prichádzajú.",
+  "view.arrivingPage": "Stále sa synchronizuje z iného zariadenia",
   "view.ask.doneOutline.one": "Napísaná osnova: {count} položka",
   "view.ask.doneOutline.few": "Napísaná osnova: {count} položky",
   "view.ask.doneOutline.many": "Napísaná osnova: {count} položky",

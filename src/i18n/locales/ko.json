@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "손글씨",
   "surface.selectionBar.translate": "번역",
   "view.notice.devicePagesSyncing": "FineNotes: 이 노트북의 일부 페이지가 아직 동기화를 끝내지 않아 불완전해 보일 수 있어요. 여기서는 읽기 전용으로 유지되며, 도착하는 대로 채워져요.",
+  "view.arrivingPage": "다른 기기에서 아직 동기화 중이에요",
   "view.ask.doneOutline.other": "개요를 작성했어요: {count}개 항목",
   "view.ask.doneOutlineAdded.other": "개요에 {count}개 항목을 추가했어요",
   "view.ask.doneUndid.other": "변경 {list}을(를) 되돌렸어요",

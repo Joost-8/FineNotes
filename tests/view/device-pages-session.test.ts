@@ -7,9 +7,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { TFile, TFolder } from "./fake-obsidian";
 import { type InkDocument, type Stroke, blankPage, emptyDocument } from "../../src/model/document";
-import { legacyPayload, pageFileName } from "../../src/model/device-pages-writer";
+import {
+  DevicePagesWriter,
+  legacyPayload,
+  pageFileName,
+} from "../../src/model/device-pages-writer";
 import { readDevicePagesNotebook } from "../../src/model/device-pages";
-import { mintedId } from "../../src/model/dot-ids";
+import { DotClock, attachDotClock, mintedId } from "../../src/model/dot-ids";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
 
@@ -318,3 +322,73 @@ function onDiskPages(files: Map<string, string>, text: string, folder: string): 
   );
   return readDevicePagesNotebook(text, texts, WIDTH).doc.pages.map((p) => p.id);
 }
+
+describe("a page whose file another device wrote has not arrived (FineNotes#450)", () => {
+  /** The iPad adds page p3 with a stroke; everything it wrote reaches the vault but p3's file. */
+  async function iPadPageNotArrived(folder: string, id: string) {
+    const { app, files } = vault();
+    await app.vault.createFolder(folder);
+    const text = payload(id);
+    const ipadClock = new DotClock("ipad1111");
+    const read = readDevicePagesNotebook(text, new Map(), WIDTH);
+    attachDotClock(read.doc, ipadClock);
+    const ipad = DevicePagesWriter.fromRead(
+      "ipad1111",
+      ipadClock,
+      read.doc,
+      read.sources,
+      read.union,
+    );
+    read.doc.pages.push(blankPage("p3"));
+    read.doc.pages[2].strokes.push(stroke(read.doc));
+    const late = pageFileName("p3", "ipad1111");
+    let lateText = "";
+    for (const write of ipad.save(read.doc)) {
+      if (write.name === late) lateText = write.text;
+      else files.set(`${folder}/${write.name}`, write.text);
+    }
+    return {
+      app,
+      files,
+      text,
+      late: `${folder}/${late}`,
+      lateText,
+      ipadStroke: read.doc.pages[2].strokes[0].id,
+    };
+  }
+
+  it("opens the notebook editable, marking only that page, and saves on it", async () => {
+    const folder = "Pages/z9";
+    const { app, files, text, late, lateText, ipadStroke } = await iPadPageNotArrived(folder, "z9");
+    const session = new DevicePagesSession(app as never, "N.notebook.md", text, folder, DEVICE);
+    const load = session.load(await session.readFiles(), WIDTH);
+    expect(load.syncing).toBe(true);
+    expect(load.hold).toEqual({ locked: false, arriving: ["p3"] });
+    // Before #450 a single page not arrived held the whole notebook: no writer, nothing saved.
+    expect(session.writer).not.toBeNull();
+
+    load.doc.pages[2].strokes.push(stroke(load.doc));
+    const mine = load.doc.pages[2].strokes[0].id;
+    await session.save(load.doc, new Set(["p3"]));
+    expect(files.has(`${folder}/${pageFileName("p3", DEVICE)}`)).toBe(true);
+
+    // The iPad's file arrives: the page holds both strokes, and nothing is marked.
+    files.set(late, lateText);
+    const after = session.load(await session.readFiles(), WIDTH);
+    expect(after.hold).toEqual({ locked: false, arriving: [] });
+    expect(after.doc.pages.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
+    expect(after.doc.pages[2].strokes.map((s) => s.id).sort()).toEqual([ipadStroke, mine].sort());
+  });
+
+  it("still holds the whole notebook for a page file whose meta has not arrived", async () => {
+    const folder = "Pages/y8";
+    const { app, files, text, late, lateText } = await iPadPageNotArrived(folder, "y8");
+    files.set(late, lateText);
+    files.delete(`${folder}/_meta.ipad1111.md`);
+    const session = new DevicePagesSession(app as never, "N.notebook.md", text, folder, DEVICE);
+    const load = session.load(await session.readFiles(), WIDTH);
+    expect(load.unlisted).toEqual(["p3"]);
+    expect(load.hold.locked).toBe(true);
+    expect(session.writer).toBeNull();
+  });
+});

@@ -58,7 +58,7 @@ function makeView(pending: Ticks | null, pages: InkDocument, syncing = false) {
     devicePages: {
       path: PATH,
       readFiles: () => Promise.resolve(new Map()),
-      load: () => ({ doc: pages, newer: [], syncing }),
+      load: () => ({ doc: pages, newer: [], syncing, hold: { locked: syncing, arriving: [] } }),
     },
     devicePagesRead: 0,
     devicePagesLoading: false,
@@ -125,6 +125,7 @@ describe("InkView: ticks made in the note reach a notebook kept as page files (#
       doc: notebook("☐ Buy milk"),
       newer: ["p9"],
       syncing: false,
+      hold: { locked: false, arriving: [] },
     });
     await readPages(view);
     expect(boxText(view)).toBe("☑ Buy milk");

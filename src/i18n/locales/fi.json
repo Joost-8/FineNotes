@@ -3822,6 +3822,7 @@
   "surface.selectionBar.handwriting": "Käsiala",
   "surface.selectionBar.translate": "Käännä",
   "view.notice.devicePagesSyncing": "FineNotes: osa tämän muistikirjan sivuista ei ole vielä synkronoitunut, joten ne voivat näyttää puutteellisilta. Se pysyy täällä vain luettavana; sivut täydentyvät saapuessaan.",
+  "view.arrivingPage": "Synkronoidaan vielä toiselta laitteelta",
   "view.ask.doneOutline.one": "Jäsennys kirjoitettu: {count} merkintä",
   "view.ask.doneOutline.other": "Jäsennys kirjoitettu: {count} merkintää",
   "view.ask.doneOutlineAdded.one": "{count} merkintä lisätty jäsennykseen",

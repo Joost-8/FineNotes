@@ -3708,6 +3708,7 @@
   "surface.selectionBar.handwriting": "Chữ viết tay",
   "surface.selectionBar.translate": "Dịch",
   "view.notice.devicePagesSyncing": "FineNotes: một số trang của sổ tay này chưa đồng bộ xong nên có thể trông chưa đầy đủ. Sổ tay vẫn ở chế độ chỉ đọc tại đây; các trang sẽ hiện khi được tải về.",
+  "view.arrivingPage": "Vẫn đang đồng bộ từ thiết bị khác",
   "view.ask.doneOutline.other": "Đã viết dàn ý: {count} mục",
   "view.ask.doneOutlineAdded.other": "Đã thêm {count} mục vào dàn ý",
   "view.ask.doneUndid.other": "Đã hoàn tác thay đổi {list}",

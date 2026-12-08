@@ -57,7 +57,7 @@ export async function readClosedNotebook(
       );
       const texts = await session.readFiles();
       const load = session.load(texts, paperWidth);
-      if (load.syncing) throw new Error(t("notebooks.handwrite.errSyncing"));
+      if (load.hold.locked) throw new Error(t("notebooks.handwrite.errSyncing"));
       session.clock.raise(idsIn(load.doc));
       return load.doc;
     }
@@ -125,7 +125,7 @@ export async function editClosedNotebook<T>(
       );
       const texts = await session.readFiles();
       const load = session.load(texts, paperWidth);
-      if (load.syncing || !session.writer) {
+      if (load.hold.locked || !session.writer) {
         throw new Error(t("notebooks.handwrite.errSyncing"));
       }
       const result = await mutate(load.doc);

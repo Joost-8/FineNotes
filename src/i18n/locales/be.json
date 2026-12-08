@@ -4044,6 +4044,7 @@
   "surface.selectionBar.handwriting": "Почырк",
   "surface.selectionBar.translate": "Перакласці",
   "view.notice.devicePagesSyncing": "FineNotes: частка старонак гэтага сшытка яшчэ не скончыла сінхранізацыю, таму можа выглядаць няпоўнай. Тут ён застаецца толькі для чытання; старонкі дапаўняюцца па меры паступлення.",
+  "view.arrivingPage": "Яшчэ сінхранізуецца з іншай прылады",
   "view.ask.doneOutline.one": "Структуру запісана: {count} пункт",
   "view.ask.doneOutline.few": "Структуру запісана: {count} пункты",
   "view.ask.doneOutline.many": "Структуру запісана: {count} пунктаў",

@@ -3933,6 +3933,7 @@
   "surface.selectionBar.handwriting": "Рукопис",
   "surface.selectionBar.translate": "Преведи",
   "view.notice.devicePagesSyncing": "FineNotes: неке странице ове бележнице још нису завршиле синхронизацију, па могу изгледати непотпуно. Овде остаје само за читање; попуњавају се како пристижу.",
+  "view.arrivingPage": "Још се синхронизује са другог уређаја",
   "view.ask.doneOutline.one": "Написан је преглед: {count} ставка",
   "view.ask.doneOutline.few": "Написан је преглед: {count} ставке",
   "view.ask.doneOutline.other": "Написан је преглед: {count} ставки",
