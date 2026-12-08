@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "各ページの横",
   "notebooks.pdfImport.roomBelow": "各ページの下",
   "notebooks.pdfImport.summary": "{name} · 全{total}ページ。現在のページの後ろに追加されます。元のPDFは保持されます。",
+  "notebooks.pdfImport.summaryPlaced": "{name} · 全{total}ページ。元のPDFは保持されます。",
   "notebooks.pdfImport.pages": "ページ",
   "notebooks.pdfImport.allPages": "すべてのページ",
   "notebooks.pdfImport.selectedPages": "選択したページ",

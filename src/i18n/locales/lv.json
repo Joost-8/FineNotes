@@ -1250,6 +1250,7 @@
   "notebooks.pdfImport.roomBeside": "Blakus katrai lappusei",
   "notebooks.pdfImport.roomBelow": "Zem katras lappuses",
   "notebooks.pdfImport.summary": "{name} · {total} lappuses. Pievienotas aiz pašreizējās lappuses; sākotnējais PDF tiek saglabāts.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} lappuses. Sākotnējais PDF tiek saglabāts.",
   "notebooks.pdfImport.pages": "Lappuses",
   "notebooks.pdfImport.allPages": "Visas lappuses",
   "notebooks.pdfImport.selectedPages": "Atlasītās lappuses",

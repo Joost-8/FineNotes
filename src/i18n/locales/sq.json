@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Pranë çdo faqeje",
   "notebooks.pdfImport.roomBelow": "Poshtë çdo faqeje",
   "notebooks.pdfImport.summary": "{name} · {total} faqe. Shtohen pas faqes aktuale; PDF origjinale ruhet.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} faqe. PDF origjinale ruhet.",
   "notebooks.pdfImport.pages": "Faqet",
   "notebooks.pdfImport.allPages": "Të gjitha faqet",
   "notebooks.pdfImport.selectedPages": "Faqet e zgjedhura",

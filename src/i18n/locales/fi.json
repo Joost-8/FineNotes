@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Jokaisen sivun vieressä",
   "notebooks.pdfImport.roomBelow": "Jokaisen sivun alla",
   "notebooks.pdfImport.summary": "{name} · {total} sivua. Lisätään nykyisen sivun jälkeen; alkuperäinen PDF säilyy.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} sivua. Alkuperäinen PDF säilyy.",
   "notebooks.pdfImport.pages": "Sivut",
   "notebooks.pdfImport.allPages": "Kaikki sivut",
   "notebooks.pdfImport.selectedPages": "Valitut sivut",

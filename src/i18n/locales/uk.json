@@ -1283,6 +1283,7 @@
   "notebooks.pdfImport.roomBeside": "Поряд з кожною сторінкою",
   "notebooks.pdfImport.roomBelow": "Під кожною сторінкою",
   "notebooks.pdfImport.summary": "{name} · сторінок: {total}. Додається після поточної сторінки; оригінальний PDF зберігається.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · сторінок: {total}. Оригінальний PDF зберігається.",
   "notebooks.pdfImport.pages": "Сторінки",
   "notebooks.pdfImport.allPages": "Усі сторінки",
   "notebooks.pdfImport.selectedPages": "Вибрані сторінки",

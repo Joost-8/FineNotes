@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "Di sebelah setiap halaman",
   "notebooks.pdfImport.roomBelow": "Di bawah setiap halaman",
   "notebooks.pdfImport.summary": "{name} · {total} halaman. Ditambah selepas halaman semasa; PDF asal dikekalkan.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} halaman. PDF asal dikekalkan.",
   "notebooks.pdfImport.pages": "Halaman",
   "notebooks.pdfImport.allPages": "Semua halaman",
   "notebooks.pdfImport.selectedPages": "Halaman terpilih",

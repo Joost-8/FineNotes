@@ -1421,6 +1421,7 @@
   "notebooks.pdfImport.roomBeside": "Vedle každé stránky",
   "notebooks.pdfImport.roomBelow": "Pod každou stránkou",
   "notebooks.pdfImport.summary": "{name} · stránek: {total}. Přidáno za aktuální stránku; původní PDF zůstává zachováno.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · stránek: {total}. Původní PDF zůstává zachováno.",
   "notebooks.pdfImport.pages": "Stránky",
   "notebooks.pdfImport.allPages": "Všechny stránky",
   "notebooks.pdfImport.selectedPages": "Vybrané stránky",

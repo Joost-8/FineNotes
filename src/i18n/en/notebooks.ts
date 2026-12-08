@@ -516,6 +516,7 @@ export const notebooks = {
   "notebooks.pdfImport.title": "Import PDF",
   "notebooks.pdfImport.summary":
     "{name} · {total} pages. Added after the current page; the original PDF is preserved.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} pages. The original PDF is preserved.",
   "notebooks.pdfImport.pages": "Pages",
   "notebooks.pdfImport.allPages": "All pages",
   "notebooks.pdfImport.selectedPages": "Selected pages",

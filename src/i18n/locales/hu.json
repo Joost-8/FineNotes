@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Minden oldal mellett",
   "notebooks.pdfImport.roomBelow": "Minden oldal alatt",
   "notebooks.pdfImport.summary": "{name} · {total} oldal. Az aktuális oldal után kerül hozzáadásra; az eredeti PDF megmarad.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} oldal. Az eredeti PDF megmarad.",
   "notebooks.pdfImport.pages": "Oldalak",
   "notebooks.pdfImport.allPages": "Minden oldal",
   "notebooks.pdfImport.selectedPages": "Kijelölt oldalak",

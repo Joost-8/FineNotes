@@ -1421,6 +1421,7 @@
   "notebooks.pdfImport.roomBeside": "Побач з кожнай старонкай",
   "notebooks.pdfImport.roomBelow": "Пад кожнай старонкай",
   "notebooks.pdfImport.summary": "{name} · старонак: {total}. Дадаецца пасля бягучай старонкі; зыходны PDF захоўваецца.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · старонак: {total}. Зыходны PDF захоўваецца.",
   "notebooks.pdfImport.pages": "Старонкі",
   "notebooks.pdfImport.allPages": "Усе старонкі",
   "notebooks.pdfImport.selectedPages": "Выбраныя старонкі",

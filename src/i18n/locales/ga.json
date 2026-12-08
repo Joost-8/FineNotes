@@ -1488,6 +1488,7 @@
   "notebooks.pdfImport.roomBeside": "Cois gach leathanach",
   "notebooks.pdfImport.roomBelow": "Faoi gach leathanach",
   "notebooks.pdfImport.summary": "{name} · {total} leathanach. Curtha leis i ndiaidh an leathanaigh reatha; caomhnaítear an PDF bunaidh.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} leathanach. Caomhnaítear an PDF bunaidh.",
   "notebooks.pdfImport.pages": "Leathanaigh",
   "notebooks.pdfImport.allPages": "Gach leathanach",
   "notebooks.pdfImport.selectedPages": "Leathanaigh roghnaithe",

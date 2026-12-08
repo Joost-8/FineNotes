@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "ከእያንዳንዱ ገጽ አጠገብ",
   "notebooks.pdfImport.roomBelow": "ከእያንዳንዱ ገጽ በታች",
   "notebooks.pdfImport.summary": "{name} · {total} ገጾች። ከአሁኑ ገጽ በኋላ ይጨመራል፤ ዋናው PDF ይጠበቃል።",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} ገጾች። ዋናው PDF ይጠበቃል።",
   "notebooks.pdfImport.pages": "ገጾች",
   "notebooks.pdfImport.allPages": "ሁሉም ገጾች",
   "notebooks.pdfImport.selectedPages": "የተመረጡ ገጾች",

@@ -1555,6 +1555,7 @@
   "notebooks.pdfImport.roomBeside": "بجانب كل صفحة",
   "notebooks.pdfImport.roomBelow": "أسفل كل صفحة",
   "notebooks.pdfImport.summary": "{name} · {total} صفحة. تُضاف بعد الصفحة الحالية؛ ويُحفظ ملف PDF الأصلي.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} صفحة. يُحفظ ملف PDF الأصلي.",
   "notebooks.pdfImport.pages": "الصفحات",
   "notebooks.pdfImport.allPages": "كل الصفحات",
   "notebooks.pdfImport.selectedPages": "صفحات محددة",

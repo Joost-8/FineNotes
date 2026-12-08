@@ -33,6 +33,11 @@ export interface PdfImportOptions {
   arrange?: (firstPage: number, initial: ArrangedRoom | null) => Promise<ArrangedRoom | null>;
   /** A new notebook from the PDF: its summary, and Create where Import was. */
   create?: boolean;
+  /**
+   * Add page's Before / After / Last page chose where the pages go
+   * (FineNotes#443): the summary does not say "after the current page".
+   */
+  placed?: boolean;
 }
 
 /** Import PDF › From vault: the vault's folders, the PDFs in them, search on top (vault-file-picker.ts). */
@@ -80,6 +85,14 @@ export class PdfImportModal extends Modal {
     if (!options.arrange && this.room === "arrange") this.room = "none";
   }
 
+  /** Write on it's summary: where the pages go, unless Add page already chose that. */
+  private summary(): string {
+    const vars = { name: this.name, total: this.total };
+    return this.options.placed
+      ? t("notebooks.pdfImport.summaryPlaced", vars)
+      : t("notebooks.pdfImport.summary", vars);
+  }
+
   override onOpen(): void {
     this.titleEl.setText(
       t(this.options.create ? "notebooks.menu.newFromPdf" : "notebooks.pdfImport.title"),
@@ -90,7 +103,7 @@ export class PdfImportModal extends Modal {
       text:
         this.keepBeside || this.options.create
           ? tn("notebooks.pdfImport.size", this.total, { name: this.name })
-          : t("notebooks.pdfImport.summary", { name: this.name, total: this.total }),
+          : this.summary(),
     });
     if (this.keepBeside) this.chooseHow(this.keepBeside, summary);
     else this.choosePages();
@@ -142,7 +155,7 @@ export class PdfImportModal extends Modal {
     write.addEventListener("click", () => {
       if (this.busy) return;
       choices.remove();
-      summary.setText(t("notebooks.pdfImport.summary", { name: this.name, total: this.total }));
+      summary.setText(this.summary());
       this.choosePages();
     });
   }

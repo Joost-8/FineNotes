@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "کنار هر صفحه",
   "notebooks.pdfImport.roomBelow": "زیر هر صفحه",
   "notebooks.pdfImport.summary": "{name} · {total} صفحه. پس از صفحهٔ فعلی افزوده می‌شود؛ PDF اصلی حفظ می‌شود.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} صفحه. PDF اصلی حفظ می‌شود.",
   "notebooks.pdfImport.pages": "صفحه‌ها",
   "notebooks.pdfImport.allPages": "همهٔ صفحه‌ها",
   "notebooks.pdfImport.selectedPages": "صفحه‌های انتخاب‌شده",

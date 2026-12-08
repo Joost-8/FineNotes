@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Naast elke pagina",
   "notebooks.pdfImport.roomBelow": "Onder elke pagina",
   "notebooks.pdfImport.summary": "{name} · {total} pagina's. Toegevoegd na de huidige pagina; de originele PDF blijft behouden.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} pagina's. De originele PDF blijft behouden.",
   "notebooks.pdfImport.pages": "Pagina's",
   "notebooks.pdfImport.allPages": "Alle pagina's",
   "notebooks.pdfImport.selectedPages": "Geselecteerde pagina's",

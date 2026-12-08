@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "每页旁边",
   "notebooks.pdfImport.roomBelow": "每页下方",
   "notebooks.pdfImport.summary": "{name} · 共 {total} 页。将添加在当前页之后；原始 PDF 会保留。",
+  "notebooks.pdfImport.summaryPlaced": "{name} · 共 {total} 页。原始 PDF 会保留。",
   "notebooks.pdfImport.pages": "页面",
   "notebooks.pdfImport.allPages": "所有页面",
   "notebooks.pdfImport.selectedPages": "所选页面",

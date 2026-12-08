@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "Bên cạnh mỗi trang",
   "notebooks.pdfImport.roomBelow": "Bên dưới mỗi trang",
   "notebooks.pdfImport.summary": "{name} · {total} trang. Được thêm sau trang hiện tại; PDF gốc được giữ nguyên.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} trang. PDF gốc được giữ nguyên.",
   "notebooks.pdfImport.pages": "Trang",
   "notebooks.pdfImport.allPages": "Tất cả các trang",
   "notebooks.pdfImport.selectedPages": "Các trang đã chọn",

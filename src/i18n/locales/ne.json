@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "हरेक पृष्ठको छेउमा",
   "notebooks.pdfImport.roomBelow": "हरेक पृष्ठको तल",
   "notebooks.pdfImport.summary": "{name} · {total} पृष्ठ। हालको पृष्ठपछि थपिन्छ; मूल PDF जस्ताको तस्तै रहन्छ।",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} पृष्ठ। मूल PDF जस्ताको तस्तै रहन्छ।",
   "notebooks.pdfImport.pages": "पृष्ठहरू",
   "notebooks.pdfImport.allPages": "सबै पृष्ठहरू",
   "notebooks.pdfImport.selectedPages": "चयन गरिएका पृष्ठहरू",

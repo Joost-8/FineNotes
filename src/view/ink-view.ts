@@ -9957,6 +9957,7 @@ export class InkView extends TextFileView {
               initial,
               label: name,
             }),
+          placed: place !== undefined,
         },
       ).open();
     } catch (error) {

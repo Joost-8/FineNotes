@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "각 페이지 옆",
   "notebooks.pdfImport.roomBelow": "각 페이지 아래",
   "notebooks.pdfImport.summary": "{name} · {total}페이지. 현재 페이지 뒤에 추가돼요. 원본 PDF는 그대로 보존돼요.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total}페이지. 원본 PDF는 그대로 보존돼요.",
   "notebooks.pdfImport.pages": "페이지",
   "notebooks.pdfImport.allPages": "모든 페이지",
   "notebooks.pdfImport.selectedPages": "선택한 페이지",

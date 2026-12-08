@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "თითოეული გვერდის გვერდით",
   "notebooks.pdfImport.roomBelow": "თითოეული გვერდის ქვემოთ",
   "notebooks.pdfImport.summary": "{name} · {total} გვერდი. ემატება მიმდინარე გვერდის შემდეგ; ორიგინალი PDF შენარჩუნებულია.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} გვერდი. ორიგინალი PDF შენარჩუნებულია.",
   "notebooks.pdfImport.pages": "გვერდები",
   "notebooks.pdfImport.allPages": "ყველა გვერდი",
   "notebooks.pdfImport.selectedPages": "არჩეული გვერდები",

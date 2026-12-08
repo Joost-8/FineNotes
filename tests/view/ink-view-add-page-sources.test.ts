@@ -43,6 +43,7 @@ const dialogs: Array<{
   name: string;
   pages: number;
   add: (pages: number[], room: string) => Promise<boolean>;
+  placed?: boolean;
 }> = [];
 vi.mock("../../src/view/pdf-import-modal", () => ({
   PdfImportModal: class {
@@ -51,8 +52,10 @@ vi.mock("../../src/view/pdf-import-modal", () => ({
       name: string,
       pages: number,
       add: (pages: number[], room: string) => Promise<boolean>,
+      _keepBeside?: unknown,
+      options?: { placed?: boolean },
     ) {
-      dialogs.push({ name, pages, add });
+      dialogs.push({ name, pages, add, placed: options?.placed });
     }
     open(): void {}
   },
@@ -157,7 +160,8 @@ describe("From a PDF or picture… (FineNotes#443)", () => {
     await settle();
     await settle();
     expect(dialogs).toHaveLength(1);
-    expect(dialogs[0]).toMatchObject({ name: "Lecture 3.pdf", pages: 2 });
+    // Add page chose the place, so the dialog does not say "after the current page".
+    expect(dialogs[0]).toMatchObject({ name: "Lecture 3.pdf", pages: 2, placed: true });
     await expect(dialogs[0].add([0, 1], "none")).resolves.toBe(true);
     expect(ids(doc)).toEqual(["p4", "p5", "p1", "p2", "p3"]);
     expect(doc.pages[0].backdrop).toMatchObject({ kind: "pdf", page: 0 });

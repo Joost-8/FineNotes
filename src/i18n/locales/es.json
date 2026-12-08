@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Junto a cada página",
   "notebooks.pdfImport.roomBelow": "Debajo de cada página",
   "notebooks.pdfImport.summary": "{name} · {total} páginas. Se añaden después de la página actual; el PDF original se conserva.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} páginas. El PDF original se conserva.",
   "notebooks.pdfImport.pages": "Páginas",
   "notebooks.pdfImport.allPages": "Todas las páginas",
   "notebooks.pdfImport.selectedPages": "Páginas seleccionadas",

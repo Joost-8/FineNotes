@@ -1421,6 +1421,7 @@
   "notebooks.pdfImport.roomBeside": "Obok każdej strony",
   "notebooks.pdfImport.roomBelow": "Pod każdą stroną",
   "notebooks.pdfImport.summary": "{name} · stron: {total}. Dodane po bieżącej stronie; oryginalny PDF zostaje zachowany.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · stron: {total}. Oryginalny PDF zostaje zachowany.",
   "notebooks.pdfImport.pages": "Strony",
   "notebooks.pdfImport.allPages": "Wszystkie strony",
   "notebooks.pdfImport.selectedPages": "Wybrane strony",

@@ -1354,6 +1354,7 @@
   "notebooks.pdfImport.roomBeside": "ליד כל עמוד",
   "notebooks.pdfImport.roomBelow": "מתחת לכל עמוד",
   "notebooks.pdfImport.summary": "{name} · {total} עמודים. נוספו אחרי העמוד הנוכחי; ה-PDF המקורי נשמר.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} עמודים. ה-PDF המקורי נשמר.",
   "notebooks.pdfImport.pages": "עמודים",
   "notebooks.pdfImport.allPages": "כל העמודים",
   "notebooks.pdfImport.selectedPages": "עמודים נבחרים",

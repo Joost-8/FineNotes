@@ -1354,6 +1354,7 @@
   "notebooks.pdfImport.roomBeside": "Поред сваке странице",
   "notebooks.pdfImport.roomBelow": "Испод сваке странице",
   "notebooks.pdfImport.summary": "{name} · страница: {total}. Додаје се после тренутне странице; оригинални PDF се чува.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · страница: {total}. Оригинални PDF се чува.",
   "notebooks.pdfImport.pages": "Странице",
   "notebooks.pdfImport.allPages": "Све странице",
   "notebooks.pdfImport.selectedPages": "Изабране странице",

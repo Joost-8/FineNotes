@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "ข้างทุกหน้า",
   "notebooks.pdfImport.roomBelow": "ใต้ทุกหน้า",
   "notebooks.pdfImport.summary": "{name} · {total} หน้า เพิ่มต่อจากหน้าปัจจุบัน PDF ต้นฉบับจะยังอยู่ครบ",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} หน้า PDF ต้นฉบับจะยังอยู่ครบ",
   "notebooks.pdfImport.pages": "หน้า",
   "notebooks.pdfImport.allPages": "ทุกหน้า",
   "notebooks.pdfImport.selectedPages": "หน้าที่เลือก",

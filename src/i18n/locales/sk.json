@@ -1421,6 +1421,7 @@
   "notebooks.pdfImport.roomBeside": "Vedľa každej strany",
   "notebooks.pdfImport.roomBelow": "Pod každou stranou",
   "notebooks.pdfImport.summary": "{name} · strán: {total}. Pridané za aktuálnu stranu; pôvodné PDF zostáva zachované.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · strán: {total}. Pôvodné PDF zostáva zachované.",
   "notebooks.pdfImport.pages": "Strany",
   "notebooks.pdfImport.allPages": "Všetky strany",
   "notebooks.pdfImport.selectedPages": "Vybrané strany",

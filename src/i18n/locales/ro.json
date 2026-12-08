@@ -1354,6 +1354,7 @@
   "notebooks.pdfImport.roomBeside": "Lângă fiecare pagină",
   "notebooks.pdfImport.roomBelow": "Sub fiecare pagină",
   "notebooks.pdfImport.summary": "{name} · {total} pagini. Adăugate după pagina curentă; PDF-ul original este păstrat.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} pagini. PDF-ul original este păstrat.",
   "notebooks.pdfImport.pages": "Pagini",
   "notebooks.pdfImport.allPages": "Toate paginile",
   "notebooks.pdfImport.selectedPages": "Paginile selectate",

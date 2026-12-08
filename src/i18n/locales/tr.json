@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Her sayfanın yanında",
   "notebooks.pdfImport.roomBelow": "Her sayfanın altında",
   "notebooks.pdfImport.summary": "{name} · {total} sayfa. Geçerli sayfadan sonra eklenir; özgün PDF korunur.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} sayfa. Özgün PDF korunur.",
   "notebooks.pdfImport.pages": "Sayfalar",
   "notebooks.pdfImport.allPages": "Tüm sayfalar",
   "notebooks.pdfImport.selectedPages": "Seçilen sayfalar",

@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Har bir sahifa yonida",
   "notebooks.pdfImport.roomBelow": "Har bir sahifa ostida",
   "notebooks.pdfImport.summary": "{name} · {total} ta sahifa. Joriy sahifadan keyin qoʻshiladi; asl PDF saqlanib qoladi.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} ta sahifa. Asl PDF saqlanib qoladi.",
   "notebooks.pdfImport.pages": "Sahifalar",
   "notebooks.pdfImport.allPages": "Hamma sahifalar",
   "notebooks.pdfImport.selectedPages": "Tanlangan sahifalar",

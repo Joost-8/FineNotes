@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Bredvid varje sida",
   "notebooks.pdfImport.roomBelow": "Under varje sida",
   "notebooks.pdfImport.summary": "{name} · {total} sidor. Läggs till efter den aktuella sidan; den ursprungliga PDF-filen bevaras.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} sidor. Den ursprungliga PDF-filen bevaras.",
   "notebooks.pdfImport.pages": "Sidor",
   "notebooks.pdfImport.allPages": "Alla sidor",
   "notebooks.pdfImport.selectedPages": "Valda sidor",

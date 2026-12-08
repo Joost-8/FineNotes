@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "Ved siden av hver side",
   "notebooks.pdfImport.roomBelow": "Under hver side",
   "notebooks.pdfImport.summary": "{name} · {total} sider. Legges til etter gjeldende side; den opprinnelige PDF-en bevares.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} sider. Den opprinnelige PDF-en bevares.",
   "notebooks.pdfImport.pages": "Sider",
   "notebooks.pdfImport.allPages": "Alle sider",
   "notebooks.pdfImport.selectedPages": "Valgte sider",

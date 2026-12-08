@@ -1220,6 +1220,7 @@
   "notebooks.pdfImport.roomBeside": "ក្បែរគ្រប់ទំព័រ",
   "notebooks.pdfImport.roomBelow": "ក្រោមគ្រប់ទំព័រ",
   "notebooks.pdfImport.summary": "{name} · {total} ទំព័រ។ បានបន្ថែមបន្ទាប់ពីទំព័របច្ចុប្បន្ន៖ PDF ដើមត្រូវបានរក្សា។",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} ទំព័រ។ PDF ដើមត្រូវបានរក្សា។",
   "notebooks.pdfImport.pages": "ទំព័រ",
   "notebooks.pdfImport.allPages": "ទំព័រទាំងអស់",
   "notebooks.pdfImport.selectedPages": "ទំព័រដែលបានជ្រើស",

@@ -1287,6 +1287,7 @@
   "notebooks.pdfImport.roomBeside": "প্রতিটি পাতার পাশে",
   "notebooks.pdfImport.roomBelow": "প্রতিটি পাতার নিচে",
   "notebooks.pdfImport.summary": "{name} · {total}টি পাতা। বর্তমান পাতার পরে যোগ হয়; আসল PDF সংরক্ষিত থাকে।",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total}টি পাতা। আসল PDF সংরক্ষিত থাকে।",
   "notebooks.pdfImport.pages": "পাতা",
   "notebooks.pdfImport.allPages": "সব পাতা",
   "notebooks.pdfImport.selectedPages": "নির্বাচিত পাতা",
