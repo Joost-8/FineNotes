@@ -68,17 +68,19 @@ describe("CommandKeyWatch", () => {
 
   it("listens to a window's keys and focus and its document's visibility, until stopped", () => {
     const fake = (visibilityState = "visible") => {
-      const listeners = new Map<string, Set<(event: never) => void>>();
+      type Listener = EventListenerOrEventListenerObject | null;
+      const listeners = new Map<string, Set<Listener>>();
       return {
         visibilityState,
-        addEventListener: (type: string, listener: (event: never) => void) => {
+        addEventListener: (type: string, listener: Listener) => {
           listeners.set(type, (listeners.get(type) ?? new Set()).add(listener));
         },
-        removeEventListener: (type: string, listener: (event: never) => void) => {
+        removeEventListener: (type: string, listener: Listener) => {
           listeners.get(type)?.delete(listener);
         },
         emit: (type: string, event: unknown = {}) => {
-          for (const listener of listeners.get(type) ?? []) listener(event as never);
+          for (const listener of listeners.get(type) ?? [])
+            (listener as EventListener)(event as Event);
         },
         get count() {
           return [...listeners.values()].reduce((sum, set) => sum + set.size, 0);
@@ -116,8 +118,40 @@ describe("CommandKeyWatch", () => {
     watch.keyDown(key("Control", { metaKey: true, ctrlKey: true }));
     expect(watch.held(MAC)).toBe(true);
     expect(watch.held(PC)).toBe(true);
-    watch.forget();
+    watch.forget("blur");
     expect(watch.held(MAC)).toBe(false);
     expect(watch.held(PC)).toBe(false);
+  });
+
+  it("agrees with a press only on a key it saw held, and counts the presses it refused", () => {
+    const watch = new CommandKeyWatch();
+    // A press that reports nothing is no disagreement.
+    expect(watch.agrees({ metaKey: false, ctrlKey: false }, MAC)).toBe(false);
+    expect(watch.agrees({ metaKey: true, ctrlKey: false }, MAC)).toBe(false);
+    expect(watch.agrees({ metaKey: false, ctrlKey: true }, PC)).toBe(false);
+    expect(watch.report().refused).toBe(2);
+    watch.keyDown(key("Meta", { metaKey: true }));
+    expect(watch.agrees({ metaKey: true, ctrlKey: false }, MAC)).toBe(true);
+    // Held, but the press says it is up: the press wins.
+    expect(watch.agrees({ metaKey: false, ctrlKey: false }, MAC)).toBe(false);
+    expect(watch.report().refused).toBe(2);
+  });
+
+  it("reports what it holds and what let go of it last", () => {
+    const watch = new CommandKeyWatch();
+    expect(watch.report()).toEqual({ meta: false, ctrl: false, letGo: null, refused: 0 });
+    watch.keyDown(key("Meta", { metaKey: true }));
+    expect(watch.report()).toMatchObject({ meta: true, letGo: null });
+    watch.keyUp(key("Meta"));
+    expect(watch.report()).toMatchObject({ meta: false, letGo: "key-up" });
+    watch.keyDown(key("Control", { ctrlKey: true }));
+    watch.keyDown(key("a"));
+    expect(watch.report()).toMatchObject({ ctrl: false, letGo: "other-key" });
+    watch.keyDown(key("Meta", { metaKey: true }));
+    watch.forget("hidden");
+    expect(watch.report().letGo).toBe("hidden");
+    // Nothing held: forgetting again says nothing new.
+    watch.forget("blur");
+    expect(watch.report().letGo).toBe("hidden");
   });
 });

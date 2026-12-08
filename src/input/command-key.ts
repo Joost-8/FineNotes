@@ -16,8 +16,8 @@
  * known to report it stale, but one rule for both keys keeps a chord meaning
  * one thing everywhere.
  *
- * Pure: no DOM globals, no Obsidian. The surface hands `listen` its window
- * and document.
+ * Pure: no DOM globals (DOM types only), no Obsidian. The surface hands
+ * `listen` its window and document.
  */
 
 /** The parts of a `KeyboardEvent` this module reads. */
@@ -28,18 +28,33 @@ export interface KeyInput {
 }
 
 /** What `listen` needs of a window or a document: its listeners. */
-export interface KeyEventSource {
-  addEventListener(type: string, listener: (event: never) => void, capture?: boolean): void;
-  removeEventListener(type: string, listener: (event: never) => void, capture?: boolean): void;
-}
+export type KeyEventSource = Pick<EventTarget, "addEventListener" | "removeEventListener">;
 
 /** `KeyboardEvent.key` of Cmd (macOS, iPadOS) and the Windows key; some engines said "OS". */
 const META_KEYS: ReadonlySet<string> = new Set(["Meta", "OS"]);
 const CONTROL_KEY = "Control";
 
+/** What last let go of a held Cmd or Ctrl. */
+export type LetGo = "key-up" | "other-key" | "blur" | "hidden";
+
+/**
+ * The watch, for the diagnostics: what it holds now, what let go last, and
+ * how many checks of a press found Cmd or Ctrl reported but not seen (each
+ * refused the lasso; one press is checked two or three times). With Cmd stuck again on a device, this says whether the watch was
+ * stuck too (`meta` true, nothing let go) or the page never heard the key.
+ */
+export interface CommandKeyReport {
+  meta: boolean;
+  ctrl: boolean;
+  letGo: LetGo | null;
+  refused: number;
+}
+
 export class CommandKeyWatch {
   private meta = false;
   private ctrl = false;
+  private letGo: LetGo | null = null;
+  private refused = 0;
 
   /**
    * A key went down. Cmd or Ctrl itself is now held; any other key says,
@@ -47,20 +62,26 @@ export class CommandKeyWatch {
    * key away here: it may be the stale one.
    */
   keyDown(event: KeyInput): void {
-    this.meta = META_KEYS.has(event.key) || (this.meta && event.metaKey);
-    this.ctrl = event.key === CONTROL_KEY || (this.ctrl && event.ctrlKey);
+    this.set(
+      META_KEYS.has(event.key) || (this.meta && event.metaKey),
+      event.key === CONTROL_KEY || (this.ctrl && event.ctrlKey),
+      "other-key",
+    );
   }
 
   /** A key came up: Cmd's or Ctrl's own key-up lets go of it, and so does any key without its flag. */
   keyUp(event: KeyInput): void {
-    this.meta = this.meta && !META_KEYS.has(event.key) && event.metaKey;
-    this.ctrl = this.ctrl && event.key !== CONTROL_KEY && event.ctrlKey;
+    const own = META_KEYS.has(event.key) || event.key === CONTROL_KEY;
+    this.set(
+      this.meta && !META_KEYS.has(event.key) && event.metaKey,
+      this.ctrl && event.key !== CONTROL_KEY && event.ctrlKey,
+      own ? "key-up" : "other-key",
+    );
   }
 
   /** The window lost focus or the page was hidden: a key-up may go elsewhere, so nothing is held. */
-  forget(): void {
-    this.meta = false;
-    this.ctrl = false;
+  forget(why: "blur" | "hidden"): void {
+    this.set(false, false, why);
   }
 
   /** Whether the command key is held: Cmd where `mac`, else Ctrl. */
@@ -69,15 +90,37 @@ export class CommandKeyWatch {
   }
 
   /**
+   * Whether a press that reports the command key (Cmd where `mac`, else
+   * Ctrl) has it held as this window saw it. One that reports it unseen is
+   * counted for the diagnostics.
+   */
+  agrees(press: Pick<KeyInput, "metaKey" | "ctrlKey">, mac: boolean): boolean {
+    const reported = mac ? press.metaKey : press.ctrlKey;
+    if (reported && !this.held(mac)) this.refused++;
+    return reported && this.held(mac);
+  }
+
+  report(): CommandKeyReport {
+    return { meta: this.meta, ctrl: this.ctrl, letGo: this.letGo, refused: this.refused };
+  }
+
+  private set(meta: boolean, ctrl: boolean, why: LetGo): void {
+    if ((this.meta && !meta) || (this.ctrl && !ctrl)) this.letGo = why;
+    this.meta = meta;
+    this.ctrl = ctrl;
+  }
+
+  /**
    * Hear `win`'s keys (in the capture phase, before anything can stop them),
    * its losing focus, and `doc` hidden. Returns the call that stops.
    */
   listen(win: KeyEventSource, doc: KeyEventSource & { visibilityState: string }): () => void {
-    const down = (event: KeyInput): void => this.keyDown(event);
-    const up = (event: KeyInput): void => this.keyUp(event);
-    const blur = (): void => this.forget();
+    // Only key events are listened for here, so every event is one.
+    const down = (event: Event): void => this.keyDown(event as KeyboardEvent);
+    const up = (event: Event): void => this.keyUp(event as KeyboardEvent);
+    const blur = (): void => this.forget("blur");
     const shown = (): void => {
-      if (doc.visibilityState === "hidden") this.forget();
+      if (doc.visibilityState === "hidden") this.forget("hidden");
     };
     win.addEventListener("keydown", down, true);
     win.addEventListener("keyup", up, true);

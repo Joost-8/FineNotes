@@ -72,9 +72,9 @@ export interface PressContext {
   mac: boolean;
   /**
    * The command key (Cmd where `mac`, else Ctrl) was seen going down in this
-   * window and is not known to be up (`command-key.ts`). A press's own
-   * `metaKey`/`ctrlKey` lassos only then: WebKit can report Cmd long after
-   * it was let go (FineNotes#439).
+   * window and is not known to be up (`command-key.ts`'s `agrees`). A
+   * press's own `metaKey`/`ctrlKey` lassos only then: WebKit can report Cmd
+   * long after it was let go (FineNotes#439).
    */
   commandHeld: boolean;
   barrel: BarrelAction;

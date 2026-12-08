@@ -3960,7 +3960,7 @@ describe("Cmd or Ctrl on a press counts only when its key was seen going down (F
   /** A surface listening to a window of its own, as `bindWindow` does when it opens. */
   function surface() {
     const win = target();
-    const doc = target({ defaultView: win, visibilityState: "visible" });
+    const doc = { ...target({ defaultView: win }), visibilityState: "visible" };
     const s = surfaceWith({
       practice: null,
       cellEdit: null,
