@@ -1842,6 +1842,15 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ),
             "ownFolder",
           ),
+          this.tile(
+            toggle(
+              "promptForSharedPdfs",
+              t("settings.sharedPdf.name"),
+              t("settings.sharedPdf.line"),
+              ["share", "share sheet", "import into vault", "pdf", "folder", "phone", "tablet"],
+            ),
+            "file-input",
+          ),
           // Shortcuts exist on Apple devices only.
           ...(this.apple
             ? [

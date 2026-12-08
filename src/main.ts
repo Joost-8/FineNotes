@@ -168,6 +168,7 @@ import {
   generateCodeVerifier,
 } from "./recognition/openrouter-auth";
 import { INBOX_FOLDER, InboxRuns, isInboxPdf } from "./model/inbox";
+import { PdfSharePrompt } from "./view/pdf-share-prompt";
 import {
   FINENOTES_LINK_ACTION,
   parseFinenotesLink,
@@ -997,6 +998,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.app.workspace.onLayoutReady(() => {
       this.startup.mark("layout ready");
       this.startInbox();
+      this.startSharedPdfPrompt();
       const timer = window.setTimeout(() => {
         const began = performance.now();
         void this.grape.bridge().finally(() => {
@@ -4557,6 +4559,21 @@ export default class GoodObsidianPlugin extends Plugin {
       }
       this.sweepInbox();
     })();
+  }
+
+  /** A PDF shared into the vault becomes a notebook in a folder the person picks (view/pdf-share-prompt.ts). */
+  private startSharedPdfPrompt(): void {
+    new PdfSharePrompt(this, {
+      enabled: () => Platform.isMobile && this.settings.promptForSharedPdfs,
+      importPdf: (pdf, folder) =>
+        this.createNotebookFromPdfBytes(
+          pdf.basename,
+          this.pdfNotebookChoices(),
+          folder,
+          () => this.app.vault.readBinary(pdf),
+          { move: pdf },
+        ),
+    }).start();
   }
 
   private sweepInbox(): void {
