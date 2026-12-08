@@ -85,6 +85,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Importing from Goodnotes brings its shapes over: lines, rectangles, circles and ellipses, triangles, stars, curves and straight highlighter lines, made with the Shapes tool or by holding the pen. They were dropped without a word before; now each is a FineNotes shape in its own colour and width, where Goodnotes drew it (FineNotes#442).
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).

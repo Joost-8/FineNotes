@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Stroke } from "../../src/model/document";
 import {
   GOODNOTES_UNITS_PER_MM,
   GoodnotesError,
@@ -1328,5 +1331,122 @@ describe("readGoodnotes: what FineNotes cannot hold, approximated", () => {
     expect(
       readGoodnotes(notebook([{ id: PAGE_A, template: "T-RULED", order: "a" }]), "").pageText,
     ).toBeUndefined();
+  });
+});
+
+describe("readGoodnotes: shapes (FineNotes#442)", () => {
+  /**
+   * The header and body records of ten strokes Goodnotes made into shapes,
+   * cut byte for byte from two real notebooks (`fixtures/README.md`): a
+   * rectangle, a five-point star, a straight highlighter line, two turned
+   * ellipses and a triangle, then a curve, a deleted line, a highlighter
+   * line and a line. Their point data is empty; the shape is field 9.
+   */
+  const SHAPES = new Uint8Array(
+    readFileSync(join(__dirname, "fixtures", "goodnotes-shapes.notes")),
+  );
+  const imported = (): Stroke[] => {
+    const files = notebook([{ id: PAGE_A, template: "T-RULED", order: "a" }]);
+    files.set(`notes/${layerId(PAGE_A)}`, SHAPES);
+    const result = readGoodnotes(files, "");
+    expect(result.warnings).toEqual([]);
+    return result.doc.pages[0].strokes;
+  };
+  /** A stroke's points back in Goodnotes units. */
+  const xy = (s: Stroke): Array<[number, number]> => {
+    const out: Array<[number, number]> = [];
+    for (let i = 0; i + 1 < s.pts.length; i += 3) out.push([s.pts[i] / K, s.pts[i + 1] / K]);
+    return out;
+  };
+  const box = (s: Stroke): [number, number, number, number] => {
+    const p = xy(s);
+    const xs = p.map((q) => q[0]);
+    const ys = p.map((q) => q[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  };
+
+  it("brings every live shape over as a shape stroke, the deleted one left out", () => {
+    const strokes = imported();
+    expect(strokes.map((s) => s.shape)).toEqual([
+      "rect",
+      "polygon",
+      "line",
+      "ellipse",
+      "triangle",
+      "ellipse",
+      "path",
+      "line",
+      "line",
+    ]);
+    expect(strokes.map((s) => s.tool)).toEqual([
+      "pen",
+      "pen",
+      "highlighter",
+      "pen",
+      "pen",
+      "pen",
+      "pen",
+      "highlighter",
+      "pen",
+    ]);
+  });
+
+  it("puts each where Goodnotes drew it, at its width and in its colour", () => {
+    const [rect, star, marker, upright, triangle, flat, curve, marker2, line] = imported();
+    // The rectangle: centre (53.6, 326.9), 15.6 × 11.51 across.
+    const expected = [45.8, 321.145, 61.4, 332.655];
+    box(rect).forEach((v, i) => expect(v).toBeCloseTo(expected[i], 1));
+    expect(rect.pts).toHaveLength(5 * 3);
+    expect(rect.color).toBe("#82218b");
+    expect(rect.size).toBeCloseTo(1.039 * K, 1);
+    // The star and the triangle keep their corners, closed.
+    expect(xy(star)).toHaveLength(6);
+    expect(xy(star)[0]).toEqual(xy(star)[5]);
+    expect(xy(triangle).map(([x, y]) => [Math.round(x), Math.round(y)])).toEqual([
+      [90, 322],
+      [81, 331],
+      [95, 331],
+      [90, 322],
+    ]);
+    // The highlighter lines keep their ends and their full width.
+    expect(xy(marker).map(([x, y]) => [Math.round(x), Math.round(y)])).toEqual([
+      [206, 189],
+      [357, 189],
+    ]);
+    expect(marker.size).toBeCloseTo(36 * K, 1);
+    expect(marker2.size).toBeCloseTo(24 * K, 1);
+    expect(line.size).toBeCloseTo(1.819 * K, 1);
+    // An ellipse is its centre, its radii and its turn: the upright one
+    // (turned -1.324 rad) is taller than wide, the flat one (-0.178) wider
+    // and, as Goodnotes drew it, higher at its right end.
+    expect(xy(upright)).toHaveLength(65);
+    const [ux0, uy0, ux1, uy1] = box(upright);
+    expect((ux0 + ux1) / 2).toBeCloseTo(115, 0);
+    expect((uy0 + uy1) / 2).toBeCloseTo(329.4, 0);
+    expect(uy1 - uy0).toBeGreaterThan(2 * 8.5);
+    expect(ux1 - ux0).toBeLessThan(2 * 6.5);
+    const [fx0, fy0, fx1, fy1] = box(flat);
+    expect(fx1 - fx0).toBeGreaterThan(2 * 10.5);
+    expect(fy1 - fy0).toBeLessThan(2 * 6.5);
+    const rightmost = xy(flat).reduce((a, b) => (b[0] > a[0] ? b : a));
+    const leftmost = xy(flat).reduce((a, b) => (b[0] < a[0] ? b : a));
+    expect(rightmost[1]).toBeLessThan(leftmost[1]);
+    // The curve: from (237.9, 184.7) to (468.6, 196.7), drawn towards its
+    // control point (373.9, 109.9); its highest point is about half way there.
+    const c = xy(curve);
+    expect(c.length).toBeGreaterThanOrEqual(25);
+    expect(c[0][0]).toBeCloseTo(237.9, 1);
+    expect(c[c.length - 1][0]).toBeCloseTo(468.6, 1);
+    expect(Math.min(...c.map((p) => p[1]))).toBeCloseTo(150, 0);
+  });
+
+  it("writes shapes FineNotes reads back as the same shapes", () => {
+    const files = notebook([{ id: PAGE_A, template: "T-RULED", order: "a" }]);
+    files.set(`notes/${layerId(PAGE_A)}`, SHAPES);
+    const { doc } = readGoodnotes(files, "");
+    // Pressure is kept as a byte, so 0.5 comes back as 128/255: compare the rest.
+    const look = (s: Stroke) => ({ ...s, pts: xy(s).flat() });
+    const back = decodeDocument(encodeDocument(doc)).pages[0].strokes.map(look);
+    expect(back).toEqual(doc.pages[0].strokes.map(look));
   });
 });
