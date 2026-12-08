@@ -266,6 +266,19 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
     expect(drawsPenHoverCursor({ isLinux: true, isMobile: true })).toBe(false);
   });
 
+  it("never takes the Linux path on Android, whatever it calls itself (#427)", () => {
+    // Obsidian's Platform on an Android tablet: mobile, and Linux or not
+    // (its user agent says "Linux; Android"). Neither the page's drawn
+    // cursor nor `is-pen-pointer` (pen-hover-state.ts) is set up there, and
+    // the page keeps the system's own cursor, as before #427.
+    for (const isLinux of [true, false]) {
+      const android = { isLinux, isMobile: true, isIosApp: false };
+      expect(drawsPenHoverCursor(android)).toBe(false);
+      expect(penCursorStyleFor("ink", android)).toBe("arrow");
+      expect(penCursorStyleFor("crosshair", android)).toBe("arrow");
+    }
+  });
+
   it("is drawn on the iPad too, where a hovering Pencil shows nothing (#353)", () => {
     const iPad = { isLinux: false, isMobile: true, isIosApp: true };
     expect(drawsPenHoverCursor(iPad)).toBe(true);
