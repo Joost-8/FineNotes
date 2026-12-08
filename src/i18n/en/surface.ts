@@ -293,6 +293,7 @@ export const surface = {
   "surface.shapeType.diamond": "Diamond",
   "surface.shapeType.roundedRectangle": "Rounded rectangle",
   "surface.selectionBar.turnInto": "Turn into",
+  "surface.selectionBar.moveToLayer": "Move to layer",
   "surface.pageTab.open": "Open {label}",
   "surface.pageIndicator": "{page} of {total}",
   "surface.slideIndicator": "Slide {page} of {total}",

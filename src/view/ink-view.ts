@@ -575,6 +575,8 @@ import { inkFileSuffix, stripInkSuffix, uniqueFileName } from "../model/new-note
 import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-package";
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
+import { BoardLayersHost } from "./board-layers-host";
+import { hasLayers } from "../model/layers";
 import { ShortcutsModal } from "../ui/shortcuts-modal";
 import { SHORTCUT_GROUPS } from "../model/shortcuts";
 import { boundShortcutGroups } from "../model/shortcut-bindings";
@@ -870,6 +872,15 @@ export class InkView extends TextFileView {
   private sidebar: PageSidebar | null = null;
   /** The ⋯ panel, while open. */
   private morePanel: MorePanel | null = null;
+  /** A board's layers: the Layers button, its panel, this device's view (FineNotes#440). */
+  private readonly layersHost = new BoardLayersHost({
+    surface: () => this.surface,
+    path: () => this.file?.path ?? null,
+    load: (key) => this.app.loadLocalStorage(key),
+    save: (key, value) => this.app.saveLocalStorage(key, value),
+    setMark: (mark) => this.toolbar?.setLayersMark(mark),
+    signal: (kind) => this.toolbar?.signalLayers(kind),
+  });
   /** The keyboard shortcuts pop-up, while it shows. */
   private shortcuts: ShortcutsModal | null = null;
   private addPagePopover: { popover: AddPagePopover; anchor: HTMLElement } | null = null;
@@ -1743,6 +1754,7 @@ export class InkView extends TextFileView {
     this.dropPdfTabs();
     this.surface?.setDocument(this.doc);
     this.notesSession = this.surface?.activeSession ?? null;
+    this.layersHost.sync();
     this.sidebar?.setDocument(this.doc);
     this.syncSingle();
     this.syncPdfTabs();
@@ -2123,6 +2135,7 @@ export class InkView extends TextFileView {
     this.sidebar = null;
     this.morePanel?.close();
     this.morePanel = null;
+    this.layersHost.close();
     this.shortcuts?.close();
     this.shortcuts = null;
     this.addPagePopover?.popover.close();
@@ -5237,6 +5250,7 @@ export class InkView extends TextFileView {
         onSearch: () => this.searchGate.toggle(this.searchPanel, () => void this.openSearch()),
         onMore: (anchor) => this.toggleMorePanel(anchor),
         onLearnHandwriting: () => this.plugin.openLearnWindow(),
+        onLayers: (anchor) => this.layersHost.toggle(anchor),
         onPillPlaced: () => this.surface?.placeToasts(),
         onPillDock: (dock) => this.plugin.setPillDock(dock),
         onPillRow: (shift) => this.surface?.followTopShift(shift),
@@ -5464,6 +5478,7 @@ export class InkView extends TextFileView {
           this.companion.changed();
           // An undo, redo or edit may take Ask AI's changes back, or touch them.
           this.notifyAskChanges();
+          this.layersHost.sync();
         },
         // The zoom or the screen changed: keep PDF pages as sharp as the ink.
         onStatus: () => {
@@ -5493,6 +5508,8 @@ export class InkView extends TextFileView {
           this.noteUse("shape.hold");
         },
         isLocked: () => this.isProtected(),
+        onLayerLocked: () => this.layersHost.refused(),
+        onLayerShown: () => this.layersHost.shown(),
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
         returnToPenAfterUse: () => this.settings.returnToPenAfterUse === true,
         straightenHighlighter: () => this.settings.straightHighlighter !== false,
@@ -5543,6 +5560,7 @@ export class InkView extends TextFileView {
         onTapesToggled: () => this.toolbar?.refreshTape(),
         onPageChange: (index) => {
           this.syncToolbarNight();
+          this.layersHost.sync();
           this.pageShown(index);
           this.toolbar?.refreshTape();
           this.sidebar?.setCurrentPage(index);
@@ -5637,6 +5655,7 @@ export class InkView extends TextFileView {
     );
     this.surface.setBackdropPainter(this.backdrops);
     this.syncToolbarNight();
+    this.layersHost.sync();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());
     this.setPenCursor(this.settings.penCursor);
@@ -8816,6 +8835,7 @@ export class InkView extends TextFileView {
         cover: page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind),
         single: this.isSinglePage,
         board: this.showingBoard,
+        layered: this.showingBoard && hasLayers(page),
         // A PDF's slides are fixed, as a practice file's pages are.
         fixed: this.isPractice || this.onPdfTab,
         clearable: page.strokes.length > 0,
@@ -8880,6 +8900,7 @@ export class InkView extends TextFileView {
         setLockFitWidth: (on) => void this.plugin.setHoldFitWidth(on),
         setFingerDrawing:
           navigator.maxTouchPoints > 0 ? (on) => this.plugin.setFingerDrawing(on) : undefined,
+        openLayers: (at) => this.layersHost.toggle(at),
       },
     );
   }

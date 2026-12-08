@@ -502,6 +502,8 @@ import { RecolorEquations, nextEquationId } from "../model/equation";
 import type { EquationElement } from "../model/document";
 import { BoardLayers } from "../model/board-layers";
 import { layerOf } from "../model/layers";
+import { MoveToLayer } from "../model/layer-commands";
+import { moveToLayerActions } from "./layer-actions";
 import type { BoardLayerView } from "../model/layer-view";
 import {
   AddTable,
@@ -1117,6 +1119,8 @@ export interface InkSurfaceCallbacks {
   isLocked?: () => boolean;
   /** A press was refused: the board's active layer is locked (the Layers button says so). */
   onLayerLocked?: () => void;
+  /** Drawing on a hidden active layer brought it back into view. */
+  onLayerShown?: () => void;
   /** A custom colour was picked (the lasso's recolour): the new recent list. */
   onRecentColors?: (colors: string[]) => void;
   /** "Save as sticker": the selection drawn as a transparent PNG, its size in page px. */
@@ -16410,6 +16414,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         },
       });
     }
+    // Wrote on the wrong layer of a board: Move to layer › (#440).
+    const board = this.boardLayers.boardOf(sel.pageId);
+    if (board) {
+      const ids = [sel.strokes, sel.images, sel.textBoxes, sel.tables, sel.graphs, sel.equations]
+        .flatMap((list) => (list ?? []).map((element) => element.id));
+      const move = (target: string): void =>
+        this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
+      actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));
+    }
     // Turn into › stands with Ask AI and Correct, what the ink can be asked
     // or become: one group, so three rows are not cut apart by two lines.
     for (const action of actions) if (action.submenu) action.menuGroup = "edit";
@@ -22806,9 +22819,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** After a step: what it made goes on the active layer, shown again here if it was hidden. */
   private layerStep(): void {
-    for (const page of this.boardLayers.afterStep(this.doc)) {
+    const shown = this.boardLayers.afterStep(this.doc);
+    for (const page of shown) {
       this.boardLayers.setHidden(page, this.boardLayers.activeOf(page), false);
     }
+    if (shown.length > 0) this.callbacks.onLayerShown?.();
   }
 
   /** Note the boards as they are now, each painted without the layers hidden here. */

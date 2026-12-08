@@ -342,6 +342,8 @@ import {
 } from "../model/shape-style";
 import { isElement, sizeObserver, watchSize, winOf } from "./host-window";
 import { setSwitch, switchRow } from "./switch-row";
+import { LayersButton } from "./layers-button";
+import type { LayersMark } from "./layer-actions";
 
 /**
  * Tools selectable in the toolbar. Pen, highlighter and shape produce
@@ -909,6 +911,8 @@ export interface ToolbarCallbacks {
   onMore?: (anchor: HTMLElement) => void;
   /** A practice sheet's "Learn my handwriting": opens the Learn your handwriting window. */
   onLearnHandwriting?: () => void;
+  /** A board's Layers button: opens the layers panel; `anchor` is the button. */
+  onLayers?: (anchor: HTMLElement) => void;
   /** The options pill was placed (it may have moved); `chromeSpans` says where. */
   onPillPlaced?: () => void;
   /** The user dragged the options pill to `dock`; the host keeps it for this device. */
@@ -1380,6 +1384,8 @@ export class Toolbar {
   /** A practice file's "Learn my handwriting", shown only there; its count beside it. */
   private learnButton: HTMLButtonElement | null = null;
   private learnCount: HTMLElement | null = null;
+  /** A board's Layers button, shown while the board has layers (FineNotes#440). */
+  private layersButton: LayersButton | null = null;
   private undoButton: HTMLButtonElement | null = null;
   private redoButton: HTMLButtonElement | null = null;
   /** Widths of panels docked at the host's left/right edges; the pill stays clear. */
@@ -1813,6 +1819,7 @@ export class Toolbar {
       cb.onShare,
     );
     if (cb.onLearnHandwriting) this.buildLearnButton(doc, cb.onLearnHandwriting);
+    if (cb.onLayers) this.layersButton = new LayersButton(doc, cb.onLayers);
     this.moreButton = item(
       "more",
       this.barButton(doc, "more-horizontal", t("common.more"), cb.onMore),
@@ -2459,6 +2466,8 @@ export class Toolbar {
     const learn = this.learnButton;
     const more = this.moreButton;
     if (learn && more?.parentElement) more.parentElement.insertBefore(learn, more);
+    const layers = this.layersButton?.el;
+    if (layers && more?.parentElement) more.parentElement.insertBefore(layers, more);
     this.syncAccessoriesMark();
     if (this.popoverKind === "accessories") this.popoverRender?.();
     this.editor?.refresh();
@@ -8427,6 +8436,21 @@ export class Toolbar {
     button.addEventListener("click", open);
     button.toggle(this.practice);
     this.learnButton = button;
+  }
+
+  /** A board's Layers button: the active layer's mark, or `null` to take it off the bar. */
+  setLayersMark(mark: LayersMark | null): void {
+    const button = this.layersButton;
+    if (!button) return;
+    const was = button.shown;
+    button.set(mark);
+    if (was !== button.shown) this.fitBar(this.indicatorTool);
+  }
+
+  /** The Layers button's answer to the pen: a shake (locked layer) or a ring (hidden layer shown). */
+  signalLayers(kind: "refused" | "shown"): void {
+    if (kind === "refused") this.layersButton?.refuse();
+    else this.layersButton?.ring();
   }
 
   /** The practice sheet's button: how much there is to learn from, and whether it is enough. */

@@ -27350,3 +27350,105 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 .goodobsidian-dock-preview.is-dock-right {
   right: var(--gob-dock-edge, 0px);
 }
+
+/* A board's layers (FineNotes#440): the panel (layers-panel.ts), its rows
+   on the ⋯ panel's look, and the bar's Layers button (layers-button.ts),
+   whose badge is the active layer's number. */
+.goodobsidian-layers-head {
+  position: relative;
+}
+.goodobsidian-layers-head .goodobsidian-layers-add {
+  position: absolute;
+  top: -6px;
+  right: 0;
+}
+.goodobsidian-more .goodobsidian-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--gob-touch);
+  padding: 0 4px 0 12px;
+  font-size: var(--font-ui-medium);
+  cursor: pointer;
+}
+.goodobsidian-more .goodobsidian-layer-row.is-active {
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
+}
+.goodobsidian-layer-row .goodobsidian-more-label,
+.goodobsidian-layer-row .goodobsidian-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goodobsidian-layer-row.is-off .goodobsidian-more-label {
+  opacity: 0.5;
+}
+.goodobsidian-layer-lock {
+  display: flex;
+  opacity: 0.6;
+}
+.goodobsidian-layer-row button.goodobsidian-layer-eye {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: inherit;
+}
+.goodobsidian-more .goodobsidian-layer-row.is-lifted {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--gob-shadow-sheet);
+}
+.goodobsidian-toolbar button.goodobsidian-layers-button {
+  position: relative;
+}
+.goodobsidian-toolbar button[data-layer-number]::before {
+  content: attr(data-layer-number);
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--gob-sheet-bg);
+  box-shadow: 0 0 0 1px var(--gob-line);
+  color: var(--text-normal);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.goodobsidian-layers-button.is-refusing {
+  animation: goodobsidian-layers-shake 0.36s ease-in-out;
+}
+.goodobsidian-layers-button.is-ringing {
+  animation: goodobsidian-layers-ring 0.6s ease-out;
+}
+@keyframes goodobsidian-layers-shake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes goodobsidian-layers-ring {
+  from {
+    box-shadow: 0 0 0 0 hsla(var(--interactive-accent-hsl), 0.6);
+  }
+  to {
+    box-shadow: 0 0 0 10px hsla(var(--interactive-accent-hsl), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goodobsidian-layers-button.is-refusing,
+  .goodobsidian-layers-button.is-ringing {
+    animation-duration: 1ms;
+  }
+}

@@ -394,6 +394,7 @@ export const view = {
   "view.sidebar.deleteBoard": "Delete board",
 
   // The ⋯ panel
+  "view.morePanel.layers": "Layers",
   "view.morePanel.clearBoard": "Clear board",
   "view.morePanel.clearPage": "Clear page",
   "view.morePanel.page": "Page {page}",
