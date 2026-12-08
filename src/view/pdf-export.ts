@@ -42,7 +42,7 @@ import { releaseCanvas } from "./image-import";
 import type { PdfBackdropCache } from "./pdf-backdrop";
 import { t } from "../i18n/translate";
 import { exportMarginsOf } from "../export/export-choice";
-import { flattenLayers } from "../model/layers";
+import { flattenLayers, hasLayers } from "../model/layers";
 
 /** JPEG quality, in a PDF and a JPG: ink edges stay clean, a PDF slide stays small. */
 const JPEG_QUALITY = 0.9;
@@ -176,13 +176,16 @@ export async function exportPagesToPdf(
     // Let the dialog paint its progress before the next page blocks the thread.
     await new Promise((resolve) => window.setTimeout(resolve, 0));
     await options.between?.();
+    // A board with layers goes out as a picture: one vector pass would draw
+    // every layer's ink over every layer's pictures (#440).
+    const asVector = vector && !hasLayers(original);
     if (composer && original.backdrop.kind === "pdf") {
       // Margins and plain paper reach a PDF page here; a picture page gets
       // them in paintForExport, which asks the furniture for the original.
       const page = exportedPage(original, sources);
       try {
         await composer.addPdf(page, () =>
-          vector
+          asVector
             ? renderVectorOverlay(page, sources)
             : renderAnnotationLayers(page, sources, options),
         );
@@ -191,7 +194,7 @@ export async function exportPagesToPdf(
         if (!(error instanceof PdfSourceEncrypted)) throw error;
         await composer.addImage(await renderPageJpeg(original, sources));
       }
-    } else if (composer && vector) {
+    } else if (composer && asVector) {
       const page = exportedPage(original, sources);
       await composer.addLayered(
         page.geometry.width * POINTS_PER_PAGE_PX,

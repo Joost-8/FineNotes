@@ -876,7 +876,10 @@ export class InkView extends TextFileView {
   private readonly layersHost = new BoardLayersHost({
     surface: () => this.surface,
     path: () => this.file?.path ?? null,
-    load: (key) => this.app.loadLocalStorage(key),
+    load: (key) => {
+      const raw: unknown = this.app.loadLocalStorage(key);
+      return raw;
+    },
     save: (key, value) => this.app.saveLocalStorage(key, value),
     setMark: (mark) => this.toolbar?.setLayersMark(mark),
     signal: (kind) => this.toolbar?.signalLayers(kind),

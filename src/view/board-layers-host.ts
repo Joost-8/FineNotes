@@ -82,7 +82,9 @@ export class BoardLayersHost {
       board && hasLayers(board) ? layersMark(board, surface.boardLayers.activeOf(board)) : null,
     );
     if (!this.panel?.isOpen) return;
-    if (board) this.panel.render();
+    // Gone from the bar too (deleted down to one layer): the panel goes with its button.
+    const anchored = this.panel.anchorEl.getClientRects().length > 0;
+    if (board && anchored) this.panel.render();
     else this.close();
   }
 

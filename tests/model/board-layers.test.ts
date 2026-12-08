@@ -97,6 +97,35 @@ describe("BoardLayers", () => {
     expect(layers.locked("p")).toBe(false);
   });
 
+  it("lets nothing be touched while the active layer is locked or hidden here", () => {
+    const d = doc();
+    const layers = new BoardLayers();
+    layers.sync(d);
+    layers.setActive(d.pages[1], "l3");
+    const onLocked = stroke("s7", "l3");
+    expect(layers.editable("b", onLocked)).toBe(false);
+    layers.setActive(d.pages[1], "l2");
+    layers.setHidden(d.pages[1], "l2", true);
+    expect(layers.editable("b", d.pages[1].strokes[1])).toBe(false);
+    layers.setHidden(d.pages[1], "l2", false);
+    expect(layers.editable("b", d.pages[1].strokes[1])).toBe(true);
+  });
+
+  it("says when a step made something on a locked active layer", () => {
+    const d = doc();
+    const layers = new BoardLayers();
+    layers.sync(d);
+    layers.setActive(d.pages[1], "l3");
+    d.pages[1].strokes.push(stroke("s8"));
+    layers.afterStep(d);
+    expect(layers.madeOnLocked).toBe(true);
+    layers.sync(d);
+    layers.setActive(d.pages[1], "l2");
+    d.pages[1].strokes.push(stroke("s9"));
+    layers.afterStep(d);
+    expect(layers.madeOnLocked).toBe(false);
+  });
+
   it("asks to show a hidden active layer that got something, and reports each view change", () => {
     const d = doc();
     const layers = new BoardLayers();

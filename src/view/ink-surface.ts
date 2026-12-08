@@ -4295,6 +4295,12 @@ export class InkSurface {
       this.history.withdraw(this.doc, command);
       return;
     }
+    // A picture, a graph or an AI edit made on a board's locked layer is taken back, and said.
+    if (this.boardLayers.madeOnLocked) {
+      this.history.withdraw(this.doc, command);
+      this.callbacks.onLayerLocked?.();
+      return;
+    }
     // A host command can bring in elements with ids of their own (a duplicated
     // page does), so the id sequences must never fall behind the document.
     this.strokeIds.catchUp(strokeIdsOf(this.doc));
@@ -12801,7 +12807,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private commitStroke(box: PageBox, page: Page, stroke: Stroke): Command {
     if (stroke.pts.length >= 3 && stroke.onSticky === undefined) {
       const note = noteAt(page, stroke.pts[0], stroke.pts[1]);
-      if (note) stroke.onSticky = note.id;
+      if (note && this.owns(page.id, note)) stroke.onSticky = note.id;
     }
     const command = addStrokesTimed(page, [stroke], this.penDownAt);
     this.history.push(this.doc, command);
@@ -17004,6 +17010,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (this.editingTextView() || this.callbacks.isLocked?.()) return false;
     const layoutAt = this.toLayout(clientX, clientY);
     const box = boxAtPoint(this.pageLayout, layoutAt.x, layoutAt.y);
+    if (box && this.layerRefuses(box.id)) return true;
     if (box) {
       this.addPastedText(box.index, this.toPage(box, layoutAt), text);
       return true;
@@ -17023,6 +17030,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   addTextInView(text: string): boolean {
     if (this.callbacks.isLocked?.() || !text.trim()) return false;
+    if (this.layerRefuses(this.pageAt(this.pageIndex)?.id)) return false;
     const region = this.visibleRegion(this.pageIndex);
     if (!region) return false;
     const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
@@ -17055,7 +17063,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** The press menu's Text box: a new, empty box at `at`, focused for typing, as the Text tool's tap makes. */
   private textBoxHere(pageId: string, at: Pt): void {
-    if (this.callbacks.isLocked?.()) return;
+    if (this.callbacks.isLocked?.() || this.layerRefuses(pageId)) return;
     const box = this.boxForPage(pageId);
     if (!box) return;
     this.clearSelection();
@@ -17253,6 +17261,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(index);
     const box = this.pageLayout.boxes[index];
     if (!page || !box) return false;
+    if (this.layerRefuses(page.id)) return true;
     const withImages = this.imagesShown;
     const held: PageElements = {
       strokes: entry.elements.strokes,
@@ -21932,6 +21941,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     const note = page ? noteAt(page, p.x, p.y) : null;
     if (!page || !note || note.locked === true || this.callbacks.isLocked?.()) return false;
+    if (!this.owns(page.id, note)) return false;
     const existing = textOfNote(page, note)[0];
     if (!existing) {
       this.addTextBox(box, noteTextFrame(note), note.id);
@@ -22861,8 +22871,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** A press at layout point `at` on a board whose active layer is locked: refused, and said. */
   private layerLockedAt(at: Pt): boolean {
-    const box = boxAtPoint(this.pageLayout, at.x, at.y);
-    if (!box || !this.boardLayers.locked(box.id)) return false;
+    return this.layerRefuses(boxAtPoint(this.pageLayout, at.x, at.y)?.id);
+  }
+
+  /** Whether board `pageId`'s active layer is locked, so nothing may be made on it: then said. */
+  private layerRefuses(pageId: string | undefined): boolean {
+    if (pageId === undefined || !this.boardLayers.locked(pageId)) return false;
     this.callbacks.onLayerLocked?.();
     return true;
   }
@@ -23947,9 +23961,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   clearStrokes(): boolean {
     const page = this.pageAt(this.pageIndex);
     if (!page || page.strokes.length === 0) return false;
+    if (this.boardLayers.boardOf(page.id)) return this.clearLayerStrokes(page);
     this.history.push(this.doc, new ClearPage(page.id));
     this.renderer?.invalidatePage(page.id);
     this.strokeIndex.clearPage(page.id);
+    this.clearSelection();
+    this.inkChanged();
+    return true;
+  }
+
+  /** Clear on a board with layers: the ink of the layer being written on, or refused when it is locked. */
+  private clearLayerStrokes(page: Page): boolean {
+    if (this.layerRefuses(page.id)) return true;
+    const ids = new Set(page.strokes.filter((s) => this.owns(page.id, s)).map((s) => s.id));
+    if (ids.size === 0) return false;
+    this.history.push(
+      this.doc,
+      new RemoveStrokesFromPage(page.id, ids, t("surface.command.clearPage")),
+    );
+    this.renderer?.invalidatePage(page.id);
+    this.strokeIndex.rebuild(this.doc.pages);
     this.clearSelection();
     this.inkChanged();
     return true;

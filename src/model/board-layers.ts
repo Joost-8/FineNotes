@@ -51,6 +51,9 @@ export class BoardLayers {
   /** What each board held after the last change. */
   private held = new WeakMap<Page, Ids>();
 
+  /** Whether the last step made something on a board whose active layer is locked. */
+  madeOnLocked = false;
+
   /** Told whenever a board's view changes here, to keep it (`model/layer-view`). */
   onViewChange: ((pageId: string, view: BoardLayerView) => void) | null = null;
 
@@ -90,10 +93,20 @@ export class BoardLayers {
     return hiddenLayers(page, this.views.get(page.id));
   }
 
-  /** Whether the tools may touch `element` of page `pageId`: it is on the active layer. */
+  /**
+   * Whether the tools may touch `element` of page `pageId`: it is on the
+   * active layer, and that layer is neither locked nor hidden here. A locked
+   * layer is kept as it is; a hidden one is not changed unseen.
+   */
   editable(pageId: string, element: Layered): boolean {
     const board = this.boards.get(pageId);
-    return !board || isOnLayer(board, element, this.activeOf(board));
+    if (!board) return true;
+    const active = this.activeOf(board);
+    return (
+      isOnLayer(board, element, active) &&
+      !isLocked(board, active) &&
+      !this.hiddenOf(board).has(active)
+    );
   }
 
   /** Whether nothing can be made on page `pageId` now: its active layer is locked. */
@@ -119,6 +132,7 @@ export class BoardLayers {
    */
   afterStep(doc: InkDocument): Page[] {
     const unhide: Page[] = [];
+    this.madeOnLocked = false;
     for (const page of doc.pages) {
       if (!hasLayers(page)) continue;
       const before = this.held.get(page);
@@ -134,6 +148,7 @@ export class BoardLayers {
           made = true;
         }
       }
+      if (made && isLocked(page, active)) this.madeOnLocked = true;
       if (made && this.hiddenOf(page).has(active)) unhide.push(page);
     }
     return unhide;

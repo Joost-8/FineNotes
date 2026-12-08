@@ -200,7 +200,7 @@ export function keyForMove(page: Pick<Page, "layers">, from: number, to: number)
 
 /** The element lists of a page, as arrays that can be walked (absent ones empty). */
 export function layeredLists(page: Page): Array<{ list: LayeredList; items: Layered[] }> {
-  return LAYERED_LISTS.map((list) => ({ list, items: (page[list] ?? []) as Layered[] }));
+  return LAYERED_LISTS.map((list) => ({ list, items: page[list] ?? [] }));
 }
 
 /** How many elements are on layer `id`. */
