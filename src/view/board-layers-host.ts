@@ -52,6 +52,8 @@ export interface BoardLayersHostDeps {
   /** The bar's Layers button. */
   setMark(mark: LayersMark | null): void;
   signal(kind: "refused" | "shown"): void;
+  /** The layers or their view changed (the page thumbnails follow). */
+  changed?(): void;
 }
 
 export class BoardLayersHost {
@@ -186,6 +188,7 @@ export class BoardLayersHost {
 
   private changed(): void {
     this.deps.surface()?.layersChanged();
+    this.deps.changed?.();
     this.sync();
   }
 

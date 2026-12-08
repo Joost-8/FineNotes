@@ -18,6 +18,7 @@ import {
   FIRST_LAYER,
   MAX_LAYERS,
   countOnLayer,
+  flattenLayers,
   hasLayers,
   hiddenSignature,
   isLocked,
@@ -381,5 +382,23 @@ describe("this device's view", () => {
     expect(
       readLayerViews({ a: { active: "l2", hidden: ["l3", 4, ""] }, b: 3, c: { active: "" }, d: { hidden: "x" } }),
     ).toEqual({ a: { active: "l2", hidden: ["l3"] } });
+  });
+});
+
+describe("flattenLayers (an export draws a board in one pass)", () => {
+  it("is the page itself without layers", () => {
+    const page = board();
+    expect(flattenLayers(page, new Set())).toBe(page);
+  });
+
+  it("orders each list by layer, bottom first, and leaves hidden layers out", () => {
+    const page = board([L1, L2, L3]);
+    // Written top layer first: the export must still draw l1 under l2 under l3.
+    page.strokes = [stroke("top", "l3"), stroke("mid", "l2"), stroke("low"), stroke("lost", "gone")];
+    expect(flattenLayers(page, new Set()).strokes.map((s) => s.id)).toEqual(["low", "lost", "mid", "top"]);
+    const shown = flattenLayers(page, new Set(["l2"]));
+    expect(shown.strokes.map((s) => s.id)).toEqual(["low", "lost", "top"]);
+    expect(shown.textBoxes).toEqual([]);
+    expect(page.strokes).toHaveLength(4);
   });
 });

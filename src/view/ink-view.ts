@@ -576,7 +576,7 @@ import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-pac
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
 import { BoardLayersHost } from "./board-layers-host";
-import { hasLayers } from "../model/layers";
+import { hasLayers, withShownLayers } from "../model/layers";
 import { ShortcutsModal } from "../ui/shortcuts-modal";
 import { SHORTCUT_GROUPS } from "../model/shortcuts";
 import { boundShortcutGroups } from "../model/shortcut-bindings";
@@ -880,6 +880,8 @@ export class InkView extends TextFileView {
     save: (key, value) => this.app.saveLocalStorage(key, value),
     setMark: (mark) => this.toolbar?.setLayersMark(mark),
     signal: (kind) => this.toolbar?.signalLayers(kind),
+    // A layer hidden or shown: the thumbnails are painted again.
+    changed: () => this.sidebar?.invalidate(),
   });
   /** The keyboard shortcuts pop-up, while it shows. */
   private shortcuts: ShortcutsModal | null = null;
@@ -2701,7 +2703,11 @@ export class InkView extends TextFileView {
         doc: () => this.doc,
         paperWidth: () => this.settings.paperWidth,
         snapshot: () => this.encoder.snapshot(this.doc),
-        options: () => withExportSwitches(this.previewSources(), this.settings),
+        // The Companion PDF takes every layer, hidden here or not.
+        options: () => ({
+          ...withExportSwitches(this.previewSources(), this.settings),
+          hiddenLayers: undefined,
+        }),
         crop: (page) => this.boardDrawing(page),
         exportsFolder: () => this.attachmentFolder("exports"),
         saveNow: () => this.saveNow(false, true),
@@ -2738,14 +2744,19 @@ export class InkView extends TextFileView {
   /**
    * The page as the reader sees it, sized for a vision model. A board's
    * drawing alone, or the part of it in `area` (page px): the whole page
-   * would shrink its writing past reading.
+   * would shrink its writing past reading. A board's layers hidden here are
+   * left out, unless `allLayers` (a transcription, kept in the file for every
+   * device).
    */
   private async renderForAi(
     page: Page,
     area?: { x: number; y: number; width: number; height: number },
+    allLayers = false,
   ): Promise<RenderedPage | null> {
     if (!this.backdrops) return null;
-    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(page, area) : page;
+    const hidden = allLayers ? null : this.surface?.boardLayers.hiddenOf(page);
+    const layered = hidden ? withShownLayers(page, hidden) : page;
+    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(layered, area) : layered;
     return renderPageForAi(shown, this.backdrops, {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
@@ -2814,7 +2825,7 @@ export class InkView extends TextFileView {
    * writing only (`transcriptionCropHeight`), at the whole page's scale.
    */
   private async renderForTranscription(page: Page): Promise<RenderedPage | null> {
-    if (!this.backdrops || isBoardPage(this.doc, page)) return this.renderForAi(page);
+    if (!this.backdrops || isBoardPage(this.doc, page)) return this.renderForAi(page, undefined, true);
     const keep = transcriptionCropHeight(page, (text) => this.textHeight(text));
     if (keep === null) return this.renderForAi(page);
     const { width, height } = page.geometry;
@@ -3259,6 +3270,8 @@ export class InkView extends TextFileView {
       highlighterAlpha: this.settings.highlighterAlpha,
       furniture: (page) =>
         furnitureText(this.doc, this.doc.pages.indexOf(page), this.notebookTitle()),
+      // What leaves by hand is the board as shown here (FineNotes#440).
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 
@@ -4187,10 +4200,15 @@ export class InkView extends TextFileView {
     }
     const doc = this.surface?.document ?? this.doc;
     if (readPdf) await this.readPdfSearchText(doc.pages);
-    const index = collectPageText(doc.pages, readTextSection(this.noteBody), sidecar, (page) =>
-      page.backdrop.kind === "pdf"
-        ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
-        : undefined,
+    const index = collectPageText(
+      doc.pages,
+      readTextSection(this.noteBody),
+      sidecar,
+      (page) =>
+        page.backdrop.kind === "pdf"
+          ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
+          : undefined,
+      (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     );
     return (this.searchIndex = reuseSources(index, this.searchIndex));
   }
@@ -7786,6 +7804,7 @@ export class InkView extends TextFileView {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
       notebookTitle: this.notebookTitle(),
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 

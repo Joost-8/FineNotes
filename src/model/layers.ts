@@ -287,6 +287,24 @@ export function withShownLayers(page: Page, hidden: ReadonlySet<string>): Page {
 }
 
 /**
+ * A copy of `page` for what draws a page in one pass (an export): only the
+ * shown layers' elements, each list in layer order, bottom first, then in
+ * page order. The page itself when it has no layers.
+ */
+export function flattenLayers(page: Page, hidden: ReadonlySet<string>): Page {
+  if (!hasLayers(page)) return page;
+  const sheets = paintLayers(page, hidden);
+  const out: Page = { ...page };
+  for (const list of LAYERED_LISTS) {
+    if (!page[list]) continue;
+    (out as unknown as Record<string, unknown>)[list] = sheets.flatMap(
+      (sheet) => (sheet[list] as Layered[] | undefined) ?? [],
+    );
+  }
+  return out;
+}
+
+/**
  * The element lists of `page`, layer by layer, bottom first, for painting:
  * each entry is one shown layer's elements of every kind, in page order.
  * A page without layers gives one entry holding the page's own lists.
