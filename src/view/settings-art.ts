@@ -168,6 +168,16 @@ export const ART = {
       attrs: { cx: 36, cy: 24, rx: 24, ry: 14 },
       when: "tool=select",
     },
+    // Text: the Text setting's box and T, with the caret waiting in it.
+    group(
+      "ga-tool-text",
+      [
+        rect("ga-text-box", 19, 12, 34, 24, 3),
+        path("ga-text", "M26 19.5V17.5H38V19.5M32 17.5V30.5M29.5 30.5H34.5"),
+        path("ga-accent-line", "M44 18v12"),
+      ],
+      "tool=text",
+    ),
   ],
   undo: [
     PAPER,

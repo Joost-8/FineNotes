@@ -72,9 +72,10 @@ import {
   penCursorStyleOf,
 } from "./view/pen-cursor";
 import { type PenOptionsOnWrite, penOptionsOnWriteOf } from "./view/tool-return";
+import type { StartTool } from "./model/start-with";
 
-/** The tools an ink note can open with (`defaultTool`). */
-export type ToolId = "pen" | "highlighter" | "eraser" | "select";
+/** The tools an ink note can open with (`defaultTool`): see `model/start-with.ts`. */
+export type ToolId = StartTool;
 
 /** How pages are shown (`pageAppearance`): light paper, dark pages, or as Obsidian's theme is. */
 export type PageAppearance = "light" | "dark" | "system";

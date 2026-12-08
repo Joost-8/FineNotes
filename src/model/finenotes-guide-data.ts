@@ -197,8 +197,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "settingStartWith",
     area: "settings",
     title: "Tool, width and colour a notebook opens with",
-    words: "default tool, default pen, default colour, default width, start with, opens with",
-    what: "The tool (Pen, Highlighter, Eraser or Select), stroke width and colour a notebook opens with.",
+    words:
+      "default tool, default pen, default colour, default width, start with, opens with, type by default, typing instead of handwriting, no pencil, keyboard",
+    what: "The tool (Pen, Highlighter, Eraser, Select or Text), stroke width and colour a notebook opens with. Text opens every notebook ready to type and pins the Text tool, so it stays after each box (unpin it in the Text tool's bar).",
     where: "Settings › Writing › Start with",
     settings: ["defaultTool", "defaultSize", "defaultColor"],
   },

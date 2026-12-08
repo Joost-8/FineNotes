@@ -158,6 +158,7 @@ import {
   savedPenLabel,
   savedPensOf,
 } from "./model/saved-pens";
+import { startToolOf, startWithSettings } from "./model/start-with";
 import { pushRecentColor } from "./model/colors";
 import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
@@ -335,6 +336,8 @@ function toolNames() {
     highlighter: t("settings.tool.highlighter"),
     eraser: t("settings.tool.eraser"),
     select: t("settings.tool.select"),
+    // The tool bar's own name for it, in every language.
+    text: t("toolbar.tool.text"),
   };
 }
 
@@ -1044,6 +1047,13 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       // Saved by the plugin, which keeps the key and model of the one left.
       await this.plugin.switchLlmVendor(value as LlmVendor);
       this.update();
+      return;
+    }
+    const startTool = key === "defaultTool" ? startToolOf(value) : null;
+    if (startTool) {
+      // Text also pins the Text tool, so a notebook opened on it stays on it.
+      Object.assign(this.plugin.settings, startWithSettings(startTool));
+      await this.plugin.saveSettings();
       return;
     }
     storeShownValue(this.plugin.settings, key, value);

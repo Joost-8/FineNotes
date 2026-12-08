@@ -686,6 +686,7 @@ describe("the rows", () => {
       highlighter: "Highlighter",
       eraser: "Eraser",
       select: "Select",
+      text: "Text",
     });
     expect(Object.entries(start.dropdowns[1].options)).toEqual(
       SIZES.map((s) => [String(s), String(s)]),
@@ -830,6 +831,22 @@ describe("which rows show", () => {
     expect(plugin.settings.updateReminders).toBe(true);
     expect(plugin.updates.check).toHaveBeenCalledTimes(1);
     expect(plugin.calls).toContain("save");
+  });
+
+  it("Start with › Text pins the Text tool and saves; another tool leaves the pin alone", async () => {
+    const plugin = makePlugin();
+    const { tab } = makeTab(plugin);
+    plugin.settings.textToolPinned = false;
+    await tab.setControlValue("defaultTool", "text");
+    expect(plugin.settings.defaultTool).toBe("text");
+    expect(plugin.settings.textToolPinned).toBe(true);
+    expect(tab.getControlValue("defaultTool")).toBe("text");
+    expect(plugin.calls).toContain("save");
+    // Unpinned later from the Text tool's bar, the pin stays off.
+    plugin.settings.textToolPinned = false;
+    await tab.setControlValue("defaultTool", "pen");
+    expect(plugin.settings.defaultTool).toBe("pen");
+    expect(plugin.settings.textToolPinned).toBe(false);
   });
 
   it('"Dot on the gear" keeps checking and stops the pop-up; the choice reads back', async () => {

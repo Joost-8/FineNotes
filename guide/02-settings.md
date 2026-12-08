@@ -47,9 +47,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Tool, width and colour a notebook opens with
 
 - **Id:** `settingStartWith`
-- **What:** The tool (Pen, Highlighter, Eraser or Select), stroke width and colour a notebook opens with.
+- **What:** The tool (Pen, Highlighter, Eraser, Select or Text), stroke width and colour a notebook opens with. Text opens every notebook ready to type and pins the Text tool, so it stays after each box (unpin it in the Text tool's bar).
 - **Where:** Settings › Writing › Start with
-- **Words:** default tool, default pen, default colour, default width, start with, opens with
+- **Words:** default tool, default pen, default colour, default width, start with, opens with, type by default, typing instead of handwriting, no pencil, keyboard
 - **Settings:** `defaultTool`, `defaultSize`, `defaultColor`
 
 ### Saved pens (favourite pens, keys 1–8)

@@ -41,6 +41,7 @@ export default defineConfig({
         "src/view/beautify-ask.ts",
         "src/view/pdf-password-book.ts",
         "src/model/sponsors.ts",
+        "src/model/start-with.ts",
         "src/model/reserved-swatch.ts",
         "src/model/synced-pens.ts",
         "src/model/saved-laser.ts",
