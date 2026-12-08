@@ -49,6 +49,7 @@ function setup(pageCount = 4) {
     plugin,
     requestSave: saves,
     sidebar: { flush: vi.fn() },
+    arrivingPages: [],
   });
   const maths = { path: "Maths.notebook.md", title: "Maths", mtime: 1 };
   return { view: view as unknown as Inside, doc, surface, plugin, saves, undone, maths };
@@ -83,6 +84,18 @@ describe("moving pages to another notebook", () => {
     expect(saves).toHaveBeenCalled();
     expect(plugin.rememberTransferTarget).toHaveBeenCalledWith("Maths.notebook.md");
     expect(notices.at(-1)?.message).toBe("fragment");
+  });
+
+  it("sends nothing while a page picked has not arrived from another device (#450)", async () => {
+    const { view, doc, surface, plugin, maths } = setup();
+    (view as unknown as { arrivingPages: string[] }).arrivingPages = ["p3"];
+    await view.sendPages(surface, [doc.pages[1], doc.pages[2]], {
+      destination: { kind: "notebook", target: maths },
+      copy: false,
+    });
+    expect(plugin.sendPages).not.toHaveBeenCalled();
+    expect(doc.pages).toHaveLength(4);
+    expect(notices.at(-1)?.message).toContain("still syncing");
   });
 
   it("keeps the pages here on a copy", async () => {
