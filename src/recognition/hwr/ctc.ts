@@ -158,7 +158,7 @@ function topClasses(logp: Float32Array, o: number, C: number, n: number): number
 }
 
 /** What a line known to be maths rewards (nats a frame): its digits and signs. */
-const MATH_SIGNS: ReadonlySet<string> = new Set("0123456789+-*/=^()<>.∑∫≤≥√π");
+export const MATH_SIGNS: ReadonlySet<string> = new Set("0123456789+-*/=^()<>.∑∫≤≥√π");
 const MATH_SIGN_REWARD = 3;
 /** The letters sums are written in; less, since a word in a sum has them too. */
 const MATH_LETTERS: ReadonlySet<string> = new Set("xyf");

@@ -253,6 +253,7 @@ export default defineConfig({
         "src/recognition/device-reading.ts",
         "src/recognition/reading-guard.ts",
         "src/recognition/hwr/corrections.ts",
+        "src/recognition/hwr/math-route.ts",
         "src/recognition/hwr/personal-words.ts",
         "src/recognition/hwr/sharing.ts",
         "src/recognition/hwr/char-readings.ts",
