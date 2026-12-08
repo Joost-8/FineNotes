@@ -16,6 +16,7 @@
  */
 
 import { DEFAULT_PAGE_HEIGHT, DEFAULT_PAPER_WIDTH, SCHEMA_VERSION } from "../constants";
+import type { BoardLayer } from "./layers";
 
 /**
  * What made a stroke: a pen, a highlighter, or a cover tape (`model/cover-tape`),
@@ -179,6 +180,8 @@ export interface Stroke {
    * drops it, and the copy then stands alone, which loses nothing.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
 }
 
 /** Values per entry of {@link Stroke.samples}: x, y, pressure, time. */
@@ -476,6 +479,8 @@ export interface ImageElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** Vault-relative path to the image attachment. */
   path: string;
   /** Top-left and size, in page space. */
@@ -602,6 +607,8 @@ export interface TextBoxElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   x: number;
   y: number;
   /** Width in page pixels. */
@@ -714,6 +721,8 @@ export interface TableElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** Top-left, page px. */
   x: number;
   y: number;
@@ -793,6 +802,8 @@ export interface GraphElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** The frame's top-left and size, page px. */
   x: number;
   y: number;
@@ -824,6 +835,8 @@ export interface EquationElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /**
    * The frame's top-left and size, page px, as the editor measured the
    * formula: every reader fits its drawing into this box, so a device whose
@@ -920,6 +933,12 @@ export interface Page {
    * the ink. Absent when there are none.
    */
   connectors?: ShapeConnector[];
+  /**
+   * A board's layers (FineNotes#440, `model/layers`), only while it has two
+   * or more; absent: one layer, as before layers. A notebook with them is
+   * labelled `layers`.
+   */
+  layers?: BoardLayer[];
 }
 
 /** A side of a shape's bounds: where a connector meets the shape. */
@@ -962,6 +981,8 @@ export interface ShapeConnector {
   dash?: ShapeDash;
   /** Its arrowheads, once set in its line panel; absent is an open head at `to`. */
   heads?: ArrowHeads;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
 }
 
 /**
