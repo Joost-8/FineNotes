@@ -933,8 +933,8 @@ export interface ToolbarCallbacks {
    * step, through `onTextStyle` when the slider is let go.
    */
   onTextSizePreview?: (fontSize: number | null) => void;
-  /** The Text tool's own state changed (style for new boxes, pin, drag to size). Hosts persist it. */
-  onTextToolChange?: (style: TextStyle, pinned: boolean, dragSize: boolean) => void;
+  /** The Text tool's own state changed (style for new boxes, pin, drag to size). Hosts persist it. The pin is undefined unless it was the change, so a bar opened before Settings › Start with pinned it cannot unpin. */
+  onTextToolChange?: (style: TextStyle, pinned: boolean | undefined, dragSize: boolean) => void;
   /** Bullets or numbering for the lines under the caret of the box being edited. */
   onTextList?: (kind: ListKind) => void;
   /** Delete the text box being edited. */
@@ -5541,7 +5541,7 @@ export class Toolbar {
     const pinned = this.state.textPinned === true;
     const pin = this.textControl("is-pin", t("toolbar.text.pin"), () => {
       this.state.textPinned = !pinned;
-      this.saveTextTool();
+      this.saveTextTool(true);
       this.buildOptions();
     });
     // Labelled, as GoodNotes has it; a pane too narrow for the whole pill
@@ -5678,10 +5678,10 @@ export class Toolbar {
     this.popoverRender?.();
   }
 
-  private saveTextTool(): void {
+  private saveTextTool(pinChanged = false): void {
     this.callbacks.onTextToolChange?.(
       this.newTextStyle(),
-      this.state.textPinned === true,
+      pinChanged ? this.state.textPinned === true : undefined,
       this.state.textDragSize === true,
     );
   }

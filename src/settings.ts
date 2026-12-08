@@ -866,6 +866,8 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
         return [{ text: language }];
       }
       case "writing":
+        // Text has no stroke width or ink colour of its own: its name alone.
+        if (settings.defaultTool === "text") return [{ text: toolNames().text }];
         return [
           {
             text: t("settings.writing.status", {

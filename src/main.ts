@@ -2932,10 +2932,10 @@ export default class GoodObsidianPlugin extends Plugin {
     void this.saveSettings();
   }
 
-  /** Remember the Text tool's style for new boxes and its pin, for the next session. */
-  saveTextTool(style: TextStyle, pinned: boolean, dragSize: boolean): void {
+  /** Remember the Text tool's style for new boxes and its pin (when it changed), for the next session. */
+  saveTextTool(style: TextStyle, pinned: boolean | undefined, dragSize: boolean): void {
     this.settings.textStyle = { ...style };
-    this.settings.textToolPinned = pinned;
+    if (pinned !== undefined) this.settings.textToolPinned = pinned;
     this.settings.textDragSize = dragSize;
     void this.saveSettings();
   }
