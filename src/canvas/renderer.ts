@@ -4157,7 +4157,11 @@ export function renderPageThumbnail(
     // And typed equations, over the graphs.
     for (const equation of sheet.equations ?? []) paintEquation(ctx, equation, look.night);
     // And the arrows joining shapes, routed against the whole page.
-    paintConnectors(ctx, sheet === page ? page : { ...page, connectors: sheet.connectors }, look.night);
+    paintConnectors(
+      ctx,
+      sheet === page ? page : { ...page, connectors: sheet.connectors },
+      look.night,
+    );
   };
   for (const sheet of sheets) {
     if (under) underInk(sheet);

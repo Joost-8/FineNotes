@@ -6,12 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import {
-  type InkDocument,
-  type Page,
-  blankPage,
-  emptyDocument,
-} from "../../src/model/document";
+import { type InkDocument, type Page, blankPage, emptyDocument } from "../../src/model/document";
 import { decodeDocument, encodeDocument, encodeDocumentWith } from "../../src/model/serialize";
 import { FIRST_LAYER, newLayerId, readLayers } from "../../src/model/layers";
 import { needsNewerReader, readPayloadLabel } from "../../src/model/format-features";
@@ -21,7 +16,13 @@ import { deflateToBase64 } from "../../src/model/compress";
 function boardDoc(): InkDocument {
   const doc = emptyDocument(1024);
   const page: Page = { ...blankPage("b1"), board: true };
-  page.strokes.push({ id: "s1", tool: "pen", color: "#1a1a1a", size: 3, pts: [10, 20, 0.5, 30, 40, 0.5] });
+  page.strokes.push({
+    id: "s1",
+    tool: "pen",
+    color: "#1a1a1a",
+    size: 3,
+    pts: [10, 20, 0.5, 30, 40, 0.5],
+  });
   doc.pages = [blankPage("p1"), page];
   return doc;
 }
@@ -33,17 +34,90 @@ function withLayers(doc: InkDocument): InkDocument {
     { id: "l2", name: "Labels", at: "r", locked: true },
   ];
   page.strokes.push(
-    { id: "s2", tool: "pen", color: "#1a1a1a", size: 3, pts: [50, 60, 0.5, 70, 80, 0.5], layer: "l2" },
-    { id: "shape", tool: "pen", color: "#1a1a1a", size: 3, shape: "rect", pts: [0, 0, 0.5, 90, 0, 0.5, 90, 90, 0.5], layer: "l2" },
+    {
+      id: "s2",
+      tool: "pen",
+      color: "#1a1a1a",
+      size: 3,
+      pts: [50, 60, 0.5, 70, 80, 0.5],
+      layer: "l2",
+    },
+    {
+      id: "shape",
+      tool: "pen",
+      color: "#1a1a1a",
+      size: 3,
+      shape: "rect",
+      pts: [0, 0, 0.5, 90, 0, 0.5, 90, 90, 0.5],
+      layer: "l2",
+    },
   );
   page.images.push({ id: "i1", path: "a.png", x: 0, y: 0, w: 10, h: 10, layer: "l2" });
-  page.images.push({ id: "n1", path: "", x: 100, y: 100, w: 80, h: 80, sticky: { color: "#ffd43b" }, layer: "l2" });
-  page.strokes.push({ id: "on-note", tool: "pen", color: "#1a1a1a", size: 3, pts: [110, 110, 0.5, 120, 120, 0.5], onSticky: "n1", layer: "l2" });
-  page.textBoxes.push({ id: "t1", x: 0, y: 0, w: 120, text: "nucleus", color: "#000000", fontSize: 16, layer: "l2" });
-  page.tables = [{ id: "g1", x: 0, y: 0, cols: [40], rows: [20], cells: [["a"]], color: "#000000", size: 1, textColor: "#000000", fontSize: 14, layer: "l2" }];
-  page.equations = [{ id: "q1", x: 0, y: 0, w: 40, h: 20, tex: "x^2", color: "#000000", size: 16, layer: "l2" }];
-  page.connectors = [{ id: "c1", from: { stroke: "s1", side: "top" }, to: { stroke: "shape", side: "left" }, color: "#000000", size: 2, layer: "l2" }];
-  page.strokes.push({ id: "s0", tool: "pen", color: "#1a1a1a", size: 3, shape: "circle", pts: [0, 0, 0.5, 9, 9, 0.5, 0, 9, 0.5] });
+  page.images.push({
+    id: "n1",
+    path: "",
+    x: 100,
+    y: 100,
+    w: 80,
+    h: 80,
+    sticky: { color: "#ffd43b" },
+    layer: "l2",
+  });
+  page.strokes.push({
+    id: "on-note",
+    tool: "pen",
+    color: "#1a1a1a",
+    size: 3,
+    pts: [110, 110, 0.5, 120, 120, 0.5],
+    onSticky: "n1",
+    layer: "l2",
+  });
+  page.textBoxes.push({
+    id: "t1",
+    x: 0,
+    y: 0,
+    w: 120,
+    text: "nucleus",
+    color: "#000000",
+    fontSize: 16,
+    layer: "l2",
+  });
+  page.tables = [
+    {
+      id: "g1",
+      x: 0,
+      y: 0,
+      cols: [40],
+      rows: [20],
+      cells: [["a"]],
+      color: "#000000",
+      size: 1,
+      textColor: "#000000",
+      fontSize: 14,
+      layer: "l2",
+    },
+  ];
+  page.equations = [
+    { id: "q1", x: 0, y: 0, w: 40, h: 20, tex: "x^2", color: "#000000", size: 16, layer: "l2" },
+  ];
+  page.connectors = [
+    {
+      id: "c1",
+      from: { stroke: "s1", side: "top" },
+      to: { stroke: "shape", side: "left" },
+      color: "#000000",
+      size: 2,
+      layer: "l2",
+    },
+  ];
+  page.strokes.push({
+    id: "s0",
+    tool: "pen",
+    color: "#1a1a1a",
+    size: 3,
+    shape: "circle",
+    pts: [0, 0, 0.5, 9, 9, 0.5, 0, 9, 0.5],
+  });
   page.connectors[0].from.stroke = "s0";
   return doc;
 }
@@ -128,7 +202,17 @@ describe("a board's layers kept as page files (#274)", () => {
             page: "b1",
             rev: 1,
             layers: [{ id: "l3aaa", name: "Answers", at: "v", d: `${A}.1` }],
-            strokes: [{ id: `${A}.2`, d: `${A}.2`, color: "#c2364a", size: 3, tool: "pen", pts: [1, 2, 128, 3, 4, 128], layer: "l3aaa" }],
+            strokes: [
+              {
+                id: `${A}.2`,
+                d: `${A}.2`,
+                color: "#c2364a",
+                size: 3,
+                tool: "pen",
+                pts: [1, 2, 128, 3, 4, 128],
+                layer: "l3aaa",
+              },
+            ],
           }),
         ),
       ],

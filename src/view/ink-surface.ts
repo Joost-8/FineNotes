@@ -15242,7 +15242,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /** The topmost graph at `p` that is not a mirror of another page's (with the pages joined). */
   private ownGraphAt(page: Page, p: Pt): GraphElement | null {
     if (!this.joined && !this.boardLayers.boardOf(page.id)) return graphAt(page, p);
-    return graphAt({ ...page, graphs: (page.graphs ?? []).filter((g) => this.owns(page.id, g)) }, p);
+    return graphAt(
+      { ...page, graphs: (page.graphs ?? []).filter((g) => this.owns(page.id, g)) },
+      p,
+    );
   }
 
   /** A table with the ink that lies wholly inside its frame, as far as the lasso's switches allow. */
@@ -16417,8 +16420,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // Wrote on the wrong layer of a board: Move to layer › (#440).
     const board = this.boardLayers.boardOf(sel.pageId);
     if (board) {
-      const ids = [sel.strokes, sel.images, sel.textBoxes, sel.tables, sel.graphs, sel.equations]
-        .flatMap((list) => (list ?? []).map((element) => element.id));
+      const ids = [
+        sel.strokes,
+        sel.images,
+        sel.textBoxes,
+        sel.tables,
+        sel.graphs,
+        sel.equations,
+      ].flatMap((list) => (list ?? []).map((element) => element.id));
       const move = (target: string): void =>
         this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
       actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));

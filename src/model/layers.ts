@@ -83,7 +83,8 @@ export function readLayers(raw: unknown): BoardLayer[] {
     seen.add(id);
     const layer: BoardLayer = {
       id,
-      name: typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_LAYER_NAME) : "",
+      name:
+        typeof name === "string" ? name.replace(/\s+/g, " ").trim().slice(0, MAX_LAYER_NAME) : "",
       at,
     };
     if (locked === true) layer.locked = true;
@@ -188,7 +189,8 @@ export function keyAbove(page: Pick<Page, "layers">, below: string | null): stri
  */
 export function keyForMove(page: Pick<Page, "layers">, from: number, to: number): string | null {
   const layers = layersOf(page);
-  if (from < 0 || from >= layers.length || to < 0 || to >= layers.length || from === to) return null;
+  if (from < 0 || from >= layers.length || to < 0 || to >= layers.length || from === to)
+    return null;
   const others = layers.filter((_, i) => i !== from);
   const low = to > 0 ? others[to - 1].at : null;
   const high = to < others.length ? others[to].at : null;
@@ -265,7 +267,11 @@ export function onShownLayers<T extends Layered>(
  * The elements of `items` on layer `id`, in their order; all of them on a
  * page without layers.
  */
-export function onLayer<T extends Layered>(page: Pick<Page, "layers">, items: readonly T[], id: string): T[] {
+export function onLayer<T extends Layered>(
+  page: Pick<Page, "layers">,
+  items: readonly T[],
+  id: string,
+): T[] {
   if (!hasLayers(page)) return items as T[];
   const want = resolveLayer(page, id);
   return items.filter((item) => layerOf(page, item) === want);
@@ -281,7 +287,8 @@ export function withShownLayers(page: Page, hidden: ReadonlySet<string>): Page {
   const out: Page = { ...page };
   for (const list of LAYERED_LISTS) {
     const items = page[list] as Layered[] | undefined;
-    if (items) (out as unknown as Record<string, unknown>)[list] = onShownLayers(page, items, hidden);
+    if (items)
+      (out as unknown as Record<string, unknown>)[list] = onShownLayers(page, items, hidden);
   }
   return out;
 }

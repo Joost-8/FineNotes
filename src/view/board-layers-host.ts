@@ -26,13 +26,7 @@ import {
   readLayerViews,
   storeLayerView,
 } from "../model/layer-view";
-import {
-  AddLayer,
-  DeleteLayer,
-  LockLayer,
-  MoveLayer,
-  RenameLayer,
-} from "../model/layer-commands";
+import { AddLayer, DeleteLayer, LockLayer, MoveLayer, RenameLayer } from "../model/layer-commands";
 import type { Command } from "../model/commands";
 import { t } from "../i18n/translate";
 import type { InkSurface } from "./ink-surface";
@@ -105,11 +99,11 @@ export class BoardLayersHost {
       page: () => this.board(),
       active: () => {
         const board = this.board();
-        return board ? this.layers()?.activeOf(board) ?? "" : "";
+        return board ? (this.layers()?.activeOf(board) ?? "") : "";
       },
       hidden: () => {
         const board = this.board();
-        return board ? this.layers()?.hiddenOf(board) ?? new Set() : new Set();
+        return board ? (this.layers()?.hiddenOf(board) ?? new Set()) : new Set();
       },
       setActive: (id) => this.viewChange((board, layers) => layers.setActive(board, id)),
       setHidden: (id, hidden) =>

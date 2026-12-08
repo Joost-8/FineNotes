@@ -6,14 +6,27 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { type InkDocument, type Page, type Stroke, blankPage, emptyDocument } from "../../src/model/document";
+import {
+  type InkDocument,
+  type Page,
+  type Stroke,
+  blankPage,
+  emptyDocument,
+} from "../../src/model/document";
 import { BoardLayers } from "../../src/model/board-layers";
 import { FIRST_LAYER } from "../../src/model/layers";
 import { History } from "../../src/model/history";
 import { AddElements, RemoveElements } from "../../src/model/selection-commands";
 
 function stroke(id: string, layer?: string): Stroke {
-  return { id, tool: "pen", color: "#000000", size: 2, pts: [0, 0, 0.5, 9, 9, 0.5], ...(layer ? { layer } : {}) };
+  return {
+    id,
+    tool: "pen",
+    color: "#000000",
+    size: 2,
+    pts: [0, 0, 0.5, 9, 9, 0.5],
+    ...(layer ? { layer } : {}),
+  };
 }
 
 function doc(): InkDocument {
@@ -44,7 +57,10 @@ describe("BoardLayers", () => {
     history.push(d, new AddElements("b", { strokes: [stroke("s3")], images: [], textBoxes: [] }));
     expect(d.pages[1].strokes.find((s) => s.id === "s3")?.layer).toBeUndefined();
     layers.setActive(d.pages[1], "l2");
-    history.push(d, new AddElements("b", { strokes: [stroke("s4", FIRST_LAYER)], images: [], textBoxes: [] }));
+    history.push(
+      d,
+      new AddElements("b", { strokes: [stroke("s4", FIRST_LAYER)], images: [], textBoxes: [] }),
+    );
     expect(d.pages[1].strokes.find((s) => s.id === "s4")?.layer).toBe("l2");
     history.push(d, new AddElements("p", { strokes: [stroke("s5")], images: [], textBoxes: [] }));
     expect("layer" in d.pages[0].strokes[0]).toBe(false);
@@ -58,7 +74,10 @@ describe("BoardLayers", () => {
     history.onPush = () => layers.afterStep(d);
     history.onChange = () => layers.sync(d);
     const s2 = d.pages[1].strokes[1];
-    history.push(d, new RemoveElements("b", { strokes: [s2], images: [], textBoxes: [] }, "Delete"));
+    history.push(
+      d,
+      new RemoveElements("b", { strokes: [s2], images: [], textBoxes: [] }, "Delete"),
+    );
     layers.setActive(d.pages[1], FIRST_LAYER);
     history.undo(d);
     expect(d.pages[1].strokes.find((s) => s.id === "s2")?.layer).toBe("l2");
@@ -82,7 +101,8 @@ describe("BoardLayers", () => {
     const d = doc();
     const layers = new BoardLayers();
     const seen: string[] = [];
-    layers.onViewChange = (pageId, view) => seen.push(`${pageId}:${view.active ?? "-"}:${(view.hidden ?? []).join(",")}`);
+    layers.onViewChange = (pageId, view) =>
+      seen.push(`${pageId}:${view.active ?? "-"}:${(view.hidden ?? []).join(",")}`);
     layers.sync(d);
     layers.setActive(d.pages[1], "l2");
     layers.setHidden(d.pages[1], "l2", true);

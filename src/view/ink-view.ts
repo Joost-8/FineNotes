@@ -2825,7 +2825,8 @@ export class InkView extends TextFileView {
    * writing only (`transcriptionCropHeight`), at the whole page's scale.
    */
   private async renderForTranscription(page: Page): Promise<RenderedPage | null> {
-    if (!this.backdrops || isBoardPage(this.doc, page)) return this.renderForAi(page, undefined, true);
+    if (!this.backdrops || isBoardPage(this.doc, page))
+      return this.renderForAi(page, undefined, true);
     const keep = transcriptionCropHeight(page, (text) => this.textHeight(text));
     if (keep === null) return this.renderForAi(page);
     const { width, height } = page.geometry;

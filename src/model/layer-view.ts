@@ -37,13 +37,17 @@ export function layerViewKey(path: string, pageId: string): string {
  */
 export function activeLayer(page: Pick<Page, "layers">, view: BoardLayerView | undefined): string {
   const layers = layersOf(page);
-  if (view?.active !== undefined && layers.some((layer) => layer.id === view.active)) return view.active;
+  if (view?.active !== undefined && layers.some((layer) => layer.id === view.active))
+    return view.active;
   const open = layers.filter((layer) => layer.locked !== true);
   return (open[open.length - 1] ?? layers[layers.length - 1]).id;
 }
 
 /** The hidden layers the board still lists. None on a board without layers. */
-export function hiddenLayers(page: Pick<Page, "layers">, view: BoardLayerView | undefined): Set<string> {
+export function hiddenLayers(
+  page: Pick<Page, "layers">,
+  view: BoardLayerView | undefined,
+): Set<string> {
   if (!hasLayers(page) || !view?.hidden) return new Set();
   return new Set(view.hidden.filter((id) => findLayer(page, id) !== null));
 }
@@ -54,7 +58,11 @@ export function withActive(view: BoardLayerView | undefined, id: string): BoardL
 }
 
 /** The view with layer `id` hidden or shown. */
-export function withHidden(view: BoardLayerView | undefined, id: string, hidden: boolean): BoardLayerView {
+export function withHidden(
+  view: BoardLayerView | undefined,
+  id: string,
+  hidden: boolean,
+): BoardLayerView {
   const rest = (view?.hidden ?? []).filter((each) => each !== id);
   const out: BoardLayerView = { ...view };
   const next = hidden ? [...rest, id] : rest;

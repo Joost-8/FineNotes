@@ -61,7 +61,11 @@ export function tagFor(page: Pick<Page, "layers">, active: string): string | und
 }
 
 /** Put a new element on layer `active` of the page. Returns the element. */
-export function stampLayer<T extends Layered>(page: Pick<Page, "layers">, element: T, active: string): T {
+export function stampLayer<T extends Layered>(
+  page: Pick<Page, "layers">,
+  element: T,
+  active: string,
+): T {
   setTag(element, tagFor(page, active));
   return element;
 }
@@ -169,7 +173,9 @@ abstract class SetLayerField<K extends "name" | "locked" | "at"> implements Comm
     this.had = this.field in layer;
     this.before = layer[this.field];
     // A new array, so whoever compares the list by identity sees the change.
-    page.layers = (page.layers ?? []).map((each) => (each === layer ? this.with(each, this.value) : each));
+    page.layers = (page.layers ?? []).map((each) =>
+      each === layer ? this.with(each, this.value) : each,
+    );
   }
 
   invert(doc: InkDocument): void {
@@ -237,12 +243,16 @@ export class MoveToLayer implements Command {
       if (stroke.onSticky !== undefined && moved.has(stroke.onSticky)) moved.add(stroke.id);
     }
     for (const box of page.textBoxes) {
-      if ((box.onSticky !== undefined && moved.has(box.onSticky)) || (box.onShape !== undefined && moved.has(box.onShape))) {
+      if (
+        (box.onSticky !== undefined && moved.has(box.onSticky)) ||
+        (box.onShape !== undefined && moved.has(box.onShape))
+      ) {
         moved.add(box.id);
       }
     }
     for (const connector of page.connectors ?? []) {
-      if (moved.has(connector.from.stroke) && moved.has(connector.to.stroke)) moved.add(connector.id);
+      if (moved.has(connector.from.stroke) && moved.has(connector.to.stroke))
+        moved.add(connector.id);
     }
     this.tags = [];
     for (const list of LAYERED_LISTS) {

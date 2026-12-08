@@ -28,7 +28,11 @@ export interface LayersMark {
 export function layersMark(page: Pick<Page, "layers">, active: string): LayersMark | null {
   if (!hasLayers(page)) return null;
   const layer = layersOf(page).find((each) => each.id === active) ?? layersOf(page)[0];
-  return { number: layerNumber(page, layer.id), locked: isLocked(page, layer.id), name: layerLabel(page, layer) };
+  return {
+    number: layerNumber(page, layer.id),
+    locked: isLocked(page, layer.id),
+    name: layerLabel(page, layer),
+  };
 }
 
 /**

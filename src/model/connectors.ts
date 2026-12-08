@@ -86,7 +86,10 @@ export function readConnectors(
   const out: ShapeConnector[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
-    const { id, from, to, color, size, width, dash, heads, layer } = item as Record<string, unknown>;
+    const { id, from, to, color, size, width, dash, heads, layer } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof id !== "string" || id === "" || seen.has(id)) continue;
     const a = readEnd(from, strokeIds);
     const b = readEnd(to, strokeIds);

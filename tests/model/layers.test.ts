@@ -58,13 +58,29 @@ import {
 } from "../../src/model/layer-view";
 
 function stroke(id: string, layer?: string, extra: Partial<Stroke> = {}): Stroke {
-  const s: Stroke = { id, color: "#000000", size: 2, tool: "pen", pts: [0, 0, 0.5, 10, 10, 0.5], ...extra };
+  const s: Stroke = {
+    id,
+    color: "#000000",
+    size: 2,
+    tool: "pen",
+    pts: [0, 0, 0.5, 10, 10, 0.5],
+    ...extra,
+  };
   if (layer !== undefined) s.layer = layer;
   return s;
 }
 
 function box(id: string, layer?: string, extra: Partial<TextBoxElement> = {}): TextBoxElement {
-  const b: TextBoxElement = { id, x: 0, y: 0, w: 100, text: id, color: "#000000", fontSize: 16, ...extra };
+  const b: TextBoxElement = {
+    id,
+    x: 0,
+    y: 0,
+    w: 100,
+    text: id,
+    color: "#000000",
+    fontSize: 16,
+    ...extra,
+  };
   if (layer !== undefined) b.layer = layer;
   return b;
 }
@@ -165,7 +181,10 @@ describe("layers of a page", () => {
     const page = board([L1, L2, L3]);
     const hidden = new Set(["l3"]);
     expect(shownLayers(page, hidden)).toEqual(["l1", "l2"]);
-    expect(paintLayers(page, hidden).map((p) => p.strokes.map((s) => s.id))).toEqual([["s1", "s4"], ["s2"]]);
+    expect(paintLayers(page, hidden).map((p) => p.strokes.map((s) => s.id))).toEqual([
+      ["s1", "s4"],
+      ["s2"],
+    ]);
     expect(paintLayers(page, hidden)[1].textBoxes.map((b) => b.id)).toEqual(["t1"]);
     expect(hiddenSignature(page, hidden)).toBe("l3");
     expect(hiddenSignature(page, new Set())).toBe("");
@@ -214,7 +233,11 @@ function roundTrip(doc: InkDocument, apply: () => void, undo: () => void): void 
 describe("layer commands", () => {
   it("adding the second layer makes the list; undo takes it away", () => {
     const doc = docOf(board());
-    const add = new AddLayer("b1", { id: "l2", name: "Layer 2", at: "r" }, { id: FIRST_LAYER, name: "Layer 1", at: "i" });
+    const add = new AddLayer(
+      "b1",
+      { id: "l2", name: "Layer 2", at: "r" },
+      { id: FIRST_LAYER, name: "Layer 1", at: "i" },
+    );
     roundTrip(
       doc,
       () => add.apply(doc),
@@ -314,11 +337,26 @@ describe("layer commands", () => {
   it("moves elements to another layer, with what follows them", () => {
     const page = board([L1, L2, L3]);
     page.images = [{ id: "n1", path: "", x: 0, y: 0, w: 50, h: 50, sticky: { color: "#ffd43b" } }];
-    page.strokes.push(stroke("on-note", undefined, { onSticky: "n1" }), stroke("shape", undefined, { shape: "rect" }));
+    page.strokes.push(
+      stroke("on-note", undefined, { onSticky: "n1" }),
+      stroke("shape", undefined, { shape: "rect" }),
+    );
     page.textBoxes.push(box("in-shape", undefined, { onShape: "shape" }));
     page.connectors = [
-      { id: "c1", from: { stroke: "shape", side: "top" }, to: { stroke: "s1", side: "left" }, color: "#000000", size: 2 },
-      { id: "c2", from: { stroke: "shape", side: "top" }, to: { stroke: "s4", side: "left" }, color: "#000000", size: 2 },
+      {
+        id: "c1",
+        from: { stroke: "shape", side: "top" },
+        to: { stroke: "s1", side: "left" },
+        color: "#000000",
+        size: 2,
+      },
+      {
+        id: "c2",
+        from: { stroke: "shape", side: "top" },
+        to: { stroke: "s4", side: "left" },
+        color: "#000000",
+        size: 2,
+      },
     ];
     const doc = docOf(page);
     const move = new MoveToLayer("b1", ["n1", "shape", "s1"], "l3");
@@ -328,7 +366,8 @@ describe("layer commands", () => {
       () => move.invert(),
     );
     move.apply(doc);
-    const on3 = (list: Array<{ id: string; layer?: string }>) => list.filter((e) => e.layer === "l3").map((e) => e.id);
+    const on3 = (list: Array<{ id: string; layer?: string }>) =>
+      list.filter((e) => e.layer === "l3").map((e) => e.id);
     expect(on3(doc.pages[0].strokes)).toEqual(["s1", "s3", "on-note", "shape"]);
     expect(on3(doc.pages[0].textBoxes)).toEqual(["in-shape"]);
     expect(on3(doc.pages[0].images)).toEqual(["n1"]);
@@ -348,7 +387,15 @@ describe("this device's view", () => {
     expect(activeLayer(page, { active: FIRST_LAYER })).toBe(FIRST_LAYER);
     expect(activeLayer(page, { active: "gone" })).toBe("l2");
     expect(activeLayer(page, undefined)).toBe("l2");
-    expect(activeLayer(board([{ ...L1, locked: true }, { ...L2, locked: true }]), undefined)).toBe("l2");
+    expect(
+      activeLayer(
+        board([
+          { ...L1, locked: true },
+          { ...L2, locked: true },
+        ]),
+        undefined,
+      ),
+    ).toBe("l2");
     expect(activeLayer(board(), undefined)).toBe(FIRST_LAYER);
   });
 
@@ -369,7 +416,8 @@ describe("this device's view", () => {
 
   it("keeps at most the newest views, and drops empty ones", () => {
     let views = {};
-    for (let i = 0; i < MAX_LAYER_VIEWS + 5; i++) views = storeLayerView(views, layerViewKey("a.md", `b${i}`), { active: "l2" });
+    for (let i = 0; i < MAX_LAYER_VIEWS + 5; i++)
+      views = storeLayerView(views, layerViewKey("a.md", `b${i}`), { active: "l2" });
     expect(Object.keys(views)).toHaveLength(MAX_LAYER_VIEWS);
     expect(Object.keys(views)[0]).toBe("a.md#b5");
     views = storeLayerView(views, "a.md#b5", {});
@@ -380,7 +428,12 @@ describe("this device's view", () => {
     expect(readLayerViews(null)).toEqual({});
     expect(readLayerViews([1])).toEqual({});
     expect(
-      readLayerViews({ a: { active: "l2", hidden: ["l3", 4, ""] }, b: 3, c: { active: "" }, d: { hidden: "x" } }),
+      readLayerViews({
+        a: { active: "l2", hidden: ["l3", 4, ""] },
+        b: 3,
+        c: { active: "" },
+        d: { hidden: "x" },
+      }),
     ).toEqual({ a: { active: "l2", hidden: ["l3"] } });
   });
 });
@@ -394,8 +447,18 @@ describe("flattenLayers (an export draws a board in one pass)", () => {
   it("orders each list by layer, bottom first, and leaves hidden layers out", () => {
     const page = board([L1, L2, L3]);
     // Written top layer first: the export must still draw l1 under l2 under l3.
-    page.strokes = [stroke("top", "l3"), stroke("mid", "l2"), stroke("low"), stroke("lost", "gone")];
-    expect(flattenLayers(page, new Set()).strokes.map((s) => s.id)).toEqual(["low", "lost", "mid", "top"]);
+    page.strokes = [
+      stroke("top", "l3"),
+      stroke("mid", "l2"),
+      stroke("low"),
+      stroke("lost", "gone"),
+    ];
+    expect(flattenLayers(page, new Set()).strokes.map((s) => s.id)).toEqual([
+      "low",
+      "lost",
+      "mid",
+      "top",
+    ]);
     const shown = flattenLayers(page, new Set(["l2"]));
     expect(shown.strokes.map((s) => s.id)).toEqual(["low", "lost", "top"]);
     expect(shown.textBoxes).toEqual([]);

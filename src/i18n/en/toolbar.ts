@@ -407,7 +407,6 @@ export const toolbar = {
   "toolbar.layers.lock": "Lock",
   "toolbar.layers.unlock": "Unlock",
   "toolbar.layers.delete": "Delete layer",
-  "toolbar.layers.locked": "Layers: {name} is locked",
   "toolbar.layers.full": "A board has at most {max} layers",
   "toolbar.learn.label": "Learn my handwriting",
   "toolbar.learn.ready": "Learn my handwriting, {count}",
