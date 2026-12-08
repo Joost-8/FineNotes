@@ -68,7 +68,7 @@ import { TEXT_PAD_X, TEXT_PAD_Y } from "../canvas/text-layout";
 import { normalizePageTitle } from "../model/contents";
 import { textSegments } from "../model/text-links";
 import { decodeAppleLz4 } from "./apple-lz4";
-import { readShape, shapeStroke } from "./goodnotes-shapes";
+import { hasShapeGeometry, readShape, shapeStroke } from "./goodnotes-shapes";
 import {
   importedFont,
   hexColor,
@@ -541,10 +541,13 @@ function readStroke(body: Message, k: number, nextId: () => string): Stroke[] | 
   const tool = a < HIGHLIGHTER_ALPHA ? "highlighter" : "pen";
 
   // A shape keeps no points of its own: its outline is field 9 (FineNotes#442).
-  const shape = readShape(body.message(9));
+  const geometry = body.message(9);
+  const shape = readShape(geometry);
   if (shape) {
     return [shapeStroke(shape, { id: nextId(), k, dx, dy, color, tool, fallbackWidth: 2 })];
   }
+  // A shape this reader does not know: its points are empty, so say so.
+  if (hasShapeGeometry(geometry)) return null;
 
   const data = body.bytes(2);
   if (!data) return null;

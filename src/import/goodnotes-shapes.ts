@@ -3,9 +3,10 @@
  *
  * What Goodnotes' shape recognition and its Shapes tool make is still a
  * stroke (kind 7), but its point data is empty: the shape is the stroke's
- * field 9, in Goodnotes units, before the stroke's lasso offset (field 6).
- * Read from real notebooks and checked against what Goodnotes drew of them
- * (2026-12-08, `tests/import/fixtures/README.md`):
+ * field 9, in Goodnotes units, before the stroke's lasso offset (field 6),
+ * which moves it as it moves handwriting. Read from real notebooks and
+ * checked against what Goodnotes drew of them (2026-12-08,
+ * `tests/import/fixtures/README.md`):
  *
  * - `1`: a polyline, its points as repeated `{1: x, 2: y}`. Two points are a
  *   line; a closed one (its last point on its first) a triangle, a star or
@@ -16,7 +17,11 @@
  *   when it has one (assumed like the ellipse's; none seen turned).
  * - `4`: an ellipse, `{1: centre, 2: radii, 3: turn}`, the turn in radians
  *   with y down (a negative turn lifts the right end).
- * - `15`: the line's full width. `5` is not read.
+ * - `15`: the line's full width. `5` (`{2: 1}` on every shape seen) is not
+ *   read.
+ *
+ * A field 9 with a shape this reader cannot read is reported as an
+ * unreadable stroke ({@link hasShapeGeometry}).
  *
  * Every shape comes over in the layout `contracts/api.md` §2 gives its kind,
  * so it is a FineNotes shape like any drawn here: its points can be edited
@@ -61,6 +66,15 @@ export function readShape(geometry: Message | undefined): GoodnotesShape | null 
   return shape;
 }
 
+/**
+ * Whether a stroke's field 9 holds a shape at all: a plain stroke's is
+ * empty. One that does but that {@link readShape} cannot read is a shape this
+ * reader does not know, to be reported, never dropped in silence.
+ */
+export function hasShapeGeometry(geometry: Message | undefined): boolean {
+  return geometry?.fields.some((f) => f.field !== 5 && f.field !== 15) ?? false;
+}
+
 /** Every `{1: x, 2: y}` point among a message's fields, in order; null if any is unreadable. */
 function points(message: Message | undefined): GnPoint[] | null {
   if (!message) return null;
@@ -82,9 +96,10 @@ function pointOf(bytes: Uint8Array): GnPoint | null {
   } catch {
     return null;
   }
-  const x = num(parsed, 1);
-  const y = num(parsed, 2);
-  return x !== undefined && y !== undefined && Number.isFinite(x + y) ? { x, y } : null;
+  // A coordinate of 0 is left out of the file, as the offset's are.
+  const x = num(parsed, 1) ?? 0;
+  const y = num(parsed, 2) ?? 0;
+  return Number.isFinite(x + y) ? { x, y } : null;
 }
 
 function polyline(message: Message | undefined): GoodnotesShape | null {
@@ -122,13 +137,14 @@ function curve(message: Message | undefined): GoodnotesShape | null {
 function frame(
   message: Message | undefined,
 ): { cx: number; cy: number; w: number; h: number; turn: number } | null {
-  const centre = message?.message(1);
-  const size = message?.message(2);
-  const cx = num(centre, 1);
-  const cy = num(centre, 2);
-  const w = num(size, 1);
-  const h = num(size, 2);
-  if (cx === undefined || cy === undefined || w === undefined || h === undefined) return null;
+  if (!message) return null;
+  // A centre on the page's edge leaves its 0 out; a size of 0 is no shape.
+  const centre = message.message(1);
+  const size = message.message(2);
+  const cx = num(centre, 1) ?? 0;
+  const cy = num(centre, 2) ?? 0;
+  const w = num(size, 1) ?? 0;
+  const h = num(size, 2) ?? 0;
   if (!Number.isFinite(cx + cy) || !(w > 0 && h > 0 && Number.isFinite(w + h))) return null;
   const turn = num(message, 3);
   return { cx, cy, w, h, turn: turn !== undefined && Number.isFinite(turn) ? turn : 0 };

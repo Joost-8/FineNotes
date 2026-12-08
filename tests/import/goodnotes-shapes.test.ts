@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { readShape, shapeStroke, type GoodnotesShape } from "../../src/import/goodnotes-shapes";
+import {
+  hasShapeGeometry,
+  readShape,
+  shapeStroke,
+  type GoodnotesShape,
+} from "../../src/import/goodnotes-shapes";
 import { GOODNOTES_UNITS_PER_MM, layerId, readGoodnotes } from "../../src/import/goodnotes";
 import { Message } from "../../src/import/protobuf";
 import { PAGE_PX_PER_MM } from "../../src/model/units";
@@ -122,7 +127,6 @@ describe("readShape", () => {
     expect(shape(frame(4, [50, 30], [10, -1]))).toBeNull();
     expect(shape([[3, { msg: [point(1, 1, 1)] }]])).toBeNull();
     expect(shape([[1, { msg: [point(1, 0, 0), [1, { int: 7 }]] }]])).toBeNull();
-    expect(shape([[1, { msg: [point(1, 0, 0), [1, { msg: [[1, { f32: 3 }]] }]] }]])).toBeNull();
     expect(
       shape([[1, { msg: [point(1, 0, 0), [1, { bytes: new Uint8Array([0xff]) }]] }]]),
     ).toBeNull();
@@ -130,6 +134,54 @@ describe("readShape", () => {
     expect(shape([...polyline([0, 0], [1, 1]).slice(0, 1), [15, { f32: -1 }]])?.width).toBe(
       undefined,
     );
+  });
+
+  it("reads a coordinate the file leaves out as 0, as Goodnotes writes a 0", () => {
+    // Proto3 drops zero values: a point on x = 0 has no field 1, a centre on
+    // the page's top edge no field 2.
+    expect(shape([[1, { msg: [point(1, 0, 0), [1, { msg: [[1, { f32: 3 }]] }]] }]])).toEqual({
+      kind: "line",
+      points: [
+        { x: 0, y: 0 },
+        { x: 3, y: 0 },
+      ],
+    });
+    expect(
+      shape([[1, { msg: [point(1, 4, 4), [1, { msg: [[2, { f32: 7 }]] }]] }]])?.points,
+    ).toEqual([
+      { x: 4, y: 4 },
+      { x: 0, y: 7 },
+    ]);
+    // A coordinate that is no number is no point.
+    expect(shape(polyline([0, 0], [Number.NaN, 1]))).toBeNull();
+    const box = shape([[3, { msg: [[1, { msg: [[1, { f32: 50 }]] }], point(2, 20, 10)] }]]);
+    expect(box?.kind).toBe("rect");
+    expect(box?.points[0]).toEqual({ x: 40, y: -5 });
+    const ring = shape([[4, { msg: [point(2, 10, 5)] }]]);
+    expect(ring?.kind).toBe("ellipse");
+    expect(Math.min(...ring!.points.map((p) => p.y))).toBeCloseTo(-5);
+  });
+});
+
+describe("hasShapeGeometry", () => {
+  const geometry = (fields: PbField[]) => Message.parse(pb(fields));
+
+  it("finds none in a plain stroke's field 9", () => {
+    expect(hasShapeGeometry(undefined)).toBe(false);
+    expect(hasShapeGeometry(geometry([]))).toBe(false);
+    expect(
+      hasShapeGeometry(
+        geometry([
+          [5, { msg: [[2, { int: 1 }]] }],
+          [15, { f32: 2 }],
+        ]),
+      ),
+    ).toBe(false);
+  });
+
+  it("finds one wherever an outline is, read or not", () => {
+    expect(hasShapeGeometry(geometry(polyline([0, 0], [1, 1])))).toBe(true);
+    expect(hasShapeGeometry(geometry([[6, { msg: [point(1, 1, 1)] }]]))).toBe(true);
   });
 });
 

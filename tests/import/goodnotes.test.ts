@@ -15,6 +15,7 @@ import {
   readTpl,
   readTplLayout,
 } from "../../src/import/goodnotes";
+import { Message, splitDelimited } from "../../src/import/protobuf";
 import { PAGE_PX_PER_MM } from "../../src/model/units";
 import {
   buildInkFile,
@@ -1438,6 +1439,77 @@ describe("readGoodnotes: shapes (FineNotes#442)", () => {
     expect(c[0][0]).toBeCloseTo(237.9, 1);
     expect(c[c.length - 1][0]).toBeCloseTo(468.6, 1);
     expect(Math.min(...c.map((p) => p[1]))).toBeCloseTo(150, 0);
+  });
+
+  it("moves a shape by its lasso offset, as Goodnotes draws it", () => {
+    // Two real lines from a third notebook, each moved (2.241, 0.4483) with
+    // the lasso: its render puts them there, not where field 9 alone says.
+    const files = notebook([{ id: PAGE_A, template: "T-RULED", order: "a" }]);
+    files.set(
+      `notes/${layerId(PAGE_A)}`,
+      new Uint8Array(readFileSync(join(__dirname, "fixtures", "goodnotes-shapes-moved.notes"))),
+    );
+    const result = readGoodnotes(files, "");
+    // Field 9's ends and the offset both strokes carry, in Goodnotes units
+    // (`xy` reads the import back in them); field 9 alone is 2.2 off in x.
+    const field9 = [
+      [
+        [134.0858, 985.222],
+        [142.8357, 985.222],
+      ],
+      [
+        [74.7223, 998.2368],
+        [252.3449, 998.2368],
+      ],
+    ];
+    const [dx, dy] = [2.2413, 0.4483];
+    const strokes = result.doc.pages[0].strokes;
+    expect(strokes).toHaveLength(2);
+    strokes.forEach((s, i) => {
+      expect(s.shape).toBe("line");
+      xy(s).forEach(([x, y], j) => {
+        expect(x).toBeCloseTo(field9[i][j][0] + dx, 1);
+        expect(y).toBeCloseTo(field9[i][j][1] + dy, 1);
+      });
+    });
+  });
+
+  it("says so when a shape is one it cannot read, rather than drop it", () => {
+    // The first fixture stroke, its real (empty) points kept, given a field 9
+    // of a kind not seen yet.
+    const [, first] = splitDelimited(SHAPES);
+    const points = Message.parse(first).message(7)?.bytes(2);
+    expect(points?.length).toBe(67);
+    const unknown = pb([
+      [
+        7,
+        {
+          msg: [
+            [1, { str: "UNKNOWN-SHAPE" }],
+            [2, { bytes: points as Uint8Array }],
+            [9, { msg: [[6, { msg: [[1, { f32: 3 }]] }]] }],
+          ],
+        },
+      ],
+    ]);
+    const plain = pb([
+      [
+        7,
+        {
+          msg: [
+            [1, { str: "EMPTY-NINE" }],
+            [2, { bytes: points as Uint8Array }],
+            [9, { msg: [] }],
+          ],
+        },
+      ],
+    ]);
+    const files = notebook([{ id: PAGE_A, template: "T-RULED", order: "a" }]);
+    files.set(`notes/${layerId(PAGE_A)}`, delimited([unknown, plain]));
+    const result = readGoodnotes(files, "");
+    expect(result.doc.pages[0].strokes).toEqual([]);
+    // The unknown shape is reported; a stroke with nothing in it is still no loss.
+    expect(result.warnings).toEqual(["1 stroke could not be read (page 1)."]);
   });
 
   it("writes shapes FineNotes reads back as the same shapes", () => {

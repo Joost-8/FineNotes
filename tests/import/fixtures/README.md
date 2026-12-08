@@ -13,7 +13,21 @@ row of small purple shapes; `assets/ex3.jpg`, the line, the arc and the green
 highlighter line). The tests' expected positions, sizes and turns were checked
 against those pictures (2026-12-08, FineNotes#442).
 
-Those files are under the MIT License:
+## `goodnotes-shapes-moved.notes`
+
+The same, for the two shape strokes in `assets/ex2.goodnotes` of that
+repository: two straight lines that were moved with the lasso afterwards, so
+each body carries an offset (field 6) as well as its field 9. Goodnotes' render
+(`assets/ex2.jpg`) puts them where field 9 plus the offset says, not where
+field 9 alone does.
+
+## Where they come from
+
+The notebooks are example files (`assets/`) in a repository published under
+the MIT License; its legal notice says the licence covers the project's code
+and says nothing of the example files. What is taken here is bare stroke
+records: geometry, colours, widths and random ids, no text, no pictures and
+nothing that names a person. The repository's licence, for its notice:
 
 > Copyright (c) 2025 Document Parser for GoodNotes contributors
 >
