@@ -1402,6 +1402,12 @@ export default class GoodObsidianPlugin extends Plugin {
       name: t("notebooks.command.changelog"),
       callback: () => this.showChangelog(releasedChangelog(changelogMd)),
     });
+    this.notebookCommand("copy-sync-diagnostics", "Copy sync diagnostics", (v) =>
+      v.copySyncDiagnostics(),
+    );
+    this.notebookCommand("recover-local-backup", "Recover notebook from local backup", (v) =>
+      v.openLocalRecovery(),
+    );
   }
 
   /**

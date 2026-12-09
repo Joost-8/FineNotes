@@ -79,13 +79,16 @@ import {
   levelShift,
   pageContentsEntries,
 } from "../model/contents";
-import type { ContentsLevel, PageChapter, PageSection } from "../model/document";
+import type { BoardSpotMark, ContentsLevel, PageChapter, PageSection } from "../model/document";
 import type { BackdropPainter, ImagePainter } from "../canvas/renderer";
 import { renderPageThumbnail } from "../canvas/renderer";
 import { type PageTexts, furnitureText } from "../model/furniture";
 import type { PaperTheme } from "../canvas/backdrop";
 import { type InkDocument, type Page, isCoverRuling } from "../model/document";
-import { boardDrawing, boardThumbBox } from "../model/board";
+import { boardDrawing, boardThumbBox, isBoardPage } from "../model/board";
+import { withShownLayers } from "../model/layers";
+import { hasBookmark } from "../model/board-spots";
+import { SpotStrip } from "./spot-strip";
 import { releaseCanvas } from "./image-import";
 import { pageSignature } from "../model/page-signature";
 import { pageClipboard } from "../model/page-clipboard";
@@ -163,6 +166,8 @@ export interface PageSidebarCallbacks {
   onChapterAction?: (action: SectionAction, index: number, chapter: PageChapter) => void;
   /** `anchor` is the thumbnail's "…" button, for anything that opens a popover. */
   onPageAction: (action: PageAction, index: number, anchor: HTMLElement) => void;
+  /** A board's bookmarked spot was tapped (FineNotes#440): go there; or its ribbon: take it off. */
+  onSpot?: (action: "go" | "remove", index: number, spot: BoardSpotMark) => void;
   /** The "Add page" tile was tapped. */
   onAddPage: (anchor: HTMLElement) => void;
   /** The ✕ in the header. */
@@ -207,6 +212,8 @@ export interface PageSidebarRenderOptions {
   highlighterAlpha: number;
   /** What a header's `{title}` becomes. */
   notebookTitle?: string;
+  /** A board's layers hidden on this device, left out of its thumbnail (FineNotes#440). */
+  hiddenLayers?: (page: Page) => ReadonlySet<string>;
 }
 
 /** Where a page's transcription came from, as its row says it. */
@@ -256,7 +263,7 @@ function filterInfo(filter: PageFilter): { label: string; icon: string; empty: s
 
 /** Whether `page` passes `filter`. */
 export function pagePassesFilter(page: Page, filter: PageFilter): boolean {
-  if (filter === "bookmarks") return page.bookmarked === true;
+  if (filter === "bookmarks") return hasBookmark(page);
   if (filter === "contents") return page.title !== undefined || (page.sections?.length ?? 0) > 0;
   return true;
 }
@@ -341,6 +348,8 @@ interface ThumbView {
   visible: boolean;
   /** When it was last on screen, as a paint count: the oldest is given back first. */
   seen: number;
+  /** A board's bookmarked spots under it (FineNotes#440); made when it first has one. */
+  spots: SpotStrip | null;
 }
 
 /** Attached thumbnails out of view kept ready, for a scroll back. */
@@ -1273,7 +1282,9 @@ export class PageSidebar {
    * ({@link boardThumbBox}), not metres of empty paper.
    */
   private thumbPage(page: Page): Page {
-    return this.board || page.board ? boardDrawing(page, boardThumbBox(page)) : page;
+    const hidden = this.render.hiddenLayers?.(page);
+    const shown = hidden ? withShownLayers(page, hidden) : page;
+    return this.board || page.board ? boardDrawing(shown, boardThumbBox(shown)) : shown;
   }
 
   /** Whether the panel serves an endless board ({@link setBoard}). */
@@ -1281,7 +1292,10 @@ export class PageSidebar {
 
   /** Force every thumbnail to repaint (e.g. a PDF raster just arrived). */
   invalidate(): void {
-    for (const view of this.thumbs) view.painted = "";
+    for (const view of this.thumbs) {
+      view.painted = "";
+      view.spots?.invalidate();
+    }
     if (this.open) this.schedulePaint();
   }
 
@@ -1289,7 +1303,10 @@ export class PageSidebar {
   invalidateImage(path: string): void {
     const pages = this.doc?.pages ?? [];
     this.thumbs.forEach((view, index) => {
-      if (pages[index] && pageShowsPicture(pages[index], path)) view.painted = "";
+      if (pages[index] && pageShowsPicture(pages[index], path)) {
+        view.painted = "";
+        view.spots?.invalidate();
+      }
     });
     if (this.open) this.schedulePaint();
   }
@@ -1373,6 +1390,7 @@ export class PageSidebar {
       this.observer.unobserve(view.root);
       this.viewOf.delete(view.root);
       releaseCanvas(view.canvas);
+      view.spots?.release();
       view.root.remove();
     }
     const reordered = thumbs.some((view, index) => this.grid.children[index] !== view.root);
@@ -1695,6 +1713,7 @@ export class PageSidebar {
       held: false,
       visible: false,
       seen: 0,
+      spots: null,
     };
     frame.addEventListener("click", (event) => {
       const index = this.thumbs.indexOf(view);
@@ -1723,6 +1742,7 @@ export class PageSidebar {
     view.drawIcons?.();
     view.drawIcons = null;
     view.root.append(view.frame, view.footer);
+    if (view.spots) view.root.append(view.spots.el);
   }
 
   /** Take those far from the view out of the document again; they keep their pixels. */
@@ -1733,6 +1753,7 @@ export class PageSidebar {
       view.attached = false;
       view.frame.remove();
       view.footer.remove();
+      view.spots?.el.remove();
     }
   }
 
@@ -1826,6 +1847,7 @@ export class PageSidebar {
       const page = pages[index];
       if (!page || !view.visible) return;
       view.seen = now;
+      this.syncSpots(view, page, index, dpr);
       const signature = pageSignature(page);
       if (signature === view.painted) return;
       renderPageThumbnail(view.canvas, this.thumbPage(page), this.render.painter, width, dpr, {
@@ -1853,9 +1875,26 @@ export class PageSidebar {
     hidden.sort((a, b) => a.seen - b.seen);
     for (const view of hidden.slice(0, hidden.length - keep)) {
       releaseCanvas(view.canvas);
+      view.spots?.release();
       view.held = false;
       view.painted = "";
     }
+  }
+
+  /**
+   * A board's bookmarked spots under its thumbnail (FineNotes#440): the strip
+   * is made when the board first has one, and kept (hidden) once it has none.
+   */
+  private syncSpots(view: ThumbView, page: Page, index: number, dpr: number): void {
+    if (!view.spots) {
+      if (!page.spots?.length || !this.doc || !isBoardPage(this.doc, page)) return;
+      view.spots = new SpotStrip({
+        goTo: (at, spot) => this.callbacks.onSpot?.("go", at, spot),
+        remove: (at, spot) => this.callbacks.onSpot?.("remove", at, spot),
+      });
+      if (view.attached) view.root.append(view.spots.el);
+    }
+    view.spots.sync(page, index, this.render, dpr);
   }
 
   /**

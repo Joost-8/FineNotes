@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     environment: "node",
+    pool: "threads",
     include: ["tests/**/*.test.ts"],
     coverage: {
       provider: "v8",
@@ -10,9 +11,16 @@ export default defineConfig({
       // Pure modules plus the notebook input adapters covered by lifecycle tests.
       include: [
         "src/changelog.ts",
+        "src/model/layers.ts",
+        "src/model/layer-commands.ts",
+        "src/model/layer-view.ts",
+        "src/model/board-layers.ts",
+        "src/view/layer-actions.ts",
         "src/ink/tidy.ts",
         "src/model/tidy-commands.ts",
         "src/model/page-arrange.ts",
+        "src/model/board-spots.ts",
+        "src/view/board-spot-actions.ts",
         "src/model/arrange-layout.ts",
         "src/model/arrange-snap.ts",
         "src/model/arrange-command.ts",
@@ -99,6 +107,7 @@ export default defineConfig({
         "src/canvas/tape-paint.ts",
         "src/canvas/cover-patterns.ts",
         "src/canvas/page-layout.ts",
+        "src/canvas/reading-line.ts",
         "src/canvas/page-join.ts",
         "src/canvas/mirrors.ts",
         "src/canvas/hit-test.ts",
