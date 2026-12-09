@@ -6129,6 +6129,25 @@ button.goodobsidian-import-help-toggle.clickable-icon {
   object-fit: cover;
 }
 
+/* My covers: the pictures used before; the small ✕ takes one off the list. */
+.goodobsidian-coverpicker-mine-cell {
+  position: relative;
+  flex: none;
+}
+
+button.goodobsidian-coverpicker-mine-forget.clickable-icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-muted);
+}
+
 .goodobsidian-addpage.goodobsidian-imagemenu-cover {
   z-index: calc(var(--layer-modal, 50) + 1);
 }

@@ -284,6 +284,7 @@ import {
 } from "./model/new-notebook";
 import { NewNotebookModal } from "./view/new-notebook-modal";
 import { type CoverPictureChoice, applyCoverPicture } from "./view/cover-picture-pick";
+import { rememberMyCover } from "./view/my-covers-host";
 import { openImportNotebookModal } from "./view/import-notebook-modal";
 import {
   type StickerPaths,
@@ -3710,6 +3711,7 @@ export default class GoodObsidianPlugin extends Plugin {
       folder: folder === undefined ? this.newNotebookFolder() : this.outsideNotebook(folder),
       placeFolder: (picked) => this.outsideNotebook(picked),
       papers: library,
+      myCovers: this,
       onClosed: () => cache.destroy(),
       onImport: (folder) => this.openImportNotebook(folder),
       onImportPdf: ({ title, choices, folder }, source) => {
@@ -4089,11 +4091,11 @@ export default class GoodObsidianPlugin extends Plugin {
       const file = await this.app.vault.create(notePath, devicePagesNotebookText(body, doc, id));
       // Saved once the notebook exists, so the vault's attachment setting can place the picture.
       const folder = paths.attachments?.images;
-      if (
-        coverPicture &&
-        (await applyCoverPicture(this.app, doc, coverPicture, notePath, folder))
-      ) {
+      const coverPath =
+        coverPicture && (await applyCoverPicture(this.app, doc, coverPicture, notePath, folder));
+      if (coverPath) {
         await this.app.vault.modify(file, devicePagesNotebookText(body, doc, id));
+        rememberMyCover(this, coverPath);
       }
       if (choices.type === "endless") this.noteBoard(file.path, true);
       if (!open) return file;

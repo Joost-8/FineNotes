@@ -13,11 +13,11 @@
 
 import { type App, Notice } from "obsidian";
 import { BUILT_IN_IMAGE_ENTRIES, ImageMenuPopover } from "./image-menu";
-import { prepareImageBytes, saveImageAttachment } from "./image-import";
+import { measureImage, prepareImageBytes, saveImageAttachment } from "./image-import";
 import { t } from "../i18n/translate";
 import { errorMessage } from "../util/errors";
 import { type InkDocument, isCoverRuling } from "../model/document";
-import { withCoverPicture } from "../model/cover-picture";
+import { type PictureSize, placeCoverPicture } from "../model/cover-image";
 
 /** A picture chosen for a cover: bytes from the device, or a file already in the vault. */
 export type CoverPictureChoice =
@@ -85,34 +85,53 @@ export function vaultPictureUrl(
   return file ? { url: app.vault.getResourcePath(file), release: () => undefined } : null;
 }
 
+/** A cover picture kept in the vault, and its size when it could be read. */
+export interface SavedCoverPicture {
+  path: string;
+  size: PictureSize | null;
+}
+
 /**
- * The vault path of `choice` for the notebook at `notePath`: a device
- * picture saved as its attachment (in `folder` when the notebook has its
- * own Images folder), a vault picture as it is. `null` when it could not be
- * saved; the user has been told.
+ * `choice` kept for the notebook at `notePath`: a device picture saved as
+ * its attachment (in `folder` when the notebook has its own Images folder),
+ * a vault picture as it is; with the picture's size, which gives the cover
+ * page its shape. `null` when it could not be saved; the user has been told.
  */
 export async function saveCoverPicture(
   app: App,
   choice: CoverPictureChoice,
   notePath: string,
   folder?: string,
-): Promise<string | null> {
-  if (choice.kind === "vault") return choice.path;
+): Promise<SavedCoverPicture | null> {
+  if (choice.kind === "vault") {
+    return { path: choice.path, size: await vaultPictureSize(app, choice.path) };
+  }
   try {
     const prepared = await prepareImageBytes(choice.bytes, choice.mime);
     const file = await saveImageAttachment(app, prepared, choice.name, notePath, folder);
-    return file.path;
+    return { path: file.path, size: { width: prepared.width, height: prepared.height } };
   } catch (error) {
     new Notice(t("view.image.addFailed", { message: errorMessage(error) }), 8000);
     return null;
   }
 }
 
+/** The size of the vault picture at `path`; `null` when it cannot be read (the cover keeps its shape). */
+async function vaultPictureSize(app: App, path: string): Promise<PictureSize | null> {
+  try {
+    const file = app.vault.getFileByPath(path);
+    return file ? await measureImage(await app.vault.readBinary(file), "") : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * A new notebook's cover (its first page) given the picture `choice`,
- * saved for the notebook at `notePath`; whether the cover now has it. A
- * notebook without a cover page is left as it is. Errors end in a notice; the
- * colour cover stays.
+ * A new notebook's cover (its first page) given the picture `choice`, saved
+ * for the notebook at `notePath`: the page takes the picture's shape and the
+ * picture fills it, locked, as Home's New › Add image makes a page. The
+ * picture's vault path, or `null` when the cover is as it was (no cover
+ * page, or the picture could not be saved; the user has been told).
  */
 export async function applyCoverPicture(
   app: App,
@@ -120,12 +139,11 @@ export async function applyCoverPicture(
   choice: CoverPictureChoice,
   notePath: string,
   folder?: string,
-): Promise<boolean> {
+): Promise<string | null> {
   const cover = doc.pages[0];
   const backdrop = cover?.backdrop;
-  if (!cover || !backdrop || backdrop.kind === "pdf" || !isCoverRuling(backdrop.kind)) return false;
-  const path = await saveCoverPicture(app, choice, notePath, folder);
-  if (!path) return false;
-  cover.backdrop = withCoverPicture(backdrop, path);
-  return true;
+  if (!cover || !backdrop || backdrop.kind === "pdf" || !isCoverRuling(backdrop.kind)) return null;
+  const saved = await saveCoverPicture(app, choice, notePath, folder);
+  if (!saved) return null;
+  return placeCoverPicture(doc, cover, saved.path, saved.size) ? saved.path : null;
 }

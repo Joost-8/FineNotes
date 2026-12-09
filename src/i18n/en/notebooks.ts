@@ -543,6 +543,7 @@ export const notebooks = {
   "notebooks.cover.colour": "Cover colour",
   "notebooks.cover.change": "Change cover",
   "notebooks.cover.picture": "Picture",
+  "notebooks.cover.mine": "My covers",
   "notebooks.explorer.library": "Notebook library",
   "notebooks.folder.choose": "Choose a folder for the new notebook",
   "notebooks.welcome.intro":

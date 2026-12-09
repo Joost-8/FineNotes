@@ -43,6 +43,8 @@ export default defineConfig({
         "src/model/sponsors.ts",
         "src/model/reserved-swatch.ts",
         "src/model/cover-picture.ts",
+        "src/model/cover-image.ts",
+        "src/model/my-covers.ts",
         "src/model/synced-pens.ts",
         "src/model/saved-laser.ts",
         "src/model/sticker-shelf.ts",
