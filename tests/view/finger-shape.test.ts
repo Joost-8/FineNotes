@@ -7,6 +7,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ActiveTool } from "../../src/view/toolbar";
 import type { Stroke, TableElement } from "../../src/model/document";
+import { BoardLayers } from "../../src/model/board-layers";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface } = await import("../../src/view/ink-surface");
 
@@ -34,6 +35,7 @@ function surface(
 ) {
   const strokes = [rect, arrow, writing];
   const s: Fake = Object.assign(Object.create(InkSurface.prototype), {
+    boardLayers: new BoardLayers(),
     toolState: { tool, lassoFilter: opts.filter },
     practice: opts.practice ?? null,
     callbacks: { onToolChange: vi.fn() },

@@ -65,6 +65,11 @@ export interface MorePanelPage {
    * view's rows and clearing it.
    */
   board?: boolean;
+  /**
+   * The board has layers, so the Layers button is on the bar and ⋯ has no
+   * row for them (FineNotes#440).
+   */
+  layered?: boolean;
   /** A practice file: its pages are fixed, so only going to a page and clearing one are offered. */
   fixed?: boolean;
   /** Whether there is ink to clear. */
@@ -121,6 +126,8 @@ export interface MorePanelActions {
   setFreePageEdges?: (on: boolean) => void;
   /** Hold a page fitted to the width still sideways, or let it stretch. Without it the row is not offered. */
   setLockFitWidth?: (on: boolean) => void;
+  /** Open a board's layers panel by `anchor`. Without it the row is not offered. */
+  openLayers?: (anchor: HTMLElement) => void;
 }
 
 /** The desks in the Desk row, in order. */
@@ -210,6 +217,14 @@ export class MorePanel {
     }
 
     if (page.board) {
+      const openLayers = actions.openLayers;
+      if (openLayers && !page.layered) {
+        this.row(this.group(), {
+          icon: "layers",
+          text: t("view.morePanel.layers"),
+          run: () => openLayers(this.anchor),
+        });
+      }
       this.viewRows();
       this.row(this.group(), {
         icon: "x-circle",

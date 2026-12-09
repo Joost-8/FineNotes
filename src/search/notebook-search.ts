@@ -22,6 +22,7 @@
 
 import type { Page } from "../model/document";
 import { isFolderNotebook } from "../model/folder-notebook";
+import { onShownLayers } from "../model/layers";
 import { OWN_FOLDER_TRANSCRIPTS, inkFileSuffix } from "../model/new-notebook";
 import { pageKeys, parsePageTranscripts } from "../recognition/page-transcripts";
 export type SourceKind = "handwriting" | "text" | "pdf";
@@ -152,16 +153,21 @@ export function transcriptsByKey(markdown: string | null): Map<string, string> {
   return out;
 }
 
+const NO_LAYERS: ReadonlySet<string> = new Set();
+
 /**
  * Collect every page's searchable text: its transcription from the text
  * layer and from the sidecar (both, when both exist and differ), then its
  * text boxes in order, then its PDF's printed text (`pdfText`, when read).
+ * A board's text boxes on layers hidden on this device (`hiddenLayers`) are
+ * left out (FineNotes#440); its handwriting is one reading per page.
  */
 export function collectPageText(
   pages: readonly Page[],
   textLayer: string | null,
   sidecar: string | null,
   pdfText: (page: Page) => string | undefined = () => undefined,
+  hiddenLayers: (page: Page) => ReadonlySet<string> = () => NO_LAYERS,
 ): PageText[] {
   const keys = pageKeys(pages);
   const layer = transcriptsByKey(textLayer);
@@ -172,7 +178,7 @@ export function collectPageText(
     const server = file.get(keys[pageIndex]);
     if (own) sources.push({ kind: "handwriting", text: own });
     if (server && server !== own) sources.push({ kind: "handwriting", text: server });
-    for (const box of page.textBoxes ?? []) {
+    for (const box of onShownLayers(page, page.textBoxes ?? [], hiddenLayers(page))) {
       if (box.text?.trim()) sources.push({ kind: "text", text: box.text, boxId: box.id });
     }
     const printed = pdfText(page);
