@@ -459,9 +459,16 @@ export function buildImageNotebook(
   const first = doc.pages[0];
   if (!first || !(natural.width > 0) || !(natural.height > 0)) return doc;
   first.geometry = pdfPageGeometry(sizeGeometry(choices.size, choices.landscape), natural);
-  first.images.push(
-    newImageElement(doc, path, { x: 0, y: 0, w: first.geometry.width, h: first.geometry.height }),
-  );
+  // Locked: a stray pen or finger cannot select or move the picture that is the page.
+  first.images.push({
+    ...newImageElement(doc, path, {
+      x: 0,
+      y: 0,
+      w: first.geometry.width,
+      h: first.geometry.height,
+    }),
+    locked: true,
+  });
   doc.view.width = first.geometry.width;
   return doc;
 }

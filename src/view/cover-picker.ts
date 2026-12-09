@@ -54,6 +54,20 @@ export interface CoverPictureOption {
    * opens only from one).
    */
   choose: (anchor: HTMLElement, done: (url: string) => void) => ChoosingMenu;
+  /** My covers: the pictures used before, offered again in one small row. Left out, no row. */
+  mine?: MyCoversOption;
+}
+
+/** The picker's side of My covers; the host keeps the list. */
+export interface MyCoversOption {
+  /** Vault paths, newest first, whose file is still there. */
+  paths: () => string[];
+  /** A preview URL for the picture at `path`, or `null` when it cannot be shown. */
+  urlOf: (path: string) => string | null;
+  /** The picture at `path` is chosen as the cover; `done` with its preview URL. */
+  use: (path: string, done: (url: string) => void) => void;
+  /** The picture at `path` leaves the list (its file stays in the vault). */
+  forget: (path: string) => void;
 }
 
 /** The menu a picture is chosen from, while it is open. */
@@ -82,6 +96,8 @@ export class CoverPicker {
   private readonly colorRow: HTMLElement;
   /** The picture card, when the host offers one. */
   private pictureCard: { root: HTMLButtonElement; preview: HTMLElement } | null = null;
+  /** The My covers row's group, when the host offers one. */
+  private mineGroup: HTMLElement | null = null;
   /** The preview URL of the picture the cover is, or `null` while it is a design. */
   private picture: string | null;
   /** The menu the picture card opened, while a picture is being chosen. */
@@ -143,6 +159,13 @@ export class CoverPicker {
     });
     fitCardNames(this.el);
 
+    if (options.picture?.mine) {
+      this.mineGroup = this.el.createDiv({
+        cls: "goodobsidian-coverpicker-group goodobsidian-coverpicker-mine",
+      });
+      this.renderMine(options.picture.mine);
+    }
+
     this.colorRow = this.el.createDiv({ cls: "goodobsidian-coverpicker-colors" });
     this.colorRow.setAttribute("role", "group");
     this.colorRow.setAttribute("aria-label", t("notebooks.cover.colour"));
@@ -172,6 +195,66 @@ export class CoverPicker {
   setGeometry(geometry: PageGeometry): void {
     this.geometry = geometry;
     this.repaint();
+    this.mineGroup
+      ?.querySelectorAll<HTMLElement>(".goodobsidian-template-preview")
+      .forEach((el) => {
+        el.setCssStyles({ aspectRatio: `${geometry.width} / ${geometry.height}` });
+      });
+  }
+
+  /**
+   * My covers: one row of the pictures used before, newest first, only while
+   * there are any. Tap to use one; the small ✕ takes it off the list.
+   */
+  private renderMine(mine: MyCoversOption): void {
+    const group = this.mineGroup;
+    if (!group) return;
+    group.empty();
+    const shown = mine
+      .paths()
+      .map((path) => ({ path, url: mine.urlOf(path) }))
+      .filter((item): item is { path: string; url: string } => item.url !== null);
+    group.toggleClass("is-empty", shown.length === 0);
+    if (shown.length === 0) return;
+    group.createDiv({ cls: "goodobsidian-coverpicker-heading", text: t("notebooks.cover.mine") });
+    const row = group.createDiv({ cls: "goodobsidian-coverpicker-designs" });
+    const large = this.options.allowNone ? " is-large" : "";
+    for (const { path, url } of shown) {
+      const cell = row.createDiv({ cls: "goodobsidian-coverpicker-mine-cell" });
+      const root = cell.createEl("button", {
+        cls: `goodobsidian-template-card${large} clickable-icon`,
+        attr: { "aria-label": path.split("/").pop() ?? path },
+      });
+      const preview = root.createDiv({
+        cls: "goodobsidian-template-preview goodobsidian-cover-picture has-picture",
+      });
+      preview.setCssStyles({ aspectRatio: `${this.geometry.width} / ${this.geometry.height}` });
+      preview.createEl("img", { attr: { src: url, alt: "", draggable: "false" } });
+      root.addEventListener("click", () => {
+        mine.use(path, (shownUrl) => {
+          this.picture = shownUrl;
+          if (this.design === "none") this.design = DEFAULT_PICTURE_DESIGN;
+          this.showPicture(shownUrl);
+          this.sync();
+          this.options.onChange(this.design, this.paperColor, true);
+        });
+      });
+      const forget = cell.createEl("button", {
+        cls: "goodobsidian-coverpicker-mine-forget clickable-icon",
+        attr: { "aria-label": t("common.remove") },
+      });
+      setIcon(forget, "x");
+      forget.addEventListener("click", () => {
+        mine.forget(path);
+        this.renderMine(mine);
+      });
+    }
+  }
+
+  /** My covers changed (a picture was just used): show the list as it is now. */
+  refreshMine(): void {
+    const mine = this.options.picture?.mine;
+    if (mine) this.renderMine(mine);
   }
 
   /**

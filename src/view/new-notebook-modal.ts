@@ -55,6 +55,7 @@ import {
   chooseCoverPicture,
   coverPicturePreview,
 } from "./cover-picture-pick";
+import { type MyCoversStore, myCoversOption } from "./my-covers-host";
 
 export interface NewNotebookRequest {
   /** As typed; the plugin cleans it and derives the file name. */
@@ -89,6 +90,8 @@ export interface NewNotebookOptions {
    */
   placeFolder?: (folder: string) => string;
   onCreate: (request: NewNotebookRequest) => void;
+  /** The plugin's My covers list; left out, the cover choices have no such row. */
+  myCovers?: MyCoversStore;
   /**
    * "Import from another app…", under the title: closes the dialog and imports
    * into the dialog's folder. Left out, there is no link.
@@ -339,6 +342,7 @@ export class NewNotebookModal extends Modal {
   private buildCover(body: HTMLElement): HTMLElement {
     const section = this.section(body, t("notebooks.newNotebook.cover"));
     const color = COVER_COLORS.find((c) => c.id === this.choices.coverColor) ?? COVER_COLORS[0];
+    const store = this.options.myCovers;
     this.coverPicker = new CoverPicker(section, {
       design: this.choices.cover,
       paperColor: color.color,
@@ -360,6 +364,17 @@ export class NewNotebookModal extends Modal {
             this.setCoverPicture({ choice, release: preview.release });
             done(preview.url);
           }),
+        ...(store
+          ? {
+              mine: myCoversOption(this.app, store, (path, done) => {
+                const choice: CoverPictureChoice = { kind: "vault", path };
+                const preview = coverPicturePreview(this.app, choice);
+                if (!preview) return;
+                this.setCoverPicture({ choice, release: preview.release });
+                done(preview.url);
+              }),
+            }
+          : {}),
       },
     });
     return section;

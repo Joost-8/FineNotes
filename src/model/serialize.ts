@@ -38,6 +38,7 @@ import {
 } from "./contents";
 import { normalizeLinks } from "./links";
 import { normalizeRegions } from "./regions";
+import { normalizeSpots, readStartBookmark, storedBookmark } from "./board-spots";
 import { normalizeTasks } from "./tasks";
 import { isStyledConnector, liveConnectors, readConnectors } from "./connectors";
 import { type BoardLayer, hasLayers, readLayers } from "./layers";
@@ -89,6 +90,7 @@ import {
   type Page,
   type PageChapter,
   type PageRegion,
+  type BoardSpotMark,
   type PageSection,
   type ContentsLevel,
   type InkLink,
@@ -220,11 +222,14 @@ interface StoredPage {
   board?: true;
   epoch?: number;
   bookmarked?: boolean;
+  /** `bookmarked` was written for the spots alone (`board-spots`). */
+  spotsOnly?: true;
   tab?: string;
   title?: string;
   titleLevel?: ContentsLevel;
   sections?: PageSection[];
   regions?: PageRegion[];
+  spots?: BoardSpotMark[];
   chapters?: PageChapter[];
   links?: InkLink[];
   tasks?: InkTask[];
@@ -410,7 +415,8 @@ function storePage(page: Page): StoredPage {
     backdrop: page.backdrop,
     board: page.board === true ? true : undefined,
     epoch: isEpoch(page.epoch) ? Math.round(page.epoch) : undefined,
-    bookmarked: page.bookmarked === true ? true : undefined,
+    bookmarked: storedBookmark(page).bookmarked,
+    spotsOnly: storedBookmark(page).spotsOnly,
     tab: readTabColor(page.tab),
     title: normalizePageTitle(page.title),
     titleLevel:
@@ -419,6 +425,7 @@ function storePage(page: Page): StoredPage {
         : undefined,
     sections: page.sections && page.sections.length > 0 ? page.sections : undefined,
     regions: page.regions && page.regions.length > 0 ? page.regions : undefined,
+    spots: page.spots && page.spots.length > 0 ? page.spots : undefined,
     chapters: page.chapters && page.chapters.length > 0 ? page.chapters : undefined,
     links: page.links && page.links.length > 0 ? page.links : undefined,
     tasks: page.tasks && page.tasks.length > 0 ? page.tasks : undefined,
@@ -498,6 +505,7 @@ function featuresOf(doc: InkDocument): FormatFeature[] {
   }
   if (usesPdfTabs(doc)) features.push("pdf-tabs");
   if (doc.pages.some(hasLayers)) features.push("layers");
+  if (doc.pages.some((page) => (page.spots?.length ?? 0) > 0)) features.push("spots");
   return features;
 }
 
@@ -1233,6 +1241,7 @@ function normalizePage(
   seenTasks: Set<string> = new Set(),
   seenConnectors: Set<string> = new Set(),
   seenRegions: Set<string> = new Set(),
+  seenSpots: Set<string> = new Set(),
 ): Page {
   const page = isRecord(raw) ? raw : {};
   const images: ImageElement[] = [];
@@ -1293,6 +1302,7 @@ function normalizePage(
     if (normalized) comments.push(normalized);
   });
   const strokes = [...readStrokes(page.strokes), ...noteInk];
+  const spots = normalizeSpots(page.spots, seenSpots);
   return {
     id: typeof page.id === "string" ? page.id : `p${index + 1}`,
     kind: "ink",
@@ -1303,8 +1313,9 @@ function normalizePage(
     textBoxes,
     ...(page.board === true ? { board: true as const } : {}),
     ...(isEpoch(page.epoch) ? { epoch: Math.round(page.epoch) } : {}),
-    // Only a literal `true`: anything else in the file is "not bookmarked".
-    ...(page.bookmarked === true ? { bookmarked: true as const } : {}),
+    // Only a literal `true`, and not one written for the spots alone (`board-spots`).
+    ...(readStartBookmark(page, spots.length) ? { bookmarked: true as const } : {}),
+    ...(spots.length > 0 ? { spots } : {}),
     ...(readTabColor(page.tab) ? { tab: readTabColor(page.tab) } : {}),
     ...titleOf(page.title, page.titleLevel),
     ...sectionsOf(page.sections, seenSections),
@@ -1420,6 +1431,7 @@ function readDocument(raw: unknown, fallbackWidth: number): InkDocument {
     const seenTasks = new Set<string>();
     const seenConnectors = new Set<string>();
     const seenRegions = new Set<string>();
+    const seenSpots = new Set<string>();
     pages = raw.pages.map((p, i) =>
       normalizePage(
         p,
@@ -1430,6 +1442,7 @@ function readDocument(raw: unknown, fallbackWidth: number): InkDocument {
         seenTasks,
         seenConnectors,
         seenRegions,
+        seenSpots,
       ),
     );
   } else if (Array.isArray(raw.regions)) {

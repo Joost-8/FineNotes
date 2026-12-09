@@ -30,6 +30,23 @@ describe("coasting", () => {
 
   it("never over a PDF: its pages are made at rest, as they always were", () => {
     expect(coasting({ ...still, remaining: 2, pdf: true })).toBe(false);
+    expect(coasting({ ...still, remaining: 400, speed: 3, movedOnly: true, pdf: true })).toBe(
+      false,
+    );
+  });
+
+  it("allows a move-only turn frame to prepare the next page mid-turn, unless held, zooming, incomplete or PDF", () => {
+    expect(coasting({ ...still, remaining: 400, speed: 3, movedOnly: true })).toBe(true);
+    expect(coasting({ ...still, remaining: null, speed: 3, movedOnly: true })).toBe(true);
+    expect(coasting({ ...still, remaining: 400, speed: 3, movedOnly: true, held: true })).toBe(
+      false,
+    );
+    expect(coasting({ ...still, remaining: 400, speed: 3, movedOnly: true, zooming: true })).toBe(
+      false,
+    );
+    expect(coasting({ ...still, remaining: 400, speed: 3, movedOnly: true, complete: false })).toBe(
+      false,
+    );
   });
 });
 

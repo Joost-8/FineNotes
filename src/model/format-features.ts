@@ -70,6 +70,9 @@ import { SCHEMA_VERSION } from "../constants";
  *   `layer`, FineNotes#440); an older build would draw every layer at once,
  *   let any tool change any of them, and drop the layers on its save. Last
  *   in its turn, for the same reason.
+ * - `spots`: bookmarked places on a board (`Page.spots`, FineNotes#440,
+ *   `model/board-spots`); an older build saving the notebook, or rewriting
+ *   its own page file in the per-device layout, would drop them.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -85,6 +88,7 @@ export const FORMAT_FEATURES = [
   "page-turn",
   "sheet-layout",
   "layers",
+  "spots",
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];
