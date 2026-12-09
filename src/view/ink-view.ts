@@ -185,7 +185,8 @@ import {
 } from "../recognition/ai-client";
 import { InkSurface, type SearchFocus } from "./ink-surface";
 import { PdfBackdropCache } from "./pdf-backdrop";
-import { PdfTextCache, pdfSearchText } from "./pdf-text-source";
+import { PdfTextCache } from "./pdf-text-source";
+import { PdfSearchReader } from "./pdf-search-reader";
 import { type PdfTabReadHost, askPdfTabs, readPdfTab, slideText } from "./ask-pdf-tab-read";
 import {
   type AskPdfReading,
@@ -537,14 +538,7 @@ import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
 import { pdfHitGroups } from "../search/pdf-hits";
-import {
-  type KeptPrinted,
-  getPrinted,
-  printedKey,
-  savePrinted,
-  saveReading,
-  vaultKeyOf,
-} from "./search-store";
+import { saveReading, vaultKeyOf } from "./search-store";
 import {
   type PageText,
   collectPageText,
@@ -897,6 +891,15 @@ export class InkView extends TextFileView {
   private pdfText: PdfTextCache | null = null;
   /** PDF pages' printed text for search, by `path:page` (#112); kept on this device too (search-store.ts). */
   private readonly pdfSearchText = new Map<string, string>();
+  private readonly pdfSearchReader = new PdfSearchReader({
+    cache: () => this.pdfText,
+    vaultKey: () => vaultKeyOf(this.app),
+    pdfStamp: (path) => this.pdfStamp(path),
+    penIsDown: () => this.penIsDown,
+    text: this.pdfSearchText,
+    batchSize: PDF_SEARCH_BATCH,
+    backgroundGapMs: PDF_INDEX_GAP_MS,
+  });
   private searchIndex: PageText[] = [];
   /** Reading the PDF pages' text for Home's search, a while after opening. */
   private pdfIndexTimer = 0;
@@ -4216,58 +4219,7 @@ export class InkView extends TextFileView {
     gap = 0,
     restore = true,
   ): Promise<void> {
-    const cache = this.pdfText;
-    if (!cache) return;
-    const vault = vaultKeyOf(this.app);
-    if (restore) await this.restorePrinted(vault, pages);
-    if (this.pdfText !== cache) return;
-    let fresh = 0;
-    const kept = new Map<string, KeptPrinted>();
-    for (const page of pages) {
-      const backdrop = page.backdrop;
-      if (backdrop.kind !== "pdf") continue;
-      const key = `${backdrop.path}:${backdrop.page}`;
-      if (this.pdfSearchText.has(key)) continue;
-      if (gap > 0) {
-        do await new Promise<void>((resolve) => window.setTimeout(resolve, gap));
-        while (this.penIsDown && this.pdfText === cache);
-      }
-      if (this.pdfText !== cache) return;
-      // Read in every quarter turn, so a turned page's text is any page's (#387).
-      const text = await pdfSearchText(cache, backdrop, page.geometry);
-      if (this.pdfText !== cache) return;
-      this.pdfSearchText.set(key, text);
-      const stamp = this.pdfStamp(backdrop.path);
-      if (stamp) kept.set(printedKey(backdrop.path, backdrop.page), { stamp, text });
-      if (++fresh % PDF_SEARCH_BATCH === 0) {
-        onProgress?.();
-        savePrinted(vault, kept);
-        kept.clear();
-      }
-    }
-    savePrinted(vault, kept);
-    // Also when nothing needed reading: text restored from this device's
-    // store joins an open results list too (#112).
-    if (fresh === 0 || fresh % PDF_SEARCH_BATCH !== 0) onProgress?.();
-  }
-
-  /** PDF pages' text kept on this device from an earlier read, while the PDF is unchanged. */
-  private async restorePrinted(vault: string, pages: readonly Page[]): Promise<void> {
-    const wanted = new Map<string, string>();
-    for (const page of pages) {
-      const backdrop = page.backdrop;
-      if (backdrop.kind !== "pdf") continue;
-      const key = `${backdrop.path}:${backdrop.page}`;
-      if (!this.pdfSearchText.has(key)) wanted.set(printedKey(backdrop.path, backdrop.page), key);
-    }
-    if (wanted.size === 0) return;
-    const found = await getPrinted(vault, [...wanted.keys()]);
-    for (const [stored, kept] of found) {
-      const key = wanted.get(stored);
-      const path = stored.slice(0, stored.lastIndexOf("\n"));
-      if (key && kept.stamp === this.pdfStamp(path) && !this.pdfSearchText.has(key))
-        this.pdfSearchText.set(key, kept.text);
-    }
+    await this.pdfSearchReader.read(pages, onProgress, gap, restore);
   }
 
   /** A PDF's version, `mtime:size`; `null` when it is not in the vault. */
@@ -5668,11 +5620,12 @@ export class InkView extends TextFileView {
     this.pdfText.setWorker(this.pdfWorker);
     // A finger tap on a PDF link that waited for the page to be read; and a
     // page that was read again with its OCR text is searched again.
-    this.pdfText.onReady = (path, page) => {
-      const known = this.pdfSearchText.delete(`${path}:${page}`);
+    this.pdfText.onReady = (path, page, updated) => {
       this.surface?.pdfTextReady(path, page);
       // Read again (its OCR text came): what Home's search keeps follows it.
-      if (known) void this.readPdfSearchText(this.pdfPagesOf(path, page), undefined, 0, false);
+      if (updated && this.pdfSearchText.delete(`${path}:${page}`)) {
+        void this.readPdfSearchText(this.pdfPagesOf(path, page), undefined, 0, false);
+      }
     };
     this.surface.setTextSource(this.pdfText);
     // The page the notebook opens on: a scan there is read first.
@@ -6319,6 +6272,7 @@ export class InkView extends TextFileView {
         showFeature: (feature) => this.plugin.showFeature(feature),
         features: this.plugin.featureHost(),
         switchToSidebar: (query) => this.switchSearchLayout("sidebar", query),
+        onClose: () => this.pdfSearchReader.deactivate(),
       });
       modal.open();
       onIndex = (index) => modal.setIndex(index);
@@ -6332,6 +6286,7 @@ export class InkView extends TextFileView {
         onClose: () => {
           this.searchGate.cancel();
           this.searchJump.cancel();
+          this.pdfSearchReader.deactivate();
           this.surface?.setSearchHits(null);
         },
         features: this.plugin.featureHost(),
@@ -6414,7 +6369,10 @@ export class InkView extends TextFileView {
     // The page's transcripts find the words this device misread (2.5.2),
     // each lined up with the reading on its own.
     if (!jump.alive()) return;
-    const pageText = (await this.notebookTextIndex(false))[index];
+    const pageText =
+      this.searchIndex?.length === surface.document.pages.length
+        ? this.searchIndex[index]
+        : (await this.notebookTextIndex(false))[index];
     const transcripts = pageText?.sources.filter((source) => source.kind === "handwriting") ?? [];
     const transcript = transcripts.map((source) => source.text);
     // A page holding the words as typed ("recipe for defining") lights

@@ -194,6 +194,39 @@ interface ItemBox {
   baseline: number;
 }
 
+/**
+ * Whether any item of `items` runs left-to-right and upright under `toPage`
+ * (the orientation test of {@link placeItem}). Lets callers skip laying out
+ * quarter turns that hold no text at all.
+ */
+export function hasUprightText(items: readonly PdfTextItem[], toPage: Matrix): boolean {
+  const [a0, a1, a2, a3] = toPage;
+  for (const item of items) {
+    if (item.vertical || item.str.length === 0) continue;
+    if (!(item.width > 0) || !Number.isFinite(item.width)) continue;
+    const t = item.transform;
+    if (t.length < 6) continue;
+    const t0 = t[0];
+    const t1 = t[1];
+    const t2 = t[2];
+    const t3 = t[3];
+    if (
+      !Number.isFinite(t0) ||
+      !Number.isFinite(t1) ||
+      !Number.isFinite(t2) ||
+      !Number.isFinite(t3)
+    ) {
+      continue;
+    }
+    if (t0 === 0 && t1 === 0) continue;
+    const m0 = a0 * t0 + a2 * t1;
+    const m1 = a1 * t0 + a3 * t1;
+    const m3 = a1 * t2 + a3 * t3;
+    if (m0 > 0 && Math.abs(m1) <= MAX_SLOPE * m0 && m3 < 0) return true;
+  }
+  return false;
+}
+
 /** An item's characters and band in page space, or null when it cannot be snapped to. */
 function placeItem(item: PdfTextItem, toPage: Matrix): ItemBox | null {
   if (item.vertical || item.str.length === 0) return null;

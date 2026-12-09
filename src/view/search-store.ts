@@ -227,13 +227,63 @@ export async function getPrinted(
 ): Promise<Map<string, KeptPrinted>> {
   const out = new Map<string, KeptPrinted>();
   if (keys.length === 0) return out;
+  const accept = (key: string, v: unknown): void => {
+    if (isRecord(v) && typeof v.stamp === "string" && typeof v.text === "string") {
+      out.set(key, { stamp: v.stamp, text: v.text });
+    }
+  };
   await run(vault, STORE_PRINTED, "readonly", (store) => {
+    // A whole textbook asks for hundreds of pages of one PDF: one range scan
+    // per PDF is much faster on WebKit/IndexedDB than 1,000 individual gets.
+    const canRange =
+      keys.length > 20 &&
+      typeof IDBKeyRange !== "undefined" &&
+      typeof store.getAll === "function" &&
+      typeof store.getAllKeys === "function";
+    if (!canRange) {
+      for (const key of keys) {
+        const request = store.get(key);
+        request.onsuccess = () => accept(key, request.result);
+      }
+      return;
+    }
+    const wanted = new Set(keys);
+    const byPdf = new Map<string, string[]>();
     for (const key of keys) {
-      const request = store.get(key);
-      request.onsuccess = () => {
-        const v: unknown = request.result;
-        if (isRecord(v) && typeof v.stamp === "string" && typeof v.text === "string")
-          out.set(key, { stamp: v.stamp, text: v.text });
+      const nl = key.lastIndexOf("\n");
+      const pdf = nl > 0 ? key.slice(0, nl) : "";
+      const list = byPdf.get(pdf);
+      if (list) list.push(key);
+      else byPdf.set(pdf, [key]);
+    }
+    for (const [pdf, group] of byPdf) {
+      if (!pdf || group.length <= 20) {
+        for (const key of group) {
+          const request = store.get(key);
+          request.onsuccess = () => accept(key, request.result);
+        }
+        continue;
+      }
+      const range = IDBKeyRange.bound(`${pdf}\n`, `${pdf}\n\uffff`);
+      const keysReq = store.getAllKeys(range);
+      const valsReq = store.getAll(range);
+      let foundKeys: IDBValidKey[] | null = null;
+      let foundVals: unknown[] | null = null;
+      const finish = (): void => {
+        if (!foundKeys || !foundVals) return;
+        const len = Math.min(foundKeys.length, foundVals.length);
+        for (let i = 0; i < len; i++) {
+          const k = foundKeys[i];
+          if (typeof k === "string" && wanted.has(k)) accept(k, foundVals[i]);
+        }
+      };
+      keysReq.onsuccess = () => {
+        foundKeys = keysReq.result;
+        finish();
+      };
+      valsReq.onsuccess = () => {
+        foundVals = valsReq.result;
+        finish();
       };
     }
   });
