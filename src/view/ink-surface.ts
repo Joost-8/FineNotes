@@ -919,15 +919,15 @@ const SCROLL_FRAME_BUDGET_MS = 6;
  */
 const REST_FRAME_BUDGET_MS = 10;
 /** Rasterising budget for the frame that swaps in a sharper PDF image. */
-const SHARPEN_FRAME_BUDGET_MS = 120;
+const SHARPEN_FRAME_BUDGET_MS = 24;
 /** One fade waits this long after the last PDF image of a zoom, ms. */
-const SHARPEN_QUIET_MS = 90;
+const SHARPEN_QUIET_MS = 25;
 /** And never longer than this after the first, ms. */
-const SHARPEN_WAIT_MAX_MS = 350;
+const SHARPEN_WAIT_MAX_MS = 180;
 /** How long a sharper PDF image takes to fade in over the blurred one, ms. */
-const PDF_SHARPEN_FADE_MS = 160;
-/** How long after the last frame of a zoom PDF rendering starts again, ms. */
-const ZOOM_PDF_HOLD_MS = 150;
+const PDF_SHARPEN_FADE_MS = 80;
+/** How long after the last frame of a wheel/trackpad zoom PDF rendering starts again, ms. */
+const ZOOM_PDF_HOLD_MS = 120;
 /** Clear space round a sticker saved from a selection, page px: room for the ink's width. */
 const STICKER_PAD = 8;
 /** Budget for one idle prefetch frame (tiles just off screen, page previews). */
@@ -2467,7 +2467,7 @@ export class InkSurface {
   /** Scroll position and momentum. The DOM never scrolls; this does. */
   private readonly scroller = new KineticScroller();
   /** A pinch in flight: the un-rubber-banded zoom the fingers are asking for. */
-  private pinch: { raw: number; centerX: number; centerY: number } | null = null;
+  private pinch: { raw: number; centerX: number; centerY: number; rect?: DOMRect } | null = null;
   /** The ruler laid over the page (`ruler-overlay.ts`), out or put away. */
   private ruler: RulerOverlay | null = null;
   /** The zoom springing back inside its limits after a pinch overshot them. */
@@ -6929,7 +6929,13 @@ export class InkSurface {
 
   /** A zoom frame: hold PDF rendering, until the zoom has been still for a moment. */
   private noteZoomMotion(): void {
-    if (!this.zoomTransient) return;
+    if (!this.zoomTransient) {
+      if (this.zoomHeld && this.wheelZoomTimer === 0) {
+        window.clearTimeout(this.zoomHoldTimer);
+        this.releaseZoomHold();
+      }
+      return;
+    }
     if (!this.zoomHeld) {
       this.zoomHeld = true;
       this.callbacks.onZoomMotion?.(true);
@@ -7112,7 +7118,11 @@ export class InkSurface {
    */
   private applyZoom(nextZoom: number, anchorX: number, anchorY: number): void {
     if (this.inlineWidthLocked) return;
-    let before = this.toLayout(anchorX, anchorY);
+    // Read surface bounds once: ensurePaperSize/syncViewport mutate DOM styles,
+    // so a second getBoundingClientRect() would force a synchronous layout flush
+    // on every touchmove of a pinch.
+    const rect = this.pinch?.rect ?? this.surfaceEl.getBoundingClientRect();
+    let before = this.toLayout(anchorX, anchorY, rect);
     // A row's pages slide together as it zooms in (`syncRowGap`): keep the
     // point of the page under the fingers fixed, not the layout point.
     const boxes = this.pageLayout.boxes;
@@ -7125,19 +7135,23 @@ export class InkSurface {
     }
     this.ensurePaperSize();
     this.syncViewport();
-    const after = this.toLayout(anchorX, anchorY);
+    const after = this.toLayout(anchorX, anchorY, rect);
     const delta = anchorScrollDelta(before, after, this.scale);
     this.scroller.nudge(delta.x, delta.y);
     this.syncViewport();
     this.syncInkCursor();
-    this.syncTextBoxes();
-    this.syncImageOverlay();
-    this.syncSelectionOverlay();
-    this.syncLockBadges();
-    this.syncCommentMarkers();
-    this.syncCalcChip();
-    this.syncSectionRibbons();
-    this.syncSpaceHandles();
+    if (!this.pinch) {
+      this.syncTextBoxes();
+      this.syncImageOverlay();
+      this.syncSelectionOverlay();
+      this.syncLockBadges();
+      this.syncCommentMarkers();
+      this.syncCalcChip();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
+    } else if (this.textBoxInputs.size > 0) {
+      this.syncTextBoxes();
+    }
     this.flashChrome(true);
     this.requestFrame();
     this.reportStatus();
@@ -7162,6 +7176,7 @@ export class InkSurface {
    */
   private syncRowGap(): boolean {
     if (this.direction !== "horizontal" || !(this.rowSlot > 0)) return false;
+    if (this.pinch !== null && this.userZoom > this.minZoom * 1.4) return false;
     const gap = rowGapAtZoom(this.rowSlot, this.userZoom, this.minZoom, this.scale);
     // Zoomed well in the gap is a fixed 20 screen px, a little less in page
     // units at every zoom step: lay the notebook out again only when it moved
@@ -9334,8 +9349,11 @@ export class InkSurface {
   // --- Pen and finger input ------------------------------------------------------
 
   /** Client px -> layout space. Folds in scroll and horizontal centering. */
-  private toLayout(clientX: number, clientY: number): { x: number; y: number } {
-    const rect = this.surfaceEl.getBoundingClientRect();
+  private toLayout(
+    clientX: number,
+    clientY: number,
+    rect = this.surfaceEl.getBoundingClientRect(),
+  ): { x: number; y: number } {
     const scale = this.unitScale;
     return {
       x: (clientX - rect.left - this.offsetX) / scale,
@@ -9606,7 +9624,12 @@ export class InkSurface {
       this.rowSettle = null;
       // Mid-turn the zoom is under the floor held for the turn: start from it, no jump.
       if (this.rowTurnRefit) this.minZoom = Math.min(this.minZoom, this.userZoom);
-      this.pinch = { raw: this.userZoom, centerX, centerY };
+      this.pinch = {
+        raw: this.userZoom,
+        centerX,
+        centerY,
+        rect: this.surfaceEl.getBoundingClientRect(),
+      };
     },
     onPinch: (info) => {
       if (this.groupDrag?.fingers?.page) {
@@ -9636,6 +9659,14 @@ export class InkSurface {
       }
       this.settleHeldPage();
       this.syncInkCursor();
+      this.syncTextBoxes();
+      this.syncImageOverlay();
+      this.syncSelectionOverlay();
+      this.syncLockBadges();
+      this.syncCommentMarkers();
+      this.syncCalcChip();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
       const target = this.clampZoom(this.userZoom);
       // Pinched back out to where a row turns pages: settle on the page being
       // read, centred, once any zoom spring is done.

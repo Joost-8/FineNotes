@@ -2447,8 +2447,9 @@ button.goodobsidian-thumb-spot.clickable-icon {
 
 .goodobsidian-canvas-dry {
   z-index: 1;
-  /* It reaches past the view and follows a scroll by a transform (Renderer.useOverscan). */
+  /* It reaches past the view and follows a scroll or pinch by a transform (Renderer.useOverscan). */
   will-change: transform;
+  transform-origin: 0 0;
 }
 
 .goodobsidian-canvas-wet {

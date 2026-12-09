@@ -305,7 +305,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     // would push out another, and all would be drawn again every frame.
     if (requestBytes([...rest, ...stripTiles]) <= this.pdf.memoryBudget.hard * STRIP_ROOM)
       detail.push(...stripTiles);
-    const now = [...pages, ...coming.slice(0, 1), ...detail];
+    // At rest (e.g. right after zooming in), sharpen the visible page's detail
+    // before spending worker time on an off-screen neighbour page. While moving,
+    // keep the next page ahead of detail so fast scrolls never show blank paper.
+    const now = moving
+      ? [...pages, ...coming.slice(0, 1), ...detail]
+      : [...pages, ...detail, ...coming.slice(0, 1)];
     this.pdf.setVisibleRegions([...now, ...coming.slice(1), ...offScreen], shown, now.length);
   }
 
