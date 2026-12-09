@@ -57,6 +57,10 @@ export const ELEMENT_LISTS = [
   "links",
   "tasks",
   "connectors",
+  // A board's layers (`model/layers`): joined by id, so two devices adding one each keep both.
+  "layers",
+  // Bookmarked places on a board (FineNotes#440): two devices' spots are both kept.
+  "spots",
   // Only on the notebook's own page (NOTEBOOK_PAGE): its PDF tabs and recordings.
   "beside",
   "recordings",
@@ -70,12 +74,17 @@ export const PAGE_FIELDS = [
   "board",
   "epoch",
   "bookmarked",
+  // Rides with `bookmarked`: it says that flag was written for the spots alone.
+  "spotsOnly",
   "tab",
   "title",
   "titleLevel",
   // A PDF tab's page of marks: its own id (the page's id here is made of the tab's and its PDF page).
   "markId",
 ] as const;
+
+/** Page fields that are one register: a device's word on either is its word on both. */
+const COUPLED_FIELDS = ["bookmarked", "spotsOnly"] as const;
 
 /**
  * The notebook's own page: what the notebook holds beside its pages, kept
@@ -498,6 +507,7 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
       // Field-level LWW merge when per-field clocks `fc` are present; otherwise whole-register LWW.
       if (entry.fc) {
         for (const name of PAGE_FIELDS) {
+          if ((COUPLED_FIELDS as readonly string[]).includes(name)) continue;
           const fc = entry.fc[name];
           if (fc === undefined) continue;
           const fClaim: Claim = { c: fc, device: meta.device };
@@ -506,6 +516,24 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
             nextFieldClaims[name] = fClaim;
             if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
             else delete nextFields[name];
+          }
+        }
+        // The start flag and its "spots only" mark are one claim: a device's word on either
+        // is its word on both, or one device's mark would outlive another's start bookmark.
+        const coupledClocks = COUPLED_FIELDS.flatMap((name) => entry.fc?.[name] ?? []);
+        if (coupledClocks.length > 0) {
+          const fClaim: Claim = { c: Math.max(...coupledClocks), device: meta.device };
+          let cur: Claim | undefined;
+          for (const name of COUPLED_FIELDS) {
+            const claim = nextFieldClaims[name];
+            if (claim && (!cur || beats(claim, cur))) cur = claim;
+          }
+          if (!cur || beats(fClaim, cur)) {
+            for (const name of COUPLED_FIELDS) {
+              nextFieldClaims[name] = fClaim;
+              if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
+              else delete nextFields[name];
+            }
           }
         }
       } else if (beats(entryClaim, held)) {

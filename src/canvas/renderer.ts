@@ -130,6 +130,7 @@ import { layoutMarkdownOn, paintMarkdownText } from "./markdown-paint";
 import { normalizeBorder, shownCase } from "../model/text-style";
 import { splitFill } from "../model/shape-style";
 import { type PageTexts, furnitureText } from "../model/furniture";
+import { hiddenSignature, onTopLayer, paintLayers, withShownLayers } from "../model/layers";
 import { HEAD_MAX, type OutlineOp, dashPattern, shapeGeometry } from "./shape-decor";
 import {
   ByteLru,
@@ -835,6 +836,8 @@ export class Renderer {
   private hiddenText: ReadonlySet<string> = new Set();
   /** Connectors (by id) left out of tiles and previews: drawn on the wet layer while dragged. */
   private hiddenConnectors: ReadonlySet<string> = new Set();
+  /** A board's layers hidden on this device, by page id (`model/layer-view`). */
+  private hiddenLayers = new Map<string, ReadonlySet<string>>();
   /** The cell being typed in, whose text its textarea shows instead. */
   private editingCell: { table: TableElement; cell: CellRef } | null = null;
 
@@ -1188,6 +1191,23 @@ export class Renderer {
   /** Leave these connectors (by id) out of tiles and previews; as above, the caller invalidates. */
   setHiddenConnectors(ids: ReadonlySet<string>): void {
     this.hiddenConnectors = ids;
+  }
+
+  /**
+   * The layers of board `page` hidden on this device (FineNotes#440). A
+   * change drops the page's tiles and preview, which are painted again
+   * without them; the caller asks for a frame.
+   */
+  setHiddenLayers(page: Page, ids: ReadonlySet<string>): void {
+    const before = hiddenSignature(page, this.hiddenLayers.get(page.id) ?? EMPTY_IDS);
+    if (ids.size === 0) this.hiddenLayers.delete(page.id);
+    else this.hiddenLayers.set(page.id, new Set(ids));
+    if (hiddenSignature(page, ids) !== before) this.invalidatePage(page.id);
+  }
+
+  /** The layers of `page` hidden on this device. */
+  hiddenLayersOf(pageId: string): ReadonlySet<string> {
+    return this.hiddenLayers.get(pageId) ?? EMPTY_IDS;
   }
 
   /**
@@ -2361,17 +2381,8 @@ export class Renderer {
     region: Bounds,
     ink: InkPass,
   ): void {
-    this.paintPage(ctx, page, box, level, region, ink);
-    this.paintStrokes(
-      ctx,
-      page,
-      grow(region, INK_PAD),
-      ink.usePressure,
-      ink.hidden,
-      ink.replaced,
-      ink.greyed,
-    );
-    this.paintImages(ctx, page, grow(region, INK_PAD), level, ink, true);
+    const inked = grow(region, INK_PAD);
+    this.paintSheet(ctx, page, box, level, region, ink, inked, inked);
   }
 
   /**
@@ -2429,9 +2440,8 @@ export class Renderer {
     scratchLimit = px;
     try {
       const ink: InkPass = { usePressure };
-      this.paintPage(ctx, page, box, k, area, ink, preview.window !== undefined);
-      this.paintStrokes(ctx, page, grow(area, INK_PAD), usePressure);
-      this.paintImages(ctx, page, grow(area, INK_PAD), k, ink, true);
+      const inked = grow(area, INK_PAD);
+      this.paintSheet(ctx, page, box, k, area, ink, inked, inked, preview.window !== undefined);
     } finally {
       scratchLimit = null;
       ctx.restore();
@@ -2470,15 +2480,7 @@ export class Renderer {
     this.paper = LIGHT_PAPER;
     try {
       const ink: InkPass = { usePressure };
-      this.paintPage(ctx, page, box, level, region, ink);
-      const inked: Bounds = {
-        minX: region.minX - INK_PAD,
-        minY: region.minY - INK_PAD,
-        maxX: region.maxX + INK_PAD,
-        maxY: region.maxY + INK_PAD,
-      };
-      this.paintStrokes(ctx, page, inked, usePressure);
-      this.paintImages(ctx, page, region, level, ink, true);
+      this.paintSheet(ctx, page, box, level, region, ink, grow(region, INK_PAD), region);
     } finally {
       this.paper = theme;
     }
@@ -2512,14 +2514,7 @@ export class Renderer {
     greyed?: ReadonlySet<string>,
   ): void {
     const ink: InkPass = { usePressure, hidden, replaced, greyed };
-    this.paintPage(ctx, page, box, level, window, ink);
-    const inked: Bounds = {
-      minX: window.minX - INK_PAD,
-      minY: window.minY - INK_PAD,
-      maxX: window.maxX + INK_PAD,
-      maxY: window.maxY + INK_PAD,
-    };
-    this.paintStrokes(ctx, page, inked, usePressure, hidden, replaced, greyed);
+    this.paintSheet(ctx, page, box, level, window, ink, grow(window, INK_PAD), null);
   }
 
   /**
@@ -2538,6 +2533,7 @@ export class Renderer {
     replaced?: ReadonlyMap<string, readonly Stroke[]>,
     greyed?: ReadonlySet<string>,
   ): void {
+    page = withShownLayers(page, this.hiddenLayersOf(page.id));
     const look = pageLook(page.backdrop, this.paper);
     // A checklist box sits over its ink but under a picture in front of it.
     for (const task of page.tasks ?? []) paintTaskBox(ctx, page, task, look.night);
@@ -2618,9 +2614,7 @@ export class Renderer {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const all: Bounds = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
     const ink: InkPass = { usePressure };
-    this.paintPage(ctx, page, box, scale, all, ink);
-    this.paintStrokes(ctx, page, all, usePressure);
-    this.paintImages(ctx, page, all, scale, ink, true);
+    this.paintSheet(ctx, page, box, scale, all, ink, all, all);
     ctx.restore();
     const preview: Preview = { canvas, scale };
     this.previews.set(page.id, preview, canvas.width * canvas.height * 4);
@@ -2645,15 +2639,7 @@ export class Renderer {
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, -window.minX * scale, -window.minY * scale);
     const ink: InkPass = { usePressure };
-    this.paintPage(ctx, page, box, scale, window, ink);
-    const inked: Bounds = {
-      minX: window.minX - INK_PAD,
-      minY: window.minY - INK_PAD,
-      maxX: window.maxX + INK_PAD,
-      maxY: window.maxY + INK_PAD,
-    };
-    this.paintStrokes(ctx, page, inked, usePressure);
-    this.paintImages(ctx, page, window, scale, ink, true);
+    this.paintSheet(ctx, page, box, scale, window, ink, grow(window, INK_PAD), window);
     ctx.restore();
     const preview: Preview = { canvas, scale, window };
     this.previews.set(page.id, preview, canvas.width * canvas.height * 4);
@@ -2661,12 +2647,13 @@ export class Renderer {
   }
 
   /**
-   * Paper, the page's backdrop, its placed images and its hairline edge, in
-   * page space. Images sit above the backdrop and below the ink, so a photo
-   * can be written over, as in GoodNotes; `region` culls the ones this tile
-   * does not show. The backdrop is told the region too (PDF detail is drawn
-   * for it), unless `painterRegion` is false: a whole-page preview is drawn
-   * without detail, and is repaired as it was drawn.
+   * Paper, the page's backdrop, writing guides and furniture, in page space,
+   * clipped to the page. Pictures, tables and the rest follow per layer
+   * ({@link paintSheet}), above the backdrop and below the ink, so a photo
+   * can be written over, as in GoodNotes. The backdrop is told the region
+   * (PDF detail is drawn for it), unless `painterRegion` is false: a
+   * whole-page preview is drawn without detail, and is repaired as it was
+   * drawn.
    */
   private paintPage(
     ctx: CanvasRenderingContext2D,
@@ -2674,7 +2661,6 @@ export class Renderer {
     box: PageBox,
     level: number,
     region: Bounds,
-    ink: InkPass,
     painterRegion = true,
   ): void {
     ctx.beginPath();
@@ -2714,13 +2700,68 @@ export class Renderer {
       const texts = furnitureText(this.doc, box.index, this.notebookTitle);
       paintFurniture(ctx, page.geometry, texts, pageLook(page.backdrop, this.paper).night);
     }
-    this.paintImages(ctx, page, region, level, ink);
-    this.paintTables(ctx, page, region);
-    this.paintGraphs(ctx, page, region, level);
-    this.paintEquations(ctx, page, region);
+  }
+
+  /**
+   * What lies between the paper and the ink of `layer` (one layer's share of
+   * `page`, or the page itself): pictures under the ink, tables, graphs,
+   * equations and the arrows joining shapes. An arrow is routed against the
+   * whole page, so it finds a shape on another layer.
+   */
+  private paintUnderInk(
+    ctx: CanvasRenderingContext2D,
+    page: Page,
+    layer: Page,
+    region: Bounds,
+    level: number,
+    ink: InkPass,
+  ): void {
+    this.paintImages(ctx, layer, region, level, ink);
+    this.paintTables(ctx, layer, region);
+    this.paintGraphs(ctx, layer, region, level);
+    this.paintEquations(ctx, layer, region);
     // Arrows joining shapes lie under the ink, as the tables and graphs do.
     const night = pageLook(page.backdrop, this.paper).night;
-    paintConnectors(ctx, page, night, region, this.hiddenConnectors);
+    const routed = layer === page ? page : { ...page, connectors: layer.connectors };
+    paintConnectors(ctx, routed, night, region, this.hiddenConnectors);
+  }
+
+  /**
+   * A whole sheet as every raster has it: {@link paintPage}'s paper, then
+   * for each layer shown on this device, bottom first, what lies under its
+   * ink and its ink (culled to `inked`); then, unless `front` is null, the
+   * shown pictures in front of the ink (culled to `front`). A page without
+   * layers keeps the order it always had: the edge under the ink.
+   */
+  private paintSheet(
+    ctx: CanvasRenderingContext2D,
+    page: Page,
+    box: PageBox,
+    level: number,
+    region: Bounds,
+    ink: InkPass,
+    inked: Bounds,
+    front: Bounds | null,
+    painterRegion = true,
+  ): void {
+    this.paintPage(ctx, page, box, level, region, painterRegion);
+    const layers = paintLayers(page, this.hiddenLayersOf(page.id));
+    const single = layers.length === 1 && layers[0] === page;
+    for (const layer of layers) {
+      this.paintUnderInk(ctx, page, layer, region, level, ink);
+      if (single) this.paintEdge(ctx, box, level);
+      this.paintStrokes(ctx, layer, inked, ink.usePressure, ink.hidden, ink.replaced, ink.greyed);
+    }
+    if (!single) this.paintEdge(ctx, box, level);
+    // Pictures in front of the ink stay in front of every layer's (v1, as text boxes do).
+    if (front) {
+      const shown = single ? page : withShownLayers(page, this.hiddenLayersOf(page.id));
+      this.paintImages(ctx, shown, front, level, ink, true);
+    }
+  }
+
+  /** The page's hairline edge, left off along a join. */
+  private paintEdge(ctx: CanvasRenderingContext2D, box: PageBox, level: number): void {
     // Inset by half a device pixel so the hairline lies inside the clip.
     // Not along a join: joined pages read as one sheet, and the desk beside
     // the join carries a mark instead (`renderBackdrops`).
@@ -3512,7 +3553,9 @@ export class Renderer {
       page?.images.some((image) => image.front === true && overlaps(imageBounds(image), bounds)) ||
       // Ink under a cover tape goes under it, and a new tape is drawn as tapes are.
       isTape(stroke) ||
-      page?.strokes.some((other) => isTape(other) && this.tapeOver(other, bounds))
+      page?.strokes.some((other) => isTape(other) && this.tapeOver(other, bounds)) ||
+      // Ink on a board's lower layer goes under the layers above it.
+      (page !== undefined && !onTopLayer(page, stroke, this.hiddenLayersOf(page.id)))
     ) {
       this.invalidateRegion(pageIndex, bounds);
       return;
@@ -4036,6 +4079,11 @@ export interface ThumbnailOptions {
   /** Paint only annotations on a transparent canvas, for PDF composition. */
   transparent?: boolean;
   usePressure: boolean;
+  /**
+   * A board's layers to leave out, as this device hides them (FineNotes#440);
+   * absent paints every layer, as the Companion PDF does.
+   */
+  hiddenLayers?: ReadonlySet<string>;
   highlighterAlpha?: number;
   paper?: PaperTheme;
   /** Draws the page's placed images; without one they are left out. */
@@ -4148,14 +4196,20 @@ export function renderPageThumbnail(
     );
   }
   const alpha = options.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
+  // A board's layers bottom first, each under-ink part then its ink; a page
+  // without layers is one. With `parts` the ink is drawn elsewhere, so the
+  // layers are one stack. What lies over the ink is the shown layers' all.
+  const hidden = options.hiddenLayers ?? new Set<string>();
+  const sheets = options.parts ? [withShownLayers(page, hidden)] : paintLayers(page, hidden);
+  page = withShownLayers(page, hidden);
   // A sticky note is shown as the page is, so its ink, text and paper follow the page's look.
   const notes = noteIdsOf(page.images);
-  const pictures = (front: boolean): void => {
-    for (const image of page.images) {
+  const pictures = (sheet: Page, front: boolean): void => {
+    for (const image of sheet.images) {
       if ((image.front === true) !== front) continue;
       const inkOnNote = image.sticky
         ? () => {
-            for (const stroke of page.strokes) {
+            for (const stroke of sheet.strokes) {
               if (stroke.onSticky !== image.id) continue;
               fillStroke(
                 ctx,
@@ -4178,34 +4232,40 @@ export function renderPageThumbnail(
       );
     }
   };
-  if (under) {
-    pictures(false);
+  const underInk = (sheet: Page): void => {
+    pictures(sheet, false);
     // Tables lie under the ink, so handwriting in a cell shows over its lines.
-    for (const table of page.tables ?? []) paintTable(ctx, table, look.night);
+    for (const table of sheet.tables ?? []) paintTable(ctx, table, look.night);
     // So do graphs: a note written over a curve shows over it.
-    for (const graph of page.graphs ?? []) {
+    for (const graph of sheet.graphs ?? []) {
       paintGraph(ctx, graph, { level: k, night: look.night, paper: look.paper });
     }
     // And typed equations, over the graphs.
-    for (const equation of page.equations ?? []) paintEquation(ctx, equation, look.night);
-    // And the arrows joining shapes.
-    paintConnectors(ctx, page, look.night);
+    for (const equation of sheet.equations ?? []) paintEquation(ctx, equation, look.night);
+    // And the arrows joining shapes, routed against the whole page.
+    paintConnectors(
+      ctx,
+      sheet === page ? page : { ...page, connectors: sheet.connectors },
+      look.night,
+    );
+  };
+  for (const sheet of sheets) {
+    if (under) underInk(sheet);
+    // The ink itself: neither part has it, the export draws it in vectors between them.
+    if (!over || options.parts) continue;
+    for (const stroke of sheet.strokes) {
+      if (isNoteInk(stroke, notes) || isTape(stroke)) continue;
+      fillStroke(ctx, stroke.pts, styleOf(stroke, options.usePressure), alpha, inkShade(look));
+    }
   }
   if (!over) {
     ctx.restore();
     return;
   }
-  // The ink itself: neither part has it, the export draws it in vectors between them.
-  if (!options.parts) {
-    for (const stroke of page.strokes) {
-      if (isNoteInk(stroke, notes) || isTape(stroke)) continue;
-      fillStroke(ctx, stroke.pts, styleOf(stroke, options.usePressure), alpha, inkShade(look));
-    }
-  }
   // Handwriting made a checklist item has its box beside it, in its ink colour.
   for (const task of page.tasks ?? []) paintTaskBox(ctx, page, task, look.night);
   // A picture in front of the ink (a sticker on handwriting), under the text.
-  pictures(true);
+  pictures(page, true);
 
   // Over the ink, as on the page, where the text boxes are DOM above the ink
   // canvas: a filled shape is a ground the text sits on, and a filled box

@@ -358,6 +358,7 @@ export const view = {
   "view.sidebar.addPage": "Add page",
   "view.sidebar.addBoard": "Add board",
   "view.sidebar.removeBookmark": "Remove bookmark",
+  "view.sidebar.goToSpot": "Go to bookmark",
   "view.sidebar.bookmarkPage": "Bookmark page",
   "view.sidebar.toggleHeadings": "Show or hide this page's headings",
   "view.sidebar.entryLabel": "{title}, page {page}",
@@ -395,11 +396,13 @@ export const view = {
   "view.sidebar.deleteBoard": "Delete board",
 
   // The ⋯ panel
+  "view.morePanel.layers": "Layers",
   "view.morePanel.clearBoard": "Clear board",
   "view.morePanel.clearPage": "Clear page",
   "view.morePanel.page": "Page {page}",
   "view.morePanel.removeBookmark": "Remove bookmark",
   "view.morePanel.bookmark": "Bookmark page",
+  "view.morePanel.bookmarkSpot": "Bookmark this spot",
   "view.morePanel.copyLink": "Copy link to page",
   "view.morePanel.duplicatePage": "Duplicate page",
   "view.morePanel.changeCover": "Change cover",

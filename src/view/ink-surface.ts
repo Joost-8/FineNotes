@@ -267,6 +267,7 @@ import {
   layoutNotebook,
   shownBoxes,
 } from "../canvas/page-layout";
+import { readingPointY } from "../canvas/reading-line";
 import { movePagePts, pagesReached } from "../canvas/page-join";
 import {
   MirrorSync,
@@ -501,6 +502,11 @@ import {
 import { EditGraph, graphBounds, nextGraphId } from "../model/graph-element";
 import { RecolorEquations, nextEquationId } from "../model/equation";
 import type { EquationElement } from "../model/document";
+import { BoardLayers } from "../model/board-layers";
+import { layerOf } from "../model/layers";
+import { MoveToLayer } from "../model/layer-commands";
+import { moveToLayerActions } from "./layer-actions";
+import type { BoardLayerView } from "../model/layer-view";
 import {
   AddTable,
   InsertTableColumn,
@@ -1130,6 +1136,10 @@ export interface InkSurfaceCallbacks {
    * written (the host says why).
    */
   isLocked?: () => boolean;
+  /** A press was refused: the board's active layer is locked (the Layers button says so). */
+  onLayerLocked?: () => void;
+  /** Drawing on a hidden active layer brought it back into view. */
+  onLayerShown?: () => void;
   /** A custom colour was picked (the lasso's recolour): the new recent list. */
   onRecentColors?: (colors: string[]) => void;
   /** "Save as sticker": the selection drawn as a transparent PNG, its size in page px. */
@@ -2785,9 +2795,11 @@ export class InkSurface {
   private strokeIndex = (() => {
     const index = new StrokeIndex();
     // With the pages joined no tool acts on a mirror: tools find its owner.
-    index.skip = (stroke) => this.joined && isMirror(stroke);
+    index.skip = (stroke, pageId) => !this.owns(pageId, stroke);
     return index;
   })();
+  /** The boards' layers: the one the tools write on, those hidden here (#440). */
+  readonly boardLayers = new BoardLayers();
   /** Whole-stroke erase in progress: the strokes the eraser has touched so far. */
   private eraseIds = new Set<string>();
   /**
@@ -3745,6 +3757,7 @@ export class InkSurface {
     // Every path that changes the history — a stroke, an erase, a withdrawn
     // empty text box, undo, a new file — reaches the host's buttons this way.
     this.history.onChange = () => this.syncHistory();
+    this.history.onPush = () => this.layerStep();
     // The first session is made of the fields above (`surface-session.ts`).
     this.session = {
       doc,
@@ -3971,7 +3984,7 @@ export class InkSurface {
     // A PDF's tab beside the notes: room for both to stay warm, so a switch
     // back and forth makes no tile (a 2 GB device gets less).
     if (options.fixedPages) this.renderer?.setWarmViewports(lowMemoryDevice() ? 1 : 2);
-    return newSession(doc, options, (stroke) => this.joined && isMirror(stroke));
+    return newSession(doc, options, (stroke, pageId) => !this.owns(pageId, stroke));
   }
 
   /**
@@ -4048,6 +4061,7 @@ export class InkSurface {
       prev.doc.pages.map((page) => page.id),
     );
     prev.history.onChange = null;
+    prev.history.onPush = null;
 
     this.session = next;
     this.doc = next.doc;
@@ -4062,6 +4076,8 @@ export class InkSurface {
     this.strokeIds.catchUp(strokeIdsOf(next.doc));
     this.textBoxIds.catchUp(textBoxIdsOf(next.doc));
     this.history.onChange = () => this.syncHistory();
+    this.history.onPush = () => this.layerStep();
+    this.syncLayers();
 
     const pageIds = next.doc.pages.map((page) => page.id);
     for (const id of staleTilePages(this.tileOwners, next, pageIds)) {
@@ -4298,6 +4314,12 @@ export class InkSurface {
     // removed or moved one is taken back at once.
     if (pagesBefore && !samePages(pagesBefore, this.doc.pages)) {
       this.history.withdraw(this.doc, command);
+      return;
+    }
+    // A picture, a graph or an AI edit made on a board's locked layer is taken back, and said.
+    if (this.boardLayers.madeOnLocked) {
+      this.history.withdraw(this.doc, command);
+      this.callbacks.onLayerLocked?.();
       return;
     }
     // A host command can bring in elements with ids of their own (a duplicated
@@ -6639,7 +6661,7 @@ export class InkSurface {
       this.fixedPages ? t("surface.slideIndicator", counted) : t("surface.pageIndicator", counted),
     );
     const seen = this.visiblePageRect(index);
-    if (seen) this.callbacks.onReadingPoint?.(index, seen.y + seen.h / 3);
+    if (seen) this.callbacks.onReadingPoint?.(index, readingPointY(seen, this.board, scale));
     // A board file counts its boards (discussion #160); one board, nothing to count.
     this.indicatorEl.toggleClass("is-hidden", total === 0 || (this.board && total < 2));
     if (index !== this.pageIndex) {
@@ -7576,14 +7598,18 @@ export class InkSurface {
           (box.y + box.height) * scale < seen.minY - marginY);
       // Dark pages show a box's colours as its ink is shown (`./night`).
       const night = pageLook(page.backdrop, this.paper).night;
+      const offLayers = this.boardLayers.boardOf(page.id) ? this.boardLayers.hiddenOf(page) : null;
       for (const textBox of page.textBoxes) {
         // A mirror is drawn by its owner's box, which runs over the join.
         if (this.joined && isMirror(textBox)) continue;
+        // A board's layer hidden here hides its text; text on another layer is seen, not touched.
+        if (offLayers?.has(layerOf(page, textBox))) continue;
         const key = `${page.id}:${textBox.id}`;
         expected.add(key);
         let view = this.textBoxInputs.get(key);
         if (!view) view = this.createTextBoxView(page.id, textBox, key);
         const { input, root } = view;
+        root.toggleClass("is-off-layer", offLayers !== null && !this.owns(page.id, textBox));
         // A note's text is drawn with its note, but while its textarea shows it.
         const drawnOnNote =
           textBox.onSticky !== undefined &&
@@ -9868,7 +9894,7 @@ export class InkSurface {
       this.penPanning = true;
       return "pan";
     }
-    return "draw";
+    return this.layerLockedAt(at) ? "ignore" : "draw";
   }
 
   /**
@@ -12822,7 +12848,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private commitStroke(box: PageBox, page: Page, stroke: Stroke): Command {
     if (stroke.pts.length >= 3 && stroke.onSticky === undefined) {
       const note = noteAt(page, stroke.pts[0], stroke.pts[1]);
-      if (note) stroke.onSticky = note.id;
+      if (note && this.owns(page.id, note)) stroke.onSticky = note.id;
     }
     const command = addStrokesTimed(page, [stroke], this.penDownAt);
     this.history.push(this.doc, command);
@@ -13608,7 +13634,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return null;
     }
     // Only owners: a mirror is erased with its owner (`canvas/mirrors.ts`).
-    const ink = this.joined ? page.strokes.filter((stroke) => !isMirror(stroke)) : page.strokes;
+    const ink = page.strokes.filter((stroke) => this.owns(page.id, stroke));
     const ruled = new RuledEraser(blocks, ink, start, page.geometry.width, filter);
     this.eraseRuled.set(page.id, ruled);
     return ruled;
@@ -13970,8 +13996,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const filter = lassoFilterFor(this.toolState);
     const anyPart = this.callbacks.lassoAnyPart?.() !== false;
     const near = this.strokeIndex.within(page.id, poly.bounds);
-    const own = <T extends { join?: string }>(list: readonly T[]): T[] =>
-      this.joined ? list.filter((element) => !isMirror(element)) : [...list];
+    const own = <T extends { join?: string; layer?: string }>(list: readonly T[]): T[] =>
+      list.filter((element) => this.owns(page.id, element));
     return {
       strokes: page.strokes.filter(
         (stroke) =>
@@ -15176,7 +15202,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (filter.textBoxes) {
       // A note's text is picked up with its note, below.
       const shown = page.textBoxes.filter(
-        (t) => !(this.joined && isMirror(t)) && noteOfText(page, t) === null,
+        (t) => this.owns(page.id, t) && noteOfText(page, t) === null,
       );
       // Turned about its middle as a picture is, so the picture hit test fits.
       const frames = shown.map((textBox) => ({
@@ -15225,7 +15251,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // mirror is picked up as its owner, from its own page.
     const unlocked = page.images.filter(
       (candidate) =>
-        candidate.locked !== true && !isFolded(candidate) && !(this.joined && isMirror(candidate)),
+        candidate.locked !== true && !isFolded(candidate) && this.owns(page.id, candidate),
     );
     const image = filter.images ? topImageAt(unlocked, p, tolerance) : null;
     if (image) {
@@ -15248,7 +15274,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     for (let i = page.strokes.length - 1; i >= 0; i--) {
       const stroke = page.strokes[i];
       if (!takesLabel(stroke) || !lassoTakesStroke(stroke, filter)) continue;
-      if (this.joined && isMirror(stroke)) continue;
+      if (!this.owns(page.id, stroke)) continue;
       if (insideShape(stroke, p.x, p.y)) return stroke;
     }
     return null;
@@ -15256,14 +15282,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** The topmost equation at `p` that is not a mirror of another page's (with the pages joined). */
   private ownEquationAt(page: Page, p: Pt): EquationElement | null {
-    const list = (page.equations ?? []).filter((e) => !(this.joined && isMirror(e)));
+    const list = (page.equations ?? []).filter((e) => this.owns(page.id, e));
     return frameAt(list, p);
   }
 
   /** The topmost graph at `p` that is not a mirror of another page's (with the pages joined). */
   private ownGraphAt(page: Page, p: Pt): GraphElement | null {
-    if (!this.joined) return graphAt(page, p);
-    return graphAt({ ...page, graphs: (page.graphs ?? []).filter((g) => !isMirror(g)) }, p);
+    if (!this.joined && !this.boardLayers.boardOf(page.id)) return graphAt(page, p);
+    return graphAt(
+      { ...page, graphs: (page.graphs ?? []).filter((g) => this.owns(page.id, g)) },
+      p,
+    );
   }
 
   /** A table with the ink that lies wholly inside its frame, as far as the lasso's switches allow. */
@@ -16441,6 +16470,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         },
       });
     }
+    // Wrote on the wrong layer of a board: Move to layer › (#440).
+    const board = this.boardLayers.boardOf(sel.pageId);
+    if (board) {
+      const ids = [
+        sel.strokes,
+        sel.images,
+        sel.textBoxes,
+        sel.tables,
+        sel.graphs,
+        sel.equations,
+      ].flatMap((list) => (list ?? []).map((element) => element.id));
+      const move = (target: string): void =>
+        this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
+      actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));
+    }
     // Turn into › stands with Ask AI and Correct, what the ink can be asked
     // or become: one group, so three rows are not cut apart by two lines.
     for (const action of actions) if (action.submenu) action.menuGroup = "edit";
@@ -17013,6 +17057,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (this.editingTextView() || this.callbacks.isLocked?.()) return false;
     const layoutAt = this.toLayout(clientX, clientY);
     const box = boxAtPoint(this.pageLayout, layoutAt.x, layoutAt.y);
+    if (box && this.layerRefuses(box.id)) return true;
     if (box) {
       this.addPastedText(box.index, this.toPage(box, layoutAt), text);
       return true;
@@ -17032,6 +17077,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   addTextInView(text: string): boolean {
     if (this.callbacks.isLocked?.() || !text.trim()) return false;
+    if (this.layerRefuses(this.pageAt(this.pageIndex)?.id)) return false;
     const region = this.visibleRegion(this.pageIndex);
     if (!region) return false;
     const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
@@ -17064,7 +17110,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** The press menu's Text box: a new, empty box at `at`, focused for typing, as the Text tool's tap makes. */
   private textBoxHere(pageId: string, at: Pt): void {
-    if (this.callbacks.isLocked?.()) return;
+    if (this.callbacks.isLocked?.() || this.layerRefuses(pageId)) return;
     const box = this.boxForPage(pageId);
     if (!box) return;
     this.clearSelection();
@@ -17262,6 +17308,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(index);
     const box = this.pageLayout.boxes[index];
     if (!page || !box) return false;
+    if (this.layerRefuses(page.id)) return true;
     const withImages = this.imagesShown;
     const held: PageElements = {
       strokes: entry.elements.strokes,
@@ -22191,6 +22238,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     const note = page ? noteAt(page, p.x, p.y) : null;
     if (!page || !note || note.locked === true || this.callbacks.isLocked?.()) return false;
+    if (!this.owns(page.id, note)) return false;
     const existing = textOfNote(page, note)[0];
     if (!existing) {
       this.addTextBox(box, noteTextFrame(note), note.id);
@@ -23273,7 +23321,60 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /** Tell the host when undo or redo becomes (un)available. */
+  // --- Board layers (#440, `model/board-layers`) ---------------------------------
+
+  /** Whether the tools may touch `element` of page `pageId`: an owner, on the board's active layer. */
+  private owns(pageId: string, element: { join?: string; layer?: string }): boolean {
+    return !(this.joined && isMirror(element)) && this.boardLayers.editable(pageId, element);
+  }
+
+  /** After a step: what it made goes on the active layer, shown again here if it was hidden. */
+  private layerStep(): void {
+    const shown = this.boardLayers.afterStep(this.doc);
+    for (const page of shown) {
+      this.boardLayers.setHidden(page, this.boardLayers.activeOf(page), false);
+    }
+    if (shown.length > 0) this.callbacks.onLayerShown?.();
+  }
+
+  /** Note the boards as they are now, each painted without the layers hidden here. */
+  private syncLayers(): void {
+    this.boardLayers.sync(this.doc);
+    for (const page of this.doc.pages) {
+      if (!this.boardLayers.boardOf(page.id)) continue;
+      this.renderer?.setHiddenLayers(page, this.boardLayers.hiddenOf(page));
+    }
+  }
+
+  /** This device's views of the boards, by page id, as the host keeps them. */
+  setLayerViews(views: ReadonlyMap<string, BoardLayerView>): void {
+    this.boardLayers.setViews(views);
+    this.layersChanged();
+  }
+
+  /** A board's layers or this device's view of them changed: tools, tiles and text boxes follow. */
+  layersChanged(): void {
+    this.syncLayers();
+    this.dropSelection();
+    this.strokeIndex.rebuild(this.doc.pages);
+    this.renderAll();
+    this.requestFrame();
+  }
+
+  /** A press at layout point `at` on a board whose active layer is locked: refused, and said. */
+  private layerLockedAt(at: Pt): boolean {
+    return this.layerRefuses(boxAtPoint(this.pageLayout, at.x, at.y)?.id);
+  }
+
+  /** Whether board `pageId`'s active layer is locked, so nothing may be made on it: then said. */
+  private layerRefuses(pageId: string | undefined): boolean {
+    if (pageId === undefined || !this.boardLayers.locked(pageId)) return false;
+    this.callbacks.onLayerLocked?.();
+    return true;
+  }
+
   private syncHistory(): void {
+    this.syncLayers();
     this.syncBoardLayout();
     // The off-page notice's Undo means that stroke; once it is not the
     // latest step (more ink, an undo, a withdrawn loop) the notice goes.
@@ -23382,7 +23483,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /** The topmost table with a cell under page point `p`, and that cell. */
   private tableAt(page: Page, p: Pt): { table: TableElement; cell: CellRef } | null {
     // A mirror is typed in as its owner, on its own page (`editCellAt`).
-    const tables = (page.tables ?? []).filter((table) => !(this.joined && isMirror(table)));
+    const tables = (page.tables ?? []).filter((table) => this.owns(page.id, table));
     for (let i = tables.length - 1; i >= 0; i--) {
       const cell = cellAt(this.tableLayout(tables[i]), p.x, p.y);
       if (cell) return { table: tables[i], cell };
@@ -24352,9 +24453,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   clearStrokes(): boolean {
     const page = this.pageAt(this.pageIndex);
     if (!page || page.strokes.length === 0) return false;
+    if (this.boardLayers.boardOf(page.id)) return this.clearLayerStrokes(page);
     this.history.push(this.doc, new ClearPage(page.id));
     this.renderer?.invalidatePage(page.id);
     this.strokeIndex.clearPage(page.id);
+    this.clearSelection();
+    this.inkChanged();
+    return true;
+  }
+
+  /** Clear on a board with layers: the ink of the layer being written on, or refused when it is locked. */
+  private clearLayerStrokes(page: Page): boolean {
+    if (this.layerRefuses(page.id)) return true;
+    const ids = new Set(page.strokes.filter((s) => this.owns(page.id, s)).map((s) => s.id));
+    if (ids.size === 0) return false;
+    this.history.push(
+      this.doc,
+      new RemoveStrokesFromPage(page.id, ids, t("surface.command.clearPage")),
+    );
+    this.renderer?.invalidatePage(page.id);
+    this.strokeIndex.rebuild(this.doc.pages);
     this.clearSelection();
     this.inkChanged();
     return true;

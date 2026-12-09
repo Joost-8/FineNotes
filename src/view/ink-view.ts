@@ -185,7 +185,8 @@ import {
 } from "../recognition/ai-client";
 import { InkSurface, type SearchFocus } from "./ink-surface";
 import { PdfBackdropCache } from "./pdf-backdrop";
-import { PdfTextCache, pdfSearchText } from "./pdf-text-source";
+import { PdfTextCache } from "./pdf-text-source";
+import { PdfSearchReader } from "./pdf-search-reader";
 import { type PdfTabReadHost, askPdfTabs, readPdfTab, slideText } from "./ask-pdf-tab-read";
 import {
   type AskPdfReading,
@@ -508,7 +509,7 @@ import {
   pushRecent,
   shapePageFor,
 } from "../model/templates";
-import { SetSingle, changeCover } from "../model/notebook-commands";
+import { SetSingle } from "../model/notebook-commands";
 import {
   boardDrawing,
   boardDrawingBox,
@@ -537,14 +538,7 @@ import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
 import { pdfHitGroups } from "../search/pdf-hits";
-import {
-  type KeptPrinted,
-  getPrinted,
-  printedKey,
-  savePrinted,
-  saveReading,
-  vaultKeyOf,
-} from "./search-store";
+import { saveReading, vaultKeyOf } from "./search-store";
 import {
   type PageText,
   collectPageText,
@@ -579,6 +573,9 @@ import { inkFileSuffix, stripInkSuffix, uniqueFileName } from "../model/new-note
 import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-package";
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
+import { BoardLayersHost } from "./board-layers-host";
+import { hasLayers, withShownLayers } from "../model/layers";
+import { spotAction, spotBookmarkedHere, toggleSpotHere } from "./board-spot-actions";
 import { ShortcutsModal } from "../ui/shortcuts-modal";
 import { SHORTCUT_GROUPS } from "../model/shortcuts";
 import { boundShortcutGroups } from "../model/shortcut-bindings";
@@ -598,8 +595,8 @@ import {
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
-import { chooseCoverPicture, saveCoverPicture, vaultPictureUrl } from "./cover-picture-pick";
-import { coverPictureOf, withCoverPicture } from "../model/cover-picture";
+import { coverPictureOption } from "./cover-picture-option";
+import { changeCoverDesign, coverHasPicture, notebookShape } from "../model/cover-image";
 import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
@@ -877,6 +874,20 @@ export class InkView extends TextFileView {
   private sidebar: PageSidebar | null = null;
   /** The ⋯ panel, while open. */
   private morePanel: MorePanel | null = null;
+  /** A board's layers: the Layers button, its panel, this device's view (FineNotes#440). */
+  private readonly layersHost = new BoardLayersHost({
+    surface: () => this.surface,
+    path: () => this.file?.path ?? null,
+    load: (key) => {
+      const raw: unknown = this.app.loadLocalStorage(key);
+      return raw;
+    },
+    save: (key, value) => this.app.saveLocalStorage(key, value),
+    setMark: (mark) => this.toolbar?.setLayersMark(mark),
+    signal: (kind) => this.toolbar?.signalLayers(kind),
+    // A layer hidden or shown: the thumbnails are painted again.
+    changed: () => this.sidebar?.invalidate(),
+  });
   /** The keyboard shortcuts pop-up, while it shows. */
   private shortcuts: ShortcutsModal | null = null;
   private addPagePopover: { popover: AddPagePopover; anchor: HTMLElement } | null = null;
@@ -897,6 +908,15 @@ export class InkView extends TextFileView {
   private pdfText: PdfTextCache | null = null;
   /** PDF pages' printed text for search, by `path:page` (#112); kept on this device too (search-store.ts). */
   private readonly pdfSearchText = new Map<string, string>();
+  private readonly pdfSearchReader = new PdfSearchReader({
+    cache: () => this.pdfText,
+    vaultKey: () => vaultKeyOf(this.app),
+    pdfStamp: (path) => this.pdfStamp(path),
+    penIsDown: () => this.penIsDown,
+    text: this.pdfSearchText,
+    batchSize: PDF_SEARCH_BATCH,
+    backgroundGapMs: PDF_INDEX_GAP_MS,
+  });
   private searchIndex: PageText[] = [];
   /** Reading the PDF pages' text for Home's search, a while after opening. */
   private pdfIndexTimer = 0;
@@ -1756,6 +1776,7 @@ export class InkView extends TextFileView {
     this.dropPdfTabs();
     this.surface?.setDocument(this.doc);
     this.notesSession = this.surface?.activeSession ?? null;
+    this.layersHost.sync();
     this.sidebar?.setDocument(this.doc);
     this.syncSingle();
     this.syncPdfTabs();
@@ -2142,6 +2163,7 @@ export class InkView extends TextFileView {
     this.sidebar = null;
     this.morePanel?.close();
     this.morePanel = null;
+    this.layersHost.close();
     this.shortcuts?.close();
     this.shortcuts = null;
     this.addPagePopover?.popover.close();
@@ -2707,7 +2729,11 @@ export class InkView extends TextFileView {
         doc: () => this.doc,
         paperWidth: () => this.settings.paperWidth,
         snapshot: () => this.encoder.snapshot(this.doc),
-        options: () => withExportSwitches(this.previewSources(), this.settings),
+        // The Companion PDF takes every layer, hidden here or not.
+        options: () => ({
+          ...withExportSwitches(this.previewSources(), this.settings),
+          hiddenLayers: undefined,
+        }),
         crop: (page) => this.boardDrawing(page),
         exportsFolder: () => this.attachmentFolder("exports"),
         saveNow: () => this.saveNow(false, true),
@@ -2744,14 +2770,19 @@ export class InkView extends TextFileView {
   /**
    * The page as the reader sees it, sized for a vision model. A board's
    * drawing alone, or the part of it in `area` (page px): the whole page
-   * would shrink its writing past reading.
+   * would shrink its writing past reading. A board's layers hidden here are
+   * left out, unless `allLayers` (a transcription, kept in the file for every
+   * device).
    */
   private async renderForAi(
     page: Page,
     area?: { x: number; y: number; width: number; height: number },
+    allLayers = false,
   ): Promise<RenderedPage | null> {
     if (!this.backdrops) return null;
-    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(page, area) : page;
+    const hidden = allLayers ? null : this.surface?.boardLayers.hiddenOf(page);
+    const layered = hidden ? withShownLayers(page, hidden) : page;
+    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(layered, area) : layered;
     return renderPageForAi(shown, this.backdrops, {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
@@ -2820,7 +2851,8 @@ export class InkView extends TextFileView {
    * writing only (`transcriptionCropHeight`), at the whole page's scale.
    */
   private async renderForTranscription(page: Page): Promise<RenderedPage | null> {
-    if (!this.backdrops || isBoardPage(this.doc, page)) return this.renderForAi(page);
+    if (!this.backdrops || isBoardPage(this.doc, page))
+      return this.renderForAi(page, undefined, true);
     const keep = transcriptionCropHeight(page, (text) => this.textHeight(text));
     if (keep === null) return this.renderForAi(page);
     const { width, height } = page.geometry;
@@ -3265,6 +3297,8 @@ export class InkView extends TextFileView {
       highlighterAlpha: this.settings.highlighterAlpha,
       furniture: (page) =>
         furnitureText(this.doc, this.doc.pages.indexOf(page), this.notebookTitle()),
+      // What leaves by hand is the board as shown here (FineNotes#440).
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 
@@ -4193,10 +4227,15 @@ export class InkView extends TextFileView {
     }
     const doc = this.surface?.document ?? this.doc;
     if (readPdf) await this.readPdfSearchText(doc.pages);
-    const index = collectPageText(doc.pages, readTextSection(this.noteBody), sidecar, (page) =>
-      page.backdrop.kind === "pdf"
-        ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
-        : undefined,
+    const index = collectPageText(
+      doc.pages,
+      readTextSection(this.noteBody),
+      sidecar,
+      (page) =>
+        page.backdrop.kind === "pdf"
+          ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
+          : undefined,
+      (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     );
     return (this.searchIndex = reuseSources(index, this.searchIndex));
   }
@@ -4216,58 +4255,7 @@ export class InkView extends TextFileView {
     gap = 0,
     restore = true,
   ): Promise<void> {
-    const cache = this.pdfText;
-    if (!cache) return;
-    const vault = vaultKeyOf(this.app);
-    if (restore) await this.restorePrinted(vault, pages);
-    if (this.pdfText !== cache) return;
-    let fresh = 0;
-    const kept = new Map<string, KeptPrinted>();
-    for (const page of pages) {
-      const backdrop = page.backdrop;
-      if (backdrop.kind !== "pdf") continue;
-      const key = `${backdrop.path}:${backdrop.page}`;
-      if (this.pdfSearchText.has(key)) continue;
-      if (gap > 0) {
-        do await new Promise<void>((resolve) => window.setTimeout(resolve, gap));
-        while (this.penIsDown && this.pdfText === cache);
-      }
-      if (this.pdfText !== cache) return;
-      // Read in every quarter turn, so a turned page's text is any page's (#387).
-      const text = await pdfSearchText(cache, backdrop, page.geometry);
-      if (this.pdfText !== cache) return;
-      this.pdfSearchText.set(key, text);
-      const stamp = this.pdfStamp(backdrop.path);
-      if (stamp) kept.set(printedKey(backdrop.path, backdrop.page), { stamp, text });
-      if (++fresh % PDF_SEARCH_BATCH === 0) {
-        onProgress?.();
-        savePrinted(vault, kept);
-        kept.clear();
-      }
-    }
-    savePrinted(vault, kept);
-    // Also when nothing needed reading: text restored from this device's
-    // store joins an open results list too (#112).
-    if (fresh === 0 || fresh % PDF_SEARCH_BATCH !== 0) onProgress?.();
-  }
-
-  /** PDF pages' text kept on this device from an earlier read, while the PDF is unchanged. */
-  private async restorePrinted(vault: string, pages: readonly Page[]): Promise<void> {
-    const wanted = new Map<string, string>();
-    for (const page of pages) {
-      const backdrop = page.backdrop;
-      if (backdrop.kind !== "pdf") continue;
-      const key = `${backdrop.path}:${backdrop.page}`;
-      if (!this.pdfSearchText.has(key)) wanted.set(printedKey(backdrop.path, backdrop.page), key);
-    }
-    if (wanted.size === 0) return;
-    const found = await getPrinted(vault, [...wanted.keys()]);
-    for (const [stored, kept] of found) {
-      const key = wanted.get(stored);
-      const path = stored.slice(0, stored.lastIndexOf("\n"));
-      if (key && kept.stamp === this.pdfStamp(path) && !this.pdfSearchText.has(key))
-        this.pdfSearchText.set(key, kept.text);
-    }
+    await this.pdfSearchReader.read(pages, onProgress, gap, restore);
   }
 
   /** A PDF's version, `mtime:size`; `null` when it is not in the vault. */
@@ -5256,6 +5244,7 @@ export class InkView extends TextFileView {
         onSearch: () => this.searchGate.toggle(this.searchPanel, () => void this.openSearch()),
         onMore: (anchor) => this.toggleMorePanel(anchor),
         onLearnHandwriting: () => this.plugin.openLearnWindow(),
+        onLayers: (anchor) => this.layersHost.toggle(anchor),
         onPillPlaced: () => this.surface?.placeToasts(),
         onPillDock: (dock) => this.plugin.setPillDock(dock),
         onPillRow: (shift) => this.surface?.followTopShift(shift),
@@ -5370,6 +5359,10 @@ export class InkView extends TextFileView {
         // overview, which covered the page, it is simply there.
         onSelectPage: (index, fromOverview) => this.surface?.goToPage(index, !fromOverview),
         onPageAction: (action, index, anchor) => this.pageAction(action, index, anchor),
+        onSpot: (action, index, spot) => {
+          if (!this.surface || (action === "remove" && this.isProtected())) return;
+          spotAction(this.surface, action, index, spot);
+        },
         onSelectSection: (index, section, fromOverview) =>
           this.surface?.goToPagePoint(index, section.y, !fromOverview, section.x),
         onSectionAction: (action, index, section) => this.sectionAction(action, index, section),
@@ -5484,6 +5477,7 @@ export class InkView extends TextFileView {
           this.companion.changed();
           // An undo, redo or edit may take Ask AI's changes back, or touch them.
           this.notifyAskChanges();
+          this.layersHost.sync();
         },
         // The zoom or the screen changed: keep PDF pages as sharp as the ink.
         onStatus: () => {
@@ -5513,6 +5507,8 @@ export class InkView extends TextFileView {
           this.noteUse("shape.hold");
         },
         isLocked: () => this.isProtected(),
+        onLayerLocked: () => this.layersHost.refused(),
+        onLayerShown: () => this.layersHost.shown(),
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
         returnToPenAfterUse: () => this.settings.returnToPenAfterUse === true,
         straightenHighlighter: () => this.settings.straightHighlighter !== false,
@@ -5563,6 +5559,7 @@ export class InkView extends TextFileView {
         onTapesToggled: () => this.toolbar?.refreshTape(),
         onPageChange: (index) => {
           this.syncToolbarNight();
+          this.layersHost.sync();
           this.pageShown(index);
           this.toolbar?.refreshTape();
           this.sidebar?.setCurrentPage(index);
@@ -5657,6 +5654,7 @@ export class InkView extends TextFileView {
     );
     this.surface.setBackdropPainter(this.backdrops);
     this.syncToolbarNight();
+    this.layersHost.sync();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());
     this.setPenCursor(this.settings.penCursor);
@@ -5668,11 +5666,12 @@ export class InkView extends TextFileView {
     this.pdfText.setWorker(this.pdfWorker);
     // A finger tap on a PDF link that waited for the page to be read; and a
     // page that was read again with its OCR text is searched again.
-    this.pdfText.onReady = (path, page) => {
-      const known = this.pdfSearchText.delete(`${path}:${page}`);
+    this.pdfText.onReady = (path, page, updated) => {
       this.surface?.pdfTextReady(path, page);
       // Read again (its OCR text came): what Home's search keeps follows it.
-      if (known) void this.readPdfSearchText(this.pdfPagesOf(path, page), undefined, 0, false);
+      if (updated && this.pdfSearchText.delete(`${path}:${page}`)) {
+        void this.readPdfSearchText(this.pdfPagesOf(path, page), undefined, 0, false);
+      }
     };
     this.surface.setTextSource(this.pdfText);
     // The page the notebook opens on: a scan there is read first.
@@ -6319,6 +6318,7 @@ export class InkView extends TextFileView {
         showFeature: (feature) => this.plugin.showFeature(feature),
         features: this.plugin.featureHost(),
         switchToSidebar: (query) => this.switchSearchLayout("sidebar", query),
+        onClose: () => this.pdfSearchReader.deactivate(),
       });
       modal.open();
       onIndex = (index) => modal.setIndex(index);
@@ -6332,6 +6332,7 @@ export class InkView extends TextFileView {
         onClose: () => {
           this.searchGate.cancel();
           this.searchJump.cancel();
+          this.pdfSearchReader.deactivate();
           this.surface?.setSearchHits(null);
         },
         features: this.plugin.featureHost(),
@@ -6414,7 +6415,10 @@ export class InkView extends TextFileView {
     // The page's transcripts find the words this device misread (2.5.2),
     // each lined up with the reading on its own.
     if (!jump.alive()) return;
-    const pageText = (await this.notebookTextIndex(false))[index];
+    const pageText =
+      this.searchIndex?.length === surface.document.pages.length
+        ? this.searchIndex[index]
+        : (await this.notebookTextIndex(false))[index];
     const transcripts = pageText?.sources.filter((source) => source.kind === "handwriting") ?? [];
     const transcript = transcripts.map((source) => source.text);
     // A page holding the words as typed ("recipe for defining") lights
@@ -7790,6 +7794,7 @@ export class InkView extends TextFileView {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
       notebookTitle: this.notebookTitle(),
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 
@@ -8834,11 +8839,13 @@ export class InkView extends TextFileView {
       {
         index,
         total: doc.pages.length,
-        bookmarked: page.bookmarked === true,
+        // On a board, the bookmark is the spot in view (FineNotes#440).
+        bookmarked: this.showingBoard ? spotBookmarkedHere(surface) : page.bookmarked === true,
         titled: page.title !== undefined,
         cover: page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind),
         single: this.isSinglePage,
         board: this.showingBoard,
+        layered: this.showingBoard && hasLayers(page),
         // A PDF's slides are fixed, as a practice file's pages are.
         fixed: this.isPractice || this.onPdfTab,
         clearable: page.strokes.length > 0,
@@ -8861,7 +8868,10 @@ export class InkView extends TextFileView {
       },
       {
         paintThumbnail: (canvas, at, width) => this.sidebar?.paintThumbnail(canvas, at, width),
-        toggleBookmark: (at) => act("bookmark", at),
+        toggleBookmark: (at) => {
+          if (!this.showingBoard) act("bookmark", at);
+          else if (!this.isProtected()) toggleSpotHere(surface);
+        },
         editTitle: (at) => act("contents", at),
         copyLink: (at) => act("copy-link", at),
         duplicate: (at) => act("duplicate", at),
@@ -8903,6 +8913,7 @@ export class InkView extends TextFileView {
         setLockFitWidth: (on) => void this.plugin.setHoldFitWidth(on),
         setFingerDrawing:
           navigator.maxTouchPoints > 0 ? (on) => this.plugin.setFingerDrawing(on) : undefined,
+        openLayers: (at) => this.layersHost.toggle(at),
       },
     );
   }
@@ -9415,32 +9426,28 @@ export class InkView extends TextFileView {
           now.kind !== "pdf" &&
           now.kind === backdrop.kind &&
           now.paperColor === backdrop.paperColor &&
-          coverPictureOf(now) === coverPictureOf(backdrop);
+          !coverHasPicture(page);
         if (same) return;
-        const command = changeCover(page, backdrop);
+        // A picture on the cover goes, and the page takes the notebook's shape again.
+        const command = changeCoverDesign(page, backdrop, notebookShape(this.doc, page));
         if (command) this.surface.applyCommand(command);
       },
       // A picture is saved beside the notebook, then put on the cover as one undoable change.
-      picture: {
-        shown: vaultPictureUrl(this.app, coverPictureOf(page.backdrop) ?? "")?.url ?? null,
-        choose: (at, done) =>
-          chooseCoverPicture(this.app, at, this.contentEl, (choice) => {
-            const file = this.file;
-            if (!file) return;
-            void saveCoverPicture(
-              this.app,
-              choice,
-              file.path,
-              this.attachmentFolder("images"),
-            ).then((path) => {
-              const now = page.backdrop;
-              if (!path || now.kind === "pdf" || !this.surface || this.isProtected()) return;
-              const command = changeCover(page, withCoverPicture(now, path));
-              if (command) this.surface.applyCommand(command);
-              done(vaultPictureUrl(this.app, path)?.url ?? "");
-            });
-          }),
-      },
+      picture: coverPictureOption(
+        {
+          app: this.app,
+          host: this.contentEl,
+          plugin: this.plugin,
+          notePath: () => this.file?.path,
+          imagesFolder: () => this.attachmentFolder("images"),
+          apply: (command) => {
+            if (!this.surface || this.isProtected()) return false;
+            this.surface.applyCommand(command);
+            return true;
+          },
+        },
+        page,
+      ),
     });
     this.coverPopover = { popover, anchor };
   }

@@ -345,7 +345,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Bookmark a page
 
 - **Id:** `bookmarks`
-- **What:** Tap a thumbnail's ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu.
+- **What:** Tap a thumbnail's ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu. On a board, More › Bookmark this spot keeps the place in view: each spot shows as a small picture under the board; tap it to go there, tap its ribbon to remove it.
 - **Where:** page sidebar › ribbon on a thumbnail; More (⋯) › Bookmark page; page sidebar › ⌄ › Bookmark page; page sidebar › All pages ⌄ › Bookmarks only
 - **Words:** bookmark, ribbon, flag page, mark page, favourite page, bookmarks only
 - **Tip:** `ribbon`
@@ -486,6 +486,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **What:** The Add page popover offers board cards ("Add board: Blank/Dotted/Squared"), putting an endless board between ordinary pages.
 - **Where:** Toolbar › Add page › Add board
 - **Words:** board in notebook, infinite page in notebook, canvas page
+
+### Layers on a board
+
+- **Id:** `boardLayers`
+- **What:** A board can have up to five layers, as in Procreate or Photoshop: transparent sheets drawn on one at a time. New ink, text, shapes and pictures go on the active layer, and the pen, eraser and lasso touch only it. In the panel: tap a row to draw on it, tap the active row for Rename and Lock, tap the eye to hide or show a layer, hold a row and let go for a red Delete block (undo brings the layer back), hold a row and drag to reorder. The lasso's More › Move to layer moves a selection to another layer. Hiding is this device's only; the Companion PDF takes every layer, a hand export and Ask AI only the shown ones. Text boxes and front pictures stay above all ink. Normal pages have no layers.
+- **Where:** a board with one layer: ⋯ › Layers; with two or more: the Layers button before ⋯, showing the active layer's number (a lock when that layer is locked); lasso › More › Move to layer
+- **Words:** layers, layer, sheet, overlay, hide layer, lock layer, tracing paper, Procreate layers, Photoshop layers
+- **Tip:** `boardLayers`
 
 ### What a board cannot do
 

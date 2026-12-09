@@ -15,6 +15,7 @@ vi.mock("../../src/view/image-import", () => ({
   prepareImageBytes: vi.fn((bytes: ArrayBuffer, mime: string) =>
     Promise.resolve({ bytes, mime, extension: "jpg", width: 10, height: 10 }),
   ),
+  measureImage: vi.fn(() => Promise.resolve({ width: 30, height: 10 })),
   saveImageAttachment: vi.fn(
     (_app: unknown, _prepared: unknown, name: string, notePath: string, folder?: string) => {
       if (failSave) return Promise.reject(new Error("disk full"));
@@ -25,7 +26,12 @@ vi.mock("../../src/view/image-import", () => ({
 }));
 const { applyCoverPicture, saveCoverPicture } = await import("../../src/view/cover-picture-pick");
 
-const app = {} as App;
+const app = {
+  vault: {
+    getFileByPath: (path: string) => (path === "Covers/Harbour.jpg" ? { path } : null),
+    readBinary: () => Promise.resolve(new ArrayBuffer(4)),
+  },
+} as unknown as App;
 const bytes = {
   kind: "bytes" as const,
   bytes: new ArrayBuffer(4),
@@ -56,10 +62,13 @@ describe("cover pictures chosen before the notebook exists", () => {
     expect(saved).toEqual([
       { name: "sea.jpg", notePath: "Biology/Cells.notebook.md", folder: "Biology/Cells/Images" },
     ]);
-    expect(doc.pages[0]?.backdrop).toEqual({
-      kind: "cover-gradient",
-      paperColor: "#1f3a5f",
-      coverImage: "Biology/Cells/Images/sea.jpg",
+    // The cover is a locked image filling the page, as Home's Add image makes one.
+    expect(doc.pages[0]?.backdrop).toEqual({ kind: "cover-gradient", paperColor: "#1f3a5f" });
+    expect(doc.pages[0]?.images[0]).toMatchObject({
+      path: "Biology/Cells/Images/sea.jpg",
+      x: 0,
+      y: 0,
+      locked: true,
     });
     expect(doc.pages[1]?.backdrop).toEqual({ kind: "ruled-narrow" });
   });
@@ -73,7 +82,15 @@ describe("cover pictures chosen before the notebook exists", () => {
       "A.notebook.md",
     );
     expect(saved).toHaveLength(0);
-    expect(doc.pages[0]?.backdrop).toMatchObject({ coverImage: "Covers/Harbour.jpg" });
+    const { width, height } = doc.pages[0]!.geometry;
+    expect(doc.pages[0]?.images[0]).toMatchObject({
+      path: "Covers/Harbour.jpg",
+      w: width,
+      h: height,
+      locked: true,
+    });
+    // A wide picture makes a wide cover.
+    expect(width).toBeGreaterThan(height);
   });
 
   it("leaves a notebook without a cover page alone, saving nothing", async () => {

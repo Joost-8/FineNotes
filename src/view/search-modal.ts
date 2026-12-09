@@ -55,6 +55,8 @@ export interface NotebookSearchHost {
   features?: FeatureHost;
   /** Show the search in the sidebar instead, with the query as typed (#112). */
   switchToSidebar?: (query: string) => void;
+  /** The list closed. */
+  onClose?: () => void;
 }
 
 export class NotebookSearchModal extends SuggestModal<SearchRow> {
@@ -98,6 +100,7 @@ export class NotebookSearchModal extends SuggestModal<SearchRow> {
     super.onClose();
     this.lazy.restart();
     this.keyboard.end();
+    this.host.onClose?.();
   }
 
   /** More of the notebook was read (a PDF's pages): search it again as typed. */
