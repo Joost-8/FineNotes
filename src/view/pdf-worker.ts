@@ -68,6 +68,7 @@ let lib = null;
 let assets = {};
 const docs = new Map();
 const tasks = new Map();
+const pageUsers = new Map();
 const cancelled = new Set();
 const asks = new Map();
 let nextAsk = 1;
@@ -93,6 +94,23 @@ const doc = (path) => {
   const open = docs.get(path);
   if (!open) throw new Error("PDF not open: " + path);
   return open.promise;
+};
+const usePage = async (path, pageIndex, fn) => {
+  const key = path + "\\0" + pageIndex;
+  pageUsers.set(key, (pageUsers.get(key) || 0) + 1);
+  let page = null;
+  try {
+    page = await (await doc(path)).getPage(pageIndex + 1);
+    return await fn(page);
+  } finally {
+    const left = (pageUsers.get(key) || 1) - 1;
+    if (left <= 0) {
+      pageUsers.delete(key);
+      if (page && typeof page.cleanup === "function") page.cleanup();
+    } else {
+      pageUsers.set(key, left);
+    }
+  }
 };
 self.addEventListener("message", async (event) => {
   const m = event.data;
@@ -144,47 +162,59 @@ self.addEventListener("message", async (event) => {
       open.users++;
       reply(id, { ok: true, pages: (await open.promise).numPages });
     } else if (m.type === "text") {
-      const page = await (await doc(m.path)).getPage(m.page + 1);
-      const content = await page.getTextContent();
-      const annotations = await page.getAnnotations().catch(() => []);
-      reply(id, { ok: true, value: shapePageText(page.getViewport({ scale: 1 }), content, annotations) });
+      const value = await usePage(m.path, m.page, async (page) => {
+        const content = await page.getTextContent();
+        const annotations = await page.getAnnotations().catch(() => []);
+        return shapePageText(page.getViewport({ scale: 1 }), content, annotations);
+      });
+      reply(id, { ok: true, value });
+    } else if (m.type === "searchText") {
+      const value = await usePage(m.path, m.page, async (page) => {
+        const content = await page.getTextContent();
+        return shapePageText(page.getViewport({ scale: 1 }), content, null);
+      });
+      reply(id, { ok: true, value });
     } else if (m.type === "ops") {
-      const page = await (await doc(m.path)).getPage(m.page + 1);
-      reply(id, { ok: true, value: keptOperators(await page.getOperatorList(), m.keep) });
+      const value = await usePage(m.path, m.page, async (page) =>
+        keptOperators(await page.getOperatorList(), m.keep),
+      );
+      reply(id, { ok: true, value });
     } else if (m.type === "dest") {
       reply(id, { ok: true, value: await (await doc(m.path)).getDestination(m.name) });
     } else if (m.type === "pageIndex") {
       reply(id, { ok: true, value: await (await doc(m.path)).getPageIndex(m.ref) });
     } else if (m.type === "size") {
-      const page = await (await doc(m.path)).getPage(m.page + 1);
-      const v = page.getViewport({ scale: 1 });
+      const v = await usePage(m.path, m.page, (page) => page.getViewport({ scale: 1 }));
       reply(id, { ok: true, width: v.width, height: v.height });
     } else if (m.type === "render") {
       if (cancelled.delete(id)) return reply(id, { ok: false, cancelled: true });
-      const page = await (await doc(m.path)).getPage(m.page + 1);
-      if (cancelled.delete(id)) return reply(id, { ok: false, cancelled: true });
-      const viewport = page.getViewport({ scale: m.sourceScale });
-      const canvas = new OffscreenCanvas(m.width, m.height);
-      // iOS answers null once its canvases hold too much memory.
-      const context = canvas.getContext("2d");
-      if (!context) {
-        canvas.width = canvas.height = 0;
-        return reply(id, { ok: false, memory: true, error: "No canvas memory" });
-      }
-      const task = page.render({
-        canvasContext: context,
-        viewport,
-        ...(m.transform ? { transform: m.transform } : {}),
-        ...(m.annotations === false ? { annotationMode: 0 } : {}),
+      const outcome = await usePage(m.path, m.page, async (page) => {
+        if (cancelled.delete(id)) return { cancelled: true };
+        const viewport = page.getViewport({ scale: m.sourceScale });
+        const canvas = new OffscreenCanvas(m.width, m.height);
+        // iOS answers null once its canvases hold too much memory.
+        const context = canvas.getContext("2d");
+        if (!context) {
+          canvas.width = canvas.height = 0;
+          return { memory: true };
+        }
+        const task = page.render({
+          canvasContext: context,
+          viewport,
+          ...(m.transform ? { transform: m.transform } : {}),
+          ...(m.annotations === false ? { annotationMode: 0 } : {}),
+        });
+        tasks.set(id, task);
+        try {
+          await task.promise;
+        } finally {
+          tasks.delete(id);
+        }
+        return { bitmap: canvas.transferToImageBitmap() };
       });
-      tasks.set(id, task);
-      try {
-        await task.promise;
-      } finally {
-        tasks.delete(id);
-      }
-      const bitmap = canvas.transferToImageBitmap();
-      reply(id, { ok: true, bitmap }, [bitmap]);
+      if (outcome.cancelled) return reply(id, { ok: false, cancelled: true });
+      if (outcome.memory) return reply(id, { ok: false, memory: true, error: "No canvas memory" });
+      reply(id, { ok: true, bitmap: outcome.bitmap }, [outcome.bitmap]);
     } else if (m.type === "cancel") {
       const task = tasks.get(m.target);
       if (task) task.cancel();
@@ -277,6 +307,9 @@ export class PdfWorker implements TextWorker {
   private readonly unlocks = new Map<number, PdfUnlock>();
   private next = 1;
   private dead = false;
+  /** Active interactive calls (renders, visible page text, sizes): search text waits for them. */
+  private highPriority = 0;
+  private readonly idleWaiters: Array<() => void> = [];
 
   private constructor(
     private readonly worker: Worker,
@@ -379,7 +412,19 @@ export class PdfWorker implements TextWorker {
 
   /** A page's size, text and links (`page` is 0-based), from a PDF opened here. */
   async pageText(path: string, page: number): Promise<WorkerPageText> {
-    return (await this.ask({ type: "text", path, page })) as WorkerPageText;
+    return (await this.withHighPriority(() =>
+      this.ask({ type: "text", path, page }),
+    )) as WorkerPageText;
+  }
+
+  /**
+   * A page's text items only (no annotations, no links), yielding while any
+   * render or interactive text read is in flight so moving through pages is
+   * never starved by search indexing (`page` is 0-based).
+   */
+  async searchText(path: string, page: number): Promise<WorkerPageText> {
+    await this.waitUntilIdle();
+    return (await this.ask({ type: "searchText", path, page })) as WorkerPageText;
   }
 
   /** A page's operators among `keep`, for finding its pictures. */
@@ -413,7 +458,7 @@ export class PdfWorker implements TextWorker {
 
   /** A page's size at scale 1, in PDF points (`page` is 0-based). */
   async pageSize(path: string, page: number): Promise<{ width: number; height: number }> {
-    const reply = await this.call({ type: "size", path, page });
+    const reply = await this.withHighPriority(() => this.call({ type: "size", path, page }));
     if (!reply.ok || reply.width === undefined || reply.height === undefined) {
       throw new Error(reply.error ?? "PDF page size unavailable");
     }
@@ -427,7 +472,9 @@ export class PdfWorker implements TextWorker {
   render(path: string, page: number, plan: PdfWorkerPlan): PdfWorkerRender {
     const id = this.next;
     let cancelled = false;
-    const promise = this.call({ type: "render", path, page, ...plan }).then((reply) => {
+    const promise = this.withHighPriority(() =>
+      this.call({ type: "render", path, page, ...plan }),
+    ).then((reply) => {
       if (reply.ok && reply.bitmap && !cancelled) return reply.bitmap;
       reply.bitmap?.close();
       if (cancelled || reply.cancelled) throw new PdfRenderCancelled();
@@ -449,8 +496,29 @@ export class PdfWorker implements TextWorker {
     this.fail(new Error("PDF worker closed"));
   }
 
+  private async withHighPriority<T>(work: () => Promise<T>): Promise<T> {
+    this.highPriority++;
+    try {
+      return await work();
+    } finally {
+      this.highPriority--;
+      if (this.highPriority === 0) this.wakeIdle();
+    }
+  }
+
+  private async waitUntilIdle(): Promise<void> {
+    while (this.highPriority > 0 && !this.dead) {
+      await new Promise<void>((resolve) => this.idleWaiters.push(resolve));
+    }
+  }
+
+  private wakeIdle(): void {
+    for (const resolve of this.idleWaiters.splice(0)) resolve();
+  }
+
   private fail(error: Error): void {
     this.dead = true;
+    this.wakeIdle();
     for (const waiting of this.pending.values()) waiting.reject(error);
     this.pending.clear();
     this.worker.terminate();

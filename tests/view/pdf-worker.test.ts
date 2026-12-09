@@ -71,6 +71,19 @@ class FakeWorker {
       case "size":
         answer({ ok: true, width: 600, height: 800 });
         break;
+      case "searchText":
+        answer({
+          ok: true,
+          value: {
+            width: 600,
+            height: 800,
+            transform: [1, 0, 0, -1, 0, 800],
+            items: [],
+            styles: {},
+            annotations: [],
+          },
+        });
+        break;
       case "render": {
         if (behaviour.noCanvas) {
           answer({ ok: false, memory: true, error: "No canvas memory" });
@@ -226,6 +239,25 @@ describe("PdfWorker", () => {
     workers[0].emit("message", { data: null });
     expect(await worker.open("a.pdf", new ArrayBuffer(1))).toBe(12);
     worker.destroy();
+  });
+
+  it("yields searchText until in-flight renders finish", async () => {
+    behaviour.hold = true;
+    const worker = await PdfWorker.start();
+    expect(worker).not.toBeNull();
+    const render = worker!.render("book.pdf", 0, { sourceScale: 1, width: 100, height: 100 });
+    const search = worker!.searchText("book.pdf", 5);
+    await Promise.resolve();
+    await Promise.resolve();
+    // searchText has not even been posted to the worker while the render is active.
+    expect(workers[0].posted.some((m) => m.type === "searchText")).toBe(false);
+    // Finish the render: searchText proceeds immediately after.
+    behaviour.held.shift()!();
+    await render.promise;
+    const text = await search;
+    expect(text.width).toBe(600);
+    expect(workers[0].posted.some((m) => m.type === "searchText")).toBe(true);
+    worker!.destroy();
   });
 });
 
@@ -433,6 +465,58 @@ describe("worker script interactive open race", () => {
     await expect(Promise.all([first, second])).resolves.toEqual([7, 7]);
     expect(prompt).toHaveBeenCalledTimes(1);
     expect(getDocument).toHaveBeenCalledTimes(2);
+
+    worker.destroy();
+  });
+
+  it("yields searchText until in-flight renders finish", async () => {
+    behaviour.hold = true;
+    const worker = await PdfWorker.start();
+    expect(worker).not.toBeNull();
+    const render = worker!.render("book.pdf", 0, { sourceScale: 1, width: 100, height: 100 });
+    const search = worker!.searchText("book.pdf", 5);
+    await Promise.resolve();
+    await Promise.resolve();
+    // searchText has not even been posted to the worker while the render is active.
+    expect(workers[0].posted.some((m) => m.type === "searchText")).toBe(false);
+    // Finish the render: searchText proceeds immediately after.
+    behaviour.held.shift()!();
+    await render.promise;
+    const text = await search;
+    expect(text.width).toBe(600);
+    expect(workers[0].posted.some((m) => m.type === "searchText")).toBe(true);
+    worker!.destroy();
+  });
+
+  it("cleans up pages after searchText and skips getAnnotations in the worker script", async () => {
+    const cleanup = vi.fn();
+    const getAnnotations = vi.fn(async () => []);
+    const getTextContent = vi.fn(async () => ({
+      items: [{ str: "Hello", transform: [12, 0, 0, 12, 10, 100], width: 30, height: 12 }],
+      styles: {},
+    }));
+    const page = {
+      getViewport: () => ({ width: 600, height: 800, transform: [1, 0, 0, -1, 0, 800] }),
+      getTextContent,
+      getAnnotations,
+      cleanup,
+    };
+    const getDocument = vi.fn(() => ({
+      promise: Promise.resolve({
+        numPages: 5,
+        getPage: vi.fn(async () => page),
+        destroy: vi.fn(async () => undefined),
+      }),
+    }));
+    const worker = await startScriptWorker(getDocument);
+    await worker.open("book.pdf", new ArrayBuffer(4), false);
+
+    const res = await worker.searchText("book.pdf", 0);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0].str).toBe("Hello");
+    expect(getTextContent).toHaveBeenCalledTimes(1);
+    expect(getAnnotations).not.toHaveBeenCalled();
+    expect(cleanup).toHaveBeenCalledTimes(1);
 
     worker.destroy();
   });

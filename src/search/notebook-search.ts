@@ -253,10 +253,12 @@ export function matchFolded(folded: string, query: string, phrase: boolean): Tex
 
 /** Where `query` matches in `text` (see {@link matchFolded}), as spans of `text` itself. */
 export function matchText(text: string, query: string, phrase: boolean): TextSpan[] {
-  const folded = fold(text);
+  const folded = foldCompact(text);
+  const { map } = folded;
+  if (!map) return matchFolded(folded.text, query, phrase);
   return matchFolded(folded.text, query, phrase).map((span) => ({
-    start: folded.map[span.start],
-    end: span.end < folded.map.length ? folded.map[span.end] : text.length,
+    start: map[span.start],
+    end: span.end < map.length ? map[span.end] : text.length,
   }));
 }
 
@@ -313,14 +315,16 @@ export function searchPages(index: readonly PageText[], query: string): SearchHi
  * took ~230 ms a key in a 1,000-page notebook (research/SCALE.md). Keyed on
  * the source object, so it lives as long as the index that holds it; an
  * index made again keeps the unchanged ones (`reuse-sources.ts`, #353).
+ * `map` is `null` when folded indices match the original 1:1 (true for all
+ * ASCII and most Unicode pages), avoiding tens of megabytes of index arrays.
  */
-const foldedSources = new WeakMap<PageSource, { of: string; text: string; map: number[] }>();
+const foldedSources = new WeakMap<PageSource, { of: string; text: string; map: number[] | null }>();
 
-export function foldedOf(source: PageSource): { text: string; map: number[] } {
+export function foldedOf(source: PageSource): { text: string; map: readonly number[] | null } {
   let folded = foldedSources.get(source);
   // A source given new text is folded again.
   if (folded?.of !== source.text) {
-    folded = { of: source.text, ...fold(source.text) };
+    folded = { of: source.text, ...foldCompact(source.text) };
     foldedSources.set(source, folded);
   }
   return folded;
@@ -332,6 +336,18 @@ function occurrences(
   terms: readonly string[],
 ): Array<{ start: number; end: number }> {
   const out: Array<{ start: number; end: number }> = [];
+  if (terms.length === 1) {
+    const term = terms[0];
+    const len = term.length;
+    let at = 0;
+    while (at < text.length) {
+      const i = text.indexOf(term, at);
+      if (i < 0) break;
+      out.push({ start: i, end: i + len });
+      at = i + len;
+    }
+    return out;
+  }
   const byLength = [...terms].sort((a, b) => b.length - a.length);
   let at = 0;
   while (at < text.length) {
@@ -350,13 +366,13 @@ function occurrences(
 /** A match in its original spelling, with context trimmed at word boundaries, on one line. */
 export function snippetAt(
   source: PageSource,
-  map: readonly number[],
+  map: readonly number[] | null,
   start: number,
   end: number,
 ): Snippet {
   const text = source.text;
-  const from = map[start];
-  const to = end < map.length ? map[end] : text.length;
+  const from = map ? map[start] : start;
+  const to = map ? (end < map.length ? map[end] : text.length) : end;
   let a = Math.max(0, from - CONTEXT);
   let b = Math.min(text.length, to + CONTEXT);
   // Cut the context at word boundaries; line breaks in it read as spaces.
@@ -382,29 +398,63 @@ function prevBoundary(text: string, i: number, limit: number): number {
   return space < 0 ? i : limit + space;
 }
 
+/** True when `text` holds any character outside 7-bit ASCII. */
+function hasNonAscii(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) >= 0x80) return true;
+  }
+  return false;
+}
+
+/**
+ * Lower-case, accent-free text, omitting `map` (`null`) when every folded
+ * code unit stays at its original index. Pure ASCII uses native `toLowerCase`;
+ * mixed text slices ASCII runs and only allocates `map` if a non-ASCII
+ * character changes UTF-16 length (ligatures like "ﬁ", surrogate pairs).
+ */
+function foldCompact(text: string): { text: string; map: number[] | null } {
+  if (!hasNonAscii(text)) return { text: text.toLowerCase(), map: null };
+  let out = "";
+  let map: number[] | null = null;
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    const start = i;
+    while (i < n && text.charCodeAt(i) < 0x80) i++;
+    if (i > start) {
+      out += text.slice(start, i).toLowerCase();
+      if (map) {
+        for (let j = start; j < i; j++) map.push(j);
+      }
+      if (i >= n) break;
+    }
+    const code = text.charCodeAt(i);
+    const ch = String.fromCodePoint(text.codePointAt(i) ?? code);
+    const folded = ch.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+    // Only 1-to-1 BMP characters preserve the identity map `map[k] === k`;
+    // surrogate pairs map both code units to the pair's start index `i`.
+    if (!map && (ch.length !== 1 || folded.length !== 1)) {
+      map = new Array<number>(out.length);
+      for (let j = 0; j < out.length; j++) map[j] = j;
+    }
+    if (map) {
+      for (let k = 0; k < folded.length; k++) map.push(i);
+    }
+    out += folded;
+    i += ch.length;
+  }
+  return { text: out, map };
+}
+
 /**
  * Lower-case, accent-free text, with `map[i]` the index in the original of
  * folded character `i`. Folding can change a character's length ("ﬁ" → "fi",
  * "İ" → "i̇"), so the map is what lets a snippet show the original spelling.
  */
 export function fold(text: string): { text: string; map: number[] } {
-  let out = "";
-  const map: number[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const code = text.charCodeAt(i);
-    // ASCII folds to itself, lower-cased: no need to normalise it (#353).
-    if (code < 0x80) {
-      out += code >= 0x41 && code <= 0x5a ? String.fromCharCode(code + 32) : text[i];
-      map.push(i);
-      i++;
-      continue;
-    }
-    const ch = String.fromCodePoint(text.codePointAt(i) ?? code);
-    const folded = ch.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
-    for (let k = 0; k < folded.length; k++) map.push(i);
-    out += folded;
-    i += ch.length;
-  }
-  return { text: out, map };
+  const compact = foldCompact(text);
+  if (compact.map) return { text: compact.text, map: compact.map };
+  const map = new Array<number>(compact.text.length);
+  for (let i = 0; i < compact.text.length; i++) map[i] = i;
+  return { text: compact.text, map };
 }
