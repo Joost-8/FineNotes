@@ -16,6 +16,7 @@ import { IdSequence } from "../../src/view/id-sequence";
 import type * as PictureClipboard from "../../src/view/picture-clipboard";
 import { StrokeIndex } from "../../src/view/stroke-index";
 import type { SurfaceSession } from "../../src/view/surface-session";
+import { BoardLayers } from "../../src/model/board-layers";
 
 vi.mock("obsidian", () => ({
   Notice: class {},
@@ -73,6 +74,7 @@ function rig(doc: InkDocument) {
   const wordFlags = new Map();
   const shown: Array<[boolean, boolean]> = [];
   const surface: State = Object.assign(Object.create(InkSurface.prototype) as object, {
+    boardLayers: new BoardLayers(),
     doc,
     history,
     strokeIds,

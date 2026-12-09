@@ -86,6 +86,7 @@ import { type PageTexts, furnitureText } from "../model/furniture";
 import type { PaperTheme } from "../canvas/backdrop";
 import { type InkDocument, type Page, isCoverRuling } from "../model/document";
 import { boardDrawing, boardThumbBox } from "../model/board";
+import { withShownLayers } from "../model/layers";
 import { releaseCanvas } from "./image-import";
 import { pageSignature } from "../model/page-signature";
 import { pageClipboard } from "../model/page-clipboard";
@@ -207,6 +208,8 @@ export interface PageSidebarRenderOptions {
   highlighterAlpha: number;
   /** What a header's `{title}` becomes. */
   notebookTitle?: string;
+  /** A board's layers hidden on this device, left out of its thumbnail (FineNotes#440). */
+  hiddenLayers?: (page: Page) => ReadonlySet<string>;
 }
 
 /** Where a page's transcription came from, as its row says it. */
@@ -1273,7 +1276,9 @@ export class PageSidebar {
    * ({@link boardThumbBox}), not metres of empty paper.
    */
   private thumbPage(page: Page): Page {
-    return this.board || page.board ? boardDrawing(page, boardThumbBox(page)) : page;
+    const hidden = this.render.hiddenLayers?.(page);
+    const shown = hidden ? withShownLayers(page, hidden) : page;
+    return this.board || page.board ? boardDrawing(shown, boardThumbBox(shown)) : shown;
   }
 
   /** Whether the panel serves an endless board ({@link setBoard}). */

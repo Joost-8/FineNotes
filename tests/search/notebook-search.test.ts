@@ -290,3 +290,18 @@ describe("fold", () => {
     expect(queryTerms("  Café  cafe ")).toEqual(["cafe"]);
   });
 });
+
+describe("collectPageText on a board with layers (FineNotes#440)", () => {
+  it("leaves out text boxes on layers hidden on this device", () => {
+    const board = page("b", ["seen", "hidden"]);
+    board.layers = [
+      { id: "l1", name: "", at: "i" },
+      { id: "l2", name: "", at: "r" },
+    ];
+    board.textBoxes[1].layer = "l2";
+    const texts = (hidden: Set<string>) =>
+      collectPageText([board], null, null, undefined, () => hidden)[0].sources.map((s) => s.text);
+    expect(texts(new Set())).toEqual(["seen", "hidden"]);
+    expect(texts(new Set(["l2"]))).toEqual(["seen"]);
+  });
+});

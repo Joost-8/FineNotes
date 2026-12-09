@@ -176,6 +176,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("darkDesk", "darkDesk"),
           tip("newBoard", "newBoard"),
           tip("boardsInFile", "boardsInFile"),
+          tip("boardLayers", "boardLayers"),
           tip("joinedPages", "joinedPages"),
           tip("plainExport", "plainExport"),
           tip("pictureExport", "pictureExport"),

@@ -579,6 +579,8 @@ import { inkFileSuffix, stripInkSuffix, uniqueFileName } from "../model/new-note
 import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-package";
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
+import { BoardLayersHost } from "./board-layers-host";
+import { hasLayers, withShownLayers } from "../model/layers";
 import { ShortcutsModal } from "../ui/shortcuts-modal";
 import { SHORTCUT_GROUPS } from "../model/shortcuts";
 import { boundShortcutGroups } from "../model/shortcut-bindings";
@@ -877,6 +879,20 @@ export class InkView extends TextFileView {
   private sidebar: PageSidebar | null = null;
   /** The ⋯ panel, while open. */
   private morePanel: MorePanel | null = null;
+  /** A board's layers: the Layers button, its panel, this device's view (FineNotes#440). */
+  private readonly layersHost = new BoardLayersHost({
+    surface: () => this.surface,
+    path: () => this.file?.path ?? null,
+    load: (key) => {
+      const raw: unknown = this.app.loadLocalStorage(key);
+      return raw;
+    },
+    save: (key, value) => this.app.saveLocalStorage(key, value),
+    setMark: (mark) => this.toolbar?.setLayersMark(mark),
+    signal: (kind) => this.toolbar?.signalLayers(kind),
+    // A layer hidden or shown: the thumbnails are painted again.
+    changed: () => this.sidebar?.invalidate(),
+  });
   /** The keyboard shortcuts pop-up, while it shows. */
   private shortcuts: ShortcutsModal | null = null;
   private addPagePopover: { popover: AddPagePopover; anchor: HTMLElement } | null = null;
@@ -1756,6 +1772,7 @@ export class InkView extends TextFileView {
     this.dropPdfTabs();
     this.surface?.setDocument(this.doc);
     this.notesSession = this.surface?.activeSession ?? null;
+    this.layersHost.sync();
     this.sidebar?.setDocument(this.doc);
     this.syncSingle();
     this.syncPdfTabs();
@@ -2142,6 +2159,7 @@ export class InkView extends TextFileView {
     this.sidebar = null;
     this.morePanel?.close();
     this.morePanel = null;
+    this.layersHost.close();
     this.shortcuts?.close();
     this.shortcuts = null;
     this.addPagePopover?.popover.close();
@@ -2707,7 +2725,11 @@ export class InkView extends TextFileView {
         doc: () => this.doc,
         paperWidth: () => this.settings.paperWidth,
         snapshot: () => this.encoder.snapshot(this.doc),
-        options: () => withExportSwitches(this.previewSources(), this.settings),
+        // The Companion PDF takes every layer, hidden here or not.
+        options: () => ({
+          ...withExportSwitches(this.previewSources(), this.settings),
+          hiddenLayers: undefined,
+        }),
         crop: (page) => this.boardDrawing(page),
         exportsFolder: () => this.attachmentFolder("exports"),
         saveNow: () => this.saveNow(false, true),
@@ -2744,14 +2766,19 @@ export class InkView extends TextFileView {
   /**
    * The page as the reader sees it, sized for a vision model. A board's
    * drawing alone, or the part of it in `area` (page px): the whole page
-   * would shrink its writing past reading.
+   * would shrink its writing past reading. A board's layers hidden here are
+   * left out, unless `allLayers` (a transcription, kept in the file for every
+   * device).
    */
   private async renderForAi(
     page: Page,
     area?: { x: number; y: number; width: number; height: number },
+    allLayers = false,
   ): Promise<RenderedPage | null> {
     if (!this.backdrops) return null;
-    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(page, area) : page;
+    const hidden = allLayers ? null : this.surface?.boardLayers.hiddenOf(page);
+    const layered = hidden ? withShownLayers(page, hidden) : page;
+    const shown = isBoardPage(this.doc, page) ? this.boardDrawing(layered, area) : layered;
     return renderPageForAi(shown, this.backdrops, {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
@@ -2820,7 +2847,8 @@ export class InkView extends TextFileView {
    * writing only (`transcriptionCropHeight`), at the whole page's scale.
    */
   private async renderForTranscription(page: Page): Promise<RenderedPage | null> {
-    if (!this.backdrops || isBoardPage(this.doc, page)) return this.renderForAi(page);
+    if (!this.backdrops || isBoardPage(this.doc, page))
+      return this.renderForAi(page, undefined, true);
     const keep = transcriptionCropHeight(page, (text) => this.textHeight(text));
     if (keep === null) return this.renderForAi(page);
     const { width, height } = page.geometry;
@@ -3265,6 +3293,8 @@ export class InkView extends TextFileView {
       highlighterAlpha: this.settings.highlighterAlpha,
       furniture: (page) =>
         furnitureText(this.doc, this.doc.pages.indexOf(page), this.notebookTitle()),
+      // What leaves by hand is the board as shown here (FineNotes#440).
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 
@@ -4193,10 +4223,15 @@ export class InkView extends TextFileView {
     }
     const doc = this.surface?.document ?? this.doc;
     if (readPdf) await this.readPdfSearchText(doc.pages);
-    const index = collectPageText(doc.pages, readTextSection(this.noteBody), sidecar, (page) =>
-      page.backdrop.kind === "pdf"
-        ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
-        : undefined,
+    const index = collectPageText(
+      doc.pages,
+      readTextSection(this.noteBody),
+      sidecar,
+      (page) =>
+        page.backdrop.kind === "pdf"
+          ? this.pdfSearchText.get(`${page.backdrop.path}:${page.backdrop.page}`)
+          : undefined,
+      (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     );
     return (this.searchIndex = reuseSources(index, this.searchIndex));
   }
@@ -5256,6 +5291,7 @@ export class InkView extends TextFileView {
         onSearch: () => this.searchGate.toggle(this.searchPanel, () => void this.openSearch()),
         onMore: (anchor) => this.toggleMorePanel(anchor),
         onLearnHandwriting: () => this.plugin.openLearnWindow(),
+        onLayers: (anchor) => this.layersHost.toggle(anchor),
         onPillPlaced: () => this.surface?.placeToasts(),
         onPillDock: (dock) => this.plugin.setPillDock(dock),
         onPillRow: (shift) => this.surface?.followTopShift(shift),
@@ -5484,6 +5520,7 @@ export class InkView extends TextFileView {
           this.companion.changed();
           // An undo, redo or edit may take Ask AI's changes back, or touch them.
           this.notifyAskChanges();
+          this.layersHost.sync();
         },
         // The zoom or the screen changed: keep PDF pages as sharp as the ink.
         onStatus: () => {
@@ -5513,6 +5550,8 @@ export class InkView extends TextFileView {
           this.noteUse("shape.hold");
         },
         isLocked: () => this.isProtected(),
+        onLayerLocked: () => this.layersHost.refused(),
+        onLayerShown: () => this.layersHost.shown(),
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
         returnToPenAfterUse: () => this.settings.returnToPenAfterUse === true,
         straightenHighlighter: () => this.settings.straightHighlighter !== false,
@@ -5563,6 +5602,7 @@ export class InkView extends TextFileView {
         onTapesToggled: () => this.toolbar?.refreshTape(),
         onPageChange: (index) => {
           this.syncToolbarNight();
+          this.layersHost.sync();
           this.pageShown(index);
           this.toolbar?.refreshTape();
           this.sidebar?.setCurrentPage(index);
@@ -5657,6 +5697,7 @@ export class InkView extends TextFileView {
     );
     this.surface.setBackdropPainter(this.backdrops);
     this.syncToolbarNight();
+    this.layersHost.sync();
     this.surface.toastChrome = () => this.toolbar?.chromeSpans() ?? [];
     this.surface.setNotebookTitle(this.notebookTitle());
     this.setPenCursor(this.settings.penCursor);
@@ -7790,6 +7831,7 @@ export class InkView extends TextFileView {
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
       notebookTitle: this.notebookTitle(),
+      hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
     };
   }
 
@@ -8839,6 +8881,7 @@ export class InkView extends TextFileView {
         cover: page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind),
         single: this.isSinglePage,
         board: this.showingBoard,
+        layered: this.showingBoard && hasLayers(page),
         // A PDF's slides are fixed, as a practice file's pages are.
         fixed: this.isPractice || this.onPdfTab,
         clearable: page.strokes.length > 0,
@@ -8903,6 +8946,7 @@ export class InkView extends TextFileView {
         setLockFitWidth: (on) => void this.plugin.setHoldFitWidth(on),
         setFingerDrawing:
           navigator.maxTouchPoints > 0 ? (on) => this.plugin.setFingerDrawing(on) : undefined,
+        openLayers: (at) => this.layersHost.toggle(at),
       },
     );
   }
