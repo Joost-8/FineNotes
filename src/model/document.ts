@@ -897,6 +897,12 @@ export interface Page {
    * bookmarked pages only. Stored only as `true`; absent means not.
    */
   bookmarked?: true;
+  /**
+   * On a board: places bookmarked on it (FineNotes#440, `model/board-spots`),
+   * each a view to go back to. `bookmarked` stays the board's start. Absent
+   * when it has none.
+   */
+  spots?: BoardSpotMark[];
   /** A coloured tab the notebook can be opened at (`model/page-tabs`), `#rrggbb`. */
   tab?: string;
   /**
@@ -1085,6 +1091,21 @@ export interface PageRegion {
   /** Width and height, page px, greater than 0. */
   w: number;
   h: number;
+}
+
+/**
+ * A bookmarked place on a board (FineNotes#440): the page point in the middle
+ * of the view and the zoom, as the board's own "where it was left" keeps
+ * them (`InkSurface.boardSpot`).
+ */
+export interface BoardSpotMark {
+  /** `bs<N>`, or a dot in a notebook kept as page files; unique in the notebook. */
+  id: string;
+  /** Page px. */
+  x: number;
+  y: number;
+  /** The view's zoom, 1 the writing size; greater than 0. */
+  zoom: number;
 }
 
 /** A contents entry's depth: 1 a chapter, 2 a section of it, 3 a part of that. */

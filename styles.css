@@ -1922,6 +1922,52 @@ select.goodobsidian-choice-select {
   outline-color: var(--interactive-accent);
 }
 
+/* A board's bookmarked spots under its thumbnail (FineNotes#440, spot-strip.ts):
+   small pictures, each with the filled ribbon that takes it off. */
+.goodobsidian-thumb-spots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.goodobsidian-thumb-spots.is-hidden {
+  display: none;
+}
+
+button.goodobsidian-thumb-spot.clickable-icon {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border-radius: var(--gob-radius-s);
+  background: transparent;
+  box-shadow: var(--gob-shadow-paper);
+  overflow: hidden;
+}
+
+.goodobsidian-thumb-spot-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--gob-paper);
+}
+
+.goodobsidian-thumb-spot .goodobsidian-thumb-ribbon {
+  height: min(24px, 100%);
+  padding: 0 4px;
+}
+
+.goodobsidian-thumb-spot .goodobsidian-thumb-ribbon svg {
+  max-width: 12px;
+  height: min(16px, 100%);
+}
+
+/* A board file hides the pages' ribbons; a spot's ribbon is how it comes off. */
+.goodobsidian-pagesidebar.is-board .goodobsidian-thumb-spot .goodobsidian-thumb-ribbon {
+  display: flex;
+}
+
 .goodobsidian-thumb-footer {
   display: flex;
   align-items: center;
