@@ -1,7 +1,7 @@
 {
-  "src/view/ink-surface.ts": 24136,
+  "src/view/ink-surface.ts": 24141,
   "src/view/toolbar.ts": 9295,
-  "src/view/ink-view.ts": 10273,
-  "src/main.ts": 4722,
-  "styles.css": 27347
+  "src/view/ink-view.ts": 10298,
+  "src/main.ts": 4752,
+  "styles.css": 27372
 }

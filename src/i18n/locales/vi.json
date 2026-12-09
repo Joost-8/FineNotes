@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "Không có bìa",
   "notebooks.cover.colour": "Màu bìa",
   "notebooks.cover.change": "Đổi bìa",
+  "notebooks.cover.picture": "Ảnh",
   "notebooks.explorer.library": "Thư viện sổ tay",
   "notebooks.folder.choose": "Chọn thư mục cho sổ tay mới",
   "notebooks.welcome.intro": "Sổ tay viết tay với các trang thật, như trong Goodnotes. Mỗi sổ tay là một tệp trong kho này, ngay trên thiết bị của bạn.",

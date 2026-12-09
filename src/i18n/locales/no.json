@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Uten omslag",
   "notebooks.cover.colour": "Omslagsfarge",
   "notebooks.cover.change": "Bytt omslag",
+  "notebooks.cover.picture": "Bilde",
   "notebooks.explorer.library": "Notatbokbibliotek",
   "notebooks.folder.choose": "Velg en mappe for den nye notatboken",
   "notebooks.welcome.intro": "Håndskrevne notatbøker med ekte sider, som i Goodnotes. Hver notatbok er en fil i dette hvelvet, på enheten din.",

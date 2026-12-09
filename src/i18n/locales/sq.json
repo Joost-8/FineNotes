@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Pa kopertinë",
   "notebooks.cover.colour": "Ngjyra e kopertinës",
   "notebooks.cover.change": "Ndrysho kopertinën",
+  "notebooks.cover.picture": "Imazh",
   "notebooks.explorer.library": "Biblioteka e fletoreve",
   "notebooks.folder.choose": "Zgjidh një dosje për fletoren e re",
   "notebooks.welcome.intro": "Fletore me shkrim dore me faqe të vërteta, si në Goodnotes. Çdo fletore është një skedar në këtë depo, në pajisjen tënde.",

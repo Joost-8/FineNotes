@@ -1433,6 +1433,7 @@
   "notebooks.cover.none": "Bez obálky",
   "notebooks.cover.colour": "Farba obálky",
   "notebooks.cover.change": "Zmeniť obálku",
+  "notebooks.cover.picture": "Obrázok",
   "notebooks.explorer.library": "Knižnica zošitov",
   "notebooks.folder.choose": "Vyberte priečinok pre nový zošit",
   "notebooks.welcome.intro": "Ručne písané zošity so skutočnými stranami, ako v Goodnotes. Každý zošit je súbor v tomto trezore, vo vašom zariadení.",

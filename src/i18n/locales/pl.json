@@ -1433,6 +1433,7 @@
   "notebooks.cover.none": "Bez okładki",
   "notebooks.cover.colour": "Kolor okładki",
   "notebooks.cover.change": "Zmień okładkę",
+  "notebooks.cover.picture": "Obraz",
   "notebooks.explorer.library": "Biblioteka notatników",
   "notebooks.folder.choose": "Wybierz folder dla nowego notatnika",
   "notebooks.welcome.intro": "Odręczne notatniki z prawdziwymi stronami, jak w Goodnotes. Każdy notatnik to plik w tym skarbcu, na Twoim urządzeniu.",

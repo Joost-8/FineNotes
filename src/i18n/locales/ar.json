@@ -1567,6 +1567,7 @@
   "notebooks.cover.none": "بلا غلاف",
   "notebooks.cover.colour": "لون الغلاف",
   "notebooks.cover.change": "تغيير الغلاف",
+  "notebooks.cover.picture": "صورة",
   "notebooks.explorer.library": "مكتبة الدفاتر",
   "notebooks.folder.choose": "اختر مجلدًا للدفتر الجديد",
   "notebooks.welcome.intro": "دفاتر مكتوبة بخط اليد بصفحات حقيقية، كما في Goodnotes. كل دفتر ملف في هذا المخزن، على جهازك.",

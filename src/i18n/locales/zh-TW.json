@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "無封面",
   "notebooks.cover.colour": "封面顏色",
   "notebooks.cover.change": "更換封面",
+  "notebooks.cover.picture": "圖片",
   "notebooks.explorer.library": "筆記本書架",
   "notebooks.folder.choose": "為新筆記本選擇資料夾",
   "notebooks.welcome.intro": "擁有真實頁面的手寫筆記本，就像 Goodnotes。每本筆記本都是這個保管庫中、你裝置上的一個檔案。",

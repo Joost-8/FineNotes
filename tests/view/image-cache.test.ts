@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { App } from "obsidian";
 import type { ImageElement } from "../../src/model/document";
 import { fakeContext, asCanvasContext, type FakeContext } from "../canvas/fake-canvas";
+import { coverFitSource } from "../../src/model/cover-picture";
 
 interface FakeCanvas {
   width: number;
@@ -293,6 +294,76 @@ describe("VaultImageCache", () => {
       cache.destroy();
       await expect(ready).resolves.toBeUndefined();
     });
+  });
+});
+
+describe("cover pictures", () => {
+  /** A fake context recording each `drawImage` with its arguments. */
+  function coverCtx(): { ctx: FakeContext; draws: unknown[][] } {
+    const ctx = fakeContext();
+    const draws: unknown[][] = [];
+    Object.assign(ctx, { drawImage: (...args: unknown[]) => draws.push(args) });
+    return { ctx, draws };
+  }
+
+  it("draws nothing, not even a stand-in, while the picture decodes", async () => {
+    const cache = new VaultImageCache(fakeApp({ "c.jpg": "jpg" }));
+    const { ctx, draws } = coverCtx();
+    expect(cache.paintCover(asCanvasContext(ctx), "c.jpg", 600, 800, 1)).toBe(false);
+    expect(draws).toHaveLength(0);
+    expect(ctx.ops.some((op) => op.op === "fillRect" || op.op === "strokeRect")).toBe(false);
+    await flush();
+    expect(pending).toHaveLength(1);
+  });
+
+  it("fills the cover from the picture's middle, cropped like object-fit: cover", async () => {
+    const cache = new VaultImageCache(fakeApp({ "c.jpg": "jpg" }));
+    const ready: string[] = [];
+    cache.onReady = (path) => ready.push(path);
+    cache.paintCover(asCanvasContext(coverCtx().ctx), "c.jpg", 600, 800, 1);
+    const canvas = await land();
+    expect(ready).toEqual(["c.jpg"]);
+
+    const { ctx, draws } = coverCtx();
+    expect(cache.paintCover(asCanvasContext(ctx), "c.jpg", 600, 800, 1)).toBe(true);
+    // A landscape picture on a portrait cover: its full height, the middle of its width.
+    const src = coverFitSource(canvas.width, canvas.height, 600, 800);
+    expect(src).not.toBeNull();
+    expect(src?.sy).toBe(0);
+    expect(src?.sh).toBe(canvas.height);
+    expect(src?.sx).toBeGreaterThan(0);
+    expect(draws).toEqual([[canvas, src?.sx, src?.sy, src?.sw, src?.sh, 0, 0, 600, 800]]);
+  });
+
+  it("leaves a missing picture's cover to its design, without an error", async () => {
+    const cache = new VaultImageCache(fakeApp({}));
+    const { ctx, draws } = coverCtx();
+    expect(cache.paintCover(asCanvasContext(ctx), "gone.jpg", 600, 800, 1)).toBe(false);
+    await cache.prepareCover("gone.jpg", 600, 800, 1);
+    const again = coverCtx();
+    expect(cache.paintCover(asCanvasContext(again.ctx), "gone.jpg", 600, 800, 1)).toBe(false);
+    expect([...draws, ...again.draws]).toHaveLength(0);
+    expect(again.ctx.ops).toHaveLength(0);
+    expect(pending).toHaveLength(0);
+  });
+
+  it("prepareCover waits for the decode, after which the cover draws at once", async () => {
+    const cache = new VaultImageCache(fakeApp({ "c.jpg": "jpg" }));
+    let done = false;
+    const ready = cache.prepareCover("c.jpg", 600, 800, 2).then(() => (done = true));
+    await flush();
+    expect(done).toBe(false);
+    // The first decode tells the shape; a sharper one may follow for the crop.
+    while (pending.length > 0 || !done) {
+      if (pending.length > 0) await land();
+      else await flush();
+    }
+    await ready;
+    const { ctx, draws } = coverCtx();
+    expect(cache.paintCover(asCanvasContext(ctx), "c.jpg", 600, 800, 2)).toBe(true);
+    expect(draws).toHaveLength(1);
+    await flush();
+    expect(pending).toHaveLength(0);
   });
 });
 

@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Nincs borító",
   "notebooks.cover.colour": "Borító színe",
   "notebooks.cover.change": "Borító módosítása",
+  "notebooks.cover.picture": "Kép",
   "notebooks.explorer.library": "Jegyzetfüzet-könyvtár",
   "notebooks.folder.choose": "Válassz mappát az új jegyzetfüzetnek",
   "notebooks.welcome.intro": "Kézzel írt jegyzetfüzetek valódi oldalakkal, mint a Goodnotesban. Minden jegyzetfüzet egy fájl ebben a széfben, az eszközödön.",

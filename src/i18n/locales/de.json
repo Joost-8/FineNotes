@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Kein Cover",
   "notebooks.cover.colour": "Coverfarbe",
   "notebooks.cover.change": "Cover ändern",
+  "notebooks.cover.picture": "Bild",
   "notebooks.explorer.library": "Notizbuch-Bibliothek",
   "notebooks.folder.choose": "Wähle einen Ordner für das neue Notizbuch",
   "notebooks.welcome.intro": "Handgeschriebene Notizbücher mit echten Seiten, wie in Goodnotes. Jedes Notizbuch ist eine Datei in diesem Tresor, auf deinem Gerät.",

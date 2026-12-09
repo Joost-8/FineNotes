@@ -83,6 +83,7 @@ import { previewCaption } from "../model/preview-pages";
 import { PdfBackdropCache } from "./pdf-backdrop";
 import { type PdfExportSources, paintPagePreview } from "./pdf-export";
 import { acquirePdfWorker, releasePdfWorker } from "./pdf-worker";
+import { coverPictureOf, pageShowsPicture } from "../model/cover-picture";
 
 /** What Obsidian's embed loader hands a creator (the part read here). */
 export interface EmbedContext {
@@ -607,7 +608,9 @@ export class PageEmbeds extends Component {
   private sources(page: Page, paper: PaperTheme): PdfExportSources {
     return {
       pdf: page.backdrop.kind === "pdf" ? this.pdfCache() : this.pdf,
-      images: page.images.length > 0 ? this.imageCache() : this.images,
+      // A cover's picture is decoded by the same cache as placed pictures.
+      images:
+        page.images.length > 0 || coverPictureOf(page.backdrop) ? this.imageCache() : this.images,
       paper,
       usePressure: this.host.usePressure(),
       highlighterAlpha: this.host.highlighterAlpha(),
@@ -721,7 +724,7 @@ export class PageEmbeds extends Component {
         const page = slot.page;
         if (!page) continue;
         const shows =
-          page.images.some((image) => image.path === path) ||
+          pageShowsPicture(page, path) ||
           (page.backdrop.kind === "pdf" && page.backdrop.path === path);
         if (!shows) continue;
         slot.painted = "";
