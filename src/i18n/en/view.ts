@@ -280,6 +280,7 @@ export const view = {
   "view.link.label": "Link",
   "view.link.removeLabel": "Remove link",
   "view.link.pageCopied": "Link to page {page} copied.",
+  "view.link.embedCopied": "Embed copied.",
   "view.pageCopied": "Page {page} copied.",
   "view.link.homeCopied":
     "Link copied. On an iPad, paste it into a Shortcuts shortcut's Open URLs, then add the shortcut to your Home Screen.",
@@ -380,6 +381,7 @@ export const view = {
   "view.sidebar.removeTab": "Remove page tab",
   "view.sidebar.addTab": "Add page tab",
   "view.sidebar.copyLink": "Copy link to page",
+  "view.sidebar.copyEmbed": "Copy embed",
   "view.sidebar.convert": "Convert to notebook",
   "view.sidebar.addBefore": "Add page before",
   "view.sidebar.addAfter": "Add page after",
@@ -401,6 +403,7 @@ export const view = {
   "view.morePanel.removeBookmark": "Remove bookmark",
   "view.morePanel.bookmark": "Bookmark page",
   "view.morePanel.copyLink": "Copy link to page",
+  "view.morePanel.copyEmbed": "Copy embed",
   "view.morePanel.duplicatePage": "Duplicate page",
   "view.morePanel.changeCover": "Change cover",
   "view.morePanel.changeTemplate": "Change template",

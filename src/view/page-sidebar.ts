@@ -103,6 +103,7 @@ import { PageDrag } from "./page-drag";
 import { rangeOf } from "./page-drag-model";
 import { isElement, onWindowMoved, winOf } from "./host-window";
 import { pageShowsPicture } from "../model/cover-picture";
+import { isInlineSketchPage } from "../model/inline-sketch";
 
 export type PageAction =
   | "add-before"
@@ -119,6 +120,8 @@ export type PageAction =
   | "convert-to-notebook"
   | "bookmark"
   | "copy-link"
+  /** Copy an embed link for an inline handwriting (`hw-…`) page. */
+  | "copy-embed"
   /** Copy the page for Paste page, here or in another notebook (FineNotes#387). */
   | "copy-page"
   | "paste-page"
@@ -2155,6 +2158,12 @@ export class PageSidebar {
     menu.addItem((item) =>
       item.setTitle(t("view.sidebar.copyLink")).setIcon("link").onClick(act("copy-link")),
     );
+    const page = this.doc?.pages[index];
+    if (page && isInlineSketchPage(page)) {
+      menu.addItem((item) =>
+        item.setTitle(t("view.sidebar.copyEmbed")).setIcon("code-2").onClick(act("copy-embed")),
+      );
+    }
     menu.addSeparator();
     if (this.single) {
       menu.addItem((item) =>
@@ -2276,6 +2285,12 @@ export class PageSidebar {
     menu.addItem((item) =>
       item.setTitle(t("view.sidebar.copyLink")).setIcon("link").onClick(act("copy-link")),
     );
+    const page = this.doc?.pages[index];
+    if (page && isInlineSketchPage(page)) {
+      menu.addItem((item) =>
+        item.setTitle(t("view.sidebar.copyEmbed")).setIcon("code-2").onClick(act("copy-embed")),
+      );
+    }
     menu.addSeparator();
     menu.addItem((item) =>
       item
