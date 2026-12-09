@@ -605,10 +605,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         },
         onOnlyStylusMode: (on) => {
           this.onlyStylus = on;
+          void plugin.setOnlyStylusMode(on);
+          if (on) this.toolbar?.setFingerDrawing(false);
           this.toolbar?.setOnlyStylusMode(on);
           this.surface?.onlyStylusChanged();
           this.syncFingerScroll();
-          void plugin.setOnlyStylusMode(on);
         },
       },
       {
@@ -731,7 +732,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       {
         onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
         fingerDrawing: () => plugin.fingerDrawing,
-        onPenReturned: () => plugin.setFingerDrawing(false),
+        onPenReturned: () => {
+          plugin.setFingerDrawing(false);
+          this.toolbar?.setFingerDrawing(false);
+          this.syncFingerScroll();
+        },
         fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
@@ -1076,13 +1081,6 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       if (this.closed || !this.stageEl || pointerId === null) return;
       const scaledH = Math.max(40, Math.ceil(pendingH * cssPerPage));
       this.stageEl.setCssStyles({ height: `${scaledH}px` });
-      if (this.inlineZoomPan) {
-        const page = this.doc?.pages[0];
-        if (page && page.geometry.height !== pendingH) {
-          page.geometry = { ...page.geometry, height: pendingH };
-          this.surface?.refreshInlinePage(page.id);
-        }
-      }
     };
 
     const onDown = (e: PointerEvent): void => {
