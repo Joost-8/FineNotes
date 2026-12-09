@@ -15,6 +15,7 @@ import { coverPictureOf } from "./cover-picture";
 import { inkFileSuffix, stripInkSuffix } from "./ink-suffix";
 import { previewCaption, previewPageIndexes } from "./preview-pages";
 import { parseInkFile } from "./serialize";
+import { hasBookmark } from "./board-spots";
 
 /**
  * What a library item is: a notebook, or one of the vault's other files,
@@ -100,7 +101,7 @@ export function homePreviewPages(
     return {
       index: first + i,
       ...(title !== undefined ? { title } : {}),
-      ...(page.bookmarked ? { bookmarked: true as const } : {}),
+      ...(hasBookmark(page) ? { bookmarked: true as const } : {}),
     };
   });
 }

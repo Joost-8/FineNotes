@@ -1459,8 +1459,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Bookmark page",
     words: "bookmark, ribbon, mark page, favourite page",
-    what: "Bookmarks the page (or removes it).",
-    where: "Toolbar › ⋯ › Bookmark page / Remove bookmark",
+    what: "Bookmarks the page (or removes it). On a board it bookmarks the spot in view, place and zoom; a board can hold several, listed under it in the page sidebar.",
+    where: "Toolbar › ⋯ › Bookmark page / Bookmark this spot (on a board) / Remove bookmark",
     feature: "ribbon",
   },
   {
@@ -2735,7 +2735,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Bookmark a page",
     words: "bookmark, ribbon, flag page, mark page, favourite page, bookmarks only",
-    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu.',
+    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu. On a board, More › Bookmark this spot keeps the place in view: each spot shows as a small picture under the board; tap it to go there, tap its ribbon to remove it.',
     where:
       "page sidebar › ribbon on a thumbnail; More (⋯) › Bookmark page; page sidebar › ⌄ › Bookmark page; page sidebar › All pages ⌄ › Bookmarks only",
     feature: "ribbon",

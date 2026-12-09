@@ -19,6 +19,8 @@ export default defineConfig({
         "src/ink/tidy.ts",
         "src/model/tidy-commands.ts",
         "src/model/page-arrange.ts",
+        "src/model/board-spots.ts",
+        "src/view/board-spot-actions.ts",
         "src/model/arrange-layout.ts",
         "src/model/arrange-snap.ts",
         "src/model/arrange-command.ts",

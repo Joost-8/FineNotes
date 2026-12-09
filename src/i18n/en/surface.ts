@@ -104,6 +104,7 @@ export const surface = {
   "surface.command.changeTemplate": "Change template",
   "surface.command.bookmarkPage": "Bookmark page",
   "surface.command.removeBookmark": "Remove bookmark",
+  "surface.command.bookmarkSpot": "Bookmark this spot",
   "surface.command.addPageTab": "Add page tab",
   "surface.command.removePageTab": "Remove page tab",
   "surface.pageTab.default": "Page {n}",
