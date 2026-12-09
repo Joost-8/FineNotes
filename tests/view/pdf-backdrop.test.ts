@@ -1388,4 +1388,35 @@ describe("memory on devices short of it", () => {
     expect(c.peek("a.pdf", 0, 16, tile)).toMatchObject({ ok: true });
     c.destroy();
   });
+
+  it("cancels in-flight and deferred detail tiles immediately when a zoom starts", async () => {
+    const c = cache();
+    const cancel = vi.fn();
+    let resolveRender: (v: unknown) => void = () => undefined;
+    const worker = {
+      alive: true,
+      open: vi.fn(async () => 12),
+      close: vi.fn(),
+      pageSize: vi.fn(async () => ({ width: 600, height: 800 })),
+      render: vi.fn(() => ({
+        promise: new Promise((resolve) => {
+          resolveRender = resolve;
+        }),
+        cancel,
+      })),
+    };
+    c.setWorker(worker as never);
+    const tile = {
+      geometry: { width: 1200, height: 1600 },
+      region: { minX: 0, minY: 0, maxX: 64, maxY: 64 },
+    };
+    c.setVisibleRegions([{ path: "a.pdf", page: 0, dprScale: 16, area: tile }], [], 1);
+    await settle();
+    expect(worker.render).toHaveBeenCalledTimes(1);
+    c.setHeld(true, "zoom");
+    expect(cancel).toHaveBeenCalledTimes(1);
+    resolveRender({ width: 64, height: 64, close: vi.fn() });
+    await settle();
+    c.destroy();
+  });
 });

@@ -119,6 +119,7 @@ export default defineConfig({
         "src/canvas/damage.ts",
         "src/canvas/frame-pace.ts",
         "src/canvas/coast.ts",
+        "src/canvas/dry-pinch.ts",
         "src/canvas/image-geometry.ts",
         "src/canvas/image-crop.ts",
         "src/canvas/image-raster.ts",

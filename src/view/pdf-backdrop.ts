@@ -636,6 +636,16 @@ export class PdfBackdropCache {
   }
 
   setHeld(held: boolean, reason: "pen" | "zoom" = "pen"): void {
+    if (held && reason === "zoom") {
+      // A new zoom makes any in-flight detail tiles at the old level obsolete:
+      // cancel them immediately so the worker is free the moment the zoom ends.
+      for (const job of [...this.work.values()]) {
+        if (job.area?.region) this.cancel(job);
+      }
+      for (const [key, request] of this.deferred) {
+        if (request.area?.region) this.deferred.delete(key);
+      }
+    }
     if (held) this.holds.add(reason);
     else this.holds.delete(reason);
     const now = this.holds.size > 0;

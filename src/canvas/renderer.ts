@@ -131,6 +131,7 @@ import { normalizeBorder, shownCase } from "../model/text-style";
 import { splitFill } from "../model/shape-style";
 import { type PageTexts, furnitureText } from "../model/furniture";
 import { hiddenSignature, onTopLayer, paintLayers, withShownLayers } from "../model/layers";
+import { pinchDryTransform } from "./dry-pinch";
 import { HEAD_MAX, type OutlineOp, dashPattern, shapeGeometry } from "./shape-decor";
 import {
   ByteLru,
@@ -589,6 +590,9 @@ interface DryView {
  */
 interface DryShown {
   key: string;
+  /** {@link dryKey} without `view.scale`: used to CSS-scale the dry layer mid-pinch. */
+  baseKey: string;
+  scale: number;
   doc: InkDocument;
   layout: DocumentLayout;
   paper: PaperTheme;
@@ -1028,11 +1032,16 @@ export class Renderer {
     this.overscanOn = on;
   }
 
-  /** Shift the dry layer `shift` CSS px from its place: a scroll it still covers. */
-  private placeDry(shift: { x: number; y: number }): void {
+  /** Shift (and, mid-pinch, scale) the dry layer by CSS transform while it still covers the view. */
+  private placeDry(shift: { x: number; y: number }, scale = 1): void {
     if (!this.overscanOn) return;
     this.dryShift = shift;
-    const transform = shift.x === 0 && shift.y === 0 ? "" : `translate(${shift.x}px, ${shift.y}px)`;
+    const transform =
+      scale !== 1
+        ? `translate3d(${shift.x}px, ${shift.y}px, 0) scale(${scale})`
+        : shift.x === 0 && shift.y === 0
+          ? ""
+          : `translate(${shift.x}px, ${shift.y}px)`;
     if (transform === this.dryTransform) return;
     this.dryTransform = transform;
     this.dry.canvas.style.transform = transform;
@@ -1836,16 +1845,17 @@ export class Renderer {
     );
     const desk = this.deskOf(doc);
     const key = this.dryKey(desk);
+    const baseKey = this.dryBaseKey(desk);
     // `damage` null: paint it all. Else only these px changed since the last paint.
-    const { paint, damage, shift } = this.planDry(doc, desk, selection != null);
-    this.placeDry(shift);
+    const { paint, damage, shift, scale: dryScale } = this.planDry(doc, desk, selection != null);
+    this.placeDry(shift, dryScale);
     if (damage?.length === 0) return true;
     if (damage === null) this.dryWholePaints++;
-    // Mid-zoom only the part in view is painted: the overscan is not seen,
-    // and a pinch paints every frame.
+    // With overscan on, paint the full overscan even mid-zoom so subsequent
+    // pinch frames can CSS-scale this canvas without repainting every frame.
     const { x: mx, y: my } = this.overscan;
     const dpr = this.screen.dpr;
-    const clipped = damage === null && transient && (mx > 0 || my > 0);
+    const clipped = false;
     const clip =
       damage ?? (clipped ? [{ x: mx * dpr, y: my * dpr, w: screen.w, h: screen.h }] : null);
     const meets = (rect: PixelRect): boolean => !clip || clip.some((d) => rectsMeet(d, rect));
@@ -1983,6 +1993,8 @@ export class Renderer {
     for (const rect of pending) this.dryDamage = addDamage(this.dryDamage, rect);
     this.dryShown = {
       key,
+      baseKey,
+      scale: this.safeScale,
       doc,
       layout: this.layout,
       paper: this.paper,
@@ -2055,24 +2067,36 @@ export class Renderer {
 
   /** What, besides the document and the view, the dry layer's picture depends on. */
   private dryKey(desk: string): string {
+    return `${this.dryBaseKey(desk)}|${this.view.scale}`;
+  }
+
+  /** {@link dryKey} without `view.scale`: invariant across a GPU-scaled pinch. */
+  private dryBaseKey(desk: string): string {
     const { width, height } = this.dry.canvas;
-    return `${width}x${height}@${this.screen.dpr}|${this.view.scale}|${this.level}|${desk}`;
+    return `${width}x${height}@${this.screen.dpr}|${this.level}|${desk}`;
   }
 
   /**
    * What this paint of the dry layer is: the view to paint it in, the damage
    * since its last paint (taken) or null to paint it whole, and how far to
-   * shift the canvas. While the key, the document and the theme stay and
-   * the view has moved no further than the overscan covers, the view it was
-   * painted in is kept and the canvas shifted by the move; else it is
-   * painted whole in the view now (and the overscan round it). Damage over
-   * {@link DRY_DAMAGE_SHARE} of it is painted whole too.
+   * shift (and, mid-pinch, CSS-scale) the canvas. While the key, the document
+   * and the theme stay and the view has moved no further than the overscan
+   * covers, the view it was painted in is kept and the canvas shifted by the
+   * move; mid-pinch, it is shifted and CSS-scaled while the overscan still
+   * covers the screen; else it is painted whole in the view now (and the
+   * overscan round it). Damage over {@link DRY_DAMAGE_SHARE} of it is painted
+   * whole too.
    */
   private planDry(
     doc: InkDocument,
     desk: string,
     selection: boolean,
-  ): { paint: DryView; damage: PixelRect[] | null; shift: { x: number; y: number } } {
+  ): {
+    paint: DryView;
+    damage: PixelRect[] | null;
+    shift: { x: number; y: number };
+    scale: number;
+  } {
     const { x: mx, y: my } = this.overscan;
     const scale = this.safeScale;
     const now: DryView = { scrollY: this.view.scrollY - my / scale, originX: this.originX + mx };
@@ -2080,7 +2104,7 @@ export class Renderer {
     this.dryDamage = [];
     // Moving, a whole paint puts most of the overscan ahead of the move
     // (FineNotes#201: a page turn outran it five times, each a whole paint).
-    // Not mid-zoom, where only the part in view is painted, in the middle.
+    // Not mid-zoom, where the canvas is centred so pinch-out has overscan all round.
     const last = this.dryLast ?? null;
     this.dryLast = { view: now, scale };
     const dpr = this.screen.dpr;
@@ -2093,18 +2117,43 @@ export class Renderer {
       paint: { scrollY: now.scrollY + lead.y / scale, originX: now.originX - lead.x },
       damage: null,
       shift: lead,
+      scale: 1,
     };
     const shown = this.dryShown;
     if (!shown || shown.clipped || shown.selection || selection) return whole;
-    if (shown.key !== this.dryKey(desk) || shown.doc !== doc) return whole;
-    if (shown.layout !== this.layout || shown.paper !== this.paper) return whole;
+    if (shown.doc !== doc || shown.layout !== this.layout || shown.paper !== this.paper) {
+      return whole;
+    }
+    if (
+      this.isTransient &&
+      this.overscanOn &&
+      damage.length === 0 &&
+      shown.baseKey === this.dryBaseKey(desk)
+    ) {
+      const pinch = pinchDryTransform(
+        { scrollY: shown.paint.scrollY, originX: shown.paint.originX, scale: shown.scale },
+        { scrollY: this.view.scrollY, originX: this.originX, scale },
+        this.screen,
+        this.overscan,
+      );
+      if (pinch) {
+        return {
+          paint: shown.paint,
+          damage: [],
+          shift: { x: pinch.x, y: pinch.y },
+          scale: pinch.scale,
+        };
+      }
+      return whole;
+    }
+    if (shown.key !== this.dryKey(desk)) return whole;
     const { width, height } = this.dry.canvas;
     if (damageArea(damage) > DRY_DAMAGE_SHARE * width * height) return whole;
     // The move since, to whole device px: the tiles stay on the px grid.
     const x = Math.round((now.originX - shown.paint.originX) * dpr) / dpr;
     const y = Math.round((shown.paint.scrollY - now.scrollY) * scale * dpr) / dpr;
     if (Math.abs(x) > mx || Math.abs(y) > my) return whole;
-    return { paint: shown.paint, damage, shift: { x, y } };
+    return { paint: shown.paint, damage, shift: { x, y }, scale: 1 };
   }
 
   /**
