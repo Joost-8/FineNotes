@@ -967,6 +967,11 @@ export interface ShapeConnector {
   dash?: ShapeDash;
   /** Its arrowheads, once set in its line panel; absent is an open head at `to`. */
   heads?: ArrowHeads;
+  /**
+   * User-adjusted interior bend points `[x1, y1, x2, y2, …]` in page px,
+   * excluding the two live shape anchors. Absent: routed automatically.
+   */
+  bends?: number[];
 }
 
 /**
