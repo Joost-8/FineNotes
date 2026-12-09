@@ -333,6 +333,11 @@ export interface SyntheticBackdrop {
   /** Rule colour, hex. Default per ruling. */
   color?: string;
   /**
+   * A cover only: the vault path of a picture drawn over the design, filling
+   * the page (`model/cover-picture.ts`). Missing file: the design shows.
+   */
+  coverImage?: string;
+  /**
    * Paper colour, hex — an axis of its own, as GoodNotes separates "Squared
    * Paper" from "Yellow Paper". Default white.
    */
@@ -962,6 +967,11 @@ export interface ShapeConnector {
   dash?: ShapeDash;
   /** Its arrowheads, once set in its line panel; absent is an open head at `to`. */
   heads?: ArrowHeads;
+  /**
+   * User-adjusted interior bend points `[x1, y1, x2, y2, …]` in page px,
+   * excluding the two live shape anchors. Absent: routed automatically.
+   */
+  bends?: number[];
 }
 
 /**

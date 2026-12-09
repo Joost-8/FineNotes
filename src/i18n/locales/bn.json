@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "কোনো কভার নেই",
   "notebooks.cover.colour": "কভারের রং",
   "notebooks.cover.change": "কভার বদলান",
+  "notebooks.cover.picture": "ছবি",
   "notebooks.explorer.library": "নোটবুক লাইব্রেরি",
   "notebooks.folder.choose": "নতুন নোটবুকের জন্য একটি ফোল্ডার বেছে নিন",
   "notebooks.welcome.intro": "Goodnotes-এর মতো সত্যিকারের পাতাসহ হাতে লেখা নোটবুক। প্রতিটি নোটবুক এই ভল্টের একটি ফাইল, আপনার ডিভাইসেই।",

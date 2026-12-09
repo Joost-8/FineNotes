@@ -1366,6 +1366,7 @@
   "notebooks.cover.none": "Без корице",
   "notebooks.cover.colour": "Боја корице",
   "notebooks.cover.change": "Промени корицу",
+  "notebooks.cover.picture": "Слика",
   "notebooks.explorer.library": "Библиотека бележница",
   "notebooks.folder.choose": "Изаберите фасциклу за нову бележницу",
   "notebooks.welcome.intro": "Рукописне бележнице са правим страницама, као у програму Goodnotes. Свака бележница је датотека у овом трезору, на вашем уређају.",

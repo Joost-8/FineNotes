@@ -6108,6 +6108,31 @@ button.goodobsidian-import-help-toggle.clickable-icon {
   color: var(--text-faint);
 }
 
+/* "Picture": the image icon on an empty cover, then the chosen picture, cropped as the cover draws it. */
+.goodobsidian-template-preview.goodobsidian-cover-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+/* Before a picture is chosen it is an empty outline, as "No cover" is; selected, it keeps the shared ring. */
+.goodobsidian-template-card:not(.is-selected) .goodobsidian-cover-picture:not(.has-picture) {
+  border: 1.5px dashed var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.goodobsidian-cover-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.goodobsidian-addpage.goodobsidian-imagemenu-cover {
+  z-index: calc(var(--layer-modal, 50) + 1);
+}
+
 .goodobsidian-coverpicker-colors {
   display: flex;
   flex-wrap: wrap;
@@ -19424,10 +19449,41 @@ button.goodobsidian-library-star:active {
   stroke-linejoin: round;
 }
 
-.goodobsidian-connector-mark-end {
-  fill: var(--background-primary);
+.goodobsidian-connector-snap-guide {
   stroke: var(--interactive-accent);
-  stroke-width: 2px;
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.7;
+}
+
+.goodobsidian-connector-pills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-connector-pills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-connector-pill {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.goodobsidian-connector-pill.is-upright {
+  cursor: ew-resize;
+}
+
+.goodobsidian-connector-pill::before {
+  content: "";
+  position: absolute;
+  inset: -18px -12px;
+}
+
+.goodobsidian-connector-pill.is-upright::before {
+  inset: -12px -18px;
 }
 
 /* The eraser pill's titles ("Standard", "All ink") only while it rests along

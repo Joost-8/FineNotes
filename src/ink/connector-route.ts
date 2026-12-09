@@ -24,6 +24,7 @@
  */
 
 import type { Bounds, ConnectorSide } from "../model/document";
+import { tidyElbow } from "./connector-edit";
 
 export interface Pt {
   x: number;
@@ -290,6 +291,70 @@ export function routeElbow(
 }
 
 /**
+ * Adapt user-edited interior bends to live shape anchors `a` (`fromSide`) and
+ * `b` (`toSide`), keeping every segment strictly orthogonal and preserving
+ * outward exit / inward entry normals. Returns `null` if moving a shape has
+ * invalidated the custom bends so callers fall back cleanly to `routeElbow`.
+ */
+function routeWithBends(
+  a: Pt,
+  fromSide: ConnectorSide,
+  b: Pt,
+  toSide: ConnectorSide,
+  bends: readonly number[],
+): Pt[] | null {
+  const pts: Pt[] = [];
+  for (let i = 0; i + 1 < bends.length; i += 2) {
+    pts.push({ x: bends[i], y: bends[i + 1] });
+  }
+  const fromHoriz = fromSide === "left" || fromSide === "right";
+  const toHoriz = toSide === "left" || toSide === "right";
+
+  let candidate: Pt[];
+  if (pts.length === 1) {
+    const p = pts[0];
+    if (fromHoriz !== toHoriz) {
+      const corner: Pt = fromHoriz ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+      candidate = tidyElbow([a, corner, b]);
+    } else {
+      const z: Pt[] = fromHoriz
+        ? [
+            { x: p.x, y: a.y },
+            { x: p.x, y: b.y },
+          ]
+        : [
+            { x: a.x, y: p.y },
+            { x: b.x, y: p.y },
+          ];
+      candidate = tidyElbow([a, ...z, b]);
+    }
+  } else {
+    const first = pts[0];
+    pts[0] = fromHoriz ? { x: first.x, y: a.y } : { x: a.x, y: first.y };
+    const lastIdx = pts.length - 1;
+    const last = pts[lastIdx];
+    pts[lastIdx] = toHoriz ? { x: last.x, y: b.y } : { x: b.x, y: last.y };
+    candidate = tidyElbow([a, ...pts, b]);
+  }
+
+  if (candidate.length < 2) return null;
+  // Every run must stay strictly orthogonal (never diagonal).
+  for (let i = 1; i < candidate.length; i++) {
+    const dx = Math.abs(candidate[i].x - candidate[i - 1].x);
+    const dy = Math.abs(candidate[i].y - candidate[i - 1].y);
+    if (dx > 0.1 && dy > 0.1) return null;
+  }
+  // Must exit `a` along `fromSide` outward normal and arrive at `b` from `toSide` outward normal.
+  const na = NORMAL[fromSide];
+  const nb = NORMAL[toSide];
+  const first = candidate[1];
+  const prevLast = candidate[candidate.length - 2];
+  if ((first.x - a.x) * na.x + (first.y - a.y) * na.y <= 0) return null;
+  if ((prevLast.x - b.x) * nb.x + (prevLast.y - b.y) * nb.y <= 0) return null;
+  return candidate;
+}
+
+/**
  * The route of a connector between shapes of points `fromPts` and `toPts`,
  * leaving the first on `fromSide` and meeting the second on `toSide`, as
  * flat `[x, y, …]` pairs; null when either shape has no point.
@@ -300,13 +365,16 @@ export function connectorRoute(
   toPts: readonly number[],
   toSide: ConnectorSide,
   stub = CONNECTOR_STUB,
+  bends?: readonly number[],
 ): number[] | null {
   const boxA = boundsOfPts(fromPts);
   const boxB = boundsOfPts(toPts);
   const a = sideAnchor(fromPts, fromSide);
   const b = sideAnchor(toPts, toSide);
   if (!boxA || !boxB || !a || !b) return null;
-  const route = routeElbow(a, fromSide, boxA, b, toSide, boxB, stub);
+  const route =
+    (bends && bends.length >= 2 ? routeWithBends(a, fromSide, b, toSide, bends) : null) ??
+    routeElbow(a, fromSide, boxA, b, toSide, boxB, stub);
   const out: number[] = [];
   for (const pt of route) out.push(pt.x, pt.y);
   return out;

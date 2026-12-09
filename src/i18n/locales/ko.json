@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "표지 없음",
   "notebooks.cover.colour": "표지 색상",
   "notebooks.cover.change": "표지 변경",
+  "notebooks.cover.picture": "이미지",
   "notebooks.explorer.library": "노트북 라이브러리",
   "notebooks.folder.choose": "새 노트북을 저장할 폴더 선택",
   "notebooks.welcome.intro": "진짜 페이지가 있는 손글씨 노트북으로, Goodnotes와 비슷해요. 각 노트북은 이 보관함에 있는 파일이며 내 기기에 저장돼요.",

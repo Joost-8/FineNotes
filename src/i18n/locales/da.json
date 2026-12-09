@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Intet omslag",
   "notebooks.cover.colour": "Omslagets farve",
   "notebooks.cover.change": "Skift omslag",
+  "notebooks.cover.picture": "Billede",
   "notebooks.explorer.library": "Notesbogsbibliotek",
   "notebooks.folder.choose": "Vælg en mappe til den nye notesbog",
   "notebooks.welcome.intro": "Håndskrevne notesbøger med rigtige sider, som i Goodnotes. Hver notesbog er en fil i denne vault, på din enhed.",

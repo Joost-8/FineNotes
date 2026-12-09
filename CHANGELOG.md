@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **A picture as the cover.** The cover row in New notebook and Change cover has a Picture card (the image icon): choose a photo, take one, or pick a picture from the vault, and it fills the cover edge to edge, cropped to its middle, on Home, in the notebook and in exported PDFs. A photo is saved beside the notebook, as a placed picture is. If the file goes missing the cover shows its colour again; older FineNotes versions show the colour cover too.
 - **Turn the ruler with a mouse** (FineNotes#423): drag the ruler, set square or protractor by one of its ends to turn it about its middle, snapping lightly as two fingers do; the cursor shows ↻ over the ends. Dragging it anywhere else still slides it, and Shift + the wheel over it still turns it a step.
 - **The ruler's angle as a small dial** in its middle, set square and protractor too: a faint badge with the whole degrees inside, 0–179 counted up from level to the right (turned 25° clockwise it reads 155, not -25), turning with the ruler and always upright. It replaces the "30°" readout, which read 0–90 and could not tell the two leans apart.
 - **Tool menus from More tools.** A More tools row whose tool has a menu of its own (Ruler, the lasso) ends in the same ⌄ as its button on the bar; tap the ⌄ for the menu (the ruler comes out with it), the rest of the row as before. And a tool held on the bar can be let go anywhere over the open More tools menu to put it there, as well as on the toolbox button.
@@ -85,6 +86,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Importing from Goodnotes brings its shapes over: lines, rectangles, circles and ellipses, triangles, stars, curves and straight highlighter lines, made with the Shapes tool or by holding the pen. They were dropped without a word before; now each is a FineNotes shape in its own colour and width, where Goodnotes drew it (FineNotes#442).
+- On an iPad with a keyboard, the Pencil no longer lassos with the pen or highlighter in hand after a Cmd shortcut that leaves the app (Cmd+Tab, Cmd+Space, Split View); Cmd or Ctrl lends the lasso only while you hold it (FineNotes#439).
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).

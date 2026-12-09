@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Sans couverture",
   "notebooks.cover.colour": "Couleur de la couverture",
   "notebooks.cover.change": "Changer la couverture",
+  "notebooks.cover.picture": "Image",
   "notebooks.explorer.library": "Bibliothèque de carnets",
   "notebooks.folder.choose": "Choisissez un dossier pour le nouveau carnet",
   "notebooks.welcome.intro": "Des carnets manuscrits avec de vraies pages, comme dans Goodnotes. Chaque carnet est un fichier de ce coffre, sur votre appareil.",

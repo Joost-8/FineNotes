@@ -210,7 +210,7 @@ const POPOVER_WIDTH = 280;
  * as the Add Page popover. Attached to `<body>` so no view can clip it.
  */
 export class ImageMenuPopover {
-  private readonly el: HTMLElement;
+  readonly el: HTMLElement;
   private readonly dispose: Array<() => void> = [];
   private closed = false;
 

@@ -59,6 +59,7 @@ import { normalizeGraph } from "./graph-element";
 import { normalizeEquation } from "./equation";
 import { normalizeComment } from "./comments";
 import { cleanFamily } from "./text-family";
+import { readCoverPicture } from "./cover-picture";
 import {
   type FormatFeature,
   isLabelProblem,
@@ -1051,6 +1052,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
       ...(typeof b.spacing === "number" && b.spacing > 0 ? { spacing: b.spacing } : {}),
       ...(typeof b.color === "string" ? { color: b.color } : {}),
       ...(typeof b.paperColor === "string" ? { paperColor: b.paperColor } : {}),
+      ...readCoverPicture(b),
       ...(printed.length > 0 ? { printed } : {}),
       ...readPaperExtras(b),
       ...normalizeFrame(b.frame),
