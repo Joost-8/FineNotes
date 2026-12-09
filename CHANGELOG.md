@@ -85,6 +85,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- On an iPad with a keyboard, the Pencil no longer lassos with the pen or highlighter in hand after a Cmd shortcut that leaves the app (Cmd+Tab, Cmd+Space, Split View); Cmd or Ctrl lends the lasso only while you hold it (FineNotes#439).
 - A notebook open in two panes on one device (Split right) shows what you
   write in one pane in the other again, as before 3.0, and writing in both
   no longer loses the ink of either (discussion #426).
