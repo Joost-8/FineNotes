@@ -748,8 +748,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           if (!expandable) return false;
           return this.maybeGrowHeight(y, buffer);
         },
-        // With the pen only, a finger scrolls the note unless Zoom and pan is active.
-        fingerScrollsHost: () => inlineFingerScrollsHost(this.onlyStylus, this.inlineZoomPan),
+        // Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note.
+        fingerScrollsHost: () => inlineFingerScrollsHost(plugin.fingerDrawing, this.inlineZoomPan),
         onPen: (down) => {
           const now = performance.now();
           if (down) this.hold.penDown(now);
@@ -761,7 +761,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onChange: () => {
           this.revision++;
           this.syncPaper();
-          if (expandable && !this.inlineZoomPan) this.maybeGrowHeight();
+          if (expandable) this.maybeGrowHeight();
           this.syncUndoRedo();
           this.scheduleSave();
         },
@@ -1076,6 +1076,13 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       if (this.closed || !this.stageEl || pointerId === null) return;
       const scaledH = Math.max(40, Math.ceil(pendingH * cssPerPage));
       this.stageEl.setCssStyles({ height: `${scaledH}px` });
+      if (this.inlineZoomPan) {
+        const page = this.doc?.pages[0];
+        if (page && page.geometry.height !== pendingH) {
+          page.geometry = { ...page.geometry, height: pendingH };
+          this.surface?.refreshInlinePage(page.id);
+        }
+      }
     };
 
     const onDown = (e: PointerEvent): void => {
@@ -1093,6 +1100,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       cssPerPage = cssW / page.geometry.width;
       // Pre-render a phase-aligned faux paper extension once on pointerdown so expanding
       // reveals seamless paper/rulings/guides at 120 fps without touching the real canvas.
+      // When Zoom and pan is active, keep the real zoomed surface live instead of showing
+      // a 1x zoomed-out faux canvas.
       const fill = this.isTransparent()
         ? "transparent"
         : pageLook(page.backdrop, this.effectivePaperTheme()).paper;
@@ -1100,7 +1109,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.stageEl.setCssStyles({ backgroundColor: fill });
       if (fauxCanvas) releaseCanvas(fauxCanvas);
       fauxCanvas?.remove();
-      fauxCanvas = this.mountResizeFaux(page, startH, cssW, cssPerPage);
+      fauxCanvas = this.inlineZoomPan ? null : this.mountResizeFaux(page, startH, cssW, cssPerPage);
       this.stageEl.addClass("is-resizing");
       handle.setPointerCapture(pointerId);
     };
@@ -1134,13 +1143,17 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.stageEl?.removeClass("is-resizing");
       this.stageEl?.setCssStyles({ backgroundColor: "" });
       const page = this.doc?.pages[0];
-      if (commit && page && pendingH !== page.geometry.height) {
+      if (commit && page && pendingH !== startH) {
         page.geometry = { ...page.geometry, height: pendingH };
         this.manualHeight = pendingH;
         this.revision++;
         this.syncStageAspect();
         this.surface?.refreshInlinePage(page.id);
         this.scheduleSave();
+      } else if (!commit && page && page.geometry.height !== startH) {
+        page.geometry = { ...page.geometry, height: startH };
+        this.syncStageAspect();
+        this.surface?.refreshInlinePage(page.id);
       } else if (commit) {
         this.syncStageAspect();
       }

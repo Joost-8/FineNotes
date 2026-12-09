@@ -11772,7 +11772,7 @@ export class InkSurface {
   };
 
   private extendInlineInk(box: PageBox, sample: PointerSample): PageBox {
-    if (!this.inlineWidthLocked || !this.callbacks.growInlinePage) return box;
+    if (!this.inlineEmbedded || !this.callbacks.growInlinePage) return box;
     const at = this.toPage(box, sample);
     const buffer = INLINE_GROW_REACH_PX / this.unitScale;
     if (!inGrowBand(at, box, buffer) || !this.callbacks.growInlinePage(at.y, buffer)) return box;
