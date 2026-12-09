@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Sin portada",
   "notebooks.cover.colour": "Color de la portada",
   "notebooks.cover.change": "Cambiar portada",
+  "notebooks.cover.picture": "Imagen",
   "notebooks.explorer.library": "Biblioteca de cuadernos",
   "notebooks.folder.choose": "Elige una carpeta para el cuaderno nuevo",
   "notebooks.welcome.intro": "Cuadernos escritos a mano con páginas de verdad, como en Goodnotes. Cada cuaderno es un archivo de esta bóveda, en tu dispositivo.",

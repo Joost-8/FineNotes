@@ -2,6 +2,7 @@
  * The PDF worker's protocol, with the browser's Worker replaced by a fake
  * that answers as the real worker script does.
  */
+import vm from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", async () => ({
@@ -18,6 +19,7 @@ const {
   pdfAssets,
   pdfJsBase,
 } = await import("../../src/view/pdf-worker");
+const { PdfLocked, pdfPasswords } = await import("../../src/view/pdf-password");
 
 type Message = { fineNotesPdf: true; id: number; type: string; [key: string]: unknown };
 
@@ -243,5 +245,195 @@ describe("the shared worker", () => {
     expect(workers).toHaveLength(2);
     expect(c).not.toBe(a);
     releasePdfWorker();
+  });
+});
+
+describe("worker script interactive open race", () => {
+  afterEach(() => {
+    pdfPasswords.configure(null, null);
+    pdfPasswords.askAgain();
+  });
+
+  type UpdatePassword = (password: string | Error) => void;
+  interface FakeLoadingTask {
+    promise: Promise<{ numPages: number; destroy: ReturnType<typeof vi.fn> }>;
+    onPassword?: ((update: UpdatePassword, reason: number) => void) | null;
+  }
+
+  function makeLockedDoc(correct: string | null) {
+    const destroy = vi.fn();
+    const task: FakeLoadingTask = {
+      promise: Promise.resolve({ numPages: 0, destroy }),
+    };
+    task.promise = new Promise((resolve, reject) => {
+      const update: UpdatePassword = (password) => {
+        if (password instanceof Error) {
+          reject(Object.assign(new Error("No password given"), { name: "PasswordException" }));
+        } else if (password === correct) {
+          resolve({ numPages: 7, destroy });
+        } else {
+          ask(2);
+        }
+      };
+      const ask = (reason: number): void => {
+        if (!task.onPassword) {
+          reject(Object.assign(new Error("No password given"), { name: "PasswordException" }));
+        } else {
+          task.onPassword(update, reason);
+        }
+      };
+      queueMicrotask(() => (correct === null ? resolve({ numPages: 7, destroy }) : ask(1)));
+    });
+    return { task, destroy };
+  }
+
+  async function startScriptWorker(
+    getDocument: (params: { data: ArrayBuffer }) => FakeLoadingTask,
+  ) {
+    const blobs = new Map<string, Blob>();
+    vi.spyOn(URL, "createObjectURL").mockImplementation((obj) => {
+      const url = `blob:script-${blobs.size}`;
+      blobs.set(url, obj as Blob);
+      return url;
+    });
+
+    class ScriptWorker {
+      private readonly mainListeners = new Map<string, Array<(event: unknown) => void>>();
+      private readonly workerListeners: Array<(event: { data: unknown }) => void> = [];
+      private readonly inbox: unknown[] = [];
+      private ready = false;
+
+      constructor(url: string) {
+        const blob = blobs.get(url);
+        if (!blob) throw new Error("Missing worker blob");
+        const selfObj = {
+          fonts: {},
+          addEventListener: (type: string, fn: (event: { data: unknown }) => void) => {
+            if (type === "message") this.workerListeners.push(fn);
+          },
+          postMessage: (data: unknown) => {
+            queueMicrotask(() => {
+              for (const fn of this.mainListeners.get("message") ?? []) fn({ data });
+            });
+          },
+          __fakeImport: () => Promise.resolve({ getDocument }),
+        };
+        void blob.text().then((source) => {
+          const patched = source.replace(/await import\([^)]+\)/g, "await self.__fakeImport()");
+          vm.runInNewContext(patched, {
+            self: selfObj,
+            globalThis: selfObj,
+            OffscreenCanvas: globals.OffscreenCanvas,
+            Map,
+            Set,
+            Error,
+            Promise,
+          });
+          this.ready = true;
+          for (const msg of this.inbox.splice(0)) this.deliverToWorker(msg);
+        });
+      }
+
+      addEventListener(type: string, listener: (event: unknown) => void): void {
+        this.mainListeners.set(type, [...(this.mainListeners.get(type) ?? []), listener]);
+      }
+
+      postMessage(data: unknown): void {
+        if (!this.ready) {
+          this.inbox.push(data);
+          return;
+        }
+        this.deliverToWorker(data);
+      }
+
+      private deliverToWorker(data: unknown): void {
+        queueMicrotask(() => {
+          for (const fn of this.workerListeners) fn({ data });
+        });
+      }
+
+      terminate(): void {
+        this.workerListeners.length = 0;
+      }
+    }
+
+    globals.Worker = ScriptWorker;
+    const worker = await PdfWorker.start();
+    if (!worker) throw new Error("ScriptWorker failed to start");
+    return worker;
+  }
+
+  it("prompts and unlocks when an interactive open arrives during a failing background open", async () => {
+    const prompt = vi.fn().mockResolvedValue("secret");
+    pdfPasswords.configure(null, prompt);
+    pdfPasswords.askAgain();
+
+    const getDocument = vi.fn(() => makeLockedDoc("secret").task);
+    const worker = await startScriptWorker(getDocument);
+
+    const background = worker.open("locked.pdf", new ArrayBuffer(4), false);
+    const interactive = worker.open("locked.pdf", new ArrayBuffer(4), true);
+
+    await expect(background).rejects.toBeInstanceOf(PdfLocked);
+    await expect(interactive).resolves.toBe(7);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(prompt).toHaveBeenCalledWith("locked.pdf", false);
+    expect(getDocument).toHaveBeenCalledTimes(2);
+
+    worker.destroy();
+  });
+
+  it("shares a single getDocument and refcount when the in-flight background open succeeds", async () => {
+    const prompt = vi.fn().mockResolvedValue("secret");
+    pdfPasswords.configure(null, prompt);
+    pdfPasswords.askAgain();
+
+    let destroyed: ReturnType<typeof vi.fn> | undefined;
+    const getDocument = vi.fn(() => {
+      const { task, destroy } = makeLockedDoc(null);
+      destroyed = destroy;
+      return task;
+    });
+    const worker = await startScriptWorker(getDocument);
+
+    const [bgPages, fgPages] = await Promise.all([
+      worker.open("plain.pdf", new ArrayBuffer(4), false),
+      worker.open("plain.pdf", new ArrayBuffer(4), true),
+    ]);
+
+    expect(bgPages).toBe(7);
+    expect(fgPages).toBe(7);
+    expect(getDocument).toHaveBeenCalledTimes(1);
+    expect(prompt).not.toHaveBeenCalled();
+
+    worker.close("plain.pdf");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(destroyed).not.toHaveBeenCalled();
+
+    worker.close("plain.pdf");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(destroyed).toHaveBeenCalledTimes(1);
+
+    worker.destroy();
+  });
+
+  it("starts only one interactive retry when two interactive opens wait on a failing background open", async () => {
+    const prompt = vi.fn().mockResolvedValue("secret-two");
+    pdfPasswords.configure(null, prompt);
+    pdfPasswords.askAgain();
+
+    const getDocument = vi.fn(() => makeLockedDoc("secret-two").task);
+    const worker = await startScriptWorker(getDocument);
+
+    const background = worker.open("two.pdf", new ArrayBuffer(4), false);
+    const first = worker.open("two.pdf", new ArrayBuffer(4), true);
+    const second = worker.open("two.pdf", new ArrayBuffer(4), true);
+
+    await expect(background).rejects.toBeInstanceOf(PdfLocked);
+    await expect(Promise.all([first, second])).resolves.toEqual([7, 7]);
+    expect(prompt).toHaveBeenCalledTimes(1);
+    expect(getDocument).toHaveBeenCalledTimes(2);
+
+    worker.destroy();
   });
 });

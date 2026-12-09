@@ -1232,6 +1232,7 @@
   "notebooks.cover.none": "ไม่มีปก",
   "notebooks.cover.colour": "สีปก",
   "notebooks.cover.change": "เปลี่ยนปก",
+  "notebooks.cover.picture": "รูปภาพ",
   "notebooks.explorer.library": "ไลบรารีสมุดบันทึก",
   "notebooks.folder.choose": "เลือกโฟลเดอร์สำหรับสมุดบันทึกใหม่",
   "notebooks.welcome.intro": "สมุดบันทึกลายมือที่มีหน้าจริง เหมือนใน Goodnotes สมุดบันทึกแต่ละเล่มเป็นไฟล์ในคลังนี้ ในอุปกรณ์ของคุณ",

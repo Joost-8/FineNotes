@@ -1366,6 +1366,7 @@
   "notebooks.cover.none": "Fără copertă",
   "notebooks.cover.colour": "Culoarea copertei",
   "notebooks.cover.change": "Schimbă coperta",
+  "notebooks.cover.picture": "Imagine",
   "notebooks.explorer.library": "Biblioteca de caiete",
   "notebooks.folder.choose": "Alege un folder pentru noul caiet",
   "notebooks.welcome.intro": "Caiete scrise de mână cu pagini adevărate, ca în Goodnotes. Fiecare caiet este un fișier din acest seif, pe dispozitivul tău.",

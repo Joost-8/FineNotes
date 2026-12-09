@@ -108,7 +108,7 @@ import { initToolbarLock } from "./view/toolbar-lock";
 import { parsePillRowOn } from "./view/pill-row-model";
 import { ShortcutStore } from "./view/shortcut-store";
 import { buildInkFile, parseInkFile } from "./model/serialize";
-import { devicePagesNotebookText } from "./model/device-pages-writer";
+import { devicePagesNotebookText, randomId } from "./model/device-pages-writer";
 import { notebookIdOfText } from "./model/device-pages";
 import { movePagesFolder } from "./view/device-pages-files";
 import {
@@ -283,6 +283,7 @@ import {
   uniqueFileName,
 } from "./model/new-notebook";
 import { NewNotebookModal } from "./view/new-notebook-modal";
+import { type CoverPictureChoice, applyCoverPicture } from "./view/cover-picture-pick";
 import { openImportNotebookModal } from "./view/import-notebook-modal";
 import {
   type StickerPaths,
@@ -3729,7 +3730,7 @@ export default class GoodObsidianPlugin extends Plugin {
           true,
         );
       },
-      onCreate: ({ title, choices, folder, template }) => {
+      onCreate: ({ title, choices, folder, template, coverPicture }) => {
         this.settings.lastNotebookChoices = { ...choices };
         // A board takes no template: the notebook's last one stays remembered.
         if (choices.type !== "endless") {
@@ -3739,8 +3740,25 @@ export default class GoodObsidianPlugin extends Plugin {
         }
         void this.saveSettings();
         if (template)
-          void this.createNotebookFromTemplate(title, choices, folder, template, library);
-        else void this.createNotebook(title, choices, folder);
+          void this.createNotebookFromTemplate(
+            title,
+            choices,
+            folder,
+            template,
+            library,
+            true,
+            coverPicture,
+          );
+        else
+          void this.createNotebook(
+            title,
+            choices,
+            folder,
+            undefined,
+            undefined,
+            true,
+            coverPicture,
+          );
       },
     });
     cache.onReady = (path) => modal.paperReady(path);
@@ -3867,6 +3885,7 @@ export default class GoodObsidianPlugin extends Plugin {
     template: PaperEntry,
     library: VaultPaperLibrary,
     open = true,
+    coverPicture?: CoverPictureChoice,
   ): Promise<TFile | null> {
     const ownFolder = this.settings.notebookOwnFolder;
     // A designed paper: the cover chosen, then a page of it; no file to copy.
@@ -3879,6 +3898,7 @@ export default class GoodObsidianPlugin extends Plugin {
         (heading, attachments) => buildDesignedNotebook(choices, heading, attachments, design),
         ownFolder,
         open,
+        coverPicture,
       );
     }
     const source = this.app.vault.getFileByPath(template.path);
@@ -3910,6 +3930,7 @@ export default class GoodObsidianPlugin extends Plugin {
       },
       ownFolder,
       open,
+      coverPicture,
     );
   }
 
@@ -4044,6 +4065,8 @@ export default class GoodObsidianPlugin extends Plugin {
     ownFolder = this.settings.notebookOwnFolder,
     /** Open it in the current tab; false leaves the view where it is. */
     open = true,
+    /** A picture for its cover, saved beside it (`cover-picture-pick.ts`). */
+    coverPicture?: CoverPictureChoice,
   ): Promise<TFile | null> {
     const dir = this.outsideNotebook(folder ?? this.newNotebookFolder());
     try {
@@ -4060,11 +4083,18 @@ export default class GoodObsidianPlugin extends Plugin {
         doc.scroll = "horizontal";
       }
       // Made in one file per page per device (#274) from the start.
-      const content = devicePagesNotebookText(newNoteBody(heading, new Date().toISOString()), doc);
-      const file = await this.app.vault.create(
-        normalizePath(joinVaultPath(paths.folder, name)),
-        content,
-      );
+      const body = newNoteBody(heading, new Date().toISOString());
+      const id = randomId();
+      const notePath = normalizePath(joinVaultPath(paths.folder, name));
+      const file = await this.app.vault.create(notePath, devicePagesNotebookText(body, doc, id));
+      // Saved once the notebook exists, so the vault's attachment setting can place the picture.
+      const folder = paths.attachments?.images;
+      if (
+        coverPicture &&
+        (await applyCoverPicture(this.app, doc, coverPicture, notePath, folder))
+      ) {
+        await this.app.vault.modify(file, devicePagesNotebookText(body, doc, id));
+      }
       if (choices.type === "endless") this.noteBoard(file.path, true);
       if (!open) return file;
       // Straight into the notebook view, in the current tab, focused; made

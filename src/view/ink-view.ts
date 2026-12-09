@@ -594,6 +594,8 @@ import {
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
+import { chooseCoverPicture, saveCoverPicture, vaultPictureUrl } from "./cover-picture-pick";
+import { coverPictureOf, withCoverPicture } from "../model/cover-picture";
 import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
@@ -5341,6 +5343,7 @@ export class InkView extends TextFileView {
       thumbnailRasterScale(winOf(this.contentEl).devicePixelRatio || 1),
     );
     this.images = new VaultImageCache(this.app);
+    this.backdrops.pictures = this.thumbBackdrops.pictures = this.images;
 
     const body = root.createDiv({ cls: "goodobsidian-body" });
     this.sidebar = new PageSidebar(
@@ -9391,10 +9394,32 @@ export class InkView extends TextFileView {
         const same =
           now.kind !== "pdf" &&
           now.kind === backdrop.kind &&
-          now.paperColor === backdrop.paperColor;
+          now.paperColor === backdrop.paperColor &&
+          coverPictureOf(now) === coverPictureOf(backdrop);
         if (same) return;
         const command = changeCover(page, backdrop);
         if (command) this.surface.applyCommand(command);
+      },
+      // A picture is saved beside the notebook, then put on the cover as one undoable change.
+      picture: {
+        shown: vaultPictureUrl(this.app, coverPictureOf(page.backdrop) ?? "")?.url ?? null,
+        choose: (at, done) =>
+          chooseCoverPicture(this.app, at, this.contentEl, (choice) => {
+            const file = this.file;
+            if (!file) return;
+            void saveCoverPicture(
+              this.app,
+              choice,
+              file.path,
+              this.attachmentFolder("images"),
+            ).then((path) => {
+              const now = page.backdrop;
+              if (!path || now.kind === "pdf" || !this.surface || this.isProtected()) return;
+              const command = changeCover(page, withCoverPicture(now, path));
+              if (command) this.surface.applyCommand(command);
+              done(vaultPictureUrl(this.app, path)?.url ?? "");
+            });
+          }),
       },
     });
     this.coverPopover = { popover, anchor };

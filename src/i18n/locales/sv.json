@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Inget omslag",
   "notebooks.cover.colour": "Omslagsfärg",
   "notebooks.cover.change": "Byt omslag",
+  "notebooks.cover.picture": "Bild",
   "notebooks.explorer.library": "Anteckningsboksbibliotek",
   "notebooks.folder.choose": "Välj en mapp för den nya anteckningsboken",
   "notebooks.welcome.intro": "Handskrivna anteckningsböcker med riktiga sidor, som i Goodnotes. Varje anteckningsbok är en fil i det här valvet, på din enhet.",

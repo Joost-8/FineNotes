@@ -1433,6 +1433,7 @@
   "notebooks.cover.none": "Bez obálky",
   "notebooks.cover.colour": "Barva obálky",
   "notebooks.cover.change": "Změnit obálku",
+  "notebooks.cover.picture": "Obrázek",
   "notebooks.explorer.library": "Knihovna sešitů",
   "notebooks.folder.choose": "Vyberte složku pro nový sešit",
   "notebooks.welcome.intro": "Rukou psané sešity se skutečnými stránkami jako v Goodnotes. Každý sešit je soubor v tomto trezoru, ve vašem zařízení.",

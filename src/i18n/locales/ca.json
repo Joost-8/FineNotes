@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Sense coberta",
   "notebooks.cover.colour": "Color de la coberta",
   "notebooks.cover.change": "Canvia la coberta",
+  "notebooks.cover.picture": "Imatge",
   "notebooks.explorer.library": "Biblioteca de quaderns",
   "notebooks.folder.choose": "Tria una carpeta per al quadern nou",
   "notebooks.welcome.intro": "Quaderns manuscrits amb pàgines de debò, com a Goodnotes. Cada quadern és un fitxer d'aquesta caixa forta, al teu dispositiu.",

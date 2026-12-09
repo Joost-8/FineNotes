@@ -8,6 +8,7 @@ import { loadPdfJs } from "obsidian";
 import { type BackdropPainter, renderPageThumbnail } from "../canvas/renderer";
 import type { Page } from "../model/document";
 import { withoutMargins } from "../model/page-margin";
+import type { QuarterTurns } from "../model/page-turn";
 import type { ImagePainter } from "../canvas/renderer";
 import { releaseCanvas } from "./image-import";
 import { pdfAssets, type PdfAssets } from "./pdf-worker";
@@ -29,7 +30,11 @@ export interface PagePicture {
 }
 
 interface PdfPageLike {
-  getViewport(params: { scale: number }): { width: number; height: number };
+  getViewport(params: { scale: number; rotation?: number }): {
+    width: number;
+    height: number;
+    rotation: number;
+  };
   render(params: {
     canvasContext: CanvasRenderingContext2D;
     viewport: { width: number; height: number };
@@ -48,12 +53,15 @@ interface PdfJsLike {
 /**
  * Page `pageIndex` (from 0) of the PDF `bytes`, drawn on white. The bytes are
  * copied: pdf.js may take the buffer it is given. `label` names the PDF for the
- * password dialog (the user started this read). Rejects when unreadable or locked.
+ * password dialog (the user started this read). `turn` rotates the page
+ * clockwise by that many quarter turns on top of its own rotation. Rejects when
+ * unreadable or locked.
  */
 export async function pdfPagePicture(
   bytes: ArrayBuffer,
   pageIndex: number,
   label?: string,
+  turn: QuarterTurns = 0,
 ): Promise<PagePicture> {
   const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
   const doc = await openPdf(
@@ -63,9 +71,10 @@ export async function pdfPagePicture(
   try {
     const page = await doc.getPage(Math.min(doc.numPages, Math.max(1, pageIndex + 1)));
     const base = page.getViewport({ scale: 1 });
-    const viewport = page.getViewport({
-      scale: Math.min(4, PICTURE_EDGE / Math.max(1, base.width, base.height)),
-    });
+    const scale = Math.min(4, PICTURE_EDGE / Math.max(1, base.width, base.height));
+    const viewport = page.getViewport(
+      turn === 0 ? { scale } : { scale, rotation: (base.rotation + 90 * turn) % 360 },
+    );
     // Obsidian's global createEl gives a detached canvas (see pdf-backdrop.ts).
     const canvas = createEl("canvas");
     canvas.width = Math.max(1, Math.round(viewport.width));

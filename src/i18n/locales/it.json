@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Nessuna copertina",
   "notebooks.cover.colour": "Colore della copertina",
   "notebooks.cover.change": "Cambia copertina",
+  "notebooks.cover.picture": "Immagine",
   "notebooks.explorer.library": "Libreria dei quaderni",
   "notebooks.folder.choose": "Scegli una cartella per il nuovo quaderno",
   "notebooks.welcome.intro": "Quaderni scritti a mano con pagine vere, come in Goodnotes. Ogni quaderno è un file in questo vault, sul tuo dispositivo.",

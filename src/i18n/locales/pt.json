@@ -1299,6 +1299,7 @@
   "notebooks.cover.none": "Sem capa",
   "notebooks.cover.colour": "Cor da capa",
   "notebooks.cover.change": "Mudar a capa",
+  "notebooks.cover.picture": "Imagem",
   "notebooks.explorer.library": "Biblioteca de cadernos",
   "notebooks.folder.choose": "Escolha uma pasta para o novo caderno",
   "notebooks.welcome.intro": "Cadernos manuscritos com páginas a sério, como no Goodnotes. Cada caderno é um ficheiro neste cofre, no seu dispositivo.",

@@ -102,6 +102,7 @@ import { ContentsDrag } from "./contents-drag";
 import { PageDrag } from "./page-drag";
 import { rangeOf } from "./page-drag-model";
 import { isElement, onWindowMoved, winOf } from "./host-window";
+import { pageShowsPicture } from "../model/cover-picture";
 
 export type PageAction =
   | "add-before"
@@ -1288,7 +1289,7 @@ export class PageSidebar {
   invalidateImage(path: string): void {
     const pages = this.doc?.pages ?? [];
     this.thumbs.forEach((view, index) => {
-      if (pages[index]?.images.some((image) => image.path === path)) view.painted = "";
+      if (pages[index] && pageShowsPicture(pages[index], path)) view.painted = "";
     });
     if (this.open) this.schedulePaint();
   }

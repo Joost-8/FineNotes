@@ -333,6 +333,11 @@ export interface SyntheticBackdrop {
   /** Rule colour, hex. Default per ruling. */
   color?: string;
   /**
+   * A cover only: the vault path of a picture drawn over the design, filling
+   * the page (`model/cover-picture.ts`). Missing file: the design shows.
+   */
+  coverImage?: string;
+  /**
    * Paper colour, hex — an axis of its own, as GoodNotes separates "Squared
    * Paper" from "Yellow Paper". Default white.
    */

@@ -11,6 +11,7 @@
 
 import { isTextNoteName, stripTextNoteSuffix } from "./text-note-file";
 import { type InkDocument, type PageGeometry, type PdfBackdrop, isCoverRuling } from "./document";
+import { coverPictureOf } from "./cover-picture";
 import { inkFileSuffix, stripInkSuffix } from "./ink-suffix";
 import { previewCaption, previewPageIndexes } from "./preview-pages";
 import { parseInkFile } from "./serialize";
@@ -47,6 +48,8 @@ export interface LibraryEntry {
    * page is a PDF notebook's.
    */
   pictured?: true;
+  /** The picture a cover page shows (`cover-picture.ts`): Home redraws the cover when that file changes. */
+  coverPicture?: string;
   /**
    * A text note (`Title.note.md`): FineNotes' own kind of note, shelved with
    * the notebooks, its cover and pages drawn from its own blocks.
@@ -301,6 +304,7 @@ export function entryFromDoc(path: string, edited: number, doc: InkDocument | nu
   const covered = first !== undefined && isCoverRuling(first.backdrop.kind);
   const tint = first && "paperColor" in first.backdrop ? first.backdrop.paperColor : undefined;
   const preview = homePreviewPages(doc.pages, covered);
+  const coverPicture = covered ? coverPictureOf(first.backdrop) : null;
   return {
     ...base,
     pages: doc.pages.length - (covered ? 1 : 0),
@@ -311,6 +315,7 @@ export function entryFromDoc(path: string, edited: number, doc: InkDocument | nu
     ...(!covered && first !== undefined && first.backdrop.kind !== "pdf" && hasPicture(first)
       ? { pictured: true as const }
       : {}),
+    ...(coverPicture ? { coverPicture } : {}),
     ...(preview ? { preview } : {}),
   };
 }

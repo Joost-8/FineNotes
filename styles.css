@@ -6108,6 +6108,31 @@ button.goodobsidian-import-help-toggle.clickable-icon {
   color: var(--text-faint);
 }
 
+/* "Picture": the image icon on an empty cover, then the chosen picture, cropped as the cover draws it. */
+.goodobsidian-template-preview.goodobsidian-cover-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+/* Before a picture is chosen it is an empty outline, as "No cover" is; selected, it keeps the shared ring. */
+.goodobsidian-template-card:not(.is-selected) .goodobsidian-cover-picture:not(.has-picture) {
+  border: 1.5px dashed var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.goodobsidian-cover-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.goodobsidian-addpage.goodobsidian-imagemenu-cover {
+  z-index: calc(var(--layer-modal, 50) + 1);
+}
+
 .goodobsidian-coverpicker-colors {
   display: flex;
   flex-wrap: wrap;
