@@ -88,34 +88,42 @@ describe.each(files)("locales/%s", (file) => {
   });
 
   it("has only English's keys, as non-empty strings", () => {
+    const problems: string[] = [];
     for (const [key, text] of Object.entries(table)) {
       const known = Object.prototype.hasOwnProperty.call(english, key) || pluralOther(key) !== null;
-      expect(known, `${code}: ${key} is not an English key`).toBe(true);
-      expect(typeof text, key).toBe("string");
-      expect((text as string).trim(), key).not.toBe("");
+      if (!known) problems.push(`${code}: ${key} is not an English key`);
+      else if (typeof text !== "string" || text.trim() === "")
+        problems.push(`${code}: ${key} is empty or not a string`);
     }
+    expect(problems).toEqual([]);
   });
 
   it("keeps every placeholder of the English text, and adds none", () => {
+    const problems: string[] = [];
     for (const [key, text] of Object.entries(table)) {
       const source = english[key] ?? english[pluralOther(key) ?? ""] ?? "";
       const want = placeholdersOf(source).filter((p) => p !== "count");
       const got = placeholdersOf(text as string).filter((p) => p !== "count");
-      expect(got, `${code}: ${key}`).toEqual(want);
+      if (want.length !== got.length || want.some((w, i) => got[i] !== w)) {
+        problems.push(`${code}: ${key} expected [${want.join(", ")}] got [${got.join(", ")}]`);
+      }
     }
+    expect(problems).toEqual([]);
   });
 
   it("writes {count} in every plural form that stands for more than one number", () => {
     // Russian's "one" is also 21 and 101: only a form that is a single
     // number (English's 1, Arabic's 0 and 2) may spell it out.
     const many = manyNumberForms(code);
+    const problems: string[] = [];
     for (const [key, text] of Object.entries(table)) {
       const form = key.slice(key.lastIndexOf(".") + 1);
       const other = pluralOther(key);
       if (!other || !many.has(form)) continue;
       if (!placeholdersOf(english[other] ?? "").includes("count")) continue;
-      expect(placeholdersOf(text as string), `${code}: ${key}`).toContain("count");
+      if (!placeholdersOf(text as string).includes("count")) problems.push(`${code}: ${key}`);
     }
+    expect(problems).toEqual([]);
   });
 
   it("covers nearly all of English", () => {

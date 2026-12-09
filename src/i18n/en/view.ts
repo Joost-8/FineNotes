@@ -130,6 +130,7 @@ export const view = {
     "FineNotes: this notebook uses something a newer FineNotes added. It stays read-only here, so nothing in it is lost: update FineNotes to edit it.",
   "view.notice.devicePagesSyncing":
     "FineNotes: some of this notebook's pages have not finished syncing, so they may look incomplete. It stays read-only here; they fill in as they arrive.",
+  "view.arrivingPage": "Still syncing from another device",
   "view.clipboardUnavailable": "FineNotes could not use the clipboard here.",
   "view.bookmarkPages": "Bookmark pages",
   "view.removeBookmarks": "Remove bookmarks",
@@ -357,6 +358,7 @@ export const view = {
   "view.sidebar.addPage": "Add page",
   "view.sidebar.addBoard": "Add board",
   "view.sidebar.removeBookmark": "Remove bookmark",
+  "view.sidebar.goToSpot": "Go to bookmark",
   "view.sidebar.bookmarkPage": "Bookmark page",
   "view.sidebar.toggleHeadings": "Show or hide this page's headings",
   "view.sidebar.entryLabel": "{title}, page {page}",
@@ -394,11 +396,13 @@ export const view = {
   "view.sidebar.deleteBoard": "Delete board",
 
   // The ⋯ panel
+  "view.morePanel.layers": "Layers",
   "view.morePanel.clearBoard": "Clear board",
   "view.morePanel.clearPage": "Clear page",
   "view.morePanel.page": "Page {page}",
   "view.morePanel.removeBookmark": "Remove bookmark",
   "view.morePanel.bookmark": "Bookmark page",
+  "view.morePanel.bookmarkSpot": "Bookmark this spot",
   "view.morePanel.copyLink": "Copy link to page",
   "view.morePanel.duplicatePage": "Duplicate page",
   "view.morePanel.changeCover": "Change cover",

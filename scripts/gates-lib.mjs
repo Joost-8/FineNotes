@@ -16,8 +16,39 @@ export const STEPS = [
   { name: "languages", script: "languages:check" },
   { name: "typecheck", script: "typecheck" },
   { name: "test", script: "test" },
-  { name: "build", script: "build" },
+  { name: "build", script: "bundle" },
 ];
+
+/** Heaviest steps first so parallel runs start the long poles at t=0. */
+const SCHEDULE_WEIGHT = {
+  "lint-review": 100,
+  test: 90,
+  format: 80,
+  typecheck: 70,
+  lint: 60,
+  build: 50,
+  "lint-css": 20,
+  languages: 10,
+};
+
+/** Orders steps heaviest-first for parallel scheduling, keeping relative order on ties. */
+export function scheduleSteps(steps) {
+  return steps
+    .map((step, index) => ({ step, index, weight: SCHEDULE_WEIGHT[step.name] ?? 0 }))
+    .sort((a, b) => b.weight - a.weight || a.index - b.index)
+    .map((entry) => entry.step);
+}
+
+/**
+ * Splits a simple single-command npm script into `{ cmd, args }`, or returns
+ * `null` when it contains shell syntax so callers fall back to `npm run`.
+ */
+export function parseScriptCommand(script) {
+  if (typeof script !== "string" || !script.trim()) return null;
+  if (/[&|;<>`$"'\\*?[\]{}()]/.test(script)) return null;
+  const parts = script.trim().split(/\s+/);
+  return { cmd: parts[0], args: parts.slice(1) };
+}
 
 const names = (value) =>
   value
@@ -27,10 +58,20 @@ const names = (value) =>
 
 /**
  * The options of `npm run gates -- …`: `--only a,b`, `--skip a,b` (also
- * `--only=a,b`), `--keep-going`, `--list`, `--help`. Anything else is an error.
+ * `--only=a,b`), `--keep-going`, `--serial`, `--no-cache`, `--list`, `--help`.
+ * Anything else is an error.
  */
 export function parseGateArgs(argv) {
-  const options = { only: null, skip: [], keepGoing: false, list: false, help: false, errors: [] };
+  const options = {
+    only: null,
+    skip: [],
+    keepGoing: false,
+    serial: false,
+    noCache: false,
+    list: false,
+    help: false,
+    errors: [],
+  };
   for (let i = 0; i < argv.length; i++) {
     const [flag, inline] = argv[i].split(/=(.*)/s);
     if (flag === "--only" || flag === "--skip") {
@@ -45,6 +86,10 @@ export function parseGateArgs(argv) {
       }
     } else if (flag === "--keep-going") {
       options.keepGoing = true;
+    } else if (flag === "--serial") {
+      options.serial = true;
+    } else if (flag === "--no-cache") {
+      options.noCache = true;
     } else if (flag === "--list") {
       options.list = true;
     } else if (flag === "--help" || flag === "-h") {

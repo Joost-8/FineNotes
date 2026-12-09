@@ -109,6 +109,7 @@ export const TIP_HANDLERS = {
   darkDesk: [`${MORE}#viewRows`, `${MORE}#deskRow`],
   newBoard: [`${HOME}#openNewMenu`, "src/model/board.ts#boardGrowth"],
   boardsInFile: [`${SIDEBAR}#setBoard`, "src/model/board.ts#newBoardPage"],
+  boardLayers: ["src/view/board-layers-host.ts#toggle", "src/view/layers-panel.ts#render"],
   joinedPages: ["src/model/joined-pages.ts#SetJoinedPages"],
   plainExport: [`${EXPORT}#templateSwitch`],
   pictureExport: [`${EXPORT}#formatControl`],

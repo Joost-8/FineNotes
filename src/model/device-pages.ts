@@ -143,6 +143,29 @@ export type DeviceFileName =
   | { readonly kind: "meta"; readonly device: string }
   | { readonly kind: "page"; readonly device: string };
 
+/** Broader classification of a file in `Pages/<id>/`, including sync-tool conflict copies. */
+export type FolderEntryKind = DeviceFileName | { readonly kind: "conflict" };
+
+/** Sync-tool temp/hidden files to ignore completely. */
+const TEMP_FILE_RE = /^(?:\._|\.~)|(?:\.(?:tmp|bak|partial|part)\.md)$/i;
+
+/** Known sync-tool conflict copy patterns (Syncthing, iCloud, Drive, Dropbox, OneDrive). */
+const CONFLICT_FILE_RE =
+  /(?:\.sync-conflict-|(?:\s|\()conflict(?:ed)?\s*copy|\s+\d+\.md$|\(\d+\)\.md$)/i;
+
+/**
+ * Classify a file name inside `Pages/<id>/`:
+ * - `null` for temp files or non-Markdown files;
+ * - `{ kind: "conflict" }` for sync-tool conflict copies (never lock the notebook);
+ * - `{ kind: "meta" | "page", device }` for normal layout files.
+ */
+export function classifyFolderEntry(name: string): FolderEntryKind | null {
+  if (!name.endsWith(".md") || name.includes("/") || name.includes("\\")) return null;
+  if (TEMP_FILE_RE.test(name)) return null;
+  if (CONFLICT_FILE_RE.test(name)) return { kind: "conflict" };
+  return readDeviceFileName(name);
+}
+
 /**
  * A file name in a page folder read: `_meta.<device>.md` is a device's meta,
  * `<anything>.<device>.md` a page file of that device (the page's id is in
@@ -151,6 +174,7 @@ export type DeviceFileName =
  */
 export function readDeviceFileName(name: string): DeviceFileName | null {
   if (!name.endsWith(".md") || name.includes("/") || name.includes("\\")) return null;
+  if (TEMP_FILE_RE.test(name) || CONFLICT_FILE_RE.test(name)) return null;
   const stem = name.slice(0, -3);
   const dot = stem.lastIndexOf(".");
   if (dot <= 0) return null;
@@ -320,7 +344,22 @@ export function readMetaFile(text: string, device: string): MetaRead | DeviceFil
     seen.add(entry.id);
     const fields: Record<string, unknown> = {};
     for (const name of PAGE_FIELDS) if (entry[name] !== undefined) fields[name] = entry[name];
-    pages.push({ id: entry.id, key: entry.key, c: entry.c, gone: entry.gone === true, fields });
+    let fc: Record<string, number> | undefined;
+    if (isRecord(entry.fc)) {
+      const parsedFc: Record<string, number> = {};
+      for (const name of PAGE_FIELDS) {
+        if (isCount(entry.fc[name])) parsedFc[name] = entry.fc[name];
+      }
+      if (Object.keys(parsedFc).length > 0) fc = parsedFc;
+    }
+    pages.push({
+      id: entry.id,
+      key: entry.key,
+      c: entry.c,
+      gone: entry.gone === true,
+      fields,
+      ...(fc ? { fc } : {}),
+    });
   }
   const files: Record<string, { rev: number; hash: string }> = {};
   if (isRecord(json.files)) {
@@ -335,6 +374,19 @@ export function readMetaFile(text: string, device: string): MetaRead | DeviceFil
 
 // --- The notebook -----------------------------------------------------------------
 
+/**
+ * Read a sync-tool conflict copy inside `Pages/<id>/` as an immutable read-only
+ * page source (using its internal `json.dev`), or `null` if it is not a valid
+ * page file block. Never locks the notebook.
+ */
+export function readConflictPageFile(text: string): PageFileRead | null {
+  const payload = pagePayloadOf(text);
+  const json = jsonOf(payload, "the page");
+  if (problemOf(json) || !isRecord(json) || !isDeviceId(json.dev)) return null;
+  const read = readPageFile(text, json.dev);
+  return typeof read === "string" ? null : { ...read, fromConflict: true };
+}
+
 /** A notebook kept as one file per page per device, read, and what of it is not here yet. */
 export interface DevicePagesLoad {
   readonly doc: InkDocument;
@@ -348,6 +400,8 @@ export interface DevicePagesLoad {
   readonly unreadable: string[];
   /** Files from a newer FineNotes, by vault path. */
   readonly newer: string[];
+  /** Sync-tool conflict copies found in the folder (read-only union sources, never lock). */
+  readonly conflicts: string[];
   /** Whether anything above is not up to date: show the "still syncing" mark. */
   readonly syncing: boolean;
   /** What was read and how it was joined, for the writer (`device-pages-writer`). */
@@ -371,9 +425,16 @@ export function readDevicePagesNotebook(
   const pages: PageFileRead[] = [];
   const unreadable: string[] = [];
   const newer: string[] = [];
+  const conflicts: string[] = [];
   for (const [name, text] of [...files.entries()].sort(([a], [b]) => (a < b ? -1 : 1))) {
-    const kind = readDeviceFileName(name);
+    const kind = classifyFolderEntry(name);
     if (!kind) continue;
+    if (kind.kind === "conflict") {
+      conflicts.push(name);
+      const conflictPage = readConflictPageFile(text);
+      if (conflictPage) pages.push(conflictPage);
+      continue;
+    }
     const read =
       kind.kind === "meta" ? readMetaFile(text, kind.device) : readPageFile(text, kind.device);
     if (read === "newer") newer.push(name);
@@ -391,6 +452,7 @@ export function readDevicePagesNotebook(
     unlisted: union.unlisted,
     unreadable,
     newer,
+    conflicts,
     syncing:
       union.stale.length +
         union.missing.length +
@@ -433,10 +495,14 @@ export function notebookStat(notebook: FileStamp, pages: readonly FileStamp[]): 
  */
 export function devicePagesFolderOfFile(path: string): string | null {
   const name = path.slice(path.lastIndexOf("/") + 1);
-  if (!readDeviceFileName(name)) return null;
+  if (!classifyFolderEntry(name)) return null;
   const folder = folderOf(path);
   const id = folder.slice(folder.lastIndexOf("/") + 1);
   const pages = folderOf(folder);
   const pagesName = pages.slice(pages.lastIndexOf("/") + 1);
-  return folder.includes("/") && pagesName === PAGES_FOLDER && isNotebookId(id) ? folder : null;
+  return folder.includes("/") &&
+    pagesName.toLowerCase() === PAGES_FOLDER.toLowerCase() &&
+    isNotebookId(id)
+    ? folder
+    : null;
 }

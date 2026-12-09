@@ -93,11 +93,14 @@ for (const file of files) {
   const extra = Object.keys(table).filter((k) => !isKnown(k));
   // A plural set counts as there when the language has any of its forms:
   // languages need different ones.
+  const presentBases = new Set();
+  for (const k of Object.keys(table)) {
+    const base = baseOf(k);
+    if (base) presentBases.add(base);
+  }
   const present = (key) => {
     const base = baseOf(key);
-    return base
-      ? Object.keys(table).some((k) => baseOf(k) === base)
-      : typeof table[key] === "string";
+    return base ? presentBases.has(base) : typeof table[key] === "string";
   };
   const missing = [...english].filter((k) => !present(k));
   const noCount = countless(code, table);

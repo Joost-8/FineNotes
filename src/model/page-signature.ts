@@ -7,6 +7,7 @@
  */
 
 import type { Page } from "./document";
+import { LAYERED_LISTS, type Layered, hasLayers } from "./layers";
 import { textStyleKey } from "./text-style";
 
 /**
@@ -48,7 +49,17 @@ export function pageSignature(page: Page): string {
   if (page.tables?.length) parts.push(JSON.stringify(page.tables));
   // A graph is a few expressions and four numbers: every field, likewise.
   if (page.graphs?.length) parts.push(JSON.stringify(page.graphs));
+  // A board's layers decide the order things are painted in (#440): the
+  // stack, and which layer each element is on.
+  if (hasLayers(page)) parts.push(JSON.stringify(page.layers), layerTags(page));
   // An equation is its source and a frame: every field, likewise.
   if (page.equations?.length) parts.push(JSON.stringify(page.equations));
   return parts.join("#");
+}
+
+/** Which layer each element of a board is on, in page order. */
+function layerTags(page: Page): string {
+  return LAYERED_LISTS.map((list) =>
+    ((page[list] ?? []) as Layered[]).map((item) => item.layer ?? "").join(","),
+  ).join("|");
 }

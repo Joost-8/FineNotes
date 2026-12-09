@@ -1235,6 +1235,9 @@ export const notebooks = {
   "notebooks.tips.boardsInFile.title": "Several boards in one file",
   "notebooks.tips.boardsInFile.body":
     "A board's sidebar lists its boards like pages: + adds one. In a notebook, Add page ends with Add board.",
+  "notebooks.tips.boardLayers.title": "Layers on a board",
+  "notebooks.tips.boardLayers.body":
+    "On a board, ⋯ › Layers adds sheets you draw on one at a time: lock the drawing, hide the answers.",
   "notebooks.tips.frameEmbed.title": "Embed part of a board",
   "notebooks.tips.frameEmbed.body":
     "Lasso it and choose Turn into › Frame to embed. Paste the copied link into any note to show just that part.",

@@ -12,6 +12,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BoardLayers } from "../../src/model/board-layers";
 import type { PointerDebugRecord } from "../../src/input/pointer-controller";
 import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/freehand";
 import { PenPrediction } from "../../src/ink/predicted-tail";
@@ -78,7 +79,7 @@ describe("freehand snapping modes", () => {
  * key watch every surface is made with (no Cmd or Ctrl seen yet).
  */
 function surfaceWith(state: State): State {
-  const made = { commandKeys: new CommandKeyWatch() };
+  const made = { commandKeys: new CommandKeyWatch(), boardLayers: new BoardLayers() };
   return Object.assign(Object.create(InkSurface.prototype) as object, made, state) as State;
 }
 

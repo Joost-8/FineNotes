@@ -119,6 +119,8 @@ const ELEMENT_LISTS = new Set([
   "sections",
   "chapters",
   "regions",
+  "layers",
+  "spots",
 ]);
 
 /** What changed since `before`: an empty set when nothing did. */

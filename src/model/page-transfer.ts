@@ -72,6 +72,7 @@ export function prepareTransfer(pages: readonly Page[], dest: InkDocument): Page
   let linkSeq = maxId(all, (p) => p.links ?? [], "l");
   let taskSeq = maxId(all, (p) => p.tasks ?? [], "ck");
   let connectorSeq = maxId(all, (p) => p.connectors ?? [], "cn");
+  let spotSeq = maxId(all, (p) => p.spots ?? [], "bs");
 
   return pages.map((source) => {
     const copy = structuredClone(source);
@@ -97,6 +98,8 @@ export function prepareTransfer(pages: readonly Page[], dest: InkDocument): Page
     for (const equation of copy.equations ?? [])
       equation.id = mintedId(dest) ?? `q${++equationSeq}`;
     for (const comment of copy.comments ?? []) comment.id = mintedId(dest) ?? `cm${++commentSeq}`;
+    // A board's bookmarked spots (FineNotes#440): ids are unique per notebook.
+    for (const spot of copy.spots ?? []) spot.id = mintedId(dest) ?? `bs${++spotSeq}`;
     if (copy.links) {
       const links = copy.links.flatMap((link) => {
         const strokes = link.strokes.flatMap((id) => strokeIds.get(id) ?? []);

@@ -43,6 +43,7 @@ import type { PdfBackdropCache } from "./pdf-backdrop";
 import { t } from "../i18n/translate";
 import { exportMarginsOf } from "../export/export-choice";
 import { coverPictureOf } from "../model/cover-picture";
+import { flattenLayers, hasLayers } from "../model/layers";
 
 /** JPEG quality, in a PDF and a JPG: ink edges stay clean, a PDF slide stays small. */
 const JPEG_QUALITY = 0.9;
@@ -98,6 +99,11 @@ export interface PdfExportSources {
   vectorInk?: boolean;
   /** JPEG quality of picture pages, 0 to 1; {@link JPEG_QUALITY} when absent. */
   jpegQuality?: number;
+  /**
+   * A board's layers hidden on this device, left out of the export
+   * (FineNotes#440); absent takes every layer, as the Companion PDF does.
+   */
+  hiddenLayers?: (page: Page) => ReadonlySet<string>;
 }
 
 /** Whether `page` exports as it is under `margins`, or without its margins. */
@@ -128,10 +134,14 @@ function withTapesOf(page: Page, sources: PdfExportSources): Page {
   return { ...page, strokes: page.strokes.filter((stroke) => !isTape(stroke)) };
 }
 
+const NONE_HIDDEN: ReadonlySet<string> = new Set();
+
 /** `page` as `sources` export it: margins, paper, tapes, and annotations or not. */
 function exportedPage(original: Page, sources: PdfExportSources): Page {
+  // A board's layers in their order, without those hidden here: drawn in one pass.
+  const layered = flattenLayers(original, sources.hiddenLayers?.(original) ?? NONE_HIDDEN);
   // Stripped first: a margin kept "only with ink" is judged without the ink left out.
-  const page = sources.withoutAnnotations ? withoutAnnotations(original) : original;
+  const page = sources.withoutAnnotations ? withoutAnnotations(layered) : layered;
   return withTapesOf(pageOf(page, sources), sources);
 }
 
@@ -167,13 +177,16 @@ export async function exportPagesToPdf(
     // Let the dialog paint its progress before the next page blocks the thread.
     await new Promise((resolve) => window.setTimeout(resolve, 0));
     await options.between?.();
+    // A board with layers goes out as a picture: one vector pass would draw
+    // every layer's ink over every layer's pictures (#440).
+    const asVector = vector && !hasLayers(original);
     if (composer && original.backdrop.kind === "pdf") {
       // Margins and plain paper reach a PDF page here; a picture page gets
       // them in paintForExport, which asks the furniture for the original.
       const page = exportedPage(original, sources);
       try {
         await composer.addPdf(page, () =>
-          vector
+          asVector
             ? renderVectorOverlay(page, sources)
             : renderAnnotationLayers(page, sources, options),
         );
@@ -182,7 +195,7 @@ export async function exportPagesToPdf(
         if (!(error instanceof PdfSourceEncrypted)) throw error;
         await composer.addImage(await renderPageJpeg(original, sources));
       }
-    } else if (composer && vector) {
+    } else if (composer && asVector) {
       const page = exportedPage(original, sources);
       await composer.addLayered(
         page.geometry.width * POINTS_PER_PAGE_PX,

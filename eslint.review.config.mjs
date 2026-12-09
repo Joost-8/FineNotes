@@ -23,7 +23,7 @@ export default [
     files: ["**/*.ts"],
     languageOptions: {
       parserOptions: {
-        projectService: true,
+        project: "./tsconfig.src.json",
         tsconfigRootDir: import.meta.dirname,
       },
     },
