@@ -76,6 +76,19 @@ const ownerDocument = {
   createElement: (name) => (name === "canvas" ? new OffscreenCanvas(1, 1) : null),
 };
 const reply = (id, body, transfer) => self.postMessage({ [TAG]: true, id, ...body }, transfer || []);
+const startOpen = (path, bytes, openId, interactive) => {
+  const task = lib.getDocument({ data: bytes, ownerDocument, ...assets });
+  // A locked PDF: the page asks for its password (pdf-password.ts).
+  task.onPassword = (update, reason) => {
+    const ask = nextAsk++;
+    asks.set(ask, update);
+    self.postMessage({ [TAG]: true, password: true, open: openId, ask, reason });
+  };
+  const entry = { users: 0, interactive, promise: task.promise };
+  docs.set(path, entry);
+  entry.promise.catch(() => docs.get(path) === entry && docs.delete(path));
+  return entry;
+};
 const doc = (path) => {
   const open = docs.get(path);
   if (!open) throw new Error("PDF not open: " + path);
@@ -103,18 +116,19 @@ self.addEventListener("message", async (event) => {
       reply(id, { ok: true });
     } else if (m.type === "open") {
       let open = docs.get(m.path);
-      if (!open) {
-        const task = lib.getDocument({ data: m.bytes, ownerDocument, ...assets });
-        // A locked PDF: the page asks for its password (pdf-password.ts).
-        task.onPassword = (update, reason) => {
-          const ask = nextAsk++;
-          asks.set(ask, update);
-          self.postMessage({ [TAG]: true, password: true, open: id, ask, reason });
-        };
-        open = { users: 0, promise: task.promise };
-        docs.set(m.path, open);
-        open.promise.catch(() => docs.get(m.path) === open && docs.delete(m.path));
+      // A foreground open must not fail on an in-flight background open that
+      // cannot prompt: share it if it unlocks, else open interactively.
+      while (open && !open.interactive && m.interactive) {
+        open.users++;
+        try {
+          return reply(id, { ok: true, pages: (await open.promise).numPages });
+        } catch {
+          open.users--;
+          if (docs.get(m.path) === open) docs.delete(m.path);
+          open = docs.get(m.path);
+        }
       }
+      if (!open) open = startOpen(m.path, m.bytes, id, !!m.interactive);
       open.users++;
       reply(id, { ok: true, pages: (await open.promise).numPages });
     } else if (m.type === "close") {
@@ -330,7 +344,7 @@ export class PdfWorker implements TextWorker {
     const unlock = pdfPasswords.unlock(path, interactive);
     this.unlocks.set(id, unlock);
     try {
-      const reply = await this.call({ type: "open", path, bytes }, [bytes]);
+      const reply = await this.call({ type: "open", path, bytes, interactive }, [bytes]);
       if (reply.ok && reply.pages !== undefined) {
         unlock.opened();
         return reply.pages;
