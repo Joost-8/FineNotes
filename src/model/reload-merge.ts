@@ -30,7 +30,7 @@
 
 import type { InkDocument } from "./document";
 
-/** How many of its own texts a view remembers. */
+/** Default number of its own texts a view remembers (InkView passes 16 for LiveSync). */
 const OWN_TEXTS_MAX = 3;
 
 /**
@@ -40,12 +40,14 @@ const OWN_TEXTS_MAX = 3;
 export class OwnTexts {
   private readonly texts: string[] = [];
 
+  constructor(private readonly limit = OWN_TEXTS_MAX) {}
+
   /** This text was loaded from the file, or written to it. */
   note(text: string): void {
     const at = this.texts.indexOf(text);
     if (at >= 0) this.texts.splice(at, 1);
     this.texts.push(text);
-    if (this.texts.length > OWN_TEXTS_MAX) this.texts.shift();
+    if (this.texts.length > this.limit) this.texts.shift();
   }
 
   /** Whether `text` is one this view loaded or wrote. */

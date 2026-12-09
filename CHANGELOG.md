@@ -86,6 +86,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Sync hardening across Obsidian Sync, iCloud, Google Drive, and Syncthing: commit-after-write page saving prevents phantom missing pages after transient write failures, live reloads merge uncommitted strokes instead of overwriting them, remote missing/stale/conflict files no longer lock the whole notebook read-only, 0-byte initial opens are held with retry backoff, backgrounding flushes unsaved pages within the 2 s debounce window, and an out-of-vault local recovery store keeps rolling backups and an unsaved write-ahead journal on device.
 - Importing from Goodnotes brings its shapes over: lines, rectangles, circles and ellipses, triangles, stars, curves and straight highlighter lines, made with the Shapes tool or by holding the pen. They were dropped without a word before; now each is a FineNotes shape in its own colour and width, where Goodnotes drew it (FineNotes#442).
 - On an iPad with a keyboard, the Pencil no longer lassos with the pen or highlighter in hand after a Cmd shortcut that leaves the app (Cmd+Tab, Cmd+Space, Split View); Cmd or Ctrl lends the lasso only while you hold it (FineNotes#439).
 - A notebook open in two panes on one device (Split right) shows what you
