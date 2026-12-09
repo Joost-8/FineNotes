@@ -130,6 +130,7 @@ export const view = {
     "FineNotes: this notebook uses something a newer FineNotes added. It stays read-only here, so nothing in it is lost: update FineNotes to edit it.",
   "view.notice.devicePagesSyncing":
     "FineNotes: some of this notebook's pages have not finished syncing, so they may look incomplete. It stays read-only here; they fill in as they arrive.",
+  "view.arrivingPage": "Still syncing from another device",
   "view.clipboardUnavailable": "FineNotes could not use the clipboard here.",
   "view.bookmarkPages": "Bookmark pages",
   "view.removeBookmarks": "Remove bookmarks",

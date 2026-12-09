@@ -79,11 +79,15 @@ import { CompanionSession } from "./companion-session";
 import { DotClock, attachDotClock, dotClockOf, idsIn } from "../model/dot-ids";
 import {
   type DevicePagesLoad,
+  classifyFolderEntry,
   devicePagesFolderOf,
   isDevicePagesPayload,
   notebookIdOf,
-  readDeviceFileName,
 } from "../model/device-pages";
+import { directChildName } from "../model/empty-open";
+import { isPageProtectedBySync } from "../model/device-pages-hold";
+import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
+import { SyncController } from "./sync-controller";
 import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
 import {
@@ -833,12 +837,13 @@ const PDF_TAB_OUTLINE_TEXT =
 export class InkView extends TextFileView {
   /** The notebook on screen; a blank one until a file has loaded. */
   private doc: InkDocument;
+  private readonly syncCtrl: SyncController;
   /** The note's Markdown outside the ink block: frontmatter, prose, text layer. */
   private noteBody = "";
   /** Whether the note may be saved over: never while a read is held. */
   private readonly guard = new LoadGuard();
   /** Texts this view loaded or wrote lately: a read of one holds nothing new (FineNotes#273). */
-  private readonly ownTexts = new OwnTexts();
+  private readonly ownTexts = new OwnTexts(16);
   /** The file's text as this view last loaded or wrote it; `null` when not known. */
   private knownText: string | null = null;
   /**
@@ -1148,6 +1153,7 @@ export class InkView extends TextFileView {
       },
       handAnswer: (text, at) => plugin.writeInHand.answerInk(text, at),
     });
+    this.syncCtrl = new SyncController(this.app);
     this.columnNotes = new ColumnNotes({
       app: this.app,
       reader: plugin.handwriting,
@@ -1228,11 +1234,6 @@ export class InkView extends TextFileView {
     if (file === this.file) await this.followDevicePages(file.path);
   }
 
-  /**
-   * The notebook shown moved or was renamed (#274): its page folder is found
-   * at its new place, or taken along from the old one, and saves go there.
-   * What it had not written yet goes to the old place first, and moves with it.
-   */
   private async followDevicePages(path: string): Promise<void> {
     const shown = this.devicePages;
     const id = shown ? notebookIdOf(shown.payload) : null;
@@ -1240,6 +1241,7 @@ export class InkView extends TextFileView {
     const folder = devicePagesFolderOf(path, id);
     if (folder === shown.folder && path === shown.path) return;
     if (!this.guard.locked) await this.saveDevicePages(shown, true);
+    await movePagesFolder(this.app, shown.path, path, id);
     const next = new DevicePagesSession(
       this.app,
       path,
@@ -1251,7 +1253,6 @@ export class InkView extends TextFileView {
     );
     next.writer = shown.writer;
     this.devicePages = next;
-    await movePagesFolder(this.app, shown.path, path, id);
   }
 
   // --- Reading and writing the file ------------------------------------------
@@ -1273,63 +1274,41 @@ export class InkView extends TextFileView {
     return text;
   }
 
-  /** The note's body, its links list brought up to date. */
   private syncedBody(): string {
-    // The text block's links list follows the notebook's handwritten links,
-    // so backlinks and the graph see them (FineNotes#20).
-    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc));
-    // And its checklist follows the notebook's, for the Tasks plugin (2.5).
-    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc));
+    if (this.devicePagesLoading) return this.noteBody;
+    const keep = (this.devicePages?.hold?.arrivingPages.size ?? 0) > 0;
+    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc), keep);
+    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc), keep);
     return this.noteBody;
   }
 
-  /**
-   * These pages changed (ids), or anything did when none are named: save,
-   * and serialise only those pages again.
-   */
   private requestSaveOf(pageIds?: readonly string[]): void {
     if (pageIds) this.encoder.touchIds(this.doc, pageIds);
     else this.encoder.touchAll();
     if (!pageIds) this.changedPages = null;
     else if (this.changedPages) for (const id of pageIds) this.changedPages.add(id);
+    this.syncCtrl?.noteEdit(this.file?.path ?? null, this.doc, pageIds);
     this.saveRequest();
   }
 
-  /** Only the note's text around the ink changed: save it, with every page as cached. */
   private requestBodySave(): void {
     this.saveRequest();
   }
 
-  /**
-   * Obsidian's own save, the only way this view writes its file; nothing
-   * while a load is held (load-guard.ts). Obsidian writes whenever the
-   * view's text differs from what it last read, and the text a held load
-   * was handed is not always that (FineNotes#246), so echoing it back is
-   * not enough: a held load must never write.
-   */
   private async writeFile(clear?: boolean): Promise<void> {
     if (this.guard.locked) return;
     const saving = super.save(clear);
-    // Obsidian sets `data` to what it writes before its first wait, unless
-    // another save is still running: a read of it is this view's own text.
     this.noteOwnText();
     await saving;
     if (clear) return;
     this.noteOwnText();
-    // On disk now: what the next change from elsewhere is measured against.
     if (this.loadedPath !== null && this.file?.path === this.loadedPath) this.knownText = this.data;
   }
 
-  /** Obsidian's `data` is a text this view wrote: remember it as its own (FineNotes#273). */
   private noteOwnText(): void {
     if (typeof this.data === "string" && this.data !== "") this.ownTexts.note(this.data);
   }
 
-  /**
-   * A background save's result: Obsidian's save writes it, `getViewData`
-   * answering with it (Obsidian asks before its first `await`). `behind`:
-   * the notebook changed since, so it is marked unsaved again.
-   */
   private writePrepared(contents: string, behind: boolean): Promise<void> {
     this.preparedContents = contents;
     let saving: Promise<void>;
@@ -1350,76 +1329,59 @@ export class InkView extends TextFileView {
     this.plugin.startup.timed(`notebook loaded, ${kb} KB`, performance.now() - began);
   }
 
-  /**
-   * Load `data`. `reread`: Obsidian read the file again because the vault
-   * said it changed, rather than opening it.
-   */
   private loadViewData(data: string, reread = false): void {
     const sameFile = this.file !== null && this.file.path === this.loadedPath;
     const again = reread && sameFile && !this.guard.locked;
-    // A text this view loaded or wrote itself: nothing new is on disk, so the
-    // notebook, and its undo history, stay as they are (FineNotes#273). Not a
-    // box changed back in a page-file notebook's note, whose ink is elsewhere (#413).
     const own = again && this.ownTexts.has(data);
     if (own && !(this.devicePages && ticksDiff(data, this.knownText))) {
       this.diskReloads.own++;
-      // An older one, perhaps put back by a sync: the file gets this view's again.
       this.saveRequest();
       return;
     }
-    // An empty file, read while something writes it whole (a copy, some
-    // syncs: emptied first, then filled). It holds nothing, and taken as a
-    // notebook it would blank this one; the read of the filled file follows.
-    // Nothing is saved now, or this view would write over that copy.
     if (again && data.trim() === "") {
       this.diskReloads.empty++;
       return;
     }
-    // The same file read again (changed on disk): stay on the tab shown.
     const stayOn = sameFile ? this.activeTab : NOTES_TAB;
-    // What this view has, saved or not, to carry onto the file as it is now.
     const mine = again ? this.sinceKnown() : null;
     const known = again ? this.knownText : null;
     const { body, doc, payload, json } = parseInkFile(data, this.settings.paperWidth);
-    // Kept as one file per page per device: its pages come from their files.
-    // Without an id in its label its folder is unknown: held, as ink that will not load.
     const pageFolder =
       payload !== undefined && isDevicePagesPayload(payload)
         ? this.devicePagesFolder(payload)
         : null;
     if (this.file) rememberNotebookId(this.file.path, payload ? notebookIdOf(payload) : null);
-    // What this view has not written yet goes to its page files before they are read again.
     const previousPages = this.devicePages;
     if (previousPages && sameFile && !this.guard.locked) {
       void this.saveDevicePages(previousPages, true);
     }
+    const ctime = this.file?.stat.ctime ?? 0;
     const held = this.guard.admit({
       text: data,
       bytesOnDisk: this.file?.stat.size ?? 0,
       decoded: doc !== null || pageFolder !== null,
+      justCreated:
+        data.length === 0 && (this.file === null || ctime === 0 || Date.now() - ctime < 5000),
     });
-    // A one-file notebook moves to page files at its first save (#274). What it
-    // holds as read is taken now, before anything changes it (a merge, a relink,
-    // an edit): the first save then only relabels the file and writes what
-    // changed since, at no cost the pen could feel.
+    const f = this.file;
+    this.syncCtrl?.retryEmptyFile(
+      held,
+      f,
+      () => this.file?.path === f?.path && this.guard.locked,
+      (fresh) => this.loadViewData(fresh, true),
+    );
     let moveFrom: NonNullable<typeof this.pendingMove> | null = null;
     if (!pageFolder && doc && !held && payload !== undefined && !doc.practice) {
       const clock = new DotClock(deviceIdOf(this.app));
       clock.raise(idsIn(doc));
-      moveFrom = {
-        payload,
-        clock,
-        writer: DevicePagesWriter.fresh(clock.device, clock, doc),
-      };
+      moveFrom = { payload, clock, writer: DevicePagesWriter.fresh(clock.device, clock, doc) };
     }
     if (held) {
       const newer = payload !== undefined && needsNewerReader(payload);
-      // Shown once when a load is held (see load-guard.ts); the second text is
-      // for a notebook a newer FineNotes wrote with something this one cannot keep.
       new Notice(newer ? t("view.notice.newerFormat") : t("view.notice.heldLoad"), 10000);
     }
     this.noteBody = body;
-    this.doc = doc ?? this.blankNotebook();
+    if (!(again && pageFolder)) this.doc = doc ?? this.blankNotebook();
     if (!sameFile || held) this.ownTexts.forget();
     this.knownText = held ? null : data;
     if (!held) this.ownTexts.note(data);
@@ -1502,16 +1464,13 @@ export class InkView extends TextFileView {
     return id !== null && path ? devicePagesFolderOf(path, id) : null;
   }
 
-  /**
-   * Show a notebook kept as one file per page per device (FineNotes#274)
-   * from its files. When every file is in (nothing still syncing) it can be
-   * written from here on; otherwise it is shown as it is, takes no edits and
-   * writes nothing, and is read again as its files arrive.
-   */
   private async readDevicePages(): Promise<void> {
     const shown = this.devicePages;
     if (!shown) return;
     const read = ++this.devicePagesRead;
+    const startGen = this.syncCtrl?.editGeneration ?? 0;
+    const hadDirty = hasDirtyPages(this.changedPages);
+    const preDoc = this.doc;
     this.devicePagesLoading = true;
     let texts: Map<string, string>;
     try {
@@ -1525,47 +1484,75 @@ export class InkView extends TextFileView {
     try {
       load = shown.load(texts, this.settings.paperWidth);
     } catch {
-      // The notebook file's own payload is cut short: not one this view can write.
       this.devicePages = null;
+      this.guard.hold(this.knownText ?? "");
+      this.syncCtrl?.log("load-guard-hold", "device-pages decode error");
       new Notice(t("view.notice.heldLoad"), 10000);
       return;
     }
-    this.doc = load.doc;
-    // Ticks the note had when it was read, into the pages: else a save unticks them (#413).
-    if (this.ticksPending && !load.syncing) this.adoptTicks(this.ticksPending);
-    if (!load.syncing) this.ticksPending = null;
-    if (load.newer.length > 0) {
+    const reconciled = this.syncCtrl
+      ? this.syncCtrl.reconcileReload(startGen, hadDirty, preDoc, load.doc)
+      : { doc: load.doc, dirtyPages: [], merged: false };
+    this.doc = reconciled.doc;
+    if (reconciled.merged && reconciled.dirtyPages.length > 0) {
+      this.requestSaveOf(reconciled.dirtyPages);
+    }
+    const locked = shown.hold ? shown.hold.locked : load.syncing;
+    const pending = shown.hold ? shown.hold.pendingCount : load.syncing ? 1 : 0;
+    const isNewer = shown.hold ? shown.hold.lockReason === "newer-format" : load.newer.length > 0;
+    if (!locked && this.syncCtrl) {
+      const recovered = await this.syncCtrl.recoverJournalOnOpen(
+        shown.path,
+        this.doc,
+        this.settings.paperWidth,
+      );
+      if (recovered.recoveredStrokes > 0) {
+        this.doc = recovered.doc;
+        this.requestSaveOf(recovered.recoveredPages);
+      }
+      void this.syncCtrl.store.maybeSnapshot(shown.path, this.doc);
+    }
+    if (this.ticksPending && !locked) this.adoptTicks(this.ticksPending);
+    if (!locked) this.ticksPending = null;
+    if (isNewer) {
       if (this.devicePagesNoticed !== shown.path) new Notice(t("view.notice.newerFormat"), 10000);
       this.devicePagesNoticed = shown.path;
-    } else if (load.syncing) {
+    } else if (locked || pending > 0) {
       if (this.devicePagesNoticed !== shown.path) {
         new Notice(t("view.notice.devicePagesSyncing"), 10000);
       }
       this.devicePagesNoticed = shown.path;
     } else {
       this.devicePagesNoticed = null;
-      // Files it points at that moved while it was closed (#14).
       if (this.relinkDoc() > 0) this.requestSave();
-      // Pages from other devices: the companion PDF may be behind them.
       this.companion.changed();
     }
     if (!this.mounted) return;
     this.showDocument();
+    const arriving = shown.hold ? [...shown.hold.arrivingPages] : [];
+    this.surface?.setArrivingPages?.(arriving);
+    this.syncCtrl?.updateStatus(
+      shown.hold
+        ? {
+            hold: shown.hold,
+            onCheckAgain: () => void this.readDevicePages(),
+            onCopyDiagnostics: () => void this.copySyncDiagnostics(),
+            onOpenRecovery: () => this.openLocalRecovery(),
+            onSaveLocalCopy: () => void this.syncCtrl.saveLocalCopy(this.file, this.doc),
+          }
+        : null,
+    );
     this.matchPdfResolution();
     this.applyPendingPage();
   }
 
-  /**
-   * Write this device's page files for what changed: the pages the changes
-   * named, or every page when one did not say, or with `all` (the note is
-   * closing: a last look at everything).
-   */
-  private saveDevicePages(pages: DevicePagesSession, all = false): Promise<void> {
-    const changed = all ? null : this.changedPages;
-    // Decided now, at the call: what changes next is counted for the next save.
-    const saving = pages.save(this.doc, changed);
+  private async saveDevicePages(pages: DevicePagesSession, all = false): Promise<boolean> {
+    const attempted = all ? null : this.changedPages ? new Set(this.changedPages) : null;
     this.changedPages = new Set();
-    return saving;
+    const ok = await pages.save(this.doc, attempted);
+    this.changedPages = dirtyAfterSave(this.changedPages, attempted, ok);
+    this.syncCtrl?.onSaveDone(pages.path, attempted, ok);
+    return ok;
   }
 
   /** Whether the notebook is kept as page files that are still syncing: then it takes no edits. */
@@ -1574,19 +1561,10 @@ export class InkView extends TextFileView {
     return !!this.devicePages && this.devicePages.writer === null;
   }
 
-  /**
-   * Move this single-file notebook to one file per page per device, at its
-   * first save: the notebook as it is becomes the legacy payload, written
-   * once; from then on a save writes only this device's changed pages. Not
-   * for a practice sheet (read as training data) or a load that is held.
-   */
   private moveToDevicePages(): void {
     const path = this.file?.path;
     if (this.devicePages || this.guard.locked || !path || path !== this.loadedPath) return;
     if (this.doc.practice) return;
-    // From the file as read: its payload relabelled, an id from its path and payload,
-    // so two devices moving it at once make the same file. What changed since goes
-    // to this device's page files.
     const move = this.pendingMove;
     const moved = move ? plannedMove(move, path) : null;
     let session: DevicePagesSession;
@@ -1602,7 +1580,6 @@ export class InkView extends TextFileView {
       );
       session.startWith(move.writer, this.doc);
     } else {
-      // Nothing read to move with (a note without ink yet): the notebook as it is.
       const id = randomId();
       session = new DevicePagesSession(
         this.app,
@@ -1618,26 +1595,60 @@ export class InkView extends TextFileView {
     this.textPanel?.load(this.noteBody);
   }
 
-  /**
-   * A file changed: another device's file of the notebook shown is read
-   * again, once the sync settles and the pen is up, after this view's own
-   * changes are written. This device's own files are only ever its writes.
-   */
+  private flushOnHide(): void {
+    this.syncCtrl?.flushJournalNow(this.file?.path ?? null, this.doc);
+    if (this.writeHold.savePending || this.saver.busy || hasDirtyPages(this.changedPages)) {
+      this.syncCtrl?.log("visibility-flush");
+      void this.saveNow(false, true);
+    }
+  }
+
+  copySyncDiagnostics(): Promise<string> {
+    const s = this.devicePages;
+    const opts = {
+      version: this.plugin.manifest.version,
+      deviceId: s?.device ?? deviceIdOf(this.app),
+      notebookPath: this.file?.path ?? "",
+      notebookId: s ? notebookIdOf(s.payload) : null,
+      format: s ? ("device-pages" as const) : ("single-file" as const),
+      guardLocked: this.guard.locked,
+      hold: s?.hold ?? null,
+      load: s?.lastLoad ?? null,
+    };
+    return this.syncCtrl.copyDiagnostics(opts);
+  }
+
+  openLocalRecovery(): void {
+    if (!this.file) return;
+    this.syncCtrl.openRecoveryModal({
+      notebookKey: this.file.path,
+      file: this.file,
+      paperWidth: this.settings.paperWidth,
+      currentDoc: () => this.doc,
+      onMerge: (merged, _added, pages) => {
+        this.doc = merged;
+        this.requestSaveOf(pages.length > 0 ? pages : undefined);
+        if (this.mounted) this.showDocument();
+      },
+    });
+  }
+
   private devicePageChanged(path: string): void {
     const shown = this.devicePages;
-    if (!shown || !path.startsWith(`${shown.folder}/`)) return;
-    const name = path.slice(shown.folder.length + 1);
-    if (!readDeviceFileName(name) || shown.isOwn(name)) return;
+    if (!shown) return;
+    const name = directChildName(shown.folder, path);
+    if (!name || !classifyFolderEntry(name) || shown.isOwn(name)) return;
     window.clearTimeout(this.devicePagesTimer);
     const reread = (): void => {
       this.devicePagesTimer = 0;
       if (this.devicePages !== shown || this.file?.path !== shown.path) return;
-      // Never under a pen that is writing: a little later.
       if (this.penIsDown) {
         this.devicePagesTimer = window.setTimeout(reread, DEVICE_PAGES_SETTLE_MS);
         return;
       }
-      void this.saveDevicePages(shown).then(() => this.readDevicePages());
+      void this.saveDevicePages(shown).then((ok) => {
+        if (ok) void this.readDevicePages();
+      });
     };
     this.devicePagesTimer = window.setTimeout(reread, DEVICE_PAGES_SETTLE_MS);
   }
@@ -1789,6 +1800,11 @@ export class InkView extends TextFileView {
 
   override async onOpen(): Promise<void> {
     this.buildDom();
+    if (typeof this.addAction === "function") {
+      this.syncCtrl?.attachStatusButton(
+        this.addAction("cloud-download", t("view.arrivingPage"), () => {}),
+      );
+    }
     this.mounted = true;
     // A font fetched or read from the vault: boxes set in it wrap anew.
     this.register(
@@ -2067,6 +2083,7 @@ export class InkView extends TextFileView {
   private guides: GuideBinding | null = null;
 
   override async onClose(): Promise<void> {
+    this.syncCtrl?.dispose();
     this.guides?.dispose();
     this.guides = null;
     // onUnloadFile is not reached when the tab closes: its companion is queued here.
@@ -5878,8 +5895,11 @@ export class InkView extends TextFileView {
       // a save the pen put off or one still in the background, made here
       // on the main thread, as it may not get another chance.
       this.recordLastPage();
-      if (this.writeHold.savePending || this.saver.busy) void this.saveNow(false, true);
+      this.flushOnHide();
     });
+    const onPageHide = (): void => this.flushOnHide();
+    win.addEventListener("pagehide", onPageHide);
+    offs.push(() => win.removeEventListener("pagehide", onPageHide));
     // Paste events go to whatever has focus — often the body, outside this
     // view — so they are heard on the document, and taken only while this
     // is the active view. The surface leaves text fields' pastes alone.
@@ -10210,6 +10230,10 @@ export class InkView extends TextFileView {
   private clearPage(): void {
     const surface = this.surface;
     const page = this.doc.pages[surface?.currentPage ?? 0];
+    if (page && this.devicePages?.hold && isPageProtectedBySync(this.devicePages.hold, page.id)) {
+      new Notice(t("view.arrivingPage"));
+      return;
+    }
     if (!surface?.clearStrokes()) return;
     const transcribed = readTextSection(this.noteBody) !== null;
     if (page && transcribed) this.writeTranscripts([{ page, text: "", hash: "" }]);

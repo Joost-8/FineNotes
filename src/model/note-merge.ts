@@ -13,6 +13,7 @@
  * own), so two people writing in one section both keep their ink.
  */
 
+import { type VersionVector, covers, readDot } from "./provenance";
 import { encodeNote } from "./text-note-file";
 import type { InkBlock, NoteBlock, TextNote } from "./text-note";
 
@@ -76,15 +77,24 @@ function sameKeys(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /** Two handwriting sections both changed, put together stroke by stroke over `base`. */
-export function mergeInk(base: InkBlock | null, mine: InkBlock, theirs: InkBlock): InkBlock {
+export function mergeInk(
+  base: InkBlock | null,
+  mine: InkBlock,
+  theirs: InkBlock,
+  theirsVv?: VersionVector,
+): InkBlock {
   const was = new Set(base?.strokes.map((s) => s.id) ?? []);
   const kept = new Set(mine.strokes.map((s) => s.id));
   const there = new Set(theirs.strokes.map((s) => s.id));
   const strokes = [
     // Theirs, less what this device erased.
     ...theirs.strokes.filter((s) => !(was.has(s.id) && !kept.has(s.id))),
-    // And what this device wrote.
-    ...mine.strokes.filter((s) => !was.has(s.id) && !there.has(s.id)),
+    // What this device wrote, PLUS any dot-identified base stroke `theirs` never saw (stale copy).
+    ...mine.strokes.filter((s) => {
+      if (there.has(s.id)) return false;
+      if (!was.has(s.id)) return true;
+      return theirsVv !== undefined && readDot(s.id) !== null && !covers(theirsVv, s.id);
+    }),
   ];
   const paper = base && mine.paper !== base.paper ? mine.paper : theirs.paper;
   const { reading: _reading, paper: _paper, ...rest } = mine;
