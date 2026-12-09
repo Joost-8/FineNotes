@@ -240,11 +240,11 @@ describe("inlineOptionsStartTucked", () => {
 });
 
 describe("inline zoom and pan state helpers", () => {
-  it("disables host finger-scroll passthrough while Zoom and pan is active", () => {
-    expect(inlineFingerScrollsHost(true, false)).toBe(true);
-    expect(inlineFingerScrollsHost(false, false)).toBe(false);
-    expect(inlineFingerScrollsHost(true, true)).toBe(false);
+  it("disables host finger-scroll passthrough while Zoom and pan or Draw with finger is active", () => {
+    expect(inlineFingerScrollsHost(false, false)).toBe(true);
+    expect(inlineFingerScrollsHost(true, false)).toBe(false);
     expect(inlineFingerScrollsHost(false, true)).toBe(false);
+    expect(inlineFingerScrollsHost(true, true)).toBe(false);
   });
 
   it("locks inline width only when Zoom and pan is off", () => {

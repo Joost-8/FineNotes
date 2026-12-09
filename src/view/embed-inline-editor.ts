@@ -730,7 +730,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       },
       {
         onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
-        fingerDrawing: () => !this.onlyStylus,
+        fingerDrawing: () => plugin.fingerDrawing,
+        onPenReturned: () => plugin.setFingerDrawing(false),
         fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
@@ -882,11 +883,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.syncFingerScroll();
   }
 
-  /** With the pen only, a finger scrolls the note across the block; else it draws or pans. */
+  /** Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note across the block. */
   private syncFingerScroll(): void {
     this.stageEl?.toggleClass(
       "is-finger-scroll",
-      inlineFingerScrollsHost(this.onlyStylus, this.inlineZoomPan),
+      inlineFingerScrollsHost(this.req.plugin.fingerDrawing, this.inlineZoomPan),
     );
   }
 

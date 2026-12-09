@@ -52,6 +52,7 @@ describe("EmbedInlineEditor Zoom and pan toggle", () => {
     const onlyStylusChanged = vi.fn();
 
     const editor = Object.create(EmbedInlineEditor.prototype) as {
+      req: { plugin: { fingerDrawing: boolean } };
       onlyStylus: boolean;
       inlineZoomPan: boolean;
       zoomPanBtn: FakeEl | null;
@@ -63,7 +64,8 @@ describe("EmbedInlineEditor Zoom and pan toggle", () => {
       setInlineZoomPan(enabled: boolean): void;
       syncFingerScroll(): void;
     };
-    editor.onlyStylus = true;
+    editor.req = { plugin: { fingerDrawing: false } };
+    editor.onlyStylus = false;
     editor.inlineZoomPan = false;
     editor.zoomPanBtn = zoomBtn;
     editor.stageEl = stageEl;

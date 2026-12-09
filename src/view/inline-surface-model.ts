@@ -67,11 +67,12 @@ export function inlineOptionsStartTucked(keepAcrossTools: boolean, lastOpen: boo
 
 /**
  * Whether finger touches on an inline block pass through to scroll the host
- * Markdown note. In stylus-only mode they do, unless Zoom and pan is active
- * (in which case the inline canvas captures finger pan and pinch).
+ * Markdown note. Whenever "Draw with finger" is off and Zoom and pan is off,
+ * finger drags scroll the host note (while Apple Pencil draws); when Zoom and
+ * pan is active, the inline canvas captures finger pan and two-finger pinch.
  */
-export function inlineFingerScrollsHost(onlyStylus: boolean, zoomPan: boolean): boolean {
-  return onlyStylus && !zoomPan;
+export function inlineFingerScrollsHost(fingerDrawing: boolean, zoomPan: boolean): boolean {
+  return !fingerDrawing && !zoomPan;
 }
 
 /**
