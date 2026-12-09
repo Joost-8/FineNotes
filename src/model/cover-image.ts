@@ -27,6 +27,7 @@ import {
 import { nextImageId } from "./images";
 import { changeCover } from "./notebook-commands";
 import { CompositeCommand } from "./page-commands";
+import { unmarginedGeometry } from "./page-margin";
 import { t } from "../i18n/translate";
 
 /** A picture's size, in its own pixels. */
@@ -163,14 +164,19 @@ export class SetCoverPicture implements Command {
 }
 
 /**
- * The shape the notebook's pages have: the first page of `doc` other than
- * `cover` that is not itself a cover; `null` for a notebook of only a cover.
+ * The shape the notebook's pages have: the paper (without its margin) of the
+ * first page of `doc` other than `cover` that is neither a cover nor a board;
+ * `null` when there is none. A page's margin widens the page, not the
+ * notebook (lesson 2026-12-04), and a board lends no size (2026-12-08).
  */
 export function notebookShape(doc: InkDocument, cover: Page): PageGeometry | null {
   const page = doc.pages.find(
-    (p) => p !== cover && (p.backdrop.kind === "pdf" || !isCoverRuling(p.backdrop.kind)),
+    (p) =>
+      p !== cover &&
+      p.board !== true &&
+      (p.backdrop.kind === "pdf" || !isCoverRuling(p.backdrop.kind)),
   );
-  return page ? { ...page.geometry } : null;
+  return page ? { ...unmarginedGeometry(page) } : null;
 }
 
 /** Whether `page` (a cover) shows a picture, as an image or, from an earlier version, in its backdrop. */

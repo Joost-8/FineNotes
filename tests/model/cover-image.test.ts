@@ -149,6 +149,44 @@ describe("the notebook around a picture cover", () => {
     expect(notebookShape(doc, doc.pages[0])).toEqual({ width: 1024, height: 1448 });
     expect(notebookShape({ ...doc, pages: [doc.pages[0]] }, doc.pages[0])).toBeNull();
   });
+
+  // Reproduced on the Android tablet over the bridge (2026-12-09): a picture,
+  // then Orb, gave a cover 1362 wide next to a page with Margin › Right.
+  it("is the paper's size, not the margin's: a design after a picture keeps the cover's size", () => {
+    const doc = coveredDoc();
+    const ruled = structuredClone(doc.pages[0]);
+    ruled.id = "p2";
+    // Margin on the right: the page grows, the paper keeps its frame.
+    ruled.geometry = { width: 1362, height: 1448 };
+    ruled.backdrop = { kind: "ruled-narrow", frame: { x: 0, y: 0, width: 1024, height: 1448 } };
+    doc.pages.push(ruled);
+    const page = doc.pages[0];
+    placeCoverPicture(doc, page, "a.jpg", { width: 3000, height: 5333 });
+    expect(page.geometry).toEqual({ width: 1024, height: 1820 });
+    expect(notebookShape(doc, page)).toEqual({ width: 1024, height: 1448 });
+    changeCoverDesign(
+      page,
+      { kind: "cover-orb", paperColor: "#1f3a5f" },
+      notebookShape(doc, page),
+    )?.apply(doc);
+    expect(page.geometry).toEqual({ width: 1024, height: 1448 });
+  });
+
+  it("is never a board's size", () => {
+    const doc = coveredDoc();
+    const board = structuredClone(doc.pages[0]);
+    board.id = "p2";
+    board.board = true;
+    board.geometry = { width: 5600, height: 5600 };
+    board.backdrop = { kind: "blank" };
+    const ruled = structuredClone(doc.pages[0]);
+    ruled.id = "p3";
+    ruled.backdrop = { kind: "ruled-narrow" };
+    doc.pages.push(board, ruled);
+    expect(notebookShape(doc, doc.pages[0])).toEqual({ width: 1024, height: 1448 });
+    // Boards only: nothing to go back to, so the cover keeps its own shape.
+    expect(notebookShape({ ...doc, pages: [doc.pages[0], board] }, doc.pages[0])).toBeNull();
+  });
 });
 
 describe("My covers", () => {
