@@ -644,6 +644,17 @@ const DRY_DAMAGE_SHARE = 0.5;
  */
 const WINDOWED_PREVIEW_MAX_SIDE = 2048;
 
+interface ReachEntry {
+  size: number;
+  shape: boolean;
+  heads: boolean;
+  count: number;
+  ends: readonly [number, number, number, number];
+  pts: readonly number[];
+  tilt: readonly number[] | undefined;
+  bounds: Bounds | null;
+}
+
 interface PathEntry {
   /**
    * What it was traced from besides the points array: the pressure setting,
@@ -846,6 +857,12 @@ export class Renderer {
   private previewWindow: ((box: PageBox) => Bounds | null) | null = null;
   private readonly paths = new WeakMap<Stroke, PathEntry>();
   /**
+   * Cheap padded stroke bounds cached separately from {@link paths}, so a tile
+   * can skip strokes outside its region without tracing their `Path2D` runs
+   * first (FineNotes#201).
+   */
+  private readonly reaches = new WeakMap<Stroke, ReachEntry>();
+  /**
    * How far {@link tracePage} has traced each page's ink (`next`), and for
    * which strokes: how many, and the first and last of them.
    */
@@ -860,6 +877,8 @@ export class Renderer {
   private dryLast: { view: DryView; scale: number } | null = null;
   /** Whole paints of the dry layer so far ({@link stats}). */
   private dryWholePaints = 0;
+  /** Whether the last {@link renderDocument} only shifted the dry layer by CSS transform. */
+  private dryMovedOnly = false;
   /**
    * Device px of the dry layer drawn from tiles that changed since it was
    * painted: while the view stays, the next paint draws these alone. A
@@ -1213,6 +1232,11 @@ export class Renderer {
   /** The level tiles are rasterised at; see {@link settle}. */
   get tileLevel(): number {
     return this.level;
+  }
+
+  /** Whether the last dry paint only shifted the canvas by CSS transform (no redraw). */
+  get lastPaintMovedOnly(): boolean {
+    return this.dryMovedOnly;
   }
 
   /** Whether the live zoom differs from the tiles' level (a pinch in flight). */
@@ -1839,7 +1863,11 @@ export class Renderer {
     // `damage` null: paint it all. Else only these px changed since the last paint.
     const { paint, damage, shift } = this.planDry(doc, desk, selection != null);
     this.placeDry(shift);
-    if (damage?.length === 0) return true;
+    if (damage?.length === 0) {
+      this.dryMovedOnly = true;
+      return true;
+    }
+    this.dryMovedOnly = false;
     if (damage === null) this.dryWholePaints++;
     // Mid-zoom only the part in view is painted: the overscan is not seen,
     // and a pinch paints every frame.
@@ -1851,6 +1879,8 @@ export class Renderer {
     const meets = (rect: PixelRect): boolean => !clip || clip.some((d) => rectsMeet(d, rect));
     // Tiles drawn from a stand-in, painted again at the next frame.
     const pending: PixelRect[] = [];
+    // Missing tiles rasterised in this paint (at least one, even past deadline, so progress is guaranteed).
+    let made = 0;
     // Painted in the view the dry layer shows: its overscan included, and
     // kept while a scroll stays inside it.
     const real = { view: this.view, originX: this.originX, screen: this.screen };
@@ -1952,8 +1982,18 @@ export class Renderer {
               }
               continue;
             }
+            // Even with no stand-in, a fresh page cannot rasterise all its
+            // tiles in one moving frame (FineNotes#201: 64 ms peak, 153 tiles
+            // made in whole paints during quick turns). At least one tile is
+            // made per paint so forward progress is guaranteed.
+            if (!transient && late && made > 0) {
+              complete = false;
+              pending.push(placed(tr));
+              continue;
+            }
             tile = this.rasterTile(page, box, tr, level, ink) ?? undefined;
             if (!tile) continue;
+            made++;
           } else if (tile.stale || (tile.soft && now() <= deadline)) {
             // A stale tile whatever the budget: drawn as it is, it would show
             // what changed. A sharper backdrop can wait for the next frame.
@@ -2915,8 +2955,10 @@ export class Renderer {
     shade: InkShade,
     grey = false,
   ): void {
+    const bounds = this.strokeReach(stroke);
+    if (!bounds || !overlaps(bounds, region)) return;
     const entry = this.pathEntry(stroke, usePressure);
-    if (entry.runs.length === 0 || !entry.bounds || !overlaps(entry.bounds, region)) return;
+    if (entry.runs.length === 0) return;
     const faded = this.fadedStrokes.has(stroke.id);
     if (faded) {
       ctx.save();
@@ -2951,8 +2993,10 @@ export class Renderer {
     const paths: Path2D[] = [];
     let first: Stroke | null = null;
     for (const piece of pieces) {
+      const bounds = this.strokeReach(piece);
+      if (!bounds || !overlaps(bounds, region)) continue;
       const entry = this.pathEntry(piece, usePressure);
-      if (entry.runs.length === 0 || !entry.bounds || !overlaps(entry.bounds, region)) continue;
+      if (entry.runs.length === 0) continue;
       runs.push(...entry.runs);
       paths.push(...entry.paths);
       first ??= piece;
@@ -2994,6 +3038,54 @@ export class Renderer {
    * keeps both ends, its count and its width. The fingerprint still catches
    * an array edited in place.
    */
+  /**
+   * Padded bounding box of `stroke` in page space, cached without tracing its
+   * runs or `Path2D`s. Lets a tile skip strokes outside its region cheaply.
+   */
+  private strokeReach(stroke: Stroke): Bounds | null {
+    const pts = stroke.pts;
+    const n = pts.length;
+    const shape = stroke.shape !== undefined;
+    const heads = stroke.heads !== undefined;
+    const tilt = stroke.tilt;
+    const cached = this.reaches.get(stroke);
+    if (
+      cached &&
+      cached.pts === pts &&
+      cached.tilt === tilt &&
+      cached.shape === shape &&
+      cached.heads === heads &&
+      Object.is(cached.size, stroke.size) &&
+      cached.count === n &&
+      Object.is(cached.ends[0], pts[0]) &&
+      Object.is(cached.ends[1], pts[1]) &&
+      Object.is(cached.ends[2], pts[n - 3]) &&
+      Object.is(cached.ends[3], pts[n - 2])
+    ) {
+      return cached.bounds;
+    }
+    let bounds: Bounds | null = null;
+    if (n >= 3) {
+      const b = strokeBounds(stroke);
+      if (b) {
+        // Arrowheads reach sideways past the line's ends; a tilted brush, past its nib.
+        const pad = inkReach(stroke) + (heads ? HEAD_MAX / 2 : 0);
+        bounds = { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
+      }
+    }
+    this.reaches.set(stroke, {
+      size: stroke.size,
+      shape,
+      heads,
+      count: n,
+      ends: [pts[0] ?? 0, pts[1] ?? 0, pts[n - 3] ?? 0, pts[n - 2] ?? 0],
+      pts,
+      tilt,
+      bounds,
+    });
+    return bounds;
+  }
+
   private pathEntry(stroke: Stroke, usePressure: boolean): PathEntry {
     const pressure = pressureFor(stroke.tool, usePressure);
     const pts = stroke.pts;
@@ -3017,16 +3109,10 @@ export class Renderer {
       return cached;
     }
     let runs: InkRun[] = [];
-    let bounds: Bounds | null = null;
+    const bounds = this.strokeReach(stroke);
     if (n >= 3) {
       const shape = stroke.shape !== undefined;
       runs = inkRuns(pts, penOptions(stroke.size, pressure, stroke.nib, stroke.tip), shape, tilt);
-      const b = strokeBounds(stroke);
-      if (b) {
-        // Arrowheads reach sideways past the line's ends; a tilted brush, past its nib.
-        const pad = inkReach(stroke) + (stroke.heads ? HEAD_MAX / 2 : 0);
-        bounds = { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
-      }
     }
     const entry: PathEntry = {
       pressure,

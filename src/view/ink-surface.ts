@@ -7040,11 +7040,21 @@ export class InkSurface {
    */
   private prefetchCoasting(complete: boolean, zooming: boolean): void {
     if (!this.renderer || this.renderer.isTransient) return;
-    const held = this.pinch !== null || this.pressing;
+    const held = this.pinch !== null || this.pressing || this.scroller.isDragging;
     const { remaining, speed } = this.scroller;
-    const still = { complete, held, zooming: zooming || this.zoomTransient };
-    // The cheap questions first: this runs on every moving frame.
-    if (!coasting({ remaining, speed, pdf: this.fixedPages, ...still })) return;
+    const movedOnly = this.turnsPages && this.renderer.lastPaintMovedOnly;
+    if (
+      !coasting({
+        remaining,
+        speed,
+        pdf: this.fixedPages,
+        complete,
+        held,
+        zooming: zooming || this.zoomTransient,
+        movedOnly,
+      })
+    )
+      return;
     const pages = this.pagesToTurnTo();
     // Every page the prefetch would make tiles of, as the renderer itself picks them.
     const near = this.renderer.prefetchPages(this.doc.pages.length, pages);
@@ -12270,13 +12280,16 @@ export class InkSurface {
     });
   }
 
+  private hudLastDraw = 0;
+
   private scheduleHud(): void {
-    if (this.hudFrame !== 0) return;
+    if (this.hudFrame !== 0 || (this.viewMoving && now() - this.hudLastDraw < 100)) return;
     this.hudFrame = this.win.requestAnimationFrame(this.drawHud);
   }
 
   private readonly drawHud = (): void => {
     this.hudFrame = 0;
+    this.hudLastDraw = now();
     this.renderHud();
   };
 
