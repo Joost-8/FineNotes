@@ -435,7 +435,7 @@ export function dragConnector(
 }
 
 /** An elbow's run `run` slid sideways to pass through `p`; an end run gets a new run back to its end. */
-function slideRun(knots: Pt[], run: number, p: Pt): Pt[] {
+export function slideRun(knots: Pt[], run: number, p: Pt): Pt[] {
   const level = isLevel(knots[run], knots[run + 1]);
   const at = (q: Pt): Pt => (level ? { x: q.x, y: p.y } : { x: p.x, y: q.y });
   const out = knots.slice();

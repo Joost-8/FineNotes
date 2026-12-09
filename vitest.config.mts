@@ -71,6 +71,7 @@ export default defineConfig({
         "src/ink/stroke-builder.ts",
         "src/ink/shape-recognizer.ts",
         "src/ink/shape-geometry.ts",
+        "src/ink/linked-connector-edit.ts",
         "src/ink/table-geometry.ts",
         "src/ink/stroke-eraser.ts",
         "src/ink/tilt.ts",

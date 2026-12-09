@@ -19395,10 +19395,41 @@ button.goodobsidian-library-star:active {
   stroke-linejoin: round;
 }
 
-.goodobsidian-connector-mark-end {
-  fill: var(--background-primary);
+.goodobsidian-connector-snap-guide {
   stroke: var(--interactive-accent);
-  stroke-width: 2px;
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.7;
+}
+
+.goodobsidian-connector-pills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-connector-pills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-connector-pill {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.goodobsidian-connector-pill.is-upright {
+  cursor: ew-resize;
+}
+
+.goodobsidian-connector-pill::before {
+  content: "";
+  position: absolute;
+  inset: -18px -12px;
+}
+
+.goodobsidian-connector-pill.is-upright::before {
+  inset: -12px -18px;
 }
 
 /* The eraser pill's titles ("Standard", "All ink") only while it rests along
