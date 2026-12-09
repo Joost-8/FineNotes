@@ -6767,12 +6767,7 @@ export class Toolbar {
     return this.moreButton ?? this.barEl;
   }
 
-  /**
-   * The pen's menu, from its ⌄, a tap on the pen in hand, or the side
-   * button: the laser pointer, and the pen in hand's settings and the pen
-   * gestures behind rows, each a page with a way back. The pen types
-   * themselves are the row in the pen's bar.
-   */
+  /** The pen's menu, from its ⌄, a tap on the pen in hand, or the side button. */
   private openPenMenu(anchor: HTMLElement): void {
     if (this.popoverKind === "pens") {
       this.closePopover();
@@ -6781,6 +6776,8 @@ export class Toolbar {
     const body = this.openPopover("pens", anchor);
     let page: "menu" | "settings" | "gestures" = "menu";
     this.popoverRender = () => {
+      this.popoverCleanup?.();
+      this.popoverCleanup = null;
       body.empty();
       this.popover?.toggleClass("is-pen-gestures", page !== "menu");
       const go =
@@ -6989,38 +6986,34 @@ export class Toolbar {
     this.syncActive();
   }
 
-  /**
-   * Hidden pens: the pens put away from the row, as their glyphs, in the
-   * row's own pen menu only. A tap takes one; held and dragged onto the row
-   * it is back for good (`put-away-drag.ts`). Nothing shows while none are.
-   */
+  /** Hidden pens from the row: tap to choose, hold and drag onto the row to bring back. */
   private renderPutAwayPens(body: HTMLElement): void {
     if (this.practice) return;
     const order = penRowTypes(this.state).map((spec) => spec.id);
-    const inHand = this.activePenType().id;
     const away = putAwayPens(
       order,
       this.state.penTypesHidden,
-      inHand,
+      this.activePenType().id,
       this.penSlotOfState() !== null,
       penTypesOnBar(this.laid()),
     );
     if (away.length === 0) return;
     body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.morePens") });
     const row = body.createDiv({ cls: "goodobsidian-put-away-pens" });
+    const prev = this.popoverCleanup;
+    const disposers: Array<() => void> = [];
     for (const id of away) {
       const spec = PEN_TYPES.find((type) => type.id === id);
       if (!spec) continue;
       const button = row.createEl("button", { cls: "goodobsidian-pentype clickable-icon" });
-      button.append(
-        penGlyph(spec.id, this.shown(this.inkColorOf(spec), spec.tool === "highlighter")),
-      );
+      const ink = this.shown(this.inkColorOf(spec), spec.tool === "highlighter");
+      button.append(penGlyph(spec.id, ink));
       button.setAttribute("aria-label", spec.label);
       button.addEventListener("click", () => {
         this.closePopover();
         this.choosePenType(spec);
       });
-      bindPutAwayDrag(button, {
+      const dispose = bindPutAwayDrag(button, {
         pill: () => this.optionsEl,
         canDrop: () => !this.optionsEl.hasClass("is-collapsed") && this.penRowShown(),
         row: () => this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types"),
@@ -7034,7 +7027,12 @@ export class Toolbar {
           this.setPenTypesHidden(next.hidden);
         },
       });
+      disposers.push(dispose);
     }
+    this.popoverCleanup = () => {
+      for (const dispose of disposers) dispose();
+      prev?.();
+    };
     body.createDiv({ cls: "goodobsidian-popover-divider" });
   }
 
