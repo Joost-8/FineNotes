@@ -9,9 +9,11 @@ import {
   changeCoverDesign,
   coverHasPicture,
   coverImageOf,
+  notebookShape,
   placeCoverPicture,
 } from "../../src/model/cover-image";
 import { type InkDocument, type SyntheticBackdrop, emptyDocument } from "../../src/model/document";
+import { shapePageFor } from "../../src/model/templates";
 import { decodeDocument, encodeDocument } from "../../src/model/serialize";
 import {
   MAX_MY_COVERS,
@@ -36,15 +38,15 @@ describe("a picture cover is a locked image filling a page of the picture's shap
     expect(placeCoverPicture(doc, page, "Covers/sea.jpg", { width: 4000, height: 3000 })).toBe(
       true,
     );
-    // Short side kept, long side the picture's: a landscape picture makes a landscape cover.
-    expect(page.geometry).toEqual({ width: 1365, height: 1024 });
+    // The width is the notebook's, the height the picture's: all of it shows, and the pages still fit alike.
+    expect(page.geometry).toEqual({ width: 1024, height: 768 });
     expect(page.images).toHaveLength(1);
     expect(page.images[0]).toMatchObject({
       path: "Covers/sea.jpg",
       x: 0,
       y: 0,
-      w: 1365,
-      h: 1024,
+      w: 1024,
+      h: 768,
       locked: true,
     });
     expect(page.backdrop).toEqual(cover);
@@ -85,7 +87,7 @@ describe("a picture cover is a locked image filling a page of the picture's shap
     const command = new SetCoverPicture(page, "a.jpg", { width: 4000, height: 3000 });
     command.apply(doc);
     const placed = page.images[0];
-    expect(page.geometry).toEqual({ width: 1365, height: 1024 });
+    expect(page.geometry).toEqual({ width: 1024, height: 768 });
     command.invert(doc);
     expect(page.geometry).toEqual({ width: 1024, height: 1448 });
     expect(page.images).toEqual([]);
@@ -110,7 +112,7 @@ describe("a picture cover is a locked image filling a page of the picture's shap
     expect(page.backdrop).toMatchObject({ kind: "cover-orb", paperColor: "#8a2c2c" });
     command?.invert(doc);
     expect(coverImageOf(page)?.path).toBe("a.jpg");
-    expect(page.geometry).toEqual({ width: 1365, height: 1024 });
+    expect(page.geometry).toEqual({ width: 1024, height: 768 });
     expect(page.backdrop).toEqual(cover);
   });
 
@@ -132,6 +134,20 @@ describe("a picture cover is a locked image filling a page of the picture's shap
     const back = decodeDocument(encodeDocument(doc));
     expect(coverImageOf(back.pages[0])?.path).toBe("Covers/sea.jpg");
     expect(back.pages[0].images[0].locked).toBe(true);
+  });
+});
+
+describe("the notebook around a picture cover", () => {
+  it("keeps its shape: a new page next to the cover does not take the picture's", () => {
+    const doc = coveredDoc();
+    const ruled = structuredClone(doc.pages[0]);
+    ruled.id = "p2";
+    ruled.backdrop = { kind: "ruled-narrow" };
+    doc.pages.push(ruled);
+    placeCoverPicture(doc, doc.pages[0], "a.jpg", { width: 4000, height: 3000 });
+    expect(shapePageFor(doc.pages, 0)).toBe(doc.pages[1]);
+    expect(notebookShape(doc, doc.pages[0])).toEqual({ width: 1024, height: 1448 });
+    expect(notebookShape({ ...doc, pages: [doc.pages[0]] }, doc.pages[0])).toBeNull();
   });
 });
 

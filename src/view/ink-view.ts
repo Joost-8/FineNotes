@@ -595,7 +595,7 @@ import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
 import { coverPictureOption } from "./cover-picture-option";
-import { changeCoverDesign, coverHasPicture } from "../model/cover-image";
+import { changeCoverDesign, coverHasPicture, notebookShape } from "../model/cover-image";
 import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
@@ -9398,7 +9398,7 @@ export class InkView extends TextFileView {
           !coverHasPicture(page);
         if (same) return;
         // A picture on the cover goes, and the page takes the notebook's shape again.
-        const command = changeCoverDesign(page, backdrop, this.doc.pages[1]?.geometry ?? null);
+        const command = changeCoverDesign(page, backdrop, notebookShape(this.doc, page));
         if (command) this.surface.applyCommand(command);
       },
       // A picture is saved beside the notebook, then put on the cover as one undoable change.
@@ -9410,7 +9410,9 @@ export class InkView extends TextFileView {
           notePath: () => this.file?.path,
           imagesFolder: () => this.attachmentFolder("images"),
           apply: (command) => {
-            if (this.surface && !this.isProtected()) this.surface.applyCommand(command);
+            if (!this.surface || this.isProtected()) return false;
+            this.surface.applyCommand(command);
+            return true;
           },
         },
         page,

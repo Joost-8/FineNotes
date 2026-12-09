@@ -6135,6 +6135,10 @@ button.goodobsidian-import-help-toggle.clickable-icon {
   flex: none;
 }
 
+.goodobsidian-coverpicker-mine.is-empty {
+  display: none;
+}
+
 button.goodobsidian-coverpicker-mine-forget.clickable-icon {
   position: absolute;
   top: 2px;
@@ -6146,6 +6150,13 @@ button.goodobsidian-coverpicker-mine-forget.clickable-icon {
   background: var(--background-primary);
   box-shadow: var(--shadow-s);
   color: var(--text-muted);
+}
+
+/* A 44 px target round the small mark, as the colour dots have. */
+.goodobsidian-coverpicker-mine-forget::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
 }
 
 .goodobsidian-addpage.goodobsidian-imagemenu-cover {

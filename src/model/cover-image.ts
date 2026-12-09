@@ -5,8 +5,8 @@
  * locked so a stray pen or finger cannot select or move it.
  *
  * The cover's design and colour stay in the backdrop beneath the picture, so
- * Home still reads the page as a cover, and a missing picture file shows the
- * colour cover. A cover made by an earlier version keeps its picture in the
+ * Home still reads the page as a cover. The picture is a placed image, so a
+ * missing file is drawn as a missing image, as on any page. A cover made by an earlier version keeps its picture in the
  * backdrop (`coverImage`, `cover-picture.ts`); it still shows, and the first
  * change of cover replaces it.
  *
@@ -27,7 +27,6 @@ import {
 import { nextImageId } from "./images";
 import { changeCover } from "./notebook-commands";
 import { CompositeCommand } from "./page-commands";
-import { pdfPageGeometry } from "./scan-commands";
 import { t } from "../i18n/translate";
 
 /** A picture's size, in its own pixels. */
@@ -59,15 +58,18 @@ export function coverImageOf(page: Page): ImageElement | null {
 }
 
 /**
- * The page's shape for a picture of `natural` size: the page's short side
- * kept, the long side the picture's shape (as a PDF's pages are fitted). No
- * size, or one that is not a positive number, leaves the shape as it is.
+ * The page's shape for a picture of `natural` size: the page's width kept,
+ * so the notebook's pages still fit the pane alike, and the height the
+ * picture's, so the whole picture shows, uncropped. No size, or one that is
+ * not a positive number, leaves the shape as it is.
  */
 export function coverPictureGeometry(
   current: PageGeometry,
   natural: PictureSize | null,
 ): PageGeometry {
-  return natural ? pdfPageGeometry(current, natural) : { ...current };
+  const { width, height } = natural ?? { width: 0, height: 0 };
+  if (!(width > 0 && height > 0 && Number.isFinite(width / height))) return { ...current };
+  return { ...current, height: Math.max(1, Math.round((current.width * height) / width)) };
 }
 
 /** The locked picture that fills a page of `geometry`. */
@@ -158,6 +160,17 @@ export class SetCoverPicture implements Command {
     this.page.backdrop = saved.backdrop;
     this.saved = null;
   }
+}
+
+/**
+ * The shape the notebook's pages have: the first page of `doc` other than
+ * `cover` that is not itself a cover; `null` for a notebook of only a cover.
+ */
+export function notebookShape(doc: InkDocument, cover: Page): PageGeometry | null {
+  const page = doc.pages.find(
+    (p) => p !== cover && (p.backdrop.kind === "pdf" || !isCoverRuling(p.backdrop.kind)),
+  );
+  return page ? { ...page.geometry } : null;
 }
 
 /** Whether `page` (a cover) shows a picture, as an image or, from an earlier version, in its backdrop. */

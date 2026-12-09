@@ -28,8 +28,8 @@ export interface CoverPictureHost {
   /** The notebook's path, and its Images folder when it has one. */
   notePath: () => string | undefined;
   imagesFolder: () => string | undefined;
-  /** Apply a command when the notebook may be edited; otherwise nothing happens. */
-  apply: (command: Command) => void;
+  /** Apply a command when the notebook may be edited; false when it was not. */
+  apply: (command: Command) => boolean;
 }
 
 export function coverPictureOption(env: CoverPictureHost, page: Page): CoverPictureOption {
@@ -38,7 +38,7 @@ export function coverPictureOption(env: CoverPictureHost, page: Page): CoverPict
     if (!notePath) return;
     void saveCoverPicture(env.app, choice, notePath, env.imagesFolder()).then((saved) => {
       if (!saved) return;
-      env.apply(new SetCoverPicture(page, saved.path, saved.size));
+      if (!env.apply(new SetCoverPicture(page, saved.path, saved.size))) return;
       rememberMyCover(env.plugin, saved.path);
       done(vaultPictureUrl(env.app, saved.path)?.url ?? "");
     });

@@ -17,7 +17,7 @@ export interface MyCoversStore {
 
 /** `path` is now the newest of My covers. */
 export function rememberMyCover(store: MyCoversStore, path: string): void {
-  store.settings.myCovers = rememberCover(store.settings.myCovers, path);
+  store.settings.myCovers = rememberCover(cleanMyCovers(store.settings.myCovers), path);
   void store.saveSettings();
 }
 
@@ -36,7 +36,7 @@ export function myCoversOption(
     urlOf: (path) => vaultPictureUrl(app, path)?.url ?? null,
     use,
     forget: (path) => {
-      store.settings.myCovers = forgetCover(store.settings.myCovers, path);
+      store.settings.myCovers = forgetCover(cleanMyCovers(store.settings.myCovers), path);
       void store.saveSettings();
     },
   };
