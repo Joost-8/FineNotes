@@ -21,6 +21,7 @@ import { SyncEventRing, type SyncEventKind, buildSyncDiagnostics } from "../mode
 import { buildInkFile } from "../model/serialize";
 import { RecoveryModal } from "./recovery-modal";
 import { RecoveryStore } from "./recovery-store";
+import { type SyncPopoverActions, SyncStatusControl } from "./sync-status-popover";
 
 const JOURNAL_DEBOUNCE_MS = 250;
 
@@ -33,6 +34,7 @@ export class SyncController {
   private pendingJournalPages = new Set<string>();
   private emptyRetryTimer = 0;
   private emptyRetryAttempt = 0;
+  private statusControl: SyncStatusControl | null = null;
 
   constructor(private readonly app: App) {
     const vaultName = typeof app.vault?.getName === "function" ? app.vault.getName() : "default";
@@ -209,10 +211,31 @@ export class SyncController {
     }).open();
   }
 
+  attachStatusButton(buttonEl: HTMLElement): void {
+    this.statusControl?.close();
+    this.statusControl = new SyncStatusControl(buttonEl);
+  }
+
+  updateStatus(actions: SyncPopoverActions | null): void {
+    this.statusControl?.update(actions);
+  }
+
+  async saveLocalCopy(file: TFile | null, doc: InkDocument): Promise<void> {
+    const base = file?.path.replace(/\.notebook\.md$/i, "") ?? "Notebook";
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    const created = await this.app.vault.create(
+      `${base} (copy ${stamp}).notebook.md`,
+      buildInkFile("", doc),
+    );
+    await this.app.workspace.getLeaf(true).openFile(created);
+    new Notice(`Saved local copy: ${created.name}`);
+  }
+
   dispose(): void {
     window.clearTimeout(this.journalTimer);
     window.clearTimeout(this.emptyRetryTimer);
     this.journalTimer = 0;
     this.emptyRetryTimer = 0;
+    this.statusControl?.close();
   }
 }

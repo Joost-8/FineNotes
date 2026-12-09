@@ -7,6 +7,7 @@
  * (when locked) Save a local copy.
  */
 
+import { setIcon } from "obsidian";
 import type { SyncHoldState } from "../model/device-pages-hold";
 
 export interface SyncPopoverActions {
@@ -15,6 +16,91 @@ export interface SyncPopoverActions {
   readonly onCopyDiagnostics: () => void;
   readonly onOpenRecovery: () => void;
   readonly onSaveLocalCopy: () => void;
+}
+
+/**
+ * Quiet sync status button in the view header: completely hidden when synced,
+ * showing `cloud-download` or `cloud-alert` only while pages are arriving or
+ * locked. Tapping toggles the status popover.
+ */
+export class SyncStatusControl {
+  private popoverEl: HTMLElement | null = null;
+  private dismissOff: (() => void) | null = null;
+  private lastActions: SyncPopoverActions | null = null;
+
+  constructor(private readonly buttonEl: HTMLElement) {
+    buttonEl.addClass("is-hidden");
+    buttonEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (this.popoverEl) this.close();
+      else if (this.lastActions) this.open(this.lastActions);
+    });
+  }
+
+  update(actions: SyncPopoverActions | null): void {
+    this.lastActions = actions;
+    const hold = actions?.hold;
+    const show = !!hold && (hold.locked || hold.pendingCount > 0);
+    this.buttonEl.toggleClass("is-hidden", !show);
+    if (!show || !hold) {
+      this.close();
+      return;
+    }
+    setIcon(this.buttonEl, hold.locked ? "cloud-alert" : "cloud-download");
+    this.buttonEl.setAttribute(
+      "aria-label",
+      hold.locked
+        ? "Sync issue — tap for details"
+        : `${hold.pendingCount} ${hold.pendingCount === 1 ? "page" : "pages"} still syncing`,
+    );
+    if (this.popoverEl && actions) renderSyncStatusPopover(this.popoverEl, actions);
+  }
+
+  private open(actions: SyncPopoverActions): void {
+    this.close();
+    const doc = this.buttonEl.ownerDocument;
+    const pop = doc.body.createDiv({ cls: "menu goodobsidian-sync-popover" });
+    const rect = this.buttonEl.getBoundingClientRect();
+    pop.setCssStyles({
+      position: "fixed",
+      top: `${Math.round(rect.bottom + 6)}px`,
+      right: `${Math.max(8, Math.round(doc.defaultView ? doc.defaultView.innerWidth - rect.right : 8))}px`,
+      padding: "10px 12px",
+      zIndex: "var(--layer-popover, 30)",
+    });
+    renderSyncStatusPopover(pop, {
+      ...actions,
+      onCheckAgain: () => {
+        this.close();
+        actions.onCheckAgain();
+      },
+      onCopyDiagnostics: () => {
+        this.close();
+        actions.onCopyDiagnostics();
+      },
+      onOpenRecovery: () => {
+        this.close();
+        actions.onOpenRecovery();
+      },
+      onSaveLocalCopy: () => {
+        this.close();
+        actions.onSaveLocalCopy();
+      },
+    });
+    this.popoverEl = pop;
+    const onDown = (ev: PointerEvent): void => {
+      if (!pop.contains(ev.target as Node) && ev.target !== this.buttonEl) this.close();
+    };
+    doc.addEventListener("pointerdown", onDown, true);
+    this.dismissOff = () => doc.removeEventListener("pointerdown", onDown, true);
+  }
+
+  close(): void {
+    this.dismissOff?.();
+    this.dismissOff = null;
+    this.popoverEl?.remove();
+    this.popoverEl = null;
+  }
 }
 
 export function renderSyncStatusPopover(container: HTMLElement, actions: SyncPopoverActions): void {

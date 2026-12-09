@@ -85,6 +85,7 @@ import {
   notebookIdOf,
 } from "../model/device-pages";
 import { directChildName } from "../model/empty-open";
+import { isPageProtectedBySync } from "../model/device-pages-hold";
 import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
 import { SyncController } from "./sync-controller";
 import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
@@ -1275,8 +1276,9 @@ export class InkView extends TextFileView {
 
   private syncedBody(): string {
     if (this.devicePagesLoading) return this.noteBody;
-    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc));
-    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc));
+    const keep = (this.devicePages?.hold?.arrivingPages.size ?? 0) > 0;
+    this.noteBody = syncLinkIndex(this.noteBody, linkTargets(this.doc), keep);
+    this.noteBody = syncTaskIndex(this.noteBody, notebookTasks(this.doc), keep);
     return this.noteBody;
   }
 
@@ -1527,6 +1529,19 @@ export class InkView extends TextFileView {
     }
     if (!this.mounted) return;
     this.showDocument();
+    const arriving = shown.hold ? [...shown.hold.arrivingPages] : [];
+    this.surface?.setArrivingPages?.(arriving);
+    this.syncCtrl?.updateStatus(
+      shown.hold
+        ? {
+            hold: shown.hold,
+            onCheckAgain: () => void this.readDevicePages(),
+            onCopyDiagnostics: () => void this.copySyncDiagnostics(),
+            onOpenRecovery: () => this.openLocalRecovery(),
+            onSaveLocalCopy: () => void this.syncCtrl.saveLocalCopy(this.file, this.doc),
+          }
+        : null,
+    );
     this.matchPdfResolution();
     this.applyPendingPage();
   }
@@ -1785,6 +1800,11 @@ export class InkView extends TextFileView {
 
   override async onOpen(): Promise<void> {
     this.buildDom();
+    if (typeof this.addAction === "function") {
+      this.syncCtrl?.attachStatusButton(
+        this.addAction("cloud-download", t("view.arrivingPage"), () => {}),
+      );
+    }
     this.mounted = true;
     // A font fetched or read from the vault: boxes set in it wrap anew.
     this.register(
@@ -10210,6 +10230,10 @@ export class InkView extends TextFileView {
   private clearPage(): void {
     const surface = this.surface;
     const page = this.doc.pages[surface?.currentPage ?? 0];
+    if (page && this.devicePages?.hold && isPageProtectedBySync(this.devicePages.hold, page.id)) {
+      new Notice(t("view.arrivingPage"));
+      return;
+    }
     if (!surface?.clearStrokes()) return;
     const transcribed = readTextSection(this.noteBody) !== null;
     if (page && transcribed) this.writeTranscripts([{ page, text: "", hash: "" }]);
