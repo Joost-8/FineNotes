@@ -267,6 +267,7 @@ import {
   layoutNotebook,
   shownBoxes,
 } from "../canvas/page-layout";
+import { readingPointY } from "../canvas/reading-line";
 import { movePagePts, pagesReached } from "../canvas/page-join";
 import {
   MirrorSync,
@@ -6660,7 +6661,7 @@ export class InkSurface {
       this.fixedPages ? t("surface.slideIndicator", counted) : t("surface.pageIndicator", counted),
     );
     const seen = this.visiblePageRect(index);
-    if (seen) this.callbacks.onReadingPoint?.(index, seen.y + seen.h / 3);
+    if (seen) this.callbacks.onReadingPoint?.(index, readingPointY(seen, this.board, scale));
     // A board file counts its boards (discussion #160); one board, nothing to count.
     this.indicatorEl.toggleClass("is-hidden", total === 0 || (this.board && total < 2));
     if (index !== this.pageIndex) {
