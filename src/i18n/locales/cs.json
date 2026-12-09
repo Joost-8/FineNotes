@@ -4110,6 +4110,7 @@
   "notebooks.handwrite.writeInline": "Psát zde",
   "notebooks.handwrite.openInNotebook": "Otevřít v sešitu",
   "notebooks.handwrite.paperTemplate": "Papír",
+  "notebooks.handwrite.zoomPan": "Přiblížení a posun",
   "notebooks.handwrite.done": "Hotovo",
   "notebooks.handwrite.resizeArea": "Změnit velikost oblasti rukopisu",
   "notebooks.handwrite.transparent": "Průhledný",

@@ -3875,6 +3875,7 @@
   "notebooks.handwrite.writeInline": "Rakstīt šeit",
   "notebooks.handwrite.openInNotebook": "Atvērt grāmatiņā",
   "notebooks.handwrite.paperTemplate": "Papīrs",
+  "notebooks.handwrite.zoomPan": "Tālummaiņa un panoramēšana",
   "notebooks.handwrite.done": "Gatavs",
   "notebooks.handwrite.resizeArea": "Mainīt rokraksta apgabala izmēru",
   "notebooks.handwrite.transparent": "Caurspīdīgs",

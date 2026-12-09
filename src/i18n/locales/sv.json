@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "Skriv här",
   "notebooks.handwrite.openInNotebook": "Öppna i anteckningsboken",
   "notebooks.handwrite.paperTemplate": "Papper",
+  "notebooks.handwrite.zoomPan": "Zooma och panorera",
   "notebooks.handwrite.done": "Klar",
   "notebooks.handwrite.resizeArea": "Ändra storlek på skrivytan",
   "notebooks.handwrite.transparent": "Genomskinlig",

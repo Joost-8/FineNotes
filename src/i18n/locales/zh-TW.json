@@ -3756,6 +3756,7 @@
   "notebooks.handwrite.writeInline": "在此書寫",
   "notebooks.handwrite.openInNotebook": "在筆記本中開啟",
   "notebooks.handwrite.paperTemplate": "紙張",
+  "notebooks.handwrite.zoomPan": "縮放與平移",
   "notebooks.handwrite.done": "完成",
   "notebooks.handwrite.resizeArea": "調整手寫區域大小",
   "notebooks.handwrite.transparent": "透明",

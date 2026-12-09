@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "এখানে লিখুন",
   "notebooks.handwrite.openInNotebook": "নোটবুকে খুলুন",
   "notebooks.handwrite.paperTemplate": "কাগজ",
+  "notebooks.handwrite.zoomPan": "জুম ও প্যান",
   "notebooks.handwrite.done": "হয়েছে",
   "notebooks.handwrite.resizeArea": "হাতের লেখার এলাকার আকার বদলান",
   "notebooks.handwrite.transparent": "স্বচ্ছ",

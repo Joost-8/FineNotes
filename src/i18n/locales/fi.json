@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "Kirjoita tähän",
   "notebooks.handwrite.openInNotebook": "Avaa muistikirjassa",
   "notebooks.handwrite.paperTemplate": "Paperi",
+  "notebooks.handwrite.zoomPan": "Zoomaa ja panoroi",
   "notebooks.handwrite.done": "Valmis",
   "notebooks.handwrite.resizeArea": "Muuta käsiala-alueen kokoa",
   "notebooks.handwrite.transparent": "Läpinäkyvä",

@@ -4110,6 +4110,7 @@
   "notebooks.handwrite.writeInline": "Pisz tutaj",
   "notebooks.handwrite.openInNotebook": "Otwórz w notatniku",
   "notebooks.handwrite.paperTemplate": "Papier",
+  "notebooks.handwrite.zoomPan": "Powiększanie i przesuwanie",
   "notebooks.handwrite.done": "Gotowe",
   "notebooks.handwrite.resizeArea": "Zmień rozmiar obszaru pisma",
   "notebooks.handwrite.transparent": "Przezroczysty",

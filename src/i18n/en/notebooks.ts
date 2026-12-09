@@ -1669,6 +1669,7 @@ export const notebooks = {
   "notebooks.handwrite.writeInline": "Write here",
   "notebooks.handwrite.openInNotebook": "Open in notebook",
   "notebooks.handwrite.paperTemplate": "Paper",
+  "notebooks.handwrite.zoomPan": "Zoom and pan",
   "notebooks.handwrite.done": "Done",
   "notebooks.handwrite.resizeArea": "Resize handwriting area",
   "notebooks.handwrite.transparent": "Transparent",

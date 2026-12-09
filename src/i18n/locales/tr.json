@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "Burada yaz",
   "notebooks.handwrite.openInNotebook": "Defterde aç",
   "notebooks.handwrite.paperTemplate": "Kâğıt",
+  "notebooks.handwrite.zoomPan": "Yakınlaştır ve kaydır",
   "notebooks.handwrite.done": "Bitti",
   "notebooks.handwrite.resizeArea": "El yazısı alanını yeniden boyutlandır",
   "notebooks.handwrite.transparent": "Saydam",

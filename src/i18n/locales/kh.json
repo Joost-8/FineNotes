@@ -3756,6 +3756,7 @@
   "notebooks.handwrite.writeInline": "សរសេរនៅទីនេះ",
   "notebooks.handwrite.openInNotebook": "បើកក្នុងសៀវភៅកត់ត្រា",
   "notebooks.handwrite.paperTemplate": "ក្រដាស",
+  "notebooks.handwrite.zoomPan": "ពង្រីក និងរំកិល",
   "notebooks.handwrite.done": "រួចរាល់",
   "notebooks.handwrite.resizeArea": "ប្តូរទំហំតំបន់អក្សរដៃ",
   "notebooks.handwrite.transparent": "ថ្លា",

@@ -12,7 +12,9 @@ import {
 import {
   flashRing,
   inGrowBand,
+  inlineFingerScrollsHost,
   inlineOptionsStartTucked,
+  inlineWidthIsLocked,
 } from "../../src/view/inline-surface-model";
 import { type InlineKeyFacts, inlineKeyVerdict } from "../../src/view/inline-editor-keys";
 import { reusableNoteNotebook } from "../../src/model/inline-sketch";
@@ -234,5 +236,19 @@ describe("inlineOptionsStartTucked", () => {
     expect(inlineOptionsStartTucked(false, false)).toBe(true);
     expect(inlineOptionsStartTucked(true, true)).toBe(false);
     expect(inlineOptionsStartTucked(true, false)).toBe(true);
+  });
+});
+
+describe("inline zoom and pan state helpers", () => {
+  it("disables host finger-scroll passthrough while Zoom and pan is active", () => {
+    expect(inlineFingerScrollsHost(true, false)).toBe(true);
+    expect(inlineFingerScrollsHost(false, false)).toBe(false);
+    expect(inlineFingerScrollsHost(true, true)).toBe(false);
+    expect(inlineFingerScrollsHost(false, true)).toBe(false);
+  });
+
+  it("locks inline width only when Zoom and pan is off", () => {
+    expect(inlineWidthIsLocked(false)).toBe(true);
+    expect(inlineWidthIsLocked(true)).toBe(false);
   });
 });

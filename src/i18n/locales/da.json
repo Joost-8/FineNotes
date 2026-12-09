@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "Skriv her",
   "notebooks.handwrite.openInNotebook": "Åbn i notesbog",
   "notebooks.handwrite.paperTemplate": "Papir",
+  "notebooks.handwrite.zoomPan": "Zoom og panorer",
   "notebooks.handwrite.done": "Færdig",
   "notebooks.handwrite.resizeArea": "Ændr størrelsen på håndskriftsområdet",
   "notebooks.handwrite.transparent": "Gennemsigtig",

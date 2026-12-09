@@ -54,7 +54,12 @@ import { copyPictureToSystemClipboard } from "./picture-clipboard";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { VaultImageCache } from "./image-cache";
 import { sizeObserver } from "./host-window";
-import { inlineOptionsStartTucked } from "./inline-surface-model";
+import {
+  inlineFingerScrollsHost,
+  inlineOptionsStartTucked,
+  inlineSurfaceOnlyStylus,
+  inlineWidthIsLocked,
+} from "./inline-surface-model";
 import { InkSurface } from "./ink-surface";
 import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
@@ -135,6 +140,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private closing: Promise<boolean> | null = null;
   private saveTimer: number | null = null;
   private onlyStylus = false;
+  private inlineZoomPan = false;
+  private zoomPanBtn: HTMLButtonElement | null = null;
   private paperIsDark = false;
   private imageFolder: string | undefined;
   private cleanups: Array<() => void> = [];
@@ -659,6 +666,22 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       });
     }
     if (endGroup) {
+      const zoomBtn = endGroup.createEl("button", {
+        cls: "clickable-icon",
+        attr: {
+          type: "button",
+          "aria-label": t("notebooks.handwrite.zoomPan"),
+          "aria-pressed": "false",
+        },
+      });
+      setIcon(zoomBtn, "zoom-in");
+      zoomBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.setInlineZoomPan(!this.inlineZoomPan);
+      });
+      this.zoomPanBtn = zoomBtn;
+
       const openBtn = endGroup.createEl("button", {
         cls: "clickable-icon",
         attr: { type: "button", "aria-label": t("notebooks.handwrite.openInNotebook") },
@@ -706,7 +729,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         palette,
       },
       {
-        onlyStylusMode: () => this.onlyStylus,
+        onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
         fingerDrawing: () => !this.onlyStylus,
         fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
@@ -724,8 +747,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           if (!expandable) return false;
           return this.maybeGrowHeight(y, buffer);
         },
-        // With the pen only, a finger scrolls the note: the surface leaves its touches alone.
-        fingerScrollsHost: () => this.onlyStylus,
+        // With the pen only, a finger scrolls the note unless Zoom and pan is active.
+        fingerScrollsHost: () => inlineFingerScrollsHost(this.onlyStylus, this.inlineZoomPan),
         onPen: (down) => {
           const now = performance.now();
           if (down) this.hold.penDown(now);
@@ -737,7 +760,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onChange: () => {
           this.revision++;
           this.syncPaper();
-          if (expandable) this.maybeGrowHeight();
+          if (expandable && !this.inlineZoomPan) this.maybeGrowHeight();
           this.syncUndoRedo();
           this.scheduleSave();
         },
@@ -847,9 +870,24 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     });
   }
 
-  /** With the pen only, a finger scrolls the note across the block; else it draws. */
+  /** Toggle in-place zoom and pan inside the inline block's viewport. */
+  private setInlineZoomPan(enabled: boolean): void {
+    if (this.inlineZoomPan === enabled) return;
+    this.inlineZoomPan = enabled;
+    this.zoomPanBtn?.toggleClass("is-active", enabled);
+    this.zoomPanBtn?.setAttr("aria-pressed", enabled ? "true" : "false");
+    this.stageEl?.toggleClass("is-zoom-pan", enabled);
+    this.surface?.setInlineWidthLocked(inlineWidthIsLocked(enabled));
+    this.surface?.onlyStylusChanged();
+    this.syncFingerScroll();
+  }
+
+  /** With the pen only, a finger scrolls the note across the block; else it draws or pans. */
   private syncFingerScroll(): void {
-    this.stageEl?.toggleClass("is-finger-scroll", this.onlyStylus);
+    this.stageEl?.toggleClass(
+      "is-finger-scroll",
+      inlineFingerScrollsHost(this.onlyStylus, this.inlineZoomPan),
+    );
   }
 
   private isTransparent(): boolean {
@@ -1254,6 +1292,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     if (this.disposed) return;
     this.disposed = true;
     this.closed = true;
+    this.inlineZoomPan = false;
+    this.zoomPanBtn = null;
     this.resizeFinish?.(false);
     this.guides?.dispose();
     this.guides = null;

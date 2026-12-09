@@ -64,3 +64,28 @@ export function flashRing(
 export function inlineOptionsStartTucked(keepAcrossTools: boolean, lastOpen: boolean): boolean {
   return keepAcrossTools ? !lastOpen : true;
 }
+
+/**
+ * Whether finger touches on an inline block pass through to scroll the host
+ * Markdown note. In stylus-only mode they do, unless Zoom and pan is active
+ * (in which case the inline canvas captures finger pan and pinch).
+ */
+export function inlineFingerScrollsHost(onlyStylus: boolean, zoomPan: boolean): boolean {
+  return onlyStylus && !zoomPan;
+}
+
+/**
+ * Whether the inline `InkSurface` itself should ignore finger touches.
+ * While Zoom and pan is active in stylus-only mode, `fingerDrawing` stays
+ * false so fingers never draw, while `onlyStylusMode` yields false so fingers
+ * can pan and two-finger pinch-zoom (Apple Pencil still draws with palm
+ * rejection).
+ */
+export function inlineSurfaceOnlyStylus(onlyStylus: boolean, zoomPan: boolean): boolean {
+  return onlyStylus && !zoomPan;
+}
+
+/** Whether an inline block's surface keeps its width locked at 1x fit-width. */
+export function inlineWidthIsLocked(zoomPan: boolean): boolean {
+  return !zoomPan;
+}

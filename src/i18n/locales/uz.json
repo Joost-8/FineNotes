@@ -3876,6 +3876,7 @@
   "notebooks.handwrite.writeInline": "Shu yerda yozish",
   "notebooks.handwrite.openInNotebook": "Daftarda ochish",
   "notebooks.handwrite.paperTemplate": "Qogʻoz",
+  "notebooks.handwrite.zoomPan": "Masshtab va siljitish",
   "notebooks.handwrite.done": "Tayyor",
   "notebooks.handwrite.resizeArea": "Qoʻlyozma hududi oʻlchamini oʻzgartirish",
   "notebooks.handwrite.transparent": "Shaffof",

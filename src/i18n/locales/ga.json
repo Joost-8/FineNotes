@@ -4227,6 +4227,7 @@
   "notebooks.handwrite.writeInline": "Scríobh anseo",
   "notebooks.handwrite.openInNotebook": "Oscail sa leabhar nótaí",
   "notebooks.handwrite.paperTemplate": "Páipéar",
+  "notebooks.handwrite.zoomPan": "Zúmáil agus panáil",
   "notebooks.handwrite.done": "Déanta",
   "notebooks.handwrite.resizeArea": "Athraigh méid limistéar na lámhscríbhneoireachta",
   "notebooks.handwrite.transparent": "Trédhearcach",

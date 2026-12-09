@@ -4110,6 +4110,7 @@
   "notebooks.handwrite.writeInline": "Пісаць тут",
   "notebooks.handwrite.openInNotebook": "Адкрыць у сшытку",
   "notebooks.handwrite.paperTemplate": "Папера",
+  "notebooks.handwrite.zoomPan": "Маштаб і перамяшчэнне",
   "notebooks.handwrite.done": "Гатова",
   "notebooks.handwrite.resizeArea": "Змяніць памер вобласці почырку",
   "notebooks.handwrite.transparent": "Празрыстая",
