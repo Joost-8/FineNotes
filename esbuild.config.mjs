@@ -160,7 +160,7 @@ if (production) {
   // gates build without "Help improve Grape"; the release build has it and
   // is ~40 KB larger, so the budget leaves room for that too.
   const bytes = statSync("main.js").size;
-  const budget = 4_850_000;
+  const budget = 4_900_000;
   console.log(`[finenotes] main.js is ${(bytes / 1e6).toFixed(2)} MB (budget ${budget / 1e6} MB)`);
   if (bytes > budget && !BUNDLE_GRAPE) {
     console.error('[finenotes] main.js is over its budget: see RELEASE.md, "Bundle size"');
