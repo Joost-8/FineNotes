@@ -4367,6 +4367,10 @@ button.goodobsidian-nav-back.clickable-icon {
   opacity: 1;
 }
 
+.goodobsidian-art-svg .ga-lib-mid {
+  opacity: 0.55;
+}
+
 .goodobsidian-art-svg .ga-swap-wrap {
   transform: scale(0.78) rotate(-6deg);
   opacity: 0;

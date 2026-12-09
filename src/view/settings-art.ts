@@ -83,6 +83,41 @@ const LUCIDE_GEAR: ArtShape[] = [
   dot("ga-line", 12, 12, 3),
 ];
 
+/** Stock Lucide folder (24x24). */
+const LUCIDE_FOLDER: ArtShape[] = [
+  path(
+    "ga-outline",
+    "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
+  ),
+];
+
+/** Stock Lucide open folder (24x24). */
+const LUCIDE_FOLDER_OPEN: ArtShape[] = [
+  path(
+    "ga-outline",
+    "m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2",
+  ),
+];
+
+/** Stock Lucide notebook (24x24). */
+const LUCIDE_NOTEBOOK: ArtShape[] = [
+  rect("ga-accent-tint", 4, 2, 16, 20, 2),
+  rect("ga-accent-thin", 4, 2, 16, 20, 2),
+  path("ga-accent-thin", "M2 6h4M2 10h4M2 14h4M2 18h4M16 2v20"),
+];
+
+/** Native FineNotes Library icon (`ICON_LIBRARY_SVG` in `constants.ts`, 24x24). */
+const NATIVE_LIBRARY: ArtShape[] = [
+  rect("ga-accent-solid", 3, 4, 5, 16, 1.2),
+  rect("ga-accent-solid ga-lib-mid", 9.5, 2.5, 5, 17.5, 1.2),
+  {
+    tag: "g",
+    attrs: { transform: "rotate(-12 18.5 12.5)" },
+    kids: [rect("ga-accent-line", 16, 5, 5, 15, 1.2)],
+  },
+  path("ga-accent-line", "M2 21.5h20"),
+];
+
 /** The Colours drawing's group, which wears the chosen palette's preview class. */
 const PALETTE_PREVIEW = "ga-palette goodobsidian-look-preview";
 
@@ -408,42 +443,34 @@ export const ART = {
   ],
   ownFolder: [
     rect("ga-surface", 1, 1, 70, 46, 7),
-    // A notebook, and the folder it gets (or the one it shares).
+    // Stock Lucide notebook and folder (open when on, closed when off).
     group("ga-own-nb", [
-      rect("ga-accent-tint", 11.5, 15, 14, 18, 1.5),
-      rect("ga-accent-crisp", 11.5, 15, 14, 18, 1.5),
-      path("ga-accent-crisp", "M9.5 19.5H13.2M9.5 24H13.2M9.5 28.5H13.2"),
+      {
+        tag: "g",
+        attrs: { transform: "translate(8 13.5) scale(0.88)" },
+        kids: LUCIDE_NOTEBOOK,
+      },
     ]),
     path("ga-accent-thin ga-slide-right", "M29 24H37.5M34.5 21L37.5 24L34.5 27", "own=on"),
     group(
       "ga-folder-open-wrap",
       [
-        path(
-          "ga-folder-tab",
-          "M43.36 30.66V17.22A1.68 1.68 0 0 1 45.04 15.54H50.3L52.32 18.34H60.72A1.68 1.68 0 0 1 62.4 20.02V22.26H47.39A1.68 1.68 0 0 0 45.82 23.38Z",
-        ),
-        path(
-          "ga-outline",
-          "M43.36 30.66V17.22A1.68 1.68 0 0 1 45.04 15.54H50.3L52.32 18.34H60.72A1.68 1.68 0 0 1 62.4 20.02V22.26",
-        ),
-        path(
-          "ga-outline",
-          "M43.36 30.66L45.82 23.38A1.68 1.68 0 0 1 47.39 22.26H62.18A1.34 1.34 0 0 1 63.52 23.94L61.73 30.88A1.68 1.68 0 0 1 60.05 32.34H45.04A1.68 1.68 0 0 1 43.36 30.66Z",
-        ),
+        {
+          tag: "g",
+          attrs: { transform: "translate(42 13.5) scale(0.88)" },
+          kids: LUCIDE_FOLDER_OPEN,
+        },
       ],
       "own=on",
     ),
     group(
       "ga-folder-closed-wrap",
       [
-        path(
-          "ga-folder-tab",
-          "M43.65 20.43V17.8A1.58 1.58 0 0 1 45.23 16.23H50.16L52.05 18.85H60.98A1.58 1.58 0 0 1 62.55 20.43Z",
-        ),
-        path(
-          "ga-outline",
-          "M43.65 17.8A1.58 1.58 0 0 1 45.23 16.23H50.16L52.05 18.85H60.98A1.58 1.58 0 0 1 62.55 20.43V30.4A1.58 1.58 0 0 1 60.98 31.98H45.23A1.58 1.58 0 0 1 43.65 30.4Z",
-        ),
+        {
+          tag: "g",
+          attrs: { transform: "translate(42 13.5) scale(0.88)" },
+          kids: LUCIDE_FOLDER,
+        },
       ],
       "own=off",
     ),
@@ -467,17 +494,15 @@ export const ART = {
     rect("ga-chrome-part", 10, 7.5, 6, 6, 1.5),
     rect("ga-chrome-part", 20, 7.5, 6, 6, 1.5),
     rect("ga-chrome-part", 30, 7.5, 6, 6, 1.5),
-    // The Library button: three books on a shelf.
+    // Native FineNotes Library icon (`ICON_LIBRARY_SVG`).
     group(
       "ga-drop-in",
       [
-        path("ga-accent-tint", "M57.6 6.2L60.2 5.6L62.2 14.8L59.6 15.4Z"),
-        rect("ga-accent-crisp", 49.5, 5.4, 2.8, 10.2, 0.7),
-        rect("ga-accent-crisp", 53.5, 6.8, 2.8, 8.8, 0.7),
-        path(
-          "ga-accent-crisp",
-          "M57.6 6.2L59.8 5.6A0.7 0.7 0 0 1 60.6 6.2L62.4 14.4A0.7 0.7 0 0 1 61.8 15.2L59.6 15.7A0.7 0.7 0 0 1 58.8 15.1L57 6.9A0.7 0.7 0 0 1 57.6 6.2Z",
-        ),
+        {
+          tag: "g",
+          attrs: { transform: "translate(49.5 4.5) scale(0.5)" },
+          kids: NATIVE_LIBRARY,
+        },
       ],
       "library=on",
     ),
@@ -488,23 +513,22 @@ export const ART = {
     group(
       "ga-swap-wrap",
       [
-        rect("ga-accent-tint", 26.25, 10.5, 21, 27, 2.25),
-        rect("ga-accent-crisp", 26.25, 10.5, 21, 27, 2.25),
-        path("ga-accent-crisp", "M23.25 17.25H28.8M23.25 24H28.8M23.25 30.75H28.8"),
+        {
+          tag: "g",
+          attrs: { transform: "translate(23 11) scale(1.08)" },
+          kids: LUCIDE_NOTEBOOK,
+        },
       ],
       "folders=on",
     ),
     group(
       "ga-swap-wrap",
       [
-        path(
-          "ga-folder-tab",
-          "M22.15 19.18V15.3A2.33 2.33 0 0 1 24.48 12.98H31.76L34.55 16.85H47.73A2.33 2.33 0 0 1 50.05 19.18Z",
-        ),
-        path(
-          "ga-outline",
-          "M22.15 15.3A2.33 2.33 0 0 1 24.48 12.98H31.76L34.55 16.85H47.73A2.33 2.33 0 0 1 50.05 19.18V33.9A2.33 2.33 0 0 1 47.73 36.23H24.48A2.33 2.33 0 0 1 22.15 33.9Z",
-        ),
+        {
+          tag: "g",
+          attrs: { transform: "translate(23 11) scale(1.08)" },
+          kids: LUCIDE_FOLDER,
+        },
       ],
       "folders=off",
     ),
