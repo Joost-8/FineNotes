@@ -719,6 +719,7 @@ import {
 } from "../canvas/selection-turn";
 import {
   type BarrelAction,
+  type PressContext,
   type PressInput,
   barrelActionOf,
   barrelErasesOnHover,
@@ -726,6 +727,7 @@ import {
   pressOverride,
   stylusButtonDown,
 } from "../input/pen-modifiers";
+import { CommandKeyWatch } from "../input/command-key";
 import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/laser-trail";
 import { LaserPainter } from "../canvas/laser-paint";
 import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
@@ -2487,6 +2489,8 @@ export class InkSurface {
   private touchPanning = false;
   /** Space is held: pen and mouse pan (FineNotes#7). */
   private handHeld = false;
+  /** Cmd and Ctrl as this window's own key events show them (FineNotes#439). */
+  private readonly commandKeys = new CommandKeyWatch();
   /**
    * What the press under way does instead of the tool in hand, because a
    * key or a stylus button was held as it came down (`pen-modifiers.ts`,
@@ -3786,7 +3790,9 @@ export class InkSurface {
     };
     win.addEventListener("blur", onLeave);
     doc.addEventListener("visibilitychange", onVisibility);
+    const keysOff = this.commandKeys.listen(win, doc);
     this.windowListeners = () => {
+      keysOff();
       vv?.removeEventListener("resize", onViewport);
       vv?.removeEventListener("scroll", onViewport);
       win.removeEventListener("blur", onLeave);
@@ -9830,7 +9836,7 @@ export class InkSurface {
     const at = this.toLayout(event.clientX, event.clientY);
     const onPage = boxAtPoint(this.pageLayout, at.x, at.y) !== null;
     const press = this.withoutBoundButton(buttons);
-    const route = pressOverride(press, { mac: macKeys(), barrel: this.barrel(), onPage });
+    const route = pressOverride(press, this.pressContext(press, onPage));
     if (route === "ignore") return "ignore";
     // The hand tool moves the page wherever the pointer lands, as space does,
     // but it stays chosen until another tool is picked. A lent tool (the
@@ -9901,11 +9907,7 @@ export class InkSurface {
   private pressOverrideOf(press: PressInput): LentTool | null {
     // Typing keeps its keys: Shift is a capital there, not an eraser.
     if (this.editingTextView() || this.cellEdit) return null;
-    const lent = pressOverride(this.withoutBoundButton(press), {
-      mac: macKeys(),
-      barrel: this.barrel(),
-      onPage: true,
-    });
+    const lent = pressOverride(this.withoutBoundButton(press), this.pressContext(press, true));
     // A practice file has the pen and the eraser only.
     if (this.practice && lent === "select") return null;
     return lent === "eraser" || lent === "select" || lent === "zoom" ? lent : null;
@@ -9913,6 +9915,12 @@ export class InkSurface {
 
   private barrel(): BarrelAction {
     return barrelActionOf(this.callbacks.barrelAction?.());
+  }
+
+  /** What a press lands on, for `pressOverride`; Cmd or Ctrl as this window saw it. */
+  private pressContext(press: PressInput, onPage: boolean): PressContext {
+    const mac = macKeys();
+    return { mac, commandHeld: this.commandKeys.agrees(press, mac), barrel: this.barrel(), onPage };
   }
 
   /**
@@ -11171,7 +11179,7 @@ export class InkSurface {
       return "ignore";
     }
     if (stylusButtonDown(buttons)) this.stylusMenuUntil = now() + STYLUS_MENU_MS;
-    const route = pressOverride(buttons, { mac: macKeys(), barrel: this.barrel(), onPage: true });
+    const route = pressOverride(buttons, this.pressContext(buttons, true));
     return route === "ignore" || route === "pan" ? "ignore" : "draw";
   }
 
@@ -12144,6 +12152,7 @@ export class InkSurface {
         penHover: this.pointerInput?.penReport() ?? [],
         penSeen: this.pointerInput?.hoverSummary() ?? null,
         keys: this.keyLog.report(),
+        commandKeys: this.commandKeys.report(),
         strokes: this.diagnostics,
       },
       null,

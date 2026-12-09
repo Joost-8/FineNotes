@@ -307,6 +307,40 @@ describe("one notebook in two views on one device (#426)", () => {
     await right.session.save(right.doc, new Set(["p1"]));
     expect(onDisk(files, text, folder)).toEqual(["s1", mine.id, other.id].sort());
   });
+
+  it("keeps a carried stroke when its first write fails and a later save retries", async () => {
+    const folder = "Pages/m4";
+    const { app, files } = vault();
+    const text = payload("m4");
+    const left = await open(app, text, folder);
+    const right = await open(app, text, folder);
+    const other = stroke(left.doc);
+    left.doc.pages[0].strokes.push(other);
+    await left.session.save(left.doc, new Set(["p1"]));
+
+    const mine = stroke(right.doc);
+    right.doc.pages[0].strokes.push(mine);
+    const realModify = app.vault.modify;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    let failOnce = true;
+    app.vault.modify = async (file: { path: string }, content: string) => {
+      if (failOnce) {
+        failOnce = false;
+        throw new Error("transient write failure");
+      }
+      await realModify(file, content);
+    };
+    try {
+      await right.session.save(right.doc, new Set(["p1"]));
+      const more = stroke(right.doc);
+      right.doc.pages[0].strokes.push(more);
+      await right.session.save(right.doc, new Set(["p1"]));
+      expect(onDisk(files, text, folder)).toEqual(["s1", other.id, mine.id, more.id].sort());
+    } finally {
+      app.vault.modify = realModify;
+      errorSpy.mockRestore();
+    }
+  });
 });
 
 /** The pages a view reading the folder afresh would show. */
