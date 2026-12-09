@@ -509,7 +509,7 @@ import {
   pushRecent,
   shapePageFor,
 } from "../model/templates";
-import { SetSingle, changeCover } from "../model/notebook-commands";
+import { SetSingle } from "../model/notebook-commands";
 import {
   boardDrawing,
   boardDrawingBox,
@@ -595,8 +595,8 @@ import {
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
-import { chooseCoverPicture, saveCoverPicture, vaultPictureUrl } from "./cover-picture-pick";
-import { coverPictureOf, withCoverPicture } from "../model/cover-picture";
+import { coverPictureOption } from "./cover-picture-option";
+import { changeCoverDesign, coverHasPicture, notebookShape } from "../model/cover-image";
 import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
 import { rulerSettingsOf } from "../canvas/ruler-geometry";
@@ -9426,32 +9426,28 @@ export class InkView extends TextFileView {
           now.kind !== "pdf" &&
           now.kind === backdrop.kind &&
           now.paperColor === backdrop.paperColor &&
-          coverPictureOf(now) === coverPictureOf(backdrop);
+          !coverHasPicture(page);
         if (same) return;
-        const command = changeCover(page, backdrop);
+        // A picture on the cover goes, and the page takes the notebook's shape again.
+        const command = changeCoverDesign(page, backdrop, notebookShape(this.doc, page));
         if (command) this.surface.applyCommand(command);
       },
       // A picture is saved beside the notebook, then put on the cover as one undoable change.
-      picture: {
-        shown: vaultPictureUrl(this.app, coverPictureOf(page.backdrop) ?? "")?.url ?? null,
-        choose: (at, done) =>
-          chooseCoverPicture(this.app, at, this.contentEl, (choice) => {
-            const file = this.file;
-            if (!file) return;
-            void saveCoverPicture(
-              this.app,
-              choice,
-              file.path,
-              this.attachmentFolder("images"),
-            ).then((path) => {
-              const now = page.backdrop;
-              if (!path || now.kind === "pdf" || !this.surface || this.isProtected()) return;
-              const command = changeCover(page, withCoverPicture(now, path));
-              if (command) this.surface.applyCommand(command);
-              done(vaultPictureUrl(this.app, path)?.url ?? "");
-            });
-          }),
-      },
+      picture: coverPictureOption(
+        {
+          app: this.app,
+          host: this.contentEl,
+          plugin: this.plugin,
+          notePath: () => this.file?.path,
+          imagesFolder: () => this.attachmentFolder("images"),
+          apply: (command) => {
+            if (!this.surface || this.isProtected()) return false;
+            this.surface.applyCommand(command);
+            return true;
+          },
+        },
+        page,
+      ),
     });
     this.coverPopover = { popover, anchor };
   }
