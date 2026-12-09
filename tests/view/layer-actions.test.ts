@@ -6,7 +6,12 @@
 import { describe, expect, it } from "vitest";
 import type { Page } from "../../src/model/document";
 import { FIRST_LAYER } from "../../src/model/layers";
-import { layerLabel, layersMark, moveToLayerActions } from "../../src/view/layer-actions";
+import {
+  layerLabel,
+  layersMark,
+  moveToLayerActions,
+  rowPressEnd,
+} from "../../src/view/layer-actions";
 
 const layered: Pick<Page, "layers"> = {
   layers: [
@@ -53,5 +58,36 @@ describe("moveToLayerActions", () => {
     expect(new Set(actions.map((a) => a.submenu?.label))).toEqual(new Set(["Move to layer"]));
     actions[1].run?.();
     expect(moved).toEqual([FIRST_LAYER]);
+  });
+});
+
+describe("rowPressEnd", () => {
+  const press = {
+    lifted: false,
+    dragged: false,
+    moved: false,
+    active: false,
+    revealed: false,
+    deletable: true,
+  };
+
+  it("makes a tapped row active, and opens the active row's menu", () => {
+    expect(rowPressEnd(press)).toBe("activate");
+    expect(rowPressEnd({ ...press, active: true })).toBe("menu");
+  });
+
+  it("shows the Delete block on a hold let go in place, never on a board's only layer", () => {
+    expect(rowPressEnd({ ...press, lifted: true })).toBe("reveal");
+    expect(rowPressEnd({ ...press, lifted: true, active: true })).toBe("reveal");
+    expect(rowPressEnd({ ...press, lifted: true, deletable: false })).toBe("drop");
+  });
+
+  it("moves a dragged row, and a drag that ends where it began only drops it", () => {
+    expect(rowPressEnd({ ...press, lifted: true, dragged: true, moved: true })).toBe("move");
+    expect(rowPressEnd({ ...press, lifted: true, dragged: true })).toBe("drop");
+  });
+
+  it("puts the Delete block away with a tap on its row", () => {
+    expect(rowPressEnd({ ...press, revealed: true, active: true })).toBe("dismiss");
   });
 });

@@ -27396,6 +27396,19 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   padding: 0;
   color: inherit;
 }
+/* Held and let go: a red block where the eye was; a tap deletes the layer. */
+.goodobsidian-layer-row button.goodobsidian-layer-delete {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--gob-tool-radius);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+.goodobsidian-layer-row button.goodobsidian-layer-delete:hover {
+  background: var(--background-modifier-error-hover);
+  color: var(--text-on-accent);
+}
 .goodobsidian-more .goodobsidian-layer-row.is-lifted {
   position: relative;
   z-index: 1;

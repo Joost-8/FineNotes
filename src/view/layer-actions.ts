@@ -1,7 +1,7 @@
 /**
  * What a board's layers show as words and choices (FineNotes#440): a
- * layer's name as the user reads it, the Layers button's mark, and the
- * lasso menu's "Move to layer ›" rows.
+ * layer's name as the user reads it, the Layers button's mark, the lasso
+ * menu's "Move to layer ›" rows, and what a press on a panel row ends in.
  *
  * Pure: no DOM, no Obsidian.
  */
@@ -58,4 +58,36 @@ export function moveToLayerActions(
       submenu,
       run: () => move(layer.id),
     }));
+}
+
+/**
+ * What a press on a row of the Layers panel ends in:
+ *
+ * - a tap: the active row's menu, another row made active, or, on the row
+ *   showing its Delete block, the block put away;
+ * - a hold let go where it was: the row's Delete block (`reveal`), unless the
+ *   board has one layer, which cannot go;
+ * - a hold dragged: the row moved in the stack, or dropped back unmoved.
+ */
+export type RowPressEnd = "menu" | "activate" | "dismiss" | "reveal" | "move" | "drop";
+
+export interface RowPress {
+  /** Held long enough to lift. */
+  lifted: boolean;
+  /** Moved after it lifted: a drag, not a hold. */
+  dragged: boolean;
+  /** Its place in the stack changed. */
+  moved: boolean;
+  active: boolean;
+  /** The row shows its Delete block now. */
+  revealed: boolean;
+  /** The board has more than one layer. */
+  deletable: boolean;
+}
+
+export function rowPressEnd(press: RowPress): RowPressEnd {
+  if (press.lifted && press.dragged) return press.moved ? "move" : "drop";
+  if (press.lifted) return press.deletable ? "reveal" : "drop";
+  if (press.revealed) return "dismiss";
+  return press.active ? "menu" : "activate";
 }

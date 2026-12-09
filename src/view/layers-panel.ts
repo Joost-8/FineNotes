@@ -9,9 +9,11 @@
  *   └──────────────────────────────────┘
  *
  * A tap on a row makes it the layer the tools write on; a tap on the active
- * row opens its menu (Rename, Lock or Unlock, Delete layer); holding a row
- * and dragging moves it in the stack, as the toolbar and Home do. The eye
- * hides or shows the layer on this device only.
+ * row opens its menu (Rename, Lock or Unlock). Holding a row and letting go
+ * shows a red Delete block in place of its eye (the Delete key does the same
+ * from the keyboard); a tap on the block deletes the layer, which undo brings
+ * back. Holding a row and dragging moves it in the stack, as the toolbar and
+ * Home do. The eye hides or shows the layer on this device only.
  *
  * It looks and closes as the ⋯ panel does (a sheet on `<body>`, gone on any
  * press outside it or Escape), and only reports what was chosen.
@@ -25,7 +27,7 @@ import { menuAnchor, menuPlace, menuRoom } from "./bar-dock-model";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
 import { docOf, shownDoc, winOf } from "./host-window";
-import { layerLabel } from "./layer-actions";
+import { layerLabel, rowPressEnd } from "./layer-actions";
 import { menuDrop } from "./menu-drop";
 
 export interface LayersPanelActions {
@@ -57,6 +59,8 @@ export class LayersPanel {
   private closed = false;
   /** A row's menu or rename is open: a press in it does not close the panel. */
   private menu: Menu | null = null;
+  /** The layer whose row shows its Delete block, after a hold. */
+  private revealed: string | null = null;
 
   constructor(
     private readonly anchor: HTMLElement,
@@ -117,6 +121,8 @@ export class LayersPanel {
       );
     }
     this.list.empty();
+    const deletable = layers.length > 1;
+    if (!layers.some((layer) => layer.id === this.revealed)) this.revealed = null;
     // Top of the stack first, as Procreate and Goodnotes list them.
     [...layers].reverse().forEach((layer, row) => {
       const from = layers.length - 1 - row;
@@ -134,26 +140,61 @@ export class LayersPanel {
         const lock = el.createSpan({ cls: "goodobsidian-layer-lock" });
         setIcon(lock, "lock");
       }
-      const eye = el.createEl("button", {
-        cls: "goodobsidian-layer-eye clickable-icon",
-        attr: { "aria-label": off ? t("toolbar.layers.show") : t("toolbar.layers.hide") },
-      });
-      setIcon(eye, off ? "eye-off" : "eye");
-      eye.addEventListener("pointerdown", (event) => event.stopPropagation());
-      eye.addEventListener("click", (event) => {
-        event.stopPropagation();
-        this.actions.setHidden(layer.id, !off);
-      });
-      this.bindRow(el, layer.id, from, isActive);
+      const revealed = deletable && this.revealed === layer.id;
+      if (revealed) this.deleteBlock(el, layer.id);
+      else {
+        const eye = el.createEl("button", {
+          cls: "goodobsidian-layer-eye clickable-icon",
+          attr: { "aria-label": off ? t("toolbar.layers.show") : t("toolbar.layers.hide") },
+        });
+        setIcon(eye, off ? "eye-off" : "eye");
+        eye.addEventListener("pointerdown", (event) => event.stopPropagation());
+        eye.addEventListener("click", (event) => {
+          event.stopPropagation();
+          this.actions.setHidden(layer.id, !off);
+        });
+      }
+      this.bindRow(el, layer.id, from, { active: isActive, revealed, deletable });
     });
   }
 
-  /** Tap: make it active, or its menu when it is; hold and drag: move it in the stack. */
-  private bindRow(el: HTMLElement, id: string, from: number, isActive: boolean): void {
+  /** Show layer `id`'s Delete block in its row (null: none), focused for the keyboard. */
+  revealDelete(id: string | null): void {
+    this.revealed = id;
+    this.render();
+    if (id) this.list.querySelector<HTMLElement>(".goodobsidian-layer-delete")?.focus();
+  }
+
+  /** The red block that deletes layer `id`, where its eye was. */
+  private deleteBlock(row: HTMLElement, id: string): void {
+    const block = row.createEl("button", {
+      cls: "goodobsidian-layer-delete clickable-icon mod-warning",
+      attr: { "aria-label": t("toolbar.layers.delete") },
+    });
+    setIcon(block, "trash-2");
+    block.addEventListener("pointerdown", (event) => event.stopPropagation());
+    block.addEventListener("click", (event) => {
+      event.stopPropagation();
+      this.revealed = null;
+      this.actions.remove(id);
+    });
+  }
+
+  /**
+   * Tap: make it active, or its menu when it is. Hold and let go: its Delete
+   * block. Hold and drag: move it in the stack (`rowPressEnd`).
+   */
+  private bindRow(
+    el: HTMLElement,
+    id: string,
+    from: number,
+    row: { active: boolean; revealed: boolean; deletable: boolean },
+  ): void {
     el.setCssStyles({ touchAction: "none" });
     let start: { x: number; y: number } | null = null;
     let timer = 0;
     let lifted = false;
+    let dragged = false;
     const win = winOf(this.el);
     const stop = (): void => {
       win.clearTimeout(timer);
@@ -163,6 +204,7 @@ export class LayersPanel {
       if (event.button !== 0) return;
       start = { x: event.clientX, y: event.clientY };
       lifted = false;
+      dragged = false;
       el.setPointerCapture(event.pointerId);
       timer = win.setTimeout(() => {
         lifted = true;
@@ -171,10 +213,12 @@ export class LayersPanel {
     });
     el.addEventListener("pointermove", (event) => {
       if (!start) return;
+      const far = Math.hypot(event.clientX - start.x, event.clientY - start.y) > HOLD_SLOP;
       if (!lifted) {
-        if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > HOLD_SLOP) stop();
+        if (far) stop();
         return;
       }
+      if (far) dragged = true;
       // The lifted row goes where the pen is among the others.
       const rows = Array.from(this.list.children) as HTMLElement[];
       const over = rows.find((row) => {
@@ -193,27 +237,38 @@ export class LayersPanel {
       el.removeClass("is-lifted");
       if (el.hasPointerCapture(event.pointerId)) el.releasePointerCapture(event.pointerId);
       if (cancelled || !pressed) return;
-      if (wasLifted) {
-        const count = this.list.children.length;
-        const to = count - 1 - Array.from(this.list.children).indexOf(el);
-        if (to !== from) this.actions.move(from, to);
-        else this.render();
-        return;
-      }
-      if (isActive) this.openRowMenu(el, id);
+      const count = this.list.children.length;
+      const to = count - 1 - Array.from(this.list.children).indexOf(el);
+      const outcome = rowPressEnd({
+        lifted: wasLifted,
+        dragged,
+        moved: to !== from,
+        ...row,
+      });
+      if (outcome === "move") return this.actions.move(from, to);
+      if (outcome === "drop") return this.render();
+      if (outcome === "reveal") return this.revealDelete(id);
+      if (outcome === "dismiss") return this.revealDelete(null);
+      this.revealed = null;
+      if (outcome === "menu") this.openRowMenu(el, id);
       else this.actions.setActive(id);
     };
     el.addEventListener("pointerup", (event) => end(event, false));
     el.addEventListener("pointercancel", (event) => end(event, true));
     el.addEventListener("keydown", (event) => {
+      if ((event.key === "Delete" || event.key === "Backspace") && row.deletable) {
+        event.preventDefault();
+        this.revealDelete(id);
+        return;
+      }
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
-      if (isActive) this.openRowMenu(el, id);
+      if (row.active) this.openRowMenu(el, id);
       else this.actions.setActive(id);
     });
   }
 
-  /** Rename, Lock or Unlock, Delete layer: the active row's menu. */
+  /** Rename, Lock or Unlock: the active row's menu. Delete is the row's hold. */
   private openRowMenu(row: HTMLElement, id: string): void {
     const page = this.actions.page();
     const layer = page ? layersOf(page).find((each) => each.id === id) : undefined;
@@ -230,14 +285,6 @@ export class LayersPanel {
         .setTitle(layer.locked ? t("toolbar.layers.unlock") : t("toolbar.layers.lock"))
         .setIcon(layer.locked ? "unlock" : "lock")
         .onClick(() => this.actions.lock(id, layer.locked !== true)),
-    );
-    menu.addSeparator();
-    menu.addItem((item) =>
-      item
-        .setTitle(t("toolbar.layers.delete"))
-        .setIcon("trash-2")
-        .setWarning(true)
-        .onClick(() => this.actions.remove(id)),
     );
     menu.onHide(() => {
       if (this.menu === menu) this.menu = null;
