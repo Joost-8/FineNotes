@@ -306,14 +306,22 @@ export class DevicePagesSession {
       const mine = stored(doc);
       // The other view's files are not an older copy: what they lack, it erased.
       const merged = mergeReload(before, mine, stored(now.doc), { whole: true }).doc;
-      this.writer = writer;
-      // A later carry, before the view reads again, starts from what this one carried:
-      // else a change it made to something it carried would look made over there.
-      this.base = { width, texts: null, doc: stored(doc) };
       const writes = writer.save(merged, changed);
-      if (writes.length === 0) return;
+      if (writes.length === 0) {
+        this.writer = writer;
+        this.base = { width, texts: null, doc: stored(doc) };
+        return;
+      }
+      // Counted before the files change, so the other views' file events see it.
       this.seen = siblingWrites.wrote(this.notebook, this.seen);
-      await this.write(writes, writer);
+      if (await this.write(writes, writer)) {
+        this.writer = writer;
+        // A later carry, before the view reads again, starts from what this one carried:
+        // else a change it made to something it carried would look made over there.
+        this.base = { width, texts: null, doc: stored(doc) };
+      } else {
+        stale.unwritten();
+      }
     } catch (error) {
       console.error("FineNotes: could not save a page of this notebook", error);
       stale.unwritten();
