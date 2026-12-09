@@ -474,4 +474,47 @@ describe("PDF tabs and recordings on two devices (#274)", () => {
     expect(a.doc.recordings?.map((r) => r.path).sort()).toEqual(["a.webm", "x.webm", "y.webm"]);
     expect(b.doc.beside?.map((t) => t.id)).toEqual(a.doc.beside?.map((t) => t.id));
   });
+
+  it("preserves earlier per-field clocks across reloads when a different page field changes later", () => {
+    const [a] = devices();
+    a.doc.pages[0].backdrop = { kind: "dotted" };
+    a.save();
+    a.open();
+    expect(a.doc.pages[0].backdrop).toEqual({ kind: "dotted" });
+
+    // First save after reload: change paper template to transparent blank.
+    a.doc.pages[0].backdrop = { kind: "blank", paperColor: "transparent" };
+    a.save();
+    a.open();
+    expect(a.doc.pages[0].backdrop).toEqual({ kind: "blank", paperColor: "transparent" });
+
+    // Second save after reload: change a different field (geometry.height, as Done does on trim).
+    a.doc.pages[0].geometry = { ...a.doc.pages[0].geometry, height: 640 };
+    a.save();
+    a.open();
+    expect(a.doc.pages[0].geometry.height).toBe(640);
+    expect(a.doc.pages[0].backdrop).toEqual({ kind: "blank", paperColor: "transparent" });
+  });
+
+  it("preserves per-field clocks on unchanged pages when another page is edited after reload", () => {
+    const [a, b] = devices();
+    a.doc.pages[0].backdrop = { kind: "blank", paperColor: "transparent" };
+    a.save();
+    a.open();
+
+    // Edit only page 2 after reload; page 1's fc must stay intact when meta is rewritten.
+    b.pull(a).open();
+    b.doc.pages[0].bookmarked = true;
+    b.save();
+
+    a.doc.pages[1].title = "Second page";
+    a.save();
+
+    a.pull(b).open();
+    b.pull(a).open();
+    expect(a.doc.pages[0].backdrop).toEqual({ kind: "blank", paperColor: "transparent" });
+    expect(a.doc.pages[0].bookmarked).toBe(true);
+    expect(b.doc.pages[0].backdrop).toEqual({ kind: "blank", paperColor: "transparent" });
+    expect(b.doc.pages[0].bookmarked).toBe(true);
+  });
 });
