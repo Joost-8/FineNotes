@@ -5,15 +5,78 @@ on:
     branches: [main]
   pull_request:
 
+# Cancel stale runs on the same PR when a new commit is pushed; never cancel main.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 # CI only reads the repo; never grant the default write token.
 permissions:
   contents: read
 
-# The steps below are `npm run gates` (scripts/gates-lib.mjs), one by one and
+# The steps across these parallel jobs match `npm run gates` (scripts/gates-lib.mjs)
 # in the same order; tests/scripts/gates-lib.test.ts fails when they differ.
 jobs:
-  build:
-    name: Format, lint, checks, typecheck, test, build
+  format-and-lint:
+    name: Format & lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore format and lint caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            node_modules/.cache/prettier
+            node_modules/.cache/eslint
+          key: ci-format-lint-${{ hashFiles('package-lock.json', 'eslint.config.mjs', '.prettierrc', '.prettierignore') }}-${{ github.sha }}
+          restore-keys: |
+            ci-format-lint-${{ hashFiles('package-lock.json', 'eslint.config.mjs', '.prettierrc', '.prettierignore') }}-
+
+      # actions/checkout resets mtimes on fresh runners, so content hashing gets cache hits in CI.
+      - name: Format
+        run: npm run format:check -- --cache-strategy content
+
+      - name: Lint
+        run: npm run lint -- --cache-strategy content
+
+  lint-review:
+    name: Lint (plugin-review)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Restore review-lint cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/eslint-review
+          key: ci-lint-review-${{ hashFiles('package-lock.json', 'eslint.review.config.mjs', 'tsconfig.json', 'tsconfig.src.json') }}-${{ github.sha }}
+          restore-keys: |
+            ci-lint-review-${{ hashFiles('package-lock.json', 'eslint.review.config.mjs', 'tsconfig.json', 'tsconfig.src.json') }}-
+
+      - name: Lint (plugin-review parity)
+        run: npm run lint:review -- --cache-strategy content
+
+  checks-and-typecheck:
+    name: Checks & typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -30,14 +93,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Format
-        run: npm run format:check
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Lint (plugin-review parity)
-        run: npm run lint:review
+      - name: Restore TypeScript incremental cache
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.cache/tsc
+          key: ci-tsc-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-${{ github.sha }}
+          restore-keys: |
+            ci-tsc-${{ hashFiles('package-lock.json', 'tsconfig.json') }}-
 
       - name: Lint styles.css (plugin-review parity)
         run: npm run lint:css
@@ -63,8 +125,38 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
       - name: Test
         run: npm run test
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Build
         run: npm run bundle
