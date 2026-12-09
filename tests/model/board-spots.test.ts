@@ -430,6 +430,19 @@ describe("spots in a notebook kept as page files", () => {
     expect(b.doc.pages[1].bookmarked).toBe(true);
   });
 
+  it("keep a start bookmark taken on another device after the spot (one register, not two)", () => {
+    const [a, b] = twoDevices();
+    a.spot(500);
+    a.save();
+    // B has A's spot, then bookmarks the start beside it.
+    b.pull(a).open();
+    b.doc.pages[1].bookmarked = true;
+    b.save();
+    a.pull(b).open();
+    expect(a.doc.pages[1].bookmarked).toBe(true);
+    expect(a.doc.pages[1].spots?.map((s) => s.id)).toEqual([`${A}.1`]);
+  });
+
   it("taken off on one device are gone on the other once synced", () => {
     const [a, b] = twoDevices();
     a.spot(500);

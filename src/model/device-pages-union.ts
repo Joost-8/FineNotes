@@ -83,6 +83,9 @@ export const PAGE_FIELDS = [
   "markId",
 ] as const;
 
+/** Page fields that are one register: a device's word on either is its word on both. */
+const COUPLED_FIELDS = ["bookmarked", "spotsOnly"] as const;
+
 /**
  * The notebook's own page: what the notebook holds beside its pages, kept
  * as elements so two devices adding at once both keep theirs: its PDF tabs
@@ -504,6 +507,7 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
       // Field-level LWW merge when per-field clocks `fc` are present; otherwise whole-register LWW.
       if (entry.fc) {
         for (const name of PAGE_FIELDS) {
+          if ((COUPLED_FIELDS as readonly string[]).includes(name)) continue;
           const fc = entry.fc[name];
           if (fc === undefined) continue;
           const fClaim: Claim = { c: fc, device: meta.device };
@@ -512,6 +516,24 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
             nextFieldClaims[name] = fClaim;
             if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
             else delete nextFields[name];
+          }
+        }
+        // The start flag and its "spots only" mark are one claim: a device's word on either
+        // is its word on both, or one device's mark would outlive another's start bookmark.
+        const coupledClocks = COUPLED_FIELDS.flatMap((name) => entry.fc?.[name] ?? []);
+        if (coupledClocks.length > 0) {
+          const fClaim: Claim = { c: Math.max(...coupledClocks), device: meta.device };
+          let cur: Claim | undefined;
+          for (const name of COUPLED_FIELDS) {
+            const claim = nextFieldClaims[name];
+            if (claim && (!cur || beats(claim, cur))) cur = claim;
+          }
+          if (!cur || beats(fClaim, cur)) {
+            for (const name of COUPLED_FIELDS) {
+              nextFieldClaims[name] = fClaim;
+              if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
+              else delete nextFields[name];
+            }
           }
         }
       } else if (beats(entryClaim, held)) {
