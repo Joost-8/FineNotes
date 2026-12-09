@@ -9135,8 +9135,62 @@ textarea.goodobsidian-chat-input:focus-visible {
   border-color: transparent;
 }
 
-.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate {
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate,
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-handle.is-corner {
   display: none;
+}
+
+/* On-shape weight-preserving side resize pills (top/right/bottom/left on the
+   shape's outline, distinct from the outer corner scaling squares). */
+.goodobsidian-shape-sides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-shape-sides.is-hidden {
+  display: none;
+}
+
+.goodobsidian-shape-side {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 6px;
+  border: 1.5px solid var(--interactive-accent);
+  border-radius: 99px;
+  background: var(--gob-mark);
+  box-shadow: var(--gob-shadow-mark);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.goodobsidian-shape-side::before {
+  content: "";
+  position: absolute;
+  inset: -19px -15px;
+}
+
+.goodobsidian-shape-side.is-upright {
+  width: 6px;
+  height: 14px;
+}
+
+.goodobsidian-shape-side.is-upright::before {
+  inset: -15px -19px;
+}
+
+.goodobsidian-shape-side.is-dragging {
+  width: 16px;
+  height: 8px;
+  border-color: var(--gob-mark);
+  background: var(--interactive-accent);
+}
+
+.goodobsidian-shape-side.is-upright.is-dragging {
+  width: 8px;
+  height: 16px;
 }
 
 /* A connector's other handles (Goodnotes' curved and elbow connectors): a

@@ -873,6 +873,13 @@ import {
   linkedConnectorPills,
   slideLinkedConnectorRun,
 } from "../ink/linked-connector-edit";
+import {
+  type ShapeSideHandle,
+  pickShapeSideHandle,
+  resizeShapeSide,
+  shapeSideHandles,
+  sideResizeCursor,
+} from "../ink/shape-side-resize";
 import { DEFAULT_RULER_SNAP } from "../canvas/ruler-geometry";
 import {
   docOf,
@@ -1610,11 +1617,6 @@ const FOLDED_TAP_SLOP_PX = 12;
 const LASSO_SPACING_PX = 3;
 /** Room between a lasso selection and its dashed frame, screen px. */
 const SELECTION_PAD_PX = 8;
-/**
- * The frame's pad round a lone shape whose point rings and corner handles
- * both show, screen px: the corner squares stand clear of the rings.
- */
-const SHAPE_FRAME_PAD_PX = 20;
 /** Smallest a corner resize may make a lasso selection's longer side, screen px. */
 const MIN_SELECTION_SIDE_PX = 32;
 /** Two fingers whose midpoint lands this close to a selection's frame turn it, screen px. */
@@ -1649,7 +1651,7 @@ const IMAGE_DRAG_SLOP_PX = 3;
 /** How far from a shape's corner or end a press still takes its point handle, screen px. */
 const POINT_HIT_RADIUS_PX = 18;
 /** A side dot of a lone shape sits this far outside the selection frame, screen px. */
-const LINK_DOT_GAP_PX = 10;
+const LINK_DOT_GAP_PX = 14;
 /** How far from a side dot a press still takes it, screen px. */
 const LINK_DOT_HIT_RADIUS_PX = 16;
 /** A tap on a side dot puts the linked copy this far beside the original, screen px at fit. */
@@ -15713,7 +15715,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         : null;
     this.selectionFrameEl.toggleClass("is-hidden", !box || !bounds);
     this.selectionFrameEl.toggleClass("no-corners", !this.selectionCorners);
-    this.selectionFrameEl.toggleClass("is-connector", this.connectorChrome);
+    this.selectionFrameEl.toggleClass(
+      "is-connector",
+      this.connectorChrome || this.pointsOnlyChrome,
+    );
     if (box && bounds) {
       const scale = this.unitScale;
       const pad = this.framePad;
@@ -15744,6 +15749,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       }
     }
     this.syncShapePoints(drag ? null : sel, box);
+    this.syncShapeSideHandles(drag ? null : sel, box, tilt);
     this.syncTapeHandles(drag ? null : sel, box, bounds);
     this.syncLinkDots(drag ? null : sel, box);
     this.syncActionBar();
@@ -15771,6 +15777,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.imageDrag?.lifted === true ||
       this.pointDrag?.lifted === true ||
       this.connectorSlideDrag?.lifted === true ||
+      this.shapeSideDrag?.lifted === true ||
       this.tapeStretch?.lifted === true ||
       this.linkDrag?.lifted === true ||
       // As on iPadOS, the bar steps aside while a handle is dragged.
@@ -15841,7 +15848,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!bounds) return null;
     // A lasso's loop has no knob until the resize handles are asked for.
     if (this.outlineShown(sel) && !this.selectionCorners) return bounds;
-    if (this.connectorChrome) return bounds;
+    if (this.connectorChrome || this.pointsOnlyChrome) return bounds;
     const scale = this.unitScale;
     // A turned shape's knob may hang to one side: reach it whichever way.
     const tilt = this.tiltOf(sel);
@@ -18895,6 +18902,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (
       !sel ||
       this.pointDrag ||
+      this.shapeSideDrag ||
       this.tapeStretch ||
       this.linkDrag ||
       this.callbacks.isLocked?.()
@@ -18919,13 +18927,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // A synthetic pointer (a test harness) cannot be captured; moves still arrive.
     }
     const from = this.pagePoint(box, event.clientX, event.clientY);
-    if (this.grabLinkDot(event, sel, bounds, from)) return;
+    const pointsOnly = this.pointsOnlyChrome;
+    if (!pointsOnly && this.grabLinkDot(event, sel, bounds, from)) return;
     // Anything else done with the selection puts the bar of shapes away.
     this.linkBar = null;
-    const turn = this.knobGrabbed(bounds, from);
+    const turn = pointsOnly ? null : this.knobGrabbed(bounds, from);
     if (!turn && this.grabShapePoint(event, sel, from)) return;
-    if (!turn && this.grabTapeHandle(event, sel, bounds, from)) return;
-    const scale = turn ? null : this.cornerGrabbed(sel, bounds, from);
+    if (!pointsOnly && !turn && this.grabShapeSideHandle(event, sel, bounds, from)) return;
+    if (!pointsOnly && !turn && this.grabTapeHandle(event, sel, bounds, from)) return;
+    const scale = pointsOnly || turn ? null : this.cornerGrabbed(sel, bounds, from);
     // Alt (Option) dragging a selection drags a copy and leaves it where it
     // was, as in Excalidraw and Figma; a mouse or pen, never a finger.
     const copy = event.altKey && !turn && !scale && !finger ? this.copyInPlace(sel) : null;
@@ -20104,6 +20114,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.endGroupDrag(false);
     this.endPointDrag(false);
     this.endConnectorSlideDrag(false);
+    this.endShapeSideDrag(false);
     this.endTapeStretch(false);
     this.endLinkDrag(false);
   }
@@ -20181,6 +20192,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * frame's corner squares (discussion #382).
    */
   private linkableShape(sel: GroupSelection | null): Stroke | null {
+    if (this.pointsOnlyChrome) return null;
     return sel && !this.tiltOf(sel) ? this.loneLinkShape(sel) : null;
   }
 
@@ -20191,7 +20203,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const dragging =
       this.groupDrag?.lifted === true ||
       this.linkDrag?.lifted === true ||
-      this.pointDrag?.lifted === true;
+      this.pointDrag?.lifted === true ||
+      this.shapeSideDrag?.lifted === true;
     if (!box || !bounds || dragging) {
       this.linkDotsEl?.addClass("is-hidden");
       return;
@@ -20244,6 +20257,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const rings = this.shapePointsOn ? (this.loneShape(sel)?.handles.at ?? []) : [];
     for (let i = 0; i + 1 < rings.length; i += 2) {
       if (Math.hypot(rings[i] - from.x, rings[i + 1] - from.y) < best) return false;
+    }
+    // An on-shape side resize pill nearer the press than the dot keeps it.
+    const sideStroke = this.sideResizableShape(sel);
+    if (sideStroke) {
+      const sideLayout = shapeSideHandles(
+        sideStroke.shape,
+        sideStroke.pts,
+        this.tiltOf(sel),
+        scale,
+      );
+      for (const h of sideLayout?.handles ?? []) {
+        if (Math.hypot(h.at.x - from.x, h.at.y - from.y) < best) return false;
+      }
     }
     this.linkDrag = {
       pointerId: event.pointerId,
@@ -20659,10 +20685,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * wider round a lone shape whose rings and corner squares both show.
    */
   private get framePad(): number {
-    // Rings and corner squares both showing: the squares stand clear.
-    return this.shapePointsOn && this.selectionCorners && this.loneShape(this.selection)
-      ? SHAPE_FRAME_PAD_PX
-      : SELECTION_PAD_PX;
+    // 5px clears colored strokes so the dashed frame stays crisp while keeping
+    // corner squares and slim side pills tightly paired.
+    return this.sideResizableShape(this.selection) ? 5 : SELECTION_PAD_PX;
+  }
+
+  /**
+   * Edit Points mode on a lone shape: hide the outer dashed scaling frame,
+   * corner squares, on-shape side resize pills, rotate knob, and link dots so
+   * only the vertex/curve rings appear (standalone connectors use connectorChrome).
+   */
+  private get pointsOnlyChrome(): boolean {
+    const lone = this.loneShape(this.selection);
+    return this.shapePointsOn && lone !== null && lone.handles.connector === undefined;
   }
 
   /**
@@ -20902,6 +20937,221 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (box) {
       this.renderer?.invalidateRegion(box.index, unionBounds(drag.before, after) ?? drag.before);
     }
+    this.renderDry();
+    this.syncSelectionOverlay();
+    if (done) this.changed([pageId]);
+  }
+
+  // --- On-shape weight-preserving side resize pills -------------------------
+
+  private shapeSidesEl: HTMLElement | null = null;
+  private shapeSideDrag: {
+    pointerId: number;
+    pageId: string;
+    stroke: Stroke;
+    side: ConnectorSide;
+    tilt: ShapeFrame | null;
+    grab: Pt;
+    clientX: number;
+    clientY: number;
+    before: Bounds;
+    connectors: Set<string>;
+    lifted: boolean;
+    draft: { pts: number[]; kind: ShapeKind } | null;
+  } | null = null;
+
+  /** Lone closed shape eligible for on-shape width/height resize pills (Edit Points OFF). */
+  private sideResizableShape(sel: GroupSelection | null): Stroke | null {
+    if (!sel || this.shapePointsOn || this.outlineShown(sel)) return null;
+    return this.loneLinkShape(sel);
+  }
+
+  private syncShapeSideHandles(
+    sel: GroupSelection | null,
+    box: PageBox | null,
+    tilt: ShapeFrame | null,
+  ): void {
+    const drag = this.shapeSideDrag;
+    const stroke = drag?.stroke ?? this.sideResizableShape(sel);
+    const pts = drag?.draft?.pts ?? stroke?.pts;
+    const kind = drag?.draft?.kind ?? stroke?.shape;
+    const frame = drag ? drag.tilt : tilt;
+    const layout = stroke && pts && box ? shapeSideHandles(kind, pts, frame, this.unitScale) : null;
+    if (!layout || !box || layout.handles.length === 0) {
+      this.shapeSidesEl?.addClass("is-hidden");
+      return;
+    }
+    const el = (this.shapeSidesEl ??= this.selectionUiEl.createDiv({
+      cls: "goodobsidian-shape-sides",
+    }));
+    el.removeClass("is-hidden");
+    const { handles, angle } = layout;
+    while (el.childElementCount < handles.length) {
+      const pill = el.createDiv({ cls: "goodobsidian-shape-side" });
+      pill.addEventListener("pointerdown", this.onSelectionPointerDown);
+    }
+    while (el.childElementCount > handles.length) el.lastElementChild?.remove();
+    const scale = this.unitScale;
+    const rot = angle !== 0 ? ` rotate(${angle}rad)` : "";
+    for (let i = 0; i < handles.length; i++) {
+      const h = handles[i];
+      const pill = el.children[i] as HTMLElement;
+      pill.setCssStyles({
+        left: `${(box.x + h.at.x) * scale}px`,
+        top: `${(box.y + h.at.y) * scale}px`,
+        transform: `translate(-50%, -50%)${rot}`,
+        cursor: sideResizeCursor(angle, h.upright),
+      });
+      pill.toggleClass("is-upright", h.upright);
+      pill.toggleClass("is-dragging", drag?.lifted === true && drag.side === h.side);
+    }
+  }
+
+  private grabShapeSideHandle(
+    event: PointerEvent,
+    sel: GroupSelection,
+    bounds: Bounds,
+    from: Pt,
+  ): boolean {
+    const stroke = this.sideResizableShape(sel);
+    const before = stroke ? strokeBounds(stroke) : null;
+    if (!stroke || !before) return false;
+    const tilt = this.tiltOf(sel);
+    const layout = shapeSideHandles(stroke.shape, stroke.pts, tilt, this.unitScale);
+    if (!layout || layout.handles.length === 0) return false;
+    const scale = this.unitScale;
+    const f = this.selectionFrameOf(tilt?.bounds ?? bounds);
+    const cornerAt = (x: number, y: number): Pt => (tilt ? fromFrame(tilt, { x, y }) : { x, y });
+    const corners = this.selectionCorners
+      ? [
+          cornerAt(f.minX, f.minY),
+          cornerAt(f.maxX, f.minY),
+          cornerAt(f.maxX, f.maxY),
+          cornerAt(f.minX, f.maxY),
+        ]
+      : [];
+    const hit: ShapeSideHandle | null = pickShapeSideHandle(
+      layout.handles,
+      from,
+      22 / scale,
+      corners,
+    );
+    if (!hit) return false;
+    this.shapeSideDrag = {
+      pointerId: event.pointerId,
+      pageId: sel.pageId,
+      stroke,
+      side: hit.side,
+      tilt,
+      grab: { x: hit.at.x - from.x, y: hit.at.y - from.y },
+      clientX: event.clientX,
+      clientY: event.clientY,
+      before,
+      connectors: this.connectorIdsOf(sel.pageId, [stroke]),
+      lifted: false,
+      draft: null,
+    };
+    this.selectionFrameEl.addEventListener("pointermove", this.onShapeSidePointerMove);
+    this.selectionFrameEl.addEventListener("pointerup", this.onShapeSidePointerEnd);
+    this.selectionFrameEl.addEventListener("pointercancel", this.onShapeSidePointerEnd);
+    return true;
+  }
+
+  private readonly onShapeSidePointerMove = (event: PointerEvent): void => {
+    const drag = this.shapeSideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const moved = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    if (!drag.lifted && moved < IMAGE_DRAG_SLOP_PX) return;
+    const box = this.boxForPage(drag.pageId);
+    if (!box) return;
+    const p = this.pagePoint(box, event.clientX, event.clientY);
+    const to = {
+      x: clamp(p.x + drag.grab.x, 0, box.width),
+      y: clamp(p.y + drag.grab.y, 0, box.height),
+    };
+    const stroke = drag.stroke;
+    const next = resizeShapeSide(stroke.shape ?? "rect", stroke.pts, drag.side, to, drag.tilt);
+    if (!next) return;
+    drag.draft = next;
+    if (!drag.lifted) {
+      drag.lifted = true;
+      this.renderer?.setHiddenStrokes(new Set([stroke.id]));
+      this.renderer?.invalidateRegion(box.index, drag.before);
+      if (drag.connectors.size > 0) {
+        this.renderer?.setHiddenConnectors(drag.connectors);
+        this.invalidateConnectors(drag.pageId, drag.connectors);
+      }
+      this.renderDry();
+      this.selectionFrameEl.addClass("is-pointing");
+      this.syncLinkDots(null, box);
+      this.syncActionBar();
+    }
+    this.renderer?.renderWet(box.index, next.pts, {
+      color: stroke.color,
+      size: stroke.size,
+      tool: stroke.tool,
+      usePressure: this.inkPressure,
+      shape: true,
+      decor: decorOf({ ...stroke, shape: next.kind }),
+    });
+    if (drag.connectors.size > 0) {
+      const page = this.doc.pages.find((c) => c.id === drag.pageId);
+      if (page) {
+        const routed = routeConnectors(
+          page,
+          (id) => (id === stroke.id ? next.pts : undefined),
+          (c) => drag.connectors.has(c.id),
+        );
+        this.renderer?.paintWetConnectors(box.index, routed);
+      }
+    }
+    this.syncShapeSideHandles(null, box, drag.tilt);
+  };
+
+  private readonly onShapeSidePointerEnd = (event: PointerEvent): void => {
+    const drag = this.shapeSideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    this.endShapeSideDrag(true);
+  };
+
+  private endShapeSideDrag(commit: boolean): void {
+    const drag = this.shapeSideDrag;
+    if (!drag) return;
+    this.shapeSideDrag = null;
+    this.selectionFrameEl.removeEventListener("pointermove", this.onShapeSidePointerMove);
+    this.selectionFrameEl.removeEventListener("pointerup", this.onShapeSidePointerEnd);
+    this.selectionFrameEl.removeEventListener("pointercancel", this.onShapeSidePointerEnd);
+    if (this.selectionFrameEl.hasPointerCapture(drag.pointerId)) {
+      this.selectionFrameEl.releasePointerCapture(drag.pointerId);
+    }
+    this.selectionFrameEl.removeClass("is-pointing");
+    if (!drag.lifted) {
+      this.syncSelectionOverlay();
+      return;
+    }
+    this.renderer?.setHiddenStrokes(NO_STROKES);
+    this.renderer?.setHiddenConnectors(NO_STROKES);
+    this.renderer?.clearWet();
+    const { pageId, stroke } = drag;
+    const draft = commit ? drag.draft : null;
+    const done = draft !== null && this.doc.pages.some((page) => page.id === pageId);
+    let after: Bounds | null = null;
+    if (done) {
+      this.history.push(this.doc, new ReshapeStroke(pageId, stroke, draft.pts, draft.kind));
+      this.strokeIndex.remove(stroke.id, pageId);
+      this.strokeIndex.add(pageId, stroke);
+      after = strokeBounds(stroke);
+      this.selectionOutline = null;
+    }
+    const box = this.boxForPage(pageId);
+    if (box) {
+      this.renderer?.invalidateRegion(box.index, unionBounds(drag.before, after) ?? drag.before);
+      if (drag.connectors.size > 0) this.invalidateConnectors(pageId, drag.connectors);
+    }
+    if (done) this.syncTextBoxes();
     this.renderDry();
     this.syncSelectionOverlay();
     if (done) this.changed([pageId]);
