@@ -98,6 +98,7 @@ export default defineConfig({
         "src/canvas/tape-paint.ts",
         "src/canvas/cover-patterns.ts",
         "src/canvas/page-layout.ts",
+        "src/canvas/reading-line.ts",
         "src/canvas/page-join.ts",
         "src/canvas/mirrors.ts",
         "src/canvas/hit-test.ts",
