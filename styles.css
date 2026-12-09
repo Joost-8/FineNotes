@@ -9135,8 +9135,62 @@ textarea.goodobsidian-chat-input:focus-visible {
   border-color: transparent;
 }
 
-.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate {
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate,
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-handle.is-corner {
   display: none;
+}
+
+/* On-shape weight-preserving side resize pills (top/right/bottom/left on the
+   shape's outline, distinct from the outer corner scaling squares). */
+.goodobsidian-shape-sides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-shape-sides.is-hidden {
+  display: none;
+}
+
+.goodobsidian-shape-side {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 6px;
+  border: 1.5px solid var(--interactive-accent);
+  border-radius: 99px;
+  background: var(--gob-mark);
+  box-shadow: var(--gob-shadow-mark);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.goodobsidian-shape-side::before {
+  content: "";
+  position: absolute;
+  inset: -19px -15px;
+}
+
+.goodobsidian-shape-side.is-upright {
+  width: 6px;
+  height: 14px;
+}
+
+.goodobsidian-shape-side.is-upright::before {
+  inset: -15px -19px;
+}
+
+.goodobsidian-shape-side.is-dragging {
+  width: 16px;
+  height: 8px;
+  border-color: var(--gob-mark);
+  background: var(--interactive-accent);
+}
+
+.goodobsidian-shape-side.is-upright.is-dragging {
+  width: 8px;
+  height: 16px;
 }
 
 /* A connector's other handles (Goodnotes' curved and elbow connectors): a
@@ -19395,10 +19449,41 @@ button.goodobsidian-library-star:active {
   stroke-linejoin: round;
 }
 
-.goodobsidian-connector-mark-end {
-  fill: var(--background-primary);
+.goodobsidian-connector-snap-guide {
   stroke: var(--interactive-accent);
-  stroke-width: 2px;
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.7;
+}
+
+.goodobsidian-connector-pills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-connector-pills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-connector-pill {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.goodobsidian-connector-pill.is-upright {
+  cursor: ew-resize;
+}
+
+.goodobsidian-connector-pill::before {
+  content: "";
+  position: absolute;
+  inset: -18px -12px;
+}
+
+.goodobsidian-connector-pill.is-upright::before {
+  inset: -12px -18px;
 }
 
 /* The eraser pill's titles ("Standard", "All ink") only while it rests along
