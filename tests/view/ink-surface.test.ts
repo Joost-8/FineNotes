@@ -2442,6 +2442,43 @@ describe("the wet stroke", () => {
   });
 });
 
+describe("Undo after Scribble to erase (#485)", () => {
+  it("first Undo brings the ink back with the scribble as ink; the second removes the scribble", () => {
+    const a = { id: "a", color: "#000", size: 2, tool: "pen", pts: [0, 0, 0.5, 40, 0, 0.5] };
+    const page = { id: "p1", strokes: [a], images: [] };
+    const doc = { pages: [page] };
+    const history = new History();
+    const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
+    for (let x = 0; x <= 40; x += 10) builder.add({ x, y: x % 20 === 0 ? 0 : 6, pressure: 0.5 });
+    const surface = surfaceWith({
+      doc,
+      history,
+      debug: false,
+      penDownAt: null,
+      strokeIds: { next: () => "s9" },
+      strokeIndex: { remove: () => undefined },
+      renderer: null,
+      callbacks: {},
+      owns: () => true,
+      inkChanged: () => undefined,
+      scribbleTargets: () => new Set(["a"]),
+      currentStyle: () => ({ color: "#e11d48", size: 3, tool: "pen", usePressure: false }),
+    });
+    const ids = (): string[] => page.strokes.map((s: { id: string }) => s.id);
+
+    const pts = builder.points();
+    expect(run(surface, "scribbleErase", { index: 0 }, page, pts, builder, {})).toBe(true);
+    expect(ids()).toEqual([]);
+
+    history.undo(doc as never);
+    expect(ids()).toEqual(["a", "s9"]);
+    expect(page.strokes[1]).toMatchObject({ color: "#e11d48", size: 3, tool: "pen", pts });
+
+    history.undo(doc as never);
+    expect(ids()).toEqual(["a"]);
+  });
+});
+
 describe("show when a scribble will erase", () => {
   /** A surface mid-stroke whose scribble would (or would not) erase, and the colours it draws in. */
   function scribbling(opts: { erases: boolean; color?: string; erase?: boolean }) {
