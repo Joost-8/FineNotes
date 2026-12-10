@@ -247,6 +247,14 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       const region = at.region ?? item.region;
       const side = shows(at, item) < most && this.isSide(backdrop, geometry, region);
       if (side) sides.add(pageKey(backdrop));
+      // No longer a side page: the tiles painted from its reduced image are
+      // painted again from its own (FineNotes#468: the part of a page that
+      // scrolled in first stayed soft for as long as one read it).
+      else if (this.sides.has(pageKey(backdrop))) {
+        const { path, page } = backdrop;
+        const whole = pageRasterScale(geometry, deviceScale);
+        if (whole > SIDE_SCALE) this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry));
+      }
       if (side || this.strips.has(pageKey(backdrop))) strips.add(pageKey(backdrop));
       const image = this.pageImage(backdrop, geometry, deviceScale, side);
       pages.push(image);
