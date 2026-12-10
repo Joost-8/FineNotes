@@ -405,6 +405,7 @@ import { explainShape, recognizeAtZoom, styleOfShape } from "../ink/shape-recogn
 import { SNAP_RADIUS_PX, ShapeSnapper, penForPoint } from "../ink/shape-snap";
 import {
   SCRIBBLE_COVERAGE,
+  type Scribble,
   detectScribble,
   measureScribble,
   scribbleCoverage,
@@ -1038,9 +1039,9 @@ interface StrokeDiagnostic {
   /** The hold timer fired while the pen was down, and its verdict. */
   holdFired: boolean;
   holdVerdict: string;
-  /** Whether the lift counted as held, and the recogniser's verdict then. */
+  /** Whether the lift counted as held, and the recogniser's verdict then (computed on export). */
   held: boolean;
-  liftVerdict: string;
+  liftVerdict?: string;
   committed: string;
   pts: number[];
 }
@@ -3159,6 +3160,7 @@ export class InkSurface {
   // command. There is no console on iPadOS, and a HUD in a screen recording
   // proved too easy to leave off; a pasted report is a stroke's whole story.
   private readonly diagnostics: StrokeDiagnostic[] = [];
+  private strokeRect: DOMRect | null = null;
   private readonly diagPointer = {
     type: "",
     downT: 0,
@@ -3212,7 +3214,7 @@ export class InkSurface {
     );
     this.scrollEl = this.surfaceEl.createDiv({ cls: "goodobsidian-scroll" });
     if (drawsPenHoverCursor(Platform)) {
-      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
+      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl, !Platform.isIosApp);
     }
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
@@ -3599,6 +3601,7 @@ export class InkSurface {
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
+        debugDetail: () => this.debug,
       },
     );
     input.attach();
@@ -4684,28 +4687,26 @@ export class InkSurface {
    * the ids of the only pages changed, only where that is certain (the
    * host's save cache trusts it; see InkSurfaceCallbacks.onChange).
    */
-  private changed(pages?: readonly string[]): void {
+  private changed(pages?: readonly string[], plainStroke = false): void {
     this.syncMirrors();
-    // An arrow between two shapes reaches outside what a move of either repainted.
-    this.syncConnectorTiles();
     this.growBoard();
     this.reportStatus();
-    this.syncPageTabs();
-    // Ink moved or went: the underlines and ribbons follow it.
-    this.syncSectionRibbons();
-    // A page's template may have changed: its lines, and their markers.
-    this.syncSpaceHandles();
-    // A comment added, resolved or removed (an undo too).
-    this.syncCommentMarkers();
-    this.syncRegionFrames();
+    if (!plainStroke) {
+      this.syncConnectorTiles();
+      this.syncPageTabs();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
+      this.syncCommentMarkers();
+      this.syncRegionFrames();
+    }
     this.syncCalcChip();
     this.callbacks.onChange(pages);
   }
 
   /** After an edit to the ink: put the tiles right at once, then tell the host. */
-  private inkChanged(pages?: readonly string[]): void {
+  private inkChanged(pages?: readonly string[], plainStroke = false): void {
     this.renderDry();
-    this.changed(pages);
+    this.changed(pages, plainStroke);
   }
 
   // --- What the host can ask for -----------------------------------------------
@@ -5572,6 +5573,7 @@ export class InkSurface {
   /** The press is over: a held key's switch that waited for it happens now. */
   private pressEnded(): void {
     this.pressing = false;
+    this.strokeRect = null;
     const tool = this.pendingHeldTool;
     if (tool) this.switchHeldTool(tool);
   }
@@ -5756,7 +5758,7 @@ export class InkSurface {
     this.inkCursorKey = key;
     const down = cursorFor(tool, shown, width, { ...look, drawing: true });
     const air = { ...look, hovering: Platform.isIosApp };
-    this.penHover?.setImage(cursorFor(tool, shown, width, air));
+    this.penHover?.setImage(cursorFor(tool, shown, width, air), down);
     this.surfaceEl.setCssProps({
       "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),
@@ -5916,6 +5918,7 @@ export class InkSurface {
    * canvases to it. A pane without a size yet is tried again (`SizeWait`).
    */
   layout(): void {
+    this.strokeRect = null;
     const renderer = this.renderer;
     if (!renderer) return;
     // In the background iPadOS may resize the app for its app-switcher
@@ -5985,11 +5988,11 @@ export class InkSurface {
     this.joined = joined;
     if (rejoined) this.strokeIndex?.rebuild(this.doc.pages);
     // A board among the pages (discussion #160) is left out of their column.
-    const locked = this.inlineWidthLocked;
+    const inline = this.inlineEmbedded || this.inlineWidthLocked;
     this.pageLayout = layoutNotebook(this.doc.pages, {
       direction,
       joined,
-      ...(locked ? { marginX: 0, marginY: 0 } : {}),
+      ...(inline ? { marginX: 0, marginY: 0 } : {}),
     });
     renderer.setLayout(this.pageLayout);
     // Fit the page stack to the available width, but never magnify past 1:1 —
@@ -5999,11 +6002,11 @@ export class InkSurface {
     // point of the whole design.
     // A row fits one page (and its margins) to the pane, not the whole row.
     const fit = this.pageLayout.fitWidth;
-    this.baseScale = fit > 0 ? (locked ? cssW / fit : Math.min(1, cssW / fit)) : 1;
+    this.baseScale = fit > 0 ? (inline ? cssW / fit : Math.min(1, cssW / fit)) : 1;
     // The options row opening or closing is no new pane: the page keeps its
     // size, as for the keyboard, and only moves (`followTopShift` below).
     this.updateZoomFloor(cssH, topShift !== 0);
-    if (locked) {
+    if (this.inlineWidthLocked) {
       this.userZoom = 1;
       this.scroller.setPosition(0, 0);
     }
@@ -6451,7 +6454,7 @@ export class InkSurface {
     }
     const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
-      return fitPageZoom(tallest, this.baseScale, cssH);
+      return fitPageZoom(tallest, this.baseScale, cssH, this.inlineEmbedded ? 0 : undefined);
     }
     const side = reading.width * ROW_FIT_MARGIN_RATIO;
     return rowPageFloor(reading.width, reading.height, side, this.baseScale, this.cssW, cssH);
@@ -6570,10 +6573,10 @@ export class InkSurface {
    * stopping at the page's edges.
    */
   private freePageEdges = false;
-
+  private inlineEmbedded = false;
   private inlineWidthLocked = false;
-
   setInlineWidthLocked(locked: boolean): void {
+    if (locked) this.inlineEmbedded = true;
     if (this.inlineWidthLocked === locked) return;
     this.inlineWidthLocked = locked;
     this.scroller.cancel();
@@ -9376,7 +9379,9 @@ export class InkSurface {
   private toLayout(
     clientX: number,
     clientY: number,
-    rect = this.surfaceEl.getBoundingClientRect(),
+    rect = this.pressing
+      ? (this.strokeRect ?? (this.strokeRect = this.surfaceEl.getBoundingClientRect()))
+      : this.surfaceEl.getBoundingClientRect(),
   ): { x: number; y: number } {
     const scale = this.unitScale;
     return {
@@ -11863,7 +11868,7 @@ export class InkSurface {
   };
 
   private extendInlineInk(box: PageBox, sample: PointerSample): PageBox {
-    if (!this.inlineWidthLocked || !this.callbacks.growInlinePage) return box;
+    if (!this.inlineEmbedded || !this.callbacks.growInlinePage) return box;
     const at = this.toPage(box, sample);
     const buffer = INLINE_GROW_REACH_PX / this.unitScale;
     if (!inGrowBand(at, box, buffer) || !this.callbacks.growInlinePage(at.y, buffer)) return box;
@@ -12017,10 +12022,8 @@ export class InkSurface {
       this.scheduleWet();
       return;
     }
-    for (const sample of samples) box = this.extendInlineInk(box, sample);
-    // Keeping a sample is cheap and happens at once; outlining the stroke is
-    // not, so it waits for the next frame (`scheduleWet`), once however many
-    // moves came in meanwhile.
+    if (this.inlineWidthLocked) for (const s of samples) box = this.extendInlineInk(box, s);
+    // Outlining waits for the next frame (`scheduleWet`), once however many moves came in.
     for (const sample of samples) {
       const local = this.toPage(box, sample);
       builder.add({ ...sample, ...local });
@@ -12104,13 +12107,20 @@ export class InkSurface {
   }
 
   private restartHold(local: Pt): void {
-    this.stopHold();
-    if (!this.holdToSnapEnabled()) return;
+    if (!this.holdToSnapEnabled()) return this.stopHold();
     this.holdAnchor = { x: local.x, y: local.y, t: now() };
+    if (this.holdTimer === 0) this.armHoldTimer(HOLD_MS);
+  }
+
+  private armHoldTimer(delayMs: number): void {
     this.holdTimer = window.setTimeout(() => {
       this.holdTimer = 0;
+      const anchor = this.holdAnchor;
+      if (!anchor) return;
+      const remaining = HOLD_MS - (now() - anchor.t);
+      if (remaining > 1) return this.armHoldTimer(remaining);
       this.snapHeldStroke();
-    }, HOLD_MS);
+    }, delayMs);
   }
 
   private stopHold(): void {
@@ -12219,9 +12229,8 @@ export class InkSurface {
       holdFired: this.diagHold.fired,
       holdVerdict: this.diagHold.verdict,
       held,
-      liftVerdict: verdictOf(pts, held),
       committed,
-      pts: pts.map((v) => Math.round(v * 10) / 10),
+      pts,
     });
     if (this.diagnostics.length > DIAGNOSTICS_MAX) this.diagnostics.shift();
   }
@@ -12257,7 +12266,11 @@ export class InkSurface {
         penSeen: this.pointerInput?.hoverSummary() ?? null,
         keys: this.keyLog.report(),
         commandKeys: this.commandKeys.report(),
-        strokes: this.diagnostics,
+        strokes: this.diagnostics.map((d) => ({
+          ...d,
+          liftVerdict: d.liftVerdict ?? verdictOf(d.pts, d.held),
+          pts: d.pts.map((v) => Math.round(v * 10) / 10),
+        })),
       },
       null,
       0,
@@ -12513,8 +12526,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const open = runs[runs.length - 1];
     if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
     // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
-    const page = (s: { x: number; y: number }) => this.toPage(box, s);
-    if (open) open.pts.push(...this.prediction.tail(open.pts, page, this.atFitZoom(1)));
+    if (open && this.prediction.hasSamples) {
+      open.pts.push(
+        ...this.prediction.tail(open.pts, (s) => this.toPage(box, s), this.atFitZoom(1)),
+      );
+    }
     // What differs from the last frame: the ink settled since, and the tip
     // that was not settled then or is not now. Only that is painted again.
     const seen = this.wetSeen?.tracer === tracer ? this.wetSeen : null;
@@ -12722,29 +12738,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     if (!page) return;
 
+    const rawPts = builder.points();
     // A Pencil or mouse tap on a cover tape shows it through, or covers it
     // again, instead of leaving a dot on it.
-    if (!snap && final && this.penTapsTape(page, builder.points())) return;
+    if (!snap && final && this.penTapsTape(page, rawPts)) return;
 
-    // Scribble to erase: a scribble over writing erases it and is not kept.
-    if (!snap && this.scribbleErase(box, page, builder.points())) {
-      this.recordDiagnostic(
-        builder.points(),
-        "scribble-erase",
-        final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-        heldLongEnough,
-      );
-      return;
-    }
-    // A scribble over nothing, inside an outline, fills it instead.
-    if (!snap && this.scribbleFill(box, builder.points())) {
-      this.recordDiagnostic(
-        builder.points(),
-        "scribble-fill",
-        final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-        heldLongEnough,
-      );
-      return;
+    const endKind = final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel";
+    if (!snap && this.toolState.tool === "pen") {
+      const g = penGesturesOf(this.toolState.penGestures);
+      if (g.scribbleErase || (g.scribbleFill && !this.practice)) {
+        const s = this.scribbleOf(rawPts);
+        if (g.scribbleErase && this.scribbleErase(box, page, rawPts, s))
+          return this.recordDiagnostic(rawPts, "scribble-erase", endKind, heldLongEnough);
+        if (s && this.scribbleFill(box, rawPts, s))
+          return this.recordDiagnostic(rawPts, "scribble-fill", endKind, heldLongEnough);
+      }
     }
 
     // The Shape tool's auto mode snaps every stroke on lift, no hold needed,
@@ -12761,28 +12769,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // Held, the pen rested where the stroke ends; snapped on lift, it may
       // have trailed a tail as it left the glass.
       const held = heldLongEnough;
-      shape = recognizeAtZoom(builder.points(), this.gestureZoom, {
+      shape = recognizeAtZoom(rawPts, this.gestureZoom, {
         held,
         curvatureThreshold: (this.toolState.snapCurvatureThreshold ?? 50) / 100,
       });
-      this.hudVerdict(cancelledWhileHeld ? "cx-hold" : "lift", builder.points(), shape, held);
+      this.hudVerdict(cancelledWhileHeld ? "cx-hold" : "lift", rawPts, shape, held);
     } else if (!shape && this.debug) {
       this.hud.mark(final ? "lift·nohold" : "cx·nohold");
       this.scheduleHud();
     }
-    this.recordDiagnostic(
-      builder.points(),
-      shape ? shape.kind : "freehand",
-      final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-      heldLongEnough,
-    );
+    this.recordDiagnostic(rawPts, shape ? shape.kind : "freehand", endKind, heldLongEnough);
 
     // Stored as it was drawn on the wet layer: the same colour, width and ink.
     const { color, size, tool, nib, tip } = this.currentStyle();
     const samples = builder.recorded();
-    const pts = shape
-      ? shape.pts
-      : (this.highlightLine(tool, builder.points()) ?? builder.points());
+    const pts = shape ? shape.pts : (this.highlightLine(tool, rawPts) ?? rawPts);
     // The Pencil's tilt, kept only where it widened the brush.
     const tilt = shape ? null : builder.tilts();
     const tilted = tilt !== null && tilt.length * 3 === pts.length && tiltShapes(tilt);
@@ -12912,7 +12913,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // The wet layer was just cleared: blit the tiles now, or the stroke
     // would be missing for a frame. Ink run on over a join is mirrored on
     // the pages it reaches as part of the same step (`syncMirrors`).
-    this.inkChanged([page.id]);
+    this.inkChanged([page.id], true);
     return command;
   }
 
@@ -13904,19 +13905,22 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * page. False, having done nothing, when it is not a scribble or covers
    * nothing: then it is ink like any other.
    */
-  private scribbleErase(box: PageBox, page: Page, pts: number[]): boolean {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    if (!gestures.scribbleErase || this.toolState.tool !== "pen") return false;
+  private scribbleErase(
+    box: PageBox,
+    page: Page,
+    pts: readonly number[],
+    scribble: Scribble | null,
+  ): boolean {
     if (this.debug) {
       const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
       const m = measureScribble(pts, { minSize });
       if (m) {
-        const verdict = detectScribble(pts, { minSize }) ? "✓" : "✗";
+        const verdict = scribble ? "✓" : "✗";
         this.hudLastVerdict = `scribble${verdict} R=${m.reversals} H=${m.hairpins} L=${m.looping.toFixed(2)} ov=${m.overlap.toFixed(2)}`;
         this.scheduleHud();
       }
     }
-    const ids = this.scribbleTargets(page, pts);
+    const ids = scribble ? this.scribbleTargets(page, pts, scribble) : null;
     if (!ids) return false;
     const erased = selectionBounds(
       page.strokes.filter((stroke) => ids.has(stroke.id)),
@@ -13937,31 +13941,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * While the pen is down: would this stroke erase as a scribble if it lifted
-   * now? The same test as {@link scribbleErase}, worked out a few times a
-   * second; between checks the last answer stands. Whenever Scribble to
-   * erase is on.
-   */
   private scribblePreview(box: PageBox, builder: StrokeBuilder): boolean {
-    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
     if (this.toolState.tool !== "pen") return false;
-    return this.wetScribble.ask(performance.now(), () => {
+    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
+    const check = (): boolean => {
       const page = this.pageAt(box.index);
-      return page !== null && this.scribbleTargets(page, builder.points()) !== null;
-    });
+      return page !== null && this.scribbleTargets(page, builder.view) !== null;
+    };
+    return this.wetScribble.ask(now(), check, now);
   }
 
-  /**
-   * The ids of the strokes a scribble with these points would erase, without
-   * erasing them; `null` when the points are no scribble or cover nothing.
-   */
-  private scribbleTargets(page: Page, pts: number[]): Set<string> | null {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
-    const scribble = detectScribble(pts, { minSize });
+  private scribbleOf(pts: readonly number[], known?: Scribble | null): Scribble | null {
+    return known ?? detectScribble(pts, { minSize: this.atFitZoom(SCRIBBLE_MIN_PX) });
+  }
+
+  private scribbleTargets(
+    page: Page,
+    pts: readonly number[],
+    known?: Scribble | null,
+  ): Set<string> | null {
+    const scribble = known === null ? null : this.scribbleOf(pts, known);
     if (!scribble) return null;
-    // A stroke is covered by its ink, not its centreline: half of both nibs.
+    const { scribbleErasesAll } = penGesturesOf(this.toolState.penGestures);
     const reach = this.strokeSize() / 2 + this.atFitZoom(SCRIBBLE_MARGIN_PX);
     const b = scribble.bounds;
     const pad = reach + MAX_STROKE_HALF_WIDTH;
@@ -13972,30 +13973,20 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       maxY: b.maxY + pad,
     });
     const ids = new Set<string>();
-    // Where the scribble began decides what it can see: a sticky note's ink
-    // on that note, or the page's ink off any note stuck on.
     const notes = noteIdsOf(page.images);
     for (const id of near) {
-      const stroke = this.strokeIndex.get(id);
-      if (!stroke || !scribbleMayErase(stroke, gestures.scribbleErasesAll)) continue;
-      if (!shownAt(page, stroke, pts[0], pts[1], notes)) continue;
-      const margin = reach + stroke.size / 2;
-      if (scribbleCoverage(scribble, stroke.pts, margin) >= SCRIBBLE_COVERAGE) ids.add(id);
+      const s = this.strokeIndex.get(id);
+      if (!s || !scribbleMayErase(s, scribbleErasesAll)) continue;
+      if (!shownAt(page, s, pts[0], pts[1], notes)) continue;
+      if (scribbleCoverage(scribble, s.pts, reach + s.size / 2) >= SCRIBBLE_COVERAGE) ids.add(id);
     }
     return ids.size === 0 ? null : ids;
   }
 
-  /**
-   * Scribble to fill, with a switch of its own beside Scribble to erase: a
-   * scribble that erased nothing, drawn inside a closed outline, fills that
-   * region with the pen's colour and is not kept. Only when the region holds
-   * the scribble (nearly all of its points) and the scribble covers a fair
-   * share of it; anything else stays ink, as before.
-   */
-  private scribbleFill(box: PageBox, pts: number[]): boolean {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    if (!gestures.scribbleFill || this.toolState.tool !== "pen" || this.practice) return false;
-    const scribble = detectScribble(pts, { minSize: this.atFitZoom(SCRIBBLE_MIN_PX) });
+  private scribbleFill(box: PageBox, pts: readonly number[], known?: Scribble | null): boolean {
+    const g = penGesturesOf(this.toolState.penGestures);
+    if (!g.scribbleFill || this.toolState.tool !== "pen" || this.practice) return false;
+    const scribble = known === null ? null : this.scribbleOf(pts, known);
     if (!scribble) return false;
     const b = scribble.bounds;
     const accept = (outline: number[], area: number): boolean => {
@@ -14005,32 +13996,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         count++;
         if (insidePolygon(outline, pts[i], pts[i + 1])) inside++;
       }
-      const covered = (b.maxX - b.minX) * (b.maxY - b.minY);
-      return inside >= SCRIBBLE_FILL_INSIDE * count && covered >= SCRIBBLE_FILL_SHARE * area;
+      return (
+        inside >= SCRIBBLE_FILL_INSIDE * count &&
+        (b.maxX - b.minX) * (b.maxY - b.minY) >= SCRIBBLE_FILL_SHARE * area
+      );
     };
-    // From its middle, or, if writing lies there, from where the pen started.
-    const starts = [
+    const { color } = this.currentStyle();
+    return [
       { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
       { x: pts[0], y: pts[1] },
-    ];
-    const { color } = this.currentStyle();
-    return starts.some(({ x, y }) => this.fillAt(box, x, y, color, true, accept));
+    ].some(({ x, y }) => this.fillAt(box, x, y, color, true, accept));
   }
 
-  /**
-   * Circle to lasso, first half: remember a pen stroke that loops round
-   * something on its page, so that holding the pen on it can select that.
-   * Anything else forgets the last loop.
-   */
   private noteCircleLoop(page: Page, stroke: Stroke, command: Command): void {
     this.circleLoop = null;
     if (!penGesturesOf(this.toolState.penGestures).circleLasso || this.practice) return;
     if (this.toolState.tool !== "pen" || stroke.tool !== "pen") return;
     const loop = gestureLoopOf(stroke.pts, this.atFitZoom(SNAP_CLOSE_TOLERANCE));
     if (!loop) return;
-    const candidate = { pageId: page.id, stroke, command, loop };
-    if (isEmptySelection(this.enclosedBy(page, loop, stroke))) return;
-    this.circleLoop = candidate;
+    this.circleLoop = { pageId: page.id, stroke, command, loop };
   }
 
   /** What `loop` encloses on `page`, as far as the lasso's switches allow; never `except`. */
@@ -14053,15 +14037,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const near = this.strokeIndex.within(page.id, poly.bounds);
     const own = <T extends { join?: string; layer?: string }>(list: readonly T[]): T[] =>
       list.filter((element) => this.owns(page.id, element));
+    const strokes: Stroke[] = [];
+    if (near.size > 0) {
+      const keep = (s: Stroke | undefined): s is Stroke =>
+        !!s &&
+        s !== except &&
+        lassoTakesStroke(s, filter) &&
+        strokeInLasso(s, poly, anyPart) &&
+        !foldedAway(page, s);
+      if (near.size * 4 < page.strokes.length) {
+        for (const id of near) {
+          const s = this.strokeIndex.get(id);
+          if (keep(s)) strokes.push(s);
+        }
+      } else {
+        for (const s of page.strokes) if (near.has(s.id) && keep(s)) strokes.push(s);
+      }
+    }
     return {
-      strokes: page.strokes.filter(
-        (stroke) =>
-          stroke !== except &&
-          near.has(stroke.id) &&
-          lassoTakesStroke(stroke, filter) &&
-          strokeInLasso(stroke, poly, anyPart) &&
-          !foldedAway(page, stroke),
-      ),
+      strokes,
       // A locked picture is never picked up (until it is unlocked), nor a
       // folded note (until it is opened).
       images: filter.images
@@ -14104,6 +14098,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     const reach = candidate.stroke.size / 2 + CIRCLE_HOLD_TOLERANCE_PX / this.gestureScale;
     if (!strokeHitByPoint(candidate.stroke, local.x, local.y, reach)) return;
+    if (isEmptySelection(this.enclosedBy(page, candidate.loop, candidate.stroke))) return;
     this.circlePress = { box, at: { x: local.x, y: local.y }, t: now() };
     this.startPress(() => this.circleHeld(true));
   }

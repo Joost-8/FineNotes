@@ -60,6 +60,8 @@ export interface MorePanelPage {
   cover: boolean;
   /** A single page cannot be duplicated or deleted. */
   single: boolean;
+  /** An inline handwriting page (`hw-…`) created by Handwrite here. */
+  inlineSketch?: boolean;
   /**
    * An endless board (FineNotes#46): none of the page's own items, only the
    * view's rows and clearing it.
@@ -97,6 +99,7 @@ export interface MorePanelActions {
   /** Add the page to the contents, or rename its entry. */
   editTitle: (index: number) => void;
   copyLink: (index: number) => void;
+  copyEmbed?: (index: number) => void;
   duplicate: (index: number) => void;
   changeTemplate: (index: number, anchor: HTMLElement) => void;
   /** Open the Margin popover for the page (on ⋯ itself: the row goes with the panel). */
@@ -281,6 +284,13 @@ export class MorePanel {
       text: t("view.morePanel.copyLink"),
       run: () => actions.copyLink(page.index),
     });
+    if (page.inlineSketch && actions.copyEmbed) {
+      this.row(card, {
+        icon: "code-2",
+        text: t("view.morePanel.copyEmbed"),
+        run: () => actions.copyEmbed?.(page.index),
+      });
+    }
     if (!page.single) {
       this.row(card, {
         icon: "copy",
