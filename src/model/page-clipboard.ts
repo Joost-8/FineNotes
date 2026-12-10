@@ -30,6 +30,7 @@ import { prepareTransfer } from "./page-transfer";
 export function pageForClipboard(page: Page): Page {
   const copy = structuredClone(page);
   delete copy.bookmarked;
+  delete copy.spots;
   delete copy.title;
   delete copy.titleLevel;
   delete copy.sections;

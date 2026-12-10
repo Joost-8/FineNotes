@@ -188,6 +188,8 @@ export function relinkDocument(
   };
   for (const page of doc.pages) {
     if (page.backdrop.kind === "pdf") page.backdrop.path = swap(page.backdrop.path);
+    // A cover's picture (`cover-picture.ts`), most often in the notebook's own Images folder.
+    else if (page.backdrop.coverImage) page.backdrop.coverImage = swap(page.backdrop.coverImage);
     for (const image of page.images) image.path = swap(image.path);
   }
   // A PDF kept beside the notes, and its pages of ink, which name it too.

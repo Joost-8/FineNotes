@@ -30,6 +30,7 @@ import {
   type Matrix,
   type PdfTextItem,
   type TextLayout,
+  hasUprightText,
   layoutText,
   pdfToPage,
 } from "../canvas/pdf-text";
@@ -89,6 +90,7 @@ interface PdfPageLike {
 interface PdfDocumentLike {
   numPages: number;
   getPage(pageNumber: number): Promise<PdfPageLike>;
+  getSearchText?(pageNumber: number): Promise<PdfPageLike>;
   getDestination?: (name: string) => Promise<unknown>;
   getPageIndex?: (ref: unknown) => Promise<number>;
   destroy(): Promise<void>;
@@ -208,16 +210,24 @@ function sourcePlacement(
 }
 
 export class PdfTextCache implements OcrOwner {
-  /** A page's text was read: whatever waits on it can look again. */
-  onReady: ((path: string, page: number) => void) | null = null;
+  /** A page's text was read: whatever waits on it can look again. `updated` is true on a forced re-read (OCR). */
+  onReady: ((path: string, page: number, updated?: boolean) => void) | null = null;
 
   private readonly pages = new Map<string, PageText>();
   /** Laid-out pages, by page and the geometry they were laid out on. */
   private readonly layouts = new Map<string, TextLayout>();
   private readonly inflight = new Set<string>();
+  /** Queued reads awaiting their turn: high-priority (search jumps, highlights) run first. */
+  private readonly pendingReads: Array<{
+    key: string;
+    backdrop: PdfBackdrop;
+    force: boolean;
+    high: boolean;
+  }> = [];
+  private draining = false;
   /** Callers of {@link layout} waiting on a page. */
   private readonly waiters = new Map<string, Array<() => void>>();
-  private readonly deferred = new Map<string, PdfBackdrop>();
+  private readonly deferred = new Map<string, { backdrop: PdfBackdrop; high: boolean }>();
   private readonly documents = new Map<string, Promise<PdfDocumentLike | null>>();
   /** The PDF worker (`setWorker`), whose own document of a PDF is read when it is alive. */
   private worker: TextWorker | null = null;
@@ -301,7 +311,7 @@ export class PdfTextCache implements OcrOwner {
       const list = this.waiters.get(key) ?? [];
       list.push(resolve);
       this.waiters.set(key, list);
-      this.request(backdrop);
+      this.request(backdrop, false, true);
       // Destroyed, or nothing to read (it failed a moment ago and waits to
       // be tried again): nobody would answer.
       if (this.destroyed || (!this.inflight.has(key) && !this.deferred.has(key))) this.wake(key);
@@ -311,39 +321,129 @@ export class PdfTextCache implements OcrOwner {
 
   /**
    * Read the page's text in the background, unless it is read or being read
-   * (`force`: read it again, keeping what is known until the new text lands).
+   * (`force`: read it again, keeping what is known until the new text lands;
+   * `high`: jump ahead of background prefetches for interactive use).
    */
-  request(backdrop: PdfBackdrop, force = false): void {
+  request(backdrop: PdfBackdrop, force = false, high = false): void {
     if (this.destroyed) return;
     const key = pageKey(backdrop.path, backdrop.page);
     if (this.inflight.has(key)) {
       if (force) this.again.add(key);
+      if (high) this.promote(key);
       return;
     }
     if (this.pages.has(key) && !force) return;
     if (this.failedRecently(key) || this.failedRecently(backdrop.path)) return;
     if (this.held) {
-      this.deferred.set(key, backdrop);
+      const prev = this.deferred.get(key);
+      this.deferred.set(key, { backdrop, high: high || (prev?.high ?? false) });
       return;
     }
     this.inflight.add(key);
+    const entry = { key, backdrop, force, high };
+    if (high) {
+      const at = this.pendingReads.findIndex((item) => !item.high);
+      if (at < 0) this.pendingReads.push(entry);
+      else this.pendingReads.splice(at, 0, entry);
+    } else {
+      this.pendingReads.push(entry);
+    }
+    this.drainReads();
+  }
+
+  private promote(key: string): void {
+    const idx = this.pendingReads.findIndex((item) => item.key === key);
+    if (idx < 0 || this.pendingReads[idx].high) return;
+    const [entry] = this.pendingReads.splice(idx, 1);
+    entry.high = true;
+    const at = this.pendingReads.findIndex((item) => !item.high);
+    if (at < 0) this.pendingReads.push(entry);
+    else this.pendingReads.splice(at, 0, entry);
+  }
+
+  private drainReads(): void {
+    if (this.draining) return;
+    this.draining = true;
     this.queue = this.queue.then(async () => {
-      const text = await this.read(backdrop).catch(() => null);
-      this.inflight.delete(key);
-      if (this.destroyed) return;
-      // A read that threw is tried again later, not kept as a page without
-      // text; a search waiting on it gets no text this time.
-      if (!text) {
-        this.failed.set(key, Date.now());
-        this.wake(key);
-        return;
+      try {
+        while (!this.destroyed && this.pendingReads.length > 0) {
+          const item = this.pendingReads.shift()!;
+          const text = await this.read(item.backdrop).catch(() => null);
+          this.inflight.delete(item.key);
+          if (this.destroyed) return;
+          // A read that threw is tried again later, not kept as a page without
+          // text; a search waiting on it gets no text this time.
+          if (!text) {
+            this.failed.set(item.key, Date.now());
+            this.wake(item.key);
+            continue;
+          }
+          this.failed.delete(item.key);
+          this.store(item.key, text);
+          this.wake(item.key);
+          this.onReady?.(item.backdrop.path, item.backdrop.page, item.force);
+          if (this.again.delete(item.key)) this.request(item.backdrop, true);
+        }
+      } finally {
+        this.draining = false;
+        if (!this.destroyed && this.pendingReads.length > 0) this.drainReads();
       }
-      this.failed.delete(key);
-      this.store(key, text);
-      this.wake(key);
-      this.onReady?.(backdrop.path, backdrop.page);
-      if (this.again.delete(key)) this.request(backdrop, true);
     });
+  }
+
+  /**
+   * Lightweight plain-text read for search indexing: skips annotations, link
+   * resolution, operator lists, OCR queueing, and `this.pages` caching (so it
+   * never evicts pages in view or starves renders), and only lays out quarter
+   * turns that actually hold text.
+   */
+  async readSearchText(backdrop: PdfBackdrop, geometry: PageGeometry): Promise<string> {
+    if (this.destroyed) return "";
+    const key = pageKey(backdrop.path, backdrop.page);
+    const cached = this.pages.get(key);
+    if (cached)
+      return plainTextAcrossTurns(cached.items, cached.viewport, cached.source, backdrop, geometry);
+    const raw = await this.readItemsForSearch(backdrop).catch(() => null);
+    if (!raw || this.destroyed) return "";
+    return plainTextAcrossTurns(raw.items, raw.viewport, raw.source, backdrop, geometry);
+  }
+
+  private async readItemsForSearch(backdrop: PdfBackdrop): Promise<{
+    items: PdfTextItem[];
+    viewport: Matrix;
+    source: { width: number; height: number };
+  } | null> {
+    const doc = await this.document(backdrop.path);
+    if (!doc) return null;
+    const number = backdrop.page + 1;
+    if (!Number.isInteger(number) || number < 1 || number > doc.numPages) return null;
+    const page = doc.getSearchText ? await doc.getSearchText(number) : await doc.getPage(number);
+    try {
+      const viewport = page.getViewport({ scale: 1 });
+      const t = viewport.transform;
+      if (t.length < 6 || !(viewport.width > 0) || !(viewport.height > 0)) return null;
+      const content = await page.getTextContent();
+      const matrix: Matrix = [t[0], t[1], t[2], t[3], t[4], t[5]];
+      const source = { width: viewport.width, height: viewport.height };
+      const native = readTextItems(content);
+      const ocr = this.ocr;
+      if (!ocr?.enabled) return { items: native, viewport: matrix, source };
+      const found = await ocr.cached(backdrop.path, backdrop.page);
+      if (!found || found.condition === "TEXT_ONLY" || found.condition === "BLANK") {
+        return { items: native, viewport: matrix, source };
+      }
+      const items = mergedItems(
+        native,
+        found,
+        matrix,
+        source,
+        ocr.tuning(found.model),
+        ocr.figures === true,
+      );
+      return { items, viewport: matrix, source };
+    } finally {
+      page.cleanup?.();
+    }
   }
 
   /**
@@ -413,7 +513,7 @@ export class PdfTextCache implements OcrOwner {
     for (const wake of this.unheld.splice(0)) wake();
     const waiting = [...this.deferred.values()];
     this.deferred.clear();
-    for (const backdrop of waiting) this.request(backdrop);
+    for (const { backdrop, high } of waiting) this.request(backdrop, false, high);
   }
 
   /** The file changed or went: read its text afresh next time. */
@@ -438,6 +538,7 @@ export class PdfTextCache implements OcrOwner {
     this.scanned.clear();
     this.again.clear();
     this.deferred.clear();
+    this.pendingReads.length = 0;
     for (const doc of this.documents.values()) {
       void doc.then((d) => d?.destroy()).catch(() => undefined);
     }
@@ -761,6 +862,29 @@ export class PdfTextCache implements OcrOwner {
   }
 }
 
+function plainTextAcrossTurns(
+  items: readonly PdfTextItem[],
+  viewport: Matrix,
+  sourceSize: { width: number; height: number },
+  backdrop: PdfBackdrop,
+  geometry: PageGeometry,
+): string {
+  if (items.length === 0) return "";
+  const { turn: _turn, frame: _frame, ...plain } = backdrop;
+  const frame = pdfFrameOf(backdrop, geometry);
+  const source = turnedSize({ width: frame.width, height: frame.height }, turnOf(backdrop));
+  const texts: string[] = [];
+  for (const turn of [0, 1, 2, 3] as QuarterTurns[]) {
+    const at: PdfBackdrop = turn === 0 ? plain : { ...plain, turn };
+    const place = sourcePlacement(at, turnedSize(source, turn));
+    const toPage = composeMatrix(place.toPage, pdfToPage(viewport, sourceSize, place.size));
+    if (!hasUprightText(items, toPage)) continue;
+    const text = layoutPlainText(layoutText(items, toPage));
+    if (text) texts.push(text);
+  }
+  return texts.join("\n");
+}
+
 /**
  * A PDF page's text for search, the same however its page is turned: the
  * page read upright, then the lines each quarter turn reads that upright
@@ -769,10 +893,11 @@ export class PdfTextCache implements OcrOwner {
  * one notebook's turn (#387). A line reads in one turn at most.
  */
 export async function pdfSearchText(
-  cache: Pick<PdfTextCache, "layout">,
+  cache: Pick<PdfTextCache, "layout"> & Partial<Pick<PdfTextCache, "readSearchText">>,
   backdrop: PdfBackdrop,
   geometry: PageGeometry,
 ): Promise<string> {
+  if (cache.readSearchText) return cache.readSearchText(backdrop, geometry);
   const { turn: _turn, frame: _frame, ...plain } = backdrop;
   const frame = pdfFrameOf(backdrop, geometry);
   const source = turnedSize({ width: frame.width, height: frame.height }, turnOf(backdrop));

@@ -10,12 +10,14 @@ import type { InkDocument } from "../model/document";
 import { pageFileName } from "../model/device-pages-writer";
 import {
   type FileStamp,
+  classifyFolderEntry,
   devicePagesFolderOf,
   notebookStat,
   pagesFolderMove,
   readDeviceFileName,
   readDevicePagesNotebook,
 } from "../model/device-pages";
+import { normalizeVaultPathKey } from "../model/empty-open";
 
 /**
  * The id of each notebook kept as page files, by path, as its file was last
@@ -70,29 +72,44 @@ let moving: Promise<void> = Promise.resolve();
 
 async function moveNow(app: App, from: string, to: string, id: string): Promise<void> {
   const exists = (path: string): boolean => app.vault.getAbstractFileByPath(path) !== null;
+  const oldPath = devicePagesFolderOf(from, id);
+  const nextPath = devicePagesFolderOf(to, id);
+  if (oldPath === nextPath) return;
   const move = pagesFolderMove(from, to, id, exists);
-  if (!move) return;
-  const folder = app.vault.getAbstractFileByPath(move.from);
+  const folder = app.vault.getAbstractFileByPath(oldPath);
   if (!(folder instanceof TFolder)) return;
   try {
-    const parent = move.to.slice(0, move.to.lastIndexOf("/"));
-    if (parent && !exists(parent)) await app.vault.createFolder(parent);
-    await app.fileManager.renameFile(folder, move.to);
+    if (move) {
+      const parent = move.to.slice(0, move.to.lastIndexOf("/"));
+      if (parent && !exists(parent)) await app.vault.createFolder(parent);
+      await app.fileManager.renameFile(folder, move.to);
+    } else if (exists(nextPath)) {
+      // Destination already exists (e.g. a peer synced a file to the new folder first):
+      // merge non-colliding files from `oldPath` into `nextPath` so nothing is orphaned.
+      for (const child of [...folder.children]) {
+        if (!(child instanceof TFile)) continue;
+        const dest = `${nextPath}/${child.name}`;
+        if (!exists(dest)) await app.fileManager.renameFile(child, dest);
+      }
+      if (folder.children.length === 0) await app.fileManager.trashFile(folder);
+    } else {
+      return;
+    }
     // The `Pages/` it left, when nothing else is in it now.
-    const left = app.vault.getAbstractFileByPath(move.from.slice(0, move.from.lastIndexOf("/")));
+    const left = app.vault.getAbstractFileByPath(oldPath.slice(0, oldPath.lastIndexOf("/")));
     if (left instanceof TFolder && left.children.length === 0) {
       await app.fileManager.trashFile(left);
     }
   } catch (error) {
     // Moved meanwhile by another caller, or the place was taken: left as it is.
-    if (exists(move.from)) console.error("FineNotes: could not move a notebook's pages", error);
+    if (exists(oldPath)) console.error("FineNotes: could not move a notebook's pages", error);
   }
 }
 
-/** The files of a page folder that belong to the layout. */
+/** The files of a page folder that belong to the layout (including conflict copies). */
 function deviceFilesIn(folder: TFolder): TFile[] {
   return (Array.isArray(folder.children) ? folder.children : []).filter(
-    (child): child is TFile => child instanceof TFile && readDeviceFileName(child.name) !== null,
+    (child): child is TFile => child instanceof TFile && classifyFolderEntry(child.name) !== null,
   );
 }
 
@@ -155,9 +172,11 @@ export async function readDevicePagesFolder(
       const names = new Set(
         id === undefined
           ? []
-          : [...devices].flatMap((device) => (device ? [pageFileName(id, device)] : [])),
+          : [...devices].flatMap((device) =>
+              device ? [normalizeVaultPathKey(pageFileName(id, device))] : [],
+            ),
       );
-      files = [...metas, ...files.filter((file) => names.has(file.name))];
+      files = [...metas, ...files.filter((file) => names.has(normalizeVaultPathKey(file.name)))];
     }
     return readDevicePagesNotebook(payload, await textsOf(app, files), fallbackWidth).doc;
   } catch {

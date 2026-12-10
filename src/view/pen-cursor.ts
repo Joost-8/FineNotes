@@ -168,38 +168,6 @@ export function penCursorStyleFor(stored: unknown, platform: CursorPlatform): Pe
   return platform.isMobile && !drawsPenHoverCursor(platform) ? "arrow" : penCursorStyleOf(stored);
 }
 
-/** The parts of a pointer event the pen-hover cursor reads. */
-export interface HoverEventLike {
-  type: string;
-  pointerType: string;
-  buttons: number;
-}
-
-/**
- * What one pointer event over the page does to the drawn pen cursor:
- * `"show"` (and follow) for a pen hovering, its tip up (a side button may be held); `"hide"` for
- * a pen touching down or leaving, and for a mouse moving, which wears the
- * CSS cursor; `"keep"` for anything else. A finger keeps it: on the iPad the
- * writing hand rests on the glass under a hovering Pencil (a scroll or pinch
- * hides it on its own).
- */
-export function penHoverAction(event: HoverEventLike): "show" | "hide" | "keep" {
-  if (event.pointerType !== "pen") {
-    return event.type === "pointermove" && event.pointerType === "mouse" ? "hide" : "keep";
-  }
-  switch (event.type) {
-    case "pointermove":
-      return (event.buttons & 1) === 0 ? "show" : "hide";
-    case "pointerdown":
-    case "pointerup":
-    case "pointercancel":
-    case "pointerleave":
-      return "hide";
-    default:
-      return "keep";
-  }
-}
-
 /**
  * Where the drawn cursor's top left goes, in px from the surface's top left,
  * so its middle sits on the pen: to the screen's own pixel (`dpr` of them to

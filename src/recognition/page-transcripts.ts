@@ -219,24 +219,51 @@ export function renamedLinkTargets(
   return renames;
 }
 
-/** A section with its links list replaced by one for these targets. */
-export function writeLinkIndex(section: string | null, targets: readonly string[]): string {
-  const rest = splitLinkIndex(section ?? "").rest.trim();
-  const tasks = splitTaskIndex(section ?? "");
+/**
+ * The links list for these targets. `keepOthers`: items of the list on disk
+ * (`current`) that no target gives stay as they are, after the rest. For a
+ * page that has not arrived from another device: its links are not in the
+ * notebook yet, and are not gone (#450).
+ */
+function linksFor(targets: readonly string[], current: string, keepOthers: boolean): string {
   const links = formatLinkIndex(targets);
-  return [rest, tasks, links].filter((part) => part !== "").join("\n\n");
+  if (!keepOthers) return links;
+  const made = new Set(links.split("\n"));
+  const others = current
+    .split("\n")
+    .map((raw) => raw.trim())
+    .filter((line) => line.startsWith("- ") && !made.has(line));
+  if (others.length === 0) return links;
+  return [links || [LINKS_HEADING, LINKS_MARKER].join("\n"), ...others].join("\n");
+}
+
+/** A section with its links list replaced by one for these targets (`keepOthers` as in {@link syncLinkIndex}). */
+export function writeLinkIndex(
+  section: string | null,
+  targets: readonly string[],
+  keepOthers = false,
+): string {
+  const { rest, links: current } = splitLinkIndex(section ?? "");
+  const tasks = splitTaskIndex(section ?? "");
+  const links = linksFor(targets, current, keepOthers);
+  return [rest.trim(), tasks, links].filter((part) => part !== "").join("\n\n");
 }
 
 /**
  * A note body with its links list brought up to date with the notebook's
  * link targets: unchanged (the same string) when it already is, so a save
- * of a notebook without links never adds an empty block.
+ * of a notebook without links never adds an empty block. `keepOthers`:
+ * items no target gives stay, for a page still arriving (#450).
  */
-export function syncLinkIndex(body: string, targets: readonly string[]): string {
+export function syncLinkIndex(
+  body: string,
+  targets: readonly string[],
+  keepOthers = false,
+): string {
   const section = readTextSection(body);
   const current = splitLinkIndex(section ?? "").links;
-  if (current === formatLinkIndex(targets)) return body;
-  return writeTextSection(body, writeLinkIndex(section, targets));
+  if (current === linksFor(targets, current, keepOthers)) return body;
+  return writeTextSection(body, writeLinkIndex(section, targets, keepOthers));
 }
 
 export interface PageTranscript {

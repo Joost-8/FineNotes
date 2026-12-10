@@ -1,4 +1,4 @@
-import { type App, TFile, normalizePath } from "obsidian";
+import type { App, TFile } from "obsidian";
 import { VIEW_TYPE_INK } from "../constants";
 import { t } from "../i18n/translate";
 import type { InkDocument } from "../model/document";
@@ -9,21 +9,6 @@ import { rememberNotebookId } from "./device-pages-files";
 import { DevicePagesSession, deviceIdOf } from "./device-pages-session";
 
 const activeLocks = new Map<string, Promise<unknown>>();
-
-function parentOf(path: string): string {
-  const slash = path.lastIndexOf("/");
-  return slash < 0 ? "" : path.slice(0, slash);
-}
-
-async function ensureFolderRecursive(app: App, path: string): Promise<void> {
-  if (!path || app.vault.getAbstractFileByPath(path)) return;
-  await ensureFolderRecursive(app, parentOf(path));
-  try {
-    await app.vault.createFolder(path);
-  } catch (error) {
-    if (!app.vault.getAbstractFileByPath(path)) throw error;
-  }
-}
 
 export function notebookIsOpen(app: App, file: TFile): boolean {
   return app.workspace
@@ -132,16 +117,8 @@ export async function editClosedNotebook<T>(
       if (notebookIsOpen(app, file)) {
         throw new Error(t("notebooks.handwrite.errOpenedWhileSaving"));
       }
-      const writes = session.writer.save(load.doc, changedPageIds ?? null);
-      if (writes.length > 0) {
-        await ensureFolderRecursive(app, folder);
-        for (const { name, text } of writes) {
-          const path = normalizePath(`${folder}/${name}`);
-          const existing = app.vault.getAbstractFileByPath(path);
-          if (existing instanceof TFile) await app.vault.modify(existing, text);
-          else await app.vault.create(path, text);
-        }
-      }
+      const ok = await session.save(load.doc, changedPageIds ?? null);
+      if (!ok) throw new Error(t("notebooks.handwrite.errUnreadable"));
       return result;
     }
 

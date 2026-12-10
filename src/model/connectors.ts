@@ -86,7 +86,10 @@ export function readConnectors(
   const out: ShapeConnector[] = [];
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
-    const { id, from, to, color, size, width, dash, heads } = item as Record<string, unknown>;
+    const { id, from, to, color, size, width, dash, heads, bends, layer } = item as Record<
+      string,
+      unknown
+    >;
     if (typeof id !== "string" || id === "" || seen.has(id)) continue;
     const a = readEnd(from, strokeIds);
     const b = readEnd(to, strokeIds);
@@ -95,7 +98,19 @@ export function readConnectors(
     if (typeof size !== "number" || !Number.isFinite(size) || size <= 0) continue;
     seen.add(id);
     const style = readConnectorStyle({ width, dash, heads });
-    out.push({ id, from: a, to: b, color, size, ...style });
+    const parsedBends = readConnectorBends(bends);
+    // Its board layer (`model/layers`), when it is not on the first.
+    const onLayer = typeof layer === "string" && layer ? { layer } : {};
+    out.push({
+      id,
+      from: a,
+      to: b,
+      color,
+      size,
+      ...style,
+      ...(parsedBends ? { bends: parsedBends } : {}),
+      ...onLayer,
+    });
   }
   return out;
 }
@@ -114,6 +129,20 @@ function readConnectorStyle(raw: {
   if (dash) out.dash = dash;
   // Stored only once set: `{}` is "no heads", which is not the same as absent.
   if (typeof raw.heads === "object" && raw.heads !== null) out.heads = readHeads(raw.heads) ?? {};
+  return out;
+}
+
+/** Most interior bend coordinates stored on one connector (12 bend points). */
+const MAX_CONNECTOR_BEND_COORDS = 24;
+
+function readConnectorBends(raw: unknown): number[] | undefined {
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length % 2 !== 0) return undefined;
+  if (raw.length > MAX_CONNECTOR_BEND_COORDS) return undefined;
+  const out: number[] = [];
+  for (const v of raw) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    out.push(v);
+  }
   return out;
 }
 
@@ -191,6 +220,40 @@ export class RestyleConnector implements Command {
   }
 }
 
+/**
+ * Update a connector's manual interior bend points as one undo step; undo
+ * puts back the exact previous bends (deleting the field when absent).
+ */
+export class RerouteConnector implements Command {
+  readonly label = t("surface.command.editShape");
+  private previous: number[] | undefined = undefined;
+  private applied = false;
+
+  constructor(
+    readonly pageId: string,
+    private readonly connector: ShapeConnector,
+    private readonly bends: number[] | undefined,
+  ) {}
+
+  apply(doc: InkDocument): void {
+    this.applied = false;
+    const page = pageById(doc, this.pageId);
+    if (!page || !(page.connectors ?? []).includes(this.connector)) return;
+    this.previous = this.connector.bends ? this.connector.bends.slice() : undefined;
+    if (this.bends && this.bends.length >= 2) this.connector.bends = this.bends.slice();
+    else delete this.connector.bends;
+    this.applied = true;
+  }
+
+  invert(doc: InkDocument): void {
+    if (!this.applied || !pageById(doc, this.pageId)) return;
+    if (this.previous) this.connector.bends = this.previous.slice();
+    else delete this.connector.bends;
+    this.previous = undefined;
+    this.applied = false;
+  }
+}
+
 /** Take one connector off its page as one undo step; undo puts it back where it stood. */
 export class RemoveConnector implements Command {
   readonly label = t("common.delete");
@@ -242,6 +305,7 @@ export function remapConnectors(
       id: nextId(),
       from: { ...c.from, stroke: from },
       to: { ...c.to, stroke: to },
+      ...(c.bends ? { bends: c.bends.slice() } : {}),
     });
   }
   return out;

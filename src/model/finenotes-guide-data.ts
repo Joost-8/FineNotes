@@ -1459,8 +1459,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Bookmark page",
     words: "bookmark, ribbon, mark page, favourite page",
-    what: "Bookmarks the page (or removes it).",
-    where: "Toolbar › ⋯ › Bookmark page / Remove bookmark",
+    what: "Bookmarks the page (or removes it). On a board it bookmarks the spot in view, place and zoom; a board can hold several, listed under it in the page sidebar.",
+    where: "Toolbar › ⋯ › Bookmark page / Bookmark this spot (on a board) / Remove bookmark",
     feature: "ribbon",
   },
   {
@@ -2344,8 +2344,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Choose a cover",
     words:
-      "cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover",
-    what: "The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or \"No cover\". The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.",
+      "cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover, cover picture, cover photo, custom cover, image cover",
+    what: "The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or \"No cover\". Picture (the image icon after No cover) uses a photo or a picture from the vault as the cover instead, filling it edge to edge; a photo is saved beside the notebook. The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.",
     where:
       "New notebook dialog › Cover; in a notebook: More (⋯) on the cover page › Change cover; page sidebar › a cover thumbnail's ⌄ › Change cover",
   },
@@ -2735,7 +2735,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Bookmark a page",
     words: "bookmark, ribbon, flag page, mark page, favourite page, bookmarks only",
-    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu.',
+    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu. On a board, More › Bookmark this spot keeps the place in view: each spot shows as a small picture under the board; tap it to go there, tap its ribbon to remove it.',
     where:
       "page sidebar › ribbon on a thumbnail; More (⋯) › Bookmark page; page sidebar › ⌄ › Bookmark page; page sidebar › All pages ⌄ › Bookmarks only",
     feature: "ribbon",
@@ -2912,6 +2912,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "board in notebook, infinite page in notebook, canvas page",
     what: 'The Add page popover offers board cards ("Add board: Blank/Dotted/Squared"), putting an endless board between ordinary pages.',
     where: "Toolbar › Add page › Add board",
+  },
+  {
+    id: "boardLayers",
+    area: "notebooks",
+    title: "Layers on a board",
+    words:
+      "layers, layer, sheet, overlay, hide layer, lock layer, tracing paper, Procreate layers, Photoshop layers",
+    what: "A board can have up to five layers, as in Procreate or Photoshop: transparent sheets drawn on one at a time. New ink, text, shapes and pictures go on the active layer, and the pen, eraser and lasso touch only it. In the panel: tap a row to draw on it, tap the active row for Rename and Lock, tap the eye to hide or show a layer, hold a row and let go for a red Delete block (undo brings the layer back), hold a row and drag to reorder. The lasso's More › Move to layer moves a selection to another layer. Hiding is this device's only; the Companion PDF takes every layer, a hand export and Ask AI only the shown ones. Text boxes and front pictures stay above all ink. Normal pages have no layers.",
+    where:
+      "a board with one layer: ⋯ › Layers; with two or more: the Layers button before ⋯, showing the active layer's number (a lock when that layer is locked); lasso › More › Move to layer",
+    feature: "boardLayers",
   },
   {
     id: "boardLimits",

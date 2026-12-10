@@ -7,11 +7,15 @@ export interface GateOptions {
   only: string[] | null;
   skip: string[];
   keepGoing: boolean;
+  serial: boolean;
+  noCache: boolean;
   list: boolean;
   help: boolean;
   errors: string[];
 }
 export function parseGateArgs(argv: string[]): GateOptions;
+export function scheduleSteps(steps: GateStep[]): GateStep[];
+export function parseScriptCommand(script: string): { cmd: string; args: string[] } | null;
 export function selectSteps(
   steps: GateStep[],
   options: Pick<GateOptions, "only" | "skip">,
