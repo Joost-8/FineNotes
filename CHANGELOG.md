@@ -89,6 +89,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- Lower ink latency and fewer stalls between fast letters, especially on older tablets: pen-down caches the surface bounds instead of measuring layout on every sample, pen moves avoid per-sample string/Set allocations and idle ruler listeners, wet-layer repairs stroke plain pens directly with memoised paper shade, stroke lifts defer shape diagnostics and circle-to-lasso hit checks until actually needed and skip full-notebook overlay syncs, and scribble-erase preview backs off only when a slow device takes >2 ms to check (FineNotes#275, FineNotes#287).
 - On Linux, a pen tablet no longer changes the system cursor at every
   stroke: with the Ink dot or Crosshair cursor, the page now hides the
   system cursor once while the pen is over it and draws the dot itself, also
