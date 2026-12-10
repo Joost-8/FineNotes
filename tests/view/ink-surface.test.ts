@@ -2450,6 +2450,7 @@ describe("Undo after Scribble to erase (#485)", () => {
     const history = new History();
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
     for (let x = 0; x <= 40; x += 10) builder.add({ x, y: x % 20 === 0 ? 0 : 6, pressure: 0.5 });
+    const synced: string[][] = [];
     const surface = surfaceWith({
       doc,
       history,
@@ -2462,6 +2463,9 @@ describe("Undo after Scribble to erase (#485)", () => {
       owns: () => true,
       inkChanged: () => undefined,
       scribbleTargets: () => new Set(["a"]),
+      // Joined pages: the scribble's own step gets its mirrors, so the sync
+      // runs while it is on the page, before the erase.
+      syncMirrors: () => synced.push(ids()),
       currentStyle: () => ({ color: "#e11d48", size: 3, tool: "pen", usePressure: false }),
     });
     const ids = (): string[] => page.strokes.map((s: { id: string }) => s.id);
@@ -2469,6 +2473,7 @@ describe("Undo after Scribble to erase (#485)", () => {
     const pts = builder.points();
     expect(run(surface, "scribbleErase", { index: 0 }, page, pts, builder, {})).toBe(true);
     expect(ids()).toEqual([]);
+    expect(synced).toEqual([["a", "s9"]]);
 
     history.undo(doc as never);
     expect(ids()).toEqual(["a", "s9"]);

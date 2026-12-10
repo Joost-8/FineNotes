@@ -13935,8 +13935,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const ink = drawnStroke(this.strokeIds.next(), this.currentStyle(), pts, recorded);
     this.stickToNote(page, ink);
     const label = t("surface.command.scribbleToErase");
-    for (const step of scribbleEraseSteps(page, ink, ids, this.penDownAt, label))
-      this.history.push(this.doc, step);
+    const [add, erase] = scribbleEraseSteps(page, ink, ids, this.penDownAt, label);
+    // A scribble over a join: its mirrors belong to its own step (`syncMirrors`).
+    this.history.push(this.doc, add);
+    this.syncMirrors();
+    this.history.push(this.doc, erase);
     for (const id of ids) this.strokeIndex.remove(id, page.id);
     if (erased) this.renderer?.invalidateRegion(box.index, erased);
     if (this.debug) this.hud.mark("scribble");
