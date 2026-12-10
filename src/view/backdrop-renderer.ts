@@ -231,6 +231,14 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const centres = new Map<string, { x: number; y: number }>();
     const sides = new Set<string>();
     const strips = new Set<string>();
+    const left = new Map<
+      string,
+      {
+        backdrop: Parameters<typeof areaFor>[0];
+        whole: number;
+        geometry: Parameters<typeof areaFor>[1];
+      }
+    >();
     // The page being read shows the most; only a page showing less than it,
     // and little of itself, is a side page. A lone page zoomed far in is not.
     const shows = (at: ReturnType<typeof sourceOf>, item: { region: Bounds }) =>
@@ -247,6 +255,10 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       const region = at.region ?? item.region;
       const side = shows(at, item) < most && this.isSide(backdrop, geometry, region);
       if (side) sides.add(pageKey(backdrop));
+      else if (this.sides.has(pageKey(backdrop))) {
+        const whole = pageRasterScale(geometry, deviceScale);
+        if (whole > SIDE_SCALE) left.set(pageKey(backdrop), { backdrop, whole, geometry });
+      }
       if (side || this.strips.has(pageKey(backdrop))) strips.add(pageKey(backdrop));
       const image = this.pageImage(backdrop, geometry, deviceScale, side);
       pages.push(image);
@@ -297,6 +309,15 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       if (area) detail.push({ path, page, dprScale: deviceScale, area });
     }
     this.centres = centres;
+    // No longer a side page anywhere in view: the tiles painted from its
+    // reduced image are painted again from its own (FineNotes#468: the part
+    // of a page that scrolled in first stayed soft for as long as one read
+    // it). Decided per PDF page, after every item: a page beside its own
+    // duplicate is still a side page, and asking for it would never settle.
+    for (const [key, { backdrop, whole, geometry }] of left) {
+      const { path, page } = backdrop;
+      if (!sides.has(key)) this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry));
+    }
     this.sides = sides;
     this.strips = strips;
     const coming = this.nearImages(near, deviceScale);

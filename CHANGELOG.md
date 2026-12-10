@@ -91,6 +91,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **PDF pages no longer stay blurry where they scrolled in**
+  ([FineNotes#468](https://github.com/Joost-8/FineNotes/issues/468)). After
+  scrolling, the part of a PDF page that came into view first could stay
+  soft while the rest of the page was sharp, until you zoomed. It is now
+  drawn sharp as soon as the page is the one you read.
 - **No grey above a zoomed-in page with pages across**
   ([FineNotes#449](https://github.com/Joost-8/FineNotes/issues/449)). Zoomed
   in on a page, its top and foot stop at the screen's edges, as its sides
