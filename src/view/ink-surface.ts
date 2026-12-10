@@ -7210,7 +7210,6 @@ export class InkSurface {
    */
   private syncRowGap(): boolean {
     if (this.direction !== "horizontal" || !(this.rowSlot > 0)) return false;
-    if (this.pinch !== null && this.userZoom > this.minZoom * 1.4) return false;
     const gap = rowGapAtZoom(this.rowSlot, this.userZoom, this.minZoom, this.scale);
     // Zoomed well in the gap is a fixed 20 screen px, a little less in page
     // units at every zoom step: lay the notebook out again only when it moved
