@@ -751,6 +751,58 @@ describe("pages across, zoomed until the neighbours show", () => {
     c.destroy();
   });
 
+  // FineNotes#468: scrolling, the part of the next page that came in first
+  // was painted from its side image while it was a sliver at the edge; its
+  // own image was already held (asked for ahead), so none landed to repaint
+  // those tiles, and they stayed soft as the page became the one read.
+  it("has a page that stops being a side page painted again from its own image, once", async () => {
+    const c = cache();
+    pdf.pages = 63;
+    const painter = new VaultBackdropRenderer(c);
+    const landed: Array<[string, number, unknown]> = [];
+    c.onReady = (path, page, area) => landed.push([path, page, area]);
+    // Page 24's own image at 1.4 is held before it shows, as `near` asks for it.
+    c.request("slides.pdf", 24, 1.4, { geometry });
+    await settle();
+    await rest(painter, 1.4);
+    landed.length = 0;
+    // Most of page 24 in view now: no image of it lands, it is already held.
+    const read = [
+      side(23, { minX: 1000, minY: 0, maxX: 1200, maxY: 1600 }),
+      side(24, { minX: 0, minY: 0, maxX: 1200, maxY: 1600 }),
+    ];
+    await rest(painter, 1.4, read);
+    expect(landed.filter(([, page, area]) => page === 24 && !area)).toHaveLength(1);
+    // And nothing more while it stays the page read.
+    landed.length = 0;
+    await rest(painter, 1.4, read);
+    expect(landed.filter(([, page]) => page === 24)).toEqual([]);
+    c.destroy();
+  });
+
+  // Found by the reviewer: side pages are known per PDF page, so a page read
+  // beside its own duplicate (Duplicate page puts the copy right after it)
+  // left and joined them every frame, and asked for a repaint every frame.
+  it("does not keep repainting a page read beside its own duplicate", async () => {
+    const c = cache();
+    pdf.pages = 63;
+    const painter = new VaultBackdropRenderer(c);
+    const landed: Array<[string, number, unknown]> = [];
+    c.onReady = (path, page, area) => landed.push([path, page, area]);
+    c.request("slides.pdf", 24, 1.4, { geometry });
+    await settle();
+    const twins = [
+      side(24, { minX: 0, minY: 0, maxX: 1200, maxY: 1600 }),
+      side(24, { minX: 0, minY: 0, maxX: 200, maxY: 1600 }),
+    ];
+    await rest(painter, 1.4, twins);
+    landed.length = 0;
+    await rest(painter, 1.4, twins);
+    await rest(painter, 1.4, twins);
+    expect(landed.filter(([, page, area]) => page === 24 && !area)).toEqual([]);
+    c.destroy();
+  });
+
   it("clips a page to its edge, so a raster rounded up cannot poke past it and stay light", async () => {
     const c = cache();
     pdf.pages = 63;

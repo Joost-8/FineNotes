@@ -413,6 +413,21 @@ export class PdfBackdropCache {
   }
 
   /**
+   * Tell the view (`onReady`) to draw page `page` again from its image at
+   * `dprScale`, as if that image had just landed, when it is already held;
+   * after the current frame, never inside it. For a view whose tiles were
+   * painted from another raster of the page (a side page's reduced image):
+   * an image that is already held never lands, so nothing else repaints
+   * them (FineNotes#468). An image not held yet repaints them when it lands.
+   */
+  redrawFrom(path: string, page: number, dprScale: number, area?: PdfRenderArea): void {
+    if (!this.entries.get(rasterKey(path, page, dprScale, area))?.entry.ok) return;
+    queueMicrotask(() => {
+      if (!this.destroyed) this.onReady?.(path, page);
+    });
+  }
+
+  /**
    * The same page and area at whatever scale is cached, for drawing while the
    * asked-for scale is still being rasterised: the smallest scale at or above
    * `dprScale`, else the largest below it. A zoom changes the scale, and

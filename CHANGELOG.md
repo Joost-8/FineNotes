@@ -55,6 +55,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Undo after Scribble to erase keeps the scribble** (FineNotes#485), as in Goodnotes: the first Undo brings back what was erased and leaves the scribble on the page as ink, so shading or hatching taken for a scribble is not lost; a second Undo takes the scribble away.
 - **A lighter plugin file.** `main.js` is about 1 MB smaller (5.8 MB to 4.8 MB), under the 5 MB that Obsidian Sync's Standard plan syncs, and FineNotes loads a little faster. Nothing it does changed. What's new carries the latest eight releases and links to the full changelog on GitHub.
 - **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
 - **The pen's cursor looks like the pen in hand** (discussion #400): under a
@@ -91,6 +92,11 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - PDF zoom sharpening is up to 90% faster and atomic: the PDF worker keeps a bounded 4-page warm render LRU instead of calling `page.cleanup()` after every render (eliminating repeated page re-parsing/image re-decoding), renders zoomed-in viewport detail in a single pass with a 15% pan margin instead of 6–12 tiled operator-list replays, runs detail patches solo ahead of blurry background page-image upgrades, and restores the slim neighbouring-page preview when zooming in on pages across.
+- **PDF pages no longer stay blurry where they scrolled in**
+  ([FineNotes#468](https://github.com/Joost-8/FineNotes/issues/468)). After
+  scrolling, the part of a PDF page that came into view first could stay
+  soft while the rest of the page was sharp, until you zoomed. It is now
+  drawn sharp as soon as the page is the one you read.
 - **No grey above a zoomed-in page with pages across**
   ([FineNotes#449](https://github.com/Joost-8/FineNotes/issues/449)). Zoomed
   in on a page, its top and foot stop at the screen's edges, as its sides

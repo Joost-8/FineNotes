@@ -397,7 +397,9 @@ import { FramePace } from "../canvas/frame-pace";
 import { FrameRun } from "../canvas/frame-run";
 import { type RunBox, type RunMark, boundsSince, unionBox } from "../ink/run-window";
 import { PenPrediction } from "../ink/predicted-tail";
-import { TILT_MAX_FACTOR, tiltFactor, tiltShapes } from "../ink/tilt";
+import { TILT_MAX_FACTOR, tiltFactor } from "../ink/tilt";
+import { drawnStroke } from "../ink/drawn-stroke";
+import { scribbleEraseSteps } from "../model/scribble-erase";
 import { lineOfHighlight } from "../ink/straighten";
 import { ASKED_LEVEL_SLOPE, measureHand, tidyInk } from "../ink/tidy";
 import { inkToBeautify } from "../recognition/writer/held-word";
@@ -12755,7 +12757,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const g = penGesturesOf(this.toolState.penGestures);
       if (g.scribbleErase || (g.scribbleFill && !this.practice)) {
         const s = this.scribbleOf(rawPts);
-        if (g.scribbleErase && this.scribbleErase(box, page, rawPts, s))
+        if (g.scribbleErase && this.scribbleErase(box, page, rawPts, builder, s))
           return this.recordDiagnostic(rawPts, "scribble-erase", endKind, heldLongEnough);
         if (s && this.scribbleFill(box, rawPts, s))
           return this.recordDiagnostic(rawPts, "scribble-fill", endKind, heldLongEnough);
@@ -12788,25 +12790,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.recordDiagnostic(rawPts, shape ? shape.kind : "freehand", endKind, heldLongEnough);
 
     // Stored as it was drawn on the wet layer: the same colour, width and ink.
-    const { color, size, tool, nib, tip } = this.currentStyle();
-    const samples = builder.recorded();
-    const pts = shape ? shape.pts : (this.highlightLine(tool, rawPts) ?? rawPts);
-    // The Pencil's tilt, kept only where it widened the brush.
-    const tilt = shape ? null : builder.tilts();
-    const tilted = tilt !== null && tilt.length * 3 === pts.length && tiltShapes(tilt);
-    const stroke: Stroke = {
-      id: this.strokeIds.next(),
-      color,
-      size,
-      tool,
-      pts,
-      ...(shape ? { shape: shape.kind, ...styleOfShape(shape) } : {}),
-      ...(samples ? { samples } : {}),
-      // A snapped shape is clean geometry, drawn at one width: no nib.
-      ...(nib !== undefined && !shape ? { nib } : {}),
-      ...(tip !== undefined && !shape ? { tip } : {}),
-      ...(tilted ? { tilt } : {}),
-    };
+    const style = this.currentStyle();
+    const pts = shape ? shape.pts : (this.highlightLine(style.tool, rawPts) ?? rawPts);
+    const recorded = { samples: builder.recorded(), tilt: shape ? null : builder.tilts() };
+    const shaped = shape ? { shape: shape.kind, ...styleOfShape(shape) } : undefined;
+    const stroke = drawnStroke(this.strokeIds.next(), style, pts, recorded, shaped);
     if (shape) this.styleShape(stroke);
     this.notePracticeInput();
     // Ink on the mirror of a sticky note goes on the note it mirrors.
@@ -12909,10 +12897,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * starts the page's clock in the same undo step.
    */
   private commitStroke(box: PageBox, page: Page, stroke: Stroke): Command {
-    if (stroke.pts.length >= 3 && stroke.onSticky === undefined) {
-      const note = noteAt(page, stroke.pts[0], stroke.pts[1]);
-      if (note && this.owns(page.id, note)) stroke.onSticky = note.id;
-    }
+    this.stickToNote(page, stroke);
     const command = addStrokesTimed(page, [stroke], this.penDownAt);
     this.history.push(this.doc, command);
     this.strokeIndex.add(page.id, stroke);
@@ -12922,6 +12907,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // the pages it reaches as part of the same step (`syncMirrors`).
     this.inkChanged([page.id], true);
     return command;
+  }
+
+  /** A stroke that starts on a sticky note of this page is that note's ink. */
+  private stickToNote(page: Page, stroke: Stroke): void {
+    if (stroke.pts.length < 3 || stroke.onSticky !== undefined) return;
+    const note = noteAt(page, stroke.pts[0], stroke.pts[1]);
+    if (note && this.owns(page.id, note)) stroke.onSticky = note.id;
   }
 
   /**
@@ -13908,14 +13900,16 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /**
    * Scribble to erase: if the stroke just drawn is a scribble over ink,
-   * erase what it covers as one undo step and keep the scribble off the
-   * page. False, having done nothing, when it is not a scribble or covers
-   * nothing: then it is ink like any other.
+   * erase what it covers and keep the scribble off the page. As in
+   * Goodnotes, the first Undo leaves the scribble as ink (#485,
+   * `scribbleEraseSteps`). False, having done nothing, when it is not a
+   * scribble or covers nothing: then it is ink like any other.
    */
   private scribbleErase(
     box: PageBox,
     page: Page,
-    pts: readonly number[],
+    pts: number[],
+    builder: StrokeBuilder,
     scribble: Scribble | null,
   ): boolean {
     if (this.debug) {
@@ -13936,10 +13930,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     );
     // A linked word goes whole, never in part.
     for (const id of withLinkedStrokes(page, ids)) ids.add(id);
-    this.history.push(
-      this.doc,
-      new RemoveStrokesFromPage(page.id, ids, t("surface.command.scribbleToErase")),
-    );
+    const recorded = { samples: builder.recorded(), tilt: builder.tilts() };
+    const ink = drawnStroke(this.strokeIds.next(), this.currentStyle(), pts, recorded);
+    this.stickToNote(page, ink);
+    const label = t("surface.command.scribbleToErase");
+    const [add, erase] = scribbleEraseSteps(page, ink, ids, this.penDownAt, label);
+    // A scribble over a join: its mirrors belong to its own step (`syncMirrors`).
+    this.history.push(this.doc, add);
+    this.syncMirrors();
+    this.history.push(this.doc, erase);
     for (const id of ids) this.strokeIndex.remove(id, page.id);
     if (erased) this.renderer?.invalidateRegion(box.index, erased);
     if (this.debug) this.hud.mark("scribble");
