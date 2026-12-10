@@ -225,27 +225,28 @@ export const FLIP_POINT = ((): number => {
   return (lo + hi) / 2;
 })();
 
-/**
- * Whether a page with this (true) paper colour is shown inverted at night.
- * Light paper is; paper already darker than {@link FLIP_POINT} is left as it
- * is, with everything on it. An unreadable colour counts as white paper.
- */
-export function paperFlips(paper: string): boolean {
-  return (lightnessOf(paper) ?? 1) > FLIP_POINT;
-}
-
+const flips = new Map<string, boolean>();
 const shown = new Map<string, string>();
 const highlights = new Map<string, string>();
 /** Bound for each memo: a document holds few distinct colours, but a picker drag mints many. */
 const MEMO_LIMIT = 512;
 
-function memo(cache: Map<string, string>, color: string, map: (c: string) => string): string {
+function memo<V>(cache: Map<string, V>, color: string, map: (c: string) => V): V {
   const hit = cache.get(color);
   if (hit !== undefined) return hit;
   const value = map(color);
   if (cache.size >= MEMO_LIMIT) cache.clear();
   cache.set(color, value);
   return value;
+}
+
+/**
+ * Whether a page with this (true) paper colour is shown inverted at night.
+ * Light paper is; paper already darker than {@link FLIP_POINT} is left as it
+ * is, with everything on it. An unreadable colour counts as white paper.
+ */
+export function paperFlips(paper: string): boolean {
+  return memo(flips, paper, (c) => (lightnessOf(c) ?? 1) > FLIP_POINT);
 }
 
 /**

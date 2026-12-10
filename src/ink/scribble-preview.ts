@@ -8,6 +8,10 @@ import { hexToRgb } from "../model/colors";
 
 /** How often, ms, a stroke in progress is checked for whether it would erase. */
 export const SCRIBBLE_PREVIEW_MS = 80;
+/** A check taking longer than this (ms) indicates a slow device; back off the check interval. */
+export const SCRIBBLE_SLOW_CHECK_MS = 2;
+/** Longest interval (ms) when backing off on a slow device. */
+export const SCRIBBLE_MAX_PREVIEW_MS = 250;
 /** A stroke that would erase as a scribble is drawn red; a red pen's in blue instead. */
 export const SCRIBBLE_WARNING_RED = "#e53935";
 export const SCRIBBLE_WARNING_BLUE = "#1e88e5";
@@ -22,16 +26,28 @@ export function scribbleWarningColor(penColor: string): string {
 /**
  * The answer for the stroke in progress, worked out at most every
  * {@link SCRIBBLE_PREVIEW_MS}: between checks the last answer stands.
+ * On slow devices where a check itself takes longer than {@link SCRIBBLE_SLOW_CHECK_MS},
+ * the interval backs off (up to {@link SCRIBBLE_MAX_PREVIEW_MS}) so wet frames stay responsive
+ * while fast tablets keep the exact 80 ms cadence.
  */
 export class ScribblePreviewGate {
   private on = false;
   private at = -Infinity;
+  private interval = SCRIBBLE_PREVIEW_MS;
 
   /** Whether the stroke would erase now; `check` runs only when the last answer is stale. */
-  ask(now: number, check: () => boolean): boolean {
-    if (now - this.at < SCRIBBLE_PREVIEW_MS) return this.on;
+  ask(now: number, check: () => boolean, clock?: () => number): boolean {
+    if (now - this.at < this.interval) return this.on;
     this.at = now;
+    const t0 = clock ? clock() : 0;
     this.on = check();
+    if (clock) {
+      const elapsed = clock() - t0;
+      this.interval =
+        elapsed > SCRIBBLE_SLOW_CHECK_MS
+          ? Math.min(SCRIBBLE_MAX_PREVIEW_MS, Math.max(SCRIBBLE_PREVIEW_MS, elapsed * 20))
+          : SCRIBBLE_PREVIEW_MS;
+    }
     return this.on;
   }
 
@@ -39,5 +55,6 @@ export class ScribblePreviewGate {
   reset(): void {
     this.on = false;
     this.at = -Infinity;
+    this.interval = SCRIBBLE_PREVIEW_MS;
   }
 }

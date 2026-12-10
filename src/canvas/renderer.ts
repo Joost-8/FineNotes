@@ -478,6 +478,42 @@ function pathOfStretches(run: InkRun, stretches: readonly number[]): Path2D {
   return path;
 }
 
+/**
+ * Stroke (or fill, for chisel) the matching stretches of `run` directly on
+ * `ctx`, avoiding per-frame `Path2D` allocation in {@link Renderer.repairWetRuns}.
+ */
+function strokeStretchesDirect(
+  ctx: CanvasRenderingContext2D,
+  run: InkRun,
+  stretches: readonly number[],
+): void {
+  const count = Math.floor(run.pts.length / 2);
+  const whole = stretches.length === 2 && stretches[0] === 0 && stretches[1] === count - 1;
+  ctx.beginPath();
+  if (whole || run.closed) {
+    traceRun(ctx, run);
+  } else {
+    const { pts } = run;
+    for (let s = 0; s + 1 < stretches.length; s += 2) {
+      const first = stretches[s];
+      const last = stretches[s + 1];
+      if (run.chisel) {
+        traceRun(ctx, { ...run, pts: pts.slice(2 * first, 2 * last + 2) });
+        continue;
+      }
+      ctx.moveTo(pts[2 * first], pts[2 * first + 1]);
+      for (let i = first + 1; i <= last; i++) ctx.lineTo(pts[2 * i], pts[2 * i + 1]);
+      if (first === last) ctx.lineTo(pts[2 * first], pts[2 * first + 1]);
+    }
+  }
+  if (run.chisel) {
+    ctx.fill();
+  } else {
+    ctx.lineWidth = run.width;
+    ctx.stroke();
+  }
+}
+
 /** A run's polyline as a `Path2D`. */
 export function pathOf(run: InkRun): Path2D {
   const path = new Path2D();
@@ -781,7 +817,21 @@ export class Renderer {
    * while the wet layer still shows that frame: the next frame may then
    * repaint only what changed. Null once anything else touched the layer.
    */
-  private wetInk: string | null = null;
+  private wetInk: {
+    pageIndex: number;
+    deviceScale: number;
+    originX: number;
+    scrollY: number;
+    boxX: number;
+    boxY: number;
+    width: number;
+    height: number;
+    joined: boolean;
+    tool: Tool;
+    color: string;
+    shade: InkShade;
+    alpha: number;
+  } | null = null;
   /** The picture of the selection being dragged ({@link blitSelectionRaster}). */
   private selectionRaster: {
     selection: readonly Stroke[];
@@ -3829,11 +3879,10 @@ export class Renderer {
     const paint = (c: CanvasRenderingContext2D): void => {
       paintStroke(c, { runs }, style, this.highlighterAlpha, shade);
     };
-    const key = box ? this.wetInkKey(pageIndex, box, style, shade) : null;
     if (
       box &&
       changed &&
-      key === this.wetInk &&
+      this.matchesWetInk(pageIndex, box, style, shade) &&
       this.repairWetRuns(box, runs, style, shade, changed)
     ) {
       this.wetReplay = { pageIndex, paint };
@@ -3846,28 +3895,54 @@ export class Renderer {
     paint(ctx);
     ctx.restore();
     this.wetReplay = { pageIndex, paint };
-    this.wetInk = key;
+    this.saveWetInk(pageIndex, box, style, shade);
     this.setWetVisible(true);
   }
 
-  /** Everything a frame of the stroke being written was drawn under, bar the stroke itself. */
-  private wetInkKey(pageIndex: number, box: PageBox, style: StrokeStyle, shade: InkShade): string {
+  /** Whether the wet layer's last frame matches this one's geometry, style and shade. */
+  private matchesWetInk(
+    pageIndex: number,
+    box: PageBox,
+    style: StrokeStyle,
+    shade: InkShade,
+  ): boolean {
+    const w = this.wetInk;
+    if (!w) return false;
     const { width, height } = this.wet.canvas;
-    return [
+    return (
+      w.pageIndex === pageIndex &&
+      w.deviceScale === this.deviceScale &&
+      w.originX === this.originX &&
+      w.scrollY === this.view.scrollY &&
+      w.boxX === box.x &&
+      w.boxY === box.y &&
+      w.width === width &&
+      w.height === height &&
+      w.joined === (this.layout.joined === true) &&
+      w.tool === style.tool &&
+      w.color === style.color &&
+      w.shade === shade &&
+      w.alpha === this.highlighterAlpha
+    );
+  }
+
+  private saveWetInk(pageIndex: number, box: PageBox, style: StrokeStyle, shade: InkShade): void {
+    const { width, height } = this.wet.canvas;
+    this.wetInk = {
       pageIndex,
-      this.deviceScale,
-      this.originX,
-      this.view.scrollY,
-      box.x,
-      box.y,
+      deviceScale: this.deviceScale,
+      originX: this.originX,
+      scrollY: this.view.scrollY,
+      boxX: box.x,
+      boxY: box.y,
       width,
       height,
-      this.layout.joined === true,
-      style.tool,
-      style.color,
+      joined: this.layout.joined === true,
+      tool: style.tool,
+      color: style.color,
       shade,
-      this.highlighterAlpha,
-    ].join("|");
+      alpha: this.highlighterAlpha,
+    };
   }
 
   /**
@@ -3886,15 +3961,22 @@ export class Renderer {
     changed: RunBox,
   ): boolean {
     const ctx = this.wet.ctx;
-    if (style.tool === "tape" || !("getTransform" in ctx) || typeof Path2D === "undefined")
-      return false;
+    if (style.tool === "tape") return false;
+    const k = this.deviceScale;
+    if (!(k > 0)) return false;
     const { width, height } = this.wet.canvas;
-    this.toLayoutSpace(ctx);
-    ctx.translate(box.x, box.y);
-    const m = ctx.getTransform();
-    if (!(m.a > 0) || m.b !== 0 || m.c !== 0) return false;
+    // Direct page-to-device transform (matches `toLayoutSpace` + `translate(box.x, box.y)`),
+    // avoiding a redundant `setTransform` + `translate` + `getTransform` round-trip.
+    const m = {
+      a: k,
+      b: 0,
+      c: 0,
+      d: k,
+      e: this.originX * this.screen.dpr + box.x * k,
+      f: (box.y - this.view.scrollY) * k,
+    };
     // Two device px more a side: the anti-aliased rim of the ink.
-    const rim = 2 / m.a;
+    const rim = 2 / k;
     const area: RunBox = {
       minX: changed.minX - rim,
       minY: changed.minY - rim,
@@ -3913,6 +3995,32 @@ export class Renderer {
       maxX: area.maxX + rim,
       maxY: area.maxY + rim,
     };
+    if (style.tool !== "highlighter") {
+      // Plain pen: stroke matching stretches directly onto `ctx`, skipping per-frame `Path2D` allocations.
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(rect.x, rect.y, rect.w, rect.h);
+      ctx.beginPath();
+      ctx.rect(rect.x, rect.y, rect.w, rect.h);
+      ctx.clip();
+      this.toLayoutSpace(ctx);
+      this.enterWetPage(ctx, box);
+      const color = shade === "night" ? nightColor(style.color) : style.color;
+      ctx.fillStyle = color;
+      ctx.strokeStyle = color;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (let r = 0; r < runs.length; r++) {
+        const run = runs[r];
+        const stretches = stretchesWithin(run, reach);
+        if (stretches.length === 0) continue;
+        strokeStretchesDirect(ctx, run, stretches);
+      }
+      ctx.restore();
+      ctx.restore();
+      return true;
+    }
+    if (typeof Path2D === "undefined") return false;
     const kept: InkRun[] = [];
     const paths: Path2D[] = [];
     for (const run of runs) {
