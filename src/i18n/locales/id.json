@@ -3783,6 +3783,7 @@
   "notebooks.handwrite.writeInline": "Tulis di sini",
   "notebooks.handwrite.openInNotebook": "Buka di buku catatan",
   "notebooks.handwrite.paperTemplate": "Kertas",
+  "notebooks.handwrite.zoomPan": "Perbesar dan geser",
   "notebooks.handwrite.done": "Selesai",
   "notebooks.handwrite.resizeArea": "Ubah ukuran area tulisan tangan",
   "notebooks.handwrite.transparent": "Transparan",

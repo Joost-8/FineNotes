@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "დაწერე აქ",
   "notebooks.handwrite.openInNotebook": "რვეულში გახსნა",
   "notebooks.handwrite.paperTemplate": "ქაღალდი",
+  "notebooks.handwrite.zoomPan": "მასშტაბირება და გადაადგილება",
   "notebooks.handwrite.done": "მზადაა",
   "notebooks.handwrite.resizeArea": "ხელნაწერის არის ზომის შეცვლა",
   "notebooks.handwrite.transparent": "გამჭვირვალე",

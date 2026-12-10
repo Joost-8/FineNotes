@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "Escribir aquí",
   "notebooks.handwrite.openInNotebook": "Abrir en el cuaderno",
   "notebooks.handwrite.paperTemplate": "Papel",
+  "notebooks.handwrite.zoomPan": "Zoom y desplazamiento",
   "notebooks.handwrite.done": "Listo",
   "notebooks.handwrite.resizeArea": "Cambiar el tamaño del área de escritura",
   "notebooks.handwrite.transparent": "Transparente",

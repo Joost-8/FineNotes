@@ -4371,6 +4371,7 @@
   "notebooks.handwrite.writeInline": "اكتب هنا",
   "notebooks.handwrite.openInNotebook": "فتح في الدفتر",
   "notebooks.handwrite.paperTemplate": "الورق",
+  "notebooks.handwrite.zoomPan": "التكبير والتحريك",
   "notebooks.handwrite.done": "تم",
   "notebooks.handwrite.resizeArea": "تغيير حجم منطقة الكتابة اليدوية",
   "notebooks.handwrite.transparent": "شفاف",

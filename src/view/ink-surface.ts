@@ -5961,11 +5961,11 @@ export class InkSurface {
     this.joined = joined;
     if (rejoined) this.strokeIndex?.rebuild(this.doc.pages);
     // A board among the pages (discussion #160) is left out of their column.
-    const locked = this.inlineWidthLocked;
+    const inline = this.inlineEmbedded || this.inlineWidthLocked;
     this.pageLayout = layoutNotebook(this.doc.pages, {
       direction,
       joined,
-      ...(locked ? { marginX: 0, marginY: 0 } : {}),
+      ...(inline ? { marginX: 0, marginY: 0 } : {}),
     });
     renderer.setLayout(this.pageLayout);
     // Fit the page stack to the available width, but never magnify past 1:1 —
@@ -5975,11 +5975,11 @@ export class InkSurface {
     // point of the whole design.
     // A row fits one page (and its margins) to the pane, not the whole row.
     const fit = this.pageLayout.fitWidth;
-    this.baseScale = fit > 0 ? (locked ? cssW / fit : Math.min(1, cssW / fit)) : 1;
+    this.baseScale = fit > 0 ? (inline ? cssW / fit : Math.min(1, cssW / fit)) : 1;
     // The options row opening or closing is no new pane: the page keeps its
     // size, as for the keyboard, and only moves (`followTopShift` below).
     this.updateZoomFloor(cssH, topShift !== 0);
-    if (locked) {
+    if (this.inlineWidthLocked) {
       this.userZoom = 1;
       this.scroller.setPosition(0, 0);
     }
@@ -6427,7 +6427,7 @@ export class InkSurface {
     }
     const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
-      return fitPageZoom(tallest, this.baseScale, cssH);
+      return fitPageZoom(tallest, this.baseScale, cssH, this.inlineEmbedded ? 0 : undefined);
     }
     const side = reading.width * ROW_FIT_MARGIN_RATIO;
     return rowPageFloor(reading.width, reading.height, side, this.baseScale, this.cssW, cssH);
@@ -6546,10 +6546,10 @@ export class InkSurface {
    * stopping at the page's edges.
    */
   private freePageEdges = false;
-
+  private inlineEmbedded = false;
   private inlineWidthLocked = false;
-
   setInlineWidthLocked(locked: boolean): void {
+    if (locked) this.inlineEmbedded = true;
     if (this.inlineWidthLocked === locked) return;
     this.inlineWidthLocked = locked;
     this.scroller.cancel();
@@ -11839,7 +11839,7 @@ export class InkSurface {
   };
 
   private extendInlineInk(box: PageBox, sample: PointerSample): PageBox {
-    if (!this.inlineWidthLocked || !this.callbacks.growInlinePage) return box;
+    if (!this.inlineEmbedded || !this.callbacks.growInlinePage) return box;
     const at = this.toPage(box, sample);
     const buffer = INLINE_GROW_REACH_PX / this.unitScale;
     if (!inGrowBand(at, box, buffer) || !this.callbacks.growInlinePage(at.y, buffer)) return box;

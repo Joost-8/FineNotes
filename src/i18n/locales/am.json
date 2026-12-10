@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "እዚህ ጻፍ",
   "notebooks.handwrite.openInNotebook": "በደብተር ውስጥ ክፈት",
   "notebooks.handwrite.paperTemplate": "ወረቀት",
+  "notebooks.handwrite.zoomPan": "አጉላ እና አንቀሳቅስ",
   "notebooks.handwrite.done": "ተከናውኗል",
   "notebooks.handwrite.resizeArea": "የእጅ ጽሑፍ አካባቢን መጠን ቀይር",
   "notebooks.handwrite.transparent": "ግልጽ",

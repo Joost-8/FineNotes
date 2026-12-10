@@ -3783,6 +3783,7 @@
   "notebooks.handwrite.writeInline": "여기에 쓰기",
   "notebooks.handwrite.openInNotebook": "노트북에서 열기",
   "notebooks.handwrite.paperTemplate": "용지",
+  "notebooks.handwrite.zoomPan": "확대/축소 및 이동",
   "notebooks.handwrite.done": "완료",
   "notebooks.handwrite.resizeArea": "손글씨 영역 크기 조절",
   "notebooks.handwrite.transparent": "투명",

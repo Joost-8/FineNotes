@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "Shkruaj këtu",
   "notebooks.handwrite.openInNotebook": "Hap në fletore",
   "notebooks.handwrite.paperTemplate": "Letra",
+  "notebooks.handwrite.zoomPan": "Zmadho dhe lëviz",
   "notebooks.handwrite.done": "U krye",
   "notebooks.handwrite.resizeArea": "Ndrysho madhësinë e zonës së shkrimit",
   "notebooks.handwrite.transparent": "Transparente",

@@ -3784,6 +3784,7 @@
   "notebooks.handwrite.writeInline": "Tulis di sini",
   "notebooks.handwrite.openInNotebook": "Buka dalam buku nota",
   "notebooks.handwrite.paperTemplate": "Kertas",
+  "notebooks.handwrite.zoomPan": "Zum dan sorot",
   "notebooks.handwrite.done": "Selesai",
   "notebooks.handwrite.resizeArea": "Ubah saiz kawasan tulisan tangan",
   "notebooks.handwrite.transparent": "Lut sinar",

@@ -4137,6 +4137,7 @@
   "notebooks.handwrite.writeInline": "Písať sem",
   "notebooks.handwrite.openInNotebook": "Otvoriť v zošite",
   "notebooks.handwrite.paperTemplate": "Papier",
+  "notebooks.handwrite.zoomPan": "Priblíženie a posun",
   "notebooks.handwrite.done": "Hotovo",
   "notebooks.handwrite.resizeArea": "Zmeniť veľkosť oblasti písania",
   "notebooks.handwrite.transparent": "Priehľadné",

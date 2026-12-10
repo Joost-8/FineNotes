@@ -4020,6 +4020,7 @@
   "notebooks.handwrite.writeInline": "Scrie aici",
   "notebooks.handwrite.openInNotebook": "Deschide în caiet",
   "notebooks.handwrite.paperTemplate": "Hârtie",
+  "notebooks.handwrite.zoomPan": "Zoom și deplasare",
   "notebooks.handwrite.done": "Gata",
   "notebooks.handwrite.resizeArea": "Redimensionează zona de scris",
   "notebooks.handwrite.transparent": "Transparent",

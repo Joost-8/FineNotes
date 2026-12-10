@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "Írj ide",
   "notebooks.handwrite.openInNotebook": "Megnyitás jegyzetfüzetben",
   "notebooks.handwrite.paperTemplate": "Papír",
+  "notebooks.handwrite.zoomPan": "Nagyítás és pásztázás",
   "notebooks.handwrite.done": "Kész",
   "notebooks.handwrite.resizeArea": "Kézírásterület átméretezése",
   "notebooks.handwrite.transparent": "Átlátszó",

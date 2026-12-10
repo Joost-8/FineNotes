@@ -3783,6 +3783,7 @@
   "notebooks.handwrite.writeInline": "เขียนตรงนี้",
   "notebooks.handwrite.openInNotebook": "เปิดในสมุดบันทึก",
   "notebooks.handwrite.paperTemplate": "กระดาษ",
+  "notebooks.handwrite.zoomPan": "ซูมและเลื่อน",
   "notebooks.handwrite.done": "เสร็จสิ้น",
   "notebooks.handwrite.resizeArea": "ปรับขนาดพื้นที่ลายมือ",
   "notebooks.handwrite.transparent": "โปร่งใส",

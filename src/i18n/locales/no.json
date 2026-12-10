@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "Skriv her",
   "notebooks.handwrite.openInNotebook": "Åpne i notatbok",
   "notebooks.handwrite.paperTemplate": "Papir",
+  "notebooks.handwrite.zoomPan": "Zoom og panorer",
   "notebooks.handwrite.done": "Ferdig",
   "notebooks.handwrite.resizeArea": "Endre størrelse på håndskriftområdet",
   "notebooks.handwrite.transparent": "Gjennomsiktig",

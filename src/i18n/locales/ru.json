@@ -4137,6 +4137,7 @@
   "notebooks.handwrite.writeInline": "Писать здесь",
   "notebooks.handwrite.openInNotebook": "Открыть в блокноте",
   "notebooks.handwrite.paperTemplate": "Бумага",
+  "notebooks.handwrite.zoomPan": "Масштаб и перемещение",
   "notebooks.handwrite.done": "Готово",
   "notebooks.handwrite.resizeArea": "Изменить размер области письма",
   "notebooks.handwrite.transparent": "Прозрачный",

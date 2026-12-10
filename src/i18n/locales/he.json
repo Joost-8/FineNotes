@@ -4020,6 +4020,7 @@
   "notebooks.handwrite.writeInline": "כתבו כאן",
   "notebooks.handwrite.openInNotebook": "פתיחה במחברת",
   "notebooks.handwrite.paperTemplate": "נייר",
+  "notebooks.handwrite.zoomPan": "זום והזזה",
   "notebooks.handwrite.done": "סיום",
   "notebooks.handwrite.resizeArea": "שינוי גודל אזור כתב היד",
   "notebooks.handwrite.transparent": "שקוף",

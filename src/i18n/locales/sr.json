@@ -4020,6 +4020,7 @@
   "notebooks.handwrite.writeInline": "Пиши овде",
   "notebooks.handwrite.openInNotebook": "Отвори у бележници",
   "notebooks.handwrite.paperTemplate": "Папир",
+  "notebooks.handwrite.zoomPan": "Зумирање и померање",
   "notebooks.handwrite.done": "Готово",
   "notebooks.handwrite.resizeArea": "Промени величину области за писање",
   "notebooks.handwrite.transparent": "Провидно",

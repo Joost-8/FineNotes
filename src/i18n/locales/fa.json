@@ -3903,6 +3903,7 @@
   "notebooks.handwrite.writeInline": "اینجا بنویسید",
   "notebooks.handwrite.openInNotebook": "باز کردن در دفترچه",
   "notebooks.handwrite.paperTemplate": "کاغذ",
+  "notebooks.handwrite.zoomPan": "بزرگ‌نمایی و جابه‌جایی",
   "notebooks.handwrite.done": "تمام",
   "notebooks.handwrite.resizeArea": "تغییر اندازهٔ ناحیهٔ دست‌خط",
   "notebooks.handwrite.transparent": "شفاف",

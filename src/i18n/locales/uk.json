@@ -3999,6 +3999,7 @@
   "notebooks.handwrite.writeInline": "Писати тут",
   "notebooks.handwrite.openInNotebook": "Відкрити в зошиті",
   "notebooks.handwrite.paperTemplate": "Папір",
+  "notebooks.handwrite.zoomPan": "Масштаб і переміщення",
   "notebooks.handwrite.done": "Готово",
   "notebooks.handwrite.resizeArea": "Змінити розмір області рукопису",
   "notebooks.handwrite.transparent": "Прозорий",
