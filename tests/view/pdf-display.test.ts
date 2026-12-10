@@ -330,7 +330,7 @@ describe("PDF backdrop display", () => {
       };
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
       const view = { minX: 140, minY: 270, maxX: 250, maxY: 380 };
-      painter.prepare([{ backdrop, geometry, region: view }], 16, false, true, near);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false, near);
       const [requests] = cache.setVisibleRegions.mock.calls[0];
       const kinds = requests.map((r: { page: number; area: { region?: unknown } }) =>
         r.area.region ? "detail" : r.page === backdrop.page ? "page" : "near",
@@ -357,7 +357,7 @@ describe("PDF backdrop display", () => {
         [{ backdrop, geometry: { width: 600, height: 600 }, region: small }],
         4,
         false,
-        true,
+        false,
         // Small pages: 5.8 MB each at 4 device px per page px.
         near.slice(0, 3).map((n) => ({ ...n, geometry: { width: 300, height: 300 } })),
       );
@@ -396,11 +396,13 @@ describe("PDF backdrop display", () => {
     // At 16 device px per page px a tile is 64 page px: this view is tiles 2-3 by 4-5.
     const view = { minX: 140, minY: 270, maxX: 250, maxY: 380 };
 
-    it("asks for a single viewport detail patch with pan margin, even while moving", () => {
+    it("holds new viewport detail patches while moving, then asks for one patch with pan margin at rest", () => {
       const cache = tileCache();
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
       painter.prepare([{ backdrop, geometry, region: view }], 16, false, true);
-      const [requests, shown] = cache.setVisibleRegions.mock.calls[0];
+      expect(cache.setVisibleRegions).toHaveBeenCalledExactlyOnceWith([pageImage(16)], [], 1);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false);
+      const [requests, shown] = cache.setVisibleRegions.mock.calls[1];
       expect(shown).toEqual([
         { path: backdrop.path, page: backdrop.page, dprScale: 16, geometry, region: view },
       ]);
@@ -424,7 +426,7 @@ describe("PDF backdrop display", () => {
     it("skips a new worker detail request while an existing patch still covers the view", () => {
       const cache = { ...tileCache(), detailCovers: vi.fn(() => true) };
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
-      painter.prepare([{ backdrop, geometry, region: view }], 16, false, true);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false);
       const requests = cache.setVisibleRegions.mock.calls[0][0];
       expect(requests).toEqual([pageImage(16)]);
     });

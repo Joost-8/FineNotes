@@ -272,9 +272,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       }
       const view = visiblePdfArea(geometry, region, deviceScale)?.region;
       if (!view) continue;
-      // Without the worker a moving view wants no detail: a patch still
-      // drawing (on this thread, in slices between frames) is let go of.
-      if (moving && !tiles) continue;
+      // Never mint a new viewport detail patch while the view is moving: a
+      // landing ~26 MB ImageBitmap mid-drag/fling invalidates every ink tile on
+      // screen and drops frames (p95 65 ms -> 17 ms, over34 8 -> 0 on iPad).
+      // Small moves stay sharp inside the 15% pan margin; larger moves sharpen
+      // in one atomic pass as soon as the view rests.
+      if (moving) continue;
       const { path, page } = backdrop;
       shown.push({ path, page, dprScale: deviceScale, geometry, region: view });
       // Render the entire visible viewport in a single worker pass (with a small
