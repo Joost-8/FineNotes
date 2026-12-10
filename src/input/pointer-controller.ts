@@ -141,10 +141,6 @@ export function isOnDevicePixel(
   return on(position.clientX) && on(position.clientY);
 }
 
-function rawOf(e: PointerEvent): RawSample {
-  return { x: e.clientX, y: e.clientY, pressure: e.pressure, t: e.timeStamp };
-}
-
 /**
  * Whether this browser hands over the samples a pointer took between two
  * events (`getCoalescedEvents`; WebKit from iOS 18.2). Without them a pen
@@ -232,6 +228,8 @@ export interface PointerControllerOptions {
   stylusSelectBridge?: () => boolean;
   /** The screen's device px per CSS px; absent, the element's window's `devicePixelRatio`. */
   pixelRatio?: () => number;
+  /** Whether `onDebug` needs tilt/whole-pixel detail (only when the debug HUD is open). */
+  debugDetail?: () => boolean;
 }
 
 const PHASES = [
@@ -887,11 +885,17 @@ export class PointerController {
     event.preventDefault();
     // Where the browser has no coalesced list, the event is the one sample.
     const events = taken.length > 0 ? taken : [event];
-    const raw = events.map(rawOf);
+    const raw = events.map((e) => ({
+      x: e.clientX,
+      y: e.clientY,
+      pressure: e.pressure,
+      t: e.timeStamp,
+      event: e,
+    }));
     // Samples the last move already handed over come again (`repeat-samples.ts`).
-    const fresh = new Set(freshSamples(raw, this.lastMove));
+    const kept = freshSamples(raw, this.lastMove);
     this.lastMove = raw;
-    const samples = events.filter((_, i) => fresh.has(raw[i])).map((e) => this.sample(e));
+    const samples = kept.map((item) => this.sample(item.event));
     if (event.pointerType === "pen") for (const e of events) this.notePen(e);
     this.debug("move", event, samples.length, taken);
     if (event.pointerType === "pen") this.predict(event);
@@ -1027,7 +1031,24 @@ export class PointerController {
     taken: readonly PointerEvent[] = [],
   ): void {
     if (!this.listener.onDebug) return;
-    const { pointerType, pointerId, pressure, timeStamp, altitudeAngle, azimuthAngle } = event;
+    const { pointerType, pointerId, timeStamp } = event;
+    if (this.options.debugDetail?.() === false) {
+      this.listener.onDebug({
+        type,
+        pointerType,
+        pointerId,
+        pressure: 0,
+        coalesced,
+        timeStamp,
+        wholePixel: false,
+        altitude: Number.NaN,
+        azimuth: Number.NaN,
+        tiltSource: "none",
+        ownTilts: 0,
+      });
+      return;
+    }
+    const { pressure, altitudeAngle, azimuthAngle } = event;
     const wholePixel = isWholePixel(event);
     const angle = typeof altitudeAngle === "number" && Number.isFinite(altitudeAngle);
     const tilt = Number.isFinite(event.tiltX) && Number.isFinite(event.tiltY);

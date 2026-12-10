@@ -491,4 +491,51 @@ describe("PdfTextCache reading through the PDF worker", () => {
     expect(worker.pageText).toHaveBeenCalledWith("Slides.pdf", 1);
     c.destroy();
   });
+
+  it("readSearchText skips annotations, page caching, and onReady", async () => {
+    pdf.items = [SIGNALS];
+    const { c } = cacheReading();
+    const ready = vi.fn();
+    c.onReady = ready;
+    const worker = {
+      ...fakeWorker(),
+      searchText: vi.fn(async () => ({
+        width: 600,
+        height: 800,
+        transform: [1, 0, 0, -1, 0, 800],
+        items: [SIGNALS],
+        styles: { f1: { ascent: 0.9, descent: -0.2 } },
+        annotations: [],
+      })),
+    };
+    c.setWorker(worker);
+
+    const text = await pdfSearchText(c, BACKDROP, GEOMETRY);
+    expect(text).toBe("Signals");
+    expect(worker.searchText).toHaveBeenCalledWith("Slides.pdf", 0);
+    expect(worker.pageText).not.toHaveBeenCalled();
+    expect(worker.operators).not.toHaveBeenCalled();
+    // Not stored in the interactive page cache and did not fire onReady.
+    expect(c.peek(BACKDROP, GEOMETRY)).toBeNull();
+    expect(ready).not.toHaveBeenCalled();
+    c.destroy();
+  });
+
+  it("passes updated=false on normal reads and updated=true on forced re-reads", async () => {
+    pdf.items = [SIGNALS];
+    const c = cache();
+    const events: Array<boolean | undefined> = [];
+    const seen = new Promise<void>((resolve) => {
+      c.onReady = (_path, _page, updated) => {
+        events.push(updated);
+        if (events.length === 2) resolve();
+      };
+    });
+    c.request(BACKDROP);
+    await settle();
+    c.request(BACKDROP, true);
+    await seen;
+    expect(events).toEqual([false, true]);
+    c.destroy();
+  });
 });

@@ -23,6 +23,7 @@ import {
   slideScaleRange,
 } from "../model/page-arrange";
 import { type MarginPaperChoice, type MarginScope, withoutMargins } from "../model/page-margin";
+import { turnOf } from "../model/page-turn";
 import { pdfPageGeometry } from "../model/scan-commands";
 import { t } from "../i18n/translate";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
@@ -67,6 +68,7 @@ export async function openArrangeMargins(options: {
           await options.app.vault.readBinary(file),
           first.backdrop.page,
           first.backdrop.path,
+          turnOf(first.backdrop),
         );
         release = () => picture.dispose();
         draw = layered(

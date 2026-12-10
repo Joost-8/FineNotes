@@ -542,6 +542,8 @@ export const notebooks = {
   "notebooks.cover.none": "No cover",
   "notebooks.cover.colour": "Cover colour",
   "notebooks.cover.change": "Change cover",
+  "notebooks.cover.picture": "Picture",
+  "notebooks.cover.mine": "My covers",
   "notebooks.explorer.library": "Notebook library",
   "notebooks.folder.choose": "Choose a folder for the new notebook",
   "notebooks.welcome.intro":
@@ -1233,6 +1235,9 @@ export const notebooks = {
   "notebooks.tips.boardsInFile.title": "Several boards in one file",
   "notebooks.tips.boardsInFile.body":
     "A board's sidebar lists its boards like pages: + adds one. In a notebook, Add page ends with Add board.",
+  "notebooks.tips.boardLayers.title": "Layers on a board",
+  "notebooks.tips.boardLayers.body":
+    "On a board, ⋯ › Layers adds sheets you draw on one at a time: lock the drawing, hide the answers.",
   "notebooks.tips.frameEmbed.title": "Embed part of a board",
   "notebooks.tips.frameEmbed.body":
     "Lasso it and choose Turn into › Frame to embed. Paste the copied link into any note to show just that part.",
@@ -1668,6 +1673,7 @@ export const notebooks = {
   "notebooks.handwrite.writeInline": "Write here",
   "notebooks.handwrite.openInNotebook": "Open in notebook",
   "notebooks.handwrite.paperTemplate": "Paper",
+  "notebooks.handwrite.zoomPan": "Zoom and pan",
   "notebooks.handwrite.done": "Done",
   "notebooks.handwrite.resizeArea": "Resize handwriting area",
   "notebooks.handwrite.transparent": "Transparent",

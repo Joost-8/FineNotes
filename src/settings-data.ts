@@ -541,6 +541,8 @@ export interface GoodObsidianSettings {
   libraryHidden: string[];
   /** The colour and icon chosen for library folders, by vault path. Cleaned where read. */
   libraryFolders: FolderStyles;
+  /** Pictures used as a notebook cover, newest first, by vault path (`model/my-covers.ts`). Cleaned where read. */
+  myCovers: string[];
   /** The pen last written with, which every notebook opens with. Checked where it is read. */
   lastPen?: SavedPen;
   /** What a tablet pen's barrel button does: erase, lasso, pan, or nothing. Checked where read. */
@@ -769,6 +771,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   libraryStars: [],
   libraryHidden: [],
   libraryFolders: {},
+  myCovers: [],
   barrelButton: "erase",
   stylusButtonClick: "pen-menu",
   penCursor: "ink",

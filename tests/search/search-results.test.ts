@@ -87,6 +87,16 @@ describe("listResults", () => {
     expect(total).toBe(4);
   });
 
+  it("exits immediately past the cap when countAll is false", () => {
+    const single = listResults(index, "dna", 2, false);
+    expect(single.results).toHaveLength(2);
+    expect(single.total).toBe(3);
+
+    const multi = listResults(index, "dna polymerase", 2, false);
+    expect(multi.results).toHaveLength(2);
+    expect(multi.total).toBe(3);
+  });
+
   it("finds nothing for an empty query", () => {
     expect(listResults(index, "  ")).toEqual({ results: [], total: 0 });
   });

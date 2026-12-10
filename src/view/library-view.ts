@@ -49,6 +49,7 @@ import {
   VIEW_TYPE_LIBRARY,
 } from "../constants";
 import { coverPalette } from "../model/cover";
+import { coverPictureOf } from "../model/cover-picture";
 import {
   DEFAULT_FOLDER_COLOR,
   DEFAULT_FOLDER_ICON,
@@ -681,7 +682,13 @@ export class LibraryView extends ItemView {
     const touched = (file: TAbstractFile): void => {
       // A file of a notebook kept as one file per page per device changes that notebook (#274).
       const page = file instanceof TFile && devicePagesFolderOfFile(file.path) !== null;
-      if (file instanceof TFile && !page && !this.reads.has(file.path) && !this.isNotebook(file)) {
+      if (
+        file instanceof TFile &&
+        !page &&
+        !this.reads.has(file.path) &&
+        !this.isNotebook(file) &&
+        !this.isCoverPicture(file.path)
+      ) {
         return;
       }
       // A notebook saved while Home is a tab in the background is read when Home is shown.
@@ -809,6 +816,12 @@ export class LibraryView extends ItemView {
     } catch {
       return parseLastPages(null);
     }
+  }
+
+  /** A picture some notebook read here shows as its cover: changed in place, the cover is drawn again. */
+  private isCoverPicture(path: string): boolean {
+    for (const read of this.reads.values()) if (read.entry.coverPicture === path) return true;
+    return false;
   }
 
   /** A notebook the library lists: any ink note but a handwriting practice sheet, outside the inbox. */
@@ -2110,14 +2123,18 @@ export class LibraryView extends ItemView {
    * page holds a picture shows that page (`pictured`). It is drawn once, kept as a
    * small picture on this device, and shown over the plain cover when ready.
    */
-  private ownCoverKey(file: TFile): string {
+  private ownCoverKey(file: TFile, picture?: string | null): string {
     const dpr = window.devicePixelRatio || 1;
-    return `cover:${file.path}@${stampOf(this.stat(file))}:${Math.round(COVER_WIDTH * dpr)}`;
+    const key = `cover:${file.path}@${stampOf(this.stat(file))}:${Math.round(COVER_WIDTH * dpr)}`;
+    if (!picture) return key;
+    // A cover's picture can change, move or go without the notebook changing.
+    const shown = this.app.vault.getFileByPath(picture);
+    return `${key}|${shown ? stampOf(shown.stat) : "none"}`;
   }
 
   /** The cover page of a notebook just read, kept as its cover picture unless one is kept already. */
   private async keepOwnCover(file: TFile, page: Page): Promise<void> {
-    const key = this.ownCoverKey(file);
+    const key = this.ownCoverKey(file, coverPictureOf(page.backdrop));
     if (coverUrlNow(key)) return;
     const vault = this.vaultKey();
     if (await loadCover(vault, key)) return;
@@ -2129,7 +2146,7 @@ export class LibraryView extends ItemView {
   private paintOwnCover(cover: HTMLElement, entry: LibraryEntry): void {
     const file = this.app.vault.getFileByPath(entry.path);
     if (!file) return;
-    const key = this.ownCoverKey(file);
+    const key = this.ownCoverKey(file, entry.coverPicture);
     const vault = this.vaultKey();
     const show = (url: string): void => {
       const img = cover.createEl("img", {

@@ -45,13 +45,21 @@ export interface CoastFrame {
   zooming: boolean;
   /** A PDF is behind a page it would make tiles of. */
   pdf: boolean;
+  /**
+   * The dry layer only shifted by a CSS transform this frame (no canvas paint
+   * ran), while turning page by page in a row. Those frames spend under a
+   * millisecond of JS and zero GPU upload, so they can trace and prepare the
+   * next page during continuous turns that never slow down to {@link COAST_PX}
+   * (FineNotes#201).
+   */
+  movedOnly?: boolean;
 }
 
 /**
  * Whether this frame may spend a prefetch budget: the view is on its way to
- * a known place, nearly there and slow, nothing else moves it, nobody is
- * touching it, and the paint left nothing undone that the budget should go
- * to first.
+ * a known place, nearly there and slow — or a row turn whose dry layer only
+ * shifted by transform this frame — nothing else moves it, nobody is touching
+ * it, and the paint left nothing undone that the budget should go to first.
  *
  * Never over a PDF: its pages are drawn by a worker and land when they are
  * done, and everything about them waits for the view to rest. Measured on
@@ -62,6 +70,7 @@ export interface CoastFrame {
  */
 export function coasting(frame: CoastFrame): boolean {
   if (frame.held || frame.zooming || frame.pdf || !frame.complete) return false;
+  if (frame.movedOnly) return true;
   if (frame.remaining === null || frame.remaining > COAST_PX) return false;
   return frame.speed <= COAST_SPEED;
 }

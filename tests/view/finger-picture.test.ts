@@ -6,6 +6,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ActiveTool } from "../../src/view/toolbar";
+import { BoardLayers } from "../../src/model/board-layers";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface, Toolbar, PEN_TYPES } = await (async () => {
   const surface = await import("../../src/view/ink-surface");
@@ -21,6 +22,7 @@ const picture = { id: "i1", path: "a.png", x: 100, y: 100, w: 200, h: 100 };
 
 function surface(tool: ActiveTool, practice: object | null = null) {
   const s: Fake = Object.assign(Object.create(InkSurface.prototype), {
+    boardLayers: new BoardLayers(),
     toolState: { tool },
     practice,
     callbacks: { onToolChange: vi.fn() },

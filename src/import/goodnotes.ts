@@ -46,9 +46,10 @@
  *   altitude, force), then segments of 11 floats: one not used here and two
  *   more points. The width is the layout's first float, for the whole stroke.
  *
- * Stroke field 9 is what shape recognition made of the stroke (a polyline,
- * or a frame and a turn); it is not read here. A stroke moved with the lasso
- * keeps its points and gains an offset (field 6, `{1: dx, 2: dy}`).
+ * A shape (made by shape recognition or the Shapes tool) is a stroke without
+ * points whose field 9 holds its outline: a polyline, a curve, or a frame and
+ * a turn (`goodnotes-shapes.ts`). A stroke moved with the lasso keeps its
+ * points and gains an offset (field 6, `{1: dx, 2: dy}`).
  */
 
 import { canFill, isClosedLoop, readFill } from "../model/shape-style";
@@ -67,6 +68,7 @@ import { TEXT_PAD_X, TEXT_PAD_Y } from "../canvas/text-layout";
 import { normalizePageTitle } from "../model/contents";
 import { textSegments } from "../model/text-links";
 import { decodeAppleLz4 } from "./apple-lz4";
+import { hasShapeGeometry, readShape, shapeStroke } from "./goodnotes-shapes";
 import {
   importedFont,
   hexColor,
@@ -530,6 +532,23 @@ export interface PenPath {
  * when it cannot be read.
  */
 function readStroke(body: Message, k: number, nextId: () => string): Stroke[] | null {
+  const offset = body.message(6);
+  const dx = finite(offset?.float(1));
+  const dy = finite(offset?.float(2));
+  const colour = body.message(4);
+  const [r, g, b, a] = [1, 2, 3, 4].map((f) => colour?.float(f) ?? (f === 4 ? 1 : 0));
+  const color = hexColor(r, g, b);
+  const tool = a < HIGHLIGHTER_ALPHA ? "highlighter" : "pen";
+
+  // A shape keeps no points of its own: its outline is field 9 (FineNotes#442).
+  const geometry = body.message(9);
+  const shape = readShape(geometry);
+  if (shape) {
+    return [shapeStroke(shape, { id: nextId(), k, dx, dy, color, tool, fallbackWidth: 2 })];
+  }
+  // A shape this reader does not know: its points are empty, so say so.
+  if (hasShapeGeometry(geometry)) return null;
+
   const data = body.bytes(2);
   if (!data) return null;
   let path: PenPath;
@@ -539,9 +558,6 @@ function readStroke(body: Message, k: number, nextId: () => string): Stroke[] | 
     return null;
   }
   if (path.points.length === 0) return [];
-  const offset = body.message(6);
-  const dx = finite(offset?.float(1));
-  const dy = finite(offset?.float(2));
   const usable = (p: PenPoint): boolean => Number.isFinite(p.x) && Number.isFinite(p.y);
   const all = path.points.filter(usable);
   if (all.length === 0) return null;
@@ -551,8 +567,6 @@ function readStroke(body: Message, k: number, nextId: () => string): Stroke[] | 
     .filter((h): h is number => h !== undefined && Number.isFinite(h) && h > 0);
   const half = halves.length > 0 ? median(halves) : (path.half ?? 1);
   const size = round2(Math.max(0.1, 2 * half * k));
-  const colour = body.message(4);
-  const [r, g, b, a] = [1, 2, 3, 4].map((f) => colour?.float(f) ?? (f === 4 ? 1 : 0));
 
   const bounds = [0, ...(path.starts ?? []), path.points.length];
   const strokes: Stroke[] = [];
@@ -567,13 +581,7 @@ function readStroke(body: Message, k: number, nextId: () => string): Stroke[] | 
           : pressureForWidth(2 * p.half * k, size);
       pts.push((p.x + dx) * k, (p.y + dy) * k, pressure);
     }
-    strokes.push({
-      id: nextId(),
-      color: hexColor(r, g, b),
-      size,
-      tool: a < HIGHLIGHTER_ALPHA ? "highlighter" : "pen",
-      pts,
-    });
+    strokes.push({ id: nextId(), color, size, tool, pts });
   }
   return strokes;
 }

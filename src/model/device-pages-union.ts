@@ -57,6 +57,10 @@ export const ELEMENT_LISTS = [
   "links",
   "tasks",
   "connectors",
+  // A board's layers (`model/layers`): joined by id, so two devices adding one each keep both.
+  "layers",
+  // Bookmarked places on a board (FineNotes#440): two devices' spots are both kept.
+  "spots",
   // Only on the notebook's own page (NOTEBOOK_PAGE): its PDF tabs and recordings.
   "beside",
   "recordings",
@@ -70,12 +74,17 @@ export const PAGE_FIELDS = [
   "board",
   "epoch",
   "bookmarked",
+  // Rides with `bookmarked`: it says that flag was written for the spots alone.
+  "spotsOnly",
   "tab",
   "title",
   "titleLevel",
   // A PDF tab's page of marks: its own id (the page's id here is made of the tab's and its PDF page).
   "markId",
 ] as const;
+
+/** Page fields that are one register: a device's word on either is its word on both. */
+const COUPLED_FIELDS = ["bookmarked", "spotsOnly"] as const;
 
 /**
  * The notebook's own page: what the notebook holds beside its pages, kept
@@ -194,6 +203,8 @@ export interface PageFileRead {
   /** The stored page's element lists, as written. */
   readonly lists: Readonly<Record<string, readonly unknown[]>>;
   readonly tomb: readonly Tombstone[];
+  /** True when read from a sync-tool conflict copy (additive read-only source). */
+  readonly fromConflict?: true;
 }
 
 /** A device's entry for one page in its meta. */
@@ -204,6 +215,8 @@ export interface MetaPageEntry {
   readonly gone: boolean;
   /** The page's {@link PAGE_FIELDS}, as written. */
   readonly fields: Readonly<Record<string, unknown>>;
+  /** Optional per-field Lamport clocks (3.1+; 3.0 readers ignore and fall back to `c`). */
+  readonly fc?: Readonly<Record<string, number>>;
 }
 
 /** One device's meta, read. */
@@ -252,6 +265,8 @@ export interface PageDetail {
   readonly dots: ReadonlyMap<string, string | undefined>;
   /** For each element any source holds, by {@link elementKey}: the devices holding it ("" for legacy). */
   readonly holders: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Per-page version vector: joined ONLY from the page files present for this page. */
+  readonly pageVv: VersionVector;
 }
 
 /** An element's key on its page: its list and its id. */
@@ -294,7 +309,8 @@ function idOf(element: unknown): string | null {
 interface PageRegister extends Claim {
   readonly key: string;
   readonly gone: boolean;
-  readonly fields: Readonly<Record<string, unknown>>;
+  readonly fields: Record<string, unknown>;
+  readonly fieldClaims: Record<string, Claim>;
 }
 
 /** The fields of a stored page that are its register. */
@@ -313,6 +329,7 @@ interface ElementSource {
 
 /** A tombstone and the vector of the file that holds it. */
 interface HeldTombstone {
+  readonly id: string;
   readonly d?: string;
   readonly l?: string;
   readonly vv: VersionVector;
@@ -320,15 +337,47 @@ interface HeldTombstone {
 
 /**
  * Whether a tombstone erased this version (`d`) of its element: the version
- * it names, one its file had seen, or a version of unknown origin (legacy,
- * which every device starts from).
+ * it names, its creation dot (`tomb.id`, when erasing a later edit `tomb.d`),
+ * one its file had seen, or a version of unknown origin (legacy, which every
+ * device starts from).
  */
 function erases(tomb: HeldTombstone, d: unknown): boolean {
   if (d === undefined || tomb.d === d) return true;
+  if (tomb.d !== undefined && d === tomb.id) return true;
   return covers(tomb.vv, d);
 }
 
-/** The element lists of one page, joined from its sources, and what the writer needs of them. */
+/**
+ * Merge two concurrent versions of a sticky-note `ImageElement` by unioning
+ * their `sticky.ink` strokes by stroke id so concurrent handwriting on the
+ * same sticky note keeps both devices' strokes (100% 3.0 wire-compatible).
+ */
+function mergeConcurrentSticky(
+  winner: Record<string, unknown>,
+  other: Record<string, unknown>,
+): Record<string, unknown> {
+  if (!isRecord(winner.sticky) || !isRecord(other.sticky)) return winner;
+  const winInk = Array.isArray(winner.sticky.ink) ? winner.sticky.ink : [];
+  const othInk = Array.isArray(other.sticky.ink) ? other.sticky.ink : [];
+  if (othInk.length === 0) return winner;
+  const seen = new Set<string>();
+  const merged: unknown[] = [];
+  for (const s of winInk) {
+    const sid = idOf(s);
+    if (sid) seen.add(sid);
+    merged.push(s);
+  }
+  let added = false;
+  for (const s of othInk) {
+    const sid = idOf(s);
+    if (sid && seen.has(sid)) continue;
+    if (sid) seen.add(sid);
+    merged.push(s);
+    added = true;
+  }
+  if (!added) return winner;
+  return { ...winner, sticky: { ...winner.sticky, ink: merged } };
+}
 function joinElements(
   sources: readonly ElementSource[],
   tombs: ReadonlyMap<string, readonly HeldTombstone[]>,
@@ -370,7 +419,14 @@ function joinElements(
           (winner === "concurrent" &&
             ownDevice !== held.source.device &&
             (ownDevice === source.device || ownDevice === undefined));
-        if (takeNew) chosen.set(id, { element, source });
+        if (winner === "concurrent" && list === "images") {
+          const primary = takeNew ? element : held.element;
+          const secondary = takeNew ? held.element : element;
+          const merged = mergeConcurrentSticky(primary, secondary);
+          chosen.set(id, { element: merged, source: takeNew ? source : held.source });
+        } else if (takeNew) {
+          chosen.set(id, { element, source });
+        }
       }
     }
     const kept = order.flatMap((id) => {
@@ -414,25 +470,104 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
     const id = idOf(page);
     if (id === null || registers.has(id)) return;
     legacyById.set(id, page);
+    const baseFields = pageFieldsOf(page);
+    const fieldClaims: Record<string, Claim> = {};
+    for (const name of Object.keys(baseFields)) fieldClaims[name] = { c: 0, device: "" };
     registers.set(id, {
       c: 0,
       device: "",
       key: orderKeyAt(index),
       gone: false,
-      fields: pageFieldsOf(page),
+      fields: baseFields,
+      fieldClaims,
     });
   });
   for (const meta of metas) {
     for (const entry of meta.pages) {
       const held = registers.get(entry.id);
-      const claim: PageRegister = { ...entry, device: meta.device };
-      if (!held || beats(claim, held)) registers.set(entry.id, claim);
+      const entryClaim: Claim = { c: entry.c, device: meta.device };
+      if (!held) {
+        const fieldClaims: Record<string, Claim> = {};
+        for (const name of PAGE_FIELDS) {
+          if (entry.fields[name] !== undefined || entry.fc?.[name] !== undefined) {
+            fieldClaims[name] = { c: entry.fc?.[name] ?? entry.c, device: meta.device };
+          }
+        }
+        registers.set(entry.id, {
+          ...entryClaim,
+          key: entry.key,
+          gone: entry.gone,
+          fields: { ...entry.fields },
+          fieldClaims,
+        });
+        continue;
+      }
+      const nextFields = { ...held.fields };
+      const nextFieldClaims = { ...held.fieldClaims };
+      // Field-level LWW merge when per-field clocks `fc` are present; otherwise whole-register LWW.
+      if (entry.fc) {
+        for (const name of PAGE_FIELDS) {
+          if ((COUPLED_FIELDS as readonly string[]).includes(name)) continue;
+          const fc = entry.fc[name];
+          if (fc === undefined) continue;
+          const fClaim: Claim = { c: fc, device: meta.device };
+          const cur = nextFieldClaims[name];
+          if (!cur || beats(fClaim, cur)) {
+            nextFieldClaims[name] = fClaim;
+            if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
+            else delete nextFields[name];
+          }
+        }
+        // The start flag and its "spots only" mark are one claim: a device's word on either
+        // is its word on both, or one device's mark would outlive another's start bookmark.
+        const coupledClocks = COUPLED_FIELDS.flatMap((name) => entry.fc?.[name] ?? []);
+        if (coupledClocks.length > 0) {
+          const fClaim: Claim = { c: Math.max(...coupledClocks), device: meta.device };
+          let cur: Claim | undefined;
+          for (const name of COUPLED_FIELDS) {
+            const claim = nextFieldClaims[name];
+            if (claim && (!cur || beats(claim, cur))) cur = claim;
+          }
+          if (!cur || beats(fClaim, cur)) {
+            for (const name of COUPLED_FIELDS) {
+              nextFieldClaims[name] = fClaim;
+              if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
+              else delete nextFields[name];
+            }
+          }
+        }
+      } else if (beats(entryClaim, held)) {
+        for (const name of PAGE_FIELDS) {
+          const cur = nextFieldClaims[name];
+          if (!cur || beats(entryClaim, cur)) {
+            nextFieldClaims[name] = entryClaim;
+            if (entry.fields[name] !== undefined) nextFields[name] = entry.fields[name];
+            else delete nextFields[name];
+          }
+        }
+      }
+      const winner = beats(entryClaim, held);
+      registers.set(entry.id, {
+        c: winner ? entryClaim.c : held.c,
+        device: winner ? entryClaim.device : held.device,
+        key: winner ? entry.key : held.key,
+        gone: winner ? entry.gone : held.gone,
+        fields: nextFields,
+        fieldClaims: nextFieldClaims,
+      });
     }
   }
 
-  // Page files, by page, devices in id order.
+  // Page files, by page, devices in id order. Conflict copies are kept separately as additive sources.
   const filesOf = new Map<string, PageFileRead[]>();
+  const conflictFilesOf = new Map<string, PageFileRead[]>();
   for (const file of [...sources.pages].sort((a, b) => (a.device < b.device ? -1 : 1))) {
+    if (file.fromConflict) {
+      const clist = conflictFilesOf.get(file.page) ?? [];
+      clist.push(file);
+      conflictFilesOf.set(file.page, clist);
+      continue;
+    }
     const list = filesOf.get(file.page) ?? [];
     // One file per page per device: a second one (a copy) is not read.
     if (list.some((other) => other.device === file.device)) continue;
@@ -459,16 +594,18 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
   const detail = new Map<string, PageDetail>();
   const pages = [...listed, ...unlisted, ...virtual].map((id) => {
     const files = filesOf.get(id) ?? [];
+    const conflictFiles = conflictFilesOf.get(id) ?? [];
     const legacyPage = legacyById.get(id);
     const elementSources: ElementSource[] = [
       ...(legacyPage ? [{ device: "", vv: {}, lists: listsOf(legacyPage) }] : []),
       ...files,
+      ...conflictFiles,
     ];
     const tombs = new Map<string, HeldTombstone[]>();
     for (const file of files) {
       for (const tomb of file.tomb) {
         const list = tombs.get(tomb.id) ?? [];
-        list.push({ d: tomb.d, l: tomb.l, vv: file.vv });
+        list.push({ id: tomb.id, d: tomb.d, l: tomb.l, vv: file.vv });
         tombs.set(tomb.id, list);
       }
     }
@@ -485,11 +622,13 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
     }
     const joined = joinElements(elementSources, tombs);
     const register = registers.get(id);
+    const pageVv = joinVersionVectors(...files.map((f) => f.vv));
     detail.set(id, {
       key: register?.key ?? "",
       c: register?.c ?? 0,
       dots: joined.dots,
       holders: joined.holders,
+      pageVv,
     });
     return { ...(register?.fields ?? {}), id, ...joined.lists };
   });

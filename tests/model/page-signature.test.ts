@@ -16,6 +16,22 @@ function strokeLike(id: string): Stroke {
 }
 
 describe("pageSignature", () => {
+  it("moves when a board's layers or an element's layer change, and ignores pages without", () => {
+    const page = withStroke(blankPage("p1"), [0, 0, 0.5, 9, 9, 0.5]);
+    const plain = pageSignature(page);
+    expect(pageSignature({ ...page, layers: [{ id: "l1", name: "", at: "i" }] })).toBe(plain);
+    const stack = [
+      { id: "l1", name: "", at: "i" },
+      { id: "l2", name: "", at: "r" },
+    ];
+    const layered = pageSignature({ ...page, layers: stack });
+    expect(layered).not.toBe(plain);
+    const swapped = [{ ...stack[0], at: "t" }, { ...stack[1] }];
+    expect(pageSignature({ ...page, layers: swapped })).not.toBe(layered);
+    const moved = { ...page, strokes: [{ ...page.strokes[0], layer: "l2" }], layers: stack };
+    expect(pageSignature(moved)).not.toBe(layered);
+  });
+
   it("moves when a table or one of its cells changes, and ignores pages without one", () => {
     const page = blankPage("p1");
     const before = pageSignature(page);

@@ -14,6 +14,7 @@
  */
 
 import { setIcon } from "obsidian";
+import { hasStylusTouch } from "../input/stylus-touch";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { gapAt } from "../model/pen-type-order";
 import { onWindowMoved, winOf } from "./host-window";
@@ -79,6 +80,9 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
   let over = false;
   let gap = 0;
   let swallowUntil = 0;
+  let passClick = false;
+  let stylusTouchCancelled = false;
+  let stopPointer: (() => void) | null = null;
   let stopWindow: (() => void) | null = null;
 
   const place = (x: number, y: number): void => {
@@ -116,6 +120,10 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
     window.clearTimeout(timer);
     timer = 0;
     touchId = null;
+    touchPointer = null;
+    stylusTouchCancelled = false;
+    stopPointer?.();
+    stopPointer = null;
     stopWindow?.();
     stopWindow = null;
     if (!ghost) return;
@@ -131,7 +139,7 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
   };
 
   /** Escape, leaving the window, and (for a finger) the window's own end of the touch. */
-  const watchWindow = (win: Window, pointerId: number | null): void => {
+  const watchWindow = (win: Window, isTouch: boolean, pointerId: number | null): void => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
       e.preventDefault();
@@ -140,7 +148,8 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
     };
     const onBlur = (): void => end(true);
     const done = (e: PointerEvent): void => {
-      if (e.pointerType !== "touch" || pointerId === null || e.pointerId !== pointerId) return;
+      if (e.pointerType !== "touch") return;
+      if (pointerId !== null && e.pointerId !== pointerId) return;
       const cancelled = e.type === "pointercancel";
       win.setTimeout(() => {
         if (ghost) end(cancelled);
@@ -148,13 +157,17 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
     };
     win.addEventListener("keydown", onKey, true);
     win.addEventListener("blur", onBlur);
-    win.addEventListener("pointerup", done, true);
-    win.addEventListener("pointercancel", done, true);
+    if (isTouch) {
+      win.addEventListener("pointerup", done, true);
+      win.addEventListener("pointercancel", done, true);
+    }
     stopWindow = () => {
       win.removeEventListener("keydown", onKey, true);
       win.removeEventListener("blur", onBlur);
-      win.removeEventListener("pointerup", done, true);
-      win.removeEventListener("pointercancel", done, true);
+      if (isTouch) {
+        win.removeEventListener("pointerup", done, true);
+        win.removeEventListener("pointercancel", done, true);
+      }
     };
   };
 
@@ -165,7 +178,7 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
     if (!pen.isConnected) return;
     ghost = penGhost(pen);
     pen.addClass("is-lifted");
-    watchWindow(winOf(pen), touchId !== null ? touchPointer : null);
+    watchWindow(winOf(pen), touchId !== null, touchId !== null ? touchPointer : null);
     place(startX, startY);
   };
 
@@ -197,6 +210,15 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
   pen.addEventListener(
     "touchstart",
     (event) => {
+      if (hasStylusTouch(event.changedTouches)) {
+        // A stylus: no long press; the pointer path drags it.
+        if (!toolbarLocked() && options.canDrop()) {
+          event.preventDefault();
+          stylusTouchCancelled = true;
+        }
+        return;
+      }
+      if (stopPointer) return;
       if (event.touches.length !== 1) {
         end(true);
         return;
@@ -206,7 +228,7 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
       touchId = touch.identifier;
       press(touch.clientX, touch.clientY);
     },
-    { passive: true },
+    { passive: false },
   );
   pen.addEventListener(
     "touchmove",
@@ -236,20 +258,48 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
   });
 
   pen.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "touch") touchPointer = event.pointerId;
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    if (event.pointerType === "touch") {
+      touchPointer = event.pointerId;
+      return;
+    }
+    if (
+      (event.pointerType !== "mouse" && event.pointerType !== "pen") ||
+      event.button !== 0 ||
+      event.isPrimary === false
+    ) {
+      return;
+    }
+    if (toolbarLocked() || !options.canDrop()) return;
+    stylusTouchCancelled = false;
     press(event.clientX, event.clientY);
     const win = winOf(pen);
+    const pointerId = event.pointerId;
     const move = (e: PointerEvent): void => {
+      if (e.pointerId !== pointerId) return;
       if (!ghost) early(e.clientX, e.clientY, POINTER_SLOP_PX);
       else place(e.clientX, e.clientY);
     };
     const up = (e: PointerEvent): void => {
+      if (e.pointerId !== pointerId) return;
+      const tap =
+        e.type === "pointerup" && !ghost && timer !== 0 && stylusTouchCancelled && pen.isConnected;
+      if (ghost && e.type !== "pointercancel") place(e.clientX, e.clientY);
+      end(e.type === "pointercancel");
+      if (tap) {
+        swallowUntil = Date.now() + SWALLOW_CLICK_MS;
+        passClick = true;
+        try {
+          pen.click();
+        } finally {
+          passClick = false;
+        }
+      }
+    };
+    stopPointer?.();
+    stopPointer = () => {
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointerup", up);
       win.removeEventListener("pointercancel", up);
-      if (ghost && e.type !== "pointercancel") place(e.clientX, e.clientY);
-      end(e.type === "pointercancel");
     };
     win.addEventListener("pointermove", move);
     win.addEventListener("pointerup", up);
@@ -263,7 +313,7 @@ export function bindPutAwayDrag(pen: HTMLElement, options: PutAwayDragOptions): 
   pen.addEventListener(
     "click",
     (event) => {
-      if (Date.now() < swallowUntil) {
+      if (!passClick && Date.now() < swallowUntil) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }

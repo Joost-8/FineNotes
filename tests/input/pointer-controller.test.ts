@@ -1812,4 +1812,36 @@ describe("the side button in the air on a WebView with no hovering moves (discus
     on.menu(5000, "touch");
     expect(on.log).toEqual([]);
   });
+
+  it("omits tilt and whole-pixel detail in onDebug when debugDetail returns false", () => {
+    const el = new StandInElement();
+    const records: Array<{
+      type: string;
+      coalesced: number;
+      tiltSource: string;
+      ownTilts: number;
+    }> = [];
+    const controller = new PointerController(
+      el as unknown as HTMLElement,
+      (x, y) => ({ x, y }),
+      {
+        onStart: () => undefined,
+        onMove: () => undefined,
+        onEnd: () => undefined,
+        onCancel: () => undefined,
+        onDebug: (r) => records.push(r),
+      },
+      { route: () => "draw", debugDetail: () => false },
+    );
+    controller.attach();
+    el.listeners.get("pointerdown")?.(eventFor(1, "pen", { x: 10, y: 10, t: 0, pressure: 0.5 }));
+    el.listeners.get("pointermove")?.(eventFor(1, "pen", { x: 20, y: 20, t: 8, pressure: 0.5 }));
+    el.listeners.get("pointerup")?.(eventFor(1, "pen", { x: 20, y: 20, t: 16, pressure: 0 }));
+    expect(records.map((r) => [r.type, r.coalesced, r.tiltSource, r.ownTilts])).toEqual([
+      ["down", 0, "none", 0],
+      ["move", 1, "none", 0],
+      ["up", 0, "none", 0],
+    ]);
+    controller.detach();
+  });
 });

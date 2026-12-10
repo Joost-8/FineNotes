@@ -352,6 +352,16 @@ describe("PDF backdrop display", () => {
       );
       // Tiles on screen between the next page and the rest; tiles off it last.
       expect(order.join(" ")).toMatch(/^page near (tile )+near near( tile)*$/);
+      // At rest (not moving, e.g. right after zooming in), visible detail comes
+      // ahead of the off-screen next page so the page being read sharpens first.
+      const restCache = { ...cache, setVisibleRegions: vi.fn() };
+      const restPainter = new VaultBackdropRenderer(restCache as unknown as PdfBackdropCache);
+      restPainter.prepare([{ backdrop, geometry, region: view }], 16, false, false, near);
+      const [restRequests] = restCache.setVisibleRegions.mock.calls[0];
+      const restKinds = restRequests.map((r: { page: number; area: { region?: unknown } }) =>
+        r.area.region ? "tile" : r.page === backdrop.page ? "page" : "near",
+      );
+      expect(restKinds).toEqual(["page", "tile", "tile", "tile", "tile", "near"]);
     });
 
     it("without the worker, asks for them while the view moves too", () => {

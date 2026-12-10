@@ -119,6 +119,11 @@ export class PenPrediction {
     if (last !== undefined) this.aheadMs = average(this.aheadMs, last - at);
   }
 
+  /** Whether any predicted samples are waiting to be drawn. */
+  get hasSamples(): boolean {
+    return this.samples.length > 0;
+  }
+
   /** Forget the guesses (a stroke ended or a new press began); the overlay's figures stay. */
   clear(): void {
     this.samples = [];

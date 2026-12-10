@@ -54,7 +54,12 @@ import { copyPictureToSystemClipboard } from "./picture-clipboard";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { VaultImageCache } from "./image-cache";
 import { sizeObserver } from "./host-window";
-import { inlineOptionsStartTucked } from "./inline-surface-model";
+import {
+  inlineFingerScrollsHost,
+  inlineOptionsStartTucked,
+  inlineSurfaceOnlyStylus,
+  inlineWidthIsLocked,
+} from "./inline-surface-model";
 import { InkSurface } from "./ink-surface";
 import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
@@ -135,6 +140,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private closing: Promise<boolean> | null = null;
   private saveTimer: number | null = null;
   private onlyStylus = false;
+  private inlineZoomPan = false;
+  private zoomPanBtn: HTMLButtonElement | null = null;
   private paperIsDark = false;
   private imageFolder: string | undefined;
   private cleanups: Array<() => void> = [];
@@ -598,10 +605,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         },
         onOnlyStylusMode: (on) => {
           this.onlyStylus = on;
+          void plugin.setOnlyStylusMode(on);
+          if (on) this.toolbar?.setFingerDrawing(false);
           this.toolbar?.setOnlyStylusMode(on);
           this.surface?.onlyStylusChanged();
           this.syncFingerScroll();
-          void plugin.setOnlyStylusMode(on);
         },
       },
       {
@@ -659,6 +667,22 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       });
     }
     if (endGroup) {
+      const zoomBtn = endGroup.createEl("button", {
+        cls: "clickable-icon",
+        attr: {
+          type: "button",
+          "aria-label": t("notebooks.handwrite.zoomPan"),
+          "aria-pressed": "false",
+        },
+      });
+      setIcon(zoomBtn, "zoom-in");
+      zoomBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.setInlineZoomPan(!this.inlineZoomPan);
+      });
+      this.zoomPanBtn = zoomBtn;
+
       const openBtn = endGroup.createEl("button", {
         cls: "clickable-icon",
         attr: { type: "button", "aria-label": t("notebooks.handwrite.openInNotebook") },
@@ -706,8 +730,13 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         palette,
       },
       {
-        onlyStylusMode: () => this.onlyStylus,
-        fingerDrawing: () => !this.onlyStylus,
+        onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
+        fingerDrawing: () => plugin.fingerDrawing,
+        onPenReturned: () => {
+          plugin.setFingerDrawing(false);
+          this.toolbar?.setFingerDrawing(false);
+          this.syncFingerScroll();
+        },
         fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
@@ -724,8 +753,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           if (!expandable) return false;
           return this.maybeGrowHeight(y, buffer);
         },
-        // With the pen only, a finger scrolls the note: the surface leaves its touches alone.
-        fingerScrollsHost: () => this.onlyStylus,
+        // Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note.
+        fingerScrollsHost: () => inlineFingerScrollsHost(plugin.fingerDrawing, this.inlineZoomPan),
         onPen: (down) => {
           const now = performance.now();
           if (down) this.hold.penDown(now);
@@ -847,9 +876,24 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     });
   }
 
-  /** With the pen only, a finger scrolls the note across the block; else it draws. */
+  /** Toggle in-place zoom and pan inside the inline block's viewport. */
+  private setInlineZoomPan(enabled: boolean): void {
+    if (this.inlineZoomPan === enabled) return;
+    this.inlineZoomPan = enabled;
+    this.zoomPanBtn?.toggleClass("is-active", enabled);
+    this.zoomPanBtn?.setAttr("aria-pressed", enabled ? "true" : "false");
+    this.stageEl?.toggleClass("is-zoom-pan", enabled);
+    this.surface?.setInlineWidthLocked(inlineWidthIsLocked(enabled));
+    this.surface?.onlyStylusChanged();
+    this.syncFingerScroll();
+  }
+
+  /** Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note across the block. */
   private syncFingerScroll(): void {
-    this.stageEl?.toggleClass("is-finger-scroll", this.onlyStylus);
+    this.stageEl?.toggleClass(
+      "is-finger-scroll",
+      inlineFingerScrollsHost(this.req.plugin.fingerDrawing, this.inlineZoomPan),
+    );
   }
 
   private isTransparent(): boolean {
@@ -1054,6 +1098,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       cssPerPage = cssW / page.geometry.width;
       // Pre-render a phase-aligned faux paper extension once on pointerdown so expanding
       // reveals seamless paper/rulings/guides at 120 fps without touching the real canvas.
+      // When Zoom and pan is active, keep the real zoomed surface live instead of showing
+      // a 1x zoomed-out faux canvas.
       const fill = this.isTransparent()
         ? "transparent"
         : pageLook(page.backdrop, this.effectivePaperTheme()).paper;
@@ -1061,7 +1107,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.stageEl.setCssStyles({ backgroundColor: fill });
       if (fauxCanvas) releaseCanvas(fauxCanvas);
       fauxCanvas?.remove();
-      fauxCanvas = this.mountResizeFaux(page, startH, cssW, cssPerPage);
+      fauxCanvas = this.inlineZoomPan ? null : this.mountResizeFaux(page, startH, cssW, cssPerPage);
       this.stageEl.addClass("is-resizing");
       handle.setPointerCapture(pointerId);
     };
@@ -1095,13 +1141,17 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.stageEl?.removeClass("is-resizing");
       this.stageEl?.setCssStyles({ backgroundColor: "" });
       const page = this.doc?.pages[0];
-      if (commit && page && pendingH !== page.geometry.height) {
+      if (commit && page && pendingH !== startH) {
         page.geometry = { ...page.geometry, height: pendingH };
         this.manualHeight = pendingH;
         this.revision++;
         this.syncStageAspect();
         this.surface?.refreshInlinePage(page.id);
         this.scheduleSave();
+      } else if (!commit && page && page.geometry.height !== startH) {
+        page.geometry = { ...page.geometry, height: startH };
+        this.syncStageAspect();
+        this.surface?.refreshInlinePage(page.id);
       } else if (commit) {
         this.syncStageAspect();
       }
@@ -1254,6 +1304,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     if (this.disposed) return;
     this.disposed = true;
     this.closed = true;
+    this.inlineZoomPan = false;
+    this.zoomPanBtn = null;
     this.resizeFinish?.(false);
     this.guides?.dispose();
     this.guides = null;

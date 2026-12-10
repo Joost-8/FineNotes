@@ -60,11 +60,18 @@ export interface MorePanelPage {
   cover: boolean;
   /** A single page cannot be duplicated or deleted. */
   single: boolean;
+  /** An inline handwriting page (`hw-…`) created by Handwrite here. */
+  inlineSketch?: boolean;
   /**
    * An endless board (FineNotes#46): none of the page's own items, only the
    * view's rows and clearing it.
    */
   board?: boolean;
+  /**
+   * The board has layers, so the Layers button is on the bar and ⋯ has no
+   * row for them (FineNotes#440).
+   */
+  layered?: boolean;
   /** A practice file: its pages are fixed, so only going to a page and clearing one are offered. */
   fixed?: boolean;
   /** Whether there is ink to clear. */
@@ -92,6 +99,7 @@ export interface MorePanelActions {
   /** Add the page to the contents, or rename its entry. */
   editTitle: (index: number) => void;
   copyLink: (index: number) => void;
+  copyEmbed?: (index: number) => void;
   duplicate: (index: number) => void;
   changeTemplate: (index: number, anchor: HTMLElement) => void;
   /** Open the Margin popover for the page (on ⋯ itself: the row goes with the panel). */
@@ -121,6 +129,8 @@ export interface MorePanelActions {
   setFreePageEdges?: (on: boolean) => void;
   /** Hold a page fitted to the width still sideways, or let it stretch. Without it the row is not offered. */
   setLockFitWidth?: (on: boolean) => void;
+  /** Open a board's layers panel by `anchor`. Without it the row is not offered. */
+  openLayers?: (anchor: HTMLElement) => void;
 }
 
 /** The desks in the Desk row, in order. */
@@ -210,6 +220,23 @@ export class MorePanel {
     }
 
     if (page.board) {
+      const openLayers = actions.openLayers;
+      if (openLayers && !page.layered) {
+        this.row(this.group(), {
+          icon: "layers",
+          text: t("view.morePanel.layers"),
+          run: () => openLayers(this.anchor),
+        });
+      }
+      // A board's bookmark keeps the spot in view (FineNotes#440).
+      this.row(this.group(), {
+        icon: page.bookmarked ? "bookmark-minus" : "bookmark",
+        text: page.bookmarked
+          ? t("view.morePanel.removeBookmark")
+          : t("view.morePanel.bookmarkSpot"),
+        cls: page.bookmarked ? "is-bookmarked" : "",
+        run: () => actions.toggleBookmark(page.index),
+      });
       this.viewRows();
       this.row(this.group(), {
         icon: "x-circle",
@@ -257,6 +284,13 @@ export class MorePanel {
       text: t("view.morePanel.copyLink"),
       run: () => actions.copyLink(page.index),
     });
+    if (page.inlineSketch && actions.copyEmbed) {
+      this.row(card, {
+        icon: "code-2",
+        text: t("view.morePanel.copyEmbed"),
+        run: () => actions.copyEmbed?.(page.index),
+      });
+    }
     if (!page.single) {
       this.row(card, {
         icon: "copy",

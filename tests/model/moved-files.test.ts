@@ -273,6 +273,27 @@ describe("relinkDocument", () => {
     expect(doc.folders).toEqual({ images: "Images", audio: "Audio" });
   });
 
+  it("moves a cover's picture with its file, and its design and colour stay", () => {
+    const doc = emptyDocument();
+    const cover = blankPage("c1");
+    cover.backdrop = {
+      kind: "cover-gradient",
+      paperColor: "#1f3a5f",
+      coverImage: "Old/Images/sea.jpg",
+    };
+    doc.pages.unshift(cover);
+    expect(
+      relinkDocument(doc, (path) =>
+        path === "Old/Images/sea.jpg" ? "New/Images/sea.jpg" : undefined,
+      ),
+    ).toBe(1);
+    expect(doc.pages[0].backdrop).toEqual({
+      kind: "cover-gradient",
+      paperColor: "#1f3a5f",
+      coverImage: "New/Images/sea.jpg",
+    });
+  });
+
   it("keeps the objects, so commands holding them see the new path", () => {
     const doc = noteWithEverything();
     const image = doc.pages[1].images[0];

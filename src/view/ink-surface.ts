@@ -81,6 +81,7 @@ import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
 import { pageTabs } from "../model/page-tabs";
 import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
+import { coverPictureOf } from "../model/cover-picture";
 import type { WindowPlace } from "../model/calculator-store";
 import {
   ZOOM_AUTO_ADVANCE_DELAY_MS,
@@ -111,6 +112,7 @@ import {
   type ZoomHandle,
   type ZoomRect,
 } from "../model/zoom-box";
+import { DISTANT_ARRIVAL_MS, DISTANT_ARRIVAL_PX, planPageJump } from "../canvas/page-jump";
 import {
   ROUND_RADIUS,
   type ShapeStyle,
@@ -266,6 +268,7 @@ import {
   layoutNotebook,
   shownBoxes,
 } from "../canvas/page-layout";
+import { readingPointY } from "../canvas/reading-line";
 import { movePagePts, pagesReached } from "../canvas/page-join";
 import {
   MirrorSync,
@@ -402,6 +405,7 @@ import { explainShape, recognizeAtZoom, styleOfShape } from "../ink/shape-recogn
 import { SNAP_RADIUS_PX, ShapeSnapper, penForPoint } from "../ink/shape-snap";
 import {
   SCRIBBLE_COVERAGE,
+  type Scribble,
   detectScribble,
   measureScribble,
   scribbleCoverage,
@@ -500,6 +504,11 @@ import {
 import { EditGraph, graphBounds, nextGraphId } from "../model/graph-element";
 import { RecolorEquations, nextEquationId } from "../model/equation";
 import type { EquationElement } from "../model/document";
+import { BoardLayers } from "../model/board-layers";
+import { layerOf } from "../model/layers";
+import { MoveToLayer } from "../model/layer-commands";
+import { moveToLayerActions } from "./layer-actions";
+import type { BoardLayerView } from "../model/layer-view";
 import {
   AddTable,
   InsertTableColumn,
@@ -718,6 +727,7 @@ import {
 } from "../canvas/selection-turn";
 import {
   type BarrelAction,
+  type PressContext,
   type PressInput,
   barrelActionOf,
   barrelErasesOnHover,
@@ -725,6 +735,7 @@ import {
   pressOverride,
   stylusButtonDown,
 } from "../input/pen-modifiers";
+import { CommandKeyWatch } from "../input/command-key";
 import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/laser-trail";
 import { LaserPainter } from "../canvas/laser-paint";
 import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
@@ -809,6 +820,7 @@ import { flashPageRing } from "./page-flash";
 import { newSession, type SurfaceSession, type SurfaceSessionOptions } from "./surface-session";
 import { SnippetDrag, bindSnippetGrip } from "./snippet-drag";
 import { SlideDots } from "./slide-dots";
+import { ArrivingMarks } from "./arriving-marks";
 import {
   claimTilePages,
   clampSavedView,
@@ -856,6 +868,7 @@ import {
   AddConnector,
   AddLinkedCopy,
   RetypeShape,
+  RerouteConnector,
   liveConnectors,
   type ConnectorStyle,
   RemoveConnector,
@@ -863,6 +876,19 @@ import {
   connectorHeads,
   nextConnectorId,
 } from "../model/connectors";
+import {
+  type ParallelSnapTargets,
+  collectParallelSnapTargets,
+  linkedConnectorPills,
+  slideLinkedConnectorRun,
+} from "../ink/linked-connector-edit";
+import {
+  type ShapeSideHandle,
+  pickShapeSideHandle,
+  resizeShapeSide,
+  shapeSideHandles,
+  sideResizeCursor,
+} from "../ink/shape-side-resize";
 import { DEFAULT_RULER_SNAP } from "../canvas/ruler-geometry";
 import {
   docOf,
@@ -895,15 +921,15 @@ const SCROLL_FRAME_BUDGET_MS = 6;
  */
 const REST_FRAME_BUDGET_MS = 10;
 /** Rasterising budget for the frame that swaps in a sharper PDF image. */
-const SHARPEN_FRAME_BUDGET_MS = 120;
+const SHARPEN_FRAME_BUDGET_MS = 24;
 /** One fade waits this long after the last PDF image of a zoom, ms. */
-const SHARPEN_QUIET_MS = 90;
+const SHARPEN_QUIET_MS = 25;
 /** And never longer than this after the first, ms. */
-const SHARPEN_WAIT_MAX_MS = 350;
+const SHARPEN_WAIT_MAX_MS = 180;
 /** How long a sharper PDF image takes to fade in over the blurred one, ms. */
-const PDF_SHARPEN_FADE_MS = 160;
-/** How long after the last frame of a zoom PDF rendering starts again, ms. */
-const ZOOM_PDF_HOLD_MS = 150;
+const PDF_SHARPEN_FADE_MS = 80;
+/** How long after the last frame of a wheel/trackpad zoom PDF rendering starts again, ms. */
+const ZOOM_PDF_HOLD_MS = 120;
 /** Clear space round a sticker saved from a selection, page px: room for the ink's width. */
 const STICKER_PAD = 8;
 /** Budget for one idle prefetch frame (tiles just off screen, page previews). */
@@ -1013,9 +1039,9 @@ interface StrokeDiagnostic {
   /** The hold timer fired while the pen was down, and its verdict. */
   holdFired: boolean;
   holdVerdict: string;
-  /** Whether the lift counted as held, and the recogniser's verdict then. */
+  /** Whether the lift counted as held, and the recogniser's verdict then (computed on export). */
   held: boolean;
-  liftVerdict: string;
+  liftVerdict?: string;
   committed: string;
   pts: number[];
 }
@@ -1112,6 +1138,10 @@ export interface InkSurfaceCallbacks {
    * written (the host says why).
    */
   isLocked?: () => boolean;
+  /** A press was refused: the board's active layer is locked (the Layers button says so). */
+  onLayerLocked?: () => void;
+  /** Drawing on a hidden active layer brought it back into view. */
+  onLayerShown?: () => void;
   /** A custom colour was picked (the lasso's recolour): the new recent list. */
   onRecentColors?: (colors: string[]) => void;
   /** "Save as sticker": the selection drawn as a transparent PNG, its size in page px. */
@@ -1600,11 +1630,6 @@ const FOLDED_TAP_SLOP_PX = 12;
 const LASSO_SPACING_PX = 3;
 /** Room between a lasso selection and its dashed frame, screen px. */
 const SELECTION_PAD_PX = 8;
-/**
- * The frame's pad round a lone shape whose point rings and corner handles
- * both show, screen px: the corner squares stand clear of the rings.
- */
-const SHAPE_FRAME_PAD_PX = 20;
 /** Smallest a corner resize may make a lasso selection's longer side, screen px. */
 const MIN_SELECTION_SIDE_PX = 32;
 /** Two fingers whose midpoint lands this close to a selection's frame turn it, screen px. */
@@ -1639,7 +1664,7 @@ const IMAGE_DRAG_SLOP_PX = 3;
 /** How far from a shape's corner or end a press still takes its point handle, screen px. */
 const POINT_HIT_RADIUS_PX = 18;
 /** A side dot of a lone shape sits this far outside the selection frame, screen px. */
-const LINK_DOT_GAP_PX = 10;
+const LINK_DOT_GAP_PX = 14;
 /** How far from a side dot a press still takes it, screen px. */
 const LINK_DOT_HIT_RADIUS_PX = 16;
 /** A tap on a side dot puts the linked copy this far beside the original, screen px at fit. */
@@ -2444,7 +2469,7 @@ export class InkSurface {
   /** Scroll position and momentum. The DOM never scrolls; this does. */
   private readonly scroller = new KineticScroller();
   /** A pinch in flight: the un-rubber-banded zoom the fingers are asking for. */
-  private pinch: { raw: number; centerX: number; centerY: number } | null = null;
+  private pinch: { raw: number; centerX: number; centerY: number; rect?: DOMRect } | null = null;
   /** The ruler laid over the page (`ruler-overlay.ts`), out or put away. */
   private ruler: RulerOverlay | null = null;
   /** The zoom springing back inside its limits after a pinch overshot them. */
@@ -2486,6 +2511,8 @@ export class InkSurface {
   private touchPanning = false;
   /** Space is held: pen and mouse pan (FineNotes#7). */
   private handHeld = false;
+  /** Cmd and Ctrl as this window's own key events show them (FineNotes#439). */
+  private readonly commandKeys = new CommandKeyWatch();
   /**
    * What the press under way does instead of the tool in hand, because a
    * key or a stylus button was held as it came down (`pen-modifiers.ts`,
@@ -2770,9 +2797,11 @@ export class InkSurface {
   private strokeIndex = (() => {
     const index = new StrokeIndex();
     // With the pages joined no tool acts on a mirror: tools find its owner.
-    index.skip = (stroke) => this.joined && isMirror(stroke);
+    index.skip = (stroke, pageId) => !this.owns(pageId, stroke);
     return index;
   })();
+  /** The boards' layers: the one the tools write on, those hidden here (#440). */
+  readonly boardLayers = new BoardLayers();
   /** Whole-stroke erase in progress: the strokes the eraser has touched so far. */
   private eraseIds = new Set<string>();
   /**
@@ -2851,6 +2880,8 @@ export class InkSurface {
   } | null = null;
   /** The link dot on each snippet on the notes (`slide-dots.ts`). */
   private readonly slideDots: SlideDots;
+  /** The "still syncing" mark on pages whose file has not arrived (`arriving-marks.ts`, #450). */
+  private readonly arrivingMarks: ArrivingMarks;
   /** An arrow joining two shapes, picked up on its own (a lasso tap on it), by page and id. */
   private connectorSel: { pageId: string; id: string } | null = null;
   /** Its highlight over the page: the route drawn wide in the accent colour. */
@@ -3129,6 +3160,7 @@ export class InkSurface {
   // command. There is no console on iPadOS, and a HUD in a screen recording
   // proved too easy to leave off; a pasted report is a stroke's whole story.
   private readonly diagnostics: StrokeDiagnostic[] = [];
+  private strokeRect: DOMRect | null = null;
   private readonly diagPointer = {
     type: "",
     downT: 0,
@@ -3182,7 +3214,7 @@ export class InkSurface {
     );
     this.scrollEl = this.surfaceEl.createDiv({ cls: "goodobsidian-scroll" });
     if (drawsPenHoverCursor(Platform)) {
-      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
+      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl, !Platform.isIosApp);
     }
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
@@ -3373,6 +3405,7 @@ export class InkSurface {
       (slide) => this.callbacks.onOpenSlide?.(slide),
       (tab) => this.callbacks.slideTabName?.(tab) ?? "PDF",
     );
+    this.arrivingMarks = new ArrivingMarks(this.paperEl);
     this.regionFrames = new RegionFrames(this.paperEl, (shown, anchor) =>
       this.callbacks.onTapRegion?.(shown, anchor),
     );
@@ -3568,6 +3601,7 @@ export class InkSurface {
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
+        debugDetail: () => this.debug,
       },
     );
     input.attach();
@@ -3727,6 +3761,7 @@ export class InkSurface {
     // Every path that changes the history — a stroke, an erase, a withdrawn
     // empty text box, undo, a new file — reaches the host's buttons this way.
     this.history.onChange = () => this.syncHistory();
+    this.history.onPush = () => this.layerStep();
     // The first session is made of the fields above (`surface-session.ts`).
     this.session = {
       doc,
@@ -3785,7 +3820,9 @@ export class InkSurface {
     };
     win.addEventListener("blur", onLeave);
     doc.addEventListener("visibilitychange", onVisibility);
+    const keysOff = this.commandKeys.listen(win, doc);
     this.windowListeners = () => {
+      keysOff();
       vv?.removeEventListener("resize", onViewport);
       vv?.removeEventListener("scroll", onViewport);
       win.removeEventListener("blur", onLeave);
@@ -3951,7 +3988,7 @@ export class InkSurface {
     // A PDF's tab beside the notes: room for both to stay warm, so a switch
     // back and forth makes no tile (a 2 GB device gets less).
     if (options.fixedPages) this.renderer?.setWarmViewports(lowMemoryDevice() ? 1 : 2);
-    return newSession(doc, options, (stroke) => this.joined && isMirror(stroke));
+    return newSession(doc, options, (stroke, pageId) => !this.owns(pageId, stroke));
   }
 
   /**
@@ -4028,6 +4065,7 @@ export class InkSurface {
       prev.doc.pages.map((page) => page.id),
     );
     prev.history.onChange = null;
+    prev.history.onPush = null;
 
     this.session = next;
     this.doc = next.doc;
@@ -4042,6 +4080,8 @@ export class InkSurface {
     this.strokeIds.catchUp(strokeIdsOf(next.doc));
     this.textBoxIds.catchUp(textBoxIdsOf(next.doc));
     this.history.onChange = () => this.syncHistory();
+    this.history.onPush = () => this.layerStep();
+    this.syncLayers();
 
     const pageIds = next.doc.pages.map((page) => page.id);
     for (const id of staleTilePages(this.tileOwners, next, pageIds)) {
@@ -4278,6 +4318,12 @@ export class InkSurface {
     // removed or moved one is taken back at once.
     if (pagesBefore && !samePages(pagesBefore, this.doc.pages)) {
       this.history.withdraw(this.doc, command);
+      return;
+    }
+    // A picture, a graph or an AI edit made on a board's locked layer is taken back, and said.
+    if (this.boardLayers.madeOnLocked) {
+      this.history.withdraw(this.doc, command);
+      this.callbacks.onLayerLocked?.();
       return;
     }
     // A host command can bring in elements with ids of their own (a duplicated
@@ -4641,28 +4687,26 @@ export class InkSurface {
    * the ids of the only pages changed, only where that is certain (the
    * host's save cache trusts it; see InkSurfaceCallbacks.onChange).
    */
-  private changed(pages?: readonly string[]): void {
+  private changed(pages?: readonly string[], plainStroke = false): void {
     this.syncMirrors();
-    // An arrow between two shapes reaches outside what a move of either repainted.
-    this.syncConnectorTiles();
     this.growBoard();
     this.reportStatus();
-    this.syncPageTabs();
-    // Ink moved or went: the underlines and ribbons follow it.
-    this.syncSectionRibbons();
-    // A page's template may have changed: its lines, and their markers.
-    this.syncSpaceHandles();
-    // A comment added, resolved or removed (an undo too).
-    this.syncCommentMarkers();
-    this.syncRegionFrames();
+    if (!plainStroke) {
+      this.syncConnectorTiles();
+      this.syncPageTabs();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
+      this.syncCommentMarkers();
+      this.syncRegionFrames();
+    }
     this.syncCalcChip();
     this.callbacks.onChange(pages);
   }
 
   /** After an edit to the ink: put the tiles right at once, then tell the host. */
-  private inkChanged(pages?: readonly string[]): void {
+  private inkChanged(pages?: readonly string[], plainStroke = false): void {
     this.renderDry();
-    this.changed(pages);
+    this.changed(pages, plainStroke);
   }
 
   // --- What the host can ask for -----------------------------------------------
@@ -4900,23 +4944,42 @@ export class InkSurface {
     // centring it would only show its middle.
     const zoomedRow = row && !this.turnsPages;
     if (zoomedRow) {
+      const plan = planPageJump(this.heldIndex(), clamped, animate);
       // The hold moves to the new page, and the view glides there from where it is.
       const range = rowPageScrollRange(this.pageLayout, clamped, this.scale, this.cssW);
-      this.glideHeldTo(clamped, range.min, 0, animate);
+      this.glideHeldTo(clamped, range.min, 0, plan.kind === "glide");
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
       this.syncViewport();
       this.flashChrome();
       this.requestFrame();
       return;
     }
+    const plan = planPageJump(this.pageIndex, clamped, animate);
     const x = row ? this.rowX(clamped) : this.scroller.position.x;
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
     // Keys, Present, the sidebar: a page of another shape fits as it arrives.
-    const fitted = animate && row && this.turnToFit(clamped);
-    if (!fitted && animate) this.scroller.glideTo(x, y, now());
-    else if (!fitted) this.scroller.setPosition(x, y);
+    const fitted = plan.kind === "glide" && row && this.turnToFit(clamped);
+    if (!fitted && plan.kind === "glide") this.scroller.glideTo(x, y, now(), plan.durationMs);
+    else if (!fitted) {
+      this.scroller.setPosition(x, y);
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
+    }
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
+  }
+
+  /** Brief GPU-only directional arrival cue after a distant page teleport. */
+  private playJumpArrival(direction: -1 | 1): void {
+    const canvas = this.renderer?.dryCanvas;
+    if (!canvas || typeof canvas.animate !== "function" || prefersReducedMotion()) return;
+    const d = direction * DISTANT_ARRIVAL_PX;
+    const from =
+      this.direction === "horizontal" ? `translate3d(${d}px, 0, 0)` : `translate3d(0, ${d}px, 0)`;
+    canvas.animate([{ transform: from }, { transform: "translate3d(0, 0, 0)" }], {
+      duration: DISTANT_ARRIVAL_MS,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    });
   }
 
   /**
@@ -4962,11 +5025,15 @@ export class InkSurface {
       this.goToPage(clamped, animate);
       return;
     }
+    const plan = planPageJump(this.pageIndex, clamped, animate);
     const lead = SECTION_LEAD_PX / this.scale;
     const top = Math.max(0, box.y + Math.max(0, y) - lead) * this.scale;
     const x = this.scroller.position.x;
-    if (animate) this.scroller.glideTo(x, top, now());
-    else this.scroller.setPosition(x, top);
+    if (plan.kind === "glide") this.scroller.glideTo(x, top, now(), plan.durationMs);
+    else {
+      this.scroller.setPosition(x, top);
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
+    }
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
@@ -5506,6 +5573,7 @@ export class InkSurface {
   /** The press is over: a held key's switch that waited for it happens now. */
   private pressEnded(): void {
     this.pressing = false;
+    this.strokeRect = null;
     const tool = this.pendingHeldTool;
     if (tool) this.switchHeldTool(tool);
   }
@@ -5690,7 +5758,7 @@ export class InkSurface {
     this.inkCursorKey = key;
     const down = cursorFor(tool, shown, width, { ...look, drawing: true });
     const air = { ...look, hovering: Platform.isIosApp };
-    this.penHover?.setImage(cursorFor(tool, shown, width, air));
+    this.penHover?.setImage(cursorFor(tool, shown, width, air), down);
     this.surfaceEl.setCssProps({
       "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),
@@ -5850,6 +5918,7 @@ export class InkSurface {
    * canvases to it. A pane without a size yet is tried again (`SizeWait`).
    */
   layout(): void {
+    this.strokeRect = null;
     const renderer = this.renderer;
     if (!renderer) return;
     // In the background iPadOS may resize the app for its app-switcher
@@ -5919,11 +5988,11 @@ export class InkSurface {
     this.joined = joined;
     if (rejoined) this.strokeIndex?.rebuild(this.doc.pages);
     // A board among the pages (discussion #160) is left out of their column.
-    const locked = this.inlineWidthLocked;
+    const inline = this.inlineEmbedded || this.inlineWidthLocked;
     this.pageLayout = layoutNotebook(this.doc.pages, {
       direction,
       joined,
-      ...(locked ? { marginX: 0, marginY: 0 } : {}),
+      ...(inline ? { marginX: 0, marginY: 0 } : {}),
     });
     renderer.setLayout(this.pageLayout);
     // Fit the page stack to the available width, but never magnify past 1:1 —
@@ -5933,11 +6002,11 @@ export class InkSurface {
     // point of the whole design.
     // A row fits one page (and its margins) to the pane, not the whole row.
     const fit = this.pageLayout.fitWidth;
-    this.baseScale = fit > 0 ? (locked ? cssW / fit : Math.min(1, cssW / fit)) : 1;
+    this.baseScale = fit > 0 ? (inline ? cssW / fit : Math.min(1, cssW / fit)) : 1;
     // The options row opening or closing is no new pane: the page keeps its
     // size, as for the keyboard, and only moves (`followTopShift` below).
     this.updateZoomFloor(cssH, topShift !== 0);
-    if (locked) {
+    if (this.inlineWidthLocked) {
       this.userZoom = 1;
       this.scroller.setPosition(0, 0);
     }
@@ -6385,7 +6454,7 @@ export class InkSurface {
     }
     const reading = layout.boxes[index ?? this.heldPage ?? this.pageIndex] ?? null;
     if (layout.direction !== "horizontal" || layout.joined || !reading) {
-      return fitPageZoom(tallest, this.baseScale, cssH);
+      return fitPageZoom(tallest, this.baseScale, cssH, this.inlineEmbedded ? 0 : undefined);
     }
     const side = reading.width * ROW_FIT_MARGIN_RATIO;
     return rowPageFloor(reading.width, reading.height, side, this.baseScale, this.cssW, cssH);
@@ -6504,10 +6573,10 @@ export class InkSurface {
    * stopping at the page's edges.
    */
   private freePageEdges = false;
-
+  private inlineEmbedded = false;
   private inlineWidthLocked = false;
-
   setInlineWidthLocked(locked: boolean): void {
+    if (locked) this.inlineEmbedded = true;
     if (this.inlineWidthLocked === locked) return;
     this.inlineWidthLocked = locked;
     this.scroller.cancel();
@@ -6619,7 +6688,7 @@ export class InkSurface {
       this.fixedPages ? t("surface.slideIndicator", counted) : t("surface.pageIndicator", counted),
     );
     const seen = this.visiblePageRect(index);
-    if (seen) this.callbacks.onReadingPoint?.(index, seen.y + seen.h / 3);
+    if (seen) this.callbacks.onReadingPoint?.(index, readingPointY(seen, this.board, scale));
     // A board file counts its boards (discussion #160); one board, nothing to count.
     this.indicatorEl.toggleClass("is-hidden", total === 0 || (this.board && total < 2));
     if (index !== this.pageIndex) {
@@ -6887,7 +6956,13 @@ export class InkSurface {
 
   /** A zoom frame: hold PDF rendering, until the zoom has been still for a moment. */
   private noteZoomMotion(): void {
-    if (!this.zoomTransient) return;
+    if (!this.zoomTransient) {
+      if (this.zoomHeld && this.wheelZoomTimer === 0) {
+        window.clearTimeout(this.zoomHoldTimer);
+        this.releaseZoomHold();
+      }
+      return;
+    }
     if (!this.zoomHeld) {
       this.zoomHeld = true;
       this.callbacks.onZoomMotion?.(true);
@@ -6998,11 +7073,21 @@ export class InkSurface {
    */
   private prefetchCoasting(complete: boolean, zooming: boolean): void {
     if (!this.renderer || this.renderer.isTransient) return;
-    const held = this.pinch !== null || this.pressing;
+    const held = this.pinch !== null || this.pressing || this.scroller.isDragging;
     const { remaining, speed } = this.scroller;
-    const still = { complete, held, zooming: zooming || this.zoomTransient };
-    // The cheap questions first: this runs on every moving frame.
-    if (!coasting({ remaining, speed, pdf: this.fixedPages, ...still })) return;
+    const movedOnly = this.turnsPages && this.renderer.lastPaintMovedOnly;
+    if (
+      !coasting({
+        remaining,
+        speed,
+        pdf: this.fixedPages,
+        complete,
+        held,
+        zooming: zooming || this.zoomTransient,
+        movedOnly,
+      })
+    )
+      return;
     const pages = this.pagesToTurnTo();
     // Every page the prefetch would make tiles of, as the renderer itself picks them.
     const near = this.renderer.prefetchPages(this.doc.pages.length, pages);
@@ -7060,7 +7145,11 @@ export class InkSurface {
    */
   private applyZoom(nextZoom: number, anchorX: number, anchorY: number): void {
     if (this.inlineWidthLocked) return;
-    let before = this.toLayout(anchorX, anchorY);
+    // Read surface bounds once: ensurePaperSize/syncViewport mutate DOM styles,
+    // so a second getBoundingClientRect() would force a synchronous layout flush
+    // on every touchmove of a pinch.
+    const rect = this.pinch?.rect ?? this.surfaceEl.getBoundingClientRect();
+    let before = this.toLayout(anchorX, anchorY, rect);
     // A row's pages slide together as it zooms in (`syncRowGap`): keep the
     // point of the page under the fingers fixed, not the layout point.
     const boxes = this.pageLayout.boxes;
@@ -7073,19 +7162,23 @@ export class InkSurface {
     }
     this.ensurePaperSize();
     this.syncViewport();
-    const after = this.toLayout(anchorX, anchorY);
+    const after = this.toLayout(anchorX, anchorY, rect);
     const delta = anchorScrollDelta(before, after, this.scale);
     this.scroller.nudge(delta.x, delta.y);
     this.syncViewport();
     this.syncInkCursor();
-    this.syncTextBoxes();
-    this.syncImageOverlay();
-    this.syncSelectionOverlay();
-    this.syncLockBadges();
-    this.syncCommentMarkers();
-    this.syncCalcChip();
-    this.syncSectionRibbons();
-    this.syncSpaceHandles();
+    if (!this.pinch) {
+      this.syncTextBoxes();
+      this.syncImageOverlay();
+      this.syncSelectionOverlay();
+      this.syncLockBadges();
+      this.syncCommentMarkers();
+      this.syncCalcChip();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
+    } else if (this.textBoxInputs.size > 0) {
+      this.syncTextBoxes();
+    }
     this.flashChrome(true);
     this.requestFrame();
     this.reportStatus();
@@ -7110,6 +7203,7 @@ export class InkSurface {
    */
   private syncRowGap(): boolean {
     if (this.direction !== "horizontal" || !(this.rowSlot > 0)) return false;
+    if (this.pinch !== null && this.userZoom > this.minZoom * 1.4) return false;
     const gap = rowGapAtZoom(this.rowSlot, this.userZoom, this.minZoom, this.scale);
     // Zoomed well in the gap is a fixed 20 screen px, a little less in page
     // units at every zoom step: lay the notebook out again only when it moved
@@ -7546,14 +7640,18 @@ export class InkSurface {
           (box.y + box.height) * scale < seen.minY - marginY);
       // Dark pages show a box's colours as its ink is shown (`./night`).
       const night = pageLook(page.backdrop, this.paper).night;
+      const offLayers = this.boardLayers.boardOf(page.id) ? this.boardLayers.hiddenOf(page) : null;
       for (const textBox of page.textBoxes) {
         // A mirror is drawn by its owner's box, which runs over the join.
         if (this.joined && isMirror(textBox)) continue;
+        // A board's layer hidden here hides its text; text on another layer is seen, not touched.
+        if (offLayers?.has(layerOf(page, textBox))) continue;
         const key = `${page.id}:${textBox.id}`;
         expected.add(key);
         let view = this.textBoxInputs.get(key);
         if (!view) view = this.createTextBoxView(page.id, textBox, key);
         const { input, root } = view;
+        root.toggleClass("is-off-layer", offLayers !== null && !this.owns(page.id, textBox));
         // A note's text is drawn with its note, but while its textarea shows it.
         const drawnOnNote =
           textBox.onSticky !== undefined &&
@@ -9073,6 +9171,10 @@ export class InkSurface {
         renderer.invalidateRegion(index, imageBounds(image));
         shown = true;
       }
+      // A cover's picture fills the page (`model/cover-picture.ts`).
+      if (coverPictureOf(page.backdrop) !== path) return;
+      renderer.invalidatePage(page.id);
+      shown = true;
     });
     if (shown) this.requestFrame();
   }
@@ -9274,8 +9376,13 @@ export class InkSurface {
   // --- Pen and finger input ------------------------------------------------------
 
   /** Client px -> layout space. Folds in scroll and horizontal centering. */
-  private toLayout(clientX: number, clientY: number): { x: number; y: number } {
-    const rect = this.surfaceEl.getBoundingClientRect();
+  private toLayout(
+    clientX: number,
+    clientY: number,
+    rect = this.pressing
+      ? (this.strokeRect ?? (this.strokeRect = this.surfaceEl.getBoundingClientRect()))
+      : this.surfaceEl.getBoundingClientRect(),
+  ): { x: number; y: number } {
     const scale = this.unitScale;
     return {
       x: (clientX - rect.left - this.offsetX) / scale,
@@ -9546,7 +9653,12 @@ export class InkSurface {
       this.rowSettle = null;
       // Mid-turn the zoom is under the floor held for the turn: start from it, no jump.
       if (this.rowTurnRefit) this.minZoom = Math.min(this.minZoom, this.userZoom);
-      this.pinch = { raw: this.userZoom, centerX, centerY };
+      this.pinch = {
+        raw: this.userZoom,
+        centerX,
+        centerY,
+        rect: this.surfaceEl.getBoundingClientRect(),
+      };
     },
     onPinch: (info) => {
       if (this.groupDrag?.fingers?.page) {
@@ -9576,6 +9688,14 @@ export class InkSurface {
       }
       this.settleHeldPage();
       this.syncInkCursor();
+      this.syncTextBoxes();
+      this.syncImageOverlay();
+      this.syncSelectionOverlay();
+      this.syncLockBadges();
+      this.syncCommentMarkers();
+      this.syncCalcChip();
+      this.syncSectionRibbons();
+      this.syncSpaceHandles();
       const target = this.clampZoom(this.userZoom);
       // Pinched back out to where a row turns pages: settle on the page being
       // read, centred, once any zoom spring is done.
@@ -9825,7 +9945,7 @@ export class InkSurface {
     const at = this.toLayout(event.clientX, event.clientY);
     const onPage = boxAtPoint(this.pageLayout, at.x, at.y) !== null;
     const press = this.withoutBoundButton(buttons);
-    const route = pressOverride(press, { mac: macKeys(), barrel: this.barrel(), onPage });
+    const route = pressOverride(press, this.pressContext(press, onPage));
     if (route === "ignore") return "ignore";
     // The hand tool moves the page wherever the pointer lands, as space does,
     // but it stays chosen until another tool is picked. A lent tool (the
@@ -9834,7 +9954,7 @@ export class InkSurface {
       this.penPanning = true;
       return "pan";
     }
-    return "draw";
+    return this.layerLockedAt(at) ? "ignore" : "draw";
   }
 
   /**
@@ -9896,11 +10016,7 @@ export class InkSurface {
   private pressOverrideOf(press: PressInput): LentTool | null {
     // Typing keeps its keys: Shift is a capital there, not an eraser.
     if (this.editingTextView() || this.cellEdit) return null;
-    const lent = pressOverride(this.withoutBoundButton(press), {
-      mac: macKeys(),
-      barrel: this.barrel(),
-      onPage: true,
-    });
+    const lent = pressOverride(this.withoutBoundButton(press), this.pressContext(press, true));
     // A practice file has the pen and the eraser only.
     if (this.practice && lent === "select") return null;
     return lent === "eraser" || lent === "select" || lent === "zoom" ? lent : null;
@@ -9908,6 +10024,12 @@ export class InkSurface {
 
   private barrel(): BarrelAction {
     return barrelActionOf(this.callbacks.barrelAction?.());
+  }
+
+  /** What a press lands on, for `pressOverride`; Cmd or Ctrl as this window saw it. */
+  private pressContext(press: PressInput, onPage: boolean): PressContext {
+    const mac = macKeys();
+    return { mac, commandHeld: this.commandKeys.agrees(press, mac), barrel: this.barrel(), onPage };
   }
 
   /**
@@ -11166,7 +11288,7 @@ export class InkSurface {
       return "ignore";
     }
     if (stylusButtonDown(buttons)) this.stylusMenuUntil = now() + STYLUS_MENU_MS;
-    const route = pressOverride(buttons, { mac: macKeys(), barrel: this.barrel(), onPage: true });
+    const route = pressOverride(buttons, this.pressContext(buttons, true));
     return route === "ignore" || route === "pan" ? "ignore" : "draw";
   }
 
@@ -11746,7 +11868,7 @@ export class InkSurface {
   };
 
   private extendInlineInk(box: PageBox, sample: PointerSample): PageBox {
-    if (!this.inlineWidthLocked || !this.callbacks.growInlinePage) return box;
+    if (!this.inlineEmbedded || !this.callbacks.growInlinePage) return box;
     const at = this.toPage(box, sample);
     const buffer = INLINE_GROW_REACH_PX / this.unitScale;
     if (!inGrowBand(at, box, buffer) || !this.callbacks.growInlinePage(at.y, buffer)) return box;
@@ -11900,10 +12022,8 @@ export class InkSurface {
       this.scheduleWet();
       return;
     }
-    for (const sample of samples) box = this.extendInlineInk(box, sample);
-    // Keeping a sample is cheap and happens at once; outlining the stroke is
-    // not, so it waits for the next frame (`scheduleWet`), once however many
-    // moves came in meanwhile.
+    if (this.inlineWidthLocked) for (const s of samples) box = this.extendInlineInk(box, s);
+    // Outlining waits for the next frame (`scheduleWet`), once however many moves came in.
     for (const sample of samples) {
       const local = this.toPage(box, sample);
       builder.add({ ...sample, ...local });
@@ -11987,13 +12107,20 @@ export class InkSurface {
   }
 
   private restartHold(local: Pt): void {
-    this.stopHold();
-    if (!this.holdToSnapEnabled()) return;
+    if (!this.holdToSnapEnabled()) return this.stopHold();
     this.holdAnchor = { x: local.x, y: local.y, t: now() };
+    if (this.holdTimer === 0) this.armHoldTimer(HOLD_MS);
+  }
+
+  private armHoldTimer(delayMs: number): void {
     this.holdTimer = window.setTimeout(() => {
       this.holdTimer = 0;
+      const anchor = this.holdAnchor;
+      if (!anchor) return;
+      const remaining = HOLD_MS - (now() - anchor.t);
+      if (remaining > 1) return this.armHoldTimer(remaining);
       this.snapHeldStroke();
-    }, HOLD_MS);
+    }, delayMs);
   }
 
   private stopHold(): void {
@@ -12102,9 +12229,8 @@ export class InkSurface {
       holdFired: this.diagHold.fired,
       holdVerdict: this.diagHold.verdict,
       held,
-      liftVerdict: verdictOf(pts, held),
       committed,
-      pts: pts.map((v) => Math.round(v * 10) / 10),
+      pts,
     });
     if (this.diagnostics.length > DIAGNOSTICS_MAX) this.diagnostics.shift();
   }
@@ -12139,7 +12265,12 @@ export class InkSurface {
         penHover: this.pointerInput?.penReport() ?? [],
         penSeen: this.pointerInput?.hoverSummary() ?? null,
         keys: this.keyLog.report(),
-        strokes: this.diagnostics,
+        commandKeys: this.commandKeys.report(),
+        strokes: this.diagnostics.map((d) => ({
+          ...d,
+          liftVerdict: d.liftVerdict ?? verdictOf(d.pts, d.held),
+          pts: d.pts.map((v) => Math.round(v * 10) / 10),
+        })),
       },
       null,
       0,
@@ -12217,13 +12348,16 @@ export class InkSurface {
     });
   }
 
+  private hudLastDraw = 0;
+
   private scheduleHud(): void {
-    if (this.hudFrame !== 0) return;
+    if (this.hudFrame !== 0 || (this.viewMoving && now() - this.hudLastDraw < 100)) return;
     this.hudFrame = this.win.requestAnimationFrame(this.drawHud);
   }
 
   private readonly drawHud = (): void => {
     this.hudFrame = 0;
+    this.hudLastDraw = now();
     this.renderHud();
   };
 
@@ -12392,8 +12526,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const open = runs[runs.length - 1];
     if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
     // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
-    const page = (s: { x: number; y: number }) => this.toPage(box, s);
-    if (open) open.pts.push(...this.prediction.tail(open.pts, page, this.atFitZoom(1)));
+    if (open && this.prediction.hasSamples) {
+      open.pts.push(
+        ...this.prediction.tail(open.pts, (s) => this.toPage(box, s), this.atFitZoom(1)),
+      );
+    }
     // What differs from the last frame: the ink settled since, and the tip
     // that was not settled then or is not now. Only that is painted again.
     const seen = this.wetSeen?.tracer === tracer ? this.wetSeen : null;
@@ -12601,29 +12738,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     if (!page) return;
 
+    const rawPts = builder.points();
     // A Pencil or mouse tap on a cover tape shows it through, or covers it
     // again, instead of leaving a dot on it.
-    if (!snap && final && this.penTapsTape(page, builder.points())) return;
+    if (!snap && final && this.penTapsTape(page, rawPts)) return;
 
-    // Scribble to erase: a scribble over writing erases it and is not kept.
-    if (!snap && this.scribbleErase(box, page, builder.points())) {
-      this.recordDiagnostic(
-        builder.points(),
-        "scribble-erase",
-        final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-        heldLongEnough,
-      );
-      return;
-    }
-    // A scribble over nothing, inside an outline, fills it instead.
-    if (!snap && this.scribbleFill(box, builder.points())) {
-      this.recordDiagnostic(
-        builder.points(),
-        "scribble-fill",
-        final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-        heldLongEnough,
-      );
-      return;
+    const endKind = final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel";
+    if (!snap && this.toolState.tool === "pen") {
+      const g = penGesturesOf(this.toolState.penGestures);
+      if (g.scribbleErase || (g.scribbleFill && !this.practice)) {
+        const s = this.scribbleOf(rawPts);
+        if (g.scribbleErase && this.scribbleErase(box, page, rawPts, s))
+          return this.recordDiagnostic(rawPts, "scribble-erase", endKind, heldLongEnough);
+        if (s && this.scribbleFill(box, rawPts, s))
+          return this.recordDiagnostic(rawPts, "scribble-fill", endKind, heldLongEnough);
+      }
     }
 
     // The Shape tool's auto mode snaps every stroke on lift, no hold needed,
@@ -12640,28 +12769,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // Held, the pen rested where the stroke ends; snapped on lift, it may
       // have trailed a tail as it left the glass.
       const held = heldLongEnough;
-      shape = recognizeAtZoom(builder.points(), this.gestureZoom, {
+      shape = recognizeAtZoom(rawPts, this.gestureZoom, {
         held,
         curvatureThreshold: (this.toolState.snapCurvatureThreshold ?? 50) / 100,
       });
-      this.hudVerdict(cancelledWhileHeld ? "cx-hold" : "lift", builder.points(), shape, held);
+      this.hudVerdict(cancelledWhileHeld ? "cx-hold" : "lift", rawPts, shape, held);
     } else if (!shape && this.debug) {
       this.hud.mark(final ? "lift·nohold" : "cx·nohold");
       this.scheduleHud();
     }
-    this.recordDiagnostic(
-      builder.points(),
-      shape ? shape.kind : "freehand",
-      final ? "up" : cancelledWhileHeld ? "cancel-as-hold" : "cancel",
-      heldLongEnough,
-    );
+    this.recordDiagnostic(rawPts, shape ? shape.kind : "freehand", endKind, heldLongEnough);
 
     // Stored as it was drawn on the wet layer: the same colour, width and ink.
     const { color, size, tool, nib, tip } = this.currentStyle();
     const samples = builder.recorded();
-    const pts = shape
-      ? shape.pts
-      : (this.highlightLine(tool, builder.points()) ?? builder.points());
+    const pts = shape ? shape.pts : (this.highlightLine(tool, rawPts) ?? rawPts);
     // The Pencil's tilt, kept only where it widened the brush.
     const tilt = shape ? null : builder.tilts();
     const tilted = tilt !== null && tilt.length * 3 === pts.length && tiltShapes(tilt);
@@ -12782,7 +12904,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private commitStroke(box: PageBox, page: Page, stroke: Stroke): Command {
     if (stroke.pts.length >= 3 && stroke.onSticky === undefined) {
       const note = noteAt(page, stroke.pts[0], stroke.pts[1]);
-      if (note) stroke.onSticky = note.id;
+      if (note && this.owns(page.id, note)) stroke.onSticky = note.id;
     }
     const command = addStrokesTimed(page, [stroke], this.penDownAt);
     this.history.push(this.doc, command);
@@ -12791,7 +12913,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // The wet layer was just cleared: blit the tiles now, or the stroke
     // would be missing for a frame. Ink run on over a join is mirrored on
     // the pages it reaches as part of the same step (`syncMirrors`).
-    this.inkChanged([page.id]);
+    this.inkChanged([page.id], true);
     return command;
   }
 
@@ -13568,7 +13690,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return null;
     }
     // Only owners: a mirror is erased with its owner (`canvas/mirrors.ts`).
-    const ink = this.joined ? page.strokes.filter((stroke) => !isMirror(stroke)) : page.strokes;
+    const ink = page.strokes.filter((stroke) => this.owns(page.id, stroke));
     const ruled = new RuledEraser(blocks, ink, start, page.geometry.width, filter);
     this.eraseRuled.set(page.id, ruled);
     return ruled;
@@ -13783,19 +13905,22 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * page. False, having done nothing, when it is not a scribble or covers
    * nothing: then it is ink like any other.
    */
-  private scribbleErase(box: PageBox, page: Page, pts: number[]): boolean {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    if (!gestures.scribbleErase || this.toolState.tool !== "pen") return false;
+  private scribbleErase(
+    box: PageBox,
+    page: Page,
+    pts: readonly number[],
+    scribble: Scribble | null,
+  ): boolean {
     if (this.debug) {
       const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
       const m = measureScribble(pts, { minSize });
       if (m) {
-        const verdict = detectScribble(pts, { minSize }) ? "✓" : "✗";
+        const verdict = scribble ? "✓" : "✗";
         this.hudLastVerdict = `scribble${verdict} R=${m.reversals} H=${m.hairpins} L=${m.looping.toFixed(2)} ov=${m.overlap.toFixed(2)}`;
         this.scheduleHud();
       }
     }
-    const ids = this.scribbleTargets(page, pts);
+    const ids = scribble ? this.scribbleTargets(page, pts, scribble) : null;
     if (!ids) return false;
     const erased = selectionBounds(
       page.strokes.filter((stroke) => ids.has(stroke.id)),
@@ -13816,31 +13941,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * While the pen is down: would this stroke erase as a scribble if it lifted
-   * now? The same test as {@link scribbleErase}, worked out a few times a
-   * second; between checks the last answer stands. Whenever Scribble to
-   * erase is on.
-   */
   private scribblePreview(box: PageBox, builder: StrokeBuilder): boolean {
-    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
     if (this.toolState.tool !== "pen") return false;
-    return this.wetScribble.ask(performance.now(), () => {
+    if (!penGesturesOf(this.toolState.penGestures).scribbleErase) return false;
+    const check = (): boolean => {
       const page = this.pageAt(box.index);
-      return page !== null && this.scribbleTargets(page, builder.points()) !== null;
-    });
+      return page !== null && this.scribbleTargets(page, builder.view) !== null;
+    };
+    return this.wetScribble.ask(now(), check, now);
   }
 
-  /**
-   * The ids of the strokes a scribble with these points would erase, without
-   * erasing them; `null` when the points are no scribble or cover nothing.
-   */
-  private scribbleTargets(page: Page, pts: number[]): Set<string> | null {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    const minSize = this.atFitZoom(SCRIBBLE_MIN_PX);
-    const scribble = detectScribble(pts, { minSize });
+  private scribbleOf(pts: readonly number[], known?: Scribble | null): Scribble | null {
+    return known ?? detectScribble(pts, { minSize: this.atFitZoom(SCRIBBLE_MIN_PX) });
+  }
+
+  private scribbleTargets(
+    page: Page,
+    pts: readonly number[],
+    known?: Scribble | null,
+  ): Set<string> | null {
+    const scribble = known === null ? null : this.scribbleOf(pts, known);
     if (!scribble) return null;
-    // A stroke is covered by its ink, not its centreline: half of both nibs.
+    const { scribbleErasesAll } = penGesturesOf(this.toolState.penGestures);
     const reach = this.strokeSize() / 2 + this.atFitZoom(SCRIBBLE_MARGIN_PX);
     const b = scribble.bounds;
     const pad = reach + MAX_STROKE_HALF_WIDTH;
@@ -13851,30 +13973,20 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       maxY: b.maxY + pad,
     });
     const ids = new Set<string>();
-    // Where the scribble began decides what it can see: a sticky note's ink
-    // on that note, or the page's ink off any note stuck on.
     const notes = noteIdsOf(page.images);
     for (const id of near) {
-      const stroke = this.strokeIndex.get(id);
-      if (!stroke || !scribbleMayErase(stroke, gestures.scribbleErasesAll)) continue;
-      if (!shownAt(page, stroke, pts[0], pts[1], notes)) continue;
-      const margin = reach + stroke.size / 2;
-      if (scribbleCoverage(scribble, stroke.pts, margin) >= SCRIBBLE_COVERAGE) ids.add(id);
+      const s = this.strokeIndex.get(id);
+      if (!s || !scribbleMayErase(s, scribbleErasesAll)) continue;
+      if (!shownAt(page, s, pts[0], pts[1], notes)) continue;
+      if (scribbleCoverage(scribble, s.pts, reach + s.size / 2) >= SCRIBBLE_COVERAGE) ids.add(id);
     }
     return ids.size === 0 ? null : ids;
   }
 
-  /**
-   * Scribble to fill, with a switch of its own beside Scribble to erase: a
-   * scribble that erased nothing, drawn inside a closed outline, fills that
-   * region with the pen's colour and is not kept. Only when the region holds
-   * the scribble (nearly all of its points) and the scribble covers a fair
-   * share of it; anything else stays ink, as before.
-   */
-  private scribbleFill(box: PageBox, pts: number[]): boolean {
-    const gestures = penGesturesOf(this.toolState.penGestures);
-    if (!gestures.scribbleFill || this.toolState.tool !== "pen" || this.practice) return false;
-    const scribble = detectScribble(pts, { minSize: this.atFitZoom(SCRIBBLE_MIN_PX) });
+  private scribbleFill(box: PageBox, pts: readonly number[], known?: Scribble | null): boolean {
+    const g = penGesturesOf(this.toolState.penGestures);
+    if (!g.scribbleFill || this.toolState.tool !== "pen" || this.practice) return false;
+    const scribble = known === null ? null : this.scribbleOf(pts, known);
     if (!scribble) return false;
     const b = scribble.bounds;
     const accept = (outline: number[], area: number): boolean => {
@@ -13884,32 +13996,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         count++;
         if (insidePolygon(outline, pts[i], pts[i + 1])) inside++;
       }
-      const covered = (b.maxX - b.minX) * (b.maxY - b.minY);
-      return inside >= SCRIBBLE_FILL_INSIDE * count && covered >= SCRIBBLE_FILL_SHARE * area;
+      return (
+        inside >= SCRIBBLE_FILL_INSIDE * count &&
+        (b.maxX - b.minX) * (b.maxY - b.minY) >= SCRIBBLE_FILL_SHARE * area
+      );
     };
-    // From its middle, or, if writing lies there, from where the pen started.
-    const starts = [
+    const { color } = this.currentStyle();
+    return [
       { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
       { x: pts[0], y: pts[1] },
-    ];
-    const { color } = this.currentStyle();
-    return starts.some(({ x, y }) => this.fillAt(box, x, y, color, true, accept));
+    ].some(({ x, y }) => this.fillAt(box, x, y, color, true, accept));
   }
 
-  /**
-   * Circle to lasso, first half: remember a pen stroke that loops round
-   * something on its page, so that holding the pen on it can select that.
-   * Anything else forgets the last loop.
-   */
   private noteCircleLoop(page: Page, stroke: Stroke, command: Command): void {
     this.circleLoop = null;
     if (!penGesturesOf(this.toolState.penGestures).circleLasso || this.practice) return;
     if (this.toolState.tool !== "pen" || stroke.tool !== "pen") return;
     const loop = gestureLoopOf(stroke.pts, this.atFitZoom(SNAP_CLOSE_TOLERANCE));
     if (!loop) return;
-    const candidate = { pageId: page.id, stroke, command, loop };
-    if (isEmptySelection(this.enclosedBy(page, loop, stroke))) return;
-    this.circleLoop = candidate;
+    this.circleLoop = { pageId: page.id, stroke, command, loop };
   }
 
   /** What `loop` encloses on `page`, as far as the lasso's switches allow; never `except`. */
@@ -13930,17 +14035,27 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const filter = lassoFilterFor(this.toolState);
     const anyPart = this.callbacks.lassoAnyPart?.() !== false;
     const near = this.strokeIndex.within(page.id, poly.bounds);
-    const own = <T extends { join?: string }>(list: readonly T[]): T[] =>
-      this.joined ? list.filter((element) => !isMirror(element)) : [...list];
+    const own = <T extends { join?: string; layer?: string }>(list: readonly T[]): T[] =>
+      list.filter((element) => this.owns(page.id, element));
+    const strokes: Stroke[] = [];
+    if (near.size > 0) {
+      const keep = (s: Stroke | undefined): s is Stroke =>
+        !!s &&
+        s !== except &&
+        lassoTakesStroke(s, filter) &&
+        strokeInLasso(s, poly, anyPart) &&
+        !foldedAway(page, s);
+      if (near.size * 4 < page.strokes.length) {
+        for (const id of near) {
+          const s = this.strokeIndex.get(id);
+          if (keep(s)) strokes.push(s);
+        }
+      } else {
+        for (const s of page.strokes) if (near.has(s.id) && keep(s)) strokes.push(s);
+      }
+    }
     return {
-      strokes: page.strokes.filter(
-        (stroke) =>
-          stroke !== except &&
-          near.has(stroke.id) &&
-          lassoTakesStroke(stroke, filter) &&
-          strokeInLasso(stroke, poly, anyPart) &&
-          !foldedAway(page, stroke),
-      ),
+      strokes,
       // A locked picture is never picked up (until it is unlocked), nor a
       // folded note (until it is opened).
       images: filter.images
@@ -13983,6 +14098,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     const reach = candidate.stroke.size / 2 + CIRCLE_HOLD_TOLERANCE_PX / this.gestureScale;
     if (!strokeHitByPoint(candidate.stroke, local.x, local.y, reach)) return;
+    if (isEmptySelection(this.enclosedBy(page, candidate.loop, candidate.stroke))) return;
     this.circlePress = { box, at: { x: local.x, y: local.y }, t: now() };
     this.startPress(() => this.circleHeld(true));
   }
@@ -15136,7 +15252,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (filter.textBoxes) {
       // A note's text is picked up with its note, below.
       const shown = page.textBoxes.filter(
-        (t) => !(this.joined && isMirror(t)) && noteOfText(page, t) === null,
+        (t) => this.owns(page.id, t) && noteOfText(page, t) === null,
       );
       // Turned about its middle as a picture is, so the picture hit test fits.
       const frames = shown.map((textBox) => ({
@@ -15185,7 +15301,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // mirror is picked up as its owner, from its own page.
     const unlocked = page.images.filter(
       (candidate) =>
-        candidate.locked !== true && !isFolded(candidate) && !(this.joined && isMirror(candidate)),
+        candidate.locked !== true && !isFolded(candidate) && this.owns(page.id, candidate),
     );
     const image = filter.images ? topImageAt(unlocked, p, tolerance) : null;
     if (image) {
@@ -15208,7 +15324,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     for (let i = page.strokes.length - 1; i >= 0; i--) {
       const stroke = page.strokes[i];
       if (!takesLabel(stroke) || !lassoTakesStroke(stroke, filter)) continue;
-      if (this.joined && isMirror(stroke)) continue;
+      if (!this.owns(page.id, stroke)) continue;
       if (insideShape(stroke, p.x, p.y)) return stroke;
     }
     return null;
@@ -15216,14 +15332,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** The topmost equation at `p` that is not a mirror of another page's (with the pages joined). */
   private ownEquationAt(page: Page, p: Pt): EquationElement | null {
-    const list = (page.equations ?? []).filter((e) => !(this.joined && isMirror(e)));
+    const list = (page.equations ?? []).filter((e) => this.owns(page.id, e));
     return frameAt(list, p);
   }
 
   /** The topmost graph at `p` that is not a mirror of another page's (with the pages joined). */
   private ownGraphAt(page: Page, p: Pt): GraphElement | null {
-    if (!this.joined) return graphAt(page, p);
-    return graphAt({ ...page, graphs: (page.graphs ?? []).filter((g) => !isMirror(g)) }, p);
+    if (!this.joined && !this.boardLayers.boardOf(page.id)) return graphAt(page, p);
+    return graphAt(
+      { ...page, graphs: (page.graphs ?? []).filter((g) => this.owns(page.id, g)) },
+      p,
+    );
   }
 
   /** A table with the ink that lies wholly inside its frame, as far as the lasso's switches allow. */
@@ -15692,7 +15811,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         : null;
     this.selectionFrameEl.toggleClass("is-hidden", !box || !bounds);
     this.selectionFrameEl.toggleClass("no-corners", !this.selectionCorners);
-    this.selectionFrameEl.toggleClass("is-connector", this.connectorChrome);
+    this.selectionFrameEl.toggleClass(
+      "is-connector",
+      this.connectorChrome || this.pointsOnlyChrome,
+    );
     if (box && bounds) {
       const scale = this.unitScale;
       const pad = this.framePad;
@@ -15723,6 +15845,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       }
     }
     this.syncShapePoints(drag ? null : sel, box);
+    this.syncShapeSideHandles(drag ? null : sel, box, tilt);
     this.syncTapeHandles(drag ? null : sel, box, bounds);
     this.syncLinkDots(drag ? null : sel, box);
     this.syncActionBar();
@@ -15749,6 +15872,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.groupDrag?.lifted === true ||
       this.imageDrag?.lifted === true ||
       this.pointDrag?.lifted === true ||
+      this.connectorSlideDrag?.lifted === true ||
+      this.shapeSideDrag?.lifted === true ||
       this.tapeStretch?.lifted === true ||
       this.linkDrag?.lifted === true ||
       // As on iPadOS, the bar steps aside while a handle is dragged.
@@ -15819,7 +15944,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!bounds) return null;
     // A lasso's loop has no knob until the resize handles are asked for.
     if (this.outlineShown(sel) && !this.selectionCorners) return bounds;
-    if (this.connectorChrome) return bounds;
+    if (this.connectorChrome || this.pointsOnlyChrome) return bounds;
     const scale = this.unitScale;
     // A turned shape's knob may hang to one side: reach it whichever way.
     const tilt = this.tiltOf(sel);
@@ -16395,6 +16520,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         },
       });
     }
+    // Wrote on the wrong layer of a board: Move to layer › (#440).
+    const board = this.boardLayers.boardOf(sel.pageId);
+    if (board) {
+      const ids = [
+        sel.strokes,
+        sel.images,
+        sel.textBoxes,
+        sel.tables,
+        sel.graphs,
+        sel.equations,
+      ].flatMap((list) => (list ?? []).map((element) => element.id));
+      const move = (target: string): void =>
+        this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
+      actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));
+    }
     // Turn into › stands with Ask AI and Correct, what the ink can be asked
     // or become: one group, so three rows are not cut apart by two lines.
     for (const action of actions) if (action.submenu) action.menuGroup = "edit";
@@ -16967,6 +17107,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (this.editingTextView() || this.callbacks.isLocked?.()) return false;
     const layoutAt = this.toLayout(clientX, clientY);
     const box = boxAtPoint(this.pageLayout, layoutAt.x, layoutAt.y);
+    if (box && this.layerRefuses(box.id)) return true;
     if (box) {
       this.addPastedText(box.index, this.toPage(box, layoutAt), text);
       return true;
@@ -16986,6 +17127,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   addTextInView(text: string): boolean {
     if (this.callbacks.isLocked?.() || !text.trim()) return false;
+    if (this.layerRefuses(this.pageAt(this.pageIndex)?.id)) return false;
     const region = this.visibleRegion(this.pageIndex);
     if (!region) return false;
     const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
@@ -17018,7 +17160,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** The press menu's Text box: a new, empty box at `at`, focused for typing, as the Text tool's tap makes. */
   private textBoxHere(pageId: string, at: Pt): void {
-    if (this.callbacks.isLocked?.()) return;
+    if (this.callbacks.isLocked?.() || this.layerRefuses(pageId)) return;
     const box = this.boxForPage(pageId);
     if (!box) return;
     this.clearSelection();
@@ -17216,6 +17358,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(index);
     const box = this.pageLayout.boxes[index];
     if (!page || !box) return false;
+    if (this.layerRefuses(page.id)) return true;
     const withImages = this.imagesShown;
     const held: PageElements = {
       strokes: entry.elements.strokes,
@@ -18310,6 +18453,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       scale,
       !this.fixedPages && this.callbacks.onOpenSlide !== undefined,
     );
+    this.arrivingMarks.sync(this.pageLayout.boxes, (i) => this.pageAt(i)?.id ?? null, scale);
+  }
+
+  /** Mark the pages whose file another device wrote has not arrived yet (#450). */
+  setArrivingPages(ids: readonly string[]): void {
+    if (this.arrivingMarks.set(ids)) this.syncCommentMarkers();
   }
 
   private syncLockBadges(): void {
@@ -18873,6 +19022,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (
       !sel ||
       this.pointDrag ||
+      this.shapeSideDrag ||
       this.tapeStretch ||
       this.linkDrag ||
       this.callbacks.isLocked?.()
@@ -18897,13 +19047,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // A synthetic pointer (a test harness) cannot be captured; moves still arrive.
     }
     const from = this.pagePoint(box, event.clientX, event.clientY);
-    if (this.grabLinkDot(event, sel, bounds, from)) return;
+    const pointsOnly = this.pointsOnlyChrome;
+    if (!pointsOnly && this.grabLinkDot(event, sel, bounds, from)) return;
     // Anything else done with the selection puts the bar of shapes away.
     this.linkBar = null;
-    const turn = this.knobGrabbed(bounds, from);
+    const turn = pointsOnly ? null : this.knobGrabbed(bounds, from);
     if (!turn && this.grabShapePoint(event, sel, from)) return;
-    if (!turn && this.grabTapeHandle(event, sel, bounds, from)) return;
-    const scale = turn ? null : this.cornerGrabbed(sel, bounds, from);
+    if (!pointsOnly && !turn && this.grabShapeSideHandle(event, sel, bounds, from)) return;
+    if (!pointsOnly && !turn && this.grabTapeHandle(event, sel, bounds, from)) return;
+    const scale = pointsOnly || turn ? null : this.cornerGrabbed(sel, bounds, from);
     // Alt (Option) dragging a selection drags a copy and leaves it where it
     // was, as in Excalidraw and Figma; a mouse or pen, never a finger.
     const copy = event.altKey && !turn && !scale && !finger ? this.copyInPlace(sel) : null;
@@ -20081,6 +20233,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private cancelGroupDrag(): void {
     this.endGroupDrag(false);
     this.endPointDrag(false);
+    this.endConnectorSlideDrag(false);
+    this.endShapeSideDrag(false);
     this.endTapeStretch(false);
     this.endLinkDrag(false);
   }
@@ -20158,6 +20312,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * frame's corner squares (discussion #382).
    */
   private linkableShape(sel: GroupSelection | null): Stroke | null {
+    if (this.pointsOnlyChrome) return null;
     return sel && !this.tiltOf(sel) ? this.loneLinkShape(sel) : null;
   }
 
@@ -20168,7 +20323,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const dragging =
       this.groupDrag?.lifted === true ||
       this.linkDrag?.lifted === true ||
-      this.pointDrag?.lifted === true;
+      this.pointDrag?.lifted === true ||
+      this.shapeSideDrag?.lifted === true;
     if (!box || !bounds || dragging) {
       this.linkDotsEl?.addClass("is-hidden");
       return;
@@ -20221,6 +20377,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const rings = this.shapePointsOn ? (this.loneShape(sel)?.handles.at ?? []) : [];
     for (let i = 0; i + 1 < rings.length; i += 2) {
       if (Math.hypot(rings[i] - from.x, rings[i + 1] - from.y) < best) return false;
+    }
+    // An on-shape side resize pill nearer the press than the dot keeps it.
+    const sideStroke = this.sideResizableShape(sel);
+    if (sideStroke) {
+      const sideLayout = shapeSideHandles(
+        sideStroke.shape,
+        sideStroke.pts,
+        this.tiltOf(sel),
+        scale,
+      );
+      for (const h of sideLayout?.handles ?? []) {
+        if (Math.hypot(h.at.x - from.x, h.at.y - from.y) < best) return false;
+      }
     }
     this.linkDrag = {
       pointerId: event.pointerId,
@@ -20636,10 +20805,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * wider round a lone shape whose rings and corner squares both show.
    */
   private get framePad(): number {
-    // Rings and corner squares both showing: the squares stand clear.
-    return this.shapePointsOn && this.selectionCorners && this.loneShape(this.selection)
-      ? SHAPE_FRAME_PAD_PX
-      : SELECTION_PAD_PX;
+    // 5px clears colored strokes so the dashed frame stays crisp while keeping
+    // corner squares and slim side pills tightly paired.
+    return this.sideResizableShape(this.selection) ? 5 : SELECTION_PAD_PX;
+  }
+
+  /**
+   * Edit Points mode on a lone shape: hide the outer dashed scaling frame,
+   * corner squares, on-shape side resize pills, rotate knob, and link dots so
+   * only the vertex/curve rings appear (standalone connectors use connectorChrome).
+   */
+  private get pointsOnlyChrome(): boolean {
+    const lone = this.loneShape(this.selection);
+    return this.shapePointsOn && lone !== null && lone.handles.connector === undefined;
   }
 
   /**
@@ -20879,6 +21057,221 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (box) {
       this.renderer?.invalidateRegion(box.index, unionBounds(drag.before, after) ?? drag.before);
     }
+    this.renderDry();
+    this.syncSelectionOverlay();
+    if (done) this.changed([pageId]);
+  }
+
+  // --- On-shape weight-preserving side resize pills -------------------------
+
+  private shapeSidesEl: HTMLElement | null = null;
+  private shapeSideDrag: {
+    pointerId: number;
+    pageId: string;
+    stroke: Stroke;
+    side: ConnectorSide;
+    tilt: ShapeFrame | null;
+    grab: Pt;
+    clientX: number;
+    clientY: number;
+    before: Bounds;
+    connectors: Set<string>;
+    lifted: boolean;
+    draft: { pts: number[]; kind: ShapeKind } | null;
+  } | null = null;
+
+  /** Lone closed shape eligible for on-shape width/height resize pills (Edit Points OFF). */
+  private sideResizableShape(sel: GroupSelection | null): Stroke | null {
+    if (!sel || this.shapePointsOn || this.outlineShown(sel)) return null;
+    return this.loneLinkShape(sel);
+  }
+
+  private syncShapeSideHandles(
+    sel: GroupSelection | null,
+    box: PageBox | null,
+    tilt: ShapeFrame | null,
+  ): void {
+    const drag = this.shapeSideDrag;
+    const stroke = drag?.stroke ?? this.sideResizableShape(sel);
+    const pts = drag?.draft?.pts ?? stroke?.pts;
+    const kind = drag?.draft?.kind ?? stroke?.shape;
+    const frame = drag ? drag.tilt : tilt;
+    const layout = stroke && pts && box ? shapeSideHandles(kind, pts, frame, this.unitScale) : null;
+    if (!layout || !box || layout.handles.length === 0) {
+      this.shapeSidesEl?.addClass("is-hidden");
+      return;
+    }
+    const el = (this.shapeSidesEl ??= this.selectionUiEl.createDiv({
+      cls: "goodobsidian-shape-sides",
+    }));
+    el.removeClass("is-hidden");
+    const { handles, angle } = layout;
+    while (el.childElementCount < handles.length) {
+      const pill = el.createDiv({ cls: "goodobsidian-shape-side" });
+      pill.addEventListener("pointerdown", this.onSelectionPointerDown);
+    }
+    while (el.childElementCount > handles.length) el.lastElementChild?.remove();
+    const scale = this.unitScale;
+    const rot = angle !== 0 ? ` rotate(${angle}rad)` : "";
+    for (let i = 0; i < handles.length; i++) {
+      const h = handles[i];
+      const pill = el.children[i] as HTMLElement;
+      pill.setCssStyles({
+        left: `${(box.x + h.at.x) * scale}px`,
+        top: `${(box.y + h.at.y) * scale}px`,
+        transform: `translate(-50%, -50%)${rot}`,
+        cursor: sideResizeCursor(angle, h.upright),
+      });
+      pill.toggleClass("is-upright", h.upright);
+      pill.toggleClass("is-dragging", drag?.lifted === true && drag.side === h.side);
+    }
+  }
+
+  private grabShapeSideHandle(
+    event: PointerEvent,
+    sel: GroupSelection,
+    bounds: Bounds,
+    from: Pt,
+  ): boolean {
+    const stroke = this.sideResizableShape(sel);
+    const before = stroke ? strokeBounds(stroke) : null;
+    if (!stroke || !before) return false;
+    const tilt = this.tiltOf(sel);
+    const layout = shapeSideHandles(stroke.shape, stroke.pts, tilt, this.unitScale);
+    if (!layout || layout.handles.length === 0) return false;
+    const scale = this.unitScale;
+    const f = this.selectionFrameOf(tilt?.bounds ?? bounds);
+    const cornerAt = (x: number, y: number): Pt => (tilt ? fromFrame(tilt, { x, y }) : { x, y });
+    const corners = this.selectionCorners
+      ? [
+          cornerAt(f.minX, f.minY),
+          cornerAt(f.maxX, f.minY),
+          cornerAt(f.maxX, f.maxY),
+          cornerAt(f.minX, f.maxY),
+        ]
+      : [];
+    const hit: ShapeSideHandle | null = pickShapeSideHandle(
+      layout.handles,
+      from,
+      22 / scale,
+      corners,
+    );
+    if (!hit) return false;
+    this.shapeSideDrag = {
+      pointerId: event.pointerId,
+      pageId: sel.pageId,
+      stroke,
+      side: hit.side,
+      tilt,
+      grab: { x: hit.at.x - from.x, y: hit.at.y - from.y },
+      clientX: event.clientX,
+      clientY: event.clientY,
+      before,
+      connectors: this.connectorIdsOf(sel.pageId, [stroke]),
+      lifted: false,
+      draft: null,
+    };
+    this.selectionFrameEl.addEventListener("pointermove", this.onShapeSidePointerMove);
+    this.selectionFrameEl.addEventListener("pointerup", this.onShapeSidePointerEnd);
+    this.selectionFrameEl.addEventListener("pointercancel", this.onShapeSidePointerEnd);
+    return true;
+  }
+
+  private readonly onShapeSidePointerMove = (event: PointerEvent): void => {
+    const drag = this.shapeSideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const moved = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    if (!drag.lifted && moved < IMAGE_DRAG_SLOP_PX) return;
+    const box = this.boxForPage(drag.pageId);
+    if (!box) return;
+    const p = this.pagePoint(box, event.clientX, event.clientY);
+    const to = {
+      x: clamp(p.x + drag.grab.x, 0, box.width),
+      y: clamp(p.y + drag.grab.y, 0, box.height),
+    };
+    const stroke = drag.stroke;
+    const next = resizeShapeSide(stroke.shape ?? "rect", stroke.pts, drag.side, to, drag.tilt);
+    if (!next) return;
+    drag.draft = next;
+    if (!drag.lifted) {
+      drag.lifted = true;
+      this.renderer?.setHiddenStrokes(new Set([stroke.id]));
+      this.renderer?.invalidateRegion(box.index, drag.before);
+      if (drag.connectors.size > 0) {
+        this.renderer?.setHiddenConnectors(drag.connectors);
+        this.invalidateConnectors(drag.pageId, drag.connectors);
+      }
+      this.renderDry();
+      this.selectionFrameEl.addClass("is-pointing");
+      this.syncLinkDots(null, box);
+      this.syncActionBar();
+    }
+    this.renderer?.renderWet(box.index, next.pts, {
+      color: stroke.color,
+      size: stroke.size,
+      tool: stroke.tool,
+      usePressure: this.inkPressure,
+      shape: true,
+      decor: decorOf({ ...stroke, shape: next.kind }),
+    });
+    if (drag.connectors.size > 0) {
+      const page = this.doc.pages.find((c) => c.id === drag.pageId);
+      if (page) {
+        const routed = routeConnectors(
+          page,
+          (id) => (id === stroke.id ? next.pts : undefined),
+          (c) => drag.connectors.has(c.id),
+        );
+        this.renderer?.paintWetConnectors(box.index, routed);
+      }
+    }
+    this.syncShapeSideHandles(null, box, drag.tilt);
+  };
+
+  private readonly onShapeSidePointerEnd = (event: PointerEvent): void => {
+    const drag = this.shapeSideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    this.endShapeSideDrag(true);
+  };
+
+  private endShapeSideDrag(commit: boolean): void {
+    const drag = this.shapeSideDrag;
+    if (!drag) return;
+    this.shapeSideDrag = null;
+    this.selectionFrameEl.removeEventListener("pointermove", this.onShapeSidePointerMove);
+    this.selectionFrameEl.removeEventListener("pointerup", this.onShapeSidePointerEnd);
+    this.selectionFrameEl.removeEventListener("pointercancel", this.onShapeSidePointerEnd);
+    if (this.selectionFrameEl.hasPointerCapture(drag.pointerId)) {
+      this.selectionFrameEl.releasePointerCapture(drag.pointerId);
+    }
+    this.selectionFrameEl.removeClass("is-pointing");
+    if (!drag.lifted) {
+      this.syncSelectionOverlay();
+      return;
+    }
+    this.renderer?.setHiddenStrokes(NO_STROKES);
+    this.renderer?.setHiddenConnectors(NO_STROKES);
+    this.renderer?.clearWet();
+    const { pageId, stroke } = drag;
+    const draft = commit ? drag.draft : null;
+    const done = draft !== null && this.doc.pages.some((page) => page.id === pageId);
+    let after: Bounds | null = null;
+    if (done) {
+      this.history.push(this.doc, new ReshapeStroke(pageId, stroke, draft.pts, draft.kind));
+      this.strokeIndex.remove(stroke.id, pageId);
+      this.strokeIndex.add(pageId, stroke);
+      after = strokeBounds(stroke);
+      this.selectionOutline = null;
+    }
+    const box = this.boxForPage(pageId);
+    if (box) {
+      this.renderer?.invalidateRegion(box.index, unionBounds(drag.before, after) ?? drag.before);
+      if (drag.connectors.size > 0) this.invalidateConnectors(pageId, drag.connectors);
+    }
+    if (done) this.syncTextBoxes();
     this.renderDry();
     this.syncSelectionOverlay();
     if (done) this.changed([pageId]);
@@ -21895,6 +22288,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     const note = page ? noteAt(page, p.x, p.y) : null;
     if (!page || !note || note.locked === true || this.callbacks.isLocked?.()) return false;
+    if (!this.owns(page.id, note)) return false;
     const existing = textOfNote(page, note)[0];
     if (!existing) {
       this.addTextBox(box, noteTextFrame(note), note.id);
@@ -22219,18 +22613,43 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Let go of a connector picked up on its own. */
   private dropConnector(): void {
+    this.endConnectorSlideDrag(false);
     if (!this.connectorSel) return;
     this.connectorSel = null;
     this.syncActionBar();
   }
 
-  /** Draw the picked-up connector's highlight over the page, or hide it. */
+  private connectorPillsEl: HTMLElement | null = null;
+  private connectorSlideDrag: {
+    pointerId: number;
+    pageId: string;
+    connector: ShapeConnector;
+    baseRoute: number[];
+    run: number;
+    snapTargets: ParallelSnapTargets;
+    grab: Pt;
+    clientX: number;
+    clientY: number;
+    before: Bounds | null;
+    lifted: boolean;
+    draft: {
+      route: number[];
+      bends: number[] | undefined;
+      snapped: { axis: "x" | "y"; at: number } | null;
+    } | null;
+    targetEl: HTMLElement;
+  } | null = null;
+
+  /** Draw the picked-up connector's highlight and draggable elbow segment pills, or hide them. */
   private syncConnectorMark(
     picked: { pageId: string; routed: RoutedConnector } | null,
     box: PageBox | null,
   ): void {
-    if (!picked || !box) {
+    const drag = this.connectorSlideDrag;
+    const route = drag?.draft?.route ?? picked?.routed.route ?? null;
+    if (!route || !box) {
       this.connectorMarkEl?.addClass("is-hidden");
+      this.connectorPillsEl?.addClass("is-hidden");
       return;
     }
     const mark = (this.connectorMarkEl ??= this.selectionUiEl.createSvg("svg", {
@@ -22239,7 +22658,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     mark.removeClass("is-hidden");
     mark.empty();
     const scale = this.unitScale;
-    const { route } = picked.routed;
     const points: string[] = [];
     for (let i = 0; i + 1 < route.length; i += 2) {
       const x = ((box.x + route[i]) * scale).toFixed(1);
@@ -22250,14 +22668,185 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       cls: "goodobsidian-connector-mark-line",
       attr: { points: points.join(" ") },
     });
-    for (const end of [points[0], points[points.length - 1]]) {
-      if (!end) continue;
-      const [cx, cy] = end.split(",");
-      mark.createSvg("circle", {
-        cls: "goodobsidian-connector-mark-end",
-        attr: { cx, cy, r: "5" },
-      });
+    const snapped = drag?.draft?.snapped ?? null;
+    if (snapped) {
+      if (snapped.axis === "y") {
+        const y = ((box.y + snapped.at) * scale).toFixed(1);
+        mark.createSvg("line", {
+          cls: "goodobsidian-connector-snap-guide",
+          attr: {
+            x1: `${(box.x * scale).toFixed(1)}`,
+            y1: y,
+            x2: `${((box.x + box.width) * scale).toFixed(1)}`,
+            y2: y,
+          },
+        });
+      } else {
+        const x = ((box.x + snapped.at) * scale).toFixed(1);
+        mark.createSvg("line", {
+          cls: "goodobsidian-connector-snap-guide",
+          attr: {
+            x1: x,
+            y1: `${(box.y * scale).toFixed(1)}`,
+            x2: x,
+            y2: `${((box.y + box.height) * scale).toFixed(1)}`,
+          },
+        });
+      }
     }
+    const pills = linkedConnectorPills(route, scale);
+    const wrap = (this.connectorPillsEl ??= this.selectionUiEl.createDiv({
+      cls: "goodobsidian-connector-pills",
+    }));
+    wrap.removeClass("is-hidden");
+    while (wrap.childElementCount < pills.length) {
+      const pill = wrap.createDiv({
+        cls: "goodobsidian-shape-point is-pill goodobsidian-connector-pill",
+      });
+      pill.addEventListener("pointerdown", this.onConnectorPillPointerDown);
+    }
+    while (wrap.childElementCount > pills.length) wrap.lastElementChild?.remove();
+    for (let i = 0; i < pills.length; i++) {
+      const p = pills[i];
+      const pill = wrap.children[i] as HTMLElement;
+      pill.dataset.run = String(p.run);
+      pill.setCssStyles({
+        left: `${(box.x + p.at.x) * scale}px`,
+        top: `${(box.y + p.at.y) * scale}px`,
+      });
+      pill.toggleClass("is-upright", p.upright);
+      pill.toggleClass("is-dragging", drag?.lifted === true && drag.run === p.run);
+    }
+  }
+
+  private readonly onConnectorPillPointerDown = (event: PointerEvent): void => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    const picked = this.liveConnector();
+    const wrap = this.connectorPillsEl;
+    if (!picked || !wrap) return;
+    const box = this.boxForPage(picked.pageId);
+    const page = this.doc.pages.find((c) => c.id === picked.pageId);
+    if (!box || !page) return;
+    const targetEl = event.currentTarget as HTMLElement;
+    const run = Number(targetEl.dataset.run);
+    if (!Number.isInteger(run) || run < 0) return;
+    event.stopPropagation();
+    event.preventDefault();
+    try {
+      wrap.setPointerCapture(event.pointerId);
+    } catch {
+      // Synthetic pointer events in tests cannot be captured.
+    }
+    const from = this.pagePoint(box, event.clientX, event.clientY);
+    const pills = linkedConnectorPills(picked.routed.route, this.unitScale);
+    const hit = pills.find((p) => p.run === run);
+    const otherRoutes = routeConnectors(
+      page,
+      undefined,
+      (c) => c.id !== picked.routed.connector.id,
+    ).map((r) => r.route);
+    this.connectorSlideDrag = {
+      pointerId: event.pointerId,
+      pageId: picked.pageId,
+      connector: picked.routed.connector,
+      baseRoute: picked.routed.route.slice(),
+      run,
+      snapTargets: collectParallelSnapTargets(otherRoutes),
+      grab: hit ? { x: hit.at.x - from.x, y: hit.at.y - from.y } : { x: 0, y: 0 },
+      clientX: event.clientX,
+      clientY: event.clientY,
+      before: connectorBounds(picked.routed),
+      lifted: false,
+      draft: null,
+      targetEl: wrap,
+    };
+    wrap.addEventListener("pointermove", this.onConnectorSlideMove);
+    wrap.addEventListener("pointerup", this.onConnectorSlideEnd);
+    wrap.addEventListener("pointercancel", this.onConnectorSlideEnd);
+    wrap.addEventListener("lostpointercapture", this.onConnectorSlideEnd);
+  };
+
+  private readonly onConnectorSlideMove = (event: PointerEvent): void => {
+    const drag = this.connectorSlideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const moved = Math.hypot(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    if (!drag.lifted && moved < IMAGE_DRAG_SLOP_PX) return;
+    const box = this.boxForPage(drag.pageId);
+    if (!box) return;
+    const p = this.pagePoint(box, event.clientX, event.clientY);
+    const to = {
+      x: clamp(p.x + drag.grab.x, 0, box.width),
+      y: clamp(p.y + drag.grab.y, 0, box.height),
+    };
+    const next = slideLinkedConnectorRun(
+      drag.baseRoute,
+      drag.run,
+      to,
+      drag.snapTargets,
+      7 / this.unitScale,
+      drag.connector.from.side,
+      drag.connector.to.side,
+    );
+    if (!next) return;
+    drag.draft = next;
+    if (!drag.lifted) {
+      drag.lifted = true;
+      const hidden = new Set([drag.connector.id]);
+      this.renderer?.setHiddenConnectors(hidden);
+      this.invalidateConnectors(drag.pageId, hidden);
+      this.renderDry();
+      this.syncActionBar();
+    }
+    this.renderer?.clearWet();
+    this.renderer?.paintWetConnectors(box.index, [
+      { connector: drag.connector, route: next.route },
+    ]);
+    this.syncConnectorMark(
+      { pageId: drag.pageId, routed: { connector: drag.connector, route: next.route } },
+      box,
+    );
+  };
+
+  private readonly onConnectorSlideEnd = (event: PointerEvent): void => {
+    const drag = this.connectorSlideDrag;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    event.stopPropagation();
+    this.endConnectorSlideDrag(event.type === "pointerup");
+  };
+
+  private endConnectorSlideDrag(commit: boolean): void {
+    const drag = this.connectorSlideDrag;
+    if (!drag) return;
+    this.connectorSlideDrag = null;
+    drag.targetEl.removeEventListener("pointermove", this.onConnectorSlideMove);
+    drag.targetEl.removeEventListener("pointerup", this.onConnectorSlideEnd);
+    drag.targetEl.removeEventListener("pointercancel", this.onConnectorSlideEnd);
+    drag.targetEl.removeEventListener("lostpointercapture", this.onConnectorSlideEnd);
+    if (drag.targetEl.hasPointerCapture(drag.pointerId)) {
+      drag.targetEl.releasePointerCapture(drag.pointerId);
+    }
+    if (!drag.lifted) {
+      this.syncActionBar();
+      return;
+    }
+    this.renderer?.setHiddenConnectors(NO_STROKES);
+    this.renderer?.clearWet();
+    const { pageId, connector } = drag;
+    const draft = commit ? drag.draft : null;
+    const done = draft !== null && this.doc.pages.some((page) => page.id === pageId);
+    if (done) {
+      this.history.push(this.doc, new RerouteConnector(pageId, connector, draft.bends));
+    }
+    const box = this.boxForPage(pageId);
+    if (box) {
+      if (drag.before) this.renderer?.invalidateRegion(box.index, drag.before);
+      this.invalidateConnectors(pageId, new Set([connector.id]));
+    }
+    this.renderDry();
+    this.syncActionBar();
+    if (done) this.changed([pageId]);
   }
 
   /**
@@ -22782,7 +23371,60 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /** Tell the host when undo or redo becomes (un)available. */
+  // --- Board layers (#440, `model/board-layers`) ---------------------------------
+
+  /** Whether the tools may touch `element` of page `pageId`: an owner, on the board's active layer. */
+  private owns(pageId: string, element: { join?: string; layer?: string }): boolean {
+    return !(this.joined && isMirror(element)) && this.boardLayers.editable(pageId, element);
+  }
+
+  /** After a step: what it made goes on the active layer, shown again here if it was hidden. */
+  private layerStep(): void {
+    const shown = this.boardLayers.afterStep(this.doc);
+    for (const page of shown) {
+      this.boardLayers.setHidden(page, this.boardLayers.activeOf(page), false);
+    }
+    if (shown.length > 0) this.callbacks.onLayerShown?.();
+  }
+
+  /** Note the boards as they are now, each painted without the layers hidden here. */
+  private syncLayers(): void {
+    this.boardLayers.sync(this.doc);
+    for (const page of this.doc.pages) {
+      if (!this.boardLayers.boardOf(page.id)) continue;
+      this.renderer?.setHiddenLayers(page, this.boardLayers.hiddenOf(page));
+    }
+  }
+
+  /** This device's views of the boards, by page id, as the host keeps them. */
+  setLayerViews(views: ReadonlyMap<string, BoardLayerView>): void {
+    this.boardLayers.setViews(views);
+    this.layersChanged();
+  }
+
+  /** A board's layers or this device's view of them changed: tools, tiles and text boxes follow. */
+  layersChanged(): void {
+    this.syncLayers();
+    this.dropSelection();
+    this.strokeIndex.rebuild(this.doc.pages);
+    this.renderAll();
+    this.requestFrame();
+  }
+
+  /** A press at layout point `at` on a board whose active layer is locked: refused, and said. */
+  private layerLockedAt(at: Pt): boolean {
+    return this.layerRefuses(boxAtPoint(this.pageLayout, at.x, at.y)?.id);
+  }
+
+  /** Whether board `pageId`'s active layer is locked, so nothing may be made on it: then said. */
+  private layerRefuses(pageId: string | undefined): boolean {
+    if (pageId === undefined || !this.boardLayers.locked(pageId)) return false;
+    this.callbacks.onLayerLocked?.();
+    return true;
+  }
+
   private syncHistory(): void {
+    this.syncLayers();
     this.syncBoardLayout();
     // The off-page notice's Undo means that stroke; once it is not the
     // latest step (more ink, an undo, a withdrawn loop) the notice goes.
@@ -22891,7 +23533,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /** The topmost table with a cell under page point `p`, and that cell. */
   private tableAt(page: Page, p: Pt): { table: TableElement; cell: CellRef } | null {
     // A mirror is typed in as its owner, on its own page (`editCellAt`).
-    const tables = (page.tables ?? []).filter((table) => !(this.joined && isMirror(table)));
+    const tables = (page.tables ?? []).filter((table) => this.owns(page.id, table));
     for (let i = tables.length - 1; i >= 0; i--) {
       const cell = cellAt(this.tableLayout(tables[i]), p.x, p.y);
       if (cell) return { table: tables[i], cell };
@@ -23861,9 +24503,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   clearStrokes(): boolean {
     const page = this.pageAt(this.pageIndex);
     if (!page || page.strokes.length === 0) return false;
+    if (this.boardLayers.boardOf(page.id)) return this.clearLayerStrokes(page);
     this.history.push(this.doc, new ClearPage(page.id));
     this.renderer?.invalidatePage(page.id);
     this.strokeIndex.clearPage(page.id);
+    this.clearSelection();
+    this.inkChanged();
+    return true;
+  }
+
+  /** Clear on a board with layers: the ink of the layer being written on, or refused when it is locked. */
+  private clearLayerStrokes(page: Page): boolean {
+    if (this.layerRefuses(page.id)) return true;
+    const ids = new Set(page.strokes.filter((s) => this.owns(page.id, s)).map((s) => s.id));
+    if (ids.size === 0) return false;
+    this.history.push(
+      this.doc,
+      new RemoveStrokesFromPage(page.id, ids, t("surface.command.clearPage")),
+    );
+    this.renderer?.invalidatePage(page.id);
+    this.strokeIndex.rebuild(this.doc.pages);
     this.clearSelection();
     this.inkChanged();
     return true;

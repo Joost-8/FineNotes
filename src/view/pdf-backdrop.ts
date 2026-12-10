@@ -443,9 +443,17 @@ export class PdfBackdropCache {
       } else if (!below || scale > below.scale) below = { scale, cached };
     }
     const best = aboveOnly ? above : (above ?? below);
-    if (!best) return null;
-    best.cached.lastUsed = now();
-    return best.cached.entry;
+    if (best) {
+      best.cached.lastUsed = now();
+      return best.cached.entry;
+    }
+    // Whole-page fallback: reuse a bare whole-page raster (e.g. the sidebar's
+    // already-cached thumbnail) as an instant stand-in until the full-res page
+    // image lands, avoiding a blank white flash after jumping from the sidebar.
+    if (!aboveOnly && area && !area.region && !area.frame) {
+      return this.peekNearest(path, page, dprScale, undefined, false);
+    }
+    return null;
   }
 
   /**
@@ -550,6 +558,28 @@ export class PdfBackdropCache {
   }
 
   /**
+   * Cancel queued or in-flight sidebar thumbnail renders (`!area`) that have
+   * scrolled out of view so fast sidebar scrolling does not starve visible
+   * thumbnails or the main page view.
+   */
+  setVisibleThumbnails(pages: ReadonlySet<string>): void {
+    if (this.destroyed) return;
+    let cancelled = false;
+    for (const job of [...this.work.values()]) {
+      if (!job.area && job.background && !pages.has(`${job.path}:${job.page}`)) {
+        this.cancel(job);
+        cancelled = true;
+      }
+    }
+    for (const [key, request] of this.deferred) {
+      if (!request.area && !pages.has(`${request.path}:${request.page}`)) {
+        this.deferred.delete(key);
+      }
+    }
+    if (cancelled) this.drain();
+  }
+
+  /**
    * Cached detail patches of a page at the level of `dprScale`, least
    * recently drawn first (draw them in this order: the newest ends on top).
    * Reading them counts as drawing them.
@@ -636,6 +666,16 @@ export class PdfBackdropCache {
   }
 
   setHeld(held: boolean, reason: "pen" | "zoom" = "pen"): void {
+    if (held && reason === "zoom") {
+      // A new zoom makes any in-flight detail tiles at the old level obsolete:
+      // cancel them immediately so the worker is free the moment the zoom ends.
+      for (const job of [...this.work.values()]) {
+        if (job.area?.region) this.cancel(job);
+      }
+      for (const [key, request] of this.deferred) {
+        if (request.area?.region) this.deferred.delete(key);
+      }
+    }
     if (held) this.holds.add(reason);
     else this.holds.delete(reason);
     const now = this.holds.size > 0;

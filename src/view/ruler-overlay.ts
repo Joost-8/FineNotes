@@ -162,14 +162,17 @@ export class RulerOverlay {
     this.angleTextEl.setAttribute("dominant-baseline", "central");
     this.angleEl.append(this.angleDialEl, this.angleTextEl);
     this.svg.append(this.bodyEl, this.edgesEl, this.ticksEl, this.labelsEl, this.angleEl);
+  }
 
+  private attachListeners(): void {
+    if (this.disposers.length > 0) return;
     const listen = <K extends keyof HTMLElementEventMap>(
       type: K,
       handler: (event: HTMLElementEventMap[K]) => void,
       options: AddEventListenerOptions,
     ): void => {
-      host.addEventListener(type, handler, options);
-      this.disposers.push(() => host.removeEventListener(type, handler, options));
+      this.host.addEventListener(type, handler, options);
+      this.disposers.push(() => this.host.removeEventListener(type, handler, options));
     };
     listen("pointerdown", this.onDown, { capture: true });
     listen("pointermove", this.onMove, { capture: true });
@@ -179,6 +182,10 @@ export class RulerOverlay {
     listen("pointerup", this.onRelease, {});
     listen("pointercancel", this.onRelease, {});
     listen("wheel", this.onWheel, { capture: true, passive: false });
+  }
+
+  private detachListeners(): void {
+    for (const dispose of this.disposers.splice(0)) dispose();
   }
 
   /** Whether the ruler is out. */
@@ -206,7 +213,12 @@ export class RulerOverlay {
     this.out = out;
     this.releaseAll();
     this.el.toggleClass("is-hidden", !out);
-    if (!out) return;
+    if (!out) {
+      this.detachListeners();
+      this.penPointer = null;
+      return;
+    }
+    this.attachListeners();
     const { clientWidth: w, clientHeight: h } = this.host;
     this.spec = rulerSpecFor(kind, w);
     this.current = openingPose(this.spec, w, h);
