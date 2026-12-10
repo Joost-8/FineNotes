@@ -38,8 +38,10 @@ import {
 } from "./contents";
 import { normalizeLinks } from "./links";
 import { normalizeRegions } from "./regions";
+import { normalizeSpots, readStartBookmark, storedBookmark } from "./board-spots";
 import { normalizeTasks } from "./tasks";
 import { isStyledConnector, liveConnectors, readConnectors } from "./connectors";
+import { type BoardLayer, hasLayers, readLayers } from "./layers";
 import { isTape } from "./cover-tape";
 import {
   MIN_TEXT_BOX_HEIGHT,
@@ -59,6 +61,7 @@ import { normalizeGraph } from "./graph-element";
 import { normalizeEquation } from "./equation";
 import { normalizeComment } from "./comments";
 import { cleanFamily } from "./text-family";
+import { readCoverPicture } from "./cover-picture";
 import {
   type FormatFeature,
   isLabelProblem,
@@ -87,6 +90,7 @@ import {
   type Page,
   type PageChapter,
   type PageRegion,
+  type BoardSpotMark,
   type PageSection,
   type ContentsLevel,
   type InkLink,
@@ -206,6 +210,7 @@ interface StoredStroke {
   t0?: number;
   samples?: number[];
   join?: string;
+  layer?: string;
   tilt?: number[];
 }
 
@@ -217,15 +222,19 @@ interface StoredPage {
   board?: true;
   epoch?: number;
   bookmarked?: boolean;
+  /** `bookmarked` was written for the spots alone (`board-spots`). */
+  spotsOnly?: true;
   tab?: string;
   title?: string;
   titleLevel?: ContentsLevel;
   sections?: PageSection[];
   regions?: PageRegion[];
+  spots?: BoardSpotMark[];
   chapters?: PageChapter[];
   links?: InkLink[];
   tasks?: InkTask[];
   connectors?: ShapeConnector[];
+  layers?: BoardLayer[];
   images: Array<ImageElement | StoredNote>;
   textBoxes: TextBoxElement[];
   tables?: TableElement[];
@@ -312,6 +321,7 @@ function storeStroke(stroke: Stroke): StoredStroke {
     t0: isTime(stroke.t0) ? Math.round(stroke.t0) : undefined,
     samples: stroke.samples?.length ? quantizeSamples(stroke.samples) : undefined,
     join: typeof stroke.join === "string" && stroke.join ? stroke.join : undefined,
+    layer: typeof stroke.layer === "string" && stroke.layer ? stroke.layer : undefined,
     tilt: hasTilt(stroke) ? quantizeTilt(stroke.tilt) : undefined,
   };
 }
@@ -405,7 +415,8 @@ function storePage(page: Page): StoredPage {
     backdrop: page.backdrop,
     board: page.board === true ? true : undefined,
     epoch: isEpoch(page.epoch) ? Math.round(page.epoch) : undefined,
-    bookmarked: page.bookmarked === true ? true : undefined,
+    bookmarked: storedBookmark(page).bookmarked,
+    spotsOnly: storedBookmark(page).spotsOnly,
     tab: readTabColor(page.tab),
     title: normalizePageTitle(page.title),
     titleLevel:
@@ -414,10 +425,12 @@ function storePage(page: Page): StoredPage {
         : undefined,
     sections: page.sections && page.sections.length > 0 ? page.sections : undefined,
     regions: page.regions && page.regions.length > 0 ? page.regions : undefined,
+    spots: page.spots && page.spots.length > 0 ? page.spots : undefined,
     chapters: page.chapters && page.chapters.length > 0 ? page.chapters : undefined,
     links: page.links && page.links.length > 0 ? page.links : undefined,
     tasks: page.tasks && page.tasks.length > 0 ? page.tasks : undefined,
     connectors: storedConnectors(page),
+    layers: hasLayers(page) ? page.layers : undefined,
     images: page.images.some(isStickyNote)
       ? page.images.map((image) => storeImage(image, noteInk))
       : page.images,
@@ -491,6 +504,8 @@ function featuresOf(doc: InkDocument): FormatFeature[] {
     features.push("boards");
   }
   if (usesPdfTabs(doc)) features.push("pdf-tabs");
+  if (doc.pages.some(hasLayers)) features.push("layers");
+  if (doc.pages.some((page) => (page.spots?.length ?? 0) > 0)) features.push("spots");
   return features;
 }
 
@@ -915,6 +930,7 @@ function readStroke(raw: unknown, position: number): Stroke | null {
   const samples = readSamples(raw.samples);
   if (samples) stroke.samples = samples;
   if (typeof raw.join === "string" && raw.join) stroke.join = raw.join;
+  if (typeof raw.layer === "string" && raw.layer) stroke.layer = raw.layer;
   const tilt = readTilt(raw.tilt, stroke.pts.length / POINT_STRIDE);
   if (tilt) stroke.tilt = tilt;
   return stroke;
@@ -1051,6 +1067,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
       ...(typeof b.spacing === "number" && b.spacing > 0 ? { spacing: b.spacing } : {}),
       ...(typeof b.color === "string" ? { color: b.color } : {}),
       ...(typeof b.paperColor === "string" ? { paperColor: b.paperColor } : {}),
+      ...readCoverPicture(b),
       ...(printed.length > 0 ? { printed } : {}),
       ...readPaperExtras(b),
       ...normalizeFrame(b.frame),
@@ -1205,9 +1222,13 @@ function maxNumericId(raw: readonly unknown[], prefix: string): number {
   return max;
 }
 
-/** A mirror's owner (`canvas/mirrors.ts`), kept when it is a non-empty string. */
-function readJoin<T extends { join?: string }>(raw: unknown, element: T): T {
+/**
+ * A mirror's owner (`canvas/mirrors.ts`) and a board layer (`model/layers`),
+ * each kept when it is a non-empty string.
+ */
+function readJoin<T extends { join?: string; layer?: string }>(raw: unknown, element: T): T {
   if (isRecord(raw) && typeof raw.join === "string" && raw.join) element.join = raw.join;
+  if (isRecord(raw) && typeof raw.layer === "string" && raw.layer) element.layer = raw.layer;
   return element;
 }
 
@@ -1220,6 +1241,7 @@ function normalizePage(
   seenTasks: Set<string> = new Set(),
   seenConnectors: Set<string> = new Set(),
   seenRegions: Set<string> = new Set(),
+  seenSpots: Set<string> = new Set(),
 ): Page {
   const page = isRecord(raw) ? raw : {};
   const images: ImageElement[] = [];
@@ -1280,6 +1302,7 @@ function normalizePage(
     if (normalized) comments.push(normalized);
   });
   const strokes = [...readStrokes(page.strokes), ...noteInk];
+  const spots = normalizeSpots(page.spots, seenSpots);
   return {
     id: typeof page.id === "string" ? page.id : `p${index + 1}`,
     kind: "ink",
@@ -1290,8 +1313,9 @@ function normalizePage(
     textBoxes,
     ...(page.board === true ? { board: true as const } : {}),
     ...(isEpoch(page.epoch) ? { epoch: Math.round(page.epoch) } : {}),
-    // Only a literal `true`: anything else in the file is "not bookmarked".
-    ...(page.bookmarked === true ? { bookmarked: true as const } : {}),
+    // Only a literal `true`, and not one written for the spots alone (`board-spots`).
+    ...(readStartBookmark(page, spots.length) ? { bookmarked: true as const } : {}),
+    ...(spots.length > 0 ? { spots } : {}),
     ...(readTabColor(page.tab) ? { tab: readTabColor(page.tab) } : {}),
     ...titleOf(page.title, page.titleLevel),
     ...sectionsOf(page.sections, seenSections),
@@ -1300,6 +1324,7 @@ function normalizePage(
     ...linksOf(page.links, strokes, seenLinks),
     ...tasksOf(page.tasks, strokes, seenTasks),
     ...connectorsIn(page.connectors, strokes, seenConnectors),
+    ...layersIn(page.layers),
     ...(tables.length > 0 ? { tables } : {}),
     ...(graphs.length > 0 ? { graphs } : {}),
     ...(equations.length > 0 ? { equations } : {}),
@@ -1315,6 +1340,12 @@ function linksOf(
 ): { links?: InkLink[] } {
   const links = normalizeLinks(raw, new Set(strokes.map((s) => s.id)), seen);
   return links.length > 0 ? { links } : {};
+}
+
+/** A board's layers, spread into the page only when it has two or more. */
+function layersIn(raw: unknown): { layers?: BoardLayer[] } {
+  const layers = readLayers(raw);
+  return layers.length > 0 ? { layers } : {};
 }
 
 /** A page's connectors, spread into the page only when any joins two of its shapes. */
@@ -1400,6 +1431,7 @@ function readDocument(raw: unknown, fallbackWidth: number): InkDocument {
     const seenTasks = new Set<string>();
     const seenConnectors = new Set<string>();
     const seenRegions = new Set<string>();
+    const seenSpots = new Set<string>();
     pages = raw.pages.map((p, i) =>
       normalizePage(
         p,
@@ -1410,6 +1442,7 @@ function readDocument(raw: unknown, fallbackWidth: number): InkDocument {
         seenTasks,
         seenConnectors,
         seenRegions,
+        seenSpots,
       ),
     );
   } else if (Array.isArray(raw.regions)) {

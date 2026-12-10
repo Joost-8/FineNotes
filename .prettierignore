@@ -26,3 +26,6 @@ scripts/whisper-runtime/out/
 
 # The downloaded MathJax worker, built by scripts/mathjax-runtime.mjs (gitignored).
 build/
+
+# Local stats dashboard (gitignored; not in CI).
+stats/

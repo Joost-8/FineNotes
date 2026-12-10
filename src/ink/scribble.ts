@@ -112,6 +112,25 @@ export interface Scribble {
 
 /** Read the stroke as a scribble, or `null` when it is not one. */
 export function detectScribble(pts: readonly number[], options: ScribbleOptions): Scribble | null {
+  // Fast exit before resampling: a scribble needs at least 4 points and its
+  // bounding box cannot grow under resampling.
+  const usable = pts.length - (pts.length % POINT_STRIDE);
+  if (usable < 4 * POINT_STRIDE) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (let i = 0; i < usable; i += POINT_STRIDE) {
+    const x = pts[i];
+    const y = pts[i + 1];
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  }
+  if (!(maxX >= minX) || Math.max(maxX - minX, maxY - minY) < options.minSize) return null;
+
   const read = readScribble(pts, options);
   if (!read) return null;
   const { measure, r, cuts } = read;

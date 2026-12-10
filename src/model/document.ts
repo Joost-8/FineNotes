@@ -16,6 +16,7 @@
  */
 
 import { DEFAULT_PAGE_HEIGHT, DEFAULT_PAPER_WIDTH, SCHEMA_VERSION } from "../constants";
+import type { BoardLayer } from "./layers";
 
 /**
  * What made a stroke: a pen, a highlighter, or a cover tape (`model/cover-tape`),
@@ -179,6 +180,8 @@ export interface Stroke {
    * drops it, and the copy then stands alone, which loses nothing.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
 }
 
 /** Values per entry of {@link Stroke.samples}: x, y, pressure, time. */
@@ -333,6 +336,11 @@ export interface SyntheticBackdrop {
   /** Rule colour, hex. Default per ruling. */
   color?: string;
   /**
+   * A cover only: the vault path of a picture drawn over the design, filling
+   * the page (`model/cover-picture.ts`). Missing file: the design shows.
+   */
+  coverImage?: string;
+  /**
    * Paper colour, hex — an axis of its own, as GoodNotes separates "Squared
    * Paper" from "Yellow Paper". Default white.
    */
@@ -476,6 +484,8 @@ export interface ImageElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** Vault-relative path to the image attachment. */
   path: string;
   /** Top-left and size, in page space. */
@@ -602,6 +612,8 @@ export interface TextBoxElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   x: number;
   y: number;
   /** Width in page pixels. */
@@ -714,6 +726,8 @@ export interface TableElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** Top-left, page px. */
   x: number;
   y: number;
@@ -793,6 +807,8 @@ export interface GraphElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /** The frame's top-left and size, page px. */
   x: number;
   y: number;
@@ -824,6 +840,8 @@ export interface EquationElement {
    * every edit, and never edited itself. Absent on the owner.
    */
   join?: string;
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
   /**
    * The frame's top-left and size, page px, as the editor measured the
    * formula: every reader fits its drawing into this box, so a device whose
@@ -879,6 +897,12 @@ export interface Page {
    * bookmarked pages only. Stored only as `true`; absent means not.
    */
   bookmarked?: true;
+  /**
+   * On a board: places bookmarked on it (FineNotes#440, `model/board-spots`),
+   * each a view to go back to. `bookmarked` stays the board's start. Absent
+   * when it has none.
+   */
+  spots?: BoardSpotMark[];
   /** A coloured tab the notebook can be opened at (`model/page-tabs`), `#rrggbb`. */
   tab?: string;
   /**
@@ -920,6 +944,12 @@ export interface Page {
    * the ink. Absent when there are none.
    */
   connectors?: ShapeConnector[];
+  /**
+   * A board's layers (FineNotes#440, `model/layers`), only while it has two
+   * or more; absent: one layer, as before layers. A notebook with them is
+   * labelled `layers`.
+   */
+  layers?: BoardLayer[];
 }
 
 /** A side of a shape's bounds: where a connector meets the shape. */
@@ -962,6 +992,13 @@ export interface ShapeConnector {
   dash?: ShapeDash;
   /** Its arrowheads, once set in its line panel; absent is an open head at `to`. */
   heads?: ArrowHeads;
+  /**
+   * User-adjusted interior bend points `[x1, y1, x2, y2, …]` in page px,
+   * excluding the two live shape anchors. Absent: routed automatically.
+   */
+  bends?: number[];
+  /** The board layer it is on (`model/layers`); absent: the first layer. */
+  layer?: string;
 }
 
 /**
@@ -1054,6 +1091,21 @@ export interface PageRegion {
   /** Width and height, page px, greater than 0. */
   w: number;
   h: number;
+}
+
+/**
+ * A bookmarked place on a board (FineNotes#440): the page point in the middle
+ * of the view and the zoom, as the board's own "where it was left" keeps
+ * them (`InkSurface.boardSpot`).
+ */
+export interface BoardSpotMark {
+  /** `bs<N>`, or a dot in a notebook kept as page files; unique in the notebook. */
+  id: string;
+  /** Page px. */
+  x: number;
+  y: number;
+  /** The view's zoom, 1 the writing size; greater than 0. */
+  zoom: number;
 }
 
 /** A contents entry's depth: 1 a chapter, 2 a section of it, 3 a part of that. */

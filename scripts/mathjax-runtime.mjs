@@ -7,12 +7,16 @@
 
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import esbuild from "esbuild";
 
+const require = createRequire(import.meta.url);
 const outDir = process.argv[2] ?? join("build", "mathjax");
 const name = "fn-mathjax-1.js";
-const version = JSON.parse(readFileSync("node_modules/mathjax-full/package.json", "utf8")).version;
+const version = JSON.parse(
+  readFileSync(require.resolve("mathjax-full/package.json"), "utf8"),
+).version;
 
 const result = await esbuild.build({
   entryPoints: ["src/canvas/mathjax-worker.ts"],

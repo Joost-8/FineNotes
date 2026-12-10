@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SCRIBBLE_MAX_PREVIEW_MS,
   SCRIBBLE_PREVIEW_MS,
   SCRIBBLE_WARNING_BLUE,
   SCRIBBLE_WARNING_RED,
@@ -39,5 +40,72 @@ describe("ScribblePreviewGate", () => {
     gate.ask(0, () => true);
     gate.reset();
     expect(gate.ask(1, () => false)).toBe(false);
+  });
+  it("backs off on slow devices while keeping 80 ms on fast devices", () => {
+    const gate = new ScribblePreviewGate();
+    let t = 0;
+    const clock = () => t;
+    let calls = 0;
+    // Fast check (0.5 ms): keeps SCRIBBLE_PREVIEW_MS
+    gate.ask(
+      1000,
+      () => {
+        calls++;
+        t += 0.5;
+        return false;
+      },
+      clock,
+    );
+    gate.ask(
+      1000 + SCRIBBLE_PREVIEW_MS,
+      () => {
+        calls++;
+        t += 10; // slow check: 10 ms -> interval 200 ms
+        return true;
+      },
+      clock,
+    );
+    expect(calls).toBe(2);
+    // At +80 ms after the slow check, it stays backed off.
+    expect(
+      gate.ask(
+        1000 + SCRIBBLE_PREVIEW_MS + SCRIBBLE_PREVIEW_MS,
+        () => {
+          calls++;
+          return false;
+        },
+        clock,
+      ),
+    ).toBe(true);
+    expect(calls).toBe(2);
+    // At +200 ms, it runs again (and caps at SCRIBBLE_MAX_PREVIEW_MS).
+    gate.ask(
+      1000 + SCRIBBLE_PREVIEW_MS + 200,
+      () => {
+        calls++;
+        t += 50;
+        return false;
+      },
+      clock,
+    );
+    expect(calls).toBe(3);
+    gate.ask(
+      1000 + SCRIBBLE_PREVIEW_MS + 200 + SCRIBBLE_MAX_PREVIEW_MS - 1,
+      () => {
+        calls++;
+        return true;
+      },
+      clock,
+    );
+    expect(calls).toBe(3);
+    gate.ask(
+      1000 + SCRIBBLE_PREVIEW_MS + 200 + SCRIBBLE_MAX_PREVIEW_MS,
+      () => {
+        calls++;
+        return true;
+      },
+      clock,
+    );
+    expect(calls).toBe(4);
   });
 });

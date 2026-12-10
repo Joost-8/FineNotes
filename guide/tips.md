@@ -465,6 +465,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** A board's sidebar lists its boards like pages: + adds one. In a notebook, Add page ends with Add board.
 - **In the guide:** none
 
+### Layers on a board
+
+- **Id:** `boardLayers`
+- **What:** On a board, ⋯ › Layers adds sheets you draw on one at a time: lock the drawing, hide the answers.
+- **In the guide:** `boardLayers`
+
 ### Write across pages
 
 - **Id:** `joinedPages`

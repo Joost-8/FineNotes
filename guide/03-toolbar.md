@@ -740,8 +740,8 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Bookmark page
 
 - **Id:** `moreBookmark`
-- **What:** Bookmarks the page (or removes it).
-- **Where:** Toolbar › ⋯ › Bookmark page / Remove bookmark
+- **What:** Bookmarks the page (or removes it). On a board it bookmarks the spot in view, place and zoom; a board can hold several, listed under it in the page sidebar.
+- **Where:** Toolbar › ⋯ › Bookmark page / Bookmark this spot (on a board) / Remove bookmark
 - **Words:** bookmark, ribbon, mark page, favourite page
 - **Tip:** `ribbon`
 

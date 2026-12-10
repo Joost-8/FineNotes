@@ -48,6 +48,7 @@ import {
 import type { ImagePainter } from "../canvas/renderer";
 import { ByteLru } from "../canvas/tile-grid";
 import type { ImageElement } from "../model/document";
+import { coverDecodeLongSide, coverFitSource } from "../model/cover-picture";
 import { decodeToCanvas, loadImage, releaseCanvas } from "./image-import";
 import { errorMessage } from "../util/errors";
 
@@ -166,6 +167,80 @@ export class VaultImageCache implements ImagePainter {
       drawImagePlaceholder(ctx, image.w, image.h, false, px, this.marker);
     }
     if (choice.decode || !entry) this.request(image.path, wanted);
+  }
+
+  /**
+   * A cover's picture (`model/cover-picture.ts`) filling a `w` × `h` page,
+   * as `object-fit: cover` would. Synchronous like {@link paintImage}, but
+   * it draws no stand-in: while the picture decodes, or when its file is
+   * missing, nothing is drawn and the cover's own design shows. Returns
+   * whether it drew.
+   */
+  paintCover(
+    ctx: CanvasRenderingContext2D,
+    path: string,
+    w: number,
+    h: number,
+    deviceScale: number,
+  ): boolean {
+    if (this.misses.has(path) || !(w > 0) || !(h > 0)) return false;
+    const wanted = this.coverBucket(path, w, h, deviceScale);
+    const choice = chooseCachedBucket(this.buckets.get(path) ?? [], wanted);
+    const entry = choice.use === null ? undefined : this.bitmaps.get(keyOf(path, choice.use));
+    if (choice.decode || !entry) this.request(path, wanted);
+    if (!entry) return false;
+    entry.lastUsed = now();
+    const src = coverFitSource(entry.width, entry.height, w, h);
+    if (!src) return false;
+    if (entry.bucket === 0) {
+      // A vector source is drawn whole, enlarged to cover, and clipped (see paintImage).
+      const scale = Math.max(w / entry.width, h / entry.height);
+      const dw = entry.width * scale;
+      const dh = entry.height * scale;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, w, h);
+      ctx.clip();
+      ctx.drawImage(entry.source, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(entry.source, src.sx, src.sy, src.sw, src.sh, 0, 0, w, h);
+    }
+    return true;
+  }
+
+  /**
+   * Resolve once the cover picture at `path` can be painted on a `w` × `h`
+   * page at `deviceScale` ({@link paintCover}), or is known to be missing.
+   * For one-shot renders (Home's covers, PDF export). Never rejects.
+   */
+  async prepareCover(path: string, w: number, h: number, deviceScale: number): Promise<void> {
+    for (let round = 0; round < 3 && !this.destroyed; round++) {
+      if (this.misses.has(path)) return;
+      // The first decode tells the picture's shape, which can ask for a sharper one.
+      const wanted = this.coverBucket(path, w, h, deviceScale);
+      const choice = chooseCachedBucket(this.buckets.get(path) ?? [], wanted);
+      if (choice.use !== null && !choice.decode) return;
+      const landed = new Promise<void>((resolve) => {
+        const list = this.waiters.get(path) ?? [];
+        list.push(resolve);
+        this.waiters.set(path, list);
+      });
+      this.request(path, wanted);
+      if (!this.inflight.has(path)) this.settle(path);
+      await landed;
+    }
+  }
+
+  /** The bucket a cover picture is drawn from: sharp enough to fill the page, cropped. */
+  private coverBucket(path: string, w: number, h: number, deviceScale: number): number {
+    let shape: { width: number; height: number } | undefined;
+    for (const bucket of this.buckets.get(path) ?? []) {
+      shape = this.bitmaps.peek(keyOf(path, bucket));
+      if (shape) break;
+    }
+    const devicePx = coverDecodeLongSide(w, h, deviceScale, shape);
+    return this.rasterSvgs.has(path) ? decodeBucket(devicePx) : imageDecodeBucket(path, devicePx);
   }
 
   /**
