@@ -443,9 +443,17 @@ export class PdfBackdropCache {
       } else if (!below || scale > below.scale) below = { scale, cached };
     }
     const best = aboveOnly ? above : (above ?? below);
-    if (!best) return null;
-    best.cached.lastUsed = now();
-    return best.cached.entry;
+    if (best) {
+      best.cached.lastUsed = now();
+      return best.cached.entry;
+    }
+    // Whole-page fallback: reuse a bare whole-page raster (e.g. the sidebar's
+    // already-cached thumbnail) as an instant stand-in until the full-res page
+    // image lands, avoiding a blank white flash after jumping from the sidebar.
+    if (!aboveOnly && area && !area.region && !area.frame) {
+      return this.peekNearest(path, page, dprScale, undefined, false);
+    }
+    return null;
   }
 
   /**
@@ -547,6 +555,28 @@ export class PdfBackdropCache {
     );
     this.queue.sort((a, b) => (rank.get(a.key) ?? ahead) - (rank.get(b.key) ?? ahead));
     this.drain();
+  }
+
+  /**
+   * Cancel queued or in-flight sidebar thumbnail renders (`!area`) that have
+   * scrolled out of view so fast sidebar scrolling does not starve visible
+   * thumbnails or the main page view.
+   */
+  setVisibleThumbnails(pages: ReadonlySet<string>): void {
+    if (this.destroyed) return;
+    let cancelled = false;
+    for (const job of [...this.work.values()]) {
+      if (!job.area && job.background && !pages.has(`${job.path}:${job.page}`)) {
+        this.cancel(job);
+        cancelled = true;
+      }
+    }
+    for (const [key, request] of this.deferred) {
+      if (!request.area && !pages.has(`${request.path}:${request.page}`)) {
+        this.deferred.delete(key);
+      }
+    }
+    if (cancelled) this.drain();
   }
 
   /**

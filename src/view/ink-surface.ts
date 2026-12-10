@@ -112,6 +112,7 @@ import {
   type ZoomHandle,
   type ZoomRect,
 } from "../model/zoom-box";
+import { DISTANT_ARRIVAL_MS, DISTANT_ARRIVAL_PX, planPageJump } from "../canvas/page-jump";
 import {
   ROUND_RADIUS,
   type ShapeStyle,
@@ -4943,23 +4944,42 @@ export class InkSurface {
     // centring it would only show its middle.
     const zoomedRow = row && !this.turnsPages;
     if (zoomedRow) {
+      const plan = planPageJump(this.heldIndex(), clamped, animate);
       // The hold moves to the new page, and the view glides there from where it is.
       const range = rowPageScrollRange(this.pageLayout, clamped, this.scale, this.cssW);
-      this.glideHeldTo(clamped, range.min, 0, animate);
+      this.glideHeldTo(clamped, range.min, 0, plan.kind === "glide");
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
       this.syncViewport();
       this.flashChrome();
       this.requestFrame();
       return;
     }
+    const plan = planPageJump(this.pageIndex, clamped, animate);
     const x = row ? this.rowX(clamped) : this.scroller.position.x;
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
     // Keys, Present, the sidebar: a page of another shape fits as it arrives.
-    const fitted = animate && row && this.turnToFit(clamped);
-    if (!fitted && animate) this.scroller.glideTo(x, y, now());
-    else if (!fitted) this.scroller.setPosition(x, y);
+    const fitted = plan.kind === "glide" && row && this.turnToFit(clamped);
+    if (!fitted && plan.kind === "glide") this.scroller.glideTo(x, y, now(), plan.durationMs);
+    else if (!fitted) {
+      this.scroller.setPosition(x, y);
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
+    }
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
+  }
+
+  /** Brief GPU-only directional arrival cue after a distant page teleport. */
+  private playJumpArrival(direction: -1 | 1): void {
+    const canvas = this.renderer?.dryCanvas;
+    if (!canvas || typeof canvas.animate !== "function" || prefersReducedMotion()) return;
+    const d = direction * DISTANT_ARRIVAL_PX;
+    const from =
+      this.direction === "horizontal" ? `translate3d(${d}px, 0, 0)` : `translate3d(0, ${d}px, 0)`;
+    canvas.animate([{ transform: from }, { transform: "translate3d(0, 0, 0)" }], {
+      duration: DISTANT_ARRIVAL_MS,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+    });
   }
 
   /**
@@ -5005,11 +5025,15 @@ export class InkSurface {
       this.goToPage(clamped, animate);
       return;
     }
+    const plan = planPageJump(this.pageIndex, clamped, animate);
     const lead = SECTION_LEAD_PX / this.scale;
     const top = Math.max(0, box.y + Math.max(0, y) - lead) * this.scale;
     const x = this.scroller.position.x;
-    if (animate) this.scroller.glideTo(x, top, now());
-    else this.scroller.setPosition(x, top);
+    if (plan.kind === "glide") this.scroller.glideTo(x, top, now(), plan.durationMs);
+    else {
+      this.scroller.setPosition(x, top);
+      if (plan.kind === "jump") this.playJumpArrival(plan.direction);
+    }
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();

@@ -217,6 +217,8 @@ export interface PageSidebarRenderOptions {
   notebookTitle?: string;
   /** A board's layers hidden on this device, left out of its thumbnail (FineNotes#440). */
   hiddenLayers?: (page: Page) => ReadonlySet<string>;
+  /** Called with `${path}:${page}` for currently visible PDF thumbnails, so off-screen thumbnail jobs cancel. */
+  onVisibleThumbnails?: (pages: ReadonlySet<string>) => void;
 }
 
 /** Where a page's transcription came from, as its row says it. */
@@ -688,6 +690,7 @@ export class PageSidebar {
       this.contentsDrag.cancel();
       this.setOverview(false);
       this.setSelecting(false);
+      this.render.onVisibleThumbnails?.(new Set());
     }
     this.open = open;
     this.slide?.cancel();
@@ -1846,6 +1849,16 @@ export class PageSidebar {
     const dpr = winOf(this.el).devicePixelRatio || 1;
     const width = this.overview ? OVERVIEW_THUMB_WIDTH : THUMB_WIDTH;
     const now = ++this.paints;
+    if (this.render.onVisibleThumbnails) {
+      const visiblePdf = new Set<string>();
+      this.thumbs.forEach((view, index) => {
+        const page = pages[index];
+        if (page && view.visible && page.backdrop.kind === "pdf") {
+          visiblePdf.add(`${page.backdrop.path}:${page.backdrop.page}`);
+        }
+      });
+      this.render.onVisibleThumbnails(visiblePdf);
+    }
     this.thumbs.forEach((view, index) => {
       const page = pages[index];
       if (!page || !view.visible) return;

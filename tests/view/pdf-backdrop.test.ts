@@ -1419,4 +1419,57 @@ describe("memory on devices short of it", () => {
     await settle();
     c.destroy();
   });
+
+  it("reuses a cached sidebar thumbnail as a whole-page peekNearest stand-in", async () => {
+    const c = cache();
+    c.request("a.pdf", 4, 0.5);
+    await settle();
+    const thumb = c.peek("a.pdf", 4, 0.5);
+    expect(thumb).not.toBeNull();
+    const stand = c.peekNearest("a.pdf", 4, 2, { geometry: { width: 1024, height: 1324 } });
+    expect(stand).toBe(thumb);
+    // Detail region requests must not match a bare thumbnail.
+    const region = c.peekNearest("a.pdf", 4, 4, {
+      geometry: { width: 1024, height: 1324 },
+      region: { minX: 0, minY: 0, maxX: 256, maxY: 256 },
+    });
+    expect(region).toBeNull();
+    c.destroy();
+  });
+
+  it("cancels queued and in-flight off-screen thumbnails via setVisibleThumbnails", async () => {
+    const c = cache();
+    const cancels: ReturnType<typeof vi.fn>[] = [];
+    const worker = {
+      alive: true,
+      open: vi.fn(async () => 20),
+      close: vi.fn(),
+      pageSize: vi.fn(async () => ({ width: 600, height: 800 })),
+      render: vi.fn(() => {
+        let rejectRender: (e: Error) => void = () => undefined;
+        const promise = new Promise<never>((_resolve, reject) => {
+          rejectRender = reject;
+        });
+        const cancel = vi.fn(() => rejectRender(new Error("cancelled")));
+        cancels.push(cancel);
+        return { promise, cancel };
+      }),
+    };
+    c.setWorker(worker as never);
+    // Request 4 thumbnails (pages 0, 1, 2, 3); 0 and 1 start in flight, 2 and 3 queue.
+    c.request("a.pdf", 0, 0.5);
+    c.request("a.pdf", 1, 0.5);
+    c.request("a.pdf", 2, 0.5);
+    c.request("a.pdf", 3, 0.5);
+    await settle();
+    expect(worker.render).toHaveBeenCalledTimes(2);
+    // Scrolled past pages 0..2; only page 3 is still visible in the sidebar.
+    c.setVisibleThumbnails(new Set(["a.pdf:3"]));
+    expect(cancels[0]).toHaveBeenCalledTimes(1);
+    expect(cancels[1]).toHaveBeenCalledTimes(1);
+    await settle();
+    // Page 3 immediately starts rendering instead of waiting behind 0, 1, 2.
+    expect(worker.render).toHaveBeenCalledTimes(3);
+    c.destroy();
+  });
 });
