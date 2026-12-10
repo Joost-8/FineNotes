@@ -6,7 +6,8 @@
  *
  * - **Shift** erases, with the eraser's own settings.
  * - **Ctrl** (Windows, Linux) or **Cmd** (macOS, iPadOS) lassos. Not Ctrl on
- *   a Mac: there a Ctrl-click is the right click.
+ *   a Mac: there a Ctrl-click is the right click. Only while the window saw
+ *   the key go down (`command-key.ts`, FineNotes#439).
  * - **Alt** (Option) zooms: drawn up zooms in, down zooms out, about where
  *   the pen came down ({@link dragZoom}).
  * - A tablet pen's **eraser end** erases. It reports `buttons & 32`, and
@@ -69,6 +70,13 @@ export interface PressInput {
 export interface PressContext {
   /** Cmd is the command key here (macOS, iPadOS), so Ctrl is not the lasso's. */
   mac: boolean;
+  /**
+   * The command key (Cmd where `mac`, else Ctrl) was seen going down in this
+   * window and is not known to be up (`command-key.ts`'s `agrees`). A
+   * press's own `metaKey`/`ctrlKey` lassos only then: WebKit can report Cmd
+   * long after it was let go (FineNotes#439).
+   */
+  commandHeld: boolean;
   barrel: BarrelAction;
   /** The press landed on a page, not in the margin or the gutter around it. */
   onPage: boolean;
@@ -111,7 +119,7 @@ export function pressOverride(press: PressInput, context: PressContext): PressOv
   const stylus = stylusOverride(press, context.barrel);
   if (stylus !== undefined) return stylus;
   if (press.altKey) return "zoom";
-  if (context.mac ? press.metaKey : press.ctrlKey) return "select";
+  if ((context.mac ? press.metaKey : press.ctrlKey) && context.commandHeld) return "select";
   if (press.shiftKey) return "eraser";
   return context.onPage ? null : "pan";
 }

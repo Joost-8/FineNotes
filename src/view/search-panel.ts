@@ -26,6 +26,7 @@ import { t } from "../i18n/translate";
 import type { Feature } from "../model/feature-index";
 import { type PageText, hasTranscripts, queryTerms } from "../search/notebook-search";
 import {
+  MAX_RESULTS,
   type SearchResult,
   keepCurrent,
   listResults,
@@ -369,7 +370,7 @@ export class SearchPanel {
   }
 
   private relist(): void {
-    const { results, total } = listResults(this.index, this.query);
+    const { results, total } = listResults(this.index, this.query, MAX_RESULTS, false);
     this.results = results;
     this.total = total;
   }

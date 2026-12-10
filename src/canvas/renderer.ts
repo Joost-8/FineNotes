@@ -130,6 +130,8 @@ import { layoutMarkdownOn, paintMarkdownText } from "./markdown-paint";
 import { normalizeBorder, shownCase } from "../model/text-style";
 import { splitFill } from "../model/shape-style";
 import { type PageTexts, furnitureText } from "../model/furniture";
+import { hiddenSignature, onTopLayer, paintLayers, withShownLayers } from "../model/layers";
+import { pinchDryTransform } from "./dry-pinch";
 import { HEAD_MAX, type OutlineOp, dashPattern, shapeGeometry } from "./shape-decor";
 import {
   ByteLru,
@@ -588,6 +590,9 @@ interface DryView {
  */
 interface DryShown {
   key: string;
+  /** {@link dryKey} without `view.scale`: used to CSS-scale the dry layer mid-pinch. */
+  baseKey: string;
+  scale: number;
   doc: InkDocument;
   layout: DocumentLayout;
   paper: PaperTheme;
@@ -642,6 +647,17 @@ const DRY_DAMAGE_SHARE = 0.5;
  * was too coarse to read ink by, so its preview covers less, more finely.
  */
 const WINDOWED_PREVIEW_MAX_SIDE = 2048;
+
+interface ReachEntry {
+  size: number;
+  shape: boolean;
+  heads: boolean;
+  count: number;
+  ends: readonly [number, number, number, number];
+  pts: readonly number[];
+  tilt: readonly number[] | undefined;
+  bounds: Bounds | null;
+}
 
 interface PathEntry {
   /**
@@ -824,6 +840,8 @@ export class Renderer {
   private hiddenText: ReadonlySet<string> = new Set();
   /** Connectors (by id) left out of tiles and previews: drawn on the wet layer while dragged. */
   private hiddenConnectors: ReadonlySet<string> = new Set();
+  /** A board's layers hidden on this device, by page id (`model/layer-view`). */
+  private hiddenLayers = new Map<string, ReadonlySet<string>>();
   /** The cell being typed in, whose text its textarea shows instead. */
   private editingCell: { table: TableElement; cell: CellRef } | null = null;
 
@@ -843,6 +861,12 @@ export class Renderer {
   private previewWindow: ((box: PageBox) => Bounds | null) | null = null;
   private readonly paths = new WeakMap<Stroke, PathEntry>();
   /**
+   * Cheap padded stroke bounds cached separately from {@link paths}, so a tile
+   * can skip strokes outside its region without tracing their `Path2D` runs
+   * first (FineNotes#201).
+   */
+  private readonly reaches = new WeakMap<Stroke, ReachEntry>();
+  /**
    * How far {@link tracePage} has traced each page's ink (`next`), and for
    * which strokes: how many, and the first and last of them.
    */
@@ -857,6 +881,8 @@ export class Renderer {
   private dryLast: { view: DryView; scale: number } | null = null;
   /** Whole paints of the dry layer so far ({@link stats}). */
   private dryWholePaints = 0;
+  /** Whether the last {@link renderDocument} only shifted the dry layer by CSS transform. */
+  private dryMovedOnly = false;
   /**
    * Device px of the dry layer drawn from tiles that changed since it was
    * painted: while the view stays, the next paint draws these alone. A
@@ -1025,11 +1051,16 @@ export class Renderer {
     this.overscanOn = on;
   }
 
-  /** Shift the dry layer `shift` CSS px from its place: a scroll it still covers. */
-  private placeDry(shift: { x: number; y: number }): void {
+  /** Shift (and, mid-pinch, scale) the dry layer by CSS transform while it still covers the view. */
+  private placeDry(shift: { x: number; y: number }, scale = 1): void {
     if (!this.overscanOn) return;
     this.dryShift = shift;
-    const transform = shift.x === 0 && shift.y === 0 ? "" : `translate(${shift.x}px, ${shift.y}px)`;
+    const transform =
+      scale !== 1
+        ? `translate3d(${shift.x}px, ${shift.y}px, 0) scale(${scale})`
+        : shift.x === 0 && shift.y === 0
+          ? ""
+          : `translate(${shift.x}px, ${shift.y}px)`;
     if (transform === this.dryTransform) return;
     this.dryTransform = transform;
     this.dry.canvas.style.transform = transform;
@@ -1172,6 +1203,23 @@ export class Renderer {
   }
 
   /**
+   * The layers of board `page` hidden on this device (FineNotes#440). A
+   * change drops the page's tiles and preview, which are painted again
+   * without them; the caller asks for a frame.
+   */
+  setHiddenLayers(page: Page, ids: ReadonlySet<string>): void {
+    const before = hiddenSignature(page, this.hiddenLayers.get(page.id) ?? EMPTY_IDS);
+    if (ids.size === 0) this.hiddenLayers.delete(page.id);
+    else this.hiddenLayers.set(page.id, new Set(ids));
+    if (hiddenSignature(page, ids) !== before) this.invalidatePage(page.id);
+  }
+
+  /** The layers of `page` hidden on this device. */
+  hiddenLayersOf(pageId: string): ReadonlySet<string> {
+    return this.hiddenLayers.get(pageId) ?? EMPTY_IDS;
+  }
+
+  /**
    * Leave the text of this cell out of the tiles (`null`: none): it is
    * being typed in, and its textarea shows it. The caller invalidates the
    * table's region when this changes.
@@ -1193,6 +1241,11 @@ export class Renderer {
   /** The level tiles are rasterised at; see {@link settle}. */
   get tileLevel(): number {
     return this.level;
+  }
+
+  /** Whether the last dry paint only shifted the canvas by CSS transform (no redraw). */
+  get lastPaintMovedOnly(): boolean {
+    return this.dryMovedOnly;
   }
 
   /** Whether the live zoom differs from the tiles' level (a pinch in flight). */
@@ -1816,21 +1869,28 @@ export class Renderer {
     );
     const desk = this.deskOf(doc);
     const key = this.dryKey(desk);
+    const baseKey = this.dryBaseKey(desk);
     // `damage` null: paint it all. Else only these px changed since the last paint.
-    const { paint, damage, shift } = this.planDry(doc, desk, selection != null);
-    this.placeDry(shift);
-    if (damage?.length === 0) return true;
+    const { paint, damage, shift, scale: dryScale } = this.planDry(doc, desk, selection != null);
+    this.placeDry(shift, dryScale);
+    if (damage?.length === 0) {
+      this.dryMovedOnly = dryScale === 1;
+      return true;
+    }
+    this.dryMovedOnly = false;
     if (damage === null) this.dryWholePaints++;
-    // Mid-zoom only the part in view is painted: the overscan is not seen,
-    // and a pinch paints every frame.
+    // With overscan on, paint the full overscan even mid-zoom so subsequent
+    // pinch frames can CSS-scale this canvas without repainting every frame.
     const { x: mx, y: my } = this.overscan;
     const dpr = this.screen.dpr;
-    const clipped = damage === null && transient && (mx > 0 || my > 0);
+    const clipped = false;
     const clip =
       damage ?? (clipped ? [{ x: mx * dpr, y: my * dpr, w: screen.w, h: screen.h }] : null);
     const meets = (rect: PixelRect): boolean => !clip || clip.some((d) => rectsMeet(d, rect));
     // Tiles drawn from a stand-in, painted again at the next frame.
     const pending: PixelRect[] = [];
+    // Missing tiles rasterised in this paint (at least one, even past deadline, so progress is guaranteed).
+    let made = 0;
     // Painted in the view the dry layer shows: its overscan included, and
     // kept while a scroll stays inside it.
     const real = { view: this.view, originX: this.originX, screen: this.screen };
@@ -1932,8 +1992,18 @@ export class Renderer {
               }
               continue;
             }
+            // Even with no stand-in, a fresh page cannot rasterise all its
+            // tiles in one moving frame (FineNotes#201: 64 ms peak, 153 tiles
+            // made in whole paints during quick turns). At least one tile is
+            // made per paint so forward progress is guaranteed.
+            if (!transient && late && made > 0) {
+              complete = false;
+              pending.push(placed(tr));
+              continue;
+            }
             tile = this.rasterTile(page, box, tr, level, ink) ?? undefined;
             if (!tile) continue;
+            made++;
           } else if (tile.stale || (tile.soft && now() <= deadline)) {
             // A stale tile whatever the budget: drawn as it is, it would show
             // what changed. A sharper backdrop can wait for the next frame.
@@ -1963,6 +2033,8 @@ export class Renderer {
     for (const rect of pending) this.dryDamage = addDamage(this.dryDamage, rect);
     this.dryShown = {
       key,
+      baseKey,
+      scale: this.safeScale,
       doc,
       layout: this.layout,
       paper: this.paper,
@@ -2035,24 +2107,36 @@ export class Renderer {
 
   /** What, besides the document and the view, the dry layer's picture depends on. */
   private dryKey(desk: string): string {
+    return `${this.dryBaseKey(desk)}|${this.view.scale}`;
+  }
+
+  /** {@link dryKey} without `view.scale`: invariant across a GPU-scaled pinch. */
+  private dryBaseKey(desk: string): string {
     const { width, height } = this.dry.canvas;
-    return `${width}x${height}@${this.screen.dpr}|${this.view.scale}|${this.level}|${desk}`;
+    return `${width}x${height}@${this.screen.dpr}|${this.level}|${desk}`;
   }
 
   /**
    * What this paint of the dry layer is: the view to paint it in, the damage
    * since its last paint (taken) or null to paint it whole, and how far to
-   * shift the canvas. While the key, the document and the theme stay and
-   * the view has moved no further than the overscan covers, the view it was
-   * painted in is kept and the canvas shifted by the move; else it is
-   * painted whole in the view now (and the overscan round it). Damage over
-   * {@link DRY_DAMAGE_SHARE} of it is painted whole too.
+   * shift (and, mid-pinch, CSS-scale) the canvas. While the key, the document
+   * and the theme stay and the view has moved no further than the overscan
+   * covers, the view it was painted in is kept and the canvas shifted by the
+   * move; mid-pinch, it is shifted and CSS-scaled while the overscan still
+   * covers the screen; else it is painted whole in the view now (and the
+   * overscan round it). Damage over {@link DRY_DAMAGE_SHARE} of it is painted
+   * whole too.
    */
   private planDry(
     doc: InkDocument,
     desk: string,
     selection: boolean,
-  ): { paint: DryView; damage: PixelRect[] | null; shift: { x: number; y: number } } {
+  ): {
+    paint: DryView;
+    damage: PixelRect[] | null;
+    shift: { x: number; y: number };
+    scale: number;
+  } {
     const { x: mx, y: my } = this.overscan;
     const scale = this.safeScale;
     const now: DryView = { scrollY: this.view.scrollY - my / scale, originX: this.originX + mx };
@@ -2060,7 +2144,7 @@ export class Renderer {
     this.dryDamage = [];
     // Moving, a whole paint puts most of the overscan ahead of the move
     // (FineNotes#201: a page turn outran it five times, each a whole paint).
-    // Not mid-zoom, where only the part in view is painted, in the middle.
+    // Not mid-zoom, where the canvas is centred so pinch-out has overscan all round.
     const last = this.dryLast ?? null;
     this.dryLast = { view: now, scale };
     const dpr = this.screen.dpr;
@@ -2073,18 +2157,43 @@ export class Renderer {
       paint: { scrollY: now.scrollY + lead.y / scale, originX: now.originX - lead.x },
       damage: null,
       shift: lead,
+      scale: 1,
     };
     const shown = this.dryShown;
     if (!shown || shown.clipped || shown.selection || selection) return whole;
-    if (shown.key !== this.dryKey(desk) || shown.doc !== doc) return whole;
-    if (shown.layout !== this.layout || shown.paper !== this.paper) return whole;
+    if (shown.doc !== doc || shown.layout !== this.layout || shown.paper !== this.paper) {
+      return whole;
+    }
+    if (
+      this.isTransient &&
+      this.overscanOn &&
+      damage.length === 0 &&
+      shown.baseKey === this.dryBaseKey(desk)
+    ) {
+      const pinch = pinchDryTransform(
+        { scrollY: shown.paint.scrollY, originX: shown.paint.originX, scale: shown.scale },
+        { scrollY: this.view.scrollY, originX: this.originX, scale },
+        this.screen,
+        this.overscan,
+      );
+      if (pinch) {
+        return {
+          paint: shown.paint,
+          damage: [],
+          shift: { x: pinch.x, y: pinch.y },
+          scale: pinch.scale,
+        };
+      }
+      return whole;
+    }
+    if (shown.key !== this.dryKey(desk)) return whole;
     const { width, height } = this.dry.canvas;
     if (damageArea(damage) > DRY_DAMAGE_SHARE * width * height) return whole;
     // The move since, to whole device px: the tiles stay on the px grid.
     const x = Math.round((now.originX - shown.paint.originX) * dpr) / dpr;
     const y = Math.round((shown.paint.scrollY - now.scrollY) * scale * dpr) / dpr;
     if (Math.abs(x) > mx || Math.abs(y) > my) return whole;
-    return { paint: shown.paint, damage, shift: { x, y } };
+    return { paint: shown.paint, damage, shift: { x, y }, scale: 1 };
   }
 
   /**
@@ -2321,17 +2430,8 @@ export class Renderer {
     region: Bounds,
     ink: InkPass,
   ): void {
-    this.paintPage(ctx, page, box, level, region, ink);
-    this.paintStrokes(
-      ctx,
-      page,
-      grow(region, INK_PAD),
-      ink.usePressure,
-      ink.hidden,
-      ink.replaced,
-      ink.greyed,
-    );
-    this.paintImages(ctx, page, grow(region, INK_PAD), level, ink, true);
+    const inked = grow(region, INK_PAD);
+    this.paintSheet(ctx, page, box, level, region, ink, inked, inked);
   }
 
   /**
@@ -2389,9 +2489,8 @@ export class Renderer {
     scratchLimit = px;
     try {
       const ink: InkPass = { usePressure };
-      this.paintPage(ctx, page, box, k, area, ink, preview.window !== undefined);
-      this.paintStrokes(ctx, page, grow(area, INK_PAD), usePressure);
-      this.paintImages(ctx, page, grow(area, INK_PAD), k, ink, true);
+      const inked = grow(area, INK_PAD);
+      this.paintSheet(ctx, page, box, k, area, ink, inked, inked, preview.window !== undefined);
     } finally {
       scratchLimit = null;
       ctx.restore();
@@ -2430,15 +2529,7 @@ export class Renderer {
     this.paper = LIGHT_PAPER;
     try {
       const ink: InkPass = { usePressure };
-      this.paintPage(ctx, page, box, level, region, ink);
-      const inked: Bounds = {
-        minX: region.minX - INK_PAD,
-        minY: region.minY - INK_PAD,
-        maxX: region.maxX + INK_PAD,
-        maxY: region.maxY + INK_PAD,
-      };
-      this.paintStrokes(ctx, page, inked, usePressure);
-      this.paintImages(ctx, page, region, level, ink, true);
+      this.paintSheet(ctx, page, box, level, region, ink, grow(region, INK_PAD), region);
     } finally {
       this.paper = theme;
     }
@@ -2472,14 +2563,7 @@ export class Renderer {
     greyed?: ReadonlySet<string>,
   ): void {
     const ink: InkPass = { usePressure, hidden, replaced, greyed };
-    this.paintPage(ctx, page, box, level, window, ink);
-    const inked: Bounds = {
-      minX: window.minX - INK_PAD,
-      minY: window.minY - INK_PAD,
-      maxX: window.maxX + INK_PAD,
-      maxY: window.maxY + INK_PAD,
-    };
-    this.paintStrokes(ctx, page, inked, usePressure, hidden, replaced, greyed);
+    this.paintSheet(ctx, page, box, level, window, ink, grow(window, INK_PAD), null);
   }
 
   /**
@@ -2498,6 +2582,7 @@ export class Renderer {
     replaced?: ReadonlyMap<string, readonly Stroke[]>,
     greyed?: ReadonlySet<string>,
   ): void {
+    page = withShownLayers(page, this.hiddenLayersOf(page.id));
     const look = pageLook(page.backdrop, this.paper);
     // A checklist box sits over its ink but under a picture in front of it.
     for (const task of page.tasks ?? []) paintTaskBox(ctx, page, task, look.night);
@@ -2578,9 +2663,7 @@ export class Renderer {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const all: Bounds = { minX: -Infinity, minY: -Infinity, maxX: Infinity, maxY: Infinity };
     const ink: InkPass = { usePressure };
-    this.paintPage(ctx, page, box, scale, all, ink);
-    this.paintStrokes(ctx, page, all, usePressure);
-    this.paintImages(ctx, page, all, scale, ink, true);
+    this.paintSheet(ctx, page, box, scale, all, ink, all, all);
     ctx.restore();
     const preview: Preview = { canvas, scale };
     this.previews.set(page.id, preview, canvas.width * canvas.height * 4);
@@ -2605,15 +2688,7 @@ export class Renderer {
     ctx.save();
     ctx.setTransform(scale, 0, 0, scale, -window.minX * scale, -window.minY * scale);
     const ink: InkPass = { usePressure };
-    this.paintPage(ctx, page, box, scale, window, ink);
-    const inked: Bounds = {
-      minX: window.minX - INK_PAD,
-      minY: window.minY - INK_PAD,
-      maxX: window.maxX + INK_PAD,
-      maxY: window.maxY + INK_PAD,
-    };
-    this.paintStrokes(ctx, page, inked, usePressure);
-    this.paintImages(ctx, page, window, scale, ink, true);
+    this.paintSheet(ctx, page, box, scale, window, ink, grow(window, INK_PAD), window);
     ctx.restore();
     const preview: Preview = { canvas, scale, window };
     this.previews.set(page.id, preview, canvas.width * canvas.height * 4);
@@ -2621,12 +2696,13 @@ export class Renderer {
   }
 
   /**
-   * Paper, the page's backdrop, its placed images and its hairline edge, in
-   * page space. Images sit above the backdrop and below the ink, so a photo
-   * can be written over, as in GoodNotes; `region` culls the ones this tile
-   * does not show. The backdrop is told the region too (PDF detail is drawn
-   * for it), unless `painterRegion` is false: a whole-page preview is drawn
-   * without detail, and is repaired as it was drawn.
+   * Paper, the page's backdrop, writing guides and furniture, in page space,
+   * clipped to the page. Pictures, tables and the rest follow per layer
+   * ({@link paintSheet}), above the backdrop and below the ink, so a photo
+   * can be written over, as in GoodNotes. The backdrop is told the region
+   * (PDF detail is drawn for it), unless `painterRegion` is false: a
+   * whole-page preview is drawn without detail, and is repaired as it was
+   * drawn.
    */
   private paintPage(
     ctx: CanvasRenderingContext2D,
@@ -2634,7 +2710,6 @@ export class Renderer {
     box: PageBox,
     level: number,
     region: Bounds,
-    ink: InkPass,
     painterRegion = true,
   ): void {
     ctx.beginPath();
@@ -2674,13 +2749,68 @@ export class Renderer {
       const texts = furnitureText(this.doc, box.index, this.notebookTitle);
       paintFurniture(ctx, page.geometry, texts, pageLook(page.backdrop, this.paper).night);
     }
-    this.paintImages(ctx, page, region, level, ink);
-    this.paintTables(ctx, page, region);
-    this.paintGraphs(ctx, page, region, level);
-    this.paintEquations(ctx, page, region);
+  }
+
+  /**
+   * What lies between the paper and the ink of `layer` (one layer's share of
+   * `page`, or the page itself): pictures under the ink, tables, graphs,
+   * equations and the arrows joining shapes. An arrow is routed against the
+   * whole page, so it finds a shape on another layer.
+   */
+  private paintUnderInk(
+    ctx: CanvasRenderingContext2D,
+    page: Page,
+    layer: Page,
+    region: Bounds,
+    level: number,
+    ink: InkPass,
+  ): void {
+    this.paintImages(ctx, layer, region, level, ink);
+    this.paintTables(ctx, layer, region);
+    this.paintGraphs(ctx, layer, region, level);
+    this.paintEquations(ctx, layer, region);
     // Arrows joining shapes lie under the ink, as the tables and graphs do.
     const night = pageLook(page.backdrop, this.paper).night;
-    paintConnectors(ctx, page, night, region, this.hiddenConnectors);
+    const routed = layer === page ? page : { ...page, connectors: layer.connectors };
+    paintConnectors(ctx, routed, night, region, this.hiddenConnectors);
+  }
+
+  /**
+   * A whole sheet as every raster has it: {@link paintPage}'s paper, then
+   * for each layer shown on this device, bottom first, what lies under its
+   * ink and its ink (culled to `inked`); then, unless `front` is null, the
+   * shown pictures in front of the ink (culled to `front`). A page without
+   * layers keeps the order it always had: the edge under the ink.
+   */
+  private paintSheet(
+    ctx: CanvasRenderingContext2D,
+    page: Page,
+    box: PageBox,
+    level: number,
+    region: Bounds,
+    ink: InkPass,
+    inked: Bounds,
+    front: Bounds | null,
+    painterRegion = true,
+  ): void {
+    this.paintPage(ctx, page, box, level, region, painterRegion);
+    const layers = paintLayers(page, this.hiddenLayersOf(page.id));
+    const single = layers.length === 1 && layers[0] === page;
+    for (const layer of layers) {
+      this.paintUnderInk(ctx, page, layer, region, level, ink);
+      if (single) this.paintEdge(ctx, box, level);
+      this.paintStrokes(ctx, layer, inked, ink.usePressure, ink.hidden, ink.replaced, ink.greyed);
+    }
+    if (!single) this.paintEdge(ctx, box, level);
+    // Pictures in front of the ink stay in front of every layer's (v1, as text boxes do).
+    if (front) {
+      const shown = single ? page : withShownLayers(page, this.hiddenLayersOf(page.id));
+      this.paintImages(ctx, shown, front, level, ink, true);
+    }
+  }
+
+  /** The page's hairline edge, left off along a join. */
+  private paintEdge(ctx: CanvasRenderingContext2D, box: PageBox, level: number): void {
     // Inset by half a device pixel so the hairline lies inside the clip.
     // Not along a join: joined pages read as one sheet, and the desk beside
     // the join carries a mark instead (`renderBackdrops`).
@@ -2874,8 +3004,10 @@ export class Renderer {
     shade: InkShade,
     grey = false,
   ): void {
+    const bounds = this.strokeReach(stroke);
+    if (!bounds || !overlaps(bounds, region)) return;
     const entry = this.pathEntry(stroke, usePressure);
-    if (entry.runs.length === 0 || !entry.bounds || !overlaps(entry.bounds, region)) return;
+    if (entry.runs.length === 0) return;
     const faded = this.fadedStrokes.has(stroke.id);
     if (faded) {
       ctx.save();
@@ -2910,8 +3042,10 @@ export class Renderer {
     const paths: Path2D[] = [];
     let first: Stroke | null = null;
     for (const piece of pieces) {
+      const bounds = this.strokeReach(piece);
+      if (!bounds || !overlaps(bounds, region)) continue;
       const entry = this.pathEntry(piece, usePressure);
-      if (entry.runs.length === 0 || !entry.bounds || !overlaps(entry.bounds, region)) continue;
+      if (entry.runs.length === 0) continue;
       runs.push(...entry.runs);
       paths.push(...entry.paths);
       first ??= piece;
@@ -2953,6 +3087,54 @@ export class Renderer {
    * keeps both ends, its count and its width. The fingerprint still catches
    * an array edited in place.
    */
+  /**
+   * Padded bounding box of `stroke` in page space, cached without tracing its
+   * runs or `Path2D`s. Lets a tile skip strokes outside its region cheaply.
+   */
+  private strokeReach(stroke: Stroke): Bounds | null {
+    const pts = stroke.pts;
+    const n = pts.length;
+    const shape = stroke.shape !== undefined;
+    const heads = stroke.heads !== undefined;
+    const tilt = stroke.tilt;
+    const cached = this.reaches.get(stroke);
+    if (
+      cached &&
+      cached.pts === pts &&
+      cached.tilt === tilt &&
+      cached.shape === shape &&
+      cached.heads === heads &&
+      Object.is(cached.size, stroke.size) &&
+      cached.count === n &&
+      Object.is(cached.ends[0], pts[0]) &&
+      Object.is(cached.ends[1], pts[1]) &&
+      Object.is(cached.ends[2], pts[n - 3]) &&
+      Object.is(cached.ends[3], pts[n - 2])
+    ) {
+      return cached.bounds;
+    }
+    let bounds: Bounds | null = null;
+    if (n >= 3) {
+      const b = strokeBounds(stroke);
+      if (b) {
+        // Arrowheads reach sideways past the line's ends; a tilted brush, past its nib.
+        const pad = inkReach(stroke) + (heads ? HEAD_MAX / 2 : 0);
+        bounds = { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
+      }
+    }
+    this.reaches.set(stroke, {
+      size: stroke.size,
+      shape,
+      heads,
+      count: n,
+      ends: [pts[0] ?? 0, pts[1] ?? 0, pts[n - 3] ?? 0, pts[n - 2] ?? 0],
+      pts,
+      tilt,
+      bounds,
+    });
+    return bounds;
+  }
+
   private pathEntry(stroke: Stroke, usePressure: boolean): PathEntry {
     const pressure = pressureFor(stroke.tool, usePressure);
     const pts = stroke.pts;
@@ -2976,16 +3158,10 @@ export class Renderer {
       return cached;
     }
     let runs: InkRun[] = [];
-    let bounds: Bounds | null = null;
+    const bounds = this.strokeReach(stroke);
     if (n >= 3) {
       const shape = stroke.shape !== undefined;
       runs = inkRuns(pts, penOptions(stroke.size, pressure, stroke.nib, stroke.tip), shape, tilt);
-      const b = strokeBounds(stroke);
-      if (b) {
-        // Arrowheads reach sideways past the line's ends; a tilted brush, past its nib.
-        const pad = inkReach(stroke) + (stroke.heads ? HEAD_MAX / 2 : 0);
-        bounds = { minX: b.minX - pad, minY: b.minY - pad, maxX: b.maxX + pad, maxY: b.maxY + pad };
-      }
     }
     const entry: PathEntry = {
       pressure,
@@ -3426,7 +3602,9 @@ export class Renderer {
       page?.images.some((image) => image.front === true && overlaps(imageBounds(image), bounds)) ||
       // Ink under a cover tape goes under it, and a new tape is drawn as tapes are.
       isTape(stroke) ||
-      page?.strokes.some((other) => isTape(other) && this.tapeOver(other, bounds))
+      page?.strokes.some((other) => isTape(other) && this.tapeOver(other, bounds)) ||
+      // Ink on a board's lower layer goes under the layers above it.
+      (page !== undefined && !onTopLayer(page, stroke, this.hiddenLayersOf(page.id)))
     ) {
       this.invalidateRegion(pageIndex, bounds);
       return;
@@ -3950,6 +4128,11 @@ export interface ThumbnailOptions {
   /** Paint only annotations on a transparent canvas, for PDF composition. */
   transparent?: boolean;
   usePressure: boolean;
+  /**
+   * A board's layers to leave out, as this device hides them (FineNotes#440);
+   * absent paints every layer, as the Companion PDF does.
+   */
+  hiddenLayers?: ReadonlySet<string>;
   highlighterAlpha?: number;
   paper?: PaperTheme;
   /** Draws the page's placed images; without one they are left out. */
@@ -4062,14 +4245,20 @@ export function renderPageThumbnail(
     );
   }
   const alpha = options.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
+  // A board's layers bottom first, each under-ink part then its ink; a page
+  // without layers is one. With `parts` the ink is drawn elsewhere, so the
+  // layers are one stack. What lies over the ink is the shown layers' all.
+  const hidden = options.hiddenLayers ?? new Set<string>();
+  const sheets = options.parts ? [withShownLayers(page, hidden)] : paintLayers(page, hidden);
+  page = withShownLayers(page, hidden);
   // A sticky note is shown as the page is, so its ink, text and paper follow the page's look.
   const notes = noteIdsOf(page.images);
-  const pictures = (front: boolean): void => {
-    for (const image of page.images) {
+  const pictures = (sheet: Page, front: boolean): void => {
+    for (const image of sheet.images) {
       if ((image.front === true) !== front) continue;
       const inkOnNote = image.sticky
         ? () => {
-            for (const stroke of page.strokes) {
+            for (const stroke of sheet.strokes) {
               if (stroke.onSticky !== image.id) continue;
               fillStroke(
                 ctx,
@@ -4092,34 +4281,40 @@ export function renderPageThumbnail(
       );
     }
   };
-  if (under) {
-    pictures(false);
+  const underInk = (sheet: Page): void => {
+    pictures(sheet, false);
     // Tables lie under the ink, so handwriting in a cell shows over its lines.
-    for (const table of page.tables ?? []) paintTable(ctx, table, look.night);
+    for (const table of sheet.tables ?? []) paintTable(ctx, table, look.night);
     // So do graphs: a note written over a curve shows over it.
-    for (const graph of page.graphs ?? []) {
+    for (const graph of sheet.graphs ?? []) {
       paintGraph(ctx, graph, { level: k, night: look.night, paper: look.paper });
     }
     // And typed equations, over the graphs.
-    for (const equation of page.equations ?? []) paintEquation(ctx, equation, look.night);
-    // And the arrows joining shapes.
-    paintConnectors(ctx, page, look.night);
+    for (const equation of sheet.equations ?? []) paintEquation(ctx, equation, look.night);
+    // And the arrows joining shapes, routed against the whole page.
+    paintConnectors(
+      ctx,
+      sheet === page ? page : { ...page, connectors: sheet.connectors },
+      look.night,
+    );
+  };
+  for (const sheet of sheets) {
+    if (under) underInk(sheet);
+    // The ink itself: neither part has it, the export draws it in vectors between them.
+    if (!over || options.parts) continue;
+    for (const stroke of sheet.strokes) {
+      if (isNoteInk(stroke, notes) || isTape(stroke)) continue;
+      fillStroke(ctx, stroke.pts, styleOf(stroke, options.usePressure), alpha, inkShade(look));
+    }
   }
   if (!over) {
     ctx.restore();
     return;
   }
-  // The ink itself: neither part has it, the export draws it in vectors between them.
-  if (!options.parts) {
-    for (const stroke of page.strokes) {
-      if (isNoteInk(stroke, notes) || isTape(stroke)) continue;
-      fillStroke(ctx, stroke.pts, styleOf(stroke, options.usePressure), alpha, inkShade(look));
-    }
-  }
   // Handwriting made a checklist item has its box beside it, in its ink colour.
   for (const task of page.tasks ?? []) paintTaskBox(ctx, page, task, look.night);
   // A picture in front of the ink (a sticker on handwriting), under the text.
-  pictures(true);
+  pictures(page, true);
 
   // Over the ink, as on the page, where the text boxes are DOM above the ink
   // canvas: a filled shape is a ground the text sits on, and a filled box

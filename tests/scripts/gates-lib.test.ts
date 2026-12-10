@@ -5,6 +5,8 @@ import {
   lastLines,
   noteLines,
   parseGateArgs,
+  parseScriptCommand,
+  scheduleSteps,
   selectSteps,
   stepLine,
 } from "../../scripts/gates-lib.mjs";
@@ -42,18 +44,24 @@ describe("parseGateArgs", () => {
       only: null,
       skip: [],
       keepGoing: false,
+      serial: false,
+      noCache: false,
       list: false,
       help: false,
       errors: [],
     });
   });
 
-  it("reads --only and --skip, spaced or with =", () => {
+  it("reads --only, --skip, --serial, and --no-cache", () => {
     expect(parseGateArgs(["--only", "lint,test"]).only).toEqual(["lint", "test"]);
     expect(parseGateArgs(["--only=lint, test"]).only).toEqual(["lint", "test"]);
     expect(parseGateArgs(["--skip", "build", "--skip=test"]).skip).toEqual(["build", "test"]);
-    expect(parseGateArgs(["--keep-going", "--skip", "build"])).toMatchObject({
+    expect(
+      parseGateArgs(["--keep-going", "--serial", "--no-cache", "--skip", "build"]),
+    ).toMatchObject({
       keepGoing: true,
+      serial: true,
+      noCache: true,
       skip: ["build"],
     });
   });
@@ -110,5 +118,22 @@ describe("what the gates print", () => {
   it("writes one aligned line per step", () => {
     expect(stepLine("lint", true, 12.34)).toBe("lint              ok        12.3s");
     expect(stepLine("typecheck", false, 3)).toBe("typecheck         FAILED     3.0s");
+  });
+});
+
+describe("scheduleSteps and parseScriptCommand", () => {
+  it("puts the slowest steps first so parallel runs finish sooner", () => {
+    const ordered = scheduleSteps(STEPS).map((step) => step.name);
+    expect(ordered[0]).toBe("lint-review");
+    expect(ordered.indexOf("test")).toBeLessThan(ordered.indexOf("file-size"));
+  });
+
+  it("splits simple commands and rejects shell syntax", () => {
+    expect(parseScriptCommand("eslint . --max-warnings 0")).toEqual({
+      cmd: "eslint",
+      args: [".", "--max-warnings", "0"],
+    });
+    expect(parseScriptCommand("tsc --noEmit && node esbuild.config.mjs")).toBeNull();
+    expect(parseScriptCommand("")).toBeNull();
   });
 });

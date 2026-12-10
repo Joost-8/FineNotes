@@ -17,6 +17,7 @@
  */
 
 import { BLOCK_LABEL, LEGACY_BLOCK_LABEL } from "../constants";
+import { shouldDistrustEmptyOpen } from "../model/empty-open";
 
 /** One read of a notebook file, as the view received it. */
 export interface NoteRead {
@@ -26,11 +27,16 @@ export interface NoteRead {
   bytesOnDisk: number;
   /** Whether a notebook could be decoded from `text`. */
   decoded: boolean;
+  /** True when FineNotes itself just created this empty file (default true for legacy callers). */
+  justCreated?: boolean;
+  /** True when a sibling `Pages/` folder exists beside the file. */
+  hasSiblingPages?: boolean;
 }
 
 /**
  * Why a read cannot be trusted:
- * - `empty-read`: nothing but whitespace came back from a file that has bytes;
+ * - `empty-read`: nothing but whitespace came back from a file that has bytes
+ *   or was not freshly created by FineNotes;
  * - `unreadable-ink`: the text names an ink block, but no notebook decoded
  *   from it (cut off, corrupt, or from a newer format).
  */
@@ -41,7 +47,16 @@ const BLOCK_OPENERS = [`%%${BLOCK_LABEL}`, `%%${LEGACY_BLOCK_LABEL}`];
 
 /** Why `read` must not be saved over its file, or `null` when it is safe to. */
 export function distrust(read: NoteRead): Distrust | null {
-  if (read.bytesOnDisk > 0 && read.text.trim() === "") return "empty-read";
+  if (
+    shouldDistrustEmptyOpen({
+      text: read.text,
+      bytesOnDisk: read.bytesOnDisk,
+      justCreated: read.justCreated ?? true,
+      hasSiblingPages: read.hasSiblingPages,
+    })
+  ) {
+    return "empty-read";
+  }
   if (!read.decoded && BLOCK_OPENERS.some((opener) => read.text.includes(opener))) {
     return "unreadable-ink";
   }
@@ -61,6 +76,11 @@ export class LoadGuard {
     const reason = distrust(read);
     this.held = reason === null ? null : read.text;
     return reason;
+  }
+
+  /** Explicitly lock the guard on `text` (e.g., when async device-pages decode fails). */
+  hold(text: string): void {
+    this.held = text;
   }
 
   /** True while an untrusted read is held: the note takes no edits. */

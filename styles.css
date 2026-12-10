@@ -1922,6 +1922,52 @@ select.goodobsidian-choice-select {
   outline-color: var(--interactive-accent);
 }
 
+/* A board's bookmarked spots under its thumbnail (FineNotes#440, spot-strip.ts):
+   small pictures, each with the filled ribbon that takes it off. */
+.goodobsidian-thumb-spots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.goodobsidian-thumb-spots.is-hidden {
+  display: none;
+}
+
+button.goodobsidian-thumb-spot.clickable-icon {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border-radius: var(--gob-radius-s);
+  background: transparent;
+  box-shadow: var(--gob-shadow-paper);
+  overflow: hidden;
+}
+
+.goodobsidian-thumb-spot-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--gob-paper);
+}
+
+.goodobsidian-thumb-spot .goodobsidian-thumb-ribbon {
+  height: min(24px, 100%);
+  padding: 0 4px;
+}
+
+.goodobsidian-thumb-spot .goodobsidian-thumb-ribbon svg {
+  max-width: 12px;
+  height: min(16px, 100%);
+}
+
+/* A board file hides the pages' ribbons; a spot's ribbon is how it comes off. */
+.goodobsidian-pagesidebar.is-board .goodobsidian-thumb-spot .goodobsidian-thumb-ribbon {
+  display: flex;
+}
+
 .goodobsidian-thumb-footer {
   display: flex;
   align-items: center;
@@ -2401,8 +2447,9 @@ select.goodobsidian-choice-select {
 
 .goodobsidian-canvas-dry {
   z-index: 1;
-  /* It reaches past the view and follows a scroll by a transform (Renderer.useOverscan). */
+  /* It reaches past the view and follows a scroll or pinch by a transform (Renderer.useOverscan). */
   will-change: transform;
+  transform-origin: 0 0;
 }
 
 .goodobsidian-canvas-wet {
@@ -2515,6 +2562,11 @@ select.goodobsidian-choice-select {
 /* Off screen mid-zoom: placed again when the zoom ends (syncTextBoxes). */
 .goodobsidian-page-textbox.is-parked {
   display: none;
+}
+
+/* On a board layer other than the one the tools write on: seen, not touched (#440). */
+.goodobsidian-page-textbox.is-off-layer {
+  pointer-events: none;
 }
 
 .goodobsidian-page-textbox:focus-within,
@@ -6108,6 +6160,61 @@ button.goodobsidian-import-help-toggle.clickable-icon {
   color: var(--text-faint);
 }
 
+/* "Picture": the image icon on an empty cover, then the chosen picture, cropped as the cover draws it. */
+.goodobsidian-template-preview.goodobsidian-cover-picture {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--text-muted);
+}
+
+/* Before a picture is chosen it is an empty outline, as "No cover" is; selected, it keeps the shared ring. */
+.goodobsidian-template-card:not(.is-selected) .goodobsidian-cover-picture:not(.has-picture) {
+  border: 1.5px dashed var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.goodobsidian-cover-picture > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* My covers: the pictures used before; the small ✕ takes one off the list. */
+.goodobsidian-coverpicker-mine-cell {
+  position: relative;
+  flex: none;
+}
+
+.goodobsidian-coverpicker-mine.is-empty {
+  display: none;
+}
+
+button.goodobsidian-coverpicker-mine-forget.clickable-icon {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--background-primary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-muted);
+}
+
+/* A 44 px target round the small mark, as the colour dots have. */
+.goodobsidian-coverpicker-mine-forget::before {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+.goodobsidian-addpage.goodobsidian-imagemenu-cover {
+  z-index: calc(var(--layer-modal, 50) + 1);
+}
+
 .goodobsidian-coverpicker-colors {
   display: flex;
   flex-wrap: wrap;
@@ -9110,8 +9217,62 @@ textarea.goodobsidian-chat-input:focus-visible {
   border-color: transparent;
 }
 
-.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate {
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-rotate,
+.goodobsidian-selection-frame.is-connector .goodobsidian-image-handle.is-corner {
   display: none;
+}
+
+/* On-shape weight-preserving side resize pills (top/right/bottom/left on the
+   shape's outline, distinct from the outer corner scaling squares). */
+.goodobsidian-shape-sides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-shape-sides.is-hidden {
+  display: none;
+}
+
+.goodobsidian-shape-side {
+  position: absolute;
+  box-sizing: border-box;
+  width: 14px;
+  height: 6px;
+  border: 1.5px solid var(--interactive-accent);
+  border-radius: 99px;
+  background: var(--gob-mark);
+  box-shadow: var(--gob-shadow-mark);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.goodobsidian-shape-side::before {
+  content: "";
+  position: absolute;
+  inset: -19px -15px;
+}
+
+.goodobsidian-shape-side.is-upright {
+  width: 6px;
+  height: 14px;
+}
+
+.goodobsidian-shape-side.is-upright::before {
+  inset: -15px -19px;
+}
+
+.goodobsidian-shape-side.is-dragging {
+  width: 16px;
+  height: 8px;
+  border-color: var(--gob-mark);
+  background: var(--interactive-accent);
+}
+
+.goodobsidian-shape-side.is-upright.is-dragging {
+  width: 8px;
+  height: 16px;
 }
 
 /* A connector's other handles (Goodnotes' curved and elbow connectors): a
@@ -19370,10 +19531,41 @@ button.goodobsidian-library-star:active {
   stroke-linejoin: round;
 }
 
-.goodobsidian-connector-mark-end {
-  fill: var(--background-primary);
+.goodobsidian-connector-snap-guide {
   stroke: var(--interactive-accent);
-  stroke-width: 2px;
+  stroke-width: 1px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.7;
+}
+
+.goodobsidian-connector-pills {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.goodobsidian-connector-pills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-connector-pill {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.goodobsidian-connector-pill.is-upright {
+  cursor: ew-resize;
+}
+
+.goodobsidian-connector-pill::before {
+  content: "";
+  position: absolute;
+  inset: -18px -12px;
+}
+
+.goodobsidian-connector-pill.is-upright::before {
+  inset: -12px -18px;
 }
 
 /* The eraser pill's titles ("Standard", "All ink") only while it rests along
@@ -27344,4 +27536,119 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 }
 .goodobsidian-dock-preview.is-dock-right {
   right: var(--gob-dock-edge, 0px);
+}
+
+/* A board's layers (FineNotes#440): the panel (layers-panel.ts), its rows
+   on the ⋯ panel's look, and the bar's Layers button (layers-button.ts),
+   whose badge is the active layer's number. */
+.goodobsidian-layers-head {
+  position: relative;
+}
+.goodobsidian-layers-head .goodobsidian-layers-add {
+  position: absolute;
+  top: -6px;
+  right: 0;
+}
+.goodobsidian-more .goodobsidian-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--gob-touch);
+  padding: 0 4px 0 12px;
+  font-size: var(--font-ui-medium);
+  cursor: pointer;
+}
+.goodobsidian-more .goodobsidian-layer-row.is-active {
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
+}
+.goodobsidian-layer-row .goodobsidian-more-label,
+.goodobsidian-layer-row .goodobsidian-layer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goodobsidian-layer-row.is-off .goodobsidian-more-label {
+  opacity: 0.5;
+}
+.goodobsidian-layer-lock {
+  display: flex;
+  opacity: 0.6;
+}
+.goodobsidian-layer-row button.goodobsidian-layer-eye {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  color: inherit;
+}
+/* Held and let go: a red block where the eye was; a tap deletes the layer. */
+.goodobsidian-layer-row button.goodobsidian-layer-delete {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--gob-tool-radius);
+  background: var(--background-modifier-error);
+  color: var(--text-on-accent);
+}
+.goodobsidian-layer-row button.goodobsidian-layer-delete:hover {
+  background: var(--background-modifier-error-hover);
+  color: var(--text-on-accent);
+}
+.goodobsidian-more .goodobsidian-layer-row.is-lifted {
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--gob-shadow-sheet);
+}
+.goodobsidian-toolbar button.goodobsidian-layers-button {
+  position: relative;
+}
+.goodobsidian-toolbar button[data-layer-number]::before {
+  content: attr(data-layer-number);
+  position: absolute;
+  right: 1px;
+  bottom: 2px;
+  min-width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--gob-sheet-bg);
+  box-shadow: 0 0 0 1px var(--gob-line);
+  color: var(--text-normal);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.goodobsidian-layers-button.is-refusing {
+  animation: goodobsidian-layers-shake 0.36s ease-in-out;
+}
+.goodobsidian-layers-button.is-ringing {
+  animation: goodobsidian-layers-ring 0.6s ease-out;
+}
+@keyframes goodobsidian-layers-shake {
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+@keyframes goodobsidian-layers-ring {
+  from {
+    box-shadow: 0 0 0 0 hsla(var(--interactive-accent-hsl), 0.6);
+  }
+  to {
+    box-shadow: 0 0 0 10px hsla(var(--interactive-accent-hsl), 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .goodobsidian-layers-button.is-refusing,
+  .goodobsidian-layers-button.is-ringing {
+    animation-duration: 1ms;
+  }
 }

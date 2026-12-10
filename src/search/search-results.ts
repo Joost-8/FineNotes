@@ -19,6 +19,7 @@ import {
   foldedOf,
   matchFolded,
   matchingPages,
+  queryTerms,
   snippetAt,
 } from "./notebook-search";
 
@@ -45,14 +46,50 @@ export interface ResultList {
  */
 export const MAX_RESULTS = 1000;
 
-/** Every match of `query` in the notebook, a result each (see the file's comment). */
+/**
+ * Every match of `query` in the notebook, a result each (see the file's
+ * comment). When `countAll` is false, stops as soon as `total` exceeds `cap`
+ * (the UI only needs to know whether more than `cap` exist, to show "1000+").
+ */
 export function listResults(
   index: readonly PageText[],
   query: string,
   cap = MAX_RESULTS,
+  countAll = true,
 ): ResultList {
   const results: SearchResult[] = [];
   let total = 0;
+  const terms = queryTerms(query);
+  if (terms.length === 0) return { results, total };
+  // Single-word query with early exit: no phrase ranking, scan page by page
+  // and stop as soon as we know there are more than `cap` matches.
+  if (!countAll && terms.length === 1) {
+    const term = terms[0];
+    const len = term.length;
+    for (const page of index) {
+      const nth: Record<SourceKind, number> = { handwriting: 0, text: 0, pdf: 0 };
+      for (const source of page.sources) {
+        const folded = foldedOf(source);
+        const text = folded.text;
+        let at = text.indexOf(term, 0);
+        while (at >= 0) {
+          total++;
+          const n = nth[source.kind]++;
+          if (results.length >= cap) return { results, total };
+          const result: SearchResult = {
+            pageIndex: page.pageIndex,
+            kind: source.kind,
+            nth: n,
+            snippet: snippetAt(source, folded.map, at, at + len),
+          };
+          if (source.boxId) result.boxId = source.boxId;
+          results.push(result);
+          at = text.indexOf(term, at + len);
+        }
+      }
+    }
+    return { results, total };
+  }
   for (const { page, phrase } of matchingPages(index, query)) {
     const nth: Record<SourceKind, number> = { handwriting: 0, text: 0, pdf: 0 };
     for (const source of page.sources) {
@@ -60,7 +97,10 @@ export function listResults(
       for (const span of matchFolded(folded.text, query, phrase)) {
         total++;
         const n = nth[source.kind]++;
-        if (results.length >= cap) continue;
+        if (results.length >= cap) {
+          if (!countAll) return { results, total };
+          continue;
+        }
         const result: SearchResult = {
           pageIndex: page.pageIndex,
           kind: source.kind,

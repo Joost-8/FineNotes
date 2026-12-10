@@ -31,6 +31,7 @@ import {
   type Ruling,
   type TextBoxElement,
   type Backdrop,
+  type BoardSpotMark,
   POINT_STRIDE,
   pageById,
 } from "./document";
@@ -238,7 +239,7 @@ export function boardGrowth(
  * Grow a board's page by `growth` blocks, as one undo step. Left and top
  * blocks move everything on the page right and down by those blocks (the
  * lasso's {@link TranslateElements} over every element, plus the comments,
- * headings and named regions, which a selection never holds), so it all stays where it was on
+ * headings, named regions and bookmarked spots, which a selection never holds), so it all stays where it was on
  * the paper. `onShift` hears that move, page px, on every apply (`+`) and
  * invert (`-`): the view moves by it, so nothing on screen jumps.
  *
@@ -253,6 +254,7 @@ export class GrowBoard implements Command {
     comments: Array<{ comment: PageComment; x: number; y: number }>;
     sections: Array<{ section: PageSection; x: number; y: number }>;
     regions: Array<{ region: PageRegion; x: number; y: number }>;
+    spots: Array<{ spot: BoardSpotMark; x: number; y: number }>;
   } | null = null;
 
   constructor(
@@ -281,6 +283,7 @@ export class GrowBoard implements Command {
     const comments: Array<{ comment: PageComment; x: number; y: number }> = [];
     const sections: Array<{ section: PageSection; x: number; y: number }> = [];
     const regions: Array<{ region: PageRegion; x: number; y: number }> = [];
+    const spots: Array<{ spot: BoardSpotMark; x: number; y: number }> = [];
     if (dx !== 0 || dy !== 0) {
       move = new TranslateElements(
         page.id,
@@ -312,8 +315,14 @@ export class GrowBoard implements Command {
         region.x += dx;
         region.y += dy;
       }
+      // Bookmarked spots (FineNotes#440) stay on what they showed.
+      for (const spot of page.spots ?? []) {
+        spots.push({ spot, x: spot.x, y: spot.y });
+        spot.x += dx;
+        spot.y += dy;
+      }
     }
-    this.applied = { geometry, move, comments, sections, regions };
+    this.applied = { geometry, move, comments, sections, regions, spots };
     if (dx !== 0 || dy !== 0) this.onShift?.(dx, dy);
   }
 
@@ -337,6 +346,10 @@ export class GrowBoard implements Command {
     for (const { region, x, y } of applied.regions) {
       region.x = x;
       region.y = y;
+    }
+    for (const { spot, x, y } of applied.spots) {
+      spot.x = x;
+      spot.y = y;
     }
     const { x, y } = this.shift;
     this.onShift?.(-x, -y);
@@ -421,6 +434,7 @@ export function boardDrawing(
     ...(copy.comments ?? []),
     ...(copy.sections ?? []),
     ...(copy.regions ?? []),
+    ...(copy.spots ?? []),
   ]) {
     item.x -= box.x;
     item.y -= box.y;

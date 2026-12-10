@@ -37,10 +37,11 @@ import {
   orderKeyAt,
 } from "./device-pages-union";
 import { metaFileText, pageFileText, payloadHash, payloadHashSteps } from "./device-pages";
+import { normalizeVaultPathKey } from "./empty-open";
 import { type Steps, finish } from "./steps";
 import { type FormatFeature, payloadLabel } from "./format-features";
 import { orderKeys } from "./order-keys";
-import { type VersionVector, joinVersionVectors, readDot } from "./provenance";
+import { type VersionVector, covers, joinVersionVectors, readDot } from "./provenance";
 import {
   encodeDocumentWith,
   inkFileText,
@@ -65,15 +66,20 @@ interface PageState {
   elsewhere: Set<string>;
   /** This device's tombstones on the page, by `elementKey`. */
   tomb: Map<string, Tombstone>;
-  /** The page's register as shown: order key, clock, and its fields as JSON. */
+  /** Per-page version vector actually observed on this page's files. */
+  pageVv: VersionVector;
+  /** The page's register as shown: order key, clock, its fields as JSON, and per-field clocks. */
   key: string;
   c: number;
   fields: string;
+  fc: Record<string, number>;
   /** The whole stored page as JSON when last looked at (undefined: not yet). */
   pageJson?: string;
   /** This device's file for the page: its rev, and its content (rev and vector left out). */
   rev: number;
   body: string;
+  /** True after a failed write so the next save re-emits this page even if `changed` omits it. */
+  needsWrite?: boolean;
 }
 
 /** A page entry as this device's meta holds it. */
@@ -196,6 +202,10 @@ export class DevicePagesWriter {
   private clock: number;
   /** The rev and hash of each page file this device wrote, by page id. */
   private readonly files = new Map<string, { rev: number; hash: string }>();
+  /** The rev and hash last confirmed written to disk (commit-after-write rollback base). */
+  private readonly committedFiles = new Map<string, { rev: number; hash: string }>();
+  /** File names -> page ids emitted by the most recent `save()`, awaiting `commit()`. */
+  private readonly lastBatch = new Map<string, string>();
   /** What the notebook includes of every device. */
   private vv: VersionVector;
   /** The meta must be written at the next save, changed or not (after a failed write). */
@@ -207,6 +217,7 @@ export class DevicePagesWriter {
     doc: InkDocument,
     union: Pick<DevicePagesUnion, "detail" | "vv" | "settingsClock" | "clock"> | null,
     sources: DevicePagesSources | null,
+    canGcTombstones = true,
   ) {
     this.vv = union?.vv ?? {};
     this.clock = union?.clock ?? 0;
@@ -222,7 +233,10 @@ export class DevicePagesWriter {
           ...entry.fields,
         });
       }
-      for (const [page, file] of Object.entries(mine.files)) this.files.set(page, file);
+      for (const [page, file] of Object.entries(mine.files)) {
+        this.files.set(page, file);
+        this.committedFiles.set(page, file);
+      }
       if (mine.settings) this.settings = { c: mine.settings.c, head: { ...mine.settings.head } };
       dots.raiseTo(mine.vv[device] ?? 0);
     }
@@ -255,27 +269,39 @@ export class DevicePagesWriter {
       const said = this.files.get(page.id);
       if (file && (said?.rev !== file.rev || said.hash !== file.hash)) {
         this.files.set(page.id, { rev: file.rev, hash: file.hash });
+        this.committedFiles.set(page.id, { rev: file.rev, hash: file.hash });
         this.forceMeta = true;
       }
-      // This device's erase records, but only those still needed: one whose
-      // element no other copy holds any more (its device saw the erase and
-      // let it go) hides nothing and goes at the page's next write. A record
-      // of the legacy notebook's ink stays, since that copy never changes.
+      // Safe tombstone retention (NEON-SYNC-REVIEW §4.2.2):
+      // Never drop a tombstone while syncing or when conflict copies exist, and
+      // keep own-element tombstones so conflict copies or backup rollbacks can
+      // never resurrect erased ink. Only GC peer tombstones once no other source
+      // holds the element AND every peer meta's vv covers the tombstone's target.
+      const peerMetas = (sources?.metas ?? []).filter((m) => m.device !== device);
       const tomb = new Map<string, Tombstone>();
       for (const entry of file?.tomb ?? []) {
         const key = elementKey(entry.l ?? "", entry.id);
         const held = detail?.holders.get(key);
-        const needed =
+        const heldElsewhere =
           entry.l === undefined || !detail || [...(held ?? [])].some((holder) => holder !== device);
+        const isOwnElement = readDot(entry.id)?.device === device;
+        const targetDot = entry.d ?? entry.id;
+        const allPeersSaw =
+          canGcTombstones &&
+          peerMetas.length > 0 &&
+          peerMetas.every((meta) => !readDot(targetDot) || covers(meta.vv, targetDot));
+        const needed = !canGcTombstones || isOwnElement || heldElsewhere || !allPeersSaw;
         if (needed) tomb.set(key, entry);
       }
       const state: PageState = {
         known,
         elsewhere,
         tomb,
+        pageVv: detail?.pageVv ?? {},
         key: detail?.key ?? "",
         c: detail?.c ?? 0,
         fields: fieldsJson(stored),
+        fc: {},
         rev: file?.rev ?? this.files.get(page.id)?.rev ?? 0,
         body: "",
       };
@@ -291,8 +317,9 @@ export class DevicePagesWriter {
     doc: InkDocument,
     sources: DevicePagesSources,
     union: DevicePagesUnion,
+    canGcTombstones = union.stale.length + union.missing.length + union.unlisted.length === 0,
   ): DevicePagesWriter {
-    return new DevicePagesWriter(device, dots, doc, union, sources);
+    return new DevicePagesWriter(device, dots, doc, union, sources, canGcTombstones);
   }
 
   /**
@@ -348,8 +375,13 @@ export class DevicePagesWriter {
       let state = this.pages.get(page.id);
       // Made-up pages carry no place.
       const key = keyOf.get(page.id) ?? state?.key ?? "";
-      // Made-up pages are looked at every time; the notebook's, when named.
-      const named = !page.real || changed === null || changed.has(page.id) || !state;
+      // Made-up pages are looked at every time; the notebook's, when named or awaiting retry.
+      const named =
+        !page.real ||
+        changed === null ||
+        changed.has(page.id) ||
+        !state ||
+        state.needsWrite === true;
       if (state && !named) {
         // Not named as changed: only its place may have moved.
         if (key !== state.key) {
@@ -362,27 +394,31 @@ export class DevicePagesWriter {
       const stored = page.stored();
       // The page as stored, whole: when it is as it was, nothing on it changed.
       const pageJson = JSON.stringify(stored);
-      if (state?.pageJson === pageJson && key === state.key) return;
+      if (!state?.needsWrite && state?.pageJson === pageJson && key === state.key) return;
       if (!state) {
         state = {
           known: new Map(),
           elsewhere: new Set(),
           tomb: new Map(),
+          pageVv: {},
           key: "",
           c: 0,
           fields: "",
+          fc: {},
           rev: this.files.get(page.id)?.rev ?? 0,
           body: "",
         };
         this.pages.set(page.id, state);
       }
       state.pageJson = pageJson;
-      // The page's register: its place and fields.
+      // The page's register: its place and fields (with per-field clocks `fc`).
       const fields = fieldsJson(stored);
       if (fields !== state.fields || key !== state.key) {
+        const prev = JSON.parse(state.fields || "{}") as Record<string, unknown>;
+        const next = JSON.parse(fields || "{}") as Record<string, unknown>;
         state.fields = fields;
         state.key = key;
-        this.setEntry(page.id, state);
+        this.setEntry(page.id, state, prev, next);
         metaChanged = true;
       }
       // Its elements: changed ones get a fresh dot; erased ones a tombstone where needed.
@@ -399,7 +435,7 @@ export class DevicePagesWriter {
       for (const [key, known] of [...state.known]) {
         if (seen.has(key)) continue;
         state.known.delete(key);
-        if (!state.elsewhere.has(key)) continue;
+        // Explicit tombstone even for own elements (Invariant I1: absence is never deletion).
         const [list, id] = key.split("\u0000");
         state.tomb.set(key, { id, l: list, ...(known.d !== undefined ? { d: known.d } : {}) });
       }
@@ -432,15 +468,22 @@ export class DevicePagesWriter {
     }
 
     const vv = vvNow();
+    this.lastBatch.clear();
     for (const { id, state, body, page } of bodies) {
       state.rev += 1;
       state.body = body;
+      state.needsWrite = false;
       const content = JSON.parse(body) as Record<string, unknown>;
-      const json = { dev: this.device, page: id, rev: state.rev, vv, ...content };
+      // Stamp per-page vv so out-of-order delivery never claims causality over unseen pages.
+      const pageVv = joinVersionVectors(state.pageVv, { [this.device]: this.dots.last });
+      state.pageVv = pageVv;
+      const json = { dev: this.device, page: id, rev: state.rev, vv: pageVv, ...content };
       const features: FormatFeature[] = page.features();
       const payload = labelledPayload(json, features);
+      const name = pageFileName(id, this.device);
       this.files.set(id, { rev: state.rev, hash: payloadHash(payload) });
-      writes.push({ name: pageFileName(id, this.device), text: pageFileText(payload) });
+      this.lastBatch.set(name, id);
+      writes.push({ name, text: pageFileText(payload) });
       metaChanged = true;
     }
     if (metaChanged || this.forceMeta) writes.push(this.metaWrite(vv));
@@ -449,14 +492,29 @@ export class DevicePagesWriter {
   }
 
   /** This device's entry for a page: its place and fields as `state` has them, at a new clock. */
-  private setEntry(id: string, state: PageState): void {
+  private setEntry(
+    id: string,
+    state: PageState,
+    prevFields?: Record<string, unknown>,
+    nextFields?: Record<string, unknown>,
+  ): void {
     this.clock += 1;
     state.c = this.clock;
+    if (prevFields && nextFields) {
+      for (const name of PAGE_FIELDS) {
+        if (JSON.stringify(prevFields[name]) !== JSON.stringify(nextFields[name])) {
+          state.fc[name] = this.clock;
+        }
+      }
+    }
+    const parsedFields =
+      nextFields ?? (JSON.parse(state.fields || "{}") as Record<string, unknown>);
     this.entries.set(id, {
       id,
       key: state.key,
       c: state.c,
-      ...(JSON.parse(state.fields || "{}") as Record<string, unknown>),
+      ...parsedFields,
+      ...(Object.keys(state.fc).length > 0 ? { fc: { ...state.fc } } : {}),
     });
   }
 
@@ -476,12 +534,56 @@ export class DevicePagesWriter {
   }
 
   /**
-   * A write failed: every page file and the meta are written again whole at
-   * the next save, so nothing this device holds stays off the disk.
+   * Confirm that `writtenNames` (or all files from the last `save()`) landed on
+   * disk so future rollbacks keep them committed.
    */
-  unwritten(): void {
-    // Only pages with a file of this device: the others hold nothing of it.
-    for (const state of this.pages.values()) if (state.rev > 0) state.body = "";
+  commit(writtenNames?: ReadonlySet<string>): void {
+    if (!writtenNames) {
+      for (const [id, entry] of this.files) this.committedFiles.set(id, entry);
+      this.lastBatch.clear();
+      return;
+    }
+    for (const [name, id] of this.lastBatch) {
+      if (!writtenNames.has(name)) continue;
+      const entry = this.files.get(id);
+      if (entry) this.committedFiles.set(id, entry);
+    }
+  }
+
+  /**
+   * A write failed: roll back uncommitted file metadata so `_meta` never
+   * advertises a file that failed to land, clear `pageJson`/`body`, and mark
+   * affected pages `needsWrite` so the next save retries them even when
+   * `changed` is narrow.
+   */
+  unwritten(writtenNames?: ReadonlySet<string>): void {
+    if (writtenNames && writtenNames.size > 0) this.commit(writtenNames);
+    if (writtenNames && this.lastBatch.size > 0) {
+      for (const [name, id] of this.lastBatch) {
+        if (writtenNames.has(name)) continue;
+        const committed = this.committedFiles.get(id);
+        if (committed) this.files.set(id, committed);
+        else this.files.delete(id);
+        const state = this.pages.get(id);
+        if (state) {
+          state.body = "";
+          state.pageJson = undefined;
+          state.needsWrite = true;
+        }
+      }
+    } else {
+      const batchIds = new Set(this.lastBatch.values());
+      this.files.clear();
+      for (const [id, entry] of this.committedFiles) this.files.set(id, entry);
+      for (const [id, state] of this.pages) {
+        if (state.rev > 0 || batchIds.has(id)) {
+          state.body = "";
+          state.pageJson = undefined;
+          state.needsWrite = true;
+        }
+      }
+    }
+    this.lastBatch.clear();
     this.forceMeta = true;
   }
 
@@ -545,7 +647,8 @@ export function* movedNotebookSteps(
   loaded: string,
 ): Steps<{ id: string; payload: string } | null> {
   const text = loaded.trim();
-  const id = (yield* payloadHashSteps(`${path}\n${text}`)).slice(0, 8);
+  // Normalize path (NFC + lowercase) so macOS NFD and Windows/iPad NFC converge on one id.
+  const id = (yield* payloadHashSteps(`${normalizeVaultPathKey(path)}\n${text}`)).slice(0, 8);
   const payload = withPagesIdOrNull(text, id);
   return payload === null ? null : { id, payload };
 }

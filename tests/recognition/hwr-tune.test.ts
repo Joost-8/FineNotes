@@ -24,6 +24,11 @@ import {
 
 const BYTES = new Uint8Array(readFileSync("models/grape-2.0.bin"));
 const BASE = parseBundle(BYTES);
+const CURVES_GOLDEN = JSON.parse(
+  readFileSync("tests/recognition/fixtures/hwr-curves-golden.json", "utf8"),
+) as { bundle: string };
+const CURVES = new Uint8Array(Buffer.from(CURVES_GOLDEN.bundle, "base64"));
+const CURVES_MODEL = parseBundle(CURVES);
 
 /** A made-up line: a wave as long as its text. */
 function line(text: string, seed: number): LabelledLine {
@@ -125,29 +130,33 @@ describe("tune", () => {
   }, 120000);
 
   it("leaves out a line too long to learn from, so it cannot size the run's memory", () => {
-    const lines = ["hello", "world", "notes", "ink", "pages", "lines"].map((t, i) => line(t, i));
+    const lines = ["a long road", "go on", "no one", "an old log", "along", "dog"].map((t, i) =>
+      line(t, i),
+    );
     // The same wave for 110 letters: past 400 curves, past any copied practice line.
-    const long = line("x".repeat(110), 9);
-    const model = { input: BASE.meta.input, inputs: BASE.net.inputs };
+    const long = line("a".repeat(110), 9);
+    const model = { input: CURVES_MODEL.meta.input, inputs: CURVES_MODEL.net.inputs };
     expect(
-      prepareLine(long, BASE.meta.alphabet, seededRandom(1), false, model)!.frames,
+      prepareLine(long, CURVES_MODEL.meta.alphabet, seededRandom(1), false, model)!.frames,
     ).toBeGreaterThan(TUNE_MAX_CURVES);
-    const result = tune(BYTES, [...lines, long], { steps: 1, batch: 2 });
+    const result = tune(CURVES, [...lines, long], { steps: 1, batch: 2 });
     expect(result!.trained + result!.heldOut).toBe(6);
   }, 120000);
 
   it("must also beat the learned model it would replace (a rival), which is scored on the same lines", () => {
-    const lines = ["hello", "world", "notes", "ink", "pages", "lines"].map((t, i) => line(t, i));
-    const first = tune(BYTES, lines, { steps: 2, batch: 2 })!;
+    const lines = ["a long road", "go on", "no one", "an old log", "along", "dog"].map((t, i) =>
+      line(t, i),
+    );
+    const first = tune(CURVES, lines, { steps: 2, batch: 2 })!;
     // The same run again (same seed) against its own result: it reads exactly
     // as well as the rival, which is not better.
-    const rival = writeBundle(BYTES, first.net, { name: "personal" });
-    const again = tune(BYTES, lines, { steps: 2, batch: 2, rival })!;
+    const rival = writeBundle(CURVES, first.net, { name: "personal" });
+    const again = tune(CURVES, lines, { steps: 2, batch: 2, rival })!;
     expect(again.after).toEqual(first.after);
     expect(again.rival).toEqual(first.after);
     expect(again.better).toBe(false);
     // Bytes that are no model are no rival.
-    const none = tune(BYTES, lines, { steps: 1, batch: 2, rival: new Uint8Array(16) })!;
+    const none = tune(CURVES, lines, { steps: 1, batch: 2, rival: new Uint8Array(16) })!;
     expect(none.rival).toBeUndefined();
     expect(none.better).toBe(none.after.errors < none.before.errors);
   }, 240000);
@@ -168,24 +177,21 @@ describe("the engine's room on a device short of memory", () => {
   });
 
   it("learns exactly the same network in the smaller room", () => {
-    const lines = ["hello", "world", "notes", "ink", "pages", "lines"].map((t, i) => line(t, i));
-    const roomy = tune(BYTES, lines, { steps: 2, batch: 3, deviceMemory: 16 });
-    const lean = tune(BYTES, lines, { steps: 2, batch: 3 });
+    const lines = ["a long road", "go on", "no one", "an old log", "along", "dog"].map((t, i) =>
+      line(t, i),
+    );
+    const roomy = tune(CURVES, lines, { steps: 2, batch: 3, deviceMemory: 16 });
+    const lean = tune(CURVES, lines, { steps: 2, batch: 3 });
     expect(lean!.net).toEqual(roomy!.net);
     expect(lean!.after).toEqual(roomy!.after);
   }, 120000);
 });
 
 describe("tuning a curve model (Grape 2)", () => {
-  const golden = JSON.parse(
-    readFileSync("tests/recognition/fixtures/hwr-curves-golden.json", "utf8"),
-  ) as { bundle: string };
-  const CURVES = new Uint8Array(Buffer.from(golden.bundle, "base64"));
-
   it("learns from its curves and writes a curve model back", () => {
     const texts = ["a long road", "go on", "no one", "an old log", "along", "dog"];
     const lines = texts.map((t, i) => line(t, i));
-    const model = parseBundle(CURVES);
+    const model = CURVES_MODEL;
     const m = { input: model.meta.input, inputs: model.net.inputs };
     const points = prepareLine(lines[0], model.meta.alphabet, seededRandom(1), false)!;
     const curves = prepareLine(lines[0], model.meta.alphabet, seededRandom(1), false, m)!;

@@ -30,10 +30,11 @@ export class StrokeIndex {
 
   /**
    * Strokes the index leaves out: with joined pages, the mirrors
-   * (`canvas/mirrors.ts`), which no tool may act on; tools find their
-   * owners instead. Read whenever a stroke is added.
+   * (`canvas/mirrors.ts`), which no tool may act on (tools find their
+   * owners instead); on a board, the ink off its active layer. Read
+   * whenever a stroke is added.
    */
-  skip: ((stroke: Stroke) => boolean) | null = null;
+  skip: ((stroke: Stroke, pageId: string) => boolean) | null = null;
 
   /** Drop everything known and read `pages` afresh. */
   rebuild(pages: readonly Page[]): void {
@@ -65,7 +66,7 @@ export class StrokeIndex {
 
   /** `stroke` was added to page `pageId`. */
   add(pageId: string, stroke: Stroke): void {
-    if (this.skip?.(stroke)) return;
+    if (this.skip?.(stroke, pageId)) return;
     let grid = this.grids.get(pageId);
     if (!grid) {
       grid = new SpatialIndex();
