@@ -67,6 +67,7 @@ export class PenHoverCursor {
     }
     if (this.frame) this.host.win.cancelAnimationFrame(this.frame);
     this.frame = 0;
+    this.host.removeClass("is-pen-pointer");
     this.el.remove();
   }
 
@@ -75,14 +76,17 @@ export class PenHoverCursor {
     if (event.type === "pointerleave" && event.target !== this.target) return;
     const next = nextPenHoverState(this.state, event, this.followsPress);
     if (next === this.state) return;
+    const wasHidden = this.state.overlay === "hidden";
     if (next.penIsPointer !== this.state.penIsPointer) {
       this.host.toggleClass("is-pen-pointer", next.penIsPointer);
     }
     this.state = next;
-    if (next.overlay !== "hidden") {
-      this.clientX = event.clientX;
-      this.clientY = event.clientY;
+    if (next.overlay === "hidden") {
+      if (!wasHidden) this.show();
+      return;
     }
+    this.clientX = event.clientX;
+    this.clientY = event.clientY;
     this.show();
   }
 
