@@ -7795,6 +7795,7 @@ export class InkView extends TextFileView {
       highlighterAlpha: this.settings.highlighterAlpha,
       notebookTitle: this.notebookTitle(),
       hiddenLayers: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
+      onVisibleThumbnails: (pages) => this.pdfCache?.setVisibleThumbnails(pages),
     };
   }
 
