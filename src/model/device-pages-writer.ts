@@ -29,6 +29,7 @@ import { type DotClock } from "./dot-ids";
 import {
   type DevicePagesSources,
   type DevicePagesUnion,
+  type MetaPageEntry,
   type Tombstone,
   ELEMENT_LISTS,
   PAGE_FIELDS,
@@ -223,14 +224,17 @@ export class DevicePagesWriter {
     this.clock = union?.clock ?? 0;
     this.headC = union?.settingsClock ?? 0;
     const mine = sources?.metas.find((meta) => meta.device === device);
+    const myEntries = new Map<string, MetaPageEntry>();
     if (mine) {
       for (const entry of mine.pages) {
+        myEntries.set(entry.id, entry);
         this.entries.set(entry.id, {
           id: entry.id,
           key: entry.key,
           c: entry.c,
           ...(entry.gone ? { gone: true as const } : {}),
           ...entry.fields,
+          ...(entry.fc && Object.keys(entry.fc).length > 0 ? { fc: { ...entry.fc } } : {}),
         });
       }
       for (const [page, file] of Object.entries(mine.files)) {
@@ -293,6 +297,17 @@ export class DevicePagesWriter {
         const needed = !canGcTombstones || isOwnElement || heldElsewhere || !allPeersSaw;
         if (needed) tomb.set(key, entry);
       }
+      const priorEntry = myEntries.get(page.id);
+      const fc: Record<string, number> = {};
+      if (priorEntry?.fc) {
+        Object.assign(fc, priorEntry.fc);
+      } else if (priorEntry) {
+        // Pre-3.1 meta entries have no per-field map: seed existing fields with the entry clock
+        // so the first subsequent field edit does not drop prior field claims.
+        for (const name of PAGE_FIELDS) {
+          if (priorEntry.fields[name] !== undefined) fc[name] = priorEntry.c;
+        }
+      }
       const state: PageState = {
         known,
         elsewhere,
@@ -301,7 +316,7 @@ export class DevicePagesWriter {
         key: detail?.key ?? "",
         c: detail?.c ?? 0,
         fields: fieldsJson(stored),
-        fc: {},
+        fc,
         rev: file?.rev ?? this.files.get(page.id)?.rev ?? 0,
         body: "",
       };

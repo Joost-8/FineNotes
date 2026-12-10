@@ -551,7 +551,7 @@ import {
   transcriptSidecarPath,
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
-import { copyPage, copyPageLink, pastePageAfter } from "./page-actions";
+import * as pageActions from "./page-actions";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -8500,11 +8500,7 @@ export class InkView extends TextFileView {
     // A PDF's slides are the PDF's: only the marks on one can be cleared.
     if (action !== "clear" && this.refuseOnPdfTab()) return;
     // Not edits: a protected note can still be linked to and copied from.
-    if (action === "copy-link" || action === "copy-page") {
-      if (action === "copy-link") this.copyPageLink(index);
-      else copyPage(this.surface?.document, index);
-      return;
-    }
+    if (pageActions.runReadOnly(action, this.app, this.file, this.surface?.document, index)) return;
     if (this.isProtected()) return;
     const surface = this.surface;
     if (!surface) return;
@@ -8558,7 +8554,7 @@ export class InkView extends TextFileView {
         break;
       }
       case "paste-page":
-        if (!pastePageAfter(surface, index)) return;
+        if (!pageActions.pastePageAfter(surface, index)) return;
         break;
       case "move-up":
       case "move-down": {
@@ -8809,7 +8805,12 @@ export class InkView extends TextFileView {
 
   /** Copy a link that opens this notebook on page `index` (0-based; the page being read). */
   copyPageLink(index = this.surface?.currentPage ?? 0): void {
-    if (this.file) copyPageLink(this.app, this.file, index);
+    if (this.file) pageActions.copyPageLink(this.app, this.file, index);
+  }
+
+  /** Copy an embed link for an inline handwriting page (`hw-…`). */
+  copyPageEmbed(index = this.surface?.currentPage ?? 0): void {
+    pageActions.copyPageEmbedAt(this.app, this.file, this.surface?.document, index);
   }
 
   // --- The ⋯ panel -----------------------------------------------------------
@@ -8834,6 +8835,7 @@ export class InkView extends TextFileView {
     if (!page) return;
     const act = (action: PageAction, at: number, button: HTMLElement = anchor): void =>
       this.pageAction(action, at, button);
+    const cover = page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind);
     this.morePanel = new MorePanel(
       anchor,
       {
@@ -8842,18 +8844,17 @@ export class InkView extends TextFileView {
         // On a board, the bookmark is the spot in view (FineNotes#440).
         bookmarked: this.showingBoard ? spotBookmarkedHere(surface) : page.bookmarked === true,
         titled: page.title !== undefined,
-        cover: page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind),
+        cover,
         single: this.isSinglePage,
+        inlineSketch: pageActions.isInlineSketchPage(page),
         board: this.showingBoard,
         layered: this.showingBoard && hasLayers(page),
         // A PDF's slides are fixed, as a practice file's pages are.
         fixed: this.isPractice || this.onPdfTab,
         clearable: page.strokes.length > 0,
-        ...(page.backdrop.kind !== "pdf" && isCoverRuling(page.backdrop.kind)
-          ? {}
-          : {
-              margin: { side: marginSideOf(marginOf(page)), percent: marginPercentOf(page) },
-            }),
+        margin: cover
+          ? undefined
+          : { side: marginSideOf(marginOf(page)), percent: marginPercentOf(page) },
         darkPages: surface.paperTheme.night === true,
         darkPdf: this.settings.invertPdfPages !== false,
         desk: {
@@ -8874,16 +8875,12 @@ export class InkView extends TextFileView {
         },
         editTitle: (at) => act("contents", at),
         copyLink: (at) => act("copy-link", at),
+        copyEmbed: (at) => act("copy-embed", at),
         duplicate: (at) => act("duplicate", at),
         // A cover opens its picker on ⋯ itself: the row it was chosen from is gone.
         saveAsTemplate: (at) => void this.savePageAsTemplate(at),
         openMargin: (at) => this.openMarginPopover(at, anchor),
-        changeTemplate: (at) => {
-          const target = doc.pages[at];
-          const cover =
-            !!target && target.backdrop.kind !== "pdf" && isCoverRuling(target.backdrop.kind);
-          act(cover ? "change-cover" : "change-template", at);
-        },
+        changeTemplate: (at) => act(cover ? "change-cover" : "change-template", at),
         goToPage: (at) => surface.goToPage(at, true),
         clear: (at) => act("clear", at),
         remove: (at) => act("delete", at),
