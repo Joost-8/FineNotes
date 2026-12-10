@@ -23,7 +23,7 @@
  * both get wrong — the preview shows exactly the pixels that will be saved.
  */
 
-import { JPEG_QUALITY, fitLongSide, halvingSteps } from "../canvas/image-raster";
+import { fitLongSide, halvingSteps } from "../canvas/image-raster";
 import type { ScanFilter } from "../canvas/scan-filters";
 import type { RoomChoice } from "../model/page-arrange";
 import { type RgbaImage, flattenOnWhite } from "../canvas/scan-raster";
@@ -179,6 +179,9 @@ function encode(canvas: HTMLCanvasElement, mime: string, quality?: number): Prom
   });
 }
 
+/** JPEG quality for scanned pages: higher than regular photos (0.85) to reduce DCT blur around small text. */
+export const SCAN_JPEG_QUALITY = 0.92;
+
 /** Encode a finished, filtered scan for saving (see {@link BW_PNG_BUDGET} for the formats). */
 export async function encodeScan(img: RgbaImage, filter: ScanFilter): Promise<EncodedScan> {
   const canvas = makeCanvas(img.width, img.height);
@@ -187,7 +190,7 @@ export async function encodeScan(img: RgbaImage, filter: ScanFilter): Promise<En
     const { width, height } = img;
     const jpeg = async (): Promise<EncodedScan> => ({
       kind: "image",
-      bytes: await encode(canvas, "image/jpeg", JPEG_QUALITY),
+      bytes: await encode(canvas, "image/jpeg", SCAN_JPEG_QUALITY),
       mime: "image/jpeg",
       ext: "jpg",
       width,

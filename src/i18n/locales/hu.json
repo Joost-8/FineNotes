@@ -892,6 +892,7 @@
   "notebooks.spacing.normal": "Normál",
   "notebooks.spacing.roomy": "Tágas",
   "notebooks.spacing.wide": "Széles",
+  "notebooks.scanFilter.original": "Eredeti",
   "notebooks.scanFilter.colour": "Színes",
   "notebooks.scanFilter.greyscale": "Szürkeárnyalatos",
   "notebooks.scanFilter.bw": "Fekete-fehér",

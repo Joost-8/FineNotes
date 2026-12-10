@@ -880,6 +880,7 @@
   "notebooks.spacing.normal": "보통",
   "notebooks.spacing.roomy": "여유 있게",
   "notebooks.spacing.wide": "넓게",
+  "notebooks.scanFilter.original": "원본",
   "notebooks.scanFilter.colour": "컬러",
   "notebooks.scanFilter.greyscale": "회색조",
   "notebooks.scanFilter.bw": "흑백",

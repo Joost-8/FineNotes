@@ -880,6 +880,7 @@
   "notebooks.spacing.normal": "ปกติ",
   "notebooks.spacing.roomy": "โปร่ง",
   "notebooks.spacing.wide": "กว้าง",
+  "notebooks.scanFilter.original": "ต้นฉบับ",
   "notebooks.scanFilter.colour": "สี",
   "notebooks.scanFilter.greyscale": "ระดับสีเทา",
   "notebooks.scanFilter.bw": "ขาวดำ",

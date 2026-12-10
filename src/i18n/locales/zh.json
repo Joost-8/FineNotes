@@ -880,6 +880,7 @@
   "notebooks.spacing.normal": "标准",
   "notebooks.spacing.roomy": "宽松",
   "notebooks.spacing.wide": "很宽",
+  "notebooks.scanFilter.original": "原图",
   "notebooks.scanFilter.colour": "彩色",
   "notebooks.scanFilter.greyscale": "灰度",
   "notebooks.scanFilter.bw": "黑白",

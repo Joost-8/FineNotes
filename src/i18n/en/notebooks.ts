@@ -22,6 +22,7 @@ export const notebooks = {
   "notebooks.spacing.normal": "Normal",
   "notebooks.spacing.roomy": "Roomy",
   "notebooks.spacing.wide": "Wide",
+  "notebooks.scanFilter.original": "Original",
   "notebooks.scanFilter.colour": "Colour",
   "notebooks.scanFilter.greyscale": "Greyscale",
   "notebooks.scanFilter.bw": "Black & white",

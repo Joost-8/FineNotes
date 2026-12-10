@@ -880,6 +880,7 @@
   "notebooks.spacing.normal": "標準",
   "notebooks.spacing.roomy": "ゆったり",
   "notebooks.spacing.wide": "広い",
+  "notebooks.scanFilter.original": "オリジナル",
   "notebooks.scanFilter.colour": "カラー",
   "notebooks.scanFilter.greyscale": "グレースケール",
   "notebooks.scanFilter.bw": "白黒",

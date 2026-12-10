@@ -904,6 +904,7 @@
   "notebooks.spacing.normal": "Normal",
   "notebooks.spacing.roomy": "Aerisit",
   "notebooks.spacing.wide": "Larg",
+  "notebooks.scanFilter.original": "Original",
   "notebooks.scanFilter.colour": "Color",
   "notebooks.scanFilter.greyscale": "Tonuri de gri",
   "notebooks.scanFilter.bw": "Alb-negru",

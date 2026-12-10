@@ -916,6 +916,7 @@
   "notebooks.spacing.normal": "Обычный",
   "notebooks.spacing.roomy": "Свободный",
   "notebooks.spacing.wide": "Широкий",
+  "notebooks.scanFilter.original": "Оригинал",
   "notebooks.scanFilter.colour": "Цветной",
   "notebooks.scanFilter.greyscale": "Оттенки серого",
   "notebooks.scanFilter.bw": "Чёрно-белый",

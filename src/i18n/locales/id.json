@@ -880,6 +880,7 @@
   "notebooks.spacing.normal": "Normal",
   "notebooks.spacing.roomy": "Lega",
   "notebooks.spacing.wide": "Lebar",
+  "notebooks.scanFilter.original": "Asli",
   "notebooks.scanFilter.colour": "Warna",
   "notebooks.scanFilter.greyscale": "Skala abu-abu",
   "notebooks.scanFilter.bw": "Hitam putih",

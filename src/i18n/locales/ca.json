@@ -892,6 +892,7 @@
   "notebooks.spacing.normal": "Normal",
   "notebooks.spacing.roomy": "Espaiós",
   "notebooks.spacing.wide": "Ample",
+  "notebooks.scanFilter.original": "Original",
   "notebooks.scanFilter.colour": "Color",
   "notebooks.scanFilter.greyscale": "Escala de grisos",
   "notebooks.scanFilter.bw": "Blanc i negre",

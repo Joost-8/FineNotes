@@ -892,6 +892,7 @@
   "notebooks.spacing.normal": "Normalt",
   "notebooks.spacing.roomy": "Luftigt",
   "notebooks.spacing.wide": "Brett",
+  "notebooks.scanFilter.original": "Original",
   "notebooks.scanFilter.colour": "Färg",
   "notebooks.scanFilter.greyscale": "Gråskala",
   "notebooks.scanFilter.bw": "Svartvitt",
