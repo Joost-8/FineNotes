@@ -512,6 +512,76 @@ export function rowPageScrollRange(
 }
 
 /**
+ * The scroll y range (screen px) of a zoomed-in row held to page `index`,
+ * the up-and-down twin of {@link rowPageScrollRange}: never more desk above
+ * or below the page than shows beside it. Filled to the pane's width, its
+ * top and foot stop on the pane's edges (FineNotes#449). A row's pages are
+ * centred on its tallest, so the row's own top lies well above a shorter
+ * page; held to the row's range instead, a page half as tall as the
+ * tallest showed a third of the screen of grey above it. A page shorter
+ * than the pane stays centred.
+ */
+export function rowPageScrollRangeY(
+  layout: DocumentLayout,
+  index: number,
+  scale: number,
+  paneWidth: number,
+  paneHeight: number,
+): { min: number; max: number } {
+  const box = layout.boxes[Math.max(0, Math.min(layout.boxes.length - 1, index))];
+  if (!box || !(scale > 0) || !(paneHeight > 0)) return { min: 0, max: 0 };
+  const top = box.y * scale;
+  const foot = (box.y + box.height) * scale;
+  const side = Math.max(0, (paneWidth - box.width * scale) / 2);
+  const min = top - Math.min(top, side);
+  const max = foot + Math.min(Math.max(0, layout.height * scale - foot), side) - paneHeight;
+  if (max >= min) return { min, max };
+  const centred = (top + foot) / 2 - paneHeight / 2;
+  return { min: centred, max: centred };
+}
+
+/**
+ * Where a zoomed-in row held to page `index` comes to rest from `at`: moved
+ * into the page's x range ({@link rowPageScrollRange}) and its y range
+ * ({@link rowPageScrollRangeY}); with `freeY` ("Free page edges") y stays.
+ */
+export function heldPageRest(
+  layout: DocumentLayout,
+  index: number,
+  view: { scale: number; width: number; height: number },
+  at: { x: number; y: number },
+  freeY: boolean,
+): { x: number; y: number } {
+  const { scale, width, height } = view;
+  const into = (v: number, r: { min: number; max: number }): number =>
+    Math.min(r.max, Math.max(r.min, v));
+  const x = into(at.x, rowPageScrollRange(layout, index, scale, width));
+  if (freeY) return { x, y: at.y };
+  return { x, y: into(at.y, rowPageScrollRangeY(layout, index, scale, width, height)) };
+}
+
+/**
+ * The scroll y that shows page `to` of a row as far down as `y` shows page
+ * `from`: pages of another height sit higher or lower in the row.
+ */
+export function rowTurnY(
+  layout: DocumentLayout,
+  from: number,
+  to: number,
+  scale: number,
+  y: number,
+): number {
+  const a = layout.boxes[from];
+  const b = layout.boxes[to];
+  return a && b ? y + (b.y - a.y) * scale : y;
+}
+
+/** Whether a scroll range leaves no room to scroll up or down (under a px). */
+export function noRoomY(bounds: { minY: number; maxY: number }): boolean {
+  return bounds.maxY - bounds.minY <= 1;
+}
+
+/**
  * The scroll x range (screen px, as the scroller counts it) of pages that
  * run down, at `scale` screen px per layout px in a pane `paneWidth` wide.
  * While the widest page fits the pane (at fit-to-width, after the double tap

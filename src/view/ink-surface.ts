@@ -242,6 +242,10 @@ import {
   columnScrollRangeX,
   columnScrollRangeY,
   rowPageScrollRange,
+  rowPageScrollRangeY,
+  heldPageRest,
+  rowTurnY,
+  noRoomY,
   rowScrollInsets,
   rowScrollXForPage,
   rowScrollYForPage,
@@ -5372,7 +5376,7 @@ export class InkSurface {
       imageSelected: () => this.liveImageSelection() !== null,
       groupSelected: () => this.liveSelection() !== null,
       pressMenuOpen: () => this.pressMenu !== null,
-      rowFitsPane: () => this.direction === "horizontal" && this.scroller.bounds.maxY <= 1,
+      rowFitsPane: () => this.direction === "horizontal" && noRoomY(this.scroller.bounds),
     });
     if (!outcome) return false;
     if (outcome.preventDefault) event.preventDefault();
@@ -6554,12 +6558,15 @@ export class InkSurface {
       // Turning pages, the view rests centred on each page (`rowY`), never
       // scrolled up or down: the row's whole range is the pages' centres.
       // Pages down, filled to the pane's width, no desk shows above page 1
-      // or below the last, as none shows beside them (discussion #43).
+      // or below the last, as none shows beside them (discussion #43); held
+      // to a page, its top and foot stop on the pane's edges (FineNotes#449).
       rangeY: !row
         ? columnScrollRangeY(this.pageLayout, scale, this.cssW, this.cssH)
         : this.turnsPages && !this.joined
           ? rowRestRangeY(this.pageLayout, scale, this.cssH)
-          : undefined,
+          : this.heldRow && !this.pinch && !this.freePageEdges
+            ? rowPageScrollRangeY(this.pageLayout, this.heldIndex(), scale, this.cssW, this.cssH)
+            : undefined,
       holdX: (!row || (this.heldRow && !this.pinch)) && this.holdFitWidth(),
       // While a box is typed in, room to lift it above the keyboard: a page
       // that fits the screen (a cover, a single page) has none of its own.
@@ -7247,7 +7254,7 @@ export class InkSurface {
     const row = this.direction === "horizontal";
     // A mouse wheel only turns up and down: across a row of pages whose page
     // fits the pane, that is the only way it can go.
-    const turnWheel = row && Math.abs(dy) > Math.abs(dx) && this.scroller.bounds.maxY <= 1;
+    const turnWheel = row && Math.abs(dy) > Math.abs(dx) && noRoomY(this.scroller.bounds);
     if ((event.shiftKey && dx === 0) || turnWheel) {
       dx = dy;
       dy = 0;
@@ -7386,7 +7393,8 @@ export class InkSurface {
     while (this.doc.pages[to]?.board === true) to += step;
     if (to < 0 || to >= this.doc.pages.length) return;
     const range = rowPageScrollRange(this.pageLayout, to, this.scale, this.cssW);
-    this.glideHeldTo(to, step > 0 ? range.min : range.max, this.scroller.position.y, true);
+    const y = rowTurnY(this.pageLayout, this.heldIndex(), to, this.scale, this.scroller.position.y);
+    this.glideHeldTo(to, step > 0 ? range.min : range.max, y, true);
     this.flashChrome();
     this.requestFrame();
   }
@@ -7401,13 +7409,13 @@ export class InkSurface {
     // The page indicator reports the page change from what is on screen.
     const at = this.rowPointAt(this.cssW / 2, this.cssH / 2);
     if (at) this.heldPage = at.index;
-    const range = rowPageScrollRange(this.pageLayout, this.heldIndex(), this.scale, this.cssW);
-    const { x } = this.scroller.position;
-    const inside = Math.min(range.max, Math.max(range.min, x));
+    const pos = this.scroller.position;
+    const view = { scale: this.scale, width: this.cssW, height: this.cssH };
+    const rest = heldPageRest(this.pageLayout, this.heldIndex(), view, pos, this.freePageEdges);
     // A finger still down carries the gesture on as a pan; its release springs
     // into the new range. Otherwise glide there now, before the range tightens.
-    if (!this.scroller.isDragging && Math.abs(inside - x) > 0.5)
-      this.scroller.snapTo(inside, null, now());
+    if (!this.scroller.isDragging && Math.hypot(rest.x - pos.x, rest.y - pos.y) > 0.5)
+      this.scroller.snapTo(rest.x, rest.y, now());
     this.ensurePaperSize();
     this.requestFrame();
   }

@@ -89,6 +89,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **No grey above a zoomed-in page with pages across**
+  ([FineNotes#449](https://github.com/Joost-8/FineNotes/issues/449)). Zoomed
+  in on a page, its top and foot stop at the screen's edges, as its sides
+  already did. A band of grey used to show above and below every page, and
+  above a page shorter than the notebook's tallest it could fill most of the
+  screen. Turning to a page of another height lands as far down it as you
+  were on the last one.
 - Jumping to a distant page (more than 2 pages away, from the sidebar, Contents, search, or page tabs) now teleports straight to the destination with a brief GPU-only arrival cue instead of gliding through every intermediate page, reuses the sidebar's already-cached thumbnail on frame 1 so there is no blank white flash, and cancels off-screen sidebar thumbnails when scrolling fast.
 - Lower ink latency and fewer stalls between fast letters, especially on older tablets: pen-down caches the surface bounds instead of measuring layout on every sample, pen moves avoid per-sample string/Set allocations and idle ruler listeners, wet-layer repairs stroke plain pens directly with memoised paper shade, stroke lifts defer shape diagnostics and circle-to-lasso hit checks until actually needed and skip full-notebook overlay syncs, and scribble-erase preview backs off only when a slow device takes >2 ms to check (FineNotes#275, FineNotes#287).
 - On Linux, a pen tablet no longer changes the system cursor at every
