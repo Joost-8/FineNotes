@@ -164,6 +164,10 @@ export interface AddPagePopoverOptions {
   paintPaper?: (canvas: HTMLCanvasElement, backdrop: PdfBackdrop, cssWidth: number) => void;
   onPick: (backdrop: Backdrop, position: InsertPosition) => void;
   onMore: (position: InsertPosition) => void;
+  /** Scan paper into pages there (FineNotes#443); without it the row is not offered. */
+  onScan?: (position: InsertPosition) => void;
+  /** Pages from a PDF, or a picture on a page of its own (FineNotes#443); without it the row is not offered. */
+  onFile?: (position: InsertPosition) => void;
   /** Add an endless board among the pages (discussion #160); without it the row is not offered. */
   onBoard?: (position: InsertPosition, ruling: Ruling) => void;
 }
@@ -271,14 +275,10 @@ export class AddPagePopover {
     }
 
     this.el.createDiv({ cls: "goodobsidian-addpage-divider" });
-    const more = this.el.createEl("button", { cls: "goodobsidian-addpage-row clickable-icon" });
-    const icon = more.createSpan({ cls: "goodobsidian-addpage-row-icon" });
-    setIcon(icon, "layout-template");
-    more.createSpan({ text: t("notebooks.picker.more") });
-    more.addEventListener("click", () => {
-      this.close();
-      this.options.onMore(this.position);
-    });
+    this.row("layout-template", t("notebooks.picker.more"), this.options.onMore);
+    // Both open the system picker or camera, so they run inside the tap itself.
+    if (this.options.onScan) this.row("scan-line", t("notebooks.picker.scan"), this.options.onScan);
+    if (this.options.onFile) this.row("image", t("notebooks.picker.fromFile"), this.options.onFile);
     const onBoard = this.options.onBoard;
     if (onBoard) {
       // A board, on the paper of its card: the three a new board offers.
@@ -306,6 +306,17 @@ export class AddPagePopover {
         });
       }
     }
+  }
+
+  /** One row under the cards: an icon and its name; a tap closes the popover and runs `run`. */
+  private row(icon: string, label: string, run: (position: InsertPosition) => void): void {
+    const button = this.el.createEl("button", { cls: "goodobsidian-addpage-row clickable-icon" });
+    setIcon(button.createSpan({ cls: "goodobsidian-addpage-row-icon" }), icon);
+    button.createSpan({ text: label });
+    button.addEventListener("click", () => {
+      this.close();
+      run(this.position);
+    });
   }
 
   private syncSegments(): void {

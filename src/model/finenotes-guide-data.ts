@@ -1282,8 +1282,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Add page",
     words:
-      "add page, new page, insert page, blank page, template, extra page, page before, page after, append page",
-    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), and "More from templates…" for the full picker. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
+      "add page, new page, insert page, blank page, template, extra page, page before, page after, append page, scan, picture as page, image as page, PDF as page",
+    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF\'s pages through Import PDF, or a picture on a page of its own) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
     where:
       "Toolbar › Add page (+); page sidebar › + Add page; page sidebar › a page's ⌄ › Add page before / after.",
     commands: ["add-board"],
@@ -2967,7 +2967,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages",
     what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or a page range ("1-3, 5", in the order typed). Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
     where:
-      'Toolbar › PDF ("Insert PDF") › From files / From vault; file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
+      'Toolbar › PDF ("Insert PDF") › From files / From vault; Toolbar › Add page (+) › From a PDF or picture… (before, after or at the end); file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
     settings: ["imagesFolder"],
     commands: ["import-pdf", "import-vault-pdf"],
   },
@@ -3018,9 +3018,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Scan paper into pages",
     words: "scan, document scanner, camera, photograph page, scan worksheet, CamScanner",
-    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo). On an older single page the scan goes onto it.",
+    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. On an older single page the scan goes onto it.",
     where:
-      'Toolbar › Image ("Insert image") › Scan document; command palette "Scan document into this notebook"',
+      'Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; command palette "Scan document into this notebook"',
     notes: "camera opens on iPad/phone, a file picker for a photo on a computer",
     settings: ["imagesFolder"],
     commands: ["scan-document"],
