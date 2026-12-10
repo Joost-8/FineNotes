@@ -811,6 +811,14 @@ export class PdfBackdropCache {
   private drain(): void {
     if (this.destroyed) return;
     while (this.running.size < MAX_INFLIGHT && this.queue.length) {
+      // On the single-threaded PDF worker, running a second background render
+      // alongside a visible detail patch interleaves them on one core and
+      // doubles time-to-sharp. Let the detail patch finish solo first.
+      if (this.worker?.alive && this.running.size > 0) {
+        let detailRunning = false;
+        for (const r of this.running) if (r.area?.region) detailRunning = true;
+        if (detailRunning) return;
+      }
       const index = this.queue.findIndex((job) => !this.held || !job.background);
       if (index === -1) return;
       const [job] = this.queue.splice(index, 1);

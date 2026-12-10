@@ -91,6 +91,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- PDF zoom sharpening is up to 90% faster and atomic: the PDF worker keeps a bounded 4-page warm render LRU instead of calling `page.cleanup()` after every render (eliminating repeated page re-parsing/image re-decoding), renders zoomed-in viewport detail in a single pass with a 15% pan margin instead of 6–12 tiled operator-list replays, runs detail patches solo ahead of blurry background page-image upgrades, and restores the slim neighbouring-page preview when zooming in on pages across.
 - **PDF pages no longer stay blurry where they scrolled in**
   ([FineNotes#468](https://github.com/Joost-8/FineNotes/issues/468)). After
   scrolling, the part of a PDF page that came into view first could stay

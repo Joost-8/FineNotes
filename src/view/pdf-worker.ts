@@ -69,6 +69,8 @@ let assets = {};
 const docs = new Map();
 const tasks = new Map();
 const pageUsers = new Map();
+const warmPages = new Map();
+const MAX_WARM_PAGES = 4;
 const cancelled = new Set();
 const asks = new Map();
 let nextAsk = 1;
@@ -95,18 +97,32 @@ const doc = (path) => {
   if (!open) throw new Error("PDF not open: " + path);
   return open.promise;
 };
-const usePage = async (path, pageIndex, fn) => {
+const evictWarm = (key) => {
+  const page = warmPages.get(key);
+  if (!page) return;
+  warmPages.delete(key);
+  if (!pageUsers.has(key) && typeof page.cleanup === "function") page.cleanup();
+};
+const keepWarm = (key, page) => {
+  if (warmPages.has(key)) warmPages.delete(key);
+  warmPages.set(key, page);
+  while (warmPages.size > MAX_WARM_PAGES) {
+    evictWarm(warmPages.keys().next().value);
+  }
+};
+const usePage = async (path, pageIndex, fn, warm = false) => {
   const key = path + "\\0" + pageIndex;
   pageUsers.set(key, (pageUsers.get(key) || 0) + 1);
   let page = null;
   try {
-    page = await (await doc(path)).getPage(pageIndex + 1);
+    page = warmPages.get(key) || (await (await doc(path)).getPage(pageIndex + 1));
     return await fn(page);
   } finally {
     const left = (pageUsers.get(key) || 1) - 1;
     if (left <= 0) {
       pageUsers.delete(key);
-      if (page && typeof page.cleanup === "function") page.cleanup();
+      if (warm && page) keepWarm(key, page);
+      else if (page && !warmPages.has(key) && typeof page.cleanup === "function") page.cleanup();
     } else {
       pageUsers.set(key, left);
     }
@@ -153,6 +169,10 @@ self.addEventListener("message", async (event) => {
       const open = docs.get(m.path);
       if (open && --open.users <= 0) {
         docs.delete(m.path);
+        const prefix = m.path + "\\0";
+        for (const key of [...warmPages.keys()]) {
+          if (key.startsWith(prefix)) evictWarm(key);
+        }
         open.promise.then((d) => d.destroy()).catch(() => undefined);
       }
     } else if (m.type === "share") {
@@ -211,7 +231,7 @@ self.addEventListener("message", async (event) => {
           tasks.delete(id);
         }
         return { bitmap: canvas.transferToImageBitmap() };
-      });
+      }, true);
       if (outcome.cancelled) return reply(id, { ok: false, cancelled: true });
       if (outcome.memory) return reply(id, { ok: false, memory: true, error: "No canvas memory" });
       reply(id, { ok: true, bitmap: outcome.bitmap }, [outcome.bitmap]);
