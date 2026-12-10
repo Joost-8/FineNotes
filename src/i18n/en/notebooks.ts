@@ -1716,4 +1716,5 @@ export const notebooks = {
   "notebooks.handwrite.pickFixedPlaceholder": "Choose the notebook for all handwriting…",
   "notebooks.handwrite.fixedMissing":
     "FineNotes: the notebook for all handwriting is gone, so each note gets its own again.",
+  "notebooks.sharedPdf.placeholder": "Folder for the notebook “{name}”…",
 } as const;

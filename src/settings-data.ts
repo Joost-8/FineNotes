@@ -147,6 +147,12 @@ export interface GoodObsidianSettings {
    */
   folderNotebooks: boolean;
   /**
+   * Offer to make a notebook of a PDF shared into the vault (the share
+   * sheet's "Import into vault"): ask which folder, then import it there.
+   * Acts on phones and tablets only; the setting itself syncs everywhere.
+   */
+  promptForSharedPdfs: boolean;
+  /**
    * The dialog's last choices (type, cover, paper, size, orientation). May
    * hold anything, so it is only read through `parseNotebookChoices`.
    */
@@ -736,6 +742,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   showNewNotebookInContextMenu: true,
   showNewNotebookInExplorer: true,
   folderNotebooks: true,
+  promptForSharedPdfs: true,
   pageAppearance: "light",
   handwriteBlocks: "note",
   handwriteBlocksChosen: false,
