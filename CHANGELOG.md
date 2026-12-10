@@ -89,6 +89,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- On Linux, a pen tablet no longer changes the system cursor at every
+  stroke: with the Ink dot or Crosshair cursor, the page now hides the
+  system cursor once while the pen is over it and draws the dot itself, also
+  while you write. This may fix strokes appearing only after the pen lifts
+  under Wayland (FineNotes#427; not yet confirmed there).
 - Rapid pinch-zooming in large PDF notebooks no longer freezes frames: pinch motion scales the dry canvas on the GPU via CSS transforms, skips redundant forced layouts and full-notebook overlay loops while fingers are down, cancels obsolete in-flight PDF detail tiles when a new zoom starts, prioritizes visible detail ahead of off-screen neighbours at rest, and cuts post-zoom sharpen delays.
 - Continuous quick page turns stay smooth on 120 Hz and older tablets: each tile now skips strokes outside its bounds before tracing `Path2D` runs, uncached pages obey the frame budget instead of rasterising every tile in one frame, move-only turn frames prepare the next page ahead of the turn (plain pages only; PDFs stay at rest), and the Input debug overlay throttles DOM reads while moving (FineNotes#201).
 - Search on large PDF notebooks no longer lags, stalls page loading afterwards, or crashes low-memory iPads: the PDF worker cleans up pages after reading and yields background search text to active page renders, search indexing skips annotations/links/operator lists and stops hammering the worker once Search closes, scrolling past already-indexed pages no longer re-indexes them, and folding/matching cuts memory by ~92% and exits early past the 1,000-result cap (discussion #400).

@@ -3121,10 +3121,10 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
   cursor: var(--goodobsidian-pen-cursor-drawing, crosshair);
 }
 
-/* A tablet pen hovering on Linux, whose system arrow ignores the cursors
-   above (FineNotes#266), or on the iPad: the page draws the cursor under the
-   pen (`pen-hover-cursor.ts`) and asks for no cursor of its own. Shown only
-   where the mouse would wear it; Space's hand wins. */
+/* A pen over the page on Linux (its arrow ignores the cursors above, #266) or
+   the iPad: the page draws the pen's cursor (`pen-hover-cursor.ts`) and asks
+   for `none` from the pen's first move until a mouse moves, unchanged by a
+   stroke (#427; after `.is-drawing`, which it beats). Space's hand wins. */
 .goodobsidian-pen-hover-cursor {
   position: absolute;
   top: 0;
@@ -3138,13 +3138,13 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
   will-change: transform;
 }
 
-.goodobsidian-surface.is-pen-hovering:is(.is-ink-cursor, .is-pen-cursor)
+.goodobsidian-surface:is(.is-ink-cursor, .is-pen-cursor)
   .goodobsidian-scroll:not(.is-hand, .is-hand-dragging)
-  ~ .goodobsidian-pen-hover-cursor {
+  ~ .goodobsidian-pen-hover-cursor.is-shown {
   display: block;
 }
 
-.goodobsidian-surface.is-pen-hovering:is(.is-ink-cursor, .is-pen-cursor)
+.goodobsidian-surface.is-pen-pointer:is(.is-ink-cursor, .is-pen-cursor)
   .goodobsidian-scroll:not(.is-hand, .is-hand-dragging) {
   cursor: none;
 }

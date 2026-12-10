@@ -222,6 +222,7 @@ export default defineConfig({
         "src/view/pen-glyphs.ts",
         "src/view/springs.ts",
         "src/view/pen-cursor.ts",
+        "src/view/pen-hover-state.ts",
         "src/view/pointer-hud.ts",
         "src/view/surface-size.ts",
         "src/view/write-hold.ts",
