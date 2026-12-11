@@ -22,6 +22,7 @@ import { type CharReading, charReadings } from "./char-readings";
 import { networkFrames } from "./curves";
 import { type InkStroke, LineTooLongError, lineFeatures } from "./features";
 import { REREAD_MARGIN, type RereadList, rereadOutOfList } from "./lexicon";
+import { isMathsLine, routesMaths } from "./math-route";
 import { type Box, type PageInk, lineStrokes, segmentPage, withStrokeTimes } from "./lines";
 import { type PageLanguage, pageLanguage } from "./page-language";
 import { wordInk } from "./word-ink";
@@ -108,9 +109,17 @@ export interface ReadOptions {
   /**
    * The line is known to be maths (a calculation note's "="): digits, signs
    * and x y f are rewarded, the text language model counts half, and ln log
-   * mod sin cos tan are favoured. Ordinary reading never sets it.
+   * mod sin cos tan are favoured. Ordinary reading leaves it unset, and a
+   * line whose quick reading is mostly digits and signs is then read as
+   * maths anyway (`mathRoute`).
    */
   math?: boolean;
+  /**
+   * Read a line as maths when its quick reading is mostly digits and signs
+   * (math-route.ts), with a model that knows the maths symbols (Grape 3);
+   * default on. Off for a research run that wants the plain reading.
+   */
+  mathRoute?: boolean;
   /** Overrides the bundle's decoder settings. */
   beam?: Partial<BeamOptions>;
   /** A clock in milliseconds (`performance.now` in the worker). */
@@ -278,7 +287,18 @@ function decodeLine(
   const alphabet = bundle.meta.alphabet;
   const lm = options.useLm === false ? null : (options.lm ?? bundle.lm);
   const decoder = { ...bundle.meta.decoder, ...options.beam };
-  const math = options.math === true;
+  // Routed only with the model's own (English) language model, as measured;
+  // a language pack's page reads as before. A routed line gets no ln/log
+  // favour (MATH_BIAS): it was not measured, and "in" beside a date could
+  // turn into "ln".
+  const routed =
+    options.math === undefined &&
+    options.mathRoute !== false &&
+    lm !== null &&
+    lm === bundle.lm &&
+    routesMaths(alphabet) &&
+    isMathsLine(greedy.text);
+  const math = options.math === true || routed;
   let text = greedy.text;
   const read = math && lm ? mathLogp(logp, frames, alphabet) : logp;
   if (lm) {
@@ -289,7 +309,7 @@ function decodeLine(
           alphabet,
           lm,
           { ...decoder, alpha: decoder.alpha * MATH_LM_SCALE },
-          MATH_BIAS,
+          routed ? undefined : MATH_BIAS,
         )
       : beamDecode(logp, frames, alphabet, lm, decoder, biasOf(options));
   }
