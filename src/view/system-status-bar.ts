@@ -1,21 +1,15 @@
 /**
- * The iPad's status bar (clock, battery) under Full screen. Obsidian's iOS
- * app carries Capacitor's StatusBar plugin and hides the bar only in its own
- * phone-only full screen; a notebook shown full screen hides it too.
- *
- * `statusBarHidden` is PURE; `SystemStatusBar` is the thin wrapper that
- * calls the plugin, and only when the wanted state changes.
- */
-
-/**
- * Hide the bar while any tab group shows a notebook full screen, whichever
- * pane has focus: following focus would move a split's whole layout by the
- * bar's height under the pen's first stroke into the notebook (Obsidian
+ * The iPad's status bar (clock, battery). Obsidian's iOS app carries
+ * Capacitor's StatusBar plugin and hides the bar only in its own phone-only
+ * full screen. FineNotes hides it whenever Obsidian is open, while the
+ * setting "Hide the status bar" is on (the default): everywhere, not by the
+ * tab in front, since following focus would move a split's whole layout by
+ * the bar's height under the pen's first stroke into a notebook (Obsidian
  * activates a leaf on `pointerdown`).
+ *
+ * `SystemStatusBar` is the thin wrapper that calls the plugin, and only
+ * when the wanted state changes.
  */
-export function statusBarHidden<G>(groups: ReadonlySet<G>): boolean {
-  return groups.size > 0;
-}
 
 /** What we call of Capacitor's StatusBar plugin. */
 export interface StatusBarPlugin {

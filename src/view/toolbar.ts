@@ -6961,6 +6961,12 @@ export class Toolbar {
         const label = row.querySelector<HTMLElement>(".goodobsidian-popover-label");
         label?.createSpan({ cls: "goodobsidian-beta-tag", text: t("notebooks.importModal.beta") });
       }
+      if (prefs.cursor === "ink") {
+        const list = body.createDiv({ cls: "goodobsidian-switch-list" });
+        switchRow(list, t("toolbar.pen.cursorOutline"), prefs.cursorOutline, (on) =>
+          save({ cursorOutline: on }),
+        );
+      }
     }
     this.choiceMenu<PenOptionsOnWrite>(
       body,
