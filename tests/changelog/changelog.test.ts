@@ -115,6 +115,12 @@ describe("compareVersions", () => {
     expect(compareVersions("1.2.3.9", "1.2.3")).toBe(0);
     expect(compareVersions("1", "0.9.9")).toBeGreaterThan(0);
   });
+
+  it("counts a beta as its release", () => {
+    expect(compareVersions("3.1.0", "3.1.0-beta.1")).toBe(0);
+    expect(compareVersions("3.1.0-beta.2", "3.0.0")).toBeGreaterThan(0);
+    expect(compareVersions("3.1.0", "3.0.1-beta.4")).toBeGreaterThan(0);
+  });
 });
 
 describe("changelogSince", () => {

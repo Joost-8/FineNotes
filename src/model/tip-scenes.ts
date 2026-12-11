@@ -4063,6 +4063,207 @@ const SCENES = {
     written(handwrite("the krebs cycle", 40, 104, 150, 12), 0.54, 0.8),
     icon("check", 210, 98, "accent", 18, { opacity: shownFrom(0.84) }),
   ),
+  // 3.1.0.
+  arrangePage: sc(
+    0.74,
+    desk(),
+    // A pill on the sheet's edge sets a margin: the sheet narrows.
+    box(50, 14, 220, 152, "page", 3, { opacity: shownUntil(0.4) }),
+    box(50, 14, 196, 152, "page", 3, { opacity: shownFrom(0.38) }),
+    group({ x: movedTo(-24, 0.14, 0.38) }, box(266, 78, 8, 26, "accent", 4)),
+    taps(270, 91, [0.1]),
+    // Then the page itself slides to the middle, and a guide says it is equal.
+    group({ x: movedTo(28, 0.48, 0.7) }, box(70, 44, 100, 74, "soft", 2), word(82, 86, 64, 121, 9)),
+    line("M148 14V166", "red", 1, { opacity: between(0.68, 0.92) }),
+  ),
+  roomBelow: sc(
+    0.8,
+    desk(),
+    box(70, 8, 180, 100, "page", 3),
+    word(86, 40, 100, 125, 10),
+    word(86, 64, 130, 126, 10),
+    // The room appears under the page: lined paper to write on.
+    box(70, 110, 180, 58, "page", 3, { opacity: shownFrom(0.28) }),
+    line("M70 110H250", "soft", 1.2, { opacity: shownFrom(0.28) }),
+    group({ opacity: shownFrom(0.3) }, line("M82 128H238M82 144H238M82 160H238", "rule", 1)),
+    written(handwrite("check this", 86, 138, 90, 11), 0.5, 0.82),
+  ),
+  pageMenu: sc(
+    0.8,
+    desk(),
+    group(
+      { rotate: movedTo(90, 0.34, 0.5) },
+      box(24, 20, 56, 78, "page", 3),
+      word(34, 60, 36, 127, 8),
+    ),
+    frame(21, 17, 62, 84, "accent", 5, { opacity: shownUntil(0.9) }),
+    box(24, 112, 56, 56, "page", 3, { opacity: shownFrom(0.78) }),
+    group(
+      { opacity: between(0.1, 0.88) },
+      box(100, 26, 140, 82, "page", 8),
+      frame(100, 26, 140, 82, "soft", 8),
+      typed("Rotate page", 116, 36, 70, "print"),
+      typed("Copy page", 116, 60, 60, "print"),
+      typed("Paste page", 116, 84, 64, "print"),
+    ),
+    taps(170, 46, [0.3]),
+    taps(170, 94, [0.74]),
+  ),
+  textHeight: sc(
+    0.6,
+    box(0, 0, 320, 180, "page", 0),
+    frame(70, 60, 180, 34, "accent", 3, { opacity: shownUntil(0.46) }),
+    frame(70, 60, 180, 70, "accent", 3, { opacity: shownFrom(0.44) }),
+    typed("Cells are the basic unit", 82, 68, 150, "print"),
+    typed("of life.", 82, 86, 40, "print"),
+    // The top pill, and the bottom one that is pulled down.
+    box(148, 56, 24, 7, "accent", 3),
+    group({ y: movedTo(36, 0.2, 0.46) }, box(148, 91, 24, 7, "accent", 3)),
+    taps(160, 95, [0.16]),
+  ),
+  exportClean: sc(
+    0.8,
+    desk(),
+    box(30, 14, 260, 152, "page", 10),
+    frame(30, 14, 260, 152, "soft", 10),
+    [0, 1].flatMap((i): SceneShape[] => [
+      box(48 + i * 80, 34, 66, 94, "soft", 3),
+      line(`M${58 + i * 80} 50H${100 + i * 80}M${58 + i * 80} 60H${96 + i * 80}`, "print", 3),
+      word(56 + i * 80, 96, 50, 128 + i, 9, { opacity: shownUntil(0.34) }),
+    ]),
+    // The pen switch goes dark: the ink leaves the previews.
+    box(224, 40, 36, 36, "accent", 8, { opacity: shownUntil(0.32) }),
+    box(224, 40, 36, 36, "soft", 8, { opacity: shownFrom(0.34) }),
+    icon("pen", 242, 58, "page", 18, { opacity: shownUntil(0.32) }),
+    icon("pen", 242, 58, "print", 18, { opacity: shownFrom(0.34) }),
+    taps(242, 58, [0.3]),
+    box(180, 138, 80, 20, "accent", 6),
+    typed("Export", 202, 141, 36, "page"),
+  ),
+  pdfPassword: sc(
+    0.5,
+    desk(),
+    group(
+      { opacity: shownUntil(0.62) },
+      box(60, 24, 200, 132, "page", 10),
+      frame(60, 24, 200, 132, "soft", 10),
+      icon("lock", 160, 52, "accent", 26),
+      box(84, 78, 152, 26, "soft", 6),
+      [0, 1, 2, 3, 4, 5].map((i) =>
+        dot(100 + i * 14, 91, 3, "ink", { opacity: shownFrom(0.12 + i * 0.05, 0.6) }),
+      ),
+      box(180, 118, 56, 22, "accent", 6),
+      typed("Open", 192, 122, 32, "page"),
+    ),
+    taps(208, 129, [0.56]),
+    group(
+      { opacity: shownFrom(0.64) },
+      box(100, 14, 120, 152, "page", 3),
+      textBars(112, 36, 5, 90),
+    ),
+    icon("lock", 214, 24, "accent", 14, { opacity: shownFrom(0.7) }),
+  ),
+  dictionary: sc(
+    0.9,
+    desk(),
+    box(40, 16, 240, 148, "page", 10),
+    frame(40, 16, 240, 148, "soft", 10),
+    typed("huis", 58, 30, 40, "ink"),
+    line("M58 54H262", "soft", 1),
+    typed("house", 58, 64, 50, "accent", { opacity: shownFrom(0.2) }),
+    group(
+      { opacity: shownFrom(0.5) },
+      typed("noun: a building to live in", 58, 96, 170, "print"),
+      typed("noun: a home, a household", 58, 118, 160, "print"),
+      typed("noun: a family line", 58, 140, 120, "print"),
+    ),
+  ),
+  hiddenPens: sc(
+    0.9,
+    desk(),
+    box(40, 30, 240, 44, "page", 22),
+    frame(40, 30, 240, 44, "soft", 22),
+    icon("pen", 76, 52, "print", 20),
+    // The held pen is carried to the ⌄, which turns into a crossed-out eye.
+    holdRing(112, 52, 0.1, 0.26),
+    group(
+      { x: movedTo(128, 0.28, 0.54), opacity: shownUntil(0.58) },
+      icon("pen", 112, 52, "accent", 20),
+    ),
+    group({ x: movedTo(-36, 0.6, 0.76) }, icon("pen", 148, 52, "print", 20)),
+    box(224, 38, 32, 28, "soft", 8),
+    icon("chevronDown", 240, 52, "print", 18, { opacity: shownUntil(0.26) }),
+    group(
+      { opacity: between(0.26, 0.6) },
+      icon("eye", 240, 52, "red", 18),
+      line("M230 62L250 42", "red", 2),
+    ),
+    // It waits in the pen's menu, under Hidden pens.
+    group(
+      { opacity: shownFrom(0.78) },
+      box(100, 90, 150, 62, "page", 10),
+      frame(100, 90, 150, 62, "soft", 10),
+      typed("Hidden pens", 116, 98, 70, "print"),
+      icon("pen", 126, 132, "accent", 18),
+    ),
+  ),
+  moreToolsMenu: sc(
+    0.5,
+    desk(),
+    box(24, 10, 150, 100, "page", 10),
+    frame(24, 10, 150, 100, "soft", 10),
+    typed("Image", 40, 22, 40, "print"),
+    typed("Ruler", 40, 46, 40, "print"),
+    typed("Lasso", 40, 70, 40, "print"),
+    icon("chevronDown", 154, 54, "print", 16),
+    taps(154, 54, [0.26]),
+    // The ⌄ opens the ruler's menu.
+    group(
+      { opacity: shownFrom(0.3, 0.56) },
+      box(190, 40, 110, 70, "page", 10),
+      frame(190, 40, 110, 70, "soft", 10),
+      line("M204 60H286M204 78L240 96M204 78V96H240", "print", 2),
+    ),
+    // A tool held on the bar is let go over the open menu.
+    toolbarRow(134),
+    group(
+      { y: movedTo(-74, 0.62, 0.84), opacity: shownUntil(0.9) },
+      box(150, 143, 18, 18, "accent", 5),
+    ),
+    frame(24, 10, 150, 100, "accent", 10, { opacity: between(0.78, 0.92) }, true),
+  ),
+  rulerDial: sc(
+    0.74,
+    ruledPaper(),
+    group(
+      { rotate: movedTo(-24, 0.3, 0.7) },
+      box(30, 70, 260, 44, "soft", 4),
+      Array.from({ length: 12 }, (_, i): SceneShape =>
+        line(`M${46 + i * 20} 70v${i % 3 ? 8 : 14}`, "page", 1.5),
+      ),
+      { kind: "circle", cx: 160, cy: 96, r: 12, tone: "print", width: 1.5 },
+      {
+        kind: "text",
+        x: 160,
+        y: 100,
+        text: "0",
+        size: 10,
+        tone: "print",
+        motion: { opacity: shownUntil(0.5) },
+      },
+      {
+        kind: "text",
+        x: 160,
+        y: 100,
+        text: "24",
+        size: 10,
+        tone: "print",
+        motion: { opacity: shownFrom(0.5) },
+      },
+      // The end a mouse takes hold of.
+      dot(40, 92, 5, "accent"),
+    ),
+  ),
 } satisfies Record<string, TipScene>;
 
 export type SceneId = keyof typeof SCENES;

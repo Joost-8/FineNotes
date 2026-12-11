@@ -200,6 +200,13 @@ describe("what's new", () => {
     expect(highlightsSince("1.0.0", "2.0.0", many)).toHaveLength(MAX_HIGHLIGHTS);
   });
 
+  it("never gives one release more pictures than the card shows", () => {
+    // Past the cap the last ones are cut without a word: 3.1.0 lost two that way.
+    for (const release of RELEASE_HIGHLIGHTS) {
+      expect(release.tips.length, release.version).toBeLessThanOrEqual(MAX_HIGHLIGHTS);
+    }
+  });
+
   it("names the newest release covered", () => {
     expect(latestHighlighted("2.0.0", "2.9.0", RELEASES)).toBe("2.5.0");
     expect(latestHighlighted("3.0.0", "3.0.0", RELEASES)).toBeNull();
