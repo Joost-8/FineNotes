@@ -1374,6 +1374,36 @@ export const notebooks = {
   "notebooks.tips.rememberedWords.title": "Grape learns your words",
   "notebooks.tips.rememberedWords.body":
     "A word you correct joins your word list: it is not underlined again, and Beautify stops asking about it.",
+  "notebooks.tips.arrangePage.title": "Arrange the page",
+  "notebooks.tips.arrangePage.body":
+    "⋯ › Margin › Arrange…: drag a handle on the sheet's edge for margins, the page to move it. Margins snap even.",
+  "notebooks.tips.roomBelow.title": "Room for notes",
+  "notebooks.tips.roomBelow.body":
+    "Import PDF › Write on it › Room for notes: none, beside or below each page. ⋯ › Margin changes it later.",
+  "notebooks.tips.pageMenu.title": "Rotate, copy, paste a page",
+  "notebooks.tips.pageMenu.body":
+    "A page's ⌄ menu in the sidebar: Rotate page, Copy page, then Paste page into this or another notebook.",
+  "notebooks.tips.textHeight.title": "A taller text box",
+  "notebooks.tips.textHeight.body":
+    "Drag the handle on a text box's top or bottom edge to set its height. The text keeps its size.",
+  "notebooks.tips.exportClean.title": "Export a PDF clean",
+  "notebooks.tips.exportClean.body":
+    "In a notebook made from a PDF, the pen switch in Export leaves your ink out: the PDF alone.",
+  "notebooks.tips.pdfPassword.title": "PDFs with a password",
+  "notebooks.tips.pdfPassword.body":
+    "A locked PDF asks for its password once. It is kept in Obsidian's keychain on this device.",
+  "notebooks.tips.dictionary.title": "Look a word up",
+  "notebooks.tips.dictionary.body":
+    "Translate a single word and its meanings show under it. Translate it into its own language to just look it up.",
+  "notebooks.tips.hiddenPens.title": "Hide a pen",
+  "notebooks.tips.hiddenPens.body":
+    "Hold a pen in the pen row and drop it on the ⌄. It waits under Hidden pens in the pen's menu: drag it back.",
+  "notebooks.tips.moreToolsMenu.title": "Menus in More tools",
+  "notebooks.tips.moreToolsMenu.body":
+    "A tool's row in More tools, the Ruler's, ends in a ⌄ that opens its menu. Drop a held tool on the open menu.",
+  "notebooks.tips.rulerDial.title": "The ruler's angle",
+  "notebooks.tips.rulerDial.body":
+    "A small dial in the ruler's middle shows its angle. With a mouse, drag an end to turn it.",
   "notebooks.tips.spaceDrag.title": "Space to move",
   "notebooks.tips.spaceDrag.body":
     "On a keyboard, hold Space and drag with the pen or mouse to move the page.",

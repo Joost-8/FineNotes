@@ -35,16 +35,24 @@ export function parseChangelogSections(markdown: string): ChangelogSection[] {
 
 /**
  * Orders `x.y.z` versions: negative, zero or positive as `a` is older, the
- * same or newer. A missing part counts as 0; a fourth part is ignored.
+ * same or newer. A missing part counts as 0; a fourth part is ignored. A
+ * beta counts as its release ("3.1.0-beta.1" is "3.1.0"), so a beta shows
+ * its release's news, and the release does not show it to the same tester again.
  */
 export function compareVersions(a: string, b: string): number {
   const left = a.split(".");
   const right = b.split(".");
   for (let part = 0; part < 3; part++) {
-    const difference = Number(left[part] ?? 0) - Number(right[part] ?? 0);
+    const difference = versionPart(left[part]) - versionPart(right[part]);
     if (difference !== 0) return difference;
   }
   return 0;
+}
+
+/** One part of a version as a number: "0-beta" is 0, a missing part 0. */
+function versionPart(part: string | undefined): number {
+  const value = Number.parseInt(part ?? "0", 10);
+  return Number.isNaN(value) ? 0 : value;
 }
 
 /**
