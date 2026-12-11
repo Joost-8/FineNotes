@@ -434,6 +434,11 @@ export interface GoodObsidianSettings {
   grape2Model?: LearnedModel;
   /** The model before the last learning (`personal-prev.bin`), kept to go back to. */
   grape2ModelPrevious?: LearnedModel;
+  /** The model learned from Grape 3.0, and the one before it. */
+  grape3Model?: LearnedModel;
+  grape3ModelPrevious?: LearnedModel;
+  /** The Grape for which learning again was offered once, after a new Grape replaced the one learned from. */
+  newGrapeOffered?: string;
   handwritingModelPrevious?: LearnedModel;
   /**
    * Read with the learned model when its file is here (on unless switched

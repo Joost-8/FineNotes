@@ -18,7 +18,7 @@ export const GRAPE_BUNDLED =
 
 export async function bundledGrape(): Promise<ArrayBuffer | null> {
   if (typeof __FINENOTES_BUNDLE_GRAPE__ !== "undefined" && __FINENOTES_BUNDLE_GRAPE__) {
-    const { default: base64 } = await import("../../models/grape-2.0.bin");
+    const { default: base64 } = await import("../../models/grape-3.0.bin");
     // A new buffer of its own: the caller may hand it to a worker.
     return strToU8(atob(base64), true).buffer;
   }

@@ -3822,6 +3822,19 @@ const SCENES = {
       icon("star", 88, 64, "accent", 11),
     ),
   ),
+  grape3: sc(
+    0.84,
+    desk(),
+    box(20, 12, 280, 156, "page", 8),
+    // A line with maths signs is written; its reading appears below as typed text.
+    written("M40 62L58 62L44 78L58 94L40 94", 0.08, 0.26),
+    written(handwrite("x", 66, 90, 14, 12), 0.26, 0.34),
+    written("M116 80L121 86L128 62L148 62", 0.36, 0.5),
+    written(handwrite("pi", 160, 90, 26, 12), 0.5, 0.6),
+    line("M60 112H260", "soft", 1, { opacity: shownFrom(0.62) }),
+    typed("∑x  √  π", 40, 120, 110, "ink", { opacity: shownFrom(0.7) }),
+    icon("check", 262, 120, "accent", 16, { opacity: shownFrom(0.72) }),
+  ),
   spelling: sc(
     0.84,
     desk(),

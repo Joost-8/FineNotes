@@ -2,7 +2,7 @@
  * Grape (the handwriting recognizer model) as this build expects it: the
  * file published at Joost-8/Grape, pinned by size and SHA-256, and the model
  * format this build reads (bundle.ts). Downloaded on first use
- * (downloads/model-store.ts) into the plugin's `handwriting/grape-2/`
+ * (downloads/model-store.ts) into the plugin's `handwriting/grape-3/`
  * folder, or written there from the copy built into main.js
  * (view/grape-bundle.ts).
  *
@@ -14,27 +14,29 @@ import { t } from "../../i18n/translate";
 import { BUNDLE_FORMAT_INPUT } from "./bundle";
 
 /**
- * Grape 2.0, as published at Joost-8/Grape (Apache 2.0): a 5x192 network on
- * Bezier curves (curves.ts). Its folder and id keep the names the first
- * Grape 2 build used, so what a writer learned from it stays where it is.
+ * Grape 3.0, as published at Joost-8/Grape (Apache 2.0): Grape 2's 5x192
+ * network on Bezier curves (curves.ts), trained again with donated
+ * handwriting and six maths signs (∑∫≤≥√π). A new id and folder: a model
+ * learned from Grape 2 cannot read with it, so it stays in Grape 2's folder
+ * and the writer is offered to learn again (`newGrapeOfferDue`).
  */
 export const GRAPE_MODEL: ModelAsset = {
-  id: "grape-2",
+  id: "grape-3",
   get label() {
     return t("ai.grape.label");
   },
   get purpose() {
     return t("ai.grape.purpose");
   },
-  version: "2.0",
+  version: "3.0",
   format: BUNDLE_FORMAT_INPUT,
-  folder: "handwriting/grape-2",
+  folder: "handwriting/grape-3",
   files: [
     {
-      name: "grape-2.0.bin",
-      url: "https://github.com/Joost-8/Grape/releases/download/v2.0/grape-2.0.bin",
-      bytes: 5_687_620,
-      sha256: "f553c71367e8881f2918c9a34a44b3f215a54e86b39d6547ff885aede1fa6d04",
+      name: "grape-3.0.bin",
+      url: "https://github.com/Joost-8/Grape/releases/download/v3.0/grape-3.0.bin",
+      bytes: 5_689_784,
+      sha256: "43db407cee241db9ec009a0469e370c5cc68f37568352d6739f46ccf02701692",
     },
   ],
   prefix: "grape-",

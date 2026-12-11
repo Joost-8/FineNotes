@@ -1347,6 +1347,9 @@ export const notebooks = {
   "notebooks.tips.stickerFavorites.title": "Favorite stickers",
   "notebooks.tips.stickerFavorites.body":
     "Tap a sticker's star to keep it under Favorites. Recent holds the last 12 you placed.",
+  "notebooks.tips.grape3.title": "Grape 3 reads more hands",
+  "notebooks.tips.grape3.body":
+    "Grape reads more handwriting, and signs like ∑ and √. Taught it yours? Learn again from your sheets.",
   "notebooks.tips.spelling.title": "Spelling marks",
   "notebooks.tips.spelling.body":
     "A red wavy line marks a word Grape read surely but is not a word. Tap it: You wrote … offers the fix.",

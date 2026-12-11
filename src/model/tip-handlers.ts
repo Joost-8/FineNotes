@@ -224,6 +224,10 @@ export const TIP_HANDLERS = {
     "src/view/sticker-modal.ts#StickerModal",
     "src/model/sticker-shelf.ts#RECENT_STICKERS_MAX",
   ],
+  grape3: [
+    "src/recognition/hwr/math-route.ts#isMathsLine",
+    "src/view/handwriting-learning.ts#offerNewGrape",
+  ],
   spelling: [`${SURFACE}#setWordFlags`, "src/view/word-check.ts#spellingOf"],
   companionPdf: ["src/view/companion-session.ts#keepUpdated"],
 

@@ -460,7 +460,7 @@ const MODEL_ROWS = [
   ["(block)", "render"],
   ["Voice · Whisper base", "render"],
   ["Size and language", "render"],
-  ["Handwriting · Grape 2.0", "render"],
+  ["Handwriting · Grape 3.0", "render"],
   ["Your handwriting model", "render"],
   ["Scanned pages · Fast", "render"],
 ] as const;
@@ -621,7 +621,7 @@ describe("the rows", () => {
       ...DEFAULT_PEN_NAMES,
       ...SHORTCUT_ACTIONS.filter((a) => !a.hint).map((a) => a.label),
       "Voice · Whisper base",
-      "Handwriting · Grape 2.0",
+      "Handwriting · Grape 3.0",
       "Your handwriting model",
       "Scanned pages · Fast",
       "Learn your handwriting",
@@ -1977,7 +1977,7 @@ describe("Models on this device", () => {
     setting.buttons.filter((b) => setting.controlEl.children.includes(b.buttonEl));
   const menuButtons = (setting: FakeSetting) =>
     setting.extras.filter((b) => setting.controlEl.children.includes(b.extraSettingsEl));
-  const GRAPE = "Handwriting · Grape 2.0";
+  const GRAPE = "Handwriting · Grape 3.0";
   const VOICE = "Voice · Whisper base";
   const status = (setting: FakeSetting) =>
     setting.descEl.find("goodobsidian-model-status")?.textContent ?? "";
@@ -1988,7 +1988,7 @@ describe("Models on this device", () => {
     const { tab } = makeTab(plugin);
     const all = rows(tab);
     const grape = renderRow(named(all, GRAPE));
-    expect(grape.descEl.textContent).toBe("Version 2.0, 5.7 MB, on this device.");
+    expect(grape.descEl.textContent).toBe("Version 3.0, 5.7 MB, on this device.");
     expect(grape.descEl.find("goodobsidian-model-status")?.hasClass("is-ready")).toBe(true);
     const voice = renderRow(named(all, VOICE));
     expect(status(voice)).toBe("Not downloaded yet (83.4 MB).");
@@ -2008,9 +2008,9 @@ describe("Models on this device", () => {
       ["Remove", true],
     ]);
     await menu?.pick("Remove");
-    expect(plugin.calls).toEqual(expect.arrayContaining(["released:grape-2", "grape-2:remove"]));
+    expect(plugin.calls).toEqual(expect.arrayContaining(["released:grape-3", "grape-3:remove"]));
     await menu?.pick("Re-download");
-    expect(plugin.calls).toContain("grape-2:redownload");
+    expect(plugin.calls).toContain("grape-3:redownload");
   });
 
   it("offers the download when a model is missing, and again after a failure", async () => {
@@ -2023,7 +2023,7 @@ describe("Models on this device", () => {
     expect(current(setting).map((b) => [b.text, b.cta])).toEqual([["Download", true]]);
     expect(menuButtons(setting)).toHaveLength(0);
     await current(setting)[0].click();
-    expect(plugin.calls).toContain("grape-2:download");
+    expect(plugin.calls).toContain("grape-3:download");
     plugin.grape.model.state = { kind: "failed", reason: "offline", detail: "" };
     setting = renderRow(row);
     expect(status(setting)).toBe("Downloads when you're online.");

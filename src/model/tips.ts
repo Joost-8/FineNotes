@@ -158,6 +158,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("writingGuides", "writingGuides"),
           tip("beautify", "beautify"),
           tip("writeInHand", "writeInHand"),
+          tip("grape3", "grape3"),
           tip("spelling", "spelling"),
           tip("rememberedWords", "rememberedWords"),
         ],
@@ -333,6 +334,7 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
   {
     version: "3.1.0",
     tips: [
+      tip("grape3", "grape3"),
       tip("boardLayers", "boardLayers"),
       tip("arrangePage", "arrangePage"),
       tip("roomBelow", "roomBelow"),
@@ -342,7 +344,6 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
       tip("pdfPassword", "pdfPassword"),
       tip("dictionary", "dictionary"),
       tip("hiddenPens", "hiddenPens"),
-      tip("rulerDial", "rulerDial"),
       tip("typedEquation", "typedEquation"),
       tip("looks", "looks"),
     ],

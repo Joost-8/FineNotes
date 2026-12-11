@@ -22,6 +22,10 @@ import {
   nextSheetAction,
   RELEARN_AFTER,
   relearnDue,
+  LEARNED_SLOTS,
+  learnedSlot,
+  newGrapeOfferDue,
+  newGrapeText,
   relearnText,
   sheetText,
   sheetUse,
@@ -291,5 +295,71 @@ describe("the steps", () => {
       /the one learned 21 Oct 2026 from 240 of your lines, which got 4.1 %/,
     );
     expect(undoText(undefined)).toMatch(/the one you had before the last learning/);
+  });
+});
+
+describe("a learned model per Grape, and learning again for a new one", () => {
+  const record: LearnedModel = {
+    learnedAt: "2026-11-01T10:00:00Z",
+    lines: 40,
+    tested: 10,
+    before: 9,
+    after: 6,
+  };
+
+  it("keeps each Grape's model in its own setting and folder", () => {
+    expect(learnedSlot("grape")).toMatchObject({ key: "handwritingModel", folder: "" });
+    expect(learnedSlot("grape-2")).toMatchObject({ key: "grape2Model", folder: "grape-2" });
+    expect(learnedSlot("grape-3")).toMatchObject({
+      key: "grape3Model",
+      previous: "grape3ModelPrevious",
+      folder: "grape-3",
+    });
+    expect(learnedSlot("grape-9")).toBe(LEARNED_SLOTS[0]);
+    expect(new Set(LEARNED_SLOTS.map((slot) => slot.key)).size).toBe(LEARNED_SLOTS.length);
+  });
+
+  it("offers to learn again when a model was learned from an older Grape", () => {
+    expect(newGrapeOfferDue({ grape2Model: record }, "grape-3")).toBe(true);
+    expect(newGrapeOfferDue({ handwritingModel: record }, "grape-3")).toBe(true);
+  });
+
+  it("offers nothing to someone who never learned, or already learned with this Grape", () => {
+    expect(newGrapeOfferDue({}, "grape-3")).toBe(false);
+    expect(newGrapeOfferDue({ grape2Model: record, grape3Model: record }, "grape-3")).toBe(false);
+  });
+
+  it("offers nothing while reading on this device is off", () => {
+    expect(newGrapeOfferDue({ grape2Model: record, handwritingOnDevice: false }, "grape-3")).toBe(
+      false,
+    );
+    expect(newGrapeOfferDue({ grape2Model: record, handwritingOnDevice: true }, "grape-3")).toBe(
+      true,
+    );
+  });
+
+  it("offers it once", () => {
+    expect(newGrapeOfferDue({ grape2Model: record, newGrapeOffered: "grape-3" }, "grape-3")).toBe(
+      false,
+    );
+    // An offer made for Grape 3 does not stand for a later Grape.
+    expect(newGrapeOfferDue({ grape2Model: record, newGrapeOffered: "grape-2" }, "grape-3")).toBe(
+      true,
+    );
+  });
+
+  it("never offers for the oldest Grape, or one this build does not know", () => {
+    expect(newGrapeOfferDue({ grape2Model: record }, "grape")).toBe(false);
+    expect(newGrapeOfferDue({ grape2Model: record }, "grape-9")).toBe(false);
+  });
+
+  it("a model learned from a newer Grape is no reason to offer", () => {
+    expect(newGrapeOfferDue({ grape3Model: record }, "grape-2")).toBe(false);
+  });
+
+  it("says what is new and what to do, in two lines", () => {
+    const text = newGrapeText();
+    expect(text.title).toBe("Grape 3 is here");
+    expect(text.body).toMatch(/sheets you wrote/);
   });
 });

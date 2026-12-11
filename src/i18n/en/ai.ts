@@ -387,6 +387,8 @@ export const ai = {
   "ai.learned.relearnAgainTitle": "Learn your handwriting again",
   "ai.learned.relearnAgainBody": "{fresh} words corrected since the last time.",
   "ai.learned.relearnBody": "{fresh} words corrected: enough to learn from.",
+  "ai.learned.newGrapeTitle": "Grape 3 is here",
+  "ai.learned.newGrapeBody": "Learn your handwriting again from the sheets you wrote.",
   "ai.learned.date": "{day} {month} {year}",
   "ai.learned.from": "learned {date} from {lines} of your lines",
   "ai.learned.fromWords": "learned {date} from {lines} of your lines and {words}",
