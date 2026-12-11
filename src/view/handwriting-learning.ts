@@ -83,6 +83,8 @@ export interface LearningHost {
     useLearnedHandwriting?: boolean;
     /** The Grape for which learning again was offered once (`newGrapeOfferDue`). */
     newGrapeOffered?: string;
+    /** Reading handwriting on this device. */
+    handwritingOnDevice?: boolean;
     /** Corrected words there were at the last reminder to learn again, or the last run (`relearnDue`). */
     relearnRemindedAt?: number;
     /** The practice notebook made before practice files, if any. */
@@ -102,6 +104,8 @@ export interface LearningHost {
   reloadReader(): void;
   /** Grape's bytes, to learn from; null (after offering the download) when it is not here. */
   baseModel(): Promise<ArrayBuffer | null>;
+  /** Whether Grape's file is on this device already (nothing is offered for download). */
+  baseHere(): Promise<boolean>;
   /** The chosen Grape's id ("grape", "grape-2", "grape-3"), recorded with what is learned from it. */
   baseId: string;
   /** The notebook at `path` as it is now, when it is open (unsaved ink included). */
@@ -453,11 +457,14 @@ export function showNewGrapeNotice(learn: () => void): Notice {
 
 /**
  * At start-up: offer, once, to learn again when this Grape replaced the one
- * the writer's model was learned from. Marked as offered before it shows,
- * so a dismissed card does not come back.
+ * the writer's model was learned from. Only once the new Grape is on the
+ * device (it is downloaded when reading first needs it), so the button can
+ * learn at once; until then it waits for a later start. Marked as offered
+ * before it shows, so a dismissed card does not come back.
  */
-export function offerNewGrape(host: LearningHost, learn: () => void): void {
+export async function offerNewGrape(host: LearningHost, learn: () => void): Promise<void> {
   if (!newGrapeOfferDue(host.settings, host.baseId)) return;
+  if (!(await host.baseHere())) return;
   host.settings.newGrapeOffered = host.baseId;
   void host.saveSettings();
   showNewGrapeNotice(learn);

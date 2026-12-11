@@ -55,6 +55,8 @@ export function learnedSlot(base: string): LearnedSlot {
 export type LearnedSettings = Partial<Record<LearnedKey, LearnedModel>> & {
   /** The Grape for which "learn again with the new Grape" was offered once (`newGrapeOfferDue`). */
   newGrapeOffered?: string;
+  /** Reading handwriting on this device; off, nothing is offered. */
+  handwritingOnDevice?: boolean;
 };
 
 /**
@@ -64,7 +66,7 @@ export type LearnedSettings = Partial<Record<LearnedKey, LearnedModel>> & {
  * there, so learning again needs no new writing.
  */
 export function newGrapeOfferDue(settings: LearnedSettings, base: string): boolean {
-  if (settings.newGrapeOffered === base) return false;
+  if (settings.newGrapeOffered === base || settings.handwritingOnDevice === false) return false;
   const at = LEARNED_SLOTS.findIndex((slot) => slot.base === base);
   if (at <= 0 || settings[LEARNED_SLOTS[at].key]) return false;
   return LEARNED_SLOTS.slice(0, at).some((slot) => settings[slot.key] !== undefined);

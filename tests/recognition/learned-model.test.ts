@@ -329,6 +329,15 @@ describe("a learned model per Grape, and learning again for a new one", () => {
     expect(newGrapeOfferDue({ grape2Model: record, grape3Model: record }, "grape-3")).toBe(false);
   });
 
+  it("offers nothing while reading on this device is off", () => {
+    expect(newGrapeOfferDue({ grape2Model: record, handwritingOnDevice: false }, "grape-3")).toBe(
+      false,
+    );
+    expect(newGrapeOfferDue({ grape2Model: record, handwritingOnDevice: true }, "grape-3")).toBe(
+      true,
+    );
+  });
+
   it("offers it once", () => {
     expect(newGrapeOfferDue({ grape2Model: record, newGrapeOffered: "grape-3" }, "grape-3")).toBe(
       false,

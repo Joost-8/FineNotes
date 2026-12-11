@@ -53,6 +53,7 @@ function setUp() {
     saveSettings: async () => undefined,
     reloadReader: () => undefined,
     baseModel: async () => new ArrayBuffer(4),
+    baseHere: async () => true,
     openNotebook: () => null,
     createPracticeFile: async () => null,
   };
@@ -157,5 +158,54 @@ describe("learning from corrected words", () => {
     await learner.start();
     expect(told).toHaveLength(1);
     expect(notices.at(-1)?.message).toMatch(/out of memory/);
+  });
+});
+
+describe("offerNewGrape: learn again for a new Grape, once it is here", () => {
+  // The card is built with Obsidian's createFragment; a stand-in that takes any child.
+  const el = (): Record<string, unknown> => ({
+    createDiv: () => el(),
+    createEl: () => el(),
+    addEventListener: () => undefined,
+  });
+  vi.stubGlobal("createFragment", (build: (f: unknown) => void) => {
+    const fragment = el();
+    build(fragment);
+    return fragment;
+  });
+
+  const record = { learnedAt: "2026-11-01T10:00:00Z", lines: 40, tested: 10, before: 9, after: 6 };
+  const hostWith = (here: boolean) => {
+    const settings: Record<string, unknown> = { grape2Model: record };
+    let saved = 0;
+    const host = {
+      settings,
+      baseId: "grape-3",
+      saveSettings: async () => void saved++,
+      baseHere: async () => here,
+    };
+    return { host, settings, saves: () => saved };
+  };
+
+  it("waits, marking nothing, while Grape 3 is not on the device", async () => {
+    const { offerNewGrape } = await import("../../src/view/handwriting-learning");
+    const { host, settings, saves } = hostWith(false);
+    const before = notices.length;
+    await offerNewGrape(host as never, () => undefined);
+    expect(notices.length).toBe(before);
+    expect(settings.newGrapeOffered).toBeUndefined();
+    expect(saves()).toBe(0);
+  });
+
+  it("shows the card once Grape 3 is here, and marks it offered", async () => {
+    const { offerNewGrape } = await import("../../src/view/handwriting-learning");
+    const { host, settings, saves } = hostWith(true);
+    const before = notices.length;
+    await offerNewGrape(host as never, () => undefined);
+    expect(notices.length).toBe(before + 1);
+    expect(settings.newGrapeOffered).toBe("grape-3");
+    expect(saves()).toBe(1);
+    await offerNewGrape(host as never, () => undefined);
+    expect(notices.length).toBe(before + 1);
   });
 });

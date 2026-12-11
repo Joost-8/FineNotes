@@ -638,6 +638,7 @@ export default class GoodObsidianPlugin extends Plugin {
         const grape = await this.grape.source("ask");
         return grape ? grape.read() : null;
       },
+      baseHere: async () => (await this.grape.model.file()) !== null,
       openNotebook: (path) => {
         for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_INK)) {
           const view = leaf.view;
@@ -1002,7 +1003,7 @@ export default class GoodObsidianPlugin extends Plugin {
       this.startup.mark("layout ready");
       this.startInbox();
       this.startSharedPdfPrompt();
-      offerNewGrape(this.learningHost(), () => this.learnInWindow());
+      void offerNewGrape(this.learningHost(), () => this.learnInWindow());
       const timer = window.setTimeout(() => {
         const began = performance.now();
         void this.grape.bridge().finally(() => {

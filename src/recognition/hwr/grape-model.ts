@@ -35,8 +35,8 @@ export const GRAPE_MODEL: ModelAsset = {
     {
       name: "grape-3.0.bin",
       url: "https://github.com/Joost-8/Grape/releases/download/v3.0/grape-3.0.bin",
-      bytes: 5_689_783,
-      sha256: "0c741ecfb27158702c5656d2ca28d48d3ecc29865690c72c8ef6cd400472bc59",
+      bytes: 5_689_784,
+      sha256: "43db407cee241db9ec009a0469e370c5cc68f37568352d6739f46ccf02701692",
     },
   ],
   prefix: "grape-",
