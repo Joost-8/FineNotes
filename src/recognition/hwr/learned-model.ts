@@ -37,9 +37,30 @@ export interface LearnedModel {
  * folder under `<plugin>/handwriting` its file is in. Oldest Grape first.
  */
 export const LEARNED_SLOTS = [
-  { base: "grape", key: "handwritingModel", previous: "handwritingModelPrevious", folder: "" },
-  { base: "grape-2", key: "grape2Model", previous: "grape2ModelPrevious", folder: "grape-2" },
-  { base: "grape-3", key: "grape3Model", previous: "grape3ModelPrevious", folder: "grape-3" },
+  {
+    base: "grape",
+    key: "handwritingModel",
+    previous: "handwritingModelPrevious",
+    folder: "",
+    version: "1",
+    model: "handwriting/grape-1.0.bin",
+  },
+  {
+    base: "grape-2",
+    key: "grape2Model",
+    previous: "grape2ModelPrevious",
+    folder: "grape-2",
+    version: "2",
+    model: "handwriting/grape-2/grape-2.0.bin",
+  },
+  {
+    base: "grape-3",
+    key: "grape3Model",
+    previous: "grape3ModelPrevious",
+    folder: "grape-3",
+    version: "3",
+    model: "handwriting/grape-3/grape-3.0.bin",
+  },
 ] as const;
 
 export type LearnedSlot = (typeof LEARNED_SLOTS)[number];
@@ -53,28 +74,43 @@ export function learnedSlot(base: string): LearnedSlot {
 
 /** The settings that say which Grapes something was learned from, and whether the offer was made. */
 export type LearnedSettings = Partial<Record<LearnedKey, LearnedModel>> & {
-  /** The Grape for which "learn again with the new Grape" was offered once (`newGrapeOfferDue`). */
-  newGrapeOffered?: string;
+  /** How often "learn again with the new Grape" was offered at start-up, and for which Grape (`newGrapeOfferDue`). */
+  newGrapeAsked?: NewGrapeAsked;
   /** Reading handwriting on this device; off, nothing is offered. */
   handwritingOnDevice?: boolean;
 };
 
+export interface NewGrapeAsked {
+  base: string;
+  times: number;
+}
+
 /**
- * Whether to offer, once, to learn the handwriting again for a new Grape:
- * the writer learned a model with an older Grape, which the new one cannot
- * read with, and has none for `base` yet. Their practice sheets are still
- * there, so learning again needs no new writing.
+ * Starts on which the "learn again" card comes back until the writer learns:
+ * a card tapped away, or seen on another device first (the count syncs),
+ * must not end the offer for good.
+ */
+export const NEW_GRAPE_ASKS = 3;
+
+/**
+ * Whether to offer to learn the handwriting again for a new Grape: the
+ * writer learned a model with an older Grape, which the new one cannot read
+ * with, has none for `base` yet, and has not been asked NEW_GRAPE_ASKS times.
+ * Their practice sheets are still there, so learning again needs no new writing.
  */
 export function newGrapeOfferDue(settings: LearnedSettings, base: string): boolean {
-  if (settings.newGrapeOffered === base || settings.handwritingOnDevice === false) return false;
+  if (settings.handwritingOnDevice === false) return false;
+  const asked = settings.newGrapeAsked;
+  if (asked?.base === base && asked.times >= NEW_GRAPE_ASKS) return false;
   const at = LEARNED_SLOTS.findIndex((slot) => slot.base === base);
   if (at <= 0 || settings[LEARNED_SLOTS[at].key]) return false;
   return LEARNED_SLOTS.slice(0, at).some((slot) => settings[slot.key] !== undefined);
 }
 
 /** The offer's words: a title and one line under it. */
-export function newGrapeText(): { title: string; body: string } {
-  return { title: t("ai.learned.newGrapeTitle"), body: t("ai.learned.newGrapeBody") };
+export function newGrapeText(base: string): { title: string; body: string } {
+  const version = learnedSlot(base).version;
+  return { title: t("ai.learned.newGrapeTitle", { version }), body: t("ai.learned.newGrapeBody") };
 }
 
 /** Fewer copied lines than this, and there is not enough to learn from. */

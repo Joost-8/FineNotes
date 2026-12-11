@@ -50,6 +50,7 @@ import {
   type LearnedKey,
   type LearnedModel,
   type LearnedSource,
+  type NewGrapeAsked,
   MIN_PRACTICE_LINES,
   type PracticeSheet,
   type PreviousKey,
@@ -81,8 +82,8 @@ export interface LearningHost {
     grape3ModelPrevious?: LearnedModel;
     /** Read with the learned model when its file is here; off, with Grape alone. */
     useLearnedHandwriting?: boolean;
-    /** The Grape for which learning again was offered once (`newGrapeOfferDue`). */
-    newGrapeOffered?: string;
+    /** How often learning again was offered for which Grape (`newGrapeOfferDue`). */
+    newGrapeAsked?: NewGrapeAsked;
     /** Reading handwriting on this device. */
     handwritingOnDevice?: boolean;
     /** Corrected words there were at the last reminder to learn again, or the last run (`relearnDue`). */
@@ -447,27 +448,32 @@ export function showRelearnNotice(fresh: number, learned: boolean, learn: () => 
 }
 
 /**
- * The same card, once, when a new Grape replaced the one the writer's model
+ * The same card, when a new Grape replaced the one the writer's model
  * was learned from (`newGrapeOfferDue`): learning again reads the practice
  * sheets already written.
  */
-export function showNewGrapeNotice(learn: () => void): Notice {
-  return learnNotice(newGrapeText(), true, learn);
+export function showNewGrapeNotice(base: string, learn: () => void): Notice {
+  return learnNotice(newGrapeText(base), true, learn);
 }
 
 /**
- * At start-up: offer, once, to learn again when this Grape replaced the one
+ * At start-up: offer to learn again when this Grape replaced the one
  * the writer's model was learned from. Only once the new Grape is on the
  * device (it is downloaded when reading first needs it), so the button can
- * learn at once; until then it waits for a later start. Marked as offered
- * before it shows, so a dismissed card does not come back.
+ * learn at once; until then it waits for a later start. Counted before it
+ * shows; it comes back on later starts until the writer learns, NEW_GRAPE_ASKS
+ * times at most.
  */
 export async function offerNewGrape(host: LearningHost, learn: () => void): Promise<void> {
   if (!newGrapeOfferDue(host.settings, host.baseId)) return;
   if (!(await host.baseHere())) return;
-  host.settings.newGrapeOffered = host.baseId;
+  const asked = host.settings.newGrapeAsked;
+  host.settings.newGrapeAsked = {
+    base: host.baseId,
+    times: asked?.base === host.baseId ? asked.times + 1 : 1,
+  };
   void host.saveSettings();
-  showNewGrapeNotice(learn);
+  showNewGrapeNotice(host.baseId, learn);
 }
 
 function learnNotice(

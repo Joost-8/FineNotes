@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  type LearnedSettings,
   MIN_PRACTICE_LINES,
   type LearnedModel,
   type PracticeSheet,
@@ -338,14 +339,21 @@ describe("a learned model per Grape, and learning again for a new one", () => {
     );
   });
 
-  it("offers it once", () => {
-    expect(newGrapeOfferDue({ grape2Model: record, newGrapeOffered: "grape-3" }, "grape-3")).toBe(
-      false,
-    );
-    // An offer made for Grape 3 does not stand for a later Grape.
-    expect(newGrapeOfferDue({ grape2Model: record, newGrapeOffered: "grape-2" }, "grape-3")).toBe(
-      true,
-    );
+  it("offers it on three starts, not once (a card tapped away must not end it)", () => {
+    const asked = (times: number, base = "grape-3") => ({
+      grape2Model: record,
+      newGrapeAsked: { base, times },
+    });
+    expect(newGrapeOfferDue(asked(1), "grape-3")).toBe(true);
+    expect(newGrapeOfferDue(asked(2), "grape-3")).toBe(true);
+    expect(newGrapeOfferDue(asked(3), "grape-3")).toBe(false);
+    // Asks made for Grape 3 do not count for a later Grape.
+    expect(newGrapeOfferDue(asked(3, "grape-2"), "grape-3")).toBe(true);
+  });
+
+  it("asks a writer the old once-only flag had used up (Joost's settings after 3.1.0)", () => {
+    const old = { grape2Model: record, newGrapeOffered: "grape-3" } as LearnedSettings;
+    expect(newGrapeOfferDue(old, "grape-3")).toBe(true);
   });
 
   it("never offers for the oldest Grape, or one this build does not know", () => {
@@ -358,7 +366,7 @@ describe("a learned model per Grape, and learning again for a new one", () => {
   });
 
   it("says what is new and what to do, in two lines", () => {
-    const text = newGrapeText();
+    const text = newGrapeText("grape-3");
     expect(text.title).toBe("Grape 3 is here");
     expect(text.body).toMatch(/sheets you wrote/);
   });

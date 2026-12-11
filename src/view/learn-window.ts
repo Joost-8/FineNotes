@@ -48,6 +48,15 @@ interface Material {
   symbolsWanted: boolean;
 }
 
+/** A Learn window is on screen: a second would stack over it. */
+let windowOpen = false;
+
+/** Open the Learn window, or leave the one already open (Download and learn can come while it is). */
+export function openLearnWindowOnce(app: App, host: LearnWindowHost): void {
+  if (windowOpen) return;
+  new LearnWindow(app, host).open();
+}
+
 export class LearnWindow extends Modal {
   private material: Material | null = null;
   private result: LearnResult | null = null;
@@ -63,6 +72,7 @@ export class LearnWindow extends Modal {
   }
 
   override onOpen(): void {
+    windowOpen = true;
     this.modalEl.addClass("goodobsidian-learn-window");
     const learner = this.host.learner;
     this.dispose.push(
@@ -81,6 +91,7 @@ export class LearnWindow extends Modal {
   }
 
   override onClose(): void {
+    windowOpen = false;
     for (const off of this.dispose.splice(0)) off();
     window.clearInterval(this.ticker);
     this.contentEl.empty();

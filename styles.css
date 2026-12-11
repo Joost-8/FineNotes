@@ -7496,6 +7496,21 @@ button.goodobsidian-cover-swatch.clickable-icon {
   align-self: center;
 }
 
+/* Three choices (a new Grape: Download and learn): the buttons go in a row under the words. */
+.goodobsidian-download-card.has-learn {
+  flex-wrap: wrap;
+}
+
+.goodobsidian-download-card.has-learn .goodobsidian-download-card-text {
+  flex: 1 1 0;
+}
+
+.goodobsidian-download-card.has-learn .goodobsidian-download-card-actions {
+  flex: 1 0 100%;
+  flex-flow: row wrap;
+  justify-content: flex-end;
+}
+
 .goodobsidian-download-card-actions:empty {
   display: none;
 }

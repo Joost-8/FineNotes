@@ -15,7 +15,7 @@ import type { SimplePart } from "./model/simple-mode";
 import { LLM_PROVIDER_ID } from "./recognition/llm-request";
 import type { AskVaultScope } from "./recognition/vault-context";
 import { type ShapeToolStyle } from "./model/shape-style";
-import type { LearnedModel } from "./recognition/hwr/learned-model";
+import type { LearnedModel, NewGrapeAsked } from "./recognition/hwr/learned-model";
 import {
   DEFAULT_ERASER_SIZE,
   DEFAULT_HIGHLIGHTER_ALPHA,
@@ -438,7 +438,7 @@ export interface GoodObsidianSettings {
   grape3Model?: LearnedModel;
   grape3ModelPrevious?: LearnedModel;
   /** The Grape for which learning again was offered once, after a new Grape replaced the one learned from. */
-  newGrapeOffered?: string;
+  newGrapeAsked?: NewGrapeAsked;
   handwritingModelPrevious?: LearnedModel;
   /**
    * Read with the learned model when its file is here (on unless switched

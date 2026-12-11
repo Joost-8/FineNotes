@@ -14,7 +14,7 @@
 import { bundleFormatOf } from "../recognition/hwr/bundle";
 import { GRAPE_MODEL } from "../recognition/hwr/grape-model";
 import type { AssetStore } from "../downloads/model-store";
-import type { ModelRegistry } from "./model-downloads";
+import type { CardNews, ModelRegistry } from "./model-downloads";
 import { GRAPE_BUNDLED, bundledGrape } from "./grape-bundle";
 
 /** How long a "not here" answer is trusted before the folder is looked at again (vault sync). */
@@ -25,6 +25,8 @@ export class GrapeFiles {
   private readonly store: AssetStore;
   private lastCheck = 0;
   private bridging: Promise<boolean> | null = null;
+  /** What the download card says when this Grape replaces an older one (grape-news-card.ts). */
+  news: () => Promise<CardNews | undefined> = () => Promise.resolve(undefined);
 
   constructor(private readonly registry: ModelRegistry) {
     this.store = registry.register(GRAPE_MODEL, { formatOf: bundleFormatOf });
@@ -68,7 +70,7 @@ export class GrapeFiles {
     // Asked for before the background bridge ran: write the bundled copy now.
     if (!file && (await this.bridge())) file = await model.file();
     if (!file) {
-      this.registry.offer(model.asset.id, how);
+      this.registry.offer(model.asset.id, how, await this.news());
       return null;
     }
     return {
@@ -85,7 +87,7 @@ export class GrapeFiles {
 
   /** Offer the download (the settings switches call this with "ask"). */
   offer(how: "auto" | "ask"): void {
-    this.registry.offer(this.model.asset.id, how);
+    void this.news().then((news) => this.registry.offer(this.model.asset.id, how, news));
   }
 
   /** Grape's id: a learned model is used only with its own base. */

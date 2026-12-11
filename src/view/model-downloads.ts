@@ -163,13 +163,26 @@ export class ModelRegistry {
    * Show the download card for a model, unless it is up, the model is here,
    * or ("auto") Not now was tapped this session.
    */
-  offer(id: string, how: "auto" | "ask"): void {
+  offer(id: string, how: "auto" | "ask", news?: CardNews): void {
     const store = this.stores.get(id);
     if (!store || this.cards.has(id)) return;
     if (how === "auto" && this.declined.has(id)) return;
     if (store.state.kind === "ready") return;
+    const learn = news?.learn;
     const card = new DownloadCard(store, {
-      download: () => void store.download(),
+      download: () => {
+        void store.download().then((ready) => {
+          if (ready) news?.downloaded?.();
+        });
+      },
+      learn: learn
+        ? () => {
+            void store.download().then((ready) => {
+              if (ready) learn();
+            });
+          }
+        : undefined,
+      words: news?.words,
       notNow: () => this.declined.add(id),
       closed: () => this.cards.delete(id),
     });
@@ -183,8 +196,23 @@ export class ModelRegistry {
 
 export interface DownloadCardActions {
   download: () => void;
+  /** A second offer beside Download: download, then learn the writer's handwriting. */
+  learn?: () => void;
+  /** The offer's own words, in place of "needs a download" (a new version of a model). */
+  words?: CardNews["words"];
   notNow: () => void;
   closed: () => void;
+}
+
+/**
+ * What a download card says and offers when the download is news (a new
+ * Grape): its own title and line, and optionally a second button that
+ * downloads and then learns. `downloaded` runs once a plain Download is done.
+ */
+export interface CardNews {
+  words: (size: string, host: string) => { title: string; detail: string; learn: string };
+  learn?: () => void;
+  downloaded?: () => void;
 }
 
 /** How long "is ready" stays up. */
@@ -247,6 +275,7 @@ export class DownloadCard {
     this.actionsEl.empty();
     this.el.toggleClass("is-busy", isBusy(state));
     this.el.toggleClass("is-failed", state.kind === "failed");
+    this.el.removeClass("has-learn");
     switch (state.kind) {
       case "downloading":
       case "verifying": {
@@ -273,17 +302,26 @@ export class DownloadCard {
         this.button(t("settings.models.notNow"), () => this.notNow());
         this.button(t("common.retry"), () => this.actions.download(), true);
         return;
-      default:
+      default: {
+        const words = this.actions.words?.(size, hostOf(asset));
         this.titleEl.setText(
-          state.kind === "outdated"
-            ? t("settings.models.needsUpdate", { label: asset.label, size })
-            : t("settings.models.needsDownload", { label: asset.label, size }),
+          words?.title ??
+            (state.kind === "outdated"
+              ? t("settings.models.needsUpdate", { label: asset.label, size })
+              : t("settings.models.needsDownload", { label: asset.label, size })),
         );
         this.detailEl.setText(
-          t("settings.models.comesFrom", { purpose: asset.purpose, host: hostOf(asset) }),
+          words?.detail ??
+            t("settings.models.comesFrom", { purpose: asset.purpose, host: hostOf(asset) }),
         );
         this.button(t("settings.models.notNow"), () => this.notNow());
-        this.button(t("settings.models.download"), () => this.actions.download(), true);
+        const learn = this.actions.learn;
+        this.button(t("settings.models.download"), () => this.actions.download(), !learn);
+        if (learn && words) {
+          this.el.addClass("has-learn");
+          this.button(words.learn, learn, true);
+        }
+      }
     }
   }
 
