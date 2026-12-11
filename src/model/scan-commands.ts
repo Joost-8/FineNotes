@@ -151,9 +151,11 @@ export function scanBackdrop(doc: InkDocument, index: number): Backdrop {
 }
 
 /**
- * The command that puts `items` into `doc` after page `currentIndex` — or,
- * in a single-page document, its photo scans onto that page — plus where
- * each page went. `null` when there is nothing to insert or no such page.
+ * The command that puts `items` into `doc` after page `currentIndex` (or from
+ * index `insertAt`: Add page's Before and Last page, still shaped like page
+ * `currentIndex`) — or, in a single-page document, its photo scans onto that
+ * page — plus where each page went. `null` when there is nothing to insert or
+ * no such page.
  *
  * Ids are allocated as if each earlier item were already in: pages and
  * images are minted against a copy of the page list that grows as the
@@ -164,6 +166,7 @@ export function buildScanInsert(
   currentIndex: number,
   items: readonly SavedItem[],
   label?: string,
+  insertAt = currentIndex + 1,
 ): ScanInsert | null {
   const current = doc.pages[currentIndex];
   if (!current) return null;
@@ -176,7 +179,7 @@ export function buildScanInsert(
   // What the document will look like, for fresh ids; never mutated itself.
   const pages: Page[] = [...doc.pages];
   const preview = (): InkDocument => ({ ...doc, pages });
-  let at = currentIndex + 1;
+  let at = Math.max(0, Math.min(doc.pages.length, insertAt));
 
   const addPage = (geometry: PageGeometry, backdrop: Backdrop): Page => {
     const page: Page = {

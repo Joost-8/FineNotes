@@ -112,6 +112,7 @@ export function notebookImages(doc: InkDocument): FileRow[] {
   };
   doc.pages.forEach((page, index) => {
     if (page.backdrop.kind === "pdf") add(page.backdrop.path, index);
+    else if (page.backdrop.coverImage) add(page.backdrop.coverImage, index);
     for (const image of page.images) add(image.path, index);
   });
   return [...pagesOf].map(([path, pages]) => ({

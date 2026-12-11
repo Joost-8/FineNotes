@@ -92,4 +92,20 @@ describe("syncLinkIndex", () => {
     const body = syncLinkIndex(PROSE, ["Signals"]);
     expect(syncLinkIndex(body, [])).toBe("---\nfinenotes: 1\n---\n\nMy own words.\n");
   });
+
+  it("keeps the links of a page still arriving while asked to, after the notebook's own (#450)", () => {
+    const body = syncLinkIndex(PROSE, ["Signals", "https://x.org/a"]);
+    // The page with both links has not arrived; another page links to Filters.
+    const kept = syncLinkIndex(body, ["Filters"], true);
+    expect(readTextSection(kept)).toBe(
+      [
+        formatLinkIndex(["Filters"]),
+        `- [[Signals]] <!--${linkKey("Signals")}-->`,
+        "- <https://x.org/a>",
+      ].join("\n"),
+    );
+    expect(syncLinkIndex(kept, ["Filters"], true)).toBe(kept);
+    // No link of its own shown: the list stays, with its heading.
+    expect(readTextSection(syncLinkIndex(body, [], true))).toBe(readTextSection(body));
+  });
 });

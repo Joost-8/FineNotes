@@ -30,12 +30,13 @@ import { FALLBACK_PRESSURE, SNAP_CLOSE_TOLERANCE, SNAP_MIN_CONFIDENCE } from "..
 import { POINT_STRIDE, type ArrowHeads, type ShapeKind } from "../model/document";
 import { ROUND_RADIUS } from "../model/shape-style";
 import {
-  ELLIPSE_SEGMENTS,
   STAR_INNER_RATIO,
   arcPoints,
+  arcSegments,
   arrowPoints,
   cloudPoints,
   ellipsePoints,
+  ellipseSegments,
   heartPoints,
   pentagramPoints,
   sectorPoints,
@@ -873,14 +874,24 @@ function circleCandidate(
   const confidence = clamp01(
     1 - fit.err / (CIRCLE_MAX_ERR * curvatureToleranceMultiplier(curvatureThreshold)),
   );
+  // The documented floor, raised for a large radius so the ring does not facet.
+  const segments = Math.max(CIRCLE_SEGMENTS, arcSegments(fit.r));
+  const step = ((fit.sweep < 0 ? -1 : 1) * (2 * Math.PI)) / segments;
+  // Snap the centre and radius to the emitted grid so re-fitting the ring
+  // re-derives the same ones: otherwise a sub-pixel wobble in the fit can flip
+  // a sample across a rounding step forever, never settling (idempotency).
+  const cx = round2(fit.cx);
+  const cy = round2(fit.cy);
+  const r = round2(fit.r);
   // Start where the pen started and turn the way it turned, so the snap lands
-  // on top of the drawing instead of jumping.
-  const start = Math.atan2(points[0].y - fit.cy, points[0].x - fit.cx);
-  const step = ((fit.sweep < 0 ? -1 : 1) * (2 * Math.PI)) / CIRCLE_SEGMENTS;
+  // on top of the drawing instead of jumping. Quantised to a whole segment so
+  // re-recognising the emitted ring lands on the same samples.
+  const raw = Math.atan2(points[0].y - cy, points[0].x - cx);
+  const start = Math.round(raw / step) * step;
   const ring: Pt[] = [];
-  for (let i = 0; i <= CIRCLE_SEGMENTS; i++) {
+  for (let i = 0; i <= segments; i++) {
     const angle = start + step * i;
-    ring.push({ x: fit.cx + fit.r * Math.cos(angle), y: fit.cy + fit.r * Math.sin(angle) });
+    ring.push({ x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) });
   }
   return { kind: "circle", pts: flatten(ring, pressure), confidence };
 }
@@ -1011,13 +1022,24 @@ function ellipseCandidate(
   const s = Math.sin(axes.theta);
   const dx = points[0].x - axes.cx;
   const dy = points[0].y - axes.cy;
+  // The documented floor, raised for a large ellipse so the ring does not facet.
+  const segments = ellipseSegments(axes.a, axes.b);
   // Quantised to a whole segment, so the samples land exactly on the axis
   // tips; otherwise re-fitting the output would shrink it a hair every pass.
-  const segment = (2 * Math.PI) / ELLIPSE_SEGMENTS;
+  const segment = (2 * Math.PI) / segments;
   const raw = Math.atan2((-dx * s + dy * c) / axes.b, (dx * c + dy * s) / axes.a);
   const start = Math.round(raw / segment) * segment;
   const direction = sweep < 0 ? -1 : 1;
-  const ring = ellipsePoints(axes.cx, axes.cy, axes.a, axes.b, axes.theta, start, direction);
+  const ring = ellipsePoints(
+    axes.cx,
+    axes.cy,
+    axes.a,
+    axes.b,
+    axes.theta,
+    start,
+    direction,
+    segments,
+  );
   return { kind: "ellipse", pts: flatten(ring, pressure), confidence };
 }
 

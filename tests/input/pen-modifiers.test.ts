@@ -26,8 +26,8 @@ function press(over: Partial<PressInput> = {}): PressInput {
   };
 }
 
-const PC: PressContext = { mac: false, barrel: "erase", onPage: true };
-const MAC: PressContext = { mac: true, barrel: "erase", onPage: true };
+const PC: PressContext = { mac: false, commandHeld: true, barrel: "erase", onPage: true };
+const MAC: PressContext = { mac: true, commandHeld: true, barrel: "erase", onPage: true };
 
 describe("pressOverride: keys", () => {
   it("leaves a plain press to the tool", () => {
@@ -46,6 +46,19 @@ describe("pressOverride: keys", () => {
     expect(pressOverride(press({ metaKey: true }), MAC)).toBe("select");
     expect(pressOverride(press({ ctrlKey: true }), MAC)).toBeNull();
     expect(pressOverride(press({ metaKey: true }), PC)).toBeNull();
+  });
+
+  it("does not lasso on a press's own Cmd or Ctrl the window never saw go down (FineNotes#439)", () => {
+    const unseen = { commandHeld: false };
+    expect(pressOverride(press({ metaKey: true }), { ...MAC, ...unseen })).toBeNull();
+    expect(pressOverride(press({ ctrlKey: true }), { ...PC, ...unseen })).toBeNull();
+    // Seen, but the press says it is up: the press wins.
+    expect(pressOverride(press(), MAC)).toBeNull();
+    // The other keys are the press's own word, as before.
+    expect(pressOverride(press({ metaKey: true, shiftKey: true }), { ...MAC, ...unseen })).toBe(
+      "eraser",
+    );
+    expect(pressOverride(press({ altKey: true }), { ...PC, ...unseen })).toBe("zoom");
   });
 
   it("means one thing for a chord: Alt, then Cmd/Ctrl, then Shift", () => {

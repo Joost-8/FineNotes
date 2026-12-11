@@ -593,9 +593,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Add page
 
 - **Id:** `addPage`
-- **What:** The Add page popover: Before / After / Last page, the Recent templates (keep the current page's size), and "More from templates…" for the full picker. Also: "+ Add page" in the sidebar, a page's ⌄ › Add page before / Add page after.
+- **What:** The Add page popover: Before / After / Last page, the Recent templates (keep the current page's size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF's pages through Import PDF, or a picture on a page of its own) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page's ⌄ › Add page before / Add page after.
 - **Where:** Toolbar › Add page (+); page sidebar › + Add page; page sidebar › a page's ⌄ › Add page before / after.
-- **Words:** add page, new page, insert page, blank page, template, extra page, page before, page after, append page
+- **Words:** add page, new page, insert page, blank page, template, extra page, page before, page after, append page, scan, picture as page, image as page, PDF as page
 - **Commands:** `add-board`
 - **Tip:** `pullPage`
 
@@ -740,8 +740,8 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Bookmark page
 
 - **Id:** `moreBookmark`
-- **What:** Bookmarks the page (or removes it).
-- **Where:** Toolbar › ⋯ › Bookmark page / Remove bookmark
+- **What:** Bookmarks the page (or removes it). On a board it bookmarks the spot in view, place and zoom; a board can hold several, listed under it in the page sidebar.
+- **Where:** Toolbar › ⋯ › Bookmark page / Bookmark this spot (on a board) / Remove bookmark
 - **Words:** bookmark, ribbon, mark page, favourite page
 - **Tip:** `ribbon`
 

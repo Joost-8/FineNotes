@@ -166,4 +166,38 @@ describe("ink traced ahead of a page's first tile", () => {
     renderer.prefetch(doc, false, 1000, [1], true);
     expect(traced).toBe(STROKES + 3);
   });
+
+  it("culls strokes outside a tile by cheap bounds without tracing their Path2D", () => {
+    const { renderer, doc } = row();
+    // Place page 1 at the origin, but give a tight budget so only its first tile (0,0) is made.
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 800 }, -2000);
+    expect(traced).toBe(0);
+    const complete = renderer.renderDocument(doc, false, undefined, undefined, undefined, 0);
+    // Only the first tile (0..512, 0..512) was made; strokes past x=512 or y=512 were not traced.
+    expect(complete).toBe(false);
+    expect(traced).toBeGreaterThan(0);
+    expect(traced).toBeLessThan(STROKES);
+    // Subsequent frames finish the remaining tiles and trace the rest of the strokes.
+    let guard = 0;
+    while (!renderer.renderDocument(doc, false, undefined, undefined, undefined, 0)) {
+      expect(++guard).toBeLessThan(20);
+    }
+    expect(traced).toBe(STROKES);
+  });
+
+  it("reports lastPaintMovedOnly true only when the dry layer shifted without redrawing", () => {
+    const { renderer, doc } = row();
+    renderer.useOverscan(true);
+    renderer.resize(800, 600, 1);
+    renderer.renderDocument(doc, false);
+    expect(renderer.lastPaintMovedOnly).toBe(false);
+    // A small shift within overscan moves the dry layer by CSS transform alone.
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 800 }, -10);
+    renderer.renderDocument(doc, false);
+    expect(renderer.lastPaintMovedOnly).toBe(true);
+    // Jumping past the overscan forces a whole paint.
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 800 }, -2000);
+    renderer.renderDocument(doc, false);
+    expect(renderer.lastPaintMovedOnly).toBe(false);
+  });
 });

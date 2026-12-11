@@ -166,12 +166,23 @@ describe("the dry layer with overscan", () => {
     expect(dryDraws()[0]).toBe("dry clip nonzero [R(439,579 461,579 461,601 439,601)]");
   });
 
-  it("is painted only in view mid-zoom, and whole after", () => {
+  it("CSS-scales mid-zoom while overscan covers the view, clips on fallback, and paints whole after", () => {
     const { renderer, doc } = setUp();
+    // Zooming in from 1x to 1.2x: the already-painted dry canvas still covers
+    // the viewport, so it scales purely by CSS transform with zero dry draws.
     renderer.setViewport({ scrollY: 1000, scale: 1.2, width: 800 }, 0);
     expect(renderer.isTransient).toBe(true);
     renderer.renderDocument(doc, false);
-    expect(dryDraws()[0]).toBe("dry clip nonzero [R(240,180 1840,180 1840,1380 240,1380)]");
+    expect(dryDraws()).toEqual([]);
+    expect(log.lines.some((l) => l.includes("dry.style.transform = translate3d("))).toBe(true);
+    log.lines.length = 0;
+    // Zooming far out to 0.5x exposes past the overscan edge: falls back to
+    // repainting the dry canvas (with overscan so subsequent pinch frames can
+    // keep CSS-scaling without repainting).
+    renderer.setViewport({ scrollY: 1000, scale: 0.5, width: 800 }, 0);
+    renderer.renderDocument(doc, false);
+    expect(dryDraws().length).toBeGreaterThan(0);
+    expect(dryDraws().some((l) => l.startsWith("dry clip"))).toBe(false);
     log.lines.length = 0;
     renderer.settle();
     renderer.renderDocument(doc, false);

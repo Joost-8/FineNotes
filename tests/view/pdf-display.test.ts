@@ -320,38 +320,52 @@ describe("PDF backdrop display", () => {
       expect(cache.setVisibleRegions.mock.calls[0][0]).toEqual([pageImage(1.2, deck(10))]);
     });
 
-    it("puts the pages on screen and the next one before any detail, the rest after it", () => {
+    it("puts urgent pages and visible detail ahead of background upgrades and near pages", () => {
       const cache = {
         usesWorker: true,
         setVisibleRegions: vi.fn(),
         memoryBudget,
         detailCovers: vi.fn(() => false),
+        peekNearest: vi.fn(() => null),
       };
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
       const view = { minX: 140, minY: 270, maxX: 250, maxY: 380 };
-      painter.prepare([{ backdrop, geometry, region: view }], 16, false, true, near);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false, near);
       const [requests] = cache.setVisibleRegions.mock.calls[0];
       const kinds = requests.map((r: { page: number; area: { region?: unknown } }) =>
-        r.area.region ? "tile" : r.page === backdrop.page ? "page" : "near",
+        r.area.region ? "detail" : r.page === backdrop.page ? "page" : "near",
       );
-      // 16 MB a page at its sharpest: of the near pages only the next one fits.
-      expect(kinds).toEqual(["page", "near", "tile", "tile", "tile", "tile"]);
-      // Zoomed out, the others follow the tiles.
+      // Urgent page (no stand-in yet), then single viewport detail patch, then next page.
+      expect(kinds).toEqual(["page", "detail", "near"]);
+      // When the page already has a cached stand-in, visible detail comes first
+      // ahead of upgrading the blurry background whole-page image.
+      const warmCache = {
+        ...cache,
+        setVisibleRegions: vi.fn(),
+        peekNearest: vi.fn(() => ({ ok: true })),
+      };
+      const warmPainter = new VaultBackdropRenderer(warmCache as unknown as PdfBackdropCache);
+      warmPainter.prepare([{ backdrop, geometry, region: view }], 16, false, false, near);
+      const [warmRequests] = warmCache.setVisibleRegions.mock.calls[0];
+      const warmKinds = warmRequests.map((r: { page: number; area: { region?: unknown } }) =>
+        r.area.region ? "detail" : r.page === backdrop.page ? "page" : "near",
+      );
+      expect(warmKinds).toEqual(["detail", "page", "near"]);
+      // Zoomed out, the other near pages follow the first near page.
       const small = { minX: 0, minY: 0, maxX: 600, maxY: 600 };
       painter.prepare(
         [{ backdrop, geometry: { width: 600, height: 600 }, region: small }],
         4,
         false,
-        true,
+        false,
         // Small pages: 5.8 MB each at 4 device px per page px.
         near.slice(0, 3).map((n) => ({ ...n, geometry: { width: 300, height: 300 } })),
       );
       const [mixed] = cache.setVisibleRegions.mock.calls[1];
       const order = mixed.map((r: { page: number; area: { region?: unknown } }) =>
-        r.area.region ? "tile" : r.page === backdrop.page ? "page" : "near",
+        r.area.region ? "detail" : r.page === backdrop.page ? "page" : "near",
       );
-      // Tiles on screen between the next page and the rest; tiles off it last.
-      expect(order.join(" ")).toMatch(/^page near (tile )+near near( tile)*$/);
+      expect(order.join(" ")).toBe("page detail near near near");
     });
 
     it("without the worker, asks for them while the view moves too", () => {
@@ -382,33 +396,39 @@ describe("PDF backdrop display", () => {
     // At 16 device px per page px a tile is 64 page px: this view is tiles 2-3 by 4-5.
     const view = { minX: 140, minY: 270, maxX: 250, maxY: 380 };
 
-    it("asks for the grid tiles on screen, nearest the middle first, even while moving", () => {
+    it("holds new viewport detail patches while moving, then asks for one patch with pan margin at rest", () => {
       const cache = tileCache();
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
       painter.prepare([{ backdrop, geometry, region: view }], 16, false, true);
-      const [requests, shown] = cache.setVisibleRegions.mock.calls[0];
+      expect(cache.setVisibleRegions).toHaveBeenCalledExactlyOnceWith([pageImage(16)], [], 1);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false);
+      const [requests, shown] = cache.setVisibleRegions.mock.calls[1];
       expect(shown).toEqual([
         { path: backdrop.path, page: backdrop.page, dprScale: 16, geometry, region: view },
       ]);
       expect(requests[0]).toEqual(pageImage(16));
-      const regions = requests.slice(1).map((r: { area: { region: unknown } }) => r.area.region);
-      expect(regions).toHaveLength(4);
-      // The middle of the view is x 195, y 325: tile 3,5 (192-256, 320-384) is nearest.
-      expect(regions[0]).toEqual({ minX: 192, minY: 320, maxX: 256, maxY: 384 });
-      expect(requests.slice(1).every((r: { dprScale: number }) => r.dprScale === 16)).toBe(true);
-      expect(cache.detailCovers).not.toHaveBeenCalled();
+      const regions = requests
+        .slice(1)
+        .map(
+          (r: { area: { region: { minX: number; minY: number; maxX: number; maxY: number } } }) =>
+            r.area.region,
+        );
+      expect(regions).toHaveLength(1);
+      // Covers the visible view plus a 15% pan margin on each side.
+      expect(regions[0].minX).toBeLessThan(view.minX);
+      expect(regions[0].maxX).toBeGreaterThan(view.maxX);
+      expect(regions[0].minY).toBeLessThan(view.minY);
+      expect(regions[0].maxY).toBeGreaterThan(view.maxY);
+      expect(requests[1].dprScale).toBe(16);
+      expect(cache.detailCovers).toHaveBeenCalledOnce();
     });
 
-    it("reaches one column ahead the way the view moves", () => {
-      const cache = tileCache();
+    it("skips a new worker detail request while an existing patch still covers the view", () => {
+      const cache = { ...tileCache(), detailCovers: vi.fn(() => true) };
       const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
-      painter.prepare([{ backdrop, geometry, region: view }], 16, false, true);
-      const right = { ...view, minX: view.minX + 10, maxX: view.maxX + 10 };
-      painter.prepare([{ backdrop, geometry, region: right }], 16, false, true);
-      const requests = cache.setVisibleRegions.mock.calls[1][0];
-      expect(
-        requests.some((r: { area: { region?: { minX: number } } }) => r.area.region?.minX === 256),
-      ).toBe(true);
+      painter.prepare([{ backdrop, geometry, region: view }], 16, false, false);
+      const requests = cache.setVisibleRegions.mock.calls[0][0];
+      expect(requests).toEqual([pageImage(16)]);
     });
 
     it("asks for nothing mid-zoom, nor where the page image is sharp enough", () => {

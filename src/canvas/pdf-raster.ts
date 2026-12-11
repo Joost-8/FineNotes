@@ -180,17 +180,18 @@ export function shownRegion(geometry: PageGeometry, visible: Bounds): Bounds | n
  */
 export const DETAIL_MARGIN = 0.25;
 
-/** The visible area of a page that needs detail, plus `DETAIL_MARGIN`, kept on the page. */
+/** The visible area of a page that needs detail, plus `margin`, kept on the page. */
 export function detailPdfArea(
   geometry: PageGeometry,
   visible: Bounds,
   level: number,
   frame?: PdfFrame,
+  margin = DETAIL_MARGIN,
 ): PdfRenderArea | null {
   const shown = visiblePdfArea(geometry, visible, level)?.region;
   if (!shown) return null;
-  const mx = (shown.maxX - shown.minX) * DETAIL_MARGIN;
-  const my = (shown.maxY - shown.minY) * DETAIL_MARGIN;
+  const mx = (shown.maxX - shown.minX) * margin;
+  const my = (shown.maxY - shown.minY) * margin;
   // Out to whole device pixels at `level`, where the ink tiles' pixels lie:
   // a patch a fraction of a pixel off them is resampled into them, which
   // left it at 82% of the edge contrast of the PDF drawn there directly.

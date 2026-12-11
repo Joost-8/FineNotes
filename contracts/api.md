@@ -377,21 +377,21 @@ pressure) so the line reads as deliberate rather than hand-wobbled.
 
 The renderer depends on these layouts; they are contract, not implementation.
 
-| Kind                             | `pts` layout                                                     |
-| -------------------------------- | ---------------------------------------------------------------- |
-| `line`                           | 2 points: `[start, end]`                                         |
-| `rect`                           | 5 points, closed: the four corners, first repeated last          |
-| `circle`                         | 33 points: a closed polygon sampled every 11.25°                 |
-| `arrow`                          | 6 points: `[tail, tip, tip, barb1, tip, barb2]`                  |
-| `ellipse`                        | 65 points: a closed polygon sampled every 5.625°                 |
-| `triangle`, `diamond`, `polygon` | n+1 points, closed: the vertices, first repeated last            |
-| `roundrect`                      | 37 points, closed: four 8-segment quarter-arcs (Shape tool only) |
-| `heart`                          | 73 points, closed: the classic heart curve in 72 steps           |
-| `arc`                            | open: ≥ 3 points, one at least every 5.625° of turn, ends exact  |
-| `sector`                         | closed: the centre, the arc as `arc` lays it out, the centre     |
-| `segment`                        | closed: the arc as `arc` lays it out, then its first point again |
-| `angle`                          | 3 points: `[end, corner, end]`, the legs exactly square          |
-| `path`                           | open: an elbow's start, corners and end; or a curve, ≥ 25 points |
+| Kind                             | `pts` layout                                                            |
+| -------------------------------- | ----------------------------------------------------------------------- |
+| `line`                           | 2 points: `[start, end]`                                                |
+| `rect`                           | 5 points, closed: the four corners, first repeated last                 |
+| `circle`                         | ≥ 33 points, closed: a polygon every ≤ 11.25°, finer for a large radius |
+| `arrow`                          | 6 points: `[tail, tip, tip, barb1, tip, barb2]`                         |
+| `ellipse`                        | ≥ 65 points, closed: a polygon every ≤ 5.625°, finer for a large radius |
+| `triangle`, `diamond`, `polygon` | n+1 points, closed: the vertices, first repeated last                   |
+| `roundrect`                      | 37 points, closed: four 8-segment quarter-arcs (Shape tool only)        |
+| `heart`                          | 73 points, closed: the classic heart curve in 72 steps                  |
+| `arc`                            | open: ≥ 3 points, one at least every 5.625° of turn, ends exact         |
+| `sector`                         | closed: the centre, the arc as `arc` lays it out, the centre            |
+| `segment`                        | closed: the arc as `arc` lays it out, then its first point again        |
+| `angle`                          | 3 points: `[end, corner, end]`, the legs exactly square                 |
+| `path`                           | open: an elbow's start, corners and end; or a curve, ≥ 25 points        |
 
 A recognised `heart` and `sector` begin at the vertex nearest pen-down (a
 sector's outline then need not start at its centre); the Shape tool's

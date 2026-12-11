@@ -83,7 +83,7 @@ export interface SurfaceSession {
 export function newSession(
   doc: InkDocument,
   options: SurfaceSessionOptions = {},
-  skip: ((stroke: Stroke) => boolean) | null = null,
+  skip: ((stroke: Stroke, pageId: string) => boolean) | null = null,
 ): SurfaceSession {
   // The session's document may be swapped (`setDocument`): ids come from the one it holds.
   let session: SurfaceSession | null = null;

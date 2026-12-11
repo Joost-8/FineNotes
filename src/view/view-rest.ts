@@ -10,7 +10,7 @@
  */
 
 /** How long the view must stay still before it counts as resting, ms. */
-export const REST_MS = 150;
+export const REST_MS = 60;
 
 export interface ViewPlace {
   x: number;

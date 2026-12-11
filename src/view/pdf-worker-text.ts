@@ -121,6 +121,8 @@ export interface TextWorker {
   open(path: string, bytes: ArrayBuffer, interactive?: boolean): Promise<number>;
   /** `page` is 0-based. */
   pageText(path: string, page: number): Promise<WorkerPageText>;
+  /** Text only (`getTextContent`, no annotations), yielding to renders; `page` is 0-based. */
+  searchText?(path: string, page: number): Promise<WorkerPageText>;
   operators(
     path: string,
     page: number,
@@ -158,6 +160,21 @@ export function workerTextDocument(
         getTextContent: () => Promise.resolve({ items: text.items, styles: text.styles }),
         getAnnotations: () => Promise.resolve(text.annotations),
         getOperatorList: () => worker.operators(path, page, keep),
+        cleanup: () => undefined,
+      };
+    },
+    async getSearchText(pageNumber: number) {
+      const page = pageNumber - 1;
+      const text = worker.searchText
+        ? await worker.searchText(path, page)
+        : await worker.pageText(path, page);
+      return {
+        getViewport: ({ scale }: { scale: number }) => ({
+          width: text.width * scale,
+          height: text.height * scale,
+          transform: text.transform.map((n) => n * scale),
+        }),
+        getTextContent: () => Promise.resolve({ items: text.items, styles: text.styles }),
         cleanup: () => undefined,
       };
     },

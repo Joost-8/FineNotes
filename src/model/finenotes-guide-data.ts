@@ -1282,8 +1282,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Add page",
     words:
-      "add page, new page, insert page, blank page, template, extra page, page before, page after, append page",
-    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), and "More from templates…" for the full picker. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
+      "add page, new page, insert page, blank page, template, extra page, page before, page after, append page, scan, picture as page, image as page, PDF as page",
+    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF\'s pages through Import PDF, or a picture on a page of its own) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
     where:
       "Toolbar › Add page (+); page sidebar › + Add page; page sidebar › a page's ⌄ › Add page before / after.",
     commands: ["add-board"],
@@ -1459,8 +1459,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Bookmark page",
     words: "bookmark, ribbon, mark page, favourite page",
-    what: "Bookmarks the page (or removes it).",
-    where: "Toolbar › ⋯ › Bookmark page / Remove bookmark",
+    what: "Bookmarks the page (or removes it). On a board it bookmarks the spot in view, place and zoom; a board can hold several, listed under it in the page sidebar.",
+    where: "Toolbar › ⋯ › Bookmark page / Bookmark this spot (on a board) / Remove bookmark",
     feature: "ribbon",
   },
   {
@@ -2344,8 +2344,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Choose a cover",
     words:
-      "cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover",
-    what: "The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or \"No cover\". The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.",
+      "cover, notebook cover, cover design, cover colour, cover color, no cover, change cover, Goodnotes cover, cover picture, cover photo, custom cover, image cover",
+    what: "The New notebook dialog's Cover row picks a design (Soft gradient, Orb, Duotone split, Contour lines, Glass label, Big type, Accent stripe, Plain cover, Label cover, Spine cover, Linen cover) and one of 16 cover colours, or \"No cover\". Picture (the image icon after No cover) uses a photo or a picture from the vault as the cover instead, filling it edge to edge; a photo is saved beside the notebook. The cover is page 1 with the title on it. An existing notebook's cover is changed from the cover page.",
     where:
       "New notebook dialog › Cover; in a notebook: More (⋯) on the cover page › Change cover; page sidebar › a cover thumbnail's ⌄ › Change cover",
   },
@@ -2735,7 +2735,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Bookmark a page",
     words: "bookmark, ribbon, flag page, mark page, favourite page, bookmarks only",
-    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu.',
+    what: 'Tap a thumbnail\'s ribbon to bookmark it; the sidebar filter "Bookmarks only" shows just those. Also in More and the page ⌄ menu. On a board, More › Bookmark this spot keeps the place in view: each spot shows as a small picture under the board; tap it to go there, tap its ribbon to remove it.',
     where:
       "page sidebar › ribbon on a thumbnail; More (⋯) › Bookmark page; page sidebar › ⌄ › Bookmark page; page sidebar › All pages ⌄ › Bookmarks only",
     feature: "ribbon",
@@ -2914,6 +2914,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     where: "Toolbar › Add page › Add board",
   },
   {
+    id: "boardLayers",
+    area: "notebooks",
+    title: "Layers on a board",
+    words:
+      "layers, layer, sheet, overlay, hide layer, lock layer, tracing paper, Procreate layers, Photoshop layers",
+    what: "A board can have up to five layers, as in Procreate or Photoshop: transparent sheets drawn on one at a time. New ink, text, shapes and pictures go on the active layer, and the pen, eraser and lasso touch only it. In the panel: tap a row to draw on it, tap the active row for Rename and Lock, tap the eye to hide or show a layer, hold a row and let go for a red Delete block (undo brings the layer back), hold a row and drag to reorder. The lasso's More › Move to layer moves a selection to another layer. Hiding is this device's only; the Companion PDF takes every layer, a hand export and Ask AI only the shown ones. Text boxes and front pictures stay above all ink. Normal pages have no layers.",
+    where:
+      "a board with one layer: ⋯ › Layers; with two or more: the Layers button before ⋯, showing the active layer's number (a lock when that layer is locked); lasso › More › Move to layer",
+    feature: "boardLayers",
+  },
+  {
     id: "boardLimits",
     area: "notebooks",
     title: "What a board cannot do",
@@ -2956,7 +2967,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages",
     what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or a page range ("1-3, 5", in the order typed). Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
     where:
-      'Toolbar › PDF ("Insert PDF") › From files / From vault; file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
+      'Toolbar › PDF ("Insert PDF") › From files / From vault; Toolbar › Add page (+) › From a PDF or picture… (before, after or at the end); file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
     settings: ["imagesFolder"],
     commands: ["import-pdf", "import-vault-pdf"],
   },
@@ -3007,9 +3018,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Scan paper into pages",
     words: "scan, document scanner, camera, photograph page, scan worksheet, CamScanner",
-    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo). On an older single page the scan goes onto it.",
+    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. On an older single page the scan goes onto it.",
     where:
-      'Toolbar › Image ("Insert image") › Scan document; command palette "Scan document into this notebook"',
+      'Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; command palette "Scan document into this notebook"',
     notes: "camera opens on iPad/phone, a file picker for a photo on a computer",
     settings: ["imagesFolder"],
     commands: ["scan-document"],

@@ -147,6 +147,12 @@ export interface GoodObsidianSettings {
    */
   folderNotebooks: boolean;
   /**
+   * Offer to make a notebook of a PDF shared into the vault (the share
+   * sheet's "Import into vault"): ask which folder, then import it there.
+   * Acts on phones and tablets only; the setting itself syncs everywhere.
+   */
+  promptForSharedPdfs: boolean;
+  /**
    * The dialog's last choices (type, cover, paper, size, orientation). May
    * hold anything, so it is only read through `parseNotebookChoices`.
    */
@@ -535,6 +541,8 @@ export interface GoodObsidianSettings {
   libraryHidden: string[];
   /** The colour and icon chosen for library folders, by vault path. Cleaned where read. */
   libraryFolders: FolderStyles;
+  /** Pictures used as a notebook cover, newest first, by vault path (`model/my-covers.ts`). Cleaned where read. */
+  myCovers: string[];
   /** The pen last written with, which every notebook opens with. Checked where it is read. */
   lastPen?: SavedPen;
   /** What a tablet pen's barrel button does: erase, lasso, pan, or nothing. Checked where read. */
@@ -734,6 +742,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   showNewNotebookInContextMenu: true,
   showNewNotebookInExplorer: true,
   folderNotebooks: true,
+  promptForSharedPdfs: true,
   pageAppearance: "light",
   handwriteBlocks: "note",
   handwriteBlocksChosen: false,
@@ -762,6 +771,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   libraryStars: [],
   libraryHidden: [],
   libraryFolders: {},
+  myCovers: [],
   barrelButton: "erase",
   stylusButtonClick: "pen-menu",
   penCursor: "ink",

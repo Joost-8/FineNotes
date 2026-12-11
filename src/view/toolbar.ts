@@ -342,6 +342,8 @@ import {
 } from "../model/shape-style";
 import { isElement, sizeObserver, watchSize, winOf } from "./host-window";
 import { setSwitch, switchRow } from "./switch-row";
+import { LayersButton } from "./layers-button";
+import type { LayersMark } from "./layer-actions";
 
 /**
  * Tools selectable in the toolbar. Pen, highlighter and shape produce
@@ -909,6 +911,8 @@ export interface ToolbarCallbacks {
   onMore?: (anchor: HTMLElement) => void;
   /** A practice sheet's "Learn my handwriting": opens the Learn your handwriting window. */
   onLearnHandwriting?: () => void;
+  /** A board's Layers button: opens the layers panel; `anchor` is the button. */
+  onLayers?: (anchor: HTMLElement) => void;
   /** The options pill was placed (it may have moved); `chromeSpans` says where. */
   onPillPlaced?: () => void;
   /** The user dragged the options pill to `dock`; the host keeps it for this device. */
@@ -1380,6 +1384,8 @@ export class Toolbar {
   /** A practice file's "Learn my handwriting", shown only there; its count beside it. */
   private learnButton: HTMLButtonElement | null = null;
   private learnCount: HTMLElement | null = null;
+  /** A board's Layers button, shown while the board has layers (FineNotes#440). */
+  private layersButton: LayersButton | null = null;
   private undoButton: HTMLButtonElement | null = null;
   private redoButton: HTMLButtonElement | null = null;
   /** Widths of panels docked at the host's left/right edges; the pill stays clear. */
@@ -1813,6 +1819,7 @@ export class Toolbar {
       cb.onShare,
     );
     if (cb.onLearnHandwriting) this.buildLearnButton(doc, cb.onLearnHandwriting);
+    if (cb.onLayers) this.layersButton = new LayersButton(doc, cb.onLayers);
     this.moreButton = item(
       "more",
       this.barButton(doc, "more-horizontal", t("common.more"), cb.onMore),
@@ -2459,6 +2466,8 @@ export class Toolbar {
     const learn = this.learnButton;
     const more = this.moreButton;
     if (learn && more?.parentElement) more.parentElement.insertBefore(learn, more);
+    const layers = this.layersButton?.el;
+    if (layers && more?.parentElement) more.parentElement.insertBefore(layers, more);
     this.syncAccessoriesMark();
     if (this.popoverKind === "accessories") this.popoverRender?.();
     this.editor?.refresh();
@@ -6767,12 +6776,7 @@ export class Toolbar {
     return this.moreButton ?? this.barEl;
   }
 
-  /**
-   * The pen's menu, from its ⌄, a tap on the pen in hand, or the side
-   * button: the laser pointer, and the pen in hand's settings and the pen
-   * gestures behind rows, each a page with a way back. The pen types
-   * themselves are the row in the pen's bar.
-   */
+  /** The pen's menu, from its ⌄, a tap on the pen in hand, or the side button. */
   private openPenMenu(anchor: HTMLElement): void {
     if (this.popoverKind === "pens") {
       this.closePopover();
@@ -6781,6 +6785,8 @@ export class Toolbar {
     const body = this.openPopover("pens", anchor);
     let page: "menu" | "settings" | "gestures" = "menu";
     this.popoverRender = () => {
+      this.popoverCleanup?.();
+      this.popoverCleanup = null;
       body.empty();
       this.popover?.toggleClass("is-pen-gestures", page !== "menu");
       const go =
@@ -6989,38 +6995,34 @@ export class Toolbar {
     this.syncActive();
   }
 
-  /**
-   * Hidden pens: the pens put away from the row, as their glyphs, in the
-   * row's own pen menu only. A tap takes one; held and dragged onto the row
-   * it is back for good (`put-away-drag.ts`). Nothing shows while none are.
-   */
+  /** Hidden pens from the row: tap to choose, hold and drag onto the row to bring back. */
   private renderPutAwayPens(body: HTMLElement): void {
     if (this.practice) return;
     const order = penRowTypes(this.state).map((spec) => spec.id);
-    const inHand = this.activePenType().id;
     const away = putAwayPens(
       order,
       this.state.penTypesHidden,
-      inHand,
+      this.activePenType().id,
       this.penSlotOfState() !== null,
       penTypesOnBar(this.laid()),
     );
     if (away.length === 0) return;
     body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.pen.morePens") });
     const row = body.createDiv({ cls: "goodobsidian-put-away-pens" });
+    const prev = this.popoverCleanup;
+    const disposers: Array<() => void> = [];
     for (const id of away) {
       const spec = PEN_TYPES.find((type) => type.id === id);
       if (!spec) continue;
       const button = row.createEl("button", { cls: "goodobsidian-pentype clickable-icon" });
-      button.append(
-        penGlyph(spec.id, this.shown(this.inkColorOf(spec), spec.tool === "highlighter")),
-      );
+      const ink = this.shown(this.inkColorOf(spec), spec.tool === "highlighter");
+      button.append(penGlyph(spec.id, ink));
       button.setAttribute("aria-label", spec.label);
       button.addEventListener("click", () => {
         this.closePopover();
         this.choosePenType(spec);
       });
-      bindPutAwayDrag(button, {
+      const dispose = bindPutAwayDrag(button, {
         pill: () => this.optionsEl,
         canDrop: () => !this.optionsEl.hasClass("is-collapsed") && this.penRowShown(),
         row: () => this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-types"),
@@ -7034,7 +7036,12 @@ export class Toolbar {
           this.setPenTypesHidden(next.hidden);
         },
       });
+      disposers.push(dispose);
     }
+    this.popoverCleanup = () => {
+      for (const dispose of disposers) dispose();
+      prev?.();
+    };
     body.createDiv({ cls: "goodobsidian-popover-divider" });
   }
 
@@ -8427,6 +8434,21 @@ export class Toolbar {
     button.addEventListener("click", open);
     button.toggle(this.practice);
     this.learnButton = button;
+  }
+
+  /** A board's Layers button: the active layer's mark, or `null` to take it off the bar. */
+  setLayersMark(mark: LayersMark | null): void {
+    const button = this.layersButton;
+    if (!button) return;
+    const was = button.shown;
+    button.set(mark);
+    if (was !== button.shown) this.fitBar(this.indicatorTool);
+  }
+
+  /** The Layers button's answer to the pen: a shake (locked layer) or a ring (hidden layer shown). */
+  signalLayers(kind: "refused" | "shown"): void {
+    if (kind === "refused") this.layersButton?.refuse();
+    else this.layersButton?.ring();
   }
 
   /** The practice sheet's button: how much there is to learn from, and whether it is enough. */

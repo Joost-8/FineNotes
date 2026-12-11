@@ -10,6 +10,7 @@
  * well off the pill instead, it is put away (`putAway`).
  */
 
+import { hasStylusTouch } from "../input/stylus-touch";
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { gapAt } from "../model/pen-type-order";
 import { onWindowMoved, winOf } from "./host-window";
@@ -65,6 +66,8 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   let hideTarget: HTMLElement | null = null;
   let restoreTarget: (() => void) | null = null;
   let swallowUntil = 0;
+  let passClick = false;
+  let stylusTouchCancelled = false;
   /** The pointer id of the finger on the pen, so the window fallback hears only that finger. */
   let touchPointer: number | null = null;
   /** Ends a finger's drag from the window too, should the pen's own touch events stop. */
@@ -191,6 +194,8 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
     window.clearTimeout(timer);
     timer = 0;
     touchId = null;
+    touchPointer = null;
+    stylusTouchCancelled = false;
     stopPointer?.();
     stopPointer = null;
     stopFallback?.();
@@ -265,6 +270,15 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   pen.addEventListener(
     "touchstart",
     (event) => {
+      if (hasStylusTouch(event.changedTouches)) {
+        // A stylus: no long press; the pointer path drags it.
+        if (!toolbarLocked()) {
+          event.preventDefault();
+          stylusTouchCancelled = true;
+        }
+        return;
+      }
+      if (stopPointer) return;
       if (event.touches.length !== 1) {
         end(true);
         return;
@@ -274,7 +288,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
       touchId = touch.identifier;
       press(touch.clientX, touch.clientY);
     },
-    { passive: true },
+    { passive: false },
   );
   pen.addEventListener(
     "touchmove",
@@ -304,18 +318,44 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   });
 
   pen.addEventListener("pointerdown", (event) => {
-    if (event.pointerType === "touch") touchPointer = event.pointerId;
-    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    if (event.pointerType === "touch") {
+      touchPointer = event.pointerId;
+      return;
+    }
+    if (
+      (event.pointerType !== "mouse" && event.pointerType !== "pen") ||
+      event.button !== 0 ||
+      event.isPrimary === false
+    ) {
+      return;
+    }
+    if (toolbarLocked()) return;
+    stylusTouchCancelled = false;
     press(event.clientX, event.clientY);
     const win = winOf(pen);
+    const pointerId = event.pointerId;
     const move = (e: PointerEvent): void => {
+      if (e.pointerId !== pointerId) return;
       if (!ghost) early(e.clientX, e.clientY, POINTER_SLOP_PX);
       else place(e.clientX, e.clientY);
     };
     const up = (e: PointerEvent): void => {
+      if (e.pointerId !== pointerId) return;
+      const tap =
+        e.type === "pointerup" && !ghost && timer !== 0 && stylusTouchCancelled && pen.isConnected;
       if (ghost && e.type !== "pointercancel") place(e.clientX, e.clientY);
       end(e.type === "pointercancel");
+      if (tap) {
+        swallowUntil = Date.now() + SWALLOW_CLICK_MS;
+        passClick = true;
+        try {
+          pen.click();
+        } finally {
+          passClick = false;
+        }
+      }
     };
+    stopPointer?.();
     stopPointer = () => {
       win.removeEventListener("pointermove", move);
       win.removeEventListener("pointerup", up);
@@ -333,7 +373,7 @@ export function bindPenTypeDrag(pen: HTMLElement, options: PenTypeDragOptions): 
   pen.addEventListener(
     "click",
     (event) => {
-      if (Date.now() < swallowUntil) {
+      if (!passClick && Date.now() < swallowUntil) {
         event.preventDefault();
         event.stopImmediatePropagation();
       }

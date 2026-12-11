@@ -413,6 +413,21 @@ export class PdfBackdropCache {
   }
 
   /**
+   * Tell the view (`onReady`) to draw page `page` again from its image at
+   * `dprScale`, as if that image had just landed, when it is already held;
+   * after the current frame, never inside it. For a view whose tiles were
+   * painted from another raster of the page (a side page's reduced image):
+   * an image that is already held never lands, so nothing else repaints
+   * them (FineNotes#468). An image not held yet repaints them when it lands.
+   */
+  redrawFrom(path: string, page: number, dprScale: number, area?: PdfRenderArea): void {
+    if (!this.entries.get(rasterKey(path, page, dprScale, area))?.entry.ok) return;
+    queueMicrotask(() => {
+      if (!this.destroyed) this.onReady?.(path, page);
+    });
+  }
+
+  /**
    * The same page and area at whatever scale is cached, for drawing while the
    * asked-for scale is still being rasterised: the smallest scale at or above
    * `dprScale`, else the largest below it. A zoom changes the scale, and
@@ -443,9 +458,17 @@ export class PdfBackdropCache {
       } else if (!below || scale > below.scale) below = { scale, cached };
     }
     const best = aboveOnly ? above : (above ?? below);
-    if (!best) return null;
-    best.cached.lastUsed = now();
-    return best.cached.entry;
+    if (best) {
+      best.cached.lastUsed = now();
+      return best.cached.entry;
+    }
+    // Whole-page fallback: reuse a bare whole-page raster (e.g. the sidebar's
+    // already-cached thumbnail) as an instant stand-in until the full-res page
+    // image lands, avoiding a blank white flash after jumping from the sidebar.
+    if (!aboveOnly && area && !area.region && !area.frame) {
+      return this.peekNearest(path, page, dprScale, undefined, false);
+    }
+    return null;
   }
 
   /**
@@ -550,6 +573,28 @@ export class PdfBackdropCache {
   }
 
   /**
+   * Cancel queued or in-flight sidebar thumbnail renders (`!area`) that have
+   * scrolled out of view so fast sidebar scrolling does not starve visible
+   * thumbnails or the main page view.
+   */
+  setVisibleThumbnails(pages: ReadonlySet<string>): void {
+    if (this.destroyed) return;
+    let cancelled = false;
+    for (const job of [...this.work.values()]) {
+      if (!job.area && job.background && !pages.has(`${job.path}:${job.page}`)) {
+        this.cancel(job);
+        cancelled = true;
+      }
+    }
+    for (const [key, request] of this.deferred) {
+      if (!request.area && !pages.has(`${request.path}:${request.page}`)) {
+        this.deferred.delete(key);
+      }
+    }
+    if (cancelled) this.drain();
+  }
+
+  /**
    * Cached detail patches of a page at the level of `dprScale`, least
    * recently drawn first (draw them in this order: the newest ends on top).
    * Reading them counts as drawing them.
@@ -636,6 +681,16 @@ export class PdfBackdropCache {
   }
 
   setHeld(held: boolean, reason: "pen" | "zoom" = "pen"): void {
+    if (held && reason === "zoom") {
+      // A new zoom makes any in-flight detail tiles at the old level obsolete:
+      // cancel them immediately so the worker is free the moment the zoom ends.
+      for (const job of [...this.work.values()]) {
+        if (job.area?.region) this.cancel(job);
+      }
+      for (const [key, request] of this.deferred) {
+        if (request.area?.region) this.deferred.delete(key);
+      }
+    }
     if (held) this.holds.add(reason);
     else this.holds.delete(reason);
     const now = this.holds.size > 0;
@@ -756,6 +811,14 @@ export class PdfBackdropCache {
   private drain(): void {
     if (this.destroyed) return;
     while (this.running.size < MAX_INFLIGHT && this.queue.length) {
+      // On the single-threaded PDF worker, running a second background render
+      // alongside a visible detail patch interleaves them on one core and
+      // doubles time-to-sharp. Let the detail patch finish solo first.
+      if (this.worker?.alive && this.running.size > 0) {
+        let detailRunning = false;
+        for (const r of this.running) if (r.area?.region) detailRunning = true;
+        if (detailRunning) return;
+      }
       const index = this.queue.findIndex((job) => !this.held || !job.background);
       if (index === -1) return;
       const [job] = this.queue.splice(index, 1);

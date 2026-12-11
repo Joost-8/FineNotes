@@ -22,6 +22,7 @@ export const notebooks = {
   "notebooks.spacing.normal": "Normal",
   "notebooks.spacing.roomy": "Roomy",
   "notebooks.spacing.wide": "Wide",
+  "notebooks.scanFilter.original": "Original",
   "notebooks.scanFilter.colour": "Colour",
   "notebooks.scanFilter.greyscale": "Greyscale",
   "notebooks.scanFilter.bw": "Black & white",
@@ -516,6 +517,7 @@ export const notebooks = {
   "notebooks.pdfImport.title": "Import PDF",
   "notebooks.pdfImport.summary":
     "{name} · {total} pages. Added after the current page; the original PDF is preserved.",
+  "notebooks.pdfImport.summaryPlaced": "{name} · {total} pages. The original PDF is preserved.",
   "notebooks.pdfImport.pages": "Pages",
   "notebooks.pdfImport.allPages": "All pages",
   "notebooks.pdfImport.selectedPages": "Selected pages",
@@ -542,6 +544,8 @@ export const notebooks = {
   "notebooks.cover.none": "No cover",
   "notebooks.cover.colour": "Cover colour",
   "notebooks.cover.change": "Change cover",
+  "notebooks.cover.picture": "Picture",
+  "notebooks.cover.mine": "My covers",
   "notebooks.explorer.library": "Notebook library",
   "notebooks.folder.choose": "Choose a folder for the new notebook",
   "notebooks.welcome.intro":
@@ -894,6 +898,8 @@ export const notebooks = {
   "notebooks.picker.addPageWith": "Add a page: {name}",
   "notebooks.picker.mine": "My templates",
   "notebooks.picker.more": "More from templates…",
+  "notebooks.picker.scan": "Scan document",
+  "notebooks.picker.fromFile": "From a PDF or picture…",
   "notebooks.picker.currentSize": "Current size",
   "notebooks.picker.paperColour": "Paper colour",
   "notebooks.picker.addTemplates": "Add templates",
@@ -1057,7 +1063,7 @@ export const notebooks = {
   "notebooks.tips.ribbon.body": "In the page sidebar, tap a page's ribbon.",
   "notebooks.tips.scan.title": "Scan paper into a page",
   "notebooks.tips.scan.body":
-    "Insert image has Scan document: photograph a sheet and it becomes a page.",
+    "Add page (+) and Insert image have Scan document: photograph a sheet and it becomes a page.",
   "notebooks.tips.importBooks.title": "Bring your notebooks",
   "notebooks.tips.importBooks.body": "Home's New menu imports from Goodnotes, Notability and more.",
   "notebooks.tips.textTurns.title": "Text boxes turn",
@@ -1233,6 +1239,9 @@ export const notebooks = {
   "notebooks.tips.boardsInFile.title": "Several boards in one file",
   "notebooks.tips.boardsInFile.body":
     "A board's sidebar lists its boards like pages: + adds one. In a notebook, Add page ends with Add board.",
+  "notebooks.tips.boardLayers.title": "Layers on a board",
+  "notebooks.tips.boardLayers.body":
+    "On a board, ⋯ › Layers adds sheets you draw on one at a time: lock the drawing, hide the answers.",
   "notebooks.tips.frameEmbed.title": "Embed part of a board",
   "notebooks.tips.frameEmbed.body":
     "Lasso it and choose Turn into › Frame to embed. Paste the copied link into any note to show just that part.",
@@ -1698,6 +1707,7 @@ export const notebooks = {
   "notebooks.handwrite.writeInline": "Write here",
   "notebooks.handwrite.openInNotebook": "Open in notebook",
   "notebooks.handwrite.paperTemplate": "Paper",
+  "notebooks.handwrite.zoomPan": "Zoom and pan",
   "notebooks.handwrite.done": "Done",
   "notebooks.handwrite.resizeArea": "Resize handwriting area",
   "notebooks.handwrite.transparent": "Transparent",
@@ -1740,4 +1750,5 @@ export const notebooks = {
   "notebooks.handwrite.pickFixedPlaceholder": "Choose the notebook for all handwriting…",
   "notebooks.handwrite.fixedMissing":
     "FineNotes: the notebook for all handwriting is gone, so each note gets its own again.",
+  "notebooks.sharedPdf.placeholder": "Folder for the notebook “{name}”…",
 } as const;

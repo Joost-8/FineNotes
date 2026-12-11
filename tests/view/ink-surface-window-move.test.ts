@@ -4,6 +4,7 @@ vi.mock("obsidian", () => import("./fake-obsidian"));
 vi.mock("../../CHANGELOG.md", () => ({ default: "" }));
 
 const { InkSurface } = await import("../../src/view/ink-surface");
+const { CommandKeyWatch } = await import("../../src/input/command-key");
 
 interface Moved {
   surfaceEl: unknown;
@@ -53,6 +54,7 @@ describe("a notebook moved to another window (FineNotes#199)", () => {
       windowListeners: null,
       renderer: { repaintAll: vi.fn() },
       scheduleRelayout: vi.fn(),
+      commandKeys: new CommandKeyWatch(),
     });
     surface.bindWindow();
     expect(from.listeners.has("visibilitychange")).toBe(true);
@@ -71,5 +73,8 @@ describe("a notebook moved to another window (FineNotes#199)", () => {
     expect(from.listeners.size).toBe(0);
     expect(to.listeners.has("visibilitychange")).toBe(true);
     expect(to.listeners.has("blur")).toBe(true);
+    // Cmd and Ctrl are heard in the new window (FineNotes#439).
+    expect(to.listeners.has("keydown")).toBe(true);
+    expect(to.listeners.has("keyup")).toBe(true);
   });
 });
