@@ -355,6 +355,7 @@ import {
   type LearningHost,
   learnedModelPath,
   learnedRecord,
+  offerNewGrape,
   showRelearnNotice,
   writePracticePage,
   writeSymbolPractice,
@@ -1001,6 +1002,7 @@ export default class GoodObsidianPlugin extends Plugin {
       this.startup.mark("layout ready");
       this.startInbox();
       this.startSharedPdfPrompt();
+      offerNewGrape(this.learningHost(), () => this.learnInWindow());
       const timer = window.setTimeout(() => {
         const began = performance.now();
         void this.grape.bridge().finally(() => {
@@ -1645,7 +1647,7 @@ export default class GoodObsidianPlugin extends Plugin {
    */
   modelReleased(id: string): void {
     // A removed language pack leaves the worker too: the next read starts one without it.
-    if (id === "grape" || id === "grape-2" || this.languagePacks.released(id)) {
+    if (id === "grape" || id === "grape-2" || id === "grape-3" || this.languagePacks.released(id)) {
       this.handwriting.dispose();
     }
     if (id.startsWith("whisper-")) this.speech.release();

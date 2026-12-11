@@ -6,7 +6,7 @@
  *   handwriting recogniser, src/recognition/hwr/client.ts; the save worker,
  *   src/view/save-worker-client.ts).
  * - `*.txt`: the file's text (the word list, models/words.txt).
- * - `*.bin`: the file's bytes as base64 (Grape, models/grape-2.0.bin, while
+ * - `*.bin`: the file's bytes as base64 (Grape, models/grape-3.0.bin, while
  *   bundled; grape-bundle.ts says why not as bytes).
  * - `__FINENOTES_BUNDLE_GRAPE__`: whether Grape is bundled (a `define`).
  * - `__FINENOTES_SHARING__`: whether "Help improve Grape" is built in (a `define`),

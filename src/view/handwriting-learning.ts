@@ -47,10 +47,15 @@ import {
   promptCount,
 } from "../recognition/practice";
 import {
+  type LearnedKey,
   type LearnedModel,
   type LearnedSource,
   MIN_PRACTICE_LINES,
   type PracticeSheet,
+  type PreviousKey,
+  learnedSlot,
+  newGrapeOfferDue,
+  newGrapeText,
   relearnText,
 } from "../recognition/hwr/learned-model";
 import { errorMessage } from "../util/errors";
@@ -69,11 +74,15 @@ export interface LearningHost {
   settings: {
     handwritingModel?: LearnedModel;
     grape2Model?: LearnedModel;
+    grape3Model?: LearnedModel;
     /** The models `personal-prev.bin` holds, kept to go back to. */
     handwritingModelPrevious?: LearnedModel;
     grape2ModelPrevious?: LearnedModel;
+    grape3ModelPrevious?: LearnedModel;
     /** Read with the learned model when its file is here; off, with Grape alone. */
     useLearnedHandwriting?: boolean;
+    /** The Grape for which learning again was offered once (`newGrapeOfferDue`). */
+    newGrapeOffered?: string;
     /** Corrected words there were at the last reminder to learn again, or the last run (`relearnDue`). */
     relearnRemindedAt?: number;
     /** The practice notebook made before practice files, if any. */
@@ -93,7 +102,7 @@ export interface LearningHost {
   reloadReader(): void;
   /** Grape's bytes, to learn from; null (after offering the download) when it is not here. */
   baseModel(): Promise<ArrayBuffer | null>;
-  /** The chosen Grape's id ("grape", "grape-2"), recorded with what is learned from it. */
+  /** The chosen Grape's id ("grape", "grape-2", "grape-3"), recorded with what is learned from it. */
   baseId: string;
   /** The notebook at `path` as it is now, when it is open (unsaved ink included). */
   openNotebook(path: string): InkDocument | null;
@@ -103,16 +112,16 @@ export interface LearningHost {
  * Each Grape has its own learned model (learned from it, read only with it):
  * the setting that describes it.
  */
-export function learnedKey(base: string): "handwritingModel" | "grape2Model" {
-  return base === "grape-2" ? "grape2Model" : "handwritingModel";
+export function learnedKey(base: string): LearnedKey {
+  return learnedSlot(base).key;
 }
 
 /** The setting that describes the model before the last learning, kept to go back to. */
-export function previousKey(base: string): "handwritingModelPrevious" | "grape2ModelPrevious" {
-  return base === "grape-2" ? "grape2ModelPrevious" : "handwritingModelPrevious";
+export function previousKey(base: string): PreviousKey {
+  return learnedSlot(base).previous;
 }
 
-/** The learned model of the Grape `base` ("grape", "grape-2"), if there is one. */
+/** The learned model of the Grape `base` ("grape", "grape-2", "grape-3"), if there is one. */
 export function learnedRecord(
   settings: LearningHost["settings"],
   base: string,
@@ -120,13 +129,14 @@ export function learnedRecord(
   return settings[learnedKey(base)];
 }
 
-/** Where the learned model of Grape `base` is kept, in the vault: Grape 2's in its own folder. */
+/** Where the learned model of Grape `base` is kept, in the vault: Grape 2's and 3's in their own folders. */
 export function learnedModelPath(pluginDir: string, previous = false, base = "grape"): string {
   return normalizePath(`${learnedFolder(pluginDir, base)}/personal${previous ? "-prev" : ""}.bin`);
 }
 
 function learnedFolder(pluginDir: string, base: string): string {
-  return normalizePath(`${pluginDir}/handwriting${base === "grape-2" ? "/grape-2" : ""}`);
+  const folder = learnedSlot(base).folder;
+  return normalizePath(`${pluginDir}/handwriting${folder ? `/${folder}` : ""}`);
 }
 
 /** A share of characters wrong, in %, to one decimal. */
@@ -429,7 +439,35 @@ async function saveLearned(host: LearningHost, tuned: HwrTuned): Promise<void> {
  * until tapped; a tap anywhere else on it closes it, as on any notice.
  */
 export function showRelearnNotice(fresh: number, learned: boolean, learn: () => void): Notice {
-  const text = relearnText(fresh, learned);
+  return learnNotice(relearnText(fresh, learned), learned, learn);
+}
+
+/**
+ * The same card, once, when a new Grape replaced the one the writer's model
+ * was learned from (`newGrapeOfferDue`): learning again reads the practice
+ * sheets already written.
+ */
+export function showNewGrapeNotice(learn: () => void): Notice {
+  return learnNotice(newGrapeText(), true, learn);
+}
+
+/**
+ * At start-up: offer, once, to learn again when this Grape replaced the one
+ * the writer's model was learned from. Marked as offered before it shows,
+ * so a dismissed card does not come back.
+ */
+export function offerNewGrape(host: LearningHost, learn: () => void): void {
+  if (!newGrapeOfferDue(host.settings, host.baseId)) return;
+  host.settings.newGrapeOffered = host.baseId;
+  void host.saveSettings();
+  showNewGrapeNotice(learn);
+}
+
+function learnNotice(
+  text: { title: string; body: string },
+  learned: boolean,
+  learn: () => void,
+): Notice {
   const notice = new Notice(
     createFragment((fragment) => {
       const card = fragment.createDiv({ cls: "goodobsidian-relearn-notice" });

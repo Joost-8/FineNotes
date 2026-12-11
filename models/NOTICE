@@ -1,4 +1,4 @@
-Grape 2.0, the FineNotes handwriting recogniser
+Grape 3.0, the FineNotes handwriting recogniser
 Copyright 2026 Joost (FineNotes)
 
 Licensed under the Apache License, Version 2.0 (see LICENSE). This NOTICE
@@ -57,6 +57,13 @@ UJIpenchars2
   (LREC 2008; version 2). UCI Machine Learning Repository, dataset 177.
   Licence: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
   Changes: isolated characters were spliced into synthetic lines.
+
+Handwriting donated by FineNotes users
+  Practice sheets and corrected words that FineNotes users chose to share
+  through "Help improve Grape", under the terms they agreed to in the
+  app, which allow training this model and publishing it. The donated
+  handwriting itself is not published, and the model file contains none
+  of it. Donors can withdraw; their items are left out of later training.
 
 ------------------------------------------------------------------------
 Text (for synthetic training lines and the language model)

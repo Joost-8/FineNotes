@@ -31,6 +31,50 @@ export interface LearnedModel {
   corrections?: number;
 }
 
+/**
+ * Each Grape has its own learned model, learned from it and read only with
+ * it: the setting that describes it, the one kept to go back to, and the
+ * folder under `<plugin>/handwriting` its file is in. Oldest Grape first.
+ */
+export const LEARNED_SLOTS = [
+  { base: "grape", key: "handwritingModel", previous: "handwritingModelPrevious", folder: "" },
+  { base: "grape-2", key: "grape2Model", previous: "grape2ModelPrevious", folder: "grape-2" },
+  { base: "grape-3", key: "grape3Model", previous: "grape3ModelPrevious", folder: "grape-3" },
+] as const;
+
+export type LearnedSlot = (typeof LEARNED_SLOTS)[number];
+export type LearnedKey = LearnedSlot["key"];
+export type PreviousKey = LearnedSlot["previous"];
+
+/** The slot of Grape `base`; an id this build does not know is Grape 1's ("grape"). */
+export function learnedSlot(base: string): LearnedSlot {
+  return LEARNED_SLOTS.find((slot) => slot.base === base) ?? LEARNED_SLOTS[0];
+}
+
+/** The settings that say which Grapes something was learned from, and whether the offer was made. */
+export type LearnedSettings = Partial<Record<LearnedKey, LearnedModel>> & {
+  /** The Grape for which "learn again with the new Grape" was offered once (`newGrapeOfferDue`). */
+  newGrapeOffered?: string;
+};
+
+/**
+ * Whether to offer, once, to learn the handwriting again for a new Grape:
+ * the writer learned a model with an older Grape, which the new one cannot
+ * read with, and has none for `base` yet. Their practice sheets are still
+ * there, so learning again needs no new writing.
+ */
+export function newGrapeOfferDue(settings: LearnedSettings, base: string): boolean {
+  if (settings.newGrapeOffered === base) return false;
+  const at = LEARNED_SLOTS.findIndex((slot) => slot.base === base);
+  if (at <= 0 || settings[LEARNED_SLOTS[at].key]) return false;
+  return LEARNED_SLOTS.slice(0, at).some((slot) => settings[slot.key] !== undefined);
+}
+
+/** The offer's words: a title and one line under it. */
+export function newGrapeText(): { title: string; body: string } {
+  return { title: t("ai.learned.newGrapeTitle"), body: t("ai.learned.newGrapeBody") };
+}
+
 /** Fewer copied lines than this, and there is not enough to learn from. */
 export const MIN_PRACTICE_LINES = 10;
 

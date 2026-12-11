@@ -21,7 +21,7 @@ describe("Grape as this build pins it", () => {
     expect(main.url).toBe(
       `https://github.com/Joost-8/Grape/releases/download/v${GRAPE_MODEL.version}/${main.name}`,
     );
-    expect(GRAPE_MODEL.folder).toBe("handwriting/grape-2");
+    expect(GRAPE_MODEL.folder).toBe("handwriting/grape-3");
   });
 
   it("does not take the user's own models or the word list for older versions", () => {
