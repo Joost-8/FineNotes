@@ -12,6 +12,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Grape 3** (the handwriting recognizer model): it reads other people's handwriting better (7.8 % of characters wrong for writers it had not seen, from 9.8 %) and reads six new maths signs, ∑ ∫ ≤ ≥ √ π. On any page, not only in calculation notes, a line that is mostly digits and signs, such as a date like 12/03 or a sum like 3x + 2 = 11, is now read as maths. It is a new 5.7 MB download, and a model learned from Grape 2 does not carry over: FineNotes offers once, at start-up, to learn again from the practice sheets you already wrote.
 - **Share a PDF to Obsidian and it becomes a notebook** (PR #451 by fariszyzy): on a phone or tablet, Share › Obsidian on a PDF now asks which folder to put it in and makes it a notebook there, the PDF moved beside it. Close the folder picker and it stays a plain PDF. Settings › Pages and notebooks › Ask where to put a shared PDF turns it off.
 - **Zoom and pan in Handwrite here** (PR #477 by koltensaccount): a magnifier on the block's toolbar lets you pinch, pan and wheel-zoom inside the block to write small; off again, it goes back to the note's width and a finger scrolls the note.
 - **Copy embed** (PR #476 by koltensaccount): a Handwrite here page's menu, in the page sidebar and in ⋯, copies the block's embed, so a block deleted from a note can be pasted back.

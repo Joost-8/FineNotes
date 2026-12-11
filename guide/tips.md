@@ -386,6 +386,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** With practice lines copied, lasso a text box and tap Turn into › Handwriting: it is written in your hand.
 - **In the guide:** none
 
+### Grape 3 reads more hands
+
+- **Id:** `grape3`
+- **What:** Grape reads more handwriting, and signs like ∑ and √. Taught it yours? Learn again from your sheets.
+- **In the guide:** none
+
 ### Spelling marks
 
 - **Id:** `spelling`
