@@ -3504,7 +3504,7 @@
   "notebooks.tips.stickerFavorites.title": "收藏贴纸",
   "notebooks.tips.stickerFavorites.body": "点贴纸上的星标即可收进“收藏”。“最近”保留你最近放置的 12 张。",
   "notebooks.tips.grape3.title": "Grape 3 能读更多人的笔迹",
-  "notebooks.tips.grape3.body": "Grape 现在能读更多人的字迹，并在任何页面读懂 ∑、√ 这类数学符号。如果你教过 Grape 你的笔迹，请用你写过的练习页再学习一次。",
+  "notebooks.tips.grape3.body": "Grape 能读更多笔迹，以及 ∑、√ 这类符号。教过它你的笔迹？用你的练习页再学一次。",
   "notebooks.tips.spelling.title": "拼写标记",
   "notebooks.tips.spelling.body": "红色波浪线标出 Grape 确定读到、但不是单词的字词。点一下：“你写的是”… 会提供修正。",
   "notebooks.tips.companionPdf.title": "跟上进度的 PDF",
