@@ -1863,6 +1863,7 @@ export default class GoodObsidianPlugin extends Plugin {
     }
     this.settings = refillSettings(kept, this.settings, local);
     this.applySimpleLook();
+    this.syncFullScreen(); // "Hide the status bar" may have changed.
     for (const view of this.openNotebooks()) view.takeSyncedPens();
     syncInlineEditors();
   }
@@ -3254,6 +3255,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.app.workspace.onLayoutReady(sync);
     // Another vault opens by a reload that unloads no plugin.
     this.registerDomEvent(window, "pagehide", () => this.statusBar.release());
+    this.registerDomEvent(window, "pageshow", sync); // Back from a pagehide that kept the page.
     this.register(() => {
       for (const group of this.fullScreenGroups) {
         group.removeClass(GoodObsidianPlugin.FULL_SCREEN_CLASS);
