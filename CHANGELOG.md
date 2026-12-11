@@ -39,6 +39,10 @@ extracted from the matching section of this file by `release.yml`.
 - **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
 - **The text size shown updates when a text box is resized by its corner** (#494): the size number in the text options kept the old size until the box was selected again.
 - **Open in notebook** now keeps the highlight round the handwriting if you scroll before it fades.
+### Changed
+
+- **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
+- **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
 
 ## [3.1.0] - 2026-12-11
 

@@ -6,10 +6,11 @@
  * glowing point in its colour, and while the pen is down any pen shrinks to a
  * 2 px dot so it never hides the ink being written, as rnote does.
  *
- * Every shape has a rim and a faint dark ring around it, so white ink still
- * shows on white paper and black ink on dark paper. A dot's rim is white,
- * or dark for a light ink (`rimFor`): white around white ink reads as part
- * of the dot and makes it look wider than the line.
+ * With its outline on, a dot or bar has a rim and a faint dark ring around
+ * it, so white ink still shows on white paper and black ink on dark paper.
+ * A dot's rim is white, or dark for a light ink (`rimFor`): white around
+ * white ink reads as part of the dot and makes it look wider than the line.
+ * The outline is off by default: the dot is the ink alone.
  *
  * PURE: no DOM, no Obsidian. The cursor is an SVG data URL for CSS `cursor`.
  */
@@ -71,6 +72,19 @@ const RING_PX = 1;
 /** The same round a hovering pen's dot. */
 const HOVER_RIM_PX = 0.75;
 const HOVER_RING_PX = 0.5;
+
+/** How wide a cursor's rim and ring are, in CSS px; both 0 without an outline. */
+interface Outline {
+  rim: number;
+  ring: number;
+}
+
+const NO_OUTLINE: Outline = { rim: 0, ring: 0 };
+
+function outlineOf(on: boolean, hovering: boolean): Outline {
+  if (!on) return NO_OUTLINE;
+  return hovering ? { rim: HOVER_RIM_PX, ring: HOVER_RING_PX } : { rim: RIM_PX, ring: RING_PX };
+}
 const RING = "rgba(0,0,0,0.35)";
 /** Ink used when the colour given cannot be read: the default pen's soft black, `#1a1a1a`. */
 const FALLBACK_INK = { r: 0x1a / 255, g: 0x1a / 255, b: 0x1a / 255, a: 1 };
@@ -81,7 +95,8 @@ const FALLBACK_INK = { r: 0x1a / 255, g: 0x1a / 255, b: 0x1a / 255, a: 1 };
  * `highlighterAlpha` is how see-through highlighter ink is drawn, `chisel`
  * its tip. With `drawing`, a pen is down: a pen, highlighter or shape is a
  * 2 px dot, the laser stays as it is. With `hovering`, the image is drawn
- * under a pen in the air.
+ * under a pen in the air. With `outline`, the dot and the chisel's bar wear
+ * their rim and ring.
  */
 export function cursorFor(
   tool: CursorTool,
@@ -92,6 +107,7 @@ export function cursorFor(
     hovering?: boolean;
     highlighterAlpha?: number;
     chisel?: boolean;
+    outline?: boolean;
   } = {},
 ): PenCursor {
   const ink = inkOf(color);
@@ -99,12 +115,17 @@ export function cursorFor(
   if (options.drawing === true) return dotCursor(ink);
   const hovering = options.hovering === true;
   const size = cursorSize(widthPx, hovering);
+  const edge = outlineOf(options.outline === true, hovering);
   if (tool === "highlighter") {
     const alpha = clamp(options.highlighterAlpha ?? 0.4, 0, 1);
     const marker = { ...ink, alpha: ink.alpha * alpha };
-    return options.chisel === true ? barCursor(marker, size) : discCursor(marker, size);
+    // The chisel's bar is the same in the air: it is never under 10 px tall.
+    if (options.chisel === true) {
+      return barCursor(marker, size, outlineOf(options.outline === true, false));
+    }
+    return discCursor(marker, size, edge);
   }
-  return hovering ? discCursor(ink, size, HOVER_RIM_PX, HOVER_RING_PX) : discCursor(ink, size);
+  return discCursor(ink, size, edge);
 }
 
 /**
@@ -205,44 +226,45 @@ export function rimFor(hex: string): string {
   return light > 0.6 ? "#1a1a1a" : "#fff";
 }
 
-/** A filled circle as wide as the nib, rimmed to stand apart from its ink (`rimFor`), ringed in faint dark. */
-function discCursor(ink: Ink, size: number, rim = RIM_PX, ring = RING_PX): PenCursor {
+/**
+ * A filled circle as wide as the nib; with an outline, rimmed to stand apart
+ * from its ink (`rimFor`) and ringed in faint dark.
+ */
+function discCursor(ink: Ink, size: number, { rim, ring }: Outline): PenCursor {
   const box = Math.ceil(size + 2 * (rim + ring));
   const c = box / 2;
   const r = size / 2;
-  return image(box, box, [
-    circle(c, r + rim + ring / 2, "none", RING, ring),
-    // A see-through ink (the highlighter) keeps the white rim: it never reads as solid.
-    circle(c, r + rim / 2, "none", ink.alpha < 1 ? "#fff" : rimFor(ink.hex), rim),
-    circle(c, r, ink.hex, "none", 0, ink.alpha),
-  ]);
+  const parts: string[] = [];
+  if (ring > 0) parts.push(circle(c, r + rim + ring / 2, "none", RING, ring));
+  // A see-through ink (the highlighter) keeps the white rim: it never reads as solid.
+  const rimColor = ink.alpha < 1 ? "#fff" : rimFor(ink.hex);
+  if (rim > 0) parts.push(circle(c, r + rim / 2, "none", rimColor, rim));
+  parts.push(circle(c, r, ink.hex, "none", 0, ink.alpha));
+  return image(box, box, parts);
 }
 
 /**
  * The chisel tip: a slim upright bar as tall as the highlighter's nib, its fill as
  * see-through as the highlighter ink, rimmed and ringed as the dot is.
  */
-function barCursor(ink: Ink, size: number): PenCursor {
+function barCursor(ink: Ink, size: number, { rim, ring }: Outline): PenCursor {
   const height = Math.max(size, 10);
   const width = Math.round(clamp(height / 4, 4, 10));
-  const pad = RIM_PX + RING_PX;
+  const pad = rim + ring;
   const boxW = Math.ceil(width + 2 * pad);
   const boxH = Math.ceil(height + 2 * pad);
   const x = (boxW - width) / 2;
   const y = (boxH - height) / 2;
-  return image(boxW, boxH, [
-    rect(
-      x - RIM_PX - RING_PX / 2,
-      y - RIM_PX - RING_PX / 2,
-      width + 2 * RIM_PX + RING_PX,
-      height + 2 * RIM_PX + RING_PX,
-      "none",
-      RING,
-      RING_PX,
-    ),
-    rect(x - RIM_PX / 2, y - RIM_PX / 2, width + RIM_PX, height + RIM_PX, "none", "#fff", RIM_PX),
-    rect(x, y, width, height, ink.hex, "none", 0, ink.alpha),
-  ]);
+  const parts: string[] = [];
+  if (ring > 0) {
+    const out = rim + ring / 2;
+    parts.push(rect(x - out, y - out, width + 2 * out, height + 2 * out, "none", RING, ring));
+  }
+  if (rim > 0) {
+    parts.push(rect(x - rim / 2, y - rim / 2, width + rim, height + rim, "none", "#fff", rim));
+  }
+  parts.push(rect(x, y, width, height, ink.hex, "none", 0, ink.alpha));
+  return image(boxW, boxH, parts);
 }
 
 /** The point a pen shrinks to while it writes: the ink colour, nothing around it. */
