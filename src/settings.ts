@@ -1048,6 +1048,8 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     }
     storeShownValue(this.plugin.settings, key, value);
     await this.plugin.saveSettings();
+    // The bar follows at once.
+    if (key === "hideStatusBar") this.plugin.syncFullScreen();
     // A newly chosen speech model is registered before the tab is rebuilt, so its row shows it.
     if (key === "speechModel") this.plugin.speech.store();
     if (changesTabLayout(key)) this.update();
@@ -1150,6 +1152,19 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
           block(
             (el) => this.drawSimpleParts(el),
             () => this.plugin.settings.simpleLook,
+          ),
+          // Only the iPad's app has a status bar of its own to hide.
+          this.tile(
+            {
+              ...toggle(
+                "hideStatusBar",
+                t("settings.hideStatusBar.name"),
+                t("settings.hideStatusBar.line"),
+                ["status bar", "clock", "battery", "screen space", "hide"],
+              ),
+              visible: Platform.isIosApp && Platform.isTablet,
+            },
+            "battery-full",
           ),
           this.tile(
             toggle(

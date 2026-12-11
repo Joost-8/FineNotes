@@ -505,6 +505,7 @@ describe("the rows", () => {
       ["general", "", "Colours", "render"],
       ["general", "", "Simple look", "toggle:simpleLook"],
       ["general", "", "(block)", "render"],
+      ["general", "", "Hide the status bar", "toggle:hideStatusBar"],
       ["general", "", "Hints for faster ways", "toggle:gestureHints"],
       ["general", "", "Keep tool options open or closed", "toggle:keepOptionsAcrossTools"],
       ["general", "", "Updates", "dropdown:checkForUpdates"],

@@ -6954,12 +6954,22 @@ export class Toolbar {
         t("settings.penCursor.name"),
         names,
         prefs.cursor,
-        (cursor) => save({ cursor }),
+        // Redrawn: the outline's switch is there only for the ink dot.
+        (cursor) => {
+          save({ cursor });
+          this.popoverRender?.();
+        },
       );
       // The dot the page draws under a hovering pen (the iPad, Linux) is new: marked Beta.
       if (drawsPenHoverCursor(Platform)) {
         const label = row.querySelector<HTMLElement>(".goodobsidian-popover-label");
         label?.createSpan({ cls: "goodobsidian-beta-tag", text: t("notebooks.importModal.beta") });
+      }
+      if (prefs.cursor === "ink") {
+        const list = body.createDiv({ cls: "goodobsidian-switch-list" });
+        switchRow(list, t("toolbar.pen.cursorOutline"), prefs.cursorOutline, (on) =>
+          save({ cursorOutline: on }),
+        );
       }
     }
     this.choiceMenu<PenOptionsOnWrite>(

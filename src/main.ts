@@ -100,7 +100,7 @@ import {
 import { penCursorStyleOf } from "./view/pen-cursor";
 import { openLearnWindowOnce } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
-import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
+import { findStatusBar, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
@@ -1863,6 +1863,7 @@ export default class GoodObsidianPlugin extends Plugin {
     }
     this.settings = refillSettings(kept, this.settings, local);
     this.applySimpleLook();
+    this.syncFullScreen(); // "Hide the status bar" may have changed.
     for (const view of this.openNotebooks()) view.takeSyncedPens();
     syncInlineEditors();
   }
@@ -2636,8 +2637,9 @@ export default class GoodObsidianPlugin extends Plugin {
     storePenPreferences(this.settings, patch);
     for (const view of this.openNotebooks()) {
       view.syncPenPreferences();
-      // The highlighter's cursor shows its tip.
-      if (patch.cursor || patch.highlighterTip) view.setPenCursor(this.settings.penCursor);
+      // The cursor shows the highlighter's tip and the dot's outline.
+      if (patch.cursor || patch.highlighterTip || "cursorOutline" in patch)
+        view.setPenCursor(this.settings.penCursor);
       // Opacity is how highlights already on the page are drawn too.
       if (this.settings.highlighterAlpha !== alpha) view.setHighlighterAlpha();
     }
@@ -3198,7 +3200,7 @@ export default class GoodObsidianPlugin extends Plugin {
   fullScreen = false;
   /** The tab groups given the full-screen class, each to get its chrome back. */
   private fullScreenGroups = new Set<HTMLElement>();
-  /** The iPad's clock and battery, hidden with them (`system-status-bar.ts`). */
+  /** The iPad's clock and battery, hidden by the setting (`system-status-bar.ts`). */
   private statusBar = new SystemStatusBar(
     Platform.isIosApp && Platform.isTablet ? findStatusBar(window) : null,
   );
@@ -3239,7 +3241,7 @@ export default class GoodObsidianPlugin extends Plugin {
     for (const group of this.fullScreenGroups) if (!groups.has(group)) group.removeClass(cls);
     for (const group of groups) group.addClass(cls);
     this.fullScreenGroups = groups;
-    this.statusBar.set(statusBarHidden(groups));
+    this.statusBar.set(this.settings.hideStatusBar !== false);
   }
 
   private installFullScreen(): void {
@@ -3253,6 +3255,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.app.workspace.onLayoutReady(sync);
     // Another vault opens by a reload that unloads no plugin.
     this.registerDomEvent(window, "pagehide", () => this.statusBar.release());
+    this.registerDomEvent(window, "pageshow", sync); // Back from a pagehide that kept the page.
     this.register(() => {
       for (const group of this.fullScreenGroups) {
         group.removeClass(GoodObsidianPlugin.FULL_SCREEN_CLASS);

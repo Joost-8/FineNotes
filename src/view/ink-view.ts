@@ -5516,6 +5516,7 @@ export class InkView extends TextFileView {
         straightenHighlighter: () => this.settings.straightHighlighter !== false,
         highlighterSnapsToText: () => this.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(this.settings.highlighterTip),
+        cursorOutline: () => this.settings.penCursorOutline === true,
         pencilTilt: () => this.settings.pencilTilt === true,
         predictInk: () => this.settings.predictInk === true,
         textDragSize: () => this.settings.textDragSize === true,

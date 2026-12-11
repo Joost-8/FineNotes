@@ -1267,6 +1267,8 @@ export interface InkSurfaceCallbacks {
   highlighterSnapsToText?: () => boolean;
   /** The highlighter's tip, read live (`settings.highlighterTip`); absent is round. */
   highlighterTip?: () => HighlighterTip;
+  /** Whether the ink dot wears its rim and ring (`settings.penCursorOutline`); absent is not. */
+  cursorOutline?: () => boolean;
   /** Whether the Brush pen keeps the Pencil's tilt ("Pencil tilt"); off when absent. */
   pencilTilt?: () => boolean;
   /** Whether the pen's predicted samples draw a short tail ("Draw ahead of the pen", #287); off when absent. */
@@ -5758,8 +5760,9 @@ export class InkSurface {
           : shownColor(color, shade === "night");
     const width = this.strokeSize() * this.unitScale;
     const highlighterAlpha = this.renderer?.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA;
-    const look = { highlighterAlpha, chisel: this.callbacks.highlighterTip?.() === "chisel" };
-    const key = `${tool} ${shown} ${cursorSize(width, true)} ${highlighterAlpha} ${look.chisel}`;
+    const chisel = this.callbacks.highlighterTip?.() === "chisel";
+    const look = { highlighterAlpha, chisel, outline: this.callbacks.cursorOutline?.() === true };
+    const key = `${tool} ${shown} ${cursorSize(width, true)} ${highlighterAlpha} ${chisel} ${look.outline}`;
     if (key === this.inkCursorKey) return;
     this.inkCursorKey = key;
     const down = cursorFor(tool, shown, width, { ...look, drawing: true });

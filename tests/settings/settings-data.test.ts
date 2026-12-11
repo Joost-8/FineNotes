@@ -230,6 +230,7 @@ const FRESH_INSTALL = {
   simpleLookHinted: false,
   simpleLookShow: [],
   lookStyle: "default",
+  hideStatusBar: true,
   lookPalette: "obsidian",
   libraryStars: [],
   libraryHidden: [],
@@ -238,6 +239,7 @@ const FRESH_INSTALL = {
   barrelButton: "erase",
   stylusButtonClick: "pen-menu",
   penCursor: "ink",
+  penCursorOutline: false,
   straightHighlighter: true,
   highlighterSnapText: true,
   onlyStylusMode: false,
@@ -422,6 +424,7 @@ const USED_VAULT = {
   simpleLookHinted: true,
   simpleLookShow: ["rightSidebar"],
   lookStyle: "glass",
+  hideStatusBar: false,
   lookPalette: "nord",
   libraryStars: ["Maths", "Maths/Analysis.notebook.md"],
   libraryHidden: ["Archive"],
@@ -431,6 +434,7 @@ const USED_VAULT = {
   barrelButton: "pan",
   stylusButtonClick: "none",
   penCursor: "crosshair",
+  penCursorOutline: true,
   straightHighlighter: false,
   highlighterSnapText: false,
   onlyStylusMode: true,
@@ -795,6 +799,7 @@ describe("choices that set two switches", () => {
       straightHighlighter: true,
       highlighterSnapText: true,
       cursor: "ink",
+      cursorOutline: false,
     });
     storePenPreferences(settings, { tuckOnWrite: "until-lift" });
     expect(penPreferencesOf(settings)).toEqual({
@@ -807,6 +812,7 @@ describe("choices that set two switches", () => {
       straightHighlighter: true,
       highlighterSnapText: true,
       cursor: "ink",
+      cursorOutline: false,
     });
     storePenPreferences(settings, { cursor: "crosshair" });
     expect(settings.penCursor).toBe("crosshair");
@@ -831,9 +837,15 @@ describe("choices that set two switches", () => {
       straightHighlighter: true,
       highlighterSnapText: true,
       cursor: "crosshair",
+      cursorOutline: false,
     });
     storePenPreferences(settings, { tuckOnWrite: "until-tap" });
     expect(settings.tuckPenOptionsOnWrite).toBe("until-tap");
+    storePenPreferences(settings, { cursorOutline: true });
+    expect([settings.penCursorOutline, penPreferencesOf(settings).cursorOutline]).toEqual([
+      true,
+      true,
+    ]);
   });
 
   it("keeps the highlighter's opacity and straightening from its own settings page", () => {

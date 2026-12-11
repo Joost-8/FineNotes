@@ -1,21 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   findStatusBar,
-  statusBarHidden,
   SystemStatusBar,
   type StatusBarPlugin,
 } from "../../src/view/system-status-bar";
-
-describe("statusBarHidden", () => {
-  it("hides while any tab group shows a notebook full screen", () => {
-    expect(statusBarHidden(new Set(["left"]))).toBe(true);
-    expect(statusBarHidden(new Set(["left", "right"]))).toBe(true);
-  });
-
-  it("shows when no group does", () => {
-    expect(statusBarHidden(new Set<string>())).toBe(false);
-  });
-});
 
 function fakePlugin(): StatusBarPlugin & { calls: string[] } {
   const calls: string[] = [];
