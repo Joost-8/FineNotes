@@ -19,6 +19,7 @@ import { explainShape, recognizeAtZoom, recognizeShape } from "../../src/ink/sha
 import { SNAP_MIN_CONFIDENCE } from "../../src/constants";
 import type { InkDocument } from "../../src/model/document";
 import { dequantizePts, quantizePts } from "../../src/model/serialize";
+import { SHAPE_CHORD_TOLERANCE } from "../../src/ink/shape-geometry";
 import {
   type Pt,
   arc,
@@ -839,17 +840,28 @@ describe("emitted geometry matches the contract's per-kind layout", () => {
     expect(rect.pts.slice(0, 2)).toEqual(rect.pts.slice(12, 14));
   });
 
-  it("a circle is 33 points sampled every 11.25 degrees, closed", () => {
-    expect(circle.pts).toHaveLength(33 * 3);
-    expect(circle.pts.slice(0, 2)).toEqual(circle.pts.slice(96, 98));
-    // 32 segments around a full turn is 11.25 degrees each.
+  it("a circle is a closed ring, finer than the 33-point floor for a large radius", () => {
+    const n = circle.pts.length / 3;
+    // Closed: the first point is repeated last.
+    expect(circle.pts.slice(0, 2)).toEqual(circle.pts.slice((n - 1) * 3, (n - 1) * 3 + 2));
+    // A radius-150 circle is cut finer than the 33-point floor so it does not facet.
+    expect(n).toBeGreaterThan(33);
     const cx = 300;
     const cy = 300;
-    const a0 = Math.atan2(circle.pts[1] - cy, circle.pts[0] - cx);
-    const a1 = Math.atan2(circle.pts[4] - cy, circle.pts[3] - cx);
-    let step = Math.abs(a1 - a0);
-    if (step > Math.PI) step = 2 * Math.PI - step;
-    expect((step * 180) / Math.PI).toBeCloseTo(11.25, 1);
+    const r = Math.hypot(circle.pts[0] - cx, circle.pts[1] - cy);
+    let maxStepDeg = 0;
+    let maxSagitta = 0;
+    for (let i = 0; i + 5 < circle.pts.length; i += 3) {
+      const a0 = Math.atan2(circle.pts[i + 1] - cy, circle.pts[i] - cx);
+      const a1 = Math.atan2(circle.pts[i + 4] - cy, circle.pts[i + 3] - cx);
+      let step = Math.abs(a1 - a0);
+      if (step > Math.PI) step = 2 * Math.PI - step;
+      maxStepDeg = Math.max(maxStepDeg, (step * 180) / Math.PI);
+      maxSagitta = Math.max(maxSagitta, r * (1 - Math.cos(step / 2)));
+    }
+    // Never coarser than the documented 11.25°, and no facet past the tolerance.
+    expect(maxStepDeg).toBeLessThanOrEqual(11.25 + 1e-6);
+    expect(maxSagitta).toBeLessThanOrEqual(SHAPE_CHORD_TOLERANCE + 1e-6);
   });
 
   it("an arrow is 6 points laid out tail, tip, tip, barb, tip, barb", () => {

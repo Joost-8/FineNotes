@@ -9,10 +9,15 @@ import {
   ARROW_HEAD_DEG,
   CONNECTOR_PRESETS,
   ELBOW_RADIUS,
+  ELLIPSE_SEGMENTS,
+  MAX_ARC_SEGMENTS_PER_TURN,
+  SHAPE_CHORD_TOLERANCE,
   SHAPE_PRESETS,
   STAR_ASPECT,
   STAR_INNER_RATIO,
+  arcSegments,
   arrowPoints,
+  ellipsePoints,
   followPen,
   isClosedKind,
   isConnectorPreset,
@@ -410,5 +415,39 @@ describe("shape rendering", () => {
     expect(peak).toBeGreaterThan(1.4);
     expect(peak).toBeLessThanOrEqual(1.5);
     expect(inkRuns([], penOptions(3, true))).toEqual([]);
+  });
+});
+
+describe("arcSegments: adaptive curve tessellation (the liney-shape fix)", () => {
+  it("is at least 2 and falls back to 2 at or below the chord tolerance", () => {
+    expect(arcSegments(0)).toBe(2);
+    expect(arcSegments(SHAPE_CHORD_TOLERANCE)).toBe(2);
+    expect(arcSegments(Number.NaN)).toBe(2);
+  });
+
+  it("keeps every straight piece within the chord tolerance", () => {
+    for (const r of [20, 50, 150, 400, 1200]) {
+      for (const sweep of [Math.PI / 2, Math.PI, 2 * Math.PI]) {
+        const n = arcSegments(r, sweep);
+        const step = Math.abs(sweep) / n;
+        const sagitta = r * (1 - Math.cos(step / 2));
+        expect(sagitta).toBeLessThanOrEqual(SHAPE_CHORD_TOLERANCE + 1e-9);
+      }
+    }
+  });
+
+  it("gives a larger radius at least as many segments, and never more than the cap", () => {
+    expect(arcSegments(400)).toBeGreaterThan(arcSegments(40));
+    expect(arcSegments(1e9)).toBe(MAX_ARC_SEGMENTS_PER_TURN);
+    expect(arcSegments(1e9, Math.PI)).toBe(Math.ceil(MAX_ARC_SEGMENTS_PER_TURN / 2));
+  });
+
+  it("scales a snapped ellipse: large stays smooth, small keeps the floor", () => {
+    const small = ellipsePoints(0, 0, 30, 20, 0);
+    expect(small.length - 1).toBe(ELLIPSE_SEGMENTS);
+    const large = ellipsePoints(0, 0, 600, 400, 0);
+    expect(large.length - 1).toBeGreaterThan(ELLIPSE_SEGMENTS);
+    expect(large[large.length - 1].x).toBeCloseTo(large[0].x, 6);
+    expect(large[large.length - 1].y).toBeCloseTo(large[0].y, 6);
   });
 });

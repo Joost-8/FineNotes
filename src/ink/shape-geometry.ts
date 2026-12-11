@@ -83,8 +83,50 @@ export function presetDecor(preset: ShapePreset | "table"): { radius?: number } 
   return preset === "elbow" ? { radius: ELBOW_RADIUS } : {};
 }
 
-/** Segments used for a full ellipse; enough to look round at any page zoom. */
+/** Segments used for a full ellipse, the floor {@link arcSegments} raises for a large one. */
 export const ELLIPSE_SEGMENTS = 64;
+
+/**
+ * How far a straight piece of a snapped curve may stray from the true arc,
+ * page px. A fixed segment count faceted a large or zoomed-in circle (a flat
+ * 32-gon circle of radius 150 bows 0.7 px off the true curve; a user's report,
+ * 2026-12-11). Kept small so the facets stay under this at the zooms the page
+ * allows.
+ */
+export const SHAPE_CHORD_TOLERANCE = 0.08;
+
+/** The most segments a full turn of a snapped curve is ever cut into. */
+export const MAX_ARC_SEGMENTS_PER_TURN = 512;
+
+/**
+ * Segments to cut a circular arc of radius `r` (page px) sweeping `sweep`
+ * radians into, so each straight piece strays at most {@link SHAPE_CHORD_TOLERANCE}
+ * from the true curve: the sagitta of a piece of angle `d` on radius `r` is
+ * `r·(1 − cos(d/2))`. Callers floor it at their shape's own fixed count, so a
+ * shape is never cut coarser than before, only finer when the radius needs it.
+ * At least 2, and at most {@link MAX_ARC_SEGMENTS_PER_TURN} for a full turn.
+ */
+export function arcSegments(r: number, sweep: number = 2 * Math.PI): number {
+  const turn = Math.min(2 * Math.PI, Math.abs(sweep));
+  if (!(turn > 0)) return 2;
+  const cap = Math.max(2, Math.ceil((MAX_ARC_SEGMENTS_PER_TURN * turn) / (2 * Math.PI)));
+  if (!(r > SHAPE_CHORD_TOLERANCE) || !Number.isFinite(r)) return 2;
+  const step = 2 * Math.acos(1 - SHAPE_CHORD_TOLERANCE / r);
+  if (!(step > 0) || !Number.isFinite(step)) return cap;
+  return Math.min(cap, Math.max(2, Math.ceil(turn / step)));
+}
+
+/**
+ * Segments for a full closed ellipse of semi-axes `a`, `b`: {@link arcSegments}
+ * for the longer axis, never fewer than {@link ELLIPSE_SEGMENTS}, rounded up to
+ * a multiple of 4 so a sample always lands on each of the four axis tips and the
+ * ellipse fills its box.
+ */
+export function ellipseSegments(a: number, b: number): number {
+  const n = Math.max(ELLIPSE_SEGMENTS, arcSegments(Math.max(Math.abs(a), Math.abs(b))));
+  return Math.ceil(n / 4) * 4;
+}
+
 /** Segments per quarter-circle corner of a rounded rectangle. */
 const CORNER_SEGMENTS = 8;
 /** Rounded-rect corner radius as a fraction of the shorter side. */
@@ -137,7 +179,7 @@ export function ellipsePoints(
   theta: number,
   start = 0,
   direction = 1,
-  segments = ELLIPSE_SEGMENTS,
+  segments = ellipseSegments(a, b),
 ): Pt[] {
   const cos = Math.cos(theta);
   const sin = Math.sin(theta);
@@ -420,6 +462,7 @@ export function arcPoints(cx: number, cy: number, r: number, start: number, swee
   const segments = Math.max(
     2,
     Math.ceil((Math.abs(sweep) / (2 * Math.PI)) * ARC_SEGMENTS_PER_TURN - 1e-9),
+    arcSegments(r, sweep),
   );
   const out: Pt[] = [];
   for (let i = 0; i <= segments; i++) {
