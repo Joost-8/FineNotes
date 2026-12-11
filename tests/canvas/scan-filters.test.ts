@@ -80,11 +80,24 @@ function bwErrors(
 }
 
 describe("the filter list", () => {
-  it("offers Colour, Greyscale and Black & white, and recognises them", () => {
-    expect(SCAN_FILTERS.map((f) => f.label)).toEqual(["Colour", "Greyscale", "Black & white"]);
+  it("offers Original, Colour, Greyscale and Black & white, and recognises them", () => {
+    expect(SCAN_FILTERS.map((f) => f.label)).toEqual([
+      "Original",
+      "Colour",
+      "Greyscale",
+      "Black & white",
+    ]);
+    expect(isScanFilter("original")).toBe(true);
     expect(isScanFilter("bw")).toBe(true);
     expect(isScanFilter("sepia")).toBe(false);
     expect(isScanFilter(undefined)).toBe(false);
+  });
+
+  it("leaves pixels untouched in Original mode", () => {
+    const { img } = page(60, 60);
+    const before = img.data.slice();
+    applyScanFilter(img, "original");
+    expect(img.data).toEqual(before);
   });
 });
 

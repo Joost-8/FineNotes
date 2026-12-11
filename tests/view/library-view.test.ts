@@ -45,14 +45,19 @@ describe("reading notebooks", () => {
     const read = app.vault.read;
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
+    let reachedB = () => {};
+    const readingB = new Promise<void>((resolve) => (reachedB = resolve));
     const asked: string[] = [];
     app.vault.read = async (file: FakeFile) => {
       asked.push(file.path);
-      if (file.path === "B.notebook.md" && asked.length <= 2) await held;
+      if (file.path === "B.notebook.md" && asked.length <= 2) {
+        reachedB();
+        await held;
+      }
       return read(file);
     };
     const first = inside.readStale();
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await readingB;
     expect(asked).toContain("B.notebook.md");
     // A vault event while B is being read: B changed again.
     const b = app.vault.getFileByPath("B.notebook.md")!;

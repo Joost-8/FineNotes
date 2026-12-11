@@ -66,6 +66,13 @@ import { SCHEMA_VERSION } from "../constants";
  *   older build would take the page's size for the PDF's plus margins and
  *   make a new page that shape. Last, so the labels of notebooks without it
  *   do not change.
+ * - `layers`: a board with two or more layers (`Page.layers`, each element's
+ *   `layer`, FineNotes#440); an older build would draw every layer at once,
+ *   let any tool change any of them, and drop the layers on its save. Last
+ *   in its turn, for the same reason.
+ * - `spots`: bookmarked places on a board (`Page.spots`, FineNotes#440,
+ *   `model/board-spots`); an older build saving the notebook, or rewriting
+ *   its own page file in the per-device layout, would drop them.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -80,6 +87,8 @@ export const FORMAT_FEATURES = [
   "device-pages",
   "page-turn",
   "sheet-layout",
+  "layers",
+  "spots",
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];

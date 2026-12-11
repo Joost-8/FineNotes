@@ -29,7 +29,7 @@ describe("ViewRest", () => {
     const rest = new ViewRest();
     let y = 0;
     for (let t = 0; t <= 3000; t += 16) rest.note(at(0, (y += 5)), false, t);
-    expect(rest.moving(3000 + 100)).toBe(true);
+    expect(rest.moving(2992 + REST_MS - 1)).toBe(true);
     expect(rest.moving(2992 + REST_MS)).toBe(false);
   });
 

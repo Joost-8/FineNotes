@@ -1,8 +1,10 @@
 /**
- * The scan sheet's clean-up filters — Colour, Greyscale, Black & white —
+ * The scan sheet's clean-up filters — Original, Colour, Greyscale, Black & white —
  * applied in place to a straightened scan. Pure, so each is tested on
  * synthetic pages with known paper, ink and shadows.
  *
+ * - **Original** leaves the straightened photo untouched (no levels stretch or
+ *   white-balance shift).
  * - **Colour** stretches levels so the paper turns white and the ink deep,
  *   and white-balances on the paper (a yellowish indoor cast goes neutral).
  * - **Greyscale** is luma, then the same stretch.
@@ -16,10 +18,16 @@
 import { t } from "../i18n/translate";
 import { type RgbaImage, lumaOf } from "./scan-raster";
 
-export type ScanFilter = "colour" | "greyscale" | "bw";
+export type ScanFilter = "original" | "colour" | "greyscale" | "bw";
 
 /** The filters in the order the sheet offers them, with their labels. */
 export const SCAN_FILTERS: ReadonlyArray<{ id: ScanFilter; label: string }> = [
+  {
+    id: "original",
+    get label() {
+      return t("notebooks.scanFilter.original");
+    },
+  },
   {
     id: "colour",
     get label() {
@@ -207,6 +215,7 @@ export function adaptiveThreshold(img: RgbaImage, options: ThresholdOptions = {}
 
 /** Apply one of the sheet's filters to a straightened scan, in place. */
 export function applyScanFilter(img: RgbaImage, filter: ScanFilter): void {
+  if (filter === "original") return;
   if (filter === "bw") {
     adaptiveThreshold(img);
     return;

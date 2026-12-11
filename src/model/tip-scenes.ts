@@ -2873,6 +2873,38 @@ const SCENES = {
     // Board 3: new and empty, then written on.
     written(scrawl(110, 70, 140, 24, 14), 0.76, 0.94),
   ),
+  boardLayers: sc(
+    0.6,
+    desk(),
+    box(12, 12, 200, 156, "page", 6),
+    // The cell, on the locked bottom layer.
+    ink(ellipsePath(108, 92, 70, 46)),
+    ink(ellipsePath(112, 92, 18, 13)),
+    // Its labels, on the layer written on.
+    word(28, 30, 40, 31),
+    word(150, 40, 44, 32),
+    // The answers, on the top layer, hidden with its eye.
+    group({ opacity: shownUntil(0.5) }, word(120, 148, 60, 33), word(26, 146, 46, 34)),
+    // The layers panel, top layer first.
+    box(220, 22, 90, 104, "page", 6),
+    frame(220, 22, 90, 104, "soft", 6),
+    frame(226, 30, 78, 26, "soft", 4),
+    frame(226, 62, 78, 26, "accent", 4),
+    frame(226, 94, 78, 26, "soft", 4),
+    line("M232 43h26", "soft", 1.5),
+    line("M232 75h26", "accent", 1.5),
+    line("M232 107h26", "soft", 1.5),
+    icon("eye", 282, 36, "soft", 14, { opacity: shownUntil(0.5) }),
+    group(
+      { opacity: shownFrom(0.5) },
+      icon("eye", 282, 36, "soft", 14),
+      line("M283 37l12 12", "soft", 1.5),
+    ),
+    icon("eye", 282, 68, "accent", 14),
+    icon("lock", 264, 100, "soft", 14),
+    icon("eye", 282, 100, "soft", 14),
+    taps(289, 43, [0.46]),
+  ),
   frameEmbed: sc(
     0.9,
     desk(),

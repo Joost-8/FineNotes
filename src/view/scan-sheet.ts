@@ -4,7 +4,7 @@
  * — the web version of Apple's document scanner (VisionKit itself is native
  * and out of a plugin's reach).
  *
- * Retake, Rotate, a Colour / Greyscale / Black & white choice, and Add page.
+ * Retake, Rotate, an Original / Colour / Greyscale / Black & white choice, and Add page.
  * In a notebook, "Next page" keeps the current scan and opens the camera for
  * another; Add then puts them all in, in order, as one undo step (the host
  * does that — see `buildScanInsert`). A single page takes one scan onto

@@ -400,8 +400,9 @@ function pieceOf(stroke: Stroke, pts: number[], nextId: () => string): Stroke {
   // filled (a piece is open) and without heads (its ends are new).
   if (stroke.dash !== undefined) piece.dash = stroke.dash;
   if (stroke.radius !== undefined) piece.radius = stroke.radius;
-  // A piece of a note's ink stays on the note.
+  // A piece of a note's ink stays on the note, and a board's on its layer.
   if (stroke.onSticky !== undefined) piece.onSticky = stroke.onSticky;
+  if (stroke.layer !== undefined) piece.layer = stroke.layer;
   // A piece of calligraphy keeps its flat nib. A shape is drawn at one width.
   if (stroke.nib !== undefined && stroke.shape === undefined) piece.nib = stroke.nib;
   // A piece of a chisel highlight keeps its flat tip.

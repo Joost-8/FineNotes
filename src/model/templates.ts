@@ -517,7 +517,18 @@ export function paperPageFor(pages: readonly Page[], index: number): Page | unde
  * is not a board (the one after it first); none in a notebook of boards.
  */
 export function shapePageFor(pages: readonly Page[], index: number): Page | undefined {
-  return nearestPage(pages, index, (page) => page.board !== true);
+  // A cover that holds a picture has the picture's shape, not the notebook's.
+  return nearestPage(
+    pages,
+    index,
+    (page) =>
+      page.board !== true &&
+      !(
+        page.backdrop.kind !== "pdf" &&
+        isCoverRuling(page.backdrop.kind) &&
+        page.images.length > 0
+      ),
+  );
 }
 
 /** Page `index` when it is `fit`, else the nearest that is (the one after first). */

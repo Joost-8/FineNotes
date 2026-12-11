@@ -8,10 +8,12 @@
 import { type App, Notice, type TFile } from "obsidian";
 import { t } from "../i18n/translate";
 import type { InkDocument } from "../model/document";
+import { isInlineSketchPage } from "../model/inline-sketch";
 import { PastePages, pageClipboard } from "../model/page-clipboard";
 import { transferRefusal } from "../model/page-transfer";
 import type { InkSurface } from "./ink-surface";
 import { pageLinkLabel } from "./page-embed-model";
+import type { PageAction } from "./page-sidebar";
 import { writeSystemText } from "./system-clipboard";
 
 /**
@@ -31,6 +33,58 @@ export function copyPageLink(app: App, file: TFile, index: number): void {
     () => new Notice(t("view.link.pageCopied", { page })),
     () => new Notice(t("view.clipboardUnavailable")),
   );
+}
+
+/**
+ * Copy an embed link for an inline handwriting page (`hw-…`), in the vault's
+ * own link style: `![[Notes.notebook.md#id=hw-…]]`.
+ */
+export function copyPageEmbed(app: App, file: TFile, pageId: string): void {
+  const link = app.fileManager.generateMarkdownLink(file, "", `#id=${pageId}`);
+  const embed = link.startsWith("!") ? link : `!${link}`;
+  void writeSystemText(embed).then(
+    () => new Notice(t("view.link.embedCopied")),
+    () => new Notice(t("view.clipboardUnavailable")),
+  );
+}
+
+export { isInlineSketchPage } from "../model/inline-sketch";
+
+/** Copy an embed link for page `index` if it is an inline handwriting (`hw-…`) page. */
+export function copyPageEmbedAt(
+  app: App,
+  file: TFile | null,
+  doc: InkDocument | undefined,
+  index: number,
+): void {
+  const page = doc?.pages[index];
+  if (file && page && isInlineSketchPage(page)) copyPageEmbed(app, file, page.id);
+}
+
+/**
+ * Run a read-only page menu action (`copy-link`, `copy-embed`, `copy-page`),
+ * which works even on a protected notebook. Returns true if handled.
+ */
+export function runReadOnly(
+  action: PageAction,
+  app: App,
+  file: TFile | null,
+  doc: InkDocument | undefined,
+  index: number,
+): boolean {
+  if (action === "copy-link") {
+    if (file) copyPageLink(app, file, index);
+    return true;
+  }
+  if (action === "copy-embed") {
+    copyPageEmbedAt(app, file, doc, index);
+    return true;
+  }
+  if (action === "copy-page") {
+    copyPage(doc, index);
+    return true;
+  }
+  return false;
 }
 
 /** Copy page `index` of `doc` for Paste page, in this notebook or another. */

@@ -500,9 +500,20 @@ describe("emitted arc geometry", () => {
 
   it("arcPoints puts a sample at least every 5.625° and the ends exactly", () => {
     const pts = arcPoints(0, 0, 100, 0, Math.PI / 2);
-    expect(pts).toHaveLength(17);
-    expect(pts[16].x).toBeCloseTo(0, 9);
-    expect(pts[16].y).toBeCloseTo(100, 9);
+    // At least the 16-segment floor for a quarter turn; finer for a large radius.
+    expect(pts.length).toBeGreaterThanOrEqual(17);
+    expect(pts[0].x).toBeCloseTo(100, 9);
+    expect(pts[0].y).toBeCloseTo(0, 9);
+    const last = pts[pts.length - 1];
+    expect(last.x).toBeCloseTo(0, 9);
+    expect(last.y).toBeCloseTo(100, 9);
+    for (let i = 1; i < pts.length; i++) {
+      const a0 = Math.atan2(pts[i - 1].y, pts[i - 1].x);
+      const a1 = Math.atan2(pts[i].y, pts[i].x);
+      let step = Math.abs(a1 - a0);
+      if (step > Math.PI) step = 2 * Math.PI - step;
+      expect((step * 180) / Math.PI).toBeLessThanOrEqual(5.625 + 1e-6);
+    }
   });
 });
 

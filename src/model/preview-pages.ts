@@ -23,6 +23,8 @@ export interface PreviewPage {
   sections?: readonly { title: string; level?: number }[];
   chapters?: readonly { title: string; level?: number; after?: true }[];
   bookmarked?: true;
+  /** A board's bookmarked spots (FineNotes#440): a bookmark too. */
+  spots?: readonly unknown[];
 }
 
 /** Places a shortened preview keeps for bookmarked pages, however many chapters there are. */
@@ -71,7 +73,7 @@ export function previewPageIndexes(pages: readonly PreviewPage[], limit: number)
     const page = pages[i];
     const entries = previewEntries(page);
     if (entries.some((entry) => entry.level <= 1)) chapters.push(i);
-    else if (page.bookmarked) bookmarked.push(i);
+    else if (page.bookmarked || (page.spots?.length ?? 0) > 0) bookmarked.push(i);
     else if (entries.length > 0) outlined.push(i);
   }
   // Chapters leave room for a few bookmarks, which the user chose by hand.

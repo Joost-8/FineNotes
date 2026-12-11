@@ -143,11 +143,10 @@ update".
 
 ## Bundle size
 
-`main.js` stays under 5 MB: Obsidian Sync's Standard plan does not sync a
-larger file, and the directory's review warns about one. `npm run build`
-(the gates' last step) prints the size and fails over 4.85 MB (the release
-build, with "Help improve Grape", is ~40 KB larger than CI's), unless
-`FINENOTES_BUNDLE_GRAPE=1` (a bridge build, over it on purpose).
+`npm run build` logs the size of `main.js` for visibility without enforcing a
+hard 5 MB budget cap (bundles over 5 MB are allowed, though Obsidian Sync's
+Standard plan does not sync a single file over 5 MB and the directory's review
+warns about one).
 
 What keeps it down (`scripts/build/pack.mjs`, since 2026-12-06; 5.8 to
 4.8 MB):

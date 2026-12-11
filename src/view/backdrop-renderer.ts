@@ -24,7 +24,6 @@ import {
 import { t } from "../i18n/translate";
 import { type PdfDraw, drawWithin, invertPdfArea } from "../canvas/night";
 import type { BackdropPainter } from "../canvas/renderer";
-import { tilesFor } from "../canvas/pdf-tiles";
 import {
   type PdfRenderArea,
   boundsMeet,
@@ -36,6 +35,7 @@ import {
 } from "../canvas/pdf-raster";
 import type { Bounds, Backdrop, PageGeometry, PdfBackdrop, PdfFrame } from "../model/document";
 import { turnMatrix, turnOf, turnedSize, unturnBounds } from "../model/page-turn";
+import { coverPictureOf } from "../model/cover-picture";
 import {
   type PdfBackdropCache,
   type PdfEntry,
@@ -68,6 +68,8 @@ const SIDE_LEAVE = 0.5;
 const SIDE_SCALE = 1;
 /** The share of the cache's hard budget all that is wanted may take with the strips in it. */
 const STRIP_ROOM = 0.85;
+/** Margin around the visible area for worker viewport detail patches (fits inside 32 MB keepDetail). */
+const WORKER_DETAIL_MARGIN = 0.15;
 
 /** The page px of the page that `region` shows. */
 function shownArea(geometry: PageGeometry, region: Bounds): number {
@@ -99,12 +101,28 @@ function pageKey(backdrop: { path: string; page: number }): string {
   return `${backdrop.page}:${backdrop.path}`;
 }
 
+/** Draws a cover's picture over its design: `VaultImageCache.paintCover`. */
+export interface CoverPicturePainter {
+  paintCover(
+    ctx: CanvasRenderingContext2D,
+    path: string,
+    w: number,
+    h: number,
+    deviceScale: number,
+  ): boolean;
+}
+
 export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter {
   /**
    * Paper colours, where a paint names none (`target.paper`) and for
    * {@link draw}. Paper-white unless set.
    */
   theme: PaperTheme = LIGHT_PAPER;
+  /**
+   * Draws a cover's picture (`model/cover-picture.ts`) over its design.
+   * Unset, a cover with a picture shows its design and colour.
+   */
+  pictures: CoverPicturePainter | null = null;
 
   /** `devicePixelRatio * viewScale`, quantised. Part of the PDF cache key. */
   private scale = 1;
@@ -115,8 +133,6 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
    * it until the zoom settles, so no frame of one mints a raster.
    */
   private level: number | null = null;
-  /** Each PDF page's view centre at the last prepare, for the way the view moves. */
-  private centres = new Map<string, { x: number; y: number }>();
   /** The pages that are side pages as of the last prepare ({@link SIDE_ENTER}). */
   private sides = new Set<string>();
   /** Side pages, and pages that were one since they came on screen: their strips' tiles are drawn. */
@@ -206,14 +222,21 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     if (!transient || this.level === null) this.level = deviceScale;
     if (transient || !this.pdf) return;
     const tiles = this.pdf.usesWorker;
-    const pages: PdfRasterRequest[] = [];
+    const urgentPages: PdfRasterRequest[] = [];
+    const upgradePages: PdfRasterRequest[] = [];
     const detail: PdfRasterRequest[] = [];
-    const offScreen: PdfRasterRequest[] = [];
     const stripTiles: PdfRasterRequest[] = [];
     const shown: PdfShownArea[] = [];
-    const centres = new Map<string, { x: number; y: number }>();
     const sides = new Set<string>();
     const strips = new Set<string>();
+    const left = new Map<
+      string,
+      {
+        backdrop: Parameters<typeof areaFor>[0];
+        whole: number;
+        geometry: Parameters<typeof areaFor>[1];
+      }
+    >();
     // The page being read shows the most; only a page showing less than it,
     // and little of itself, is a side page. A lone page zoomed far in is not.
     const shows = (at: ReturnType<typeof sourceOf>, item: { region: Bounds }) =>
@@ -230,66 +253,78 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       const region = at.region ?? item.region;
       const side = shows(at, item) < most && this.isSide(backdrop, geometry, region);
       if (side) sides.add(pageKey(backdrop));
+      else if (this.sides.has(pageKey(backdrop))) {
+        const whole = pageRasterScale(geometry, deviceScale);
+        if (whole > SIDE_SCALE) left.set(pageKey(backdrop), { backdrop, whole, geometry });
+      }
       if (side || this.strips.has(pageKey(backdrop))) strips.add(pageKey(backdrop));
       const image = this.pageImage(backdrop, geometry, deviceScale, side);
-      pages.push(image);
+      // A page with no cached raster at all must render first so there is never
+      // blank paper; a page that already has a stand-in can let zoomed-in detail
+      // sharpen ahead of upgrading its blurry background image.
+      const hasStandIn =
+        typeof this.pdf.peekNearest === "function" &&
+        this.pdf.peekNearest(image.path, image.page, image.dprScale, image.area) !== null;
+      (hasStandIn ? upgradePages : urgentPages).push(image);
       // Only the margin of a page is in view: no detail of its PDF is wanted.
       if (region.maxX <= region.minX || region.maxY <= region.minY) continue;
       // A side page shows only a strip: its reduced image while the view
-      // moves, and the strip's tiles over it once it rests.
+      // moves, and a single crisp strip patch over it once it rests.
       if (side) {
         const strip = deviceScale > SIDE_SCALE && tiles ? shownRegion(geometry, region) : null;
         if (!strip) continue;
         const { path, page } = backdrop;
         shown.push({ path, page, dprScale: deviceScale, geometry, region: strip });
         if (moving) continue;
-        for (const tile of tilesFor(geometry, strip, deviceScale, 0)) {
-          const area = { ...areaFor(backdrop, geometry), region: tile.region };
-          stripTiles.push({ path, page, dprScale: deviceScale, area });
-        }
+        const framed = backdrop.frame ? [backdrop.frame] : [];
+        if (this.pdf.detailCovers(path, page, deviceScale, geometry, strip, ...framed)) continue;
+        const area = { ...areaFor(backdrop, geometry), region: strip };
+        stripTiles.push({ path, page, dprScale: deviceScale, area });
         continue;
       }
       const view = visiblePdfArea(geometry, region, deviceScale)?.region;
       if (!view) continue;
-      // Without the worker a moving view wants no detail: a patch still
-      // drawing (on this thread, in slices between frames) is let go of.
-      if (moving && !tiles) continue;
+      // Never mint a new viewport detail patch while the view is moving: a
+      // landing ~26 MB ImageBitmap mid-drag/fling invalidates every ink tile on
+      // screen and drops frames (p95 65 ms -> 17 ms, over34 8 -> 0 on iPad).
+      // Small moves stay sharp inside the 15% pan margin; larger moves sharpen
+      // in one atomic pass as soon as the view rests.
+      if (moving) continue;
       const { path, page } = backdrop;
       shown.push({ path, page, dprScale: deviceScale, geometry, region: view });
-      if (tiles) {
-        // Which way the view moves, from where the page sat last frame.
-        const key = `${page}:${path}`;
-        const centre = { x: (view.minX + view.maxX) / 2, y: (view.minY + view.maxY) / 2 };
-        const last = this.centres.get(key);
-        centres.set(key, centre);
-        const ahead = last ? { x: centre.x - last.x, y: centre.y - last.y } : { x: 0, y: 0 };
-        for (const tile of tilesFor(geometry, view, deviceScale, 0, ahead)) {
-          (tile.visible ? detail : offScreen).push({
-            path,
-            page,
-            dprScale: deviceScale,
-            area: { ...areaFor(backdrop, geometry), region: tile.region },
-          });
-        }
-        continue;
-      }
-      // The frame only when the page has one: every other page asks exactly as before.
+      // Render the entire visible viewport in a single worker pass (with a small
+      // pan margin) instead of 6-12 tiled operator-list replays: 5-10x faster
+      // zoom sharpening with one atomic swap and less memory.
       const framed = backdrop.frame ? [backdrop.frame] : [];
       if (this.pdf.detailCovers(path, page, deviceScale, geometry, view, ...framed)) continue;
-      const area = detailPdfArea(geometry, region, deviceScale, backdrop.frame);
+      const margin = tiles ? WORKER_DETAIL_MARGIN : undefined;
+      const area = detailPdfArea(geometry, region, deviceScale, backdrop.frame, margin);
       if (area) detail.push({ path, page, dprScale: deviceScale, area });
     }
-    this.centres = centres;
+    // No longer a side page anywhere in view: the tiles painted from its
+    // reduced image are painted again from its own (FineNotes#468: the part
+    // of a page that scrolled in first stayed soft for as long as one read
+    // it). Decided per PDF page, after every item: a page beside its own
+    // duplicate is still a side page, and asking for it would never settle.
+    for (const [key, { backdrop, whole, geometry }] of left) {
+      const { path, page } = backdrop;
+      if (!sides.has(key)) this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry));
+    }
     this.sides = sides;
     this.strips = strips;
+    const pages = [...urgentPages, ...upgradePages];
     const coming = this.nearImages(near, deviceScale);
-    const rest = [...pages, ...coming, ...detail, ...offScreen];
+    const rest = [...pages, ...coming, ...detail];
     // The strips only where they fit beside all of it: past the budget each
     // would push out another, and all would be drawn again every frame.
     if (requestBytes([...rest, ...stripTiles]) <= this.pdf.memoryBudget.hard * STRIP_ROOM)
       detail.push(...stripTiles);
-    const now = [...pages, ...coming.slice(0, 1), ...detail];
-    this.pdf.setVisibleRegions([...now, ...coming.slice(1), ...offScreen], shown, now.length);
+    // Always sharpen visible detail ahead of blurry background page-image
+    // upgrades and off-screen neighbours: at 1x zoom `detail` is empty so
+    // scrolling keeps page images and the next page first, while zoomed in
+    // the viewport sharpens in ~80 ms instead of waiting behind whole pages.
+    const now = [...urgentPages, ...detail, ...upgradePages, ...coming.slice(0, 1)];
+    this.pdf.setVisibleRegions([...now, ...coming.slice(1)], shown, now.length);
   }
 
   /** The request for a page's image at `level`: the key {@link paint} looks for. */
@@ -363,6 +398,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const theme = target?.paper ?? this.theme;
     if (backdrop.kind !== "pdf" && !backdrop.turn) {
       drawSynthetic(ctx, backdrop, geometry, theme, weight, target?.region, target?.phase);
+      this.paintCoverPicture(ctx, backdrop, geometry, target?.deviceScale ?? this.scale);
       return;
     }
     if (backdrop.kind === "pdf" && backdrop.frame) {
@@ -496,6 +532,19 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     ctx.restore();
   }
 
+  /** A cover's picture over its design, when it has one and a painter is set. */
+  private paintCoverPicture(
+    ctx: CanvasRenderingContext2D,
+    backdrop: Backdrop,
+    geometry: PageGeometry,
+    deviceScale: number,
+  ): void {
+    const path = coverPictureOf(backdrop);
+    if (path && this.pictures) {
+      this.pictures.paintCover(ctx, path, geometry.width, geometry.height, deviceScale);
+    }
+  }
+
   /** For the diagnostic HUD: see {@link PdfBackdropCache.diagnostics}. */
   diagnostics(): string {
     return this.pdf?.diagnostics() ?? "pdf=-";
@@ -514,6 +563,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       ctx.save();
       if (turn !== 0) ctx.transform(...turnMatrix(turn, source.width, source.height));
       drawSynthetic(ctx, plain, source, this.theme);
+      this.paintCoverPicture(ctx, plain, source, this.scale);
       ctx.restore();
       return;
     }

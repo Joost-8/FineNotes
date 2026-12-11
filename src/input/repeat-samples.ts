@@ -30,12 +30,22 @@ export function freshSamples<T extends RawSample>(
   batch: readonly T[],
   previous: readonly RawSample[],
 ): T[] {
-  if (previous.length === 0) return [...batch];
-  const last = previous[previous.length - 1].t;
-  const seen = new Set(previous.map(keyOf));
-  return batch.filter((s) => !(s.t < last) && !seen.has(keyOf(s)));
-}
-
-function keyOf(s: RawSample): string {
-  return `${s.x},${s.y},${s.pressure}`;
+  const prevLen = previous.length;
+  if (prevLen === 0) return [...batch];
+  const last = previous[prevLen - 1].t;
+  const out: T[] = [];
+  for (let i = 0; i < batch.length; i++) {
+    const s = batch[i];
+    if (s.t < last) continue;
+    let dup = false;
+    for (let j = 0; j < prevLen; j++) {
+      const p = previous[j];
+      if (p.x === s.x && p.y === s.y && p.pressure === s.pressure) {
+        dup = true;
+        break;
+      }
+    }
+    if (!dup) out.push(s);
+  }
+  return out;
 }

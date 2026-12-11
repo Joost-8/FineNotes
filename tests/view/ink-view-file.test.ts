@@ -1171,22 +1171,45 @@ describe("a notebook kept as one file per page per device (#274)", () => {
     expect(pagesOf(view)[1].strokes).toHaveLength(1);
   });
 
-  it("takes no edits and writes nothing while a page is still syncing", async () => {
+  it("locks the notebook when own page files are missing, while remote missing pages allow editing", async () => {
     const { notebook, files } = await threePages();
     const { metaFileText, payloadHash } = await import("../../src/model/device-pages");
     const { deflateToBase64 } = await import("../../src/model/compress");
-    // a1's meta names a file for p3 that has not arrived.
-    const meta = { dev: "a1", vv: { a1: 2 }, files: { p3: { rev: 1, hash: payloadHash("x") } } };
-    files.set(`${FOLDER}/_meta.a1.md`, metaFileText(`v2:${deflateToBase64(JSON.stringify(meta))}`));
+    // Peer a1's meta names a file for p3 that has not arrived: p3 is arriving, p1 stays editable.
+    const peerMeta = {
+      dev: "a1",
+      vv: { a1: 2 },
+      files: { p3: { rev: 1, hash: payloadHash("x") } },
+    };
+    files.set(
+      `${FOLDER}/_meta.a1.md`,
+      metaFileText(`v2:${deflateToBase64(JSON.stringify(peerMeta))}`),
+    );
     const view = openOver(files);
     view.setViewData(notebook, true);
     await settle();
     expect(notices.map((n) => n.message)).toEqual([expect.stringContaining("syncing")]);
-    expect(inside(view).isProtected()).toBe(true);
-    addStroke(view, 0);
-    await view.save();
+    expect(inside(view).isProtected()).toBe(false);
+
+    // Own device ME's meta names a missing file for p3: whole notebook locks read-only.
+    const ownMeta = {
+      dev: ME,
+      vv: { [ME]: 2 },
+      files: { p3: { rev: 1, hash: payloadHash("y") } },
+    };
+    const ownFiles = new Map(files);
+    ownFiles.set(
+      `${FOLDER}/_meta.${ME}.md`,
+      metaFileText(`v2:${deflateToBase64(JSON.stringify(ownMeta))}`),
+    );
+    const lockedView = openOver(ownFiles);
+    lockedView.setViewData(notebook, true);
     await settle();
-    expect([...files.keys()].some((path) => path.includes(ME))).toBe(false);
+    expect(inside(lockedView).isProtected()).toBe(true);
+    addStroke(lockedView, 0);
+    await lockedView.save();
+    await settle();
+    expect([...ownFiles.keys()].some((path) => path.includes(`p1.${ME}.md`))).toBe(false);
   });
 
   it("moves a one-file notebook to the layout at its first save", async () => {
