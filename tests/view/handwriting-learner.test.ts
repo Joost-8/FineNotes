@@ -193,19 +193,17 @@ describe("offerNewGrape: learn again for a new Grape, once it is here", () => {
     const before = notices.length;
     await offerNewGrape(host as never, () => undefined);
     expect(notices.length).toBe(before);
-    expect(settings.newGrapeOffered).toBeUndefined();
+    expect(settings.newGrapeAsked).toBeUndefined();
     expect(saves()).toBe(0);
   });
 
-  it("shows the card once Grape 3 is here, and marks it offered", async () => {
+  it("shows the card once Grape 3 is here, counting each start, up to three", async () => {
     const { offerNewGrape } = await import("../../src/view/handwriting-learning");
     const { host, settings, saves } = hostWith(true);
     const before = notices.length;
-    await offerNewGrape(host as never, () => undefined);
-    expect(notices.length).toBe(before + 1);
-    expect(settings.newGrapeOffered).toBe("grape-3");
-    expect(saves()).toBe(1);
-    await offerNewGrape(host as never, () => undefined);
-    expect(notices.length).toBe(before + 1);
+    for (let start = 0; start < 4; start++) await offerNewGrape(host as never, () => undefined);
+    expect(notices.length).toBe(before + 3);
+    expect(settings.newGrapeAsked).toEqual({ base: "grape-3", times: 3 });
+    expect(saves()).toBe(3);
   });
 });

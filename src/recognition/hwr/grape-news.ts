@@ -6,7 +6,7 @@
  */
 
 import { t } from "../../i18n/translate";
-import { LEARNED_SLOTS, type LearnedSettings } from "./learned-model";
+import { LEARNED_SLOTS, type LearnedSettings, learnedSlot } from "./learned-model";
 
 export interface GrapeNews {
   /** Offer "Download and learn my handwriting" beside Download. */
@@ -36,14 +36,21 @@ export function grapeNews(
   };
 }
 
-/** The card's words for a new Grape. */
+/** Where the Grapes before `base` kept their file, under the plugin's folder. */
+export function olderGrapeFiles(base: string): string[] {
+  const at = LEARNED_SLOTS.findIndex((slot) => slot.base === base);
+  return LEARNED_SLOTS.slice(0, Math.max(at, 0)).map((slot) => slot.model);
+}
+
+/** The card's words for a new Grape (`base`). */
 export function grapeNewsText(
+  base: string,
   size: string,
   host: string,
 ): { title: string; detail: string; learn: string } {
   return {
     title: t("ai.grape.newTitle"),
-    detail: t("ai.grape.newDetail", { size, host }),
+    detail: t("ai.grape.newDetail", { version: learnedSlot(base).version, size, host }),
     learn: t("ai.grape.downloadAndLearn"),
   };
 }

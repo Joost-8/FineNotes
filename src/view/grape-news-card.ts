@@ -7,17 +7,14 @@
  */
 
 import { normalizePath } from "obsidian";
-import { grapeNews, grapeNewsText } from "../recognition/hwr/grape-news";
+import { grapeNews, grapeNewsText, olderGrapeFiles } from "../recognition/hwr/grape-news";
 import type { GrapeFiles } from "./grape-files";
 import { type LearningHost, offerNewGrape } from "./handwriting-learning";
 import type { CardNews } from "./model-downloads";
 
-/** Where older Grapes kept their file, under the plugin's folder. */
-const OLDER_GRAPES = ["handwriting/grape-2/grape-2.0.bin", "handwriting/grape-1.0.bin"];
-
 async function olderGrapeHere(host: LearningHost): Promise<boolean> {
   const adapter = host.app.vault.adapter;
-  for (const file of OLDER_GRAPES) {
+  for (const file of olderGrapeFiles(host.baseId)) {
     if (await adapter.exists(normalizePath(`${host.pluginDir}/${file}`))) return true;
   }
   return false;
@@ -30,19 +27,10 @@ export async function grapeCardNews(
 ): Promise<CardNews | undefined> {
   const news = grapeNews(host.settings, host.baseId, await olderGrapeHere(host));
   if (!news) return undefined;
-  const offered = (): void => {
-    host.settings.newGrapeOffered = host.baseId;
-    void host.saveSettings();
-  };
   return {
-    words: grapeNewsText,
-    // Download and learn: the "learn again" card is not shown after it.
-    learn: news.learn
-      ? () => {
-          offered();
-          learn();
-        }
-      : undefined,
+    words: (size, where) => grapeNewsText(host.baseId, size, where),
+    // Download and learn: once learned, nothing else offers it again.
+    learn: news.learn ? learn : undefined,
     // A plain Download: offer learning as soon as the new Grape is here, not at the next start.
     downloaded: news.learn ? () => void offerNewGrape(host, learn) : undefined,
   };

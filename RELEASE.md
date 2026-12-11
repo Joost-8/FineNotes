@@ -158,8 +158,10 @@ back in one tap. Done for Grape 3 (3.1.0); do the same for every next one.
    (`grape-N`), its own `folder`, version, URL, size, SHA-256. A format change
    also bumps `BUNDLE_FORMAT`.
 4. **Give it a learned slot**: one line in `LEARNED_SLOTS`
-   (`learned-model.ts`) and its two settings fields in `settings-data.ts`.
-   Nothing else: the card's news and the start-up offer follow the slots.
+   (`learned-model.ts`: its base id, settings keys, learned folder, version
+   number and model file) and its two settings fields in `settings-data.ts`.
+   Nothing else: the card's news, the older files it looks for and the
+   version in its texts follow the slots.
 5. **What carries over, by itself:** the practice sheets, every correction
    and the remembered words (`corrections.json` and `words.txt` live outside
    any Grape's folder). A learned model does not: its weights belong to the
@@ -171,7 +173,9 @@ back in one tap. Done for Grape 3 (3.1.0); do the same for every next one.
      handwriting**: it downloads the new Grape and learns from all their
      sheets and corrections at once.
    - Who chose the plain Download gets the "learn again" card as soon as
-     the download is done (`offerNewGrape`), and at the next start if not.
+     the download is done (`offerNewGrape`). Until they learn, it comes back
+     at start-up, three times at most (`NEW_GRAPE_ASKS`): a card tapped away,
+     or seen first on another device, must not end the offer.
    - The old Grape's model stays on the device as it was, so nothing is lost
      if learning fails.
 6. **What's new**: one picture for the new Grape, first in the release's

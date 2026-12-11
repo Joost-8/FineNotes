@@ -98,7 +98,7 @@ import {
   switchTranscribeVendor,
 } from "./settings-data";
 import { penCursorStyleOf } from "./view/pen-cursor";
-import { LearnWindow } from "./view/learn-window";
+import { openLearnWindowOnce } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
 import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
@@ -1744,7 +1744,7 @@ export default class GoodObsidianPlugin extends Plugin {
 
   /** The Learn your handwriting window: the AI menu's row, the settings, a practice sheet's button. */
   openLearnWindow(): void {
-    new LearnWindow(this.app, this).open();
+    openLearnWindowOnce(this.app, this);
   }
 
   /** Open the learn window and start learning in it. */

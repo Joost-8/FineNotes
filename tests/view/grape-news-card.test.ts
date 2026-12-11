@@ -50,13 +50,12 @@ describe("grapeCardNews", () => {
     expect(news?.learn).toBeUndefined();
   });
 
-  it("Download and learn learns, and marks the learn-again card as offered", async () => {
+  it("Download and learn learns", async () => {
     const settings: Record<string, unknown> = { grape2Model: record };
     const learn = vi.fn();
     const news = await grapeCardNews(host(settings), learn);
     news?.learn?.();
     expect(learn).toHaveBeenCalledOnce();
-    expect(settings.newGrapeOffered).toBe("grape-3");
   });
 
   it("a plain Download shows the learn-again card as soon as it is done", async () => {
@@ -65,6 +64,6 @@ describe("grapeCardNews", () => {
     const before = notices.length;
     news?.downloaded?.();
     await vi.waitFor(() => expect(notices.length).toBe(before + 1));
-    expect(settings.newGrapeOffered).toBe("grape-3");
+    expect(settings.newGrapeAsked).toEqual({ base: "grape-3", times: 1 });
   });
 });
