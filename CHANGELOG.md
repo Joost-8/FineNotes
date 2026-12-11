@@ -8,11 +8,17 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-11
+
 ### Added
 
+- **Share a PDF to Obsidian and it becomes a notebook** (PR #451 by fariszyzy): on a phone or tablet, Share › Obsidian on a PDF now asks which folder to put it in and makes it a notebook there, the PDF moved beside it. Close the folder picker and it stays a plain PDF. Settings › Pages and notebooks › Ask where to put a shared PDF turns it off.
+- **Zoom and pan in Handwrite here** (PR #477 by koltensaccount): a magnifier on the block's toolbar lets you pinch, pan and wheel-zoom inside the block to write small; off again, it goes back to the note's width and a finger scrolls the note.
+- **Copy embed** (PR #476 by koltensaccount): a Handwrite here page's menu, in the page sidebar and in ⋯, copies the block's embed, so a block deleted from a note can be pasted back.
+- **Stretch a shape along one side** (PR #445 by koltensaccount, discussion #382): a selected closed shape has a slim handle on each side; dragging one stretches it that way only, keeping its line width, a rounded box's corners round and its label in place. Edit points now shows only the shape's points.
+- **Slide a connector's runs** (PR #446 by koltensaccount, discussion #382): tap a connector between two shapes and drag the handle on any of its runs to move that run sideways; it snaps into line with the connector's other runs and with other connectors, and the bend stays when you move the shapes.
 - **Scan, PDF or picture from Add page** (FineNotes#443): the + popover has Scan document and From a PDF or picture…, under More from templates…. A scan, a PDF's pages or a picture (on a page of its own) go where Before / After / Last page says. Document scans also offer an unfiltered **Original** option alongside Colour, Greyscale, and Black & white, and save at higher JPEG quality so text stays sharp.
 - **A picture as the cover.** The cover row in New notebook and Change cover has a Picture card (the image icon): choose a photo, take one, or pick a picture from the vault, and the cover becomes that picture, the way New › Add image on Home makes a page: the cover takes the picture's shape, the picture fills it and is locked, so a stray pen or finger cannot move it. It shows on Home, in the notebook and in exported PDFs. A photo is saved beside the notebook, as a placed picture is. Pictures you have used stay under **My covers** in the same place to pick again (✕ takes one off the list; the file stays in your vault). Choosing a design again takes the picture off. Pages made with Add image on Home are locked too.
-- **A picture as the cover.** The cover row in New notebook and Change cover has a Picture card (the image icon): choose a photo, take one, or pick a picture from the vault, and it fills the cover edge to edge, cropped to its middle, on Home, in the notebook and in exported PDFs. A photo is saved beside the notebook, as a placed picture is. If the file goes missing the cover shows its colour again; older FineNotes versions show the colour cover too.
 - **Layers on boards** (FineNotes#440): a board can stack up to five layers, as in Procreate: draw on one at a time, hide one with its eye, lock one, drag to reorder, rename, or hold one and let go to delete it. On a one-layer board, ⋯ › Layers adds the second; from then on a Layers button before ⋯ shows the layer you are on. The lasso's More › Move to layer moves a selection. Hiding is per device: a hand export and Ask AI leave hidden layers out, the Companion PDF keeps them all. Normal pages are unchanged.
 - **Bookmarks on a board remember their spot** (FineNotes#440): on a board, ⋯ › Bookmark this spot keeps the place in view and its zoom, and a board can hold several. They show as small pictures under the board in the page sidebar, with the red ribbon: tap a picture to go back there, tap its ribbon to take it off (or ⋯ › Remove bookmark while you are there). A board bookmarked before keeps its bookmark, for its start.
 - **Turn the ruler with a mouse** (FineNotes#423): drag the ruler, set square or protractor by one of its ends to turn it about its middle, snapping lightly as two fingers do; the cursor shows ↻ over the ends. Dragging it anywhere else still slides it, and Shift + the wheel over it still turns it a step.
@@ -55,6 +61,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Large circles and ellipses stay round** (PR #489 by aburousan): a big shape made by holding the pen is drawn with more points, so it no longer shows flat sides, zoomed in or not.
 - **Undo after Scribble to erase keeps the scribble** (FineNotes#485), as in Goodnotes: the first Undo brings back what was erased and leaves the scribble on the page as ink, so shading or hatching taken for a scribble is not lost; a second Undo takes the scribble away.
 - **A lighter plugin file.** `main.js` is about 1 MB smaller (5.8 MB to 4.8 MB), under the 5 MB that Obsidian Sync's Standard plan syncs, and FineNotes loads a little faster. Nothing it does changed. What's new carries the latest eight releases and links to the full changelog on GitHub.
 - **The ruler's angle snapping is a light catch** (FineNotes#423): it holds a turn within 1° of a step, level or upright, and lets go, so a slow turn reads every degree; before, it pulled from 5° away (10° at level and upright), and a turn went 70, 75, 90.
@@ -77,8 +84,6 @@ extracted from the matching section of this file by `release.yml`.
   hold, moving the pen resizes a closed shape at its angle (lines and arrows
   still turn); a turned shape's selection frame, handles and knob lie along
   its own sides, and it shows no side dots for linking (a level one does).
-- The plugin file is a sixth smaller (main.js 5.8 MB to 4.8 MB), under the
-  5 MB that Obsidian Sync's Standard plan syncs; nothing else changes.
 - A selection made with the rectangular lasso shows its resize handles
   straight away; the button beside ⋯ still hides them.
 - Dropdowns inside a menu take the shape of the style: square in Retro,
@@ -93,7 +98,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
-- PDF zoom sharpening is up to 90% faster and atomic: the PDF worker keeps a bounded 4-page warm render LRU instead of calling `page.cleanup()` after every render (eliminating repeated page re-parsing/image re-decoding), renders zoomed-in viewport detail in a single pass with a 15% pan margin instead of 6–12 tiled operator-list replays, runs detail patches solo ahead of blurry background page-image upgrades, and restores the slim neighbouring-page preview when zooming in on pages across.
+- A Handwrite here block whose paper you changed keeps it after Done; it went back to its old paper on reload (PR #479 by koltensaccount).
+- Hiding or reordering pens by dragging works with a stylus too (S Pen, Apple Pencil), and a drag cancelled with Escape leaves nothing behind (PR #466 by koltensaccount).
+- **Zooming into a PDF page sharpens much sooner**: the part you zoomed into is drawn sharp in one pass, before the rest of the page, and with pages across the next page shows beside the one you zoomed into again.
 - **PDF pages no longer stay blurry where they scrolled in**
   ([FineNotes#468](https://github.com/Joost-8/FineNotes/issues/468)). After
   scrolling, the part of a PDF page that came into view first could stay

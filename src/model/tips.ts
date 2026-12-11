@@ -333,6 +333,7 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
   {
     version: "3.1.0",
     tips: [
+      tip("boardLayers", "boardLayers"),
       tip("arrangePage", "arrangePage"),
       tip("roomBelow", "roomBelow"),
       tip("pageMenu", "pageMenu"),
