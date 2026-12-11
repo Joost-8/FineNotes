@@ -344,7 +344,6 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
       tip("pdfPassword", "pdfPassword"),
       tip("dictionary", "dictionary"),
       tip("hiddenPens", "hiddenPens"),
-      tip("rulerDial", "rulerDial"),
       tip("typedEquation", "typedEquation"),
       tip("looks", "looks"),
     ],
