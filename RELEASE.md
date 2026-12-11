@@ -136,10 +136,51 @@ the directory's review warns about. People who update from 2.3.0 or older
 straight to the next release download Grape once. `main.js` is now
 about 2.3 MB; `FINENOTES_BUNDLE_GRAPE=1 npm run build` bundles it again.
 
-A newer Grape: publish it as a release asset on Joost-8/Grape, then pin it
-in `src/recognition/hwr/grape-model.ts` (version, URL, size, SHA-256). A
-format change also bumps `BUNDLE_FORMAT`; older files then read as "needs
-update".
+## A new Grape, released with FineNotes
+
+When a new Grape replaces the one users have, the switch must cost them
+nothing they already gave: every user is told once that a more accurate
+model is out, and anyone who taught the old Grape their handwriting gets it
+back in one tap. Done for Grape 3 (3.1.0); do the same for every next one.
+
+1. **The file.** Take the model that passed Grape's gates (GRAPE-RULES, held-out
+   donors) with its CROHME-free training record. Write its public header with
+   `research/handwriting-rig/release/rehead.mjs` (name, date, licence); it
+   pads the header so the sections start at a multiple of 4 bytes. Then
+   `tests/recognition/grape3-model.test.ts` (renamed for the version) must
+   load `models/grape-x.y.bin` and read a line: a size and a hash alone once
+   passed a file the app could not read.
+2. **Publish it first** on Joost-8/Grape as release `vX.Y` with LICENSE and
+   NOTICE (donated handwriting credited, never published), and check the
+   downloaded file's SHA-256. Update that repository's README and NOTICE.
+   A FineNotes release that pins a Grape not yet published downloads nothing.
+3. **Pin it** in `src/recognition/hwr/grape-model.ts`: a new `id`
+   (`grape-N`), its own `folder`, version, URL, size, SHA-256. A format change
+   also bumps `BUNDLE_FORMAT`.
+4. **Give it a learned slot**: one line in `LEARNED_SLOTS`
+   (`learned-model.ts`) and its two settings fields in `settings-data.ts`.
+   Nothing else: the card's news and the start-up offer follow the slots.
+5. **What carries over, by itself:** the practice sheets, every correction
+   and the remembered words (`corrections.json` and `words.txt` live outside
+   any Grape's folder). A learned model does not: its weights belong to the
+   old Grape. So:
+   - The download card says a new handwriting model is here and more
+     accurate (`grape-news.ts`), for anyone with an older Grape on the device
+     or a model learned from one.
+   - For a writer with a learned model it offers **Download and learn my
+     handwriting**: it downloads the new Grape and learns from all their
+     sheets and corrections at once.
+   - Who chose the plain Download gets the "learn again" card as soon as
+     the download is done (`offerNewGrape`), and at the next start if not.
+   - The old Grape's model stays on the device as it was, so nothing is lost
+     if learning fails.
+6. **What's new**: one picture for the new Grape, first in the release's
+   highlights (at most 12), saying what it reads better and that you can
+   learn again in one tap. A CHANGELOG line with the held-out donor result.
+7. **Before the tag**, on the iPad with the vault build: start from a device
+   that has the old Grape and a learned model, open a notebook, see the card,
+   tap Download and learn, and check the learned model reads with the new
+   Grape (Settings › Handwriting).
 
 ## Bundle size
 

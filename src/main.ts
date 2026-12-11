@@ -335,6 +335,7 @@ import type { AttachmentFolders, InkDocument, Page, ScrollDirection } from "./mo
 import { type ImageMenuContext, registerImageMenuEntry } from "./view/image-menu";
 import type { InkSurface } from "./view/ink-surface";
 import { GrapeFiles } from "./view/grape-files";
+import { wireGrapeNews } from "./view/grape-news-card";
 import { StartupLog } from "./view/startup-log";
 import { DeviceTranscriber, decodeForSpeech } from "./view/device-transcriber";
 import { ModelRegistry } from "./view/model-downloads";
@@ -355,7 +356,6 @@ import {
   type LearningHost,
   learnedModelPath,
   learnedRecord,
-  offerNewGrape,
   showRelearnNotice,
   writePracticePage,
   writeSymbolPractice,
@@ -1003,7 +1003,7 @@ export default class GoodObsidianPlugin extends Plugin {
       this.startup.mark("layout ready");
       this.startInbox();
       this.startSharedPdfPrompt();
-      void offerNewGrape(this.learningHost(), () => this.learnInWindow());
+      wireGrapeNews(this.grape, this.learningHost(), () => this.learnInWindow());
       const timer = window.setTimeout(() => {
         const began = performance.now();
         void this.grape.bridge().finally(() => {

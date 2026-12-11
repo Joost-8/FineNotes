@@ -289,6 +289,7 @@ export default defineConfig({
         "src/model/calc-tex.ts",
         "src/model/answer-glyphs.ts",
         "src/recognition/hwr/learned-model.ts",
+        "src/recognition/hwr/grape-news.ts",
         "src/recognition/hwr/learn-window-model.ts",
         "src/model/vault-folders.ts",
         "src/recognition/registry.ts",

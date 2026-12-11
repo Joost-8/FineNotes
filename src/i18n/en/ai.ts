@@ -389,6 +389,10 @@ export const ai = {
   "ai.learned.relearnBody": "{fresh} words corrected: enough to learn from.",
   "ai.learned.newGrapeTitle": "Grape 3 is here",
   "ai.learned.newGrapeBody": "Learn your handwriting again from the sheets you wrote.",
+  "ai.grape.newTitle": "A new handwriting model is here",
+  "ai.grape.newDetail":
+    "Grape 3 reads handwriting more accurately. A one-time {size} download from {host}.",
+  "ai.grape.downloadAndLearn": "Download and learn my handwriting",
   "ai.learned.date": "{day} {month} {year}",
   "ai.learned.from": "learned {date} from {lines} of your lines",
   "ai.learned.fromWords": "learned {date} from {lines} of your lines and {words}",
