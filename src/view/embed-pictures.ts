@@ -41,60 +41,84 @@ const rect = (
   extra: Record<string, string | number> = {},
 ): ArtShape => ({ tag: "rect", cls, attrs: { x, y, width, height, rx, ...extra } });
 
-/** The note around every picture: its card, title, two lines of text, the typed link. */
+/** The note around every picture: its card, title, and two lines of text. */
 function note(): ArtShape[] {
   return [
     rect("ga-card", 1, 1, 158, 110, 8),
-    path("ga-embed-title", "M12 14h58"),
-    path("ga-text", "M12 25h132M12 33h104"),
-    rect("ga-surface", 12, 40, 96, 10, 3),
-    path("ga-accent-thin", "M17 45h40"),
+    path("ga-embed-title", "M12 13h52"),
+    path("ga-text", "M12 22h118M12 29h86"),
   ];
 }
 
-/** A page of paper at (x, y), `w` x `h`, ruled, with a little ink on it. */
-function page(x: number, y: number, w: number, h: number, ink = true): ArtShape[] {
-  const rules: string[] = [];
-  for (let ry = y + 10; ry < y + h - 4; ry += 9) rules.push(`M${x + 5} ${ry}h${w - 10}`);
-  const shapes: ArtShape[] = [rect("ga-paper", x, y, w, h, 3), path("ga-rule", rules.join(""))];
-  if (ink) {
-    shapes.push(
-      path(
-        "ga-ink-thin",
-        `M${x + 7} ${y + 17}c4 -5 8 4 12 -1s6 -4 9 0M${x + 8} ${y + 26}c5 -3 9 3 15 0`,
-      ),
-    );
-  }
-  return shapes;
-}
+/** Stock Lucide pencil (24x24) for the Live Preview Handwrite-here edit button. */
+const LUCIDE_PENCIL: ArtShape[] = [
+  path(
+    "ga-line",
+    "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z",
+  ),
+  path("ga-line", "M15 5l4 4"),
+];
 
-/** What the note shows for embed form `form`, below its typed link. */
+/** What the note shows for embed form `form`, below its text. */
 function shown(form: EmbedForm): ArtShape[] {
   switch (form) {
     case "whole":
-      // Every page, one under the other, the note scrolling past them.
+      // Vertical stack of notebook pages inside a scrollable embed with a scrollbar.
       return [
-        ...page(14, 56, 40, 50),
-        ...page(60, 56, 40, 50, false),
-        ...page(106, 56, 40, 50, false),
-        path("ga-line", "M152 58v46"),
-        rect("ga-accent-solid", 150, 60, 4, 16, 2),
+        rect("ga-surface", 12, 37, 136, 67, 5),
+        // Page 1
+        rect("ga-paper", 24, 42, 102, 36, 3),
+        path("ga-rule", "M30 51h90M30 60h90M30 69h90"),
+        path("ga-ink-thin", "M33 50c4-4 8 3 13-1s7-3 11 0M33 59c5-3 9 3 16-1s8 2 13-1"),
+        rect("ga-chrome-part", 112, 45, 10, 7, 2),
+        // Page 2 peeking directly underneath (vertical scroll)
+        rect("ga-paper", 24, 82, 102, 20, 3),
+        path("ga-rule", "M30 91h90M30 98h90"),
+        path("ga-ink-thin", "M33 91c4-3 7 2 11-1s7 2 12-1"),
+        rect("ga-chrome-part", 112, 85, 10, 7, 2),
+        // Vertical scrollbar on right
+        path("ga-line", "M138 44v53"),
+        rect("ga-accent-solid", 136, 45, 4, 22, 2),
       ];
     case "page":
     case "markdown":
-      return page(48, 56, 64, 52);
-    case "region":
-      // The page, cut to the region of that name.
+      // Single centered portrait page with an accent page indicator.
       return [
-        ...page(40, 56, 80, 52),
-        rect("ga-accent-thin", 45, 64, 44, 26, 3, { "stroke-dasharray": "4 3" }),
+        rect("ga-surface", 12, 36, 64, 9, 3),
+        path("ga-accent-thin", "M17 40.5h42"),
+        rect("ga-paper", 44, 50, 72, 55, 3),
+        path("ga-rule", "M51 60h58M51 70h58M51 80h58M51 90h58"),
+        path(
+          "ga-ink-thin",
+          "M54 60c4-5 8 3 13-1s7-3 11 0M54 70c5-3 9 3 16-1s8 2 12-1M54 80c4-3 8 2 13-1",
+        ),
+        rect("ga-accent-solid", 98, 92, 13, 8, 2.5),
+      ];
+    case "region":
+      // Tightly cropped snippet framed by an accent dashed crop box and language-neutral '#' tab.
+      return [
+        rect("ga-paper", 22, 47, 116, 44, 3),
+        rect("ga-accent-thin", 20, 45, 120, 48, 4.5, { "stroke-dasharray": "4 3" }),
+        path("ga-rule", "M29 62h102M29 73h102M29 83h102"),
+        rect("ga-accent-solid", 26, 39, 20, 11, 3.5),
+        path("ga-spine-thin", "M34 42l-1 5M38.5 42l-1 5M32.5 43.7h7M32 45.8h7"),
+        path("ga-ink-thin", "M34 64c5-6 10 4 16-1s9-4 14 0M34 76c6-3 11 3 19-1"),
+        rect("ga-accent-tint", 86, 56, 38, 24, 3),
+        path("ga-accent-thin", "M93 74l8-11 7 7 8-9"),
       ];
     case "sketch":
-      // Ink between two lines of the note's text, with no page around it.
+      // Obsidian Live Preview Handwrite-here block: subtle surface box, no paper, top-right pencil.
       return [
-        path("ga-text", "M12 60h120"),
-        path("ga-embed-sketch", "M24 86c10 -16 22 -16 30 -2s20 12 28 -4M92 80l12 -8l10 10"),
-        path("ga-text", "M12 104h96"),
+        rect("ga-surface", 12, 38, 136, 40, 5),
+        path("ga-embed-sketch", "M24 59c5-9 10-9 14-1s8 6 12-2 8-7 11 0 6 6 10-1"),
+        path("ga-embed-sketch", "M84 62c3-8 14-12 22-6s5 13-6 12c-8-0.6-15-2-16-6z"),
+        {
+          tag: "g",
+          cls: "ga-embed-pencil",
+          attrs: { transform: "translate(134 41.5) scale(0.46)" },
+          kids: LUCIDE_PENCIL,
+        },
+        path("ga-text", "M12 88h124M12 96h98M12 103h64"),
       ];
   }
 }
