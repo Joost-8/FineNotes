@@ -74,6 +74,7 @@ const { AUTO_RECOGNITION, SETTINGS_LINE_MAX, SETTINGS_SECTIONS } =
   await import("../../src/settings-data");
 const { ShortcutStore } = await import("../../src/view/shortcut-store");
 const { EINK_STORAGE_KEY, EinkScreen } = await import("../../src/view/eink-screen");
+const { ExtensionHost } = await import("../../src/api/extension-host");
 const { SHORTCUT_ACTIONS } = await import("../../src/model/shortcut-bindings");
 const { t, useLanguage } = await import("../../src/i18n/translate");
 const { ShortcutsModal } = await import("../../src/ui/shortcuts-modal");
@@ -149,6 +150,13 @@ function makePlugin(overrides: Partial<Settings> = {}, keys: Record<string, stri
       },
       bodies: () => [],
       apply: (on) => calls.push(`eink:${on}`),
+    }),
+    // No extension has added settings, unless a test adds one.
+    api: new ExtensionHost({
+      active: () => null,
+      later: (deliver) => deliver(),
+      log: () => undefined,
+      settingsChanged: () => undefined,
     }),
     shortcuts: new ShortcutStore({
       loadLocalStorage: (key: string) => deviceStorage.get(key) ?? null,
@@ -2314,5 +2322,35 @@ describe("Embeds in notes (PR #312)", () => {
     expect(typeof second.visible === "function" && second.visible()).toBe(true);
     plugin.settings.handwriteBlocks = "note";
     expect(typeof second.visible === "function" && second.visible()).toBe(false);
+  });
+});
+
+describe("extensions' settings", () => {
+  it("adds a group under General per extension, headed by its name, drawn by it", () => {
+    const plugin = makePlugin();
+    const { tab } = makeTab(plugin);
+    expect(rows(tab).some((row) => row.heading === "Stroke counter")).toBe(false);
+    let drawn = 0;
+    plugin.api.addSettings({ name: "Stroke counter", display: () => drawn++ });
+    const ext = rows(tab).filter((row) => row.heading === "Stroke counter");
+    expect(ext.map((row) => row.section)).toEqual(["general"]);
+    renderRow(ext[0].def);
+    expect(drawn).toBe(1);
+  });
+
+  it("survives an extension whose settings throw", () => {
+    const plugin = makePlugin();
+    const { tab } = makeTab(plugin);
+    plugin.api.addSettings({
+      name: "Broken",
+      display: () => {
+        throw new Error("extension bug");
+      },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const [row] = rows(tab).filter((r) => r.heading === "Broken");
+    expect(() => renderRow(row.def)).not.toThrow();
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 });
