@@ -550,6 +550,7 @@ describe("registration", () => {
     expect(registered.commands.map((c) => c.id).sort()).toEqual(
       [
         "add-board",
+        "clean-eink-screen",
         "convert-to-notebook",
         "copy-highlighted-text",
         "copy-page-link",

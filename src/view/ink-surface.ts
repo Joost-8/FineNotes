@@ -12526,7 +12526,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // A stroke that would erase as a scribble if the pen lifted now shows it
     // by its colour, so the moment it counts is plain while writing.
     const style = this.scribblePreview(box, builder)
-      ? { ...pen, color: scribbleWarningColor(pen.color) }
+      ? { ...pen, color: scribbleWarningColor(pen.color, this.options.einkScreen === true) }
       : pen;
     // A straightened highlight is traced afresh each frame: a new sample can
     // move where its runs bend. It has few samples, so that stays cheap.

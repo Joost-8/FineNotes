@@ -2944,6 +2944,21 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
   backdrop-filter: none;
 }
 
+/* "Clean the e-ink screen" (view/eink-screen.ts): the whole window black,
+   then white, over everything and taking no taps. Pure black and white on
+   purpose: driving every px fully both ways is what clears the ghosts. */
+.goodobsidian-eink-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  background: #000;
+  pointer-events: none;
+}
+
+.goodobsidian-eink-flash.is-white {
+  background: #fff;
+}
+
 /* "3 / 18" — bottom centre, out of the way of both the pill and the palm. */
 .goodobsidian-pageindicator {
   position: absolute;
