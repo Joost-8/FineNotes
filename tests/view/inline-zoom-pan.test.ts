@@ -202,6 +202,7 @@ function makeInlineSurface(cssW = 900, pageW = 600, pageH = 300) {
   surface.renderAll = vi.fn();
   surface.schedulePrefetch = vi.fn();
   surface.reportSizeScale = vi.fn();
+  surface.textBoxInputs = new Map();
   surface.syncTextBoxes = vi.fn();
   surface.syncImageOverlay = vi.fn();
   surface.syncSelectionOverlay = vi.fn();
@@ -311,6 +312,24 @@ describe("InkSurface inline Zoom and pan", () => {
     });
     expect(zoomPrevent).toHaveBeenCalledTimes(1);
     expect(surface.userZoom as number).toBeGreaterThan(1);
+
+    expect(surface.syncImageOverlay).not.toHaveBeenCalled();
+    expect(surface.syncSelectionOverlay).not.toHaveBeenCalled();
+    for (const key of ["imageSel", "cropping", "selection"]) {
+      surface[key] = {};
+      onWheel({
+        ctrlKey: true,
+        deltaY: -10,
+        deltaMode: 0,
+        clientX: 450,
+        clientY: 225,
+        preventDefault: zoomPrevent,
+      });
+      surface[key] = null;
+    }
+    expect(surface.syncImageOverlay).toHaveBeenCalledTimes(2);
+    expect(surface.syncSelectionOverlay).toHaveBeenCalledOnce();
+    expect(surface.syncCommentMarkers).not.toHaveBeenCalled();
 
     // Pinch zoom path (applyZoom) zooms further.
     const zoomBeforePinch = surface.userZoom as number;
