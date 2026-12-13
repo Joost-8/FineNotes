@@ -57,8 +57,8 @@ export interface DeviceProfile {
   /** The family's name as people know it. */
   readonly name: string;
   /**
-   * The GitHub login of who keeps this profile right, on a device they own.
-   * Pull requests that change the file ask them first.
+   * The GitHub login of who keeps this profile right, on a device they own:
+   * a change to the file is checked with them before it is merged.
    */
   readonly maintainer: string;
   /** The kind of screen: "eink" turns Auto of the E-ink screen setting on. */
