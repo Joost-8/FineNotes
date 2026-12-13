@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  EINK_CHOICES,
-  drawsAheadOfPen,
-  einkOn,
-  isEinkModel,
-  parseEinkChoice,
-} from "../../src/model/eink";
+import { EINK_CHOICES, einkOn, isEinkModel, parseEinkChoice } from "../../src/model/eink";
 
 describe("e-ink choice", () => {
   it("keeps on and off, and reads anything else as auto", () => {
@@ -22,15 +16,6 @@ describe("e-ink choice", () => {
     expect(einkOn("auto", false)).toBe(false);
     expect(einkOn("on", false)).toBe(true);
     expect(einkOn("off", true)).toBe(false);
-  });
-});
-
-describe("drawing ahead of the pen", () => {
-  it("follows the setting, and never draws ahead on e-ink", () => {
-    expect(drawsAheadOfPen(true, false)).toBe(true);
-    expect(drawsAheadOfPen(false, false)).toBe(false);
-    expect(drawsAheadOfPen(true, true)).toBe(false);
-    expect(drawsAheadOfPen(false, true)).toBe(false);
   });
 });
 

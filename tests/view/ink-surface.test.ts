@@ -36,6 +36,7 @@ import { SizeWait } from "../../src/view/surface-size";
 import { ScribblePreviewGate } from "../../src/ink/scribble-preview";
 import { CommandKeyWatch } from "../../src/input/command-key";
 import { type SelectionAction, barItems, menuLayout } from "../../src/view/selection-bar-model";
+import { EINK_TRAITS, NORMAL_TRAITS } from "../../src/devices/profile";
 
 /** Notices shown, newest last. */
 const notices = vi.hoisted((): string[] => []);
@@ -4108,11 +4109,11 @@ describe("the E-ink screen setting on an open notebook", () => {
       renderer: { drawForEink: (on: boolean) => shown.push(on) },
       requestFrame: () => frames++,
     });
-    run(surface, "setEinkScreen", true);
+    run(surface, "setDevice", EINK_TRAITS);
     expect(scroller.still).toBe(true);
     expect(shown).toEqual([true]);
     expect(frames).toBe(1);
-    run(surface, "setEinkScreen", false);
+    run(surface, "setDevice", NORMAL_TRAITS);
     expect(scroller.still).toBe(false);
     expect(shown).toEqual([true, false]);
   });
@@ -4121,7 +4122,7 @@ describe("the E-ink screen setting on an open notebook", () => {
     const zooms: number[] = [];
     const zoomAt = (eink: boolean) => {
       const surface = surfaceWith({
-        options: { einkScreen: eink },
+        options: { device: eink ? EINK_TRAITS : NORMAL_TRAITS },
         zoomAnim: { from: 1, to: 2, t0: 0, cx: 0, cy: 0, ms: 300 },
         applyZoom: (zoom: number) => zooms.push(zoom),
         settleRowAfterZoom: () => undefined,

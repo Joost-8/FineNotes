@@ -64,7 +64,7 @@ import {
   SNAP_CLOSE_TOLERANCE,
 } from "../constants";
 import { widthStops } from "../model/pen-widths";
-import { drawsAheadOfPen } from "../model/eink";
+import { type DeviceTraits, NORMAL_TRAITS } from "../devices/profile";
 import { densifiesStroke } from "../input/sample-rate";
 import {
   type BackdropPainter,
@@ -1085,10 +1085,10 @@ export interface InkSurfaceOptions {
    */
   desynchronizedCanvas: boolean;
   /**
-   * Draw for an e-ink screen (`model/eink.ts`): the wet layer stays shown
-   * between strokes ({@link Renderer.keepWetShown}). Optional: off.
+   * How to draw and move for the screen in hand (`devices/profile.ts`): still
+   * pages, the panel's greys and more on e-ink. Optional: the normal traits.
    */
-  einkScreen?: boolean;
+  device?: Readonly<DeviceTraits>;
   /** Opacity of highlighter ink, 0–1. */
   highlighterAlpha: number;
   /**
@@ -3564,8 +3564,8 @@ export class InkSurface {
     );
     renderer.highlighterAlpha = this.options.highlighterAlpha;
     renderer.paper = this.paper;
-    renderer.drawForEink(this.options.einkScreen === true);
-    this.scroller.still = this.options.einkScreen === true;
+    renderer.drawForEink(this.traits.panelPaper);
+    this.scroller.still = this.traits.stillMotion;
     // A pan or scroll moves the dry layer rather than painting it again: on
     // a phone or tablet, whose compositor is always the GPU. Composited on
     // the CPU (a desktop with its GPU turned off), the larger canvas cost
@@ -3605,8 +3605,7 @@ export class InkSurface {
         handHeld: () => this.handHeld,
         route: (event, press) => this.pressRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
-        predictInk: () =>
-          drawsAheadOfPen(this.callbacks.predictInk?.() === true, this.options.einkScreen === true),
+        predictInk: () => this.callbacks.predictInk?.() === true && this.traits.drawAhead,
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
@@ -5290,12 +5289,17 @@ export class InkSurface {
     this.requestFrame();
   }
 
-  /** Draw for an e-ink screen, or not (the E-ink screen setting; see {@link InkSurfaceOptions.einkScreen}). */
-  setEinkScreen(on: boolean): void {
-    this.options.einkScreen = on;
-    this.renderer?.drawForEink(on);
+  /** What this surface draws with for the screen in hand ({@link InkSurfaceOptions.device}). */
+  private get traits(): Readonly<DeviceTraits> {
+    return this.options.device ?? NORMAL_TRAITS;
+  }
+
+  /** Draw for another screen (the E-ink screen setting, a device recognised late). */
+  setDevice(traits: Readonly<DeviceTraits>): void {
+    this.options.device = traits;
+    this.renderer?.drawForEink(traits.panelPaper);
     // A fling, snap or glide under way lands; the next frame draws it there.
-    this.scroller.still = on;
+    this.scroller.still = traits.stillMotion;
     this.requestFrame();
   }
 
@@ -7137,8 +7141,7 @@ export class InkSurface {
     const anim = this.zoomAnim;
     if (!anim) return false;
     // On e-ink a zoom lands at once: each frame of it would redraw the panel.
-    const progress =
-      this.options.einkScreen === true ? 1 : (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
+    const progress = this.traits.stillMotion ? 1 : (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
     const zoom =
       progress >= 1 ? anim.to : anim.from * Math.pow(anim.to / anim.from, easeOutCubic(progress));
     this.applyZoom(zoom, anim.cx, anim.cy);
@@ -12529,7 +12532,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // A stroke that would erase as a scribble if the pen lifted now shows it
     // by its colour, so the moment it counts is plain while writing.
     const style = this.scribblePreview(box, builder)
-      ? { ...pen, color: scribbleWarningColor(pen.color, this.options.einkScreen === true) }
+      ? { ...pen, color: scribbleWarningColor(pen.color, this.traits.greyWarnings) }
       : pen;
     // A straightened highlight is traced afresh each frame: a new sample can
     // move where its runs bend. It has few samples, so that stays cheap.

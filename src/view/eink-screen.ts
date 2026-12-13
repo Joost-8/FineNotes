@@ -10,6 +10,8 @@
  */
 
 import { type EinkChoice, einkOn, isEinkModel, parseEinkChoice } from "../model/eink";
+import { profileFor } from "../devices";
+import { type DeviceProfile, type DeviceTraits, traitsFor } from "../devices/profile";
 import { setEinkStill } from "./motion";
 
 /** The class on each window's body while FineNotes draws for e-ink; styles.css stops animations under it. */
@@ -89,6 +91,16 @@ export class EinkScreen {
     return einkOn(this.stored, this.detected);
   }
 
+  /** The device family FineNotes knows this device as (`devices/`), or null. */
+  get profile(): DeviceProfile | null {
+    return profileFor(this.deviceModel);
+  }
+
+  /** What the notebooks draw with now (`devices/profile.ts`). */
+  get traits(): Readonly<DeviceTraits> {
+    return traitsFor(this.on, this.profile);
+  }
+
   /**
    * Apply the choice, then ask Chromium for the device model, and apply
    * again once it answers: Auto turns on for a known e-ink one.
@@ -155,8 +167,20 @@ export class EinkScreen {
   }
 
   /** For the diagnostics export: what was chosen, what the device said it is, and whether it could. */
-  report(): { choice: EinkChoice; on: boolean; model: string | null; modelApi: boolean } {
-    return { choice: this.stored, on: this.on, model: this.deviceModel, modelApi: this.modelApi };
+  report(): {
+    choice: EinkChoice;
+    on: boolean;
+    model: string | null;
+    modelApi: boolean;
+    profile: string | null;
+  } {
+    return {
+      choice: this.stored,
+      on: this.on,
+      model: this.deviceModel,
+      modelApi: this.modelApi,
+      profile: this.profile?.id ?? null,
+    };
   }
 }
 

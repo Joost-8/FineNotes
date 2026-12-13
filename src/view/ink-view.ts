@@ -678,6 +678,7 @@ import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
 import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
+import type { DeviceTraits } from "../devices/profile";
 
 /** Quiet time after the page being read changes before it is remembered. */
 /** A notebook that has just opened waits this long before its first page's PDF text is read for OCR, ms. */
@@ -2233,9 +2234,9 @@ export class InkView extends TextFileView {
     this.surface?.zoomOut();
   }
 
-  /** Draw for an e-ink screen, or not (the E-ink screen setting). */
-  setEinkScreen(on: boolean): void {
-    this.surface?.setEinkScreen(on);
+  /** Draw for the screen in hand (the E-ink screen setting; `devices/profile.ts`). */
+  setDevice(traits: Readonly<DeviceTraits>): void {
+    this.surface?.setDevice(traits);
   }
 
   /** Show or hide the input debug overlay (the command, and the setting). */
@@ -5416,7 +5417,7 @@ export class InkView extends TextFileView {
       this.toolState,
       {
         desynchronizedCanvas: this.settings.desynchronizedCanvas,
-        einkScreen: this.plugin.eink.on,
+        device: this.plugin.eink.traits,
         highlighterAlpha: this.settings.highlighterAlpha,
         debug: this.showHud,
         palette,

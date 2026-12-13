@@ -11,6 +11,8 @@
  * review does not allow reading `navigator.userAgent`.
  */
 
+import { profileFor } from "../devices";
+
 /** What the person chose on this device: follow the model, or always on or off. */
 export type EinkChoice = "auto" | "on" | "off";
 
@@ -21,45 +23,12 @@ export function parseEinkChoice(raw: unknown): EinkChoice {
   return raw === "on" || raw === "off" ? raw : "auto";
 }
 
-/**
- * Onyx BOOX models, as Android names them (`Build.MODEL`). Each pattern must
- * match the whole name, so a phone such as "Redmi Note 12" never matches
- * "Note".
- */
-const BOOX_MODELS: readonly RegExp[] = [
-  /^(onyx|boox)\b.*$/,
-  /^note ?air ?\w*( ?c| ?plus| ?pro)?$/,
-  /^note ?(max|x\d?|\d+\w?)( ?c| ?pro| ?plus)?$/,
-  /^nova ?(air ?\d*|pro|\d+)( ?c| ?plus| ?pro)?$/,
-  /^tab ?(ultra|x|mini)\w*( ?c| ?pro)*$/,
-  /^go ?(color ?)?\d+(\.\d+)?( ?gen ?ii)?$/,
-  /^(poke|leaf|palma|page|max ?lumi|kon-?tiki|darwin|lomonosov)\s?\d*[a-z]?( ?pro| ?c)?$/,
-];
-
-/**
- * Viwoods tablets, which carry the maker's name in the model: an AiPaper
- * Mini reports "Viwoods AiPaper Mini". Every Viwoods is an e-ink one.
- */
-const VIWOODS_MODELS: readonly RegExp[] = [/^viwoods\b.*$/];
-
-/** Whether `model` is an e-ink device FineNotes knows: an Onyx BOOX or a Viwoods. */
+/** Whether `model` is an e-ink device FineNotes knows (`devices/`: a Boox, a Viwoods). */
 export function isEinkModel(model: string | null | undefined): boolean {
-  const name = (model ?? "").trim().toLowerCase();
-  if (name === "") return false;
-  return [...BOOX_MODELS, ...VIWOODS_MODELS].some((pattern) => pattern.test(name));
+  return profileFor(model)?.screen === "eink";
 }
 
 /** Whether FineNotes draws for an e-ink screen: the choice, or with "auto", the device. */
 export function einkOn(choice: EinkChoice, detected: boolean): boolean {
   return choice === "auto" ? detected : choice === "on";
-}
-
-/**
- * Whether the pen's predicted samples are drawn ahead of the stroke ("Draw
- * ahead of the pen", FineNotes#287): as the setting wants, never on e-ink.
- * The tail is drawn and taken away again every frame, and px that turn
- * black and back are what leave ghosts on an e-ink panel.
- */
-export function drawsAheadOfPen(wanted: boolean, eink: boolean): boolean {
-  return wanted && !eink;
 }

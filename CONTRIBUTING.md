@@ -117,6 +117,36 @@ Rules for Android work:
   InkedMark, or from any project whose licence is not compatible with the
   GPL 3.0.
 
+## Device support and extensions
+
+FineNotes runs on hardware its maintainers do not own: e-ink tablets, Android
+pens, firmware with its own tricks. Where a change for such a device goes
+decides who keeps it working.
+
+| Your change                                                                   | Where it goes                                |
+| ----------------------------------------------------------------------------- | -------------------------------------------- |
+| Helps every device (a stall, a wrong result)                                  | The plugin itself, as any fix                |
+| One device needs FineNotes to behave differently (still pages, greys)         | A device profile in `src/devices/`           |
+| Talks to another app, the network or the firmware; or nobody here can test it | An extension: an Obsidian plugin of your own |
+
+**A device profile** is one small, pure file in `src/devices/` (see `boox.ts`
+and `viwoods.ts`): how to recognise the device by its model name, what kind of
+screen it has, and any traits where it differs from that screen's defaults
+(`profile.ts` lists them). Add it to `index.ts` and give it a test in
+`tests/devices/`. The plugin never names a device outside that folder: if your
+device needs a behaviour no trait describes, propose the new trait in an issue
+first. Put your GitHub login in the profile's `maintainer`: changes to it are
+checked with you, since you have the device.
+
+**Rules for every device pull request:**
+
+- It changes nothing unless that device is detected, or the setting it
+  belongs to (such as E-ink screen) is on.
+- It gives numbers measured on the device, before and after.
+- It names the device, its system version and the pen used.
+- Nothing reaches outside the plugin (another app, the network), and nothing
+  is on by default, that the maintainers cannot test: that is an extension.
+
 ## Who is working on what
 
 An issue with an assignee is being worked on. Before starting on one, check
