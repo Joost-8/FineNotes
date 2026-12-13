@@ -11432,8 +11432,9 @@ export class InkSurface {
    * Fill the region of `box`'s page round page point (`x`, `y`) that the
    * ink encloses, with `color`, as one undo step: a fill already on that
    * region takes the colour instead. A region that is not closed, or a tap
-   * on the ink, says so with a notice unless `quiet`. `accept` may refuse
-   * the region found. True when the page changed (or already was so).
+   * on the ink, says so with a notice unless `quiet`. `accept` may refuse the
+   * region found, and one past `maxArea` (page px²) is refused. True when the
+   * page changed (or already was so).
    */
   private fillAt(
     box: PageBox,
@@ -11442,6 +11443,7 @@ export class InkSurface {
     color: string,
     quiet: boolean,
     accept?: (outline: number[], area: number) => boolean,
+    maxArea?: number,
   ): boolean {
     const page = this.pageAt(box.index);
     if (!page) return false;
@@ -11460,6 +11462,7 @@ export class InkSurface {
       x,
       y,
       gap: fillGapPx(readFillGap(this.toolState.fillGap)),
+      maxArea,
     });
     if (!result.ok) {
       if (!quiet) {
@@ -14025,10 +14028,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       );
     };
     const { color } = this.currentStyle();
+    // `accept` refuses a larger region: the fill stops looking past it.
+    const maxArea = ((b.maxX - b.minX) * (b.maxY - b.minY)) / SCRIBBLE_FILL_SHARE;
     return [
       { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 },
       { x: pts[0], y: pts[1] },
-    ].some(({ x, y }) => this.fillAt(box, x, y, color, true, accept));
+    ].some(({ x, y }) => this.fillAt(box, x, y, color, true, accept, maxArea));
   }
 
   private noteCircleLoop(page: Page, stroke: Stroke, command: Command): void {
