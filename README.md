@@ -718,6 +718,17 @@ your IP address, as with any download. It only tells you: updating is still
 done by Obsidian, under Settings → Community plugins. Switch it off in
 Settings → Advanced → Check for updates.
 
+**Viwoods fast ink, on Android only.** FineNotes looks for the
+[FineNotes Viwoods Companion](https://github.com/KingArthur10/finenotes-viwoods-companion)
+app on the tablet itself, at `127.0.0.1` (port 47811): when the plugin starts
+and when Obsidian comes back to the front. `127.0.0.1` is the device talking
+to itself, so nothing leaves the tablet; without the companion, each look is
+one refused connection. Once it is found, while a notebook is open with the
+pen in hand, FineNotes tells it where the pages are on screen, the pen's
+colour and width, and which rectangle to clear after each stroke. Nothing
+from your notes is sent. Switch it off in Settings → Writing → Viwoods fast
+ink.
+
 **The AI features**, only after you:
 
 1. choose an AI service in the settings and give it your own API key;

@@ -102,6 +102,7 @@ import { openLearnWindowOnce } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
 import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
+import { ViwoodsCompanion } from "./view/viwoods-companion";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
 import { initToolbarLock } from "./view/toolbar-lock";
@@ -710,6 +711,7 @@ export default class GoodObsidianPlugin extends Plugin {
     });
     this.installFullScreen();
     this.installEink();
+    this.viwoods.install(this);
     // The chosen speech model shows under Settings › Models on this device from the start.
     this.speech.store();
     await this.setUpKeyStore();
@@ -1843,6 +1845,7 @@ export default class GoodObsidianPlugin extends Plugin {
     this.applySimpleLook();
     await this.saveData(this.settings);
     this.syncExplorerNotebookButton();
+    this.viwoods.settingsChanged();
   }
 
   /**
@@ -3170,6 +3173,12 @@ export default class GoodObsidianPlugin extends Plugin {
     apply: (on) => {
       for (const view of this.openNotebooks()) view.setEinkScreen(on);
     },
+  });
+
+  /** Preview ink through FineNotes Viwoods Companion, on Android (`view/viwoods-companion.ts`). */
+  readonly viwoods = new ViwoodsCompanion({
+    enabled: () => this.settings.viwoodsPreviewInk,
+    source: () => this.app.workspace.getActiveViewOfType(InkView),
   });
 
   private installEink(): void {

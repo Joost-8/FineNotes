@@ -519,6 +519,7 @@ describe("the rows", () => {
       ["writing", "Stylus", "(block)", "render"],
       ["writing", "Stylus", "Pencil tilt", "toggle:pencilTilt"],
       ["writing", "Stylus", "E-ink screen", "render"],
+      ["writing", "Stylus", "Viwoods fast ink", "toggle:viwoodsPreviewInk"],
       ["writing", "Colours", "Custom colors", "render"],
       ["pages", "Paper", "Page appearance", "dropdown:pageAppearance"],
       ["pages", "Paper", "Paper width", "render"],
@@ -1203,6 +1204,18 @@ describe("e-ink screen", () => {
       expect(named(rows(makeTab(makePlugin()).tab), "E-ink screen").visible).toBe(false);
     } finally {
       Platform.isIosApp = false;
+    }
+  });
+});
+
+describe("viwoods fast ink", () => {
+  it("is offered only on Android, where FineNotes Viwoods Companion runs", () => {
+    expect(named(rows(makeTab(makePlugin()).tab), "Viwoods fast ink").visible).toBe(false);
+    Platform.isAndroidApp = true;
+    try {
+      expect(named(rows(makeTab(makePlugin()).tab), "Viwoods fast ink").visible).toBe(true);
+    } finally {
+      Platform.isAndroidApp = false;
     }
   });
 });

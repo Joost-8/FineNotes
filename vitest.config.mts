@@ -259,6 +259,8 @@ export default defineConfig({
         "src/input/pen-rejoin.ts",
         "src/input/stylus-touch.ts",
         "src/input/pen-modifiers.ts",
+        "src/input/fast-ink.ts",
+        "src/input/viwoods-link.ts",
         "src/input/command-key.ts",
         "src/input/stylus-click.ts",
         "src/input/stylus-select-bridge.ts",

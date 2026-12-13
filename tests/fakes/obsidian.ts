@@ -515,7 +515,7 @@ export class AbstractInputSuggest {
 export class FuzzySuggestModal extends Modal {}
 export class SuggestModal extends Modal {}
 
-export const Platform = { isIosApp: false, isTablet: false, isMobile: false };
+export const Platform = { isIosApp: false, isAndroidApp: false, isTablet: false, isMobile: false };
 
 /** Obsidian's path tidying, as far as these tests need it. */
 export function normalizePath(path: string): string {

@@ -294,6 +294,19 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     seen: "lag on boox, ink appears late on e-ink tablet, ghosting, screen flashes",
   },
   {
+    id: "settingViwoodsFastInk",
+    area: "settings",
+    title: "Viwoods fast ink (with FineNotes Viwoods Companion)",
+    words:
+      "viwoods, aipaper, fast ink, companion, e-ink lag, latency, ink lags behind the pen, native ink, raw drawing",
+    what: "On a Viwoods tablet, ink drawn through Obsidian lags behind the pen, because an e-ink screen is slow to redraw. Viwoods' own note app avoids that with a fast-ink engine built into the tablet. Install the small FineNotes Viwoods Companion app and FineNotes uses that engine too: the moment the pen touches the page, the stroke appears, drawn straight onto the screen, and FineNotes' own ink takes its place a moment later. It draws only on the pages, never under a menu, a popover or a floating bar, and only with the pen in hand: the eraser, the lasso and the other tools work as always. Nothing about your notes goes to the companion, only where the pages are and the pen's colour and width.",
+    where: "Settings › Writing › Viwoods fast ink",
+    notes:
+      "Shown only on Android, and on by default; it does nothing until the companion is installed and opened once (it then starts with the tablet). The companion is installed from its APK file, from https://github.com/KingArthur10/finenotes-viwoods-companion/releases, not from the Play Store. Copy shape diagnostics says whether FineNotes found it.",
+    seen: "lag on viwoods, ink appears late on viwoods, viwoods note app is faster, writing feels slow on e-ink",
+    settings: ["viwoodsPreviewInk"],
+  },
+  {
     id: "settingCustomColors",
     area: "settings",
     title: "Custom colours in the pen's colour row",

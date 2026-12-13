@@ -1318,6 +1318,19 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ),
             "tablet",
           ),
+          // FineNotes Viwoods Companion is an Android app.
+          this.tile(
+            {
+              ...toggle(
+                "viwoodsPreviewInk",
+                t("settings.viwoodsPreviewInk.name"),
+                t("settings.viwoodsPreviewInk.line"),
+                ["Viwoods", "AiPaper", "fast ink", "latency", "lag", "companion", "e-ink", "eink"],
+              ),
+              visible: Platform.isAndroidApp === true,
+            },
+            "tablet",
+          ),
         ],
       ],
       [

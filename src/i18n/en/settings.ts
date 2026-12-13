@@ -463,6 +463,8 @@ export const settings = {
   "settings.eink.line": "For paper-like screens such as a Boox.",
   "settings.eink.autoOn": "Auto (on)",
   "settings.eink.autoOff": "Auto (off)",
+  "settings.viwoodsPreviewInk.name": "Viwoods fast ink",
+  "settings.viwoodsPreviewInk.line": "With FineNotes Viwoods Companion, ink keeps up with the pen.",
   "settings.customColors.line": "Hex codes with commas. They join the pen's colour row.",
   "settings.pageAppearance.line": "Dark turns paper dark and ink light; exports stay true.",
   "settings.notebookFolder.line": "Empty: the folder of the note that is open.",

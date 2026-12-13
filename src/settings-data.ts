@@ -165,6 +165,13 @@ export interface GoodObsidianSettings {
 
   recognitionProviderId: string;
   desynchronizedCanvas: boolean;
+  /**
+   * On a Viwoods tablet with FineNotes Viwoods Companion installed, the pen's
+   * stroke is drawn at once by Viwoods' fast-ink engine, and FineNotes' ink
+   * takes its place (`view/viwoods-companion.ts`). Without the companion,
+   * nothing.
+   */
+  viwoodsPreviewInk: boolean;
   /** The input overlay: raw pointer events drawn over the page. */
   debugHud: boolean;
   /**
@@ -667,6 +674,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   lastNotebookTemplate: null,
   recognitionProviderId: MANUAL_PROVIDER_ID,
   desynchronizedCanvas: true,
+  viwoodsPreviewInk: true,
   debugHud: false,
   predictInk: false,
   scribbleNoticeShown: false,

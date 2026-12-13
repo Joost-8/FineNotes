@@ -4,6 +4,8 @@ import { bindScrollThumb } from "./scroll-thumb-drag";
 import { InkLatency, paintsPenDown } from "./ink-latency";
 import { joinRunOnLines } from "../translate/languages";
 import type { TranslateTarget } from "./translate-window";
+import { type Box, pagesOnScreen } from "../input/fast-ink";
+import type { PreviewInk } from "./viwoods-companion";
 import { type PdfRenderArea, boundsMeet } from "../canvas/pdf-raster";
 import {
   ALIGN_GUIDE_OVERSHOOT_PX,
@@ -4614,6 +4616,22 @@ export class InkSurface {
       width: box.width * scale,
       height: box.height * scale,
     };
+  }
+
+  /**
+   * The pen in hand and where the pages are, for preview ink drawn ahead of
+   * FineNotes' own on a Viwoods tablet (`viwoods-companion.ts`), with the
+   * pane at `pane` (client px): null unless a press there would draw with
+   * the pen. A board's page is the whole pane.
+   */
+  previewInk(pane: Box): PreviewInk | null {
+    if (this.toolState.tool !== "pen" || this.stickyPlace || this.editingTextView()) return null;
+    const { scale, offsetX, viewport } = this;
+    if (!(scale > 0)) return null;
+    const pages = this.board
+      ? [pane]
+      : pagesOnScreen(this.pageLayout.boxes, pane, offsetX, viewport.scrollY, scale);
+    return { ...this.currentStyle(), scale, pages };
   }
 
   /**

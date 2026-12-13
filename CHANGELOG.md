@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Viwoods fast ink**: on a Viwoods tablet with the FineNotes Viwoods Companion app installed, the pen's stroke appears at once, drawn by Viwoods' own fast-ink engine, and FineNotes' ink takes its place a moment later. It draws only on the pages, never under a menu or a floating bar, and only with the pen in hand. Settings › Writing › Viwoods fast ink turns it off. Without the companion nothing changes; only Android looks for it.
+
 ## [3.1.0] - 2026-12-11
 
 ### Added

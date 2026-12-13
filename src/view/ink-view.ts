@@ -678,6 +678,8 @@ import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
 import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
+import type { Box } from "../input/fast-ink";
+import type { PreviewInk } from "./viwoods-companion";
 
 /** Quiet time after the page being read changes before it is remembered. */
 /** A notebook that has just opened waits this long before its first page's PDF text is read for OCR, ms. */
@@ -2238,6 +2240,17 @@ export class InkView extends TextFileView {
     this.surface?.setEinkScreen(on);
   }
 
+  /** The drawing surface, for preview ink (`viwoods-companion.ts`). */
+  get previewPane(): HTMLElement | null {
+    return this.surface?.surfaceEl ?? null;
+  }
+
+  /** The pen and the pages for preview ink: none where the pen writes nothing (read-only, damaged). */
+  previewInk(pane: Box): PreviewInk | null {
+    if (!this.surface || this.isDamaged() || isReadOnly(this.doc)) return null;
+    return this.surface.previewInk(pane);
+  }
+
   /** Show or hide the input debug overlay (the command, and the setting). */
   setDebug(enabled: boolean): void {
     this.showHud = enabled;
@@ -2416,6 +2429,7 @@ export class InkView extends TextFileView {
         diskReloads: { ...this.diskReloads },
         // Whether this device was taken for an e-ink screen, and from what (#309).
         eink: this.plugin.eink.report(),
+        viwoods: this.plugin.viwoods.report(),
       }) ?? null
     );
   }
@@ -5485,6 +5499,7 @@ export class InkView extends TextFileView {
         onStatus: () => {
           this.matchPdfResolution();
           this.scheduleTabView();
+          this.plugin.viwoods.refresh();
         },
         onZoomBoxChange: (open) => this.toolbar?.setZoomBoxOpen(open),
         onPen: (down) => {
@@ -5556,6 +5571,7 @@ export class InkView extends TextFileView {
         onToolChange: (tool) => {
           this.toolbar?.setState(this.toolState);
           if (tool === "text" && this.surface) this.plugin.offerTextHint(this.surface);
+          this.plugin.viwoods.refresh();
         },
         onSizeScale: () => this.toolbar?.refreshSizeMarks(),
         onTapesToggled: () => this.toolbar?.refreshTape(),
