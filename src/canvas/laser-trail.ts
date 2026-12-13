@@ -413,3 +413,181 @@ export function fade(age: number): number {
   const left = 1 - age / LASER_FADE_MS;
   return left * left;
 }
+
+/** Brief full-brightness head in continuous-fade mode before the tail eases out, ms. */
+export const CONTINUOUS_HEAD_MS = 120;
+
+/**
+ * Opacity curve for continuous-fade mode: stays at full brightness for the
+ * freshest {@link CONTINUOUS_HEAD_MS} behind the pen, then eases smoothly to 0
+ * at {@link LASER_FADE_MS} (matching `LaserTrail.pruneContinuous`).
+ */
+export function continuousFade(age: number): number {
+  if (age <= CONTINUOUS_HEAD_MS) return 1;
+  if (age >= LASER_FADE_MS) return 0;
+  const u = (age - CONTINUOUS_HEAD_MS) / (LASER_FADE_MS - CONTINUOUS_HEAD_MS);
+  return 1 - u * u * (3 - 2 * u);
+}
+
+/** One disjoint contiguous run belonging to a single fade bucket. */
+export interface ContinuousRun {
+  /** Fade bucket index (`1..buckets`, used to batch runs across strokes). */
+  step: number;
+  /** Opacity in `(0..1]` for this run. */
+  alpha: number;
+  /** Contiguous points (including interpolated split endpoints). */
+  pts: LaserPoint[];
+}
+
+/** Exact inverse of smoothstep `1 - (3u^2 - 2u^3) = alpha`, returning `u` in `0..1`. */
+function smoothstepInverse(alpha: number): number {
+  const clamped = Math.min(1, Math.max(0, alpha));
+  return 0.5 + Math.sin(Math.asin(1 - 2 * clamped) / 3);
+}
+
+/**
+ * Splits a fading stroke into disjoint contiguous runs grouped by fade bucket
+ * (`1..buckets`), clipping expired lead-in segments in time `t` at
+ * `nowMs - LASER_FADE_MS` and splitting at exact smoothstep bucket times so
+ * slow strokes glide smoothly while dense 120/240 Hz strokes stay coalesced
+ * into at most `buckets` multi-point runs. Points inside the
+ * {@link CONTINUOUS_HEAD_MS} head stay together at full `1.0` opacity.
+ */
+export function splitContinuousBuckets(
+  pts: readonly LaserPoint[],
+  nowMs: number,
+  buckets: number,
+): ContinuousRun[] {
+  const n = pts.length;
+  if (n < 2 || !(buckets > 0)) return [];
+  const tZero = nowMs - LASER_FADE_MS;
+  const tHead = nowMs - CONTINUOUS_HEAD_MS;
+  const fadeSpan = LASER_FADE_MS - CONTINUOUS_HEAD_MS;
+
+  const out: ContinuousRun[] = [];
+  let currentStep = 0;
+  let currentMax = 0;
+  let currentPts: LaserPoint[] = [];
+
+  const flush = (): void => {
+    if (currentStep > 0 && currentPts.length >= 2) {
+      let alpha: number;
+      if (currentStep > buckets) {
+        alpha = 1;
+      } else if (currentMax < 1 / buckets) {
+        alpha = currentMax;
+      } else {
+        alpha = (currentStep - 0.5) / buckets;
+      }
+      out.push({ step: currentStep, alpha, pts: currentPts });
+    }
+    currentStep = 0;
+    currentMax = 0;
+    currentPts = [];
+  };
+
+  const pushPiece = (step: number, segHi: number, from: LaserPoint, to: LaserPoint): void => {
+    if (!(segHi > 0)) {
+      flush();
+      return;
+    }
+    if (step === currentStep && currentPts.length > 0) {
+      currentPts.push(to);
+      if (segHi > currentMax) currentMax = segHi;
+    } else {
+      flush();
+      currentStep = step;
+      currentMax = segHi;
+      currentPts = [from, to];
+    }
+  };
+
+  const lerpPt = (a: LaserPoint, b: LaserPoint, f: number): LaserPoint => {
+    const outPt: LaserPoint = {
+      x: a.x + (b.x - a.x) * f,
+      y: a.y + (b.y - a.y) * f,
+      t: a.t + (b.t - a.t) * f,
+    };
+    if (a.p !== undefined || b.p !== undefined) {
+      const pa = a.p ?? b.p ?? 0.5;
+      const pb = b.p ?? a.p ?? 0.5;
+      outPt.p = pa + (pb - pa) * f;
+    }
+    if (a.a !== undefined || b.a !== undefined) {
+      const aa = a.a ?? b.a;
+      const ab = b.a ?? a.a;
+      if (aa !== undefined && ab !== undefined) outPt.a = aa + (ab - aa) * f;
+    }
+    return outPt;
+  };
+
+  const stepOf = (lo: number, hi: number): number => {
+    if (lo >= 1 - 1e-6) return buckets + 1;
+    const mid = (lo + hi) * 0.5;
+    return Math.min(buckets, Math.max(1, Math.ceil(mid * buckets)));
+  };
+
+  for (let i = 0; i < n - 1; i++) {
+    let p0 = pts[i];
+    let p1 = pts[i + 1];
+    if (p0.t <= tZero && p1.t <= tZero) {
+      flush();
+      continue;
+    }
+    // Clip expired lead-in/lead-out end in time `t` so expired ink never overhangs.
+    if (p0.t < tZero && p1.t > tZero) {
+      p0 = lerpPt(p0, p1, (tZero - p0.t) / (p1.t - p0.t));
+    } else if (p1.t < tZero && p0.t > tZero) {
+      p1 = lerpPt(p0, p1, (tZero - p0.t) / (p1.t - p0.t));
+    }
+
+    const dt = p1.t - p0.t;
+    const a0 = continuousFade(nowMs - p0.t);
+    const a1 = continuousFade(nowMs - p1.t);
+    if (Math.abs(dt) < 1e-6 || (a0 >= 1 - 1e-6 && a1 >= 1 - 1e-6)) {
+      const lo = Math.min(a0, a1);
+      const hi = Math.max(a0, a1);
+      pushPiece(stepOf(lo, hi), hi, p0, p1);
+      continue;
+    }
+
+    const rising = dt > 0;
+    const lo = Math.min(a0, a1);
+    const hi = Math.max(a0, a1);
+    const cuts: number[] = [0];
+    const firstBoundary = Math.floor(lo * buckets) + 1;
+    const lastBoundary = Math.min(buckets - 1, Math.ceil(hi * buckets) - 1);
+    const pushCutT = (tCut: number): void => {
+      const f = (tCut - p0.t) / dt;
+      if (f > 1e-4 && f < 1 - 1e-4) cuts.push(f);
+    };
+
+    if (rising) {
+      for (let b = firstBoundary; b <= lastBoundary; b++) {
+        pushCutT(tHead - fadeSpan * smoothstepInverse(b / buckets));
+      }
+      if (p0.t < tHead && p1.t > tHead) pushCutT(tHead);
+    } else {
+      if (p0.t > tHead && p1.t < tHead) pushCutT(tHead);
+      for (let b = lastBoundary; b >= firstBoundary; b--) {
+        pushCutT(tHead - fadeSpan * smoothstepInverse(b / buckets));
+      }
+    }
+    cuts.push(1);
+
+    let prevPt = p0;
+    let prevA = a0;
+    for (let c = 1; c < cuts.length; c++) {
+      const f = cuts[c];
+      const nextPt = f >= 1 ? p1 : lerpPt(p0, p1, f);
+      const nextA = f >= 1 ? a1 : continuousFade(nowMs - nextPt.t);
+      const segLo = Math.min(prevA, nextA);
+      const segHi = Math.max(prevA, nextA);
+      pushPiece(stepOf(segLo, segHi), segHi, prevPt, nextPt);
+      prevPt = nextPt;
+      prevA = nextA;
+    }
+  }
+  flush();
+  return out;
+}
