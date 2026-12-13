@@ -257,6 +257,7 @@ export default defineConfig({
         "src/input/palm-rejection.ts",
         "src/input/finger-draw.ts",
         "src/input/pen-rejoin.ts",
+        "src/input/sample-rate.ts",
         "src/input/stylus-touch.ts",
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",

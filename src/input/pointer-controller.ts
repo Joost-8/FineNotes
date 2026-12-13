@@ -53,6 +53,7 @@ import { MultiFingerTap, type TapReport } from "./multi-finger-tap";
 import { type PointerRole, roleOf } from "./palm-rejection";
 import type { PressInput } from "./pen-modifiers";
 import { freshSamples, type RawSample } from "./repeat-samples";
+import { PenSampleRate } from "./sample-rate";
 import { StylusClicks } from "./stylus-click";
 import { type BridgePoint, type BridgeStats, StylusSelectBridge } from "./stylus-select-bridge";
 
@@ -259,6 +260,8 @@ export class PointerController {
   private penSeenAt: number | null = null;
   /** The raw samples the open stroke's last move carried. */
   private lastMove: RawSample[] = [];
+  /** How often the pen is really sampled, learned from its strokes (`sample-rate.ts`). */
+  private readonly penRate = new PenSampleRate();
   private readonly fingers: FingerGesture;
   /** Watches every finger, the third included, for undo and redo taps. */
   private readonly taps: MultiFingerTap;
@@ -345,6 +348,17 @@ export class PointerController {
   get strokeGrid(): number | null {
     if (!this.rounded) return null;
     return this.penOnDevicePx ? 1 / this.pixelRatio() : 1;
+  }
+
+  /** The pen's samples a second over its recent strokes, rounded; null before enough have been written. */
+  get penSampleHz(): number | null {
+    const hz = this.penRate.hz;
+    return hz === null ? null : Math.round(hz);
+  }
+
+  /** The pen is sampled too seldom for its strokes to be kept as they came (`sample-rate.ts`). */
+  get penSparse(): boolean {
+    return this.penRate.sparse;
   }
 
   /**
@@ -852,6 +866,9 @@ export class PointerController {
     event.preventDefault();
     const pen = event.pointerType === "pen";
     if (pen) this.notePen(event);
+    // Only a pen's own strokes teach its rate: not a mouse, a hover pass or the bridge.
+    if (pen) this.penRate.start(event.timeStamp);
+    else this.penRate.end();
     this.rounded = pen && !this.penIsPrecise;
     this.debug("down", event, 0);
     this.listener.onStart(this.sample(event), this.pressOf(event));
@@ -896,7 +913,10 @@ export class PointerController {
     const kept = freshSamples(raw, this.lastMove);
     this.lastMove = raw;
     const samples = kept.map((item) => this.sample(item.event));
-    if (event.pointerType === "pen") for (const e of events) this.notePen(e);
+    if (event.pointerType === "pen") {
+      for (const e of events) this.notePen(e);
+      this.penRate.add(kept.map((item) => item.t));
+    }
     this.debug("move", event, samples.length, taken);
     if (event.pointerType === "pen") this.predict(event);
     if (samples.length > 0) this.listener.onMove(samples);
@@ -973,6 +993,7 @@ export class PointerController {
     }
     this.releaseCapture(id);
     this.stroke = null;
+    this.penRate.end();
     if (cancelled) {
       this.debug("cancel", event, 0);
       this.listener.onCancel();

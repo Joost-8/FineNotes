@@ -64,6 +64,8 @@ import {
   SNAP_CLOSE_TOLERANCE,
 } from "../constants";
 import { widthStops } from "../model/pen-widths";
+import { drawsAheadOfPen } from "../model/eink";
+import { densifiesStroke } from "../input/sample-rate";
 import {
   type BackdropPainter,
   type ImagePainter,
@@ -3563,6 +3565,7 @@ export class InkSurface {
     renderer.highlighterAlpha = this.options.highlighterAlpha;
     renderer.paper = this.paper;
     renderer.keepWetShown(this.options.einkScreen === true);
+    this.scroller.still = this.options.einkScreen === true;
     // A pan or scroll moves the dry layer rather than painting it again: on
     // a phone or tablet, whose compositor is always the GPU. Composited on
     // the CPU (a desktop with its GPU turned off), the larger canvas cost
@@ -3602,7 +3605,8 @@ export class InkSurface {
         handHeld: () => this.handHeld,
         route: (event, press) => this.pressRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
-        predictInk: () => this.callbacks.predictInk?.() === true,
+        predictInk: () =>
+          drawsAheadOfPen(this.callbacks.predictInk?.() === true, this.options.einkScreen === true),
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
@@ -5290,6 +5294,9 @@ export class InkSurface {
   setEinkScreen(on: boolean): void {
     this.options.einkScreen = on;
     this.renderer?.keepWetShown(on);
+    // A fling, snap or glide under way lands; the next frame draws it there.
+    this.scroller.still = on;
+    this.requestFrame();
   }
 
   setDebug(enabled: boolean): void {
@@ -7129,7 +7136,9 @@ export class InkSurface {
   private stepZoomAnim(t: number): boolean {
     const anim = this.zoomAnim;
     if (!anim) return false;
-    const progress = (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
+    // On e-ink a zoom lands at once: each frame of it would redraw the panel.
+    const progress =
+      this.options.einkScreen === true ? 1 : (t - anim.t0) / (anim.ms ?? ZOOM_SPRING_MS);
     const zoom =
       progress >= 1 ? anim.to : anim.from * Math.pow(anim.to / anim.from, easeOutCubic(progress));
     this.applyZoom(zoom, anim.cx, anim.cy);
@@ -9355,9 +9364,14 @@ export class InkSurface {
       ...(this.toolState.pressureEnabled && this.toolState.penType === "brush"
         ? { pressureCurve: BRUSH_PRESSURE }
         : {}),
-      // One sample a frame (iPadOS before 18.2): fill the stroke in between
-      // them. Where every sample arrives, the stroke is stored as it is.
-      densify: !this.coalescedInput,
+      // One sample a frame (iPadOS before 18.2), or an Android pen sampled
+      // too seldom (`input/sample-rate.ts`): fill the stroke in between
+      // them. Where every sample of a fast pen arrives, it is stored as it is.
+      densify: densifiesStroke(
+        this.coalescedInput,
+        Platform.isAndroidApp === true,
+        this.penController?.penSparse === true,
+      ),
       smoothing,
       ...(grid !== null ? { grid: grid / this.gestureScale } : {}),
       stabilize: this.atFitZoom(stabilizationReach(percent / 100)),
@@ -12266,6 +12280,9 @@ export class InkSurface {
         devicePixelRatio: this.win.devicePixelRatio,
         coalescedEvents: proto !== null && "getCoalescedEvents" in proto,
         predictedEvents: proto !== null && "getPredictedEvents" in proto,
+        // The pen's samples a second over its recent strokes, and whether its strokes are filled in.
+        penSampleHz: this.penController?.penSampleHz ?? null,
+        penSparse: this.penController?.penSparse ?? null,
         roundedPen: this.penController?.strokeRounded ?? null,
         scale: Math.round(this.scale * 1000) / 1000,
         tool: this.toolState.tool,

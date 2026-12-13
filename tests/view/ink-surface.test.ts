@@ -4065,3 +4065,71 @@ describe("Cmd or Ctrl on a press counts only when its key was seen going down (F
     expect(lends({ ctrlKey: true })).toBe("select");
   });
 });
+
+describe("filling in a sparse pen's strokes (input/sample-rate.ts)", () => {
+  afterEach(() => {
+    delete Platform.isAndroidApp;
+  });
+
+  function densify(penSparse: boolean): unknown {
+    const surface = surfaceWith({
+      penPressure: null,
+      toolState: { pressureEnabled: false },
+      atFitZoom: (v: number) => v,
+      pointerInput: { strokeRounded: false, penSparse },
+      coalescedInput: true,
+    });
+    return run<Record<string, unknown>>(surface, "builderOpts").densify;
+  }
+
+  it("fills in an Android pen sampled too seldom, as the AiPaper Mini's", () => {
+    Platform.isAndroidApp = true;
+    expect(densify(true)).toBe(true);
+    expect(densify(false)).toBe(false);
+  });
+
+  it("never fills in by rate on the iPad", () => {
+    expect(densify(true)).toBe(false);
+  });
+});
+
+describe("the E-ink screen setting on an open notebook", () => {
+  it("holds the view still and keeps the wet layer shown, and lets go again", async () => {
+    const { KineticScroller } = await import("../../src/canvas/scroll-physics");
+    const scroller = new KineticScroller();
+    const shown: boolean[] = [];
+    let frames = 0;
+    const surface = surfaceWith({
+      options: {},
+      scroller,
+      renderer: { keepWetShown: (on: boolean) => shown.push(on) },
+      requestFrame: () => frames++,
+    });
+    run(surface, "setEinkScreen", true);
+    expect(scroller.still).toBe(true);
+    expect(shown).toEqual([true]);
+    expect(frames).toBe(1);
+    run(surface, "setEinkScreen", false);
+    expect(scroller.still).toBe(false);
+    expect(shown).toEqual([true, false]);
+  });
+
+  it("lands a zoom at once on e-ink, and eases it elsewhere", () => {
+    const zooms: number[] = [];
+    const zoomAt = (eink: boolean) => {
+      const surface = surfaceWith({
+        options: { einkScreen: eink },
+        zoomAnim: { from: 1, to: 2, t0: 0, cx: 0, cy: 0, ms: 300 },
+        applyZoom: (zoom: number) => zooms.push(zoom),
+        settleRowAfterZoom: () => undefined,
+      });
+      const more = run<boolean>(surface, "stepZoomAnim", 16);
+      return { more, zoom: zooms.at(-1), anim: surface.zoomAnim };
+    };
+    expect(zoomAt(true)).toEqual({ more: false, zoom: 2, anim: null });
+    const eased = zoomAt(false);
+    expect(eased.more).toBe(true);
+    expect(eased.zoom).toBeGreaterThan(1);
+    expect(eased.zoom).toBeLessThan(2);
+  });
+});

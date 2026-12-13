@@ -460,7 +460,7 @@ export const settings = {
   "settings.pressure.line": "Fountain and brush pens widen as you press.",
   "settings.pencilTilt.line": "Hold the Pencil flat and the brush pen paints wider.",
   "settings.eink.name": "E-ink screen",
-  "settings.eink.line": "For paper-like screens such as a Boox.",
+  "settings.eink.line": "For paper-like screens such as a Boox or Viwoods.",
   "settings.eink.autoOn": "Auto (on)",
   "settings.eink.autoOff": "Auto (off)",
   "settings.customColors.line": "Hex codes with commas. They join the pen's colour row.",

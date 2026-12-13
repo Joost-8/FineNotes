@@ -263,6 +263,38 @@ export class KineticScroller {
   private stretched = false;
   private lastStepT = -1;
   private readonly tracker = new VelocityTracker();
+  /** See {@link still}. */
+  private holdsStill = false;
+
+  /**
+   * Nothing moves the content but a finger: no fling after it lifts, and a
+   * snap, a glide or the spring back from an edge lands at once, for an
+   * e-ink screen (`model/eink.ts`), where each frame of a movement is a
+   * slow, ghosting redraw of the panel. A drag still follows the finger and
+   * stretches past an edge, so what reads the stretch (pulling a page in)
+   * works as before. A release still reports its {@link velocity}, so a
+   * flick can still turn a page. Turned on mid-movement, the movement lands.
+   */
+  get still(): boolean {
+    return this.holdsStill;
+  }
+
+  set still(on: boolean) {
+    this.holdsStill = on;
+    if (on && this.animating && !this.drag) this.land();
+  }
+
+  /** Put the content where whatever carries it would come to rest, in range, at rest. */
+  private land(): void {
+    const glide = this.glide;
+    let x = glide ? glide.toX : (this.targetX ?? this.x);
+    let y = glide ? glide.toY : (this.targetY ?? this.y);
+    this.stop();
+    x = clamp(x, this.minX, this.maxX);
+    y = clamp(y, this.minY, this.maxY);
+    this.x = x;
+    this.y = y;
+  }
 
   get position(): Vec2 {
     return { x: this.x, y: this.y };
@@ -449,6 +481,7 @@ export class KineticScroller {
     this.stretched = false;
     this.animating = this.isOverscrolled;
     this.lastStepT = t;
+    if (this.holdsStill) this.land();
   }
 
   /** Cancel any fling. The position stays where it is. */
@@ -495,6 +528,7 @@ export class KineticScroller {
     this.glide = { fromX: this.x, fromY: this.y, toX, toY, t0: t, duration: durationMs };
     this.animating = true;
     this.lastStepT = t;
+    if (this.holdsStill) this.land();
   }
 
   /** Whether a {@link glideTo} is carrying the content. */
@@ -524,6 +558,7 @@ export class KineticScroller {
     if (this.targetX === null && this.targetY === null) return;
     this.animating = true;
     if (t !== undefined) this.lastStepT = t;
+    if (this.holdsStill) this.land();
   }
 
   /** Drop the drag and any fling and settle into bounds (a pen landed). */
@@ -618,6 +653,12 @@ export class KineticScroller {
     this.vy = vy;
     this.animating = vx !== 0 || vy !== 0 || this.isOverscrolled;
     this.lastStepT = t;
+    if (this.holdsStill) {
+      // It stops where the finger left it; the release speed stays readable.
+      this.animating = false;
+      this.x = clamp(this.x, this.minX, this.maxX);
+      this.y = clamp(this.y, this.minY, this.maxY);
+    }
   }
 
   /**
