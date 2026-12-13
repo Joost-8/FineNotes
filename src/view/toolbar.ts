@@ -114,7 +114,6 @@ import {
 } from "./toolbar-layout";
 import { WRITING_GUIDES_ICON, ensureWritingGuidesIcon } from "./writing-guides";
 import { ToolbarEditor } from "./toolbar-edit";
-import { cardChoice } from "./sticky-card";
 import { DEFAULT_STICKY_COLOR, STICKY_COLORS } from "../model/sticky-notes";
 import {
   MAX_TAPE_HEIGHT,
@@ -1028,7 +1027,8 @@ export interface ToolbarCallbacks {
    * A sticky-note colour was picked: the next tap on a page sticks a note of
    * it there. Without it the bar has no sticky notes.
    */
-  onStickyColor?: (color: string, card?: boolean) => void;
+  useStickyCards?: () => boolean;
+  onStickyColor?: (color: string) => void;
   /** The sticky notes button was tapped while a note waited to be placed: it waits no more. */
   onStickyCancel?: () => void;
   /**
@@ -2925,6 +2925,13 @@ export class Toolbar {
    * placed, a tap that stops it waiting.
    */
   private tapSticky(anchor: HTMLElement): void {
+    if (this.callbacks.useStickyCards?.()) {
+      const cancel = this.stickyButton?.hasClass("is-on");
+      this.closePopover();
+      if (cancel) this.callbacks.onStickyCancel?.();
+      else this.callbacks.onStickyColor?.(lastStickyColor);
+      return;
+    }
     if (this.stickyButton?.hasClass("is-on") || this.popoverKind === "sticky") {
       // Closing the colours while a note waits stops it waiting (`closePopover`).
       this.closePopover();
@@ -2952,11 +2959,6 @@ export class Toolbar {
         this.callbacks.onStickyColor?.(color);
       });
     }
-    const cardButton = cardChoice(body, () => {
-      markChosen(swatches, "", true);
-      this.callbacks.onStickyColor?.(lastStickyColor, true);
-    });
-    swatches.set("", cardButton);
     markChosen(swatches, lastStickyColor, true);
     // As in Goodnotes, the colours stay out until the note is on the page:
     // the ringed one waits for a tap there, and a tap on another swaps it.

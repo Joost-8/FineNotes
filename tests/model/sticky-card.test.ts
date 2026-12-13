@@ -1,56 +1,26 @@
-import { describe, expect, it } from "vitest";
-import {
-  readCard,
-  writeCard,
-  cardFrame,
-  cardRuns,
-  splitCardPaste,
-} from "../../src/model/sticky-card";
-describe("Sticky Cards", () => {
-  it("leaves ordinary text, pins and unrelated invisible separators alone", () => {
-    for (const text of ["**Title**", "📌 Note", "\u2063ordinary text", ""])
-      expect(readCard(text)).toBeNull();
+﻿import { describe, expect, it, vi } from "vitest";
+import { parseStickyCard, clampCardWidth, hasCardMarker } from "../../src/view/sticky-cards";
+
+vi.mock("obsidian", () => ({ Platform: {}, Setting: class {}, Notice: class {} }));
+
+describe("Sticky cards", () => {
+  it("leaves plain text alone", () => {
+    expect(parseStickyCard("Moon")).toBeNull();
+    expect(hasCardMarker("Moon")).toBe(false);
   });
-  it("reads existing cards, preserving glosses and whitespace", () => {
-    const raw = "\u2063**Orbit: Moon** (Path)\n  **Moon**\n\n==Earth==\n";
-    const data = readCard(raw);
-    expect(data?.title).toBe("Orbit: Moon (Path)");
-    expect(writeCard(data!.title, data!.body)).toBe(raw);
+  it("preserves titles containing colons", () => {
+    const card = parseStickyCard("\u2063**Orbit: Moon**");
+    expect(card?.title).toBe("Orbit: Moon");
+    expect(card?.blocks).toHaveLength(0);
   });
-  it("round trips empty and titleless cards", () => {
-    for (const body of ["", "Hello\nWorld"])
-      expect(readCard(writeCard("", body))).toEqual({ title: "", body });
+  it("reads pinned cards with a list", () => {
+    const card = parseStickyCard("📌 **Moon**\n- New\n- Full");
+    expect(card?.title).toBe("Moon");
+    expect(card?.blocks[0]?.type).toBe("ul");
   });
-  it("pastes headings and existing cards without flattening the body", () => {
-    expect(splitCardPaste("# Moon\r\n**Earth**\r\nPath")).toEqual({
-      title: "Moon",
-      body: "**Earth**\nPath",
-    });
-    expect(splitCardPaste(writeCard("Orbit", "Body"))).toEqual({ title: "Orbit", body: "Body" });
-  });
-  it("keeps new cards on the page", () => {
-    expect(cardFrame({ width: 500, height: 500 }, { x: 491, y: 499 })).toEqual({
-      x: 240,
-      y: 352,
-      w: 260,
-      h: 148,
-    });
-    expect(cardFrame({ width: 140, height: 90 }, { x: -1, y: -1 })).toEqual({
-      x: 0,
-      y: 0,
-      w: 140,
-      h: 90,
-    });
-  });
-  it("renders only known inline marks, keeping HTML literal", () => {
-    expect(cardRuns("**B** *i* ==hi== <b>").map((run) => run.tag)).toEqual([
-      "strong",
-      "span",
-      "em",
-      "span",
-      "mark",
-      "span",
-    ]);
-    expect(cardRuns("<img>")).toEqual([{ tag: "span", text: "<img>" }]);
+  it("bounds the configured page width", () => {
+    expect(clampCardWidth(5)).toBe(130);
+    expect(clampCardWidth(800)).toBe(650);
+    expect(clampCardWidth(NaN)).toBe(260);
   });
 });

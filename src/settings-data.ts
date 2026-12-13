@@ -83,6 +83,7 @@ export type DeskChoice = "auto" | "light" | "dark" | "custom";
 export type SnapMode = "disabled" | "hold" | "auto";
 
 export interface GoodObsidianSettings {
+  stickyCards?: Record<string, unknown>;
   // What an ink note starts with. Tool state the toolbar remembers is further down.
   /**
    * When a pen stroke snaps to a shape (Pen gestures › Make shapes): never,

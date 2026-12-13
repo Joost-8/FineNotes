@@ -102,6 +102,7 @@ import { openLearnWindowOnce } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
 import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
+import { StickyCards } from "./view/sticky-cards";
 import { createExtensionApi, installExtensionApi } from "./view/extension-wiring";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
@@ -712,6 +713,8 @@ export default class GoodObsidianPlugin extends Plugin {
     this.installFullScreen();
     this.installEink();
     installExtensionApi(this, this.api);
+    this.stickyCards = new StickyCards(this);
+    this.stickyCards.start();
     // The chosen speech model shows under Settings › Models on this device from the start.
     this.speech.store();
     await this.setUpKeyStore();
@@ -3163,6 +3166,7 @@ export default class GoodObsidianPlugin extends Plugin {
   /** The popout windows' bodies, which take the e-ink class as the main one does. */
   private readonly popoutBodies = new Set<HTMLElement>();
 
+  stickyCards?: StickyCards;
   /** The extension API, at `app.plugins.plugins.finenotes.api` (`view/extension-wiring.ts`). */
   readonly api = createExtensionApi(this.app, () => this.settingTab);
 
