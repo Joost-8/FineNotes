@@ -9,20 +9,26 @@
  */
 
 import type { ImageElement } from "../model/document";
-import { type NoteFrame, applyAffine, foldedFrame, noteToPage } from "../model/sticky-notes";
+import {
+  FOLDED_SIDE,
+  type NoteFrame,
+  applyAffine,
+  foldedFrame,
+  noteToPage,
+  stickyGlueHeight,
+} from "../model/sticky-notes";
 
 /** How much darker the glued band at the top is. */
 const GLUE_SHADE = 0.05;
-/** The glued band's share of the note's height. */
-const GLUE_SHARE = 0.16;
 /** The note's edge. */
 const EDGE = "rgba(0, 0, 0, 0.12)";
+/** Subtle divider below the glued band. */
+const GLUE_LINE = "rgba(0, 0, 0, 0.08)";
 
 /**
  * Paint the paper of a note `w` by `h` in its own space (origin top-left),
- * in `color`: the colour, a faintly darker glued band at the top, and a
- * hairline edge. Flat colours only, so a tile, a thumbnail and a PDF show
- * the same paper.
+ * in `color`: the colour, a faintly darker glued band at the top (capped so
+ * tall notes keep a crisp header), a hairline edge, and a subtle band divider.
  */
 export function paintStickyPaper(
   ctx: CanvasRenderingContext2D,
@@ -31,16 +37,24 @@ export function paintStickyPaper(
   color: string,
 ): void {
   if (!(w > 0) || !(h > 0)) return;
+  const glueH = stickyGlueHeight(h);
   ctx.save();
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = `rgba(0, 0, 0, ${GLUE_SHADE})`;
-  ctx.fillRect(0, 0, w, h * GLUE_SHARE);
+  ctx.fillRect(0, 0, w, glueH);
   // Half a page px inside, so the line stays within the note's box.
   const line = Math.min(1, w / 4, h / 4);
   ctx.strokeStyle = EDGE;
   ctx.lineWidth = line;
   ctx.strokeRect(line / 2, line / 2, w - line, h - line);
+  if (glueH > 4 && h > glueH + 4) {
+    ctx.strokeStyle = GLUE_LINE;
+    ctx.beginPath();
+    ctx.moveTo(line, glueH);
+    ctx.lineTo(w - line, glueH);
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
@@ -48,63 +62,88 @@ export function paintStickyPaper(
 const DOG_EAR = 0.3;
 
 /**
- * Paint a folded note (page space): a small square of its paper at its
- * top-left corner, turned with it (`foldedFrame`), its corner turned down
- * and three short lines across it, as Goodnotes shows a collapsed note.
- * Flat colours, as the open paper.
+ * Paint a folded note (page space): a compact title pill when the note has
+ * typed text, or a small square of its paper otherwise, turned with it
+ * (`foldedFrame`) and with its bottom-right corner turned down.
  */
 export function paintFoldedNote(
   ctx: CanvasRenderingContext2D,
   note: NoteFrame,
   color: string,
+  title = "",
+  textColor = "#1f2430",
 ): void {
-  const frame = foldedFrame(note);
-  const s = frame.w;
-  if (!(s > 0)) return;
+  const cleanTitle = title.trim();
+  const frame = foldedFrame(note, cleanTitle);
+  const { w, h } = frame;
+  if (!(w > 0) || !(h > 0)) return;
   ctx.save();
-  ctx.translate(frame.x + s / 2, frame.y + s / 2);
+  ctx.translate(frame.x + w / 2, frame.y + h / 2);
   const r = frame.rotation ?? 0;
   if (r !== 0) ctx.rotate(r);
-  ctx.translate(-s / 2, -s / 2);
-  const ear = s * DOG_EAR;
+  ctx.translate(-w / 2, -h / 2);
+  const ear = Math.min(w, h) * DOG_EAR;
   // The paper, its bottom-right corner cut where it is turned down.
   ctx.beginPath();
   ctx.moveTo(0, 0);
-  ctx.lineTo(s, 0);
-  ctx.lineTo(s, s - ear);
-  ctx.lineTo(s - ear, s);
-  ctx.lineTo(0, s);
+  ctx.lineTo(w, 0);
+  ctx.lineTo(w, h - ear);
+  ctx.lineTo(w - ear, h);
+  ctx.lineTo(0, h);
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
-  const line = Math.min(1, s / 20);
+  const line = Math.min(1, Math.min(w, h) / 20);
   ctx.lineWidth = line;
   ctx.strokeStyle = EDGE;
   ctx.stroke();
   // The turned-down corner, a shade darker.
   ctx.beginPath();
-  ctx.moveTo(s, s - ear);
-  ctx.lineTo(s - ear, s - ear);
-  ctx.lineTo(s - ear, s);
+  ctx.moveTo(w, h - ear);
+  ctx.lineTo(w - ear, h - ear);
+  ctx.lineTo(w - ear, h);
   ctx.closePath();
   ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
   ctx.fill();
   ctx.stroke();
-  // Three lines of "writing".
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.32)";
-  ctx.lineWidth = Math.max(line, s / 18);
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  for (const [y, end] of [
-    [0.3, 0.74],
-    [0.48, 0.74],
-    [0.66, 0.5],
-  ] as const) {
-    ctx.moveTo(s * 0.22, s * y);
-    ctx.lineTo(s * end, s * y);
+  if (cleanTitle.length > 0 && w > FOLDED_SIDE + 2) {
+    // Left accent strip and single-line ellipsized title.
+    ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+    ctx.fillRect(0, 0, Math.min(4, w * 0.04), h);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(8, 0, Math.max(1, w - ear - 12), h);
+    ctx.clip();
+    ctx.fillStyle = textColor;
+    ctx.font = "600 11.5px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.fillText(fitFoldedTitle(ctx, cleanTitle, Math.max(12, w - ear - 14)), 9, h / 2 + 0.5);
+    ctx.restore();
+  } else {
+    // Three lines of "writing" on an ink-only folded square.
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.32)";
+    ctx.lineWidth = Math.max(line, Math.min(w, h) / 18);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    for (const [y, end] of [
+      [0.3, 0.74],
+      [0.48, 0.74],
+      [0.66, 0.5],
+    ] as const) {
+      ctx.moveTo(w * 0.22, h * y);
+      ctx.lineTo(w * end, h * y);
+    }
+    ctx.stroke();
   }
-  ctx.stroke();
   ctx.restore();
+}
+
+function fitFoldedTitle(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (typeof ctx.measureText !== "function") return text;
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let end = text.length;
+  while (end > 1 && ctx.measureText(`${text.slice(0, end)}…`).width > maxWidth) end--;
+  return `${text.slice(0, end)}…`;
 }
 
 /** Add the note's outline (turned and mirrored as it is placed), in page space, to `ctx`'s path. */

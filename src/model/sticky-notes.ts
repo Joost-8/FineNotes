@@ -38,6 +38,7 @@ import {
   POINT_STRIDE,
   pageById,
 } from "./document";
+import { type TextStyle } from "./text-style";
 import { t } from "../i18n/translate";
 
 /** A colour the sticky notes button offers a note in. */
@@ -225,17 +226,61 @@ export function noteOfText(page: Page, box: TextBoxElement): ImageElement | null
 
 /** How far a note's text keeps from the paper's sides, page px. */
 export const NOTE_TEXT_INSET = 12;
+/** Maximum height of the glued top header band, page px. */
+export const STICKY_GLUE_MAX = 28;
+/** Share of a short note's height taken by the glued top band. */
+export const STICKY_GLUE_SHARE = 0.16;
+/** Compact default font size (page px) for typed text on a sticky note. */
+export const STICKY_DEFAULT_TEXT_SIZE = 14;
+
+/** Height of the glued top band on a sticky note `height` page px tall. */
+export function stickyGlueHeight(height: number): number {
+  if (!(height > 0)) return 0;
+  return Math.min(STICKY_GLUE_MAX, height * STICKY_GLUE_SHARE);
+}
+
+/**
+ * Default text style for a new text box on a sticky note: Markdown enabled so
+ * headings, bold, highlights and lists format cleanly, compact font size,
+ * and no stray box fill or border inherited from the Text tool.
+ */
+export function stickyNoteTextStyle(toolStyle?: Partial<TextStyle>): TextStyle {
+  const rawSize = toolStyle?.fontSize;
+  const fontSize =
+    typeof rawSize === "number" && Number.isFinite(rawSize) && rawSize >= 12
+      ? Math.min(STICKY_DEFAULT_TEXT_SIZE, Math.round(rawSize))
+      : STICKY_DEFAULT_TEXT_SIZE;
+  return {
+    fontSize,
+    ...(toolStyle?.font !== undefined && toolStyle.font !== "sans" ? { font: toolStyle.font } : {}),
+    color: toolStyle?.color ?? "#1f2430",
+    markdown: true,
+  };
+}
+
+/**
+ * Minimum height a sticky note needs so a text box ending at `textBottomY`
+ * fits inside the paper with bottom padding.
+ */
+export function noteHeightForText(
+  note: Pick<NoteFrame, "y" | "h">,
+  textBottomY: number,
+  minHeight = STICKY_SIDE,
+): number {
+  const needed = Math.ceil(textBottomY - note.y + NOTE_TEXT_INSET);
+  return Math.max(note.h, minHeight, needed);
+}
 
 /**
  * Where a note's text box starts: inset from the sides, just below the
- * glued band at the top (its share of the height, as `canvas/sticky-paper`
- * paints it), as wide as the paper allows, growing with the text.
+ * glued band at the top (`stickyGlueHeight`), as wide as the paper allows,
+ * growing with the text.
  */
 export function noteTextFrame(note: NoteFrame): { x: number; y: number; w: number } {
   const inset = Math.min(NOTE_TEXT_INSET, note.w / 4);
   return {
     x: note.x + inset,
-    y: note.y + note.h * 0.16 + inset / 2,
+    y: note.y + stickyGlueHeight(note.h) + inset / 2,
     w: Math.max(1, note.w - 2 * inset),
   };
 }
@@ -257,36 +302,61 @@ export function noteTextToPage(note: NoteFrame): Affine {
 
 // --- Folding ------------------------------------------------------------------
 
-/** The side of a folded note's icon, page px: about 8 mm on an A4 page. */
+/** The side of a folded note's icon when it has no typed text, page px. */
 export const FOLDED_SIDE = 40;
+/** Width of a folded note's title pill when it has typed text, page px. */
+export const FOLDED_PILL_WIDTH = 148;
+/** Height of a folded note's title pill when it has typed text, page px. */
+export const FOLDED_PILL_HEIGHT = 32;
+
+/** First non-empty line of a note's typed text, stripped of Markdown markers, for its folded pill. */
+export function noteFoldTitle(textBoxes: readonly Pick<TextBoxElement, "text">[]): string {
+  for (const box of textBoxes) {
+    for (const rawLine of box.text.split(/\r?\n/)) {
+      const cleaned = rawLine
+        .replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+/, "")
+        .replace(/(\*\*|__|==|`)/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (cleaned.length > 0) return cleaned;
+    }
+  }
+  return "";
+}
 
 /**
- * Where a folded note shows: a square icon at the note's top-left corner as
- * it stands, turned with it (and never mirrored, so the icon reads the same
- * way round). Within the note's own frame, so the tiles the note covers
- * cover its icon too.
+ * Where a folded note shows: a compact title pill when the note carries typed
+ * text, or a square icon otherwise, anchored at its top-left corner and turned
+ * with it (never mirrored, so the icon and title read forwards).
  */
-export function foldedFrame(note: NoteFrame): NoteFrame {
-  const side = Math.max(1, Math.min(FOLDED_SIDE, note.w, note.h));
-  const centre = applyAffine(noteTextToPage(note), note.x + side / 2, note.y + side / 2);
+export function foldedFrame(note: NoteFrame, title = ""): NoteFrame {
+  const hasTitle = title.trim().length > 0;
+  const w = hasTitle
+    ? Math.max(1, Math.min(Math.min(FOLDED_PILL_WIDTH, Math.max(96, note.w)), note.w))
+    : Math.max(1, Math.min(FOLDED_SIDE, note.w, note.h));
+  const h = hasTitle
+    ? Math.max(1, Math.min(Math.min(FOLDED_PILL_HEIGHT, Math.max(28, note.h)), note.h))
+    : w;
+  const centre = applyAffine(noteTextToPage(note), note.x + w / 2, note.y + h / 2);
   const r = rotationOf(note);
   return {
-    x: centre.x - side / 2,
-    y: centre.y - side / 2,
-    w: side,
-    h: side,
+    x: centre.x - w / 2,
+    y: centre.y - h / 2,
+    w,
+    h,
     ...(r !== 0 ? { rotation: r } : {}),
   };
 }
 
 /**
- * The folded note whose icon is at page point (x, y), or `null`: the topmost
- * picture or open note there hides an icon under it, as it hides ink.
+ * The folded note whose icon or title pill is at page point (x, y), or `null`:
+ * the topmost picture or open note there hides it, as it hides ink.
  */
 export function foldedNoteAt(page: Page, x: number, y: number): ImageElement | null {
   for (const image of stackedFromTop(page)) {
     if (isFolded(image)) {
-      if (onNote(foldedFrame(image), x, y)) return image;
+      const title = noteFoldTitle(textOfNote(page, image));
+      if (onNote(foldedFrame(image, title), x, y)) return image;
       continue;
     }
     if (onNote(image, x, y)) return null;

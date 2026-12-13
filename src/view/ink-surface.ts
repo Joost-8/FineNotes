@@ -600,9 +600,11 @@ import {
   isFolded,
   loneNote,
   noteAt,
+  noteHeightForText,
   noteIdsOf,
   noteOfText,
   noteTextFrame,
+  stickyNoteTextStyle,
   shownAt,
   tapTypesOnNote,
   textOfNote,
@@ -8070,6 +8072,7 @@ export class InkSurface {
       view.root.setCssStyles({ height: `${Math.ceil(h * view.shrink)}px` });
       view.pageH = (h * view.shrink) / scale;
       view.pageHText = view.input.value;
+      this.growStickyNoteForText(view);
     });
   }
 
@@ -12752,9 +12755,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       ...(frame.h !== undefined ? { h: frame.h } : {}),
       ...(frame.fit ? { fit: true as const } : {}),
       text: "",
-      // The Text tool's own style (colour, size, font…), not the pen's colour.
-      ...textStyleOf(this.toolState.textStyle ?? DEFAULT_TEXT_STYLE),
-      ...(onSticky !== undefined ? { onSticky } : {}),
+      ...(onSticky !== undefined
+        ? { ...stickyNoteTextStyle(this.toolState.textStyle), onSticky }
+        : textStyleOf(this.toolState.textStyle ?? DEFAULT_TEXT_STYLE)),
     };
     // Shown by its textarea from the start, or the focus below finds it hidden.
     if (onSticky !== undefined) this.noteTextOpen = `${page.id}:${textBox.id}`;
@@ -22277,7 +22280,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     ]);
   }
 
-  /** Fold the selected sticky note away to its icon, and let go of it. */
   private foldSelectedNote(): void {
     const sel = this.liveImageSelection();
     if (!sel || !sel.image.sticky || this.callbacks.isLocked?.()) return;
@@ -22285,7 +22287,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.setNoteFolded(sel.pageId, sel.image, true);
   }
 
-  /** Fold `note` away, or open it again: one undo step, and its tiles painted again. */
   private setNoteFolded(pageId: string, note: ImageElement, folded: boolean): void {
     this.history.push(this.doc, new SetNoteFolded(pageId, note, folded));
     const box = this.boxForPage(pageId);
@@ -22295,7 +22296,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.changed();
   }
 
-  /** The folded note whose icon is under a client point, with its page, or `null`. */
   private foldedNoteAtClient(
     clientX: number,
     clientY: number,
@@ -22311,12 +22311,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return note ? { pageId: page.id, note } : null;
   }
 
-  /**
-   * A pen or mouse pressed on a folded note: it draws nothing, and the note
-   * opens on the lift, if the lift is near (a control over the page acts on
-   * pointerup). Android's click after that lift is swallowed, or it would
-   * land on whatever the open note shows under the pen.
-   */
   private pressOpensFoldedNote(event: PointerEvent): boolean {
     if (event.button !== 0) return false;
     const hit = this.foldedNoteAtClient(event.clientX, event.clientY);
@@ -22337,7 +22331,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /** A finger tapped (client px, at its lift): open the folded note there, if any. */
   private fingerOpensFoldedNote(clientX: number, clientY: number): boolean {
     const hit = this.foldedNoteAtClient(clientX, clientY);
     if (!hit) return false;
@@ -22347,11 +22340,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * A Text-tool tap on an open sticky note types on the note: in its text,
-   * or in a new box made for it, inset on the paper and as wide as it.
-   * Whether there was a note there.
-   */
+  /** Tap on an open sticky note focuses its text box or creates one. */
   private editNoteTextAt(box: PageBox, p: Pt): boolean {
     const page = this.pageAt(box.index);
     const note = page ? noteAt(page, p.x, p.y) : null;
@@ -22371,11 +22360,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * The note text boxes (by id) their textareas show: being typed in, held
-   * by the lasso, or about to be focused. The rest are drawn with their
-   * notes, in the tiles and in a selection's drag alike.
-   */
+  /** Note text box ids currently shown by DOM textareas rather than tiles. */
   private noteTextShownByDom(): Set<string> {
     const shown = new Set<string>();
     for (const page of this.doc?.pages ?? []) {
@@ -22394,10 +22379,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return shown;
   }
 
-  /**
-   * A box stopped being typed in or held: a note's text it was goes back to
-   * being drawn with its note (its textarea parked, its tiles painted again).
-   */
+  /** Return unfocused note text boxes to canvas rendering. */
   private settleNoteText(): void {
     const shown = this.noteTextShownByDom();
     const was: ReadonlySet<string> = this.noteTextOnDom ?? new Set();
@@ -22405,7 +22387,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncTextBoxes();
   }
 
-  /** Paint again the notes whose text moved between their textarea and their tiles. */
+  /** Grow an open sticky note downward when its typed text exceeds its bottom inset. */
+  private growStickyNoteForText(view: TextBoxView): void {
+    const pageIndex = this.doc?.pages.findIndex((p) => p.id === view.pageId) ?? -1;
+    const page = pageIndex >= 0 ? this.doc.pages[pageIndex] : undefined;
+    const box = page?.textBoxes.find((b) => b.id === view.id);
+    const note = page && box ? noteOfText(page, box) : null;
+    if (!box || !note || isFolded(note) || !(view.pageH > 0)) return;
+    const nextH = noteHeightForText(note, box.y + view.pageH);
+    if (nextH <= note.h) return;
+    const before = { ...note };
+    note.h = nextH;
+    const b = imageBounds(transformOf(before));
+    const a = imageBounds(transformOf(note));
+    this.renderer?.invalidateRegion(pageIndex, {
+      minX: Math.min(b.minX, a.minX),
+      minY: Math.min(b.minY, a.minY),
+      maxX: Math.max(b.maxX, a.maxX),
+      maxY: Math.max(b.maxY, a.maxY),
+    });
+    this.requestFrame();
+  }
+
   private syncNoteTextTiles(shown: ReadonlySet<string>): void {
     const was: ReadonlySet<string> = this.noteTextOnDom ?? new Set();
     const changed = [...shown].filter((id) => !was.has(id));
@@ -23235,12 +23238,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return { ...sel, strokes: [...strokes], textBoxes: [...boxes] };
   }
 
-  /**
-   * A second tap on a selected sticky note types on it, as a second tap on
-   * a selected text box does: in its text, or in a new box made for it. The
-   * note is let go of first, so its frame and bar give way to the text pill.
-   * Synchronous inside the pointerup, or iPadOS raises no keyboard.
-   */
+  /** Second tap on a selected sticky note opens its text editor synchronously. */
   private typeOnSelectedNote(drag: ImageDrag): void {
     const box = this.boxForPage(drag.pageId);
     if (!box || this.callbacks.isLocked?.()) return;

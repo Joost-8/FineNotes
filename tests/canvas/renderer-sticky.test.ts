@@ -330,15 +330,24 @@ describe("a note's typed text, and a folded note (FineNotes#94)", () => {
     expect(turned).not.toEqual(upright);
   });
 
-  it("paints a folded note as its icon alone: no paper, no ink, no text", () => {
+  it("paints a folded note with typed text as a compact title pill, hiding its ink and full body", () => {
     const lines = thumb(withText(true));
-    expect(at(lines, 'fillText "On the note"')).toBe(-1);
+    expect(at(lines, 'fillText "On the note"')).toBeGreaterThanOrEqual(0);
     expect(at(lines, `strokeStyle=${ON_NOTE}`)).toBe(-1);
     expect(lines.some((l) => l.includes("fillRect") && l.includes(`fillStyle=${PAPER}`))).toBe(
       false,
     );
-    // The icon: a path filled in the paper's colour.
+    // The folded pill: a dog-eared path filled in the paper's colour.
     expect(lines.some((l) => l.includes(" fill ") && l.includes(`fillStyle=${PAPER}`))).toBe(true);
     expect(at(lines, 'fillText "On the page"')).toBeGreaterThanOrEqual(0);
+  });
+
+  it("paints a folded ink-only note as a square icon with no text", () => {
+    const inkOnly = page(true);
+    inkOnly.images = [{ ...note(true), sticky: { color: PAPER, folded: true } }];
+    const lines = thumb(inkOnly);
+    expect(lines.some((l) => l.includes("fillText"))).toBe(false);
+    expect(at(lines, `strokeStyle=${ON_NOTE}`)).toBe(-1);
+    expect(lines.some((l) => l.includes(" fill ") && l.includes(`fillStyle=${PAPER}`))).toBe(true);
   });
 });

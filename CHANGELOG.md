@@ -15,6 +15,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Sticky notes format Markdown, grow with typed text, and show their title when folded**: typing on a sticky note now formats headings, bold, highlights and lists cleanly at a compact size without inheriting Text-tool box fills or giant sizes; tall notes keep a compact top band and expand downward as text grows instead of clipping; and folding a typed sticky note collapses it into a compact title pill so folded notes stay identifiable on the page.
 - **Pages on e-ink have a crisp edge**: the desk is one of the screen's own greys, and each page has a thin line round it instead of a soft shadow, which an e-ink screen showed as a speckled grey.
 - **A scribble about to erase shows in grey on e-ink**, or in black for a light pen, instead of red: a black-and-white screen showed the red as a grey close to many pens' own.
 - **E-ink screen knows Viwoods tablets** (discussion #309): Auto now turns it on for a Viwoods, such as the AiPaper Mini, as it does for a Boox.

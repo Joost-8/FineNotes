@@ -19,7 +19,12 @@ import { ReorientElements, copyElements } from "../../src/model/selection-comman
 import { decodeDocument, encodeDocument } from "../../src/model/serialize";
 import {
   DEFAULT_STICKY_COLOR,
+  FOLDED_PILL_HEIGHT,
+  FOLDED_PILL_WIDTH,
   FOLDED_SIDE,
+  NOTE_TEXT_INSET,
+  STICKY_DEFAULT_TEXT_SIZE,
+  STICKY_GLUE_MAX,
   MoveNoteInk,
   SetNoteFolded,
   SetStickyColor,
@@ -31,12 +36,16 @@ import {
   isFolded,
   newStickyNote,
   noteAt,
+  noteFoldTitle,
+  noteHeightForText,
   noteOfText,
   noteTextFrame,
   noteTextToPage,
   readStickyPaper,
   relinkNoteInk,
   shownAt,
+  stickyGlueHeight,
+  stickyNoteTextStyle,
   tapTypesOnNote,
   textOfNote,
   withNoteText,
@@ -394,5 +403,57 @@ describe("a second tap on a selected note types on it", () => {
     const folded = { ...note, sticky: { color: DEFAULT_STICKY_COLOR, folded: true as const } };
     expect(tapTypesOnNote({ ...tap, image: folded })).toBe(false);
     expect(tapTypesOnNote({ ...tap, image: { ...note, locked: true } })).toBe(false);
+  });
+});
+
+describe("sticky note Markdown defaults, auto-height, capped header, and folded title pill", () => {
+  it("caps the top glued header band on tall sticky notes", () => {
+    expect(stickyGlueHeight(100)).toBe(16);
+    expect(stickyGlueHeight(400)).toBe(STICKY_GLUE_MAX);
+    const tall = note({ h: 500 });
+    expect(noteTextFrame(tall).y).toBe(200 + STICKY_GLUE_MAX + NOTE_TEXT_INSET / 2);
+  });
+
+  it("gives sticky note text Markdown formatting and compact size without inheriting Text-tool fills", () => {
+    const styled = stickyNoteTextStyle({
+      fontSize: 32,
+      font: "serif",
+      color: "#1e5a52",
+      fill: "#fff3b0",
+      border: { width: 2, color: "#000000" },
+    });
+    expect(styled.markdown).toBe(true);
+    expect(styled.fontSize).toBe(STICKY_DEFAULT_TEXT_SIZE);
+    expect(styled.font).toBe("serif");
+    expect(styled.color).toBe("#1e5a52");
+    expect("fill" in styled).toBe(false);
+    expect("border" in styled).toBe(false);
+    expect(stickyNoteTextStyle({ fontSize: 12 }).fontSize).toBe(12);
+  });
+
+  it("grows sticky note height downward when typed text overflows its bottom inset", () => {
+    const n = note({ y: 200, h: 240 });
+    expect(noteHeightForText(n, 380)).toBe(240);
+    expect(noteHeightForText(n, 480)).toBe(280 + NOTE_TEXT_INSET);
+  });
+
+  it("extracts a clean folded title and expands foldedFrame into a horizontal pill", () => {
+    expect(noteFoldTitle([])).toBe("");
+    expect(noteFoldTitle([{ text: "\n  ## **Key Mechanism** (summary)\nDetails" }])).toBe(
+      "Key Mechanism (summary)",
+    );
+    const frame = foldedFrame(note(), "Key Mechanism");
+    expect(frame.w).toBe(FOLDED_PILL_WIDTH);
+    expect(frame.h).toBe(FOLDED_PILL_HEIGHT);
+    expect(frame.x).toBe(100);
+    expect(frame.y).toBe(200);
+
+    const p = pageWith(
+      [note({ sticky: { color: DEFAULT_STICKY_COLOR, folded: true } })],
+      [],
+      [text("t1", "i1", { text: "**Title**\nBody" })],
+    );
+    expect(foldedNoteAt(p, 220, 215)?.id).toBe("i1");
+    expect(foldedNoteAt(p, 220, 260)).toBeNull();
   });
 });

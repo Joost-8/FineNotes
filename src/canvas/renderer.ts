@@ -100,6 +100,7 @@ import { paintFoldedNote, paintStickyPaper, withinNote } from "./sticky-paper";
 import {
   type Affine,
   isNoteInk,
+  noteFoldTitle,
   noteIdsOf,
   noteMove,
   noteOfText,
@@ -304,7 +305,13 @@ export function drawPlacedImage(
   if (sticky?.folded) {
     ctx.save();
     if (image.opacity !== undefined) ctx.globalAlpha *= image.opacity;
-    paintFoldedNote(ctx, image, shownColor(sticky.color, night));
+    paintFoldedNote(
+      ctx,
+      image,
+      shownColor(sticky.color, night),
+      noteFoldTitle(noteText),
+      shownColor("#1f2430", night),
+    );
     ctx.restore();
     return;
   }
@@ -343,7 +350,7 @@ function noteTextOn(
   note: ImageElement,
   skip: ReadonlySet<string> = EMPTY_IDS,
 ): TextBoxElement[] {
-  if (!note.sticky || note.sticky.folded) return [];
+  if (!note.sticky) return [];
   return page.textBoxes.filter((box) => box.onSticky === note.id && !skip.has(box.id));
 }
 
