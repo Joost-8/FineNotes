@@ -13,6 +13,11 @@
  *
  * A region that reaches the page's edge is not closed, and is refused.
  *
+ * A fill may be asked for a region no larger than some area (a scribble's
+ * fill is). Then the floods stop as soon as they pass it, and the ink and
+ * its widening are worked out only where they reach: on a slow tablet a
+ * whole page took a tenth of a second for each try.
+ *
  * PURE: no DOM, no Obsidian.
  */
 
@@ -39,6 +44,13 @@ export interface FillRequest {
   maxScale?: number;
   /** The outline's vertex cap. */
   maxPoints?: number;
+  /**
+   * A region larger than this, page px², is not wanted (a scribble fills
+   * only a region not much bigger than itself): the flood stops as soon as
+   * it is past it, and the fill says `large`. Where a region is that small,
+   * the result is as without it. Unset, no limit.
+   */
+  maxArea?: number;
 }
 
 export type FillResult =
@@ -51,8 +63,11 @@ export type FillResult =
     }
   | {
       ok: false;
-      /** `ink`: the tap is on ink. `open`: the region reaches the page's edge. */
-      reason: "ink" | "open";
+      /**
+       * `ink`: the tap is on ink. `open`: the region reaches the page's
+       * edge. `large`: it is past the request's `maxArea`.
+       */
+      reason: "ink" | "open" | "large";
     };
 
 /** About 1 MB of mask, 4 MB of queue: safe on a 4 GB iPad, quick on a laptop. */
@@ -93,8 +108,22 @@ export function fillGrid(
  * the ink to that part of its radius (the band round its centreline).
  */
 export function rasterInk(grid: FillGrid, ink: readonly FillInk[], share = 1): Uint8Array {
-  const { w, h, scale } = grid;
+  const { w, h } = grid;
   const mask = new Uint8Array(w * h);
+  eachSegment(grid, ink, share, (ax, ay, bx, by, r) => {
+    stamp(mask, w, ax, ay, bx, by, r, 0, 0, w - 1, h - 1);
+  });
+  return mask;
+}
+
+/** Each segment of the ink, cell units, with the radius it is marked to ({@link rasterInk}). */
+function eachSegment(
+  grid: FillGrid,
+  ink: readonly FillInk[],
+  share: number,
+  visit: (ax: number, ay: number, bx: number, by: number, r: number) => void,
+): void {
+  const { scale } = grid;
   const slack = Math.SQRT1_2;
   for (const line of ink) {
     const r = Math.max(0, line.radius) * share * scale + slack;
@@ -104,34 +133,105 @@ export function rasterInk(grid: FillGrid, ink: readonly FillInk[], share = 1): U
     let px = pts[0] * scale;
     let py = pts[1] * scale;
     if (!Number.isFinite(px + py)) continue;
-    if (usable === STRIDE) stamp(mask, w, h, px, py, px, py, r);
+    if (usable === STRIDE) visit(px, py, px, py, r);
     for (let i = STRIDE; i < usable; i += STRIDE) {
       const x = pts[i] * scale;
       const y = pts[i + 1] * scale;
       if (!Number.isFinite(x + y)) continue;
-      stamp(mask, w, h, px, py, x, y, r);
+      visit(px, py, x, y, r);
       px = x;
       py = y;
     }
   }
-  return mask;
 }
 
-/** Mark the cells whose centres lie within `r` of segment a→b (cell units). */
+/** A tile of {@link lazyInk}, cells a side. */
+const INK_TILE = 32;
+
+/** The ink's mask, and a way to have a part of it drawn before it is read. */
+export interface InkCells {
+  /** 1 on ink, as {@link rasterInk}'s; read only where {@link ensure}d. */
+  readonly mask: Uint8Array;
+  /** Have cells (`i0`, `j0`) to (`i1`, `j1`) drawn, clamped to the grid. */
+  ensure(i0: number, j0: number, i1: number, j1: number): void;
+}
+
+/** All the ink, drawn at once. */
+function allInk(mask: Uint8Array): InkCells {
+  return { mask, ensure: () => undefined };
+}
+
+/**
+ * The ink's mask as {@link rasterInk} draws it (`share` 1), but drawn a
+ * tile at a time, as its cells are asked for: a flood that stops early
+ * costs what it covers, not what the whole page holds.
+ */
+export function lazyInk(grid: FillGrid, ink: readonly FillInk[]): InkCells {
+  const { w, h } = grid;
+  const tw = Math.ceil(w / INK_TILE);
+  const th = Math.ceil(h / INK_TILE);
+  // Each tile's segments, five numbers each: ax, ay, bx, by, r.
+  const bins: number[][] = Array.from({ length: tw * th }, () => []);
+  eachSegment(grid, ink, 1, (ax, ay, bx, by, r) => {
+    const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r));
+    const x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + r));
+    const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r));
+    const y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by) + r));
+    if (x0 > x1 || y0 > y1) return;
+    for (let ty = Math.floor(y0 / INK_TILE); ty <= Math.floor(y1 / INK_TILE); ty++) {
+      for (let tx = Math.floor(x0 / INK_TILE); tx <= Math.floor(x1 / INK_TILE); tx++) {
+        bins[ty * tw + tx].push(ax, ay, bx, by, r);
+      }
+    }
+  });
+  const mask = new Uint8Array(w * h);
+  const drawn = new Uint8Array(tw * th);
+  const draw = (tile: number): void => {
+    drawn[tile] = 1;
+    const cx0 = (tile % tw) * INK_TILE;
+    const cy0 = Math.floor(tile / tw) * INK_TILE;
+    const cx1 = Math.min(w - 1, cx0 + INK_TILE - 1);
+    const cy1 = Math.min(h - 1, cy0 + INK_TILE - 1);
+    const bin = bins[tile];
+    for (let n = 0; n < bin.length; n += 5) {
+      stamp(mask, w, bin[n], bin[n + 1], bin[n + 2], bin[n + 3], bin[n + 4], cx0, cy0, cx1, cy1);
+    }
+  };
+  return {
+    mask,
+    ensure(i0, j0, i1, j1) {
+      const tx0 = Math.floor(Math.max(0, i0) / INK_TILE);
+      const tx1 = Math.floor(Math.min(w - 1, i1) / INK_TILE);
+      const ty0 = Math.floor(Math.max(0, j0) / INK_TILE);
+      const ty1 = Math.floor(Math.min(h - 1, j1) / INK_TILE);
+      for (let ty = ty0; ty <= ty1; ty++) {
+        for (let tx = tx0; tx <= tx1; tx++) if (drawn[ty * tw + tx] === 0) draw(ty * tw + tx);
+      }
+    },
+  };
+}
+
+/**
+ * Mark the cells whose centres lie within `r` of segment a→b (cell units),
+ * those from (`cx0`, `cy0`) to (`cx1`, `cy1`) only.
+ */
 function stamp(
   mask: Uint8Array,
   w: number,
-  h: number,
   ax: number,
   ay: number,
   bx: number,
   by: number,
   r: number,
+  cx0: number,
+  cy0: number,
+  cx1: number,
+  cy1: number,
 ): void {
-  const x0 = Math.max(0, Math.floor(Math.min(ax, bx) - r));
-  const x1 = Math.min(w - 1, Math.ceil(Math.max(ax, bx) + r));
-  const y0 = Math.max(0, Math.floor(Math.min(ay, by) - r));
-  const y1 = Math.min(h - 1, Math.ceil(Math.max(ay, by) + r));
+  const x0 = Math.max(cx0, Math.floor(Math.min(ax, bx) - r));
+  const x1 = Math.min(cx1, Math.ceil(Math.max(ax, bx) + r));
+  const y0 = Math.max(cy0, Math.floor(Math.min(ay, by) - r));
+  const y1 = Math.min(cy1, Math.ceil(Math.max(ay, by) + r));
   if (x0 > x1 || y0 > y1) return;
   const dx = bx - ax;
   const dy = by - ay;
@@ -192,23 +292,74 @@ export function inkDistance(grid: FillGrid, mask: Uint8Array): Uint16Array {
 }
 
 /**
+ * Whether each cell is farther than `limit` (thirds of a cell, as
+ * {@link inkDistance}) from the ink, worked out a tile at a time as its
+ * cells are asked for: the same answer as `inkDistance(grid, mask)[k] >
+ * limit`, without a pass over the whole grid, for a flood that stops early.
+ * A distance up to `limit` runs at most `limit / 3` cells (3 a step across
+ * an edge, 4 across a corner) and stays within its two ends' bounds, so the
+ * passes over the tile and that much round it find every one.
+ */
+export function nearInkFree(grid: FillGrid, ink: InkCells, limit: number): (k: number) => boolean {
+  const { w, h } = grid;
+  const { mask } = ink;
+  const span = Math.floor(limit / 3);
+  const tw = Math.ceil(w / INK_TILE);
+  const done = new Uint8Array(tw * Math.ceil(h / INK_TILE));
+  const free = new Uint8Array(w * h);
+  const measure = (tile: number): void => {
+    done[tile] = 1;
+    const tx0 = (tile % tw) * INK_TILE;
+    const ty0 = Math.floor(tile / tw) * INK_TILE;
+    const tx1 = Math.min(w - 1, tx0 + INK_TILE - 1);
+    const ty1 = Math.min(h - 1, ty0 + INK_TILE - 1);
+    const x0 = Math.max(0, tx0 - span);
+    const y0 = Math.max(0, ty0 - span);
+    const x1 = Math.min(w - 1, tx1 + span);
+    const y1 = Math.min(h - 1, ty1 + span);
+    ink.ensure(x0, y0, x1, y1);
+    const part = { w: x1 - x0 + 1, h: y1 - y0 + 1, scale: grid.scale };
+    const sub = new Uint8Array(part.w * part.h);
+    for (let y = y0; y <= y1; y++) {
+      sub.set(mask.subarray(y * w + x0, y * w + x1 + 1), (y - y0) * part.w);
+    }
+    const dist = inkDistance(part, sub);
+    for (let y = ty0; y <= ty1; y++) {
+      for (let x = tx0; x <= tx1; x++) {
+        free[y * w + x] = dist[(y - y0) * part.w + (x - x0)] > limit ? 1 : 0;
+      }
+    }
+  };
+  return (k) => {
+    const i = k % w;
+    const tile = Math.floor((k - i) / w / INK_TILE) * tw + Math.floor(i / INK_TILE);
+    if (done[tile] === 0) measure(tile);
+    return free[k] === 1;
+  };
+}
+
+/**
  * Flood the free cells (`free[k]` true) 4-connected from `start`; the
- * region as a mask, and whether it touched the grid's edge.
+ * region as a mask, and whether it touched the grid's edge. Past `cap`
+ * cells it stops, `over`, the region and `open` then only as far as it got.
  */
 export function flood(
   grid: FillGrid,
   free: (k: number) => boolean,
   start: number,
-): { region: Uint8Array; open: boolean; cells: number } {
+  cap = Infinity,
+): { region: Uint8Array; open: boolean; cells: number; over: boolean } {
   const { w, h } = grid;
   const region = new Uint8Array(w * h);
-  const queue = new Int32Array(w * h);
+  // Each step queues at most 4 cells, and it stops once more than `cap` are queued.
+  const queue = new Int32Array(Math.min(w * h, Math.floor(Math.min(cap, w * h)) + 5));
   let head = 0;
   let tail = 0;
   let open = false;
   region[start] = 1;
   queue[tail++] = start;
   while (head < tail) {
+    if (tail > cap) return { region, open, cells: tail, over: true };
     const k = queue[head++];
     const i = k % w;
     const j = (k - i) / w;
@@ -230,7 +381,7 @@ export function flood(
       queue[tail++] = k + w;
     }
   }
-  return { region, open, cells: tail };
+  return { region, open, cells: tail, over: tail > cap };
 }
 
 /**
@@ -453,25 +604,47 @@ export function bucketFill(req: FillRequest): FillResult {
   const ti = Math.floor(req.x * scale);
   const tj = Math.floor(req.y * scale);
   if (ti < 0 || tj < 0 || ti >= w || tj >= h) return { ok: false, reason: "open" };
-  const mask = rasterInk(grid, req.ink);
-  const dist = inkDistance(grid, mask);
   // Free: farther from the ink than half the gap, so a gap that narrow closes.
   const reach = Math.max(0, req.gap / 2) * scale;
   const limit = Math.round(reach * 3);
-  const free = (k: number): boolean => dist[k] > limit;
-  if (mask[tj * w + ti]) return { ok: false, reason: "ink" };
+  // With a size limit the floods stop early, so the ink, and the distance
+  // to it, are worked out a tile at a time only where they go, not over the
+  // whole page first.
+  const cap = req.maxArea === undefined ? Infinity : Math.max(0, req.maxArea) * scale * scale;
+  const local = Number.isFinite(cap);
+  const ink = local ? lazyInk(grid, req.ink) : allInk(rasterInk(grid, req.ink));
+  const { mask } = ink;
+  const isInk = local
+    ? (k: number): boolean => {
+        const i = k % w;
+        ink.ensure(i, (k - i) / w, i, (k - i) / w);
+        return mask[k] === 1;
+      }
+    : (k: number): boolean => mask[k] === 1;
+  const paper = (k: number): boolean => !isInk(k);
+  const seed = tj * w + ti;
+  if (isInk(seed)) return { ok: false, reason: "ink" };
   // An outline that closes on its own is filled exactly, into its sharpest
   // corners; only one with a gap needs the widened ink, which keeps a fill
   // out of corners narrower than the gap.
-  let region = flood(grid, (k) => mask[k] === 0, tj * w + ti);
-  if (region.open && limit > 0) {
+  let region = flood(grid, paper, seed, cap);
+  if ((region.open || region.over) && limit > 0) {
+    const exact = region;
+    const free = local ? nearInkFree(grid, ink, limit) : farFrom(grid, mask, limit);
     // A tap just inside the widened ink starts from the nearest free cell beside it.
     const start = nearestFree(grid, free, ti, tj, Math.ceil(reach) + 1);
-    if (start < 0) return { ok: false, reason: "ink" };
-    region = flood(grid, free, start);
-    // Back out over the paper the widening took.
-    if (!region.open) grow(grid, region.region, Math.ceil(reach), (k) => mask[k] === 0);
+    if (start < 0) return { ok: false, reason: exact.over ? "large" : "ink" };
+    region = flood(grid, free, start, cap);
+    if (!region.open && !region.over) {
+      // Only an outline that does not close on its own is widened: the
+      // exact flood stopped before it knew, so it goes on to the end now.
+      // Seldom: a small region with a gap inside a large closed one.
+      if (exact.over && !flood(grid, paper, seed).open) return { ok: false, reason: "large" };
+      // Back out over the paper the widening took.
+      grow(grid, region.region, Math.ceil(reach), paper);
+    }
   }
+  if (region.over) return { ok: false, reason: "large" };
   if (region.open) return { ok: false, reason: "open" };
   // Then under the ink, so no paper shows between the two, but only as far
   // as its centreline: past it the fill would show beyond the outline's
@@ -481,7 +654,7 @@ export function bucketFill(req: FillRequest): FillResult {
   const core = rasterInk(grid, req.ink, CORE_SHARE);
   let widest = 0;
   for (const line of req.ink) widest = Math.max(widest, line.radius);
-  spread(grid, region.region, Math.ceil(widest * scale) + 1, (k) => mask[k] === 1 && !core[k]);
+  spread(grid, region.region, Math.ceil(widest * scale) + 1, (k) => isInk(k) && !core[k]);
   spread(grid, region.region, 1, (k) => core[k] === 1);
   let cells = 0;
   for (let k = 0; k < region.region.length; k++) cells += region.region[k];
@@ -498,6 +671,12 @@ export function bucketFill(req: FillRequest): FillResult {
   for (let i = 0; i < simple.length; i += 2) outline.push(simple[i] / scale, simple[i + 1] / scale);
   outline.push(outline[0], outline[1]);
   return { ok: true, outline, area: cells / (scale * scale) };
+}
+
+/** Whether each cell is farther than `limit` from the ink, from one pass over the whole grid ({@link inkDistance}). */
+function farFrom(grid: FillGrid, mask: Uint8Array, limit: number): (k: number) => boolean {
+  const dist = inkDistance(grid, mask);
+  return (k) => dist[k] > limit;
 }
 
 /** The free cell nearest (i, j) within `radius` cells (a square spiral), or -1. */

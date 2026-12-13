@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
+
 ## [3.1.0] - 2026-12-11
 
 ### Added
