@@ -36,7 +36,6 @@ scripts/ui-gallery/pulled/
 
 # The maintainer's working notes, research and design tools. Kept on disk for
 # local work (and Claude Code sessions), never published.
-/AGENTS.md
 /CLAUDE.md
 /TASKS.md
 /PLAN.md

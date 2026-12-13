@@ -17,6 +17,7 @@ export const STEPS = [
   { name: "typecheck", script: "typecheck" },
   { name: "test", script: "test" },
   { name: "build", script: "bundle" },
+  { name: "changelog", script: "check:changelog" },
 ];
 
 /** Heaviest steps first so parallel runs start the long poles at t=0. */

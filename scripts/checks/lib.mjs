@@ -284,3 +284,36 @@ export function classCollisions({ base, theirs, ours }) {
   }
   return collisions.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Files a plugin user can notice a change in: the code and the stylesheet. */
+export function isUserFacing(file) {
+  return (file.startsWith("src/") && !file.endsWith(".d.ts")) || file === "styles.css";
+}
+
+/**
+ * The text of CHANGELOG.md's `## [Unreleased]` section, without its heading
+ * and with blank lines and trailing spaces dropped, or "" when there is none.
+ */
+export function unreleasedSection(changelog) {
+  const lines = changelog.split(/\r?\n/);
+  const start = lines.findIndex((line) => /^## \[Unreleased\]/i.test(line));
+  if (start < 0) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^## /.test(line));
+  return (end < 0 ? rest : rest.slice(0, end))
+    .map((line) => line.trimEnd())
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+/**
+ * The user-facing files a branch changed without saying so in CHANGELOG.md:
+ * empty when it changed none, or when its `[Unreleased]` section differs from
+ * the one where it parted from the base.
+ */
+export function changelogMissing({ changed, changelogBefore, changelogAfter }) {
+  const facing = changed.filter(isUserFacing);
+  if (facing.length === 0) return [];
+  if (unreleasedSection(changelogBefore) !== unreleasedSection(changelogAfter)) return [];
+  return facing.sort();
+}

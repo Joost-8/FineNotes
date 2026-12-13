@@ -44,3 +44,10 @@ export function classCollisions(sheets: {
   theirs: string;
   ours: string;
 }): ClassCollision[];
+export function isUserFacing(file: string): boolean;
+export function unreleasedSection(changelog: string): string;
+export function changelogMissing(branch: {
+  changed: string[];
+  changelogBefore: string;
+  changelogAfter: string;
+}): string[];
