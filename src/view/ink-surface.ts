@@ -13,6 +13,8 @@ import {
   alignMove,
 } from "../canvas/align-snap";
 import { t, tn } from "../i18n/translate";
+import { cardFrame, writeCard } from "../model/sticky-card";
+import { syncCard, focusCard } from "./sticky-card";
 /**
  * The notebook's drawing surface: the part of `InkView` the pen touches.
  *
@@ -7726,6 +7728,7 @@ export class InkSurface {
         }
         if (this.viewDoc.activeElement !== input && input.value !== textBox.text)
           input.value = textBox.text;
+        syncCard(root, input, scale, this.callbacks.isLocked?.() === true);
         this.renderShownText(view, textBox.text);
         // Mid-zoom a box keeps the layout it last had and is scaled whole from
         // it; it is laid out again once the zoom rests. Not the box being typed
@@ -8413,6 +8416,10 @@ export class InkSurface {
       el.addEventListener("pointerdown", (event) => this.startTextScale(view, key, corner, event));
     }
     knob.addEventListener("pointerdown", (event) => this.startTextTurn(view, key, event));
+    root.addEventListener("focusin", (event) => {
+      if (this.heldText === view && event.target !== input && root.hasClass("has-sticky-card"))
+        this.letGoOfText();
+    });
     // In the capture phase: before the textarea's own handler, which stops it.
     root.addEventListener("pointerdown", (event) => this.pressHeldText(view, key, event), {
       capture: true,
@@ -8483,6 +8490,7 @@ export class InkSurface {
    */
   private pressHeldText(view: TextBoxView, key: string, event: PointerEvent): void {
     // A handle, a link or a checkbox in the text keeps its own press.
+    if ((event.target as Element | null)?.closest(".goodobsidian-sticky-card button")) return;
     const press = heldPress({
       held: this.heldText === view,
       locked: this.callbacks.isLocked?.() === true,
@@ -8836,6 +8844,7 @@ export class InkSurface {
 
   /** Focus a text box without letting the browser scroll anything to reveal it. */
   private focusTextBox(input: HTMLTextAreaElement): void {
+    if (focusCard(input)) return;
     const snapshot = this.scrollSnapshot();
     input.focus({ preventScroll: true });
     this.holdScroll(input, snapshot);
@@ -10042,6 +10051,12 @@ export class InkSurface {
   /** Whether a sticky note waits to be placed (`armStickyNote`). */
   get stickyArmed(): boolean {
     return this.stickyPlace !== null;
+  }
+
+  addStickyCard(index: number, at: Pt): void {
+    const box = this.pageLayout.boxes[index];
+    if (box && !this.callbacks.isLocked?.())
+      this.addTextBox(box, cardFrame(box, at), undefined, writeCard("", ""));
   }
 
   /** Place the waiting sticky note at a client point, if it is on a page. */
@@ -12741,7 +12756,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * Create and focus a persistent text box with the given page-local frame:
    * a box of its own, or the text of the sticky note `onSticky`.
    */
-  private addTextBox(box: PageBox, frame: TextBoxFrame, onSticky?: string): void {
+  private addTextBox(box: PageBox, frame: TextBoxFrame, onSticky?: string, initialText = ""): void {
     const page = this.pageAt(box.index);
     if (!page) return;
     const textBox: TextBoxElement = {
@@ -12751,7 +12766,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       w: frame.w,
       ...(frame.h !== undefined ? { h: frame.h } : {}),
       ...(frame.fit ? { fit: true as const } : {}),
-      text: "",
+      text: initialText,
       // The Text tool's own style (colour, size, font…), not the pen's colour.
       ...textStyleOf(this.toolState.textStyle ?? DEFAULT_TEXT_STYLE),
       ...(onSticky !== undefined ? { onSticky } : {}),
@@ -15744,7 +15759,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const measured = view
       ? view.root.offsetHeight / this.unitScale
       : textBox.fontSize * lineHeightOf(textBox) + 2 * textInset(textBox).y;
-    return textBoxFrame(textBox, measured);
+    const frame = textBoxFrame(textBox, measured);
+    return view?.root.hasClass("is-card-folded") ? { ...frame, h: 14 * 2.45 } : frame;
   }
 
   /** What a text box covers on the page: its frame, or the upright box around it turned. */
@@ -24252,6 +24268,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Finish editing the focused text box, if there is one (the blur handler does the rest). */
   private blurTextBox(by = "finish"): void {
+    this.textBoxesEl.querySelector<HTMLElement>(".goodobsidian-sticky-card :focus")?.blur();
     const view = this.editingTextView();
     if (view) this.blurTextInput(view.input, by);
   }

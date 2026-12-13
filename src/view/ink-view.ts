@@ -2347,7 +2347,7 @@ export class InkView extends TextFileView {
    * A sticky note of `color` waits for a tap on a page, which sticks it
    * there (null: it waits no more). The sticky notes button is on meanwhile.
    */
-  private armStickyNote(color: string | null): void {
+  private armStickyNote(color: string | null, card = false): void {
     const surface = this.surface;
     if (!surface || (color !== null && (this.isProtected() || this.refuseOnPdfTab()))) return;
     surface.armStickyNote(
@@ -2355,7 +2355,9 @@ export class InkView extends TextFileView {
         ? null
         : (index, at) => {
             this.toolbar?.setStickyArmed(false);
-            this.insertStickyNote(color, index, at);
+            if (card) {
+              if (!this.isProtected() && !this.refuseOnPdfTab()) surface.addStickyCard(index, at);
+            } else this.insertStickyNote(color, index, at);
           },
     );
     this.toolbar?.setStickyArmed(color !== null);
@@ -5238,7 +5240,7 @@ export class InkView extends TextFileView {
           if (!this.isProtected() && this.file)
             this.plugin.openStickerPicker(this.imageMenuContext());
         },
-        onStickyColor: (color) => this.armStickyNote(color),
+        onStickyColor: (color, card) => this.armStickyNote(color, card),
         onStickyCancel: () => this.armStickyNote(null),
         onLayout: (layout) => this.plugin.saveToolbarLayout(layout),
         onLeavePdfTab: () => this.showTab(NOTES_TAB),
