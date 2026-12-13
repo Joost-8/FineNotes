@@ -117,16 +117,16 @@ describe("the surface's sums for a block", () => {
 
   it("rings the drawing of the page opened, else the page", () => {
     const box = { x: 100, y: 1000, width: 800, height: 400 };
-    const view = { scale: 0.5, offsetX: 10, scrollY: 900 };
-    expect(flashRing(box, null, view)).toEqual({ left: 60, top: 50, width: 400, height: 200 });
-    expect(flashRing(box, { minX: 100, minY: 100, maxX: 300, maxY: 200 }, view)).toEqual({
-      left: 100,
-      top: 90,
+    const scale = 0.5;
+    expect(flashRing(box, null, scale)).toEqual({ left: 50, top: 500, width: 400, height: 200 });
+    expect(flashRing(box, { minX: 100, minY: 100, maxX: 300, maxY: 200 }, scale)).toEqual({
+      left: 90,
+      top: 540,
       width: 120,
       height: 70,
     });
     // A dot of ink still gets a ring one can see.
-    expect(flashRing(box, { minX: 5, minY: 5, maxX: 6, maxY: 6 }, view).width).toBe(40);
+    expect(flashRing(box, { minX: 5, minY: 5, maxX: 6, maxY: 6 }, scale).width).toBe(40);
   });
 });
 
