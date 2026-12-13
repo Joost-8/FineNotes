@@ -23,5 +23,5 @@ Tested on: <!-- e.g. iPad Air + Apple Pencil 2, Galaxy Tab S9 + S Pen, desktop w
 <!-- What you could not check (a device, a platform, a case), or "nothing". -->
 
 - [ ] `npm run gates` passes
-- [ ] Read the section of [docs/TRAPS.md](../blob/main/docs/TRAPS.md) for the area I changed
+- [ ] Read the section of [docs/TRAPS.md](https://github.com/Joost-8/FineNotes/blob/main/docs/TRAPS.md) for the area I changed
 - [ ] Tests, English strings and a `CHANGELOG.md` line under `[Unreleased]` updated, or not needed

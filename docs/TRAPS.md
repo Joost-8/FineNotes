@@ -170,7 +170,9 @@ of the code read [ARCHITECTURE.md](ARCHITECTURE.md); for what a screen may look 
   with the page and the frame border is an outline, or the same box wraps at different words at
   different zooms.
 - **English strings live in TypeScript (`src/i18n/en/`).** The other languages are JSON files in
-  `src/i18n/locales/`, and every key must exist in every language (`npm run languages:check`).
+  `src/i18n/locales/`; a key a language lacks shows in English, so add new strings in English only.
+  `npm run languages:check` lists what each language lacks, and fails on a key English no longer
+  has (rename a key everywhere at once).
 - **Check a "fits" against the language with the longest words, not English.** Any button or row
   that shows a translated name sets `white-space: normal` itself.
 - **Edit a tip in `guide/NN-*.md` only.** `guide/tips.md` and `src/model/finenotes-guide-data.ts`

@@ -57,8 +57,9 @@ files call; CI fails if a capped file grows past its limit.
 - `src/audio/`: recordings and on-device transcription (whisper.cpp built to
   WASM by `scripts/whisper-runtime/`).
 - `src/export/`, `src/search/`, `src/import/`.
-- `src/i18n/`: English strings in TypeScript; 42 more languages in `locales/`.
-  `npm run languages:check` reports missing keys.
+- `src/i18n/`: English strings in TypeScript; 42 more languages in
+  `src/i18n/locales/`, where a missing key falls back to English.
+  `npm run languages:check` reports what each language lacks.
 
 ## How a stroke flows
 
