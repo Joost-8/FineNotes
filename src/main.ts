@@ -3170,8 +3170,7 @@ export default class GoodObsidianPlugin extends Plugin {
       ...this.popoutBodies,
     ],
     apply: () => {
-      const traits = this.eink.traits;
-      for (const view of this.openNotebooks()) view.setDevice(traits);
+      for (const view of this.openNotebooks()) view.setDevice(this.eink.traits);
     },
   });
 
