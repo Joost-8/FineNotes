@@ -73,7 +73,9 @@ describe("E-ink screen on this device", () => {
       on: true,
       model: "NoteAir3C",
       modelApi: true,
+      profile: "boox",
     });
+    expect(screen.traits.stillMotion).toBe(true);
   });
 
   it("stays off on another tablet", async () => {
@@ -91,7 +93,13 @@ describe("E-ink screen on this device", () => {
     const none = new EinkScreen(host().h);
     none.start(undefined);
     expect(none.on).toBe(false);
-    expect(none.report()).toEqual({ choice: "auto", on: false, model: null, modelApi: false });
+    expect(none.report()).toEqual({
+      choice: "auto",
+      on: false,
+      model: null,
+      modelApi: false,
+      profile: null,
+    });
 
     const refused = new EinkScreen(host().h);
     const failed = Promise.reject(new Error("denied"));

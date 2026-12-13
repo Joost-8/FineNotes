@@ -3169,8 +3169,9 @@ export default class GoodObsidianPlugin extends Plugin {
       ...(typeof document === "undefined" ? [] : [document.body]),
       ...this.popoutBodies,
     ],
-    apply: (on) => {
-      for (const view of this.openNotebooks()) view.setEinkScreen(on);
+    apply: () => {
+      const traits = this.eink.traits;
+      for (const view of this.openNotebooks()) view.setDevice(traits);
     },
   });
 

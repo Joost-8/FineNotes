@@ -259,6 +259,7 @@ export default defineConfig({
         "src/input/pen-rejoin.ts",
         "src/input/sample-rate.ts",
         "src/canvas/eink-paper.ts",
+        "src/devices/**",
         "src/input/stylus-touch.ts",
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",
