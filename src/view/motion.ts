@@ -67,3 +67,20 @@ export function springCurve(spring: Spring, fallback: string): string {
     CSS.supports("transition-timing-function", "linear(0, 1)");
   return linearEasing ? springEasing(spring) : fallback;
 }
+
+/** Read the panel's current rendered horizontal translation (px) from its computed transform. */
+export function currentTranslateX(el: HTMLElement): number {
+  const transform = el.ownerDocument.defaultView?.getComputedStyle(el).transform;
+  if (!transform || transform === "none") return 0;
+  const m2d = transform.match(/^matrix\(([^)]+)\)$/);
+  if (m2d) {
+    const parts = m2d[1].split(",").map(Number);
+    return Number.isFinite(parts[4]) ? parts[4] : 0;
+  }
+  const m3d = transform.match(/^matrix3d\(([^)]+)\)$/);
+  if (m3d) {
+    const parts = m3d[1].split(",").map(Number);
+    return Number.isFinite(parts[12]) ? parts[12] : 0;
+  }
+  return 0;
+}

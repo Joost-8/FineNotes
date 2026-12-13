@@ -1264,6 +1264,17 @@ select.goodobsidian-choice-select {
   background: var(--gob-desk);
 }
 
+.goodobsidian-surface.is-gliding {
+  overflow: visible;
+}
+
+/* The canvases and scroll layer glide together, clear of the HUD pills. */
+.goodobsidian-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
 /* The row under the tool bar: page sidebar (when open) beside the surface.
    Matches the desk background so gliding the surface when a side panel opens
    or closes never flashes dark bars on either edge. */
@@ -1272,6 +1283,7 @@ select.goodobsidian-choice-select {
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
+  overflow: hidden;
   background: var(--gob-desk);
 }
 
@@ -1451,11 +1463,13 @@ select.goodobsidian-choice-select {
   display: none;
 }
 
-/* Sliding out: already out of the layout, so the page widens under it. */
-.goodobsidian-pagesidebar.is-closing {
+/* Sliding in or out: out of the layout, so the page glides full-width under it. */
+.goodobsidian-pagesidebar.is-closing,
+.goodobsidian-pagesidebar.is-opening {
   position: absolute;
   z-index: 15;
   inset: 0 auto 0 0;
+  will-change: transform;
 }
 
 /* Header (title · ✕) and segmented switch pinned above the scroll body. */
@@ -12592,6 +12606,26 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
   right: 0;
   bottom: 0;
   pointer-events: none;
+  will-change: transform;
+}
+
+/* Sliding in: out of the layout until it lands, so the page glides full-width under it. */
+.goodobsidian-searchpanel.is-sidebar.is-opening {
+  position: absolute;
+  z-index: 15;
+  top: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.goodobsidian-searchpanel.is-sidebar.is-sliding {
+  will-change: transform;
+}
+
+/* Hide the caret mid-slide so it never trails the moving field, while keeping
+   focus so the iPad keyboard opens at once. */
+.goodobsidian-searchpanel.is-sidebar.is-sliding input[type="search"] {
+  caret-color: transparent;
 }
 
 .goodobsidian-searchpanel-top {
