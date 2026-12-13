@@ -8700,7 +8700,8 @@ export class InkSurface {
       this.textFrameDrag = null;
       end();
       this.syncTextBoxes();
-      this.reportTextAnchor();
+      // A corner scales the font size too: the pill shows it now (#494).
+      this.reportTextEditing();
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onEnd);
