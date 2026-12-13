@@ -7,6 +7,8 @@ import {
   grow,
   inkDistance,
   insidePolygon,
+  lazyInk,
+  nearInkFree,
   polygonArea,
   rasterInk,
   simplifyClosed,
@@ -271,5 +273,115 @@ describe("the parts", () => {
     expect(insidePolygon(sq, 5, 5)).toBe(true);
     expect(insidePolygon(sq, 15, 5)).toBe(false);
     expect(polygonArea(sq)).toBe(100);
+  });
+});
+
+describe("bucketFill with a size limit (a scribble's fill)", () => {
+  /** A seeded pseudo-random number in [0, 1), so a failure can be replayed. */
+  function random(seed: number): () => number {
+    let x = seed;
+    return () => {
+      x = (x * 1103515245 + 12345) % 2147483648;
+      return x / 2147483648;
+    };
+  }
+
+  // A small square with a gap, inside a large closed one, beside a circle
+  // and a loose line: every way a flood can end.
+  const INK = [
+    ...square(30, 30, 240, 0, 1.5),
+    ...square(80, 80, 40, 6, 1.5),
+    circle(200, 170, 25, 48, 1.5),
+    line([140, 230, 170, 250, 200, 240], 1.5),
+  ];
+
+  it("works out the same distance to the ink as the whole-grid pass", () => {
+    const next = random(7);
+    const grid = { w: 61, h: 47, scale: 1 };
+    const mask = new Uint8Array(grid.w * grid.h);
+    for (let k = 0; k < mask.length; k++) mask[k] = next() < 0.03 ? 1 : 0;
+    const dist = inkDistance(grid, mask);
+    for (const limit of [0, 2, 3, 4, 7, 10, 12, 31]) {
+      const free = nearInkFree(grid, { mask, ensure: () => undefined }, limit);
+      const got = Array.from(mask, (_, k) => free(k));
+      expect(got, `limit ${limit}`).toEqual(Array.from(dist, (d) => d > limit));
+    }
+  });
+
+  it("draws the same ink a tile at a time as all at once", () => {
+    const grid = fillGrid(PAGE.width, PAGE.height, 50_000);
+    if (!grid) throw new Error("no grid");
+    const ink = [...INK, line([395, 5], 3), line([Number.NaN, 4, 10, 10, 12, 290], 2)];
+    const whole = rasterInk(grid, ink);
+    const lazy = lazyInk(grid, ink);
+    // Drawn a cell at a time from the far end, so a tile is drawn from any of its cells.
+    for (let k = whole.length - 1; k >= 0; k -= 7) {
+      const i = k % grid.w;
+      lazy.ensure(i, (k - i) / grid.w, i, (k - i) / grid.w);
+    }
+    lazy.ensure(0, 0, grid.w, grid.h);
+    expect(lazy.mask.some((v) => v === 1)).toBe(true);
+    expect(lazy.mask).toEqual(whole);
+  });
+
+  it("finds what it would without the limit, where the region is within it", () => {
+    const next = random(11);
+    const seen = { within: 0, refused: 0, ink: 0 };
+    for (let n = 0; n < 40; n++) {
+      const x = 20 + next() * 360;
+      const y = 20 + next() * 260;
+      const maxArea = 200 + next() * 70_000;
+      for (const gap of [0, 8, 20]) {
+        const whole = bucketFill({ ...PAGE, ink: INK, x, y, gap });
+        const limited = bucketFill({ ...PAGE, ink: INK, x, y, gap, maxArea });
+        const at = `(${x.toFixed(1)}, ${y.toFixed(1)}) gap ${gap} max ${maxArea.toFixed(0)}`;
+        if (whole.ok && whole.area <= maxArea) {
+          seen.within++;
+          expect(limited, at).toEqual(whole);
+        } else {
+          // Refused, or (tucked under the ink, just past the limit) the same
+          // region, which a scribble refuses by its area as before.
+          seen.refused++;
+          if (limited.ok) expect(limited, at).toEqual(whole);
+          if (!whole.ok && whole.reason === "ink") {
+            seen.ink++;
+            expect(limited, at).toEqual(whole);
+          }
+        }
+      }
+    }
+    // Every way through was tried.
+    expect(seen.within).toBeGreaterThan(5);
+    expect(seen.refused).toBeGreaterThan(5);
+    expect(seen.ink).toBeGreaterThan(0);
+  });
+
+  it("says large, not open, for a scribble on the open page, without flooding all of it", () => {
+    const result = bucketFill({ ...PAGE, ink: INK, x: 380, y: 290, gap: 8, maxArea: 500 });
+    expect(result).toEqual({ ok: false, reason: "large" });
+    const grid = fillGrid(PAGE.width, PAGE.height);
+    if (!grid) throw new Error("no grid");
+    const stopped = flood(grid, () => true, 0, 500);
+    expect(stopped.over).toBe(true);
+    expect(stopped.cells).toBeLessThan(510);
+  });
+
+  it("refuses the small square with a gap that lies inside the large closed one, as without the limit", () => {
+    // Without the limit the exact flood finds the large square closed
+    // and that is the region (too large for the scribble); never the small one.
+    const at = { x: 100, y: 100, gap: 8 };
+    const whole = bucketFill({ ...PAGE, ink: INK, ...at });
+    expect(whole.ok && whole.area).toBeGreaterThan(50_000);
+    expect(bucketFill({ ...PAGE, ink: INK, ...at, maxArea: 5000 })).toEqual({
+      ok: false,
+      reason: "large",
+    });
+  });
+
+  it("fills the small square with a gap on the open page within the limit", () => {
+    const ink = square(80, 80, 40, 6, 1.5);
+    const whole = bucketFill({ ...PAGE, ink, x: 100, y: 100, gap: 8 });
+    expect(whole.ok).toBe(true);
+    expect(bucketFill({ ...PAGE, ink, x: 100, y: 100, gap: 8, maxArea: 5000 })).toEqual(whole);
   });
 });
