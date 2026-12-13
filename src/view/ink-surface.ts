@@ -3564,7 +3564,7 @@ export class InkSurface {
     );
     renderer.highlighterAlpha = this.options.highlighterAlpha;
     renderer.paper = this.paper;
-    renderer.keepWetShown(this.options.einkScreen === true);
+    renderer.drawForEink(this.options.einkScreen === true);
     this.scroller.still = this.options.einkScreen === true;
     // A pan or scroll moves the dry layer rather than painting it again: on
     // a phone or tablet, whose compositor is always the GPU. Composited on
@@ -5293,7 +5293,7 @@ export class InkSurface {
   /** Draw for an e-ink screen, or not (the E-ink screen setting; see {@link InkSurfaceOptions.einkScreen}). */
   setEinkScreen(on: boolean): void {
     this.options.einkScreen = on;
-    this.renderer?.keepWetShown(on);
+    this.renderer?.drawForEink(on);
     // A fling, snap or glide under way lands; the next frame draws it there.
     this.scroller.still = on;
     this.requestFrame();
@@ -12529,7 +12529,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // A stroke that would erase as a scribble if the pen lifted now shows it
     // by its colour, so the moment it counts is plain while writing.
     const style = this.scribblePreview(box, builder)
-      ? { ...pen, color: scribbleWarningColor(pen.color) }
+      ? { ...pen, color: scribbleWarningColor(pen.color, this.options.einkScreen === true) }
       : pen;
     // A straightened highlight is traced afresh each frame: a new sample can
     // move where its runs bend. It has few samples, so that stays cheap.

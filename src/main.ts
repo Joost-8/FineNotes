@@ -1396,6 +1396,8 @@ export default class GoodObsidianPlugin extends Plugin {
       callback: () => void this.setDebugHud(!this.settings.debugHud, true),
     });
 
+    this.addCommand(this.eink.cleanCommand(t("notebooks.command.cleanEink")));
+
     this.addCommand({
       id: "copy-shape-diagnostics",
       name: t("notebooks.command.shapeDiagnostics"),

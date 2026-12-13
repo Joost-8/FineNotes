@@ -5,6 +5,8 @@ import {
   SCRIBBLE_WARNING_BLUE,
   SCRIBBLE_WARNING_RED,
   ScribblePreviewGate,
+  SCRIBBLE_WARNING_EINK_BLACK,
+  SCRIBBLE_WARNING_EINK_GREY,
   scribbleWarningColor,
 } from "../../src/ink/scribble-preview";
 
@@ -18,6 +20,32 @@ describe("scribbleWarningColor", () => {
   });
   it("is red for a colour it cannot read", () => {
     expect(scribbleWarningColor("not a colour")).toBe(SCRIBBLE_WARNING_RED);
+  });
+
+  describe("on an e-ink screen", () => {
+    it("is grey for dark ink: black, near-black, navy", () => {
+      for (const ink of ["#000000", "#1e1e1e", "#343a40", "#1a237e"]) {
+        expect(scribbleWarningColor(ink, true), ink).toBe(SCRIBBLE_WARNING_EINK_GREY);
+      }
+    });
+
+    it("is black for ink the panel shows as a grey or lighter: blue, red, grey, yellow, white", () => {
+      for (const ink of ["#1971c2", "#e03131", "#888888", "#fab005", "#ffffff"]) {
+        expect(scribbleWarningColor(ink, true), ink).toBe(SCRIBBLE_WARNING_EINK_BLACK);
+      }
+    });
+
+    it("is grey for a colour it cannot read", () => {
+      expect(scribbleWarningColor("not a colour", true)).toBe(SCRIBBLE_WARNING_EINK_GREY);
+    });
+
+    it("is one of the panel's 16 greys, so it is never dithered", () => {
+      for (const grey of [SCRIBBLE_WARNING_EINK_GREY, SCRIBBLE_WARNING_EINK_BLACK]) {
+        const level = Number.parseInt(grey.slice(1, 3), 16);
+        expect(level % 0x11).toBe(0);
+        expect(grey).toBe(`#${grey.slice(1, 3).repeat(3)}`);
+      }
+    });
   });
 });
 

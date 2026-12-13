@@ -435,6 +435,7 @@ export const notebooks = {
   "notebooks.command.zoomOut": "Zoom out",
   "notebooks.command.stylusOnly": "Turn Stylus-only mode on or off",
   "notebooks.command.debugOverlay": "Show or hide the input debug overlay",
+  "notebooks.command.cleanEink": "Clean the e-ink screen (clear ghosting)",
   "notebooks.command.shapeDiagnostics": "Copy shape diagnostics",
   "notebooks.command.changelog": "Show the changelog",
   "notebooks.menu.newNotebook": "New notebook",

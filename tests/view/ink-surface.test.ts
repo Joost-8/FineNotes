@@ -2345,6 +2345,7 @@ describe("the wet stroke", () => {
     const drawn: InkRun[][] = [];
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: pressure });
     const surface = surfaceWith({
+      options: {},
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
@@ -2394,6 +2395,7 @@ describe("the wet stroke", () => {
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
     const note = { id: "n1", path: "", x: 0, y: 0, w: 100, h: 100, sticky: { color: "#fde68a" } };
     const surface = surfaceWith({
+      options: {},
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
@@ -2493,6 +2495,7 @@ describe("show when a scribble will erase", () => {
     builder.add({ x: 0, y: 0, pressure: 0.5 });
     builder.add({ x: 10, y: 0, pressure: 0.5 });
     const surface = surfaceWith({
+      options: {},
       wetFrame: 7,
       wetTracer: null,
       wetRevision: -1,
@@ -4102,7 +4105,7 @@ describe("the E-ink screen setting on an open notebook", () => {
     const surface = surfaceWith({
       options: {},
       scroller,
-      renderer: { keepWetShown: (on: boolean) => shown.push(on) },
+      renderer: { drawForEink: (on: boolean) => shown.push(on) },
       requestFrame: () => frames++,
     });
     run(surface, "setEinkScreen", true);

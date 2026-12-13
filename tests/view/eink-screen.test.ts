@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { EINK_CLASS, EinkScreen, type EinkHost } from "../../src/view/eink-screen";
+import {
+  EINK_CLASS,
+  EINK_FLASH_CLASS,
+  EINK_FLASH_MS,
+  EinkScreen,
+  type EinkHost,
+  flashEinkScreen,
+} from "../../src/view/eink-screen";
 import { prefersReducedMotion, setEinkStill } from "../../src/view/motion";
 
 /** A body that records its classes, as Obsidian's `toggleClass` sets them. */
@@ -126,5 +133,43 @@ describe("E-ink screen on this device", () => {
     screen.stop();
     expect(boox.bodies[0].classes.has(EINK_CLASS)).toBe(false);
     expect(prefersReducedMotion(calm)).toBe(false);
+  });
+});
+
+describe("Clean the e-ink screen", () => {
+  it("covers the window black, then white, then takes the layer away", () => {
+    const steps: string[] = [];
+    const timers: Array<{ run: () => void; ms: number }> = [];
+    const layer = {
+      addClass: (cls: string) => steps.push(`add ${cls}`),
+      detach: () => steps.push("detach"),
+    };
+    const page = {
+      createDiv: (o: { cls: string }) => {
+        steps.push(`div ${o.cls}`);
+        return layer;
+      },
+    } as unknown as HTMLElement;
+    flashEinkScreen(page, (run, ms) => timers.push({ run, ms }));
+    expect(steps).toEqual([`div ${EINK_FLASH_CLASS}`]);
+    expect(timers.map((t) => t.ms)).toEqual([EINK_FLASH_MS]);
+    timers[0].run();
+    expect(steps).toEqual([`div ${EINK_FLASH_CLASS}`, "add is-white"]);
+    expect(timers.map((t) => t.ms)).toEqual([EINK_FLASH_MS, EINK_FLASH_MS]);
+    timers[1].run();
+    expect(steps.at(-1)).toBe("detach");
+  });
+});
+
+describe("the Clean the e-ink screen command", () => {
+  it("is offered only while FineNotes draws for e-ink", () => {
+    const device = host("off");
+    const screen = new EinkScreen(device.h);
+    const command = screen.cleanCommand("Clean");
+    expect(command.id).toBe("clean-eink-screen");
+    expect(command.name).toBe("Clean");
+    expect(command.checkCallback(true)).toBe(false);
+    screen.set("on");
+    expect(command.checkCallback(true)).toBe(true);
   });
 });

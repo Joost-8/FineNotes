@@ -15,6 +15,33 @@ import { setEinkStill } from "./motion";
 /** The class on each window's body while FineNotes draws for e-ink; styles.css stops animations under it. */
 export const EINK_CLASS = "goodobsidian-eink";
 
+/** The full-window layer "Clean the e-ink screen" flashes black, then white ({@link flashEinkScreen}). */
+export const EINK_FLASH_CLASS = "goodobsidian-eink-flash";
+
+/**
+ * How long the flash holds black, and then white, ms: long enough for a
+ * slow panel to draw each whole before the next, or it may merge the two.
+ */
+export const EINK_FLASH_MS = 300;
+
+/**
+ * Clear the ghosts an e-ink panel has gathered: every px driven fully to
+ * black and then to white, as an e-reader's full refresh does, and then
+ * the window as it was. A web page cannot ask the panel for its own full
+ * refresh (that is up to Obsidian's app), so this is the next best thing.
+ * The layer takes no taps.
+ */
+export function flashEinkScreen(
+  body: HTMLElement,
+  later: (run: () => void, ms: number) => void,
+): void {
+  const layer = body.createDiv({ cls: EINK_FLASH_CLASS });
+  later(() => {
+    layer.addClass("is-white");
+    later(() => layer.detach(), EINK_FLASH_MS);
+  }, EINK_FLASH_MS);
+}
+
 /** Where this device keeps its choice (`App.loadLocalStorage`, never synced). */
 export const EINK_STORAGE_KEY = "goodobsidian:eink-screen";
 
@@ -96,6 +123,29 @@ export class EinkScreen {
     setEinkStill(on);
     for (const body of this.host.bodies()) body.toggleClass(EINK_CLASS, on);
     this.host.apply(on);
+  }
+
+  /**
+   * The command "Clean the e-ink screen" ({@link flashEinkScreen}), in the
+   * window in use; offered only while FineNotes draws for e-ink, as
+   * elsewhere it is a flash for nothing.
+   */
+  cleanCommand(name: string): {
+    id: string;
+    name: string;
+    checkCallback: (checking: boolean) => boolean;
+  } {
+    return {
+      id: "clean-eink-screen",
+      name,
+      checkCallback: (checking) => {
+        if (!this.on) return false;
+        if (checking) return true;
+        const win = activeWindow;
+        flashEinkScreen(win.document.body, (run, ms) => win.setTimeout(run, ms));
+        return true;
+      },
+    };
   }
 
   /** Turn everything back as it was (the plugin unloads). */
