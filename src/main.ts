@@ -102,8 +102,7 @@ import { openLearnWindowOnce } from "./view/learn-window";
 import { fullScreenGroups, parseFullScreen, storedFullScreen } from "./view/full-screen-model";
 import { findStatusBar, statusBarHidden, SystemStatusBar } from "./view/system-status-bar";
 import { EINK_STORAGE_KEY, EinkScreen } from "./view/eink-screen";
-import { ExtensionHost } from "./api/extension-host";
-import { afterPainted } from "./view/after-painted";
+import { createExtensionApi, installExtensionApi } from "./view/extension-wiring";
 import { type PillDock, parsePillDock } from "./view/pill-dock-model";
 import { type BarDock, parseBarDock, pillAfterBarMove } from "./view/bar-dock-model";
 import { initToolbarLock } from "./view/toolbar-lock";
@@ -712,7 +711,7 @@ export default class GoodObsidianPlugin extends Plugin {
     });
     this.installFullScreen();
     this.installEink();
-    this.installExtensionApi();
+    installExtensionApi(this, this.api);
     // The chosen speech model shows under Settings › Models on this device from the start.
     this.speech.store();
     await this.setUpKeyStore();
@@ -3164,19 +3163,8 @@ export default class GoodObsidianPlugin extends Plugin {
   /** The popout windows' bodies, which take the e-ink class as the main one does. */
   private readonly popoutBodies = new Set<HTMLElement>();
 
-  /** The extension API, at `app.plugins.plugins.finenotes.api` (`api/`, CONTRIBUTING.md). */
-  readonly api = new ExtensionHost({
-    active: () => this.app.workspace.getActiveViewOfType(InkView)?.apiState() ?? null,
-    later: (deliver) => void afterPainted(activeWindow, deliver),
-    log: (message, error) => console.warn(message, error),
-    settingsChanged: () => this.settingTab?.update(),
-  });
-
-  private installExtensionApi(): void {
-    const changed = () => this.api.viewChanged(this.app.workspace.getActiveFile()?.path ?? null);
-    this.registerEvent(this.app.workspace.on("active-leaf-change", changed));
-    this.register(() => this.api.unload());
-  }
+  /** The extension API, at `app.plugins.plugins.finenotes.api` (`view/extension-wiring.ts`). */
+  readonly api = createExtensionApi(this.app, () => this.settingTab);
 
   /** The E-ink screen setting on this device (`view/eink-screen.ts`). */
   readonly eink = new EinkScreen({
