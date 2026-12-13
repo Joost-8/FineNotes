@@ -1845,3 +1845,43 @@ describe("the side button in the air on a WebView with no hovering moves (discus
     controller.detach();
   });
 });
+
+describe("how often the pen is sampled (sample-rate.ts)", () => {
+  /** A pen stroke of `samples` samples `gapMs` apart, one an event, as the AiPaper Mini sends them. */
+  function write(rig: Rig, id: number, t0: number, samples: number, gapMs: number): void {
+    rig.pen("pointerdown", id, { x: 10, y: 10, t: t0 });
+    for (let i = 1; i < samples; i++) {
+      const at = { x: 10 + i * 3, y: 10, t: t0 + i * gapMs };
+      rig.pen("pointermove", id, { ...at, coalesced: [at] });
+    }
+    rig.pen("pointerup", id, { x: 10 + samples * 3, y: 10, t: t0 + samples * gapMs });
+  }
+
+  it("learns a ~70 Hz pen as sparse from its strokes", () => {
+    const rig = new Rig();
+    expect(rig.controller.penSampleHz).toBeNull();
+    expect(rig.controller.penSparse).toBe(false);
+    for (let s = 0; s < 3; s++) write(rig, s + 1, s * 10_000, 40, 14);
+    expect(rig.controller.penSampleHz).toBe(71);
+    expect(rig.controller.penSparse).toBe(true);
+  });
+
+  it("does not take a 240 Hz pen for sparse", () => {
+    const rig = new Rig();
+    for (let s = 0; s < 3; s++) write(rig, s + 1, s * 10_000, 40, 1000 / 240);
+    expect(rig.controller.penSampleHz).toBe(240);
+    expect(rig.controller.penSparse).toBe(false);
+  });
+
+  it("learns nothing from a mouse", () => {
+    const rig = new Rig();
+    for (let s = 0; s < 3; s++) {
+      const t0 = s * 10_000;
+      rig.fire("pointerdown", 1, "mouse", { x: 0, y: 0, t: t0 });
+      for (let i = 1; i < 40; i++)
+        rig.fire("pointermove", 1, "mouse", { x: i, y: 0, t: t0 + i * 14 });
+      rig.fire("pointerup", 1, "mouse", { x: 40, y: 0, t: t0 + 600 });
+    }
+    expect(rig.controller.penSampleHz).toBeNull();
+  });
+});

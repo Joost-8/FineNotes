@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { EINK_CHOICES, einkOn, isEinkModel, parseEinkChoice } from "../../src/model/eink";
+import {
+  EINK_CHOICES,
+  drawsAheadOfPen,
+  einkOn,
+  isEinkModel,
+  parseEinkChoice,
+} from "../../src/model/eink";
 
 describe("e-ink choice", () => {
   it("keeps on and off, and reads anything else as auto", () => {
@@ -16,6 +22,15 @@ describe("e-ink choice", () => {
     expect(einkOn("auto", false)).toBe(false);
     expect(einkOn("on", false)).toBe(true);
     expect(einkOn("off", true)).toBe(false);
+  });
+});
+
+describe("drawing ahead of the pen", () => {
+  it("follows the setting, and never draws ahead on e-ink", () => {
+    expect(drawsAheadOfPen(true, false)).toBe(true);
+    expect(drawsAheadOfPen(false, false)).toBe(false);
+    expect(drawsAheadOfPen(true, true)).toBe(false);
+    expect(drawsAheadOfPen(false, true)).toBe(false);
   });
 });
 
@@ -53,6 +68,16 @@ describe("e-ink models", () => {
     ]) {
       expect(isEinkModel(model), model).toBe(true);
     }
+  });
+
+  it("knows Viwoods tablets by the maker's name", () => {
+    for (const model of ["Viwoods AiPaper Mini", "Viwoods AiPaper", "VIWOODS AiPaper Reader"]) {
+      expect(isEinkModel(model), model).toBe(true);
+    }
+    // The name must lead: a model that only mentions it somewhere is not one.
+    expect(isEinkModel("AiPaper")).toBe(false);
+    expect(isEinkModel("Viwoodsy Tab")).toBe(false);
+    expect(isEinkModel("Not a Viwoods")).toBe(false);
   });
 
   it("does not take phones and tablets with a similar word for one", () => {

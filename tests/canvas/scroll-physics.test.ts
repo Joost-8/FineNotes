@@ -881,3 +881,87 @@ describe("speed", () => {
     expect(s.speed).toBe(0);
   });
 });
+
+describe("KineticScroller: still, for an e-ink screen", () => {
+  /** A hard flick up the page, released at t = 80. */
+  function flick(s: KineticScroller, step = 60): void {
+    s.dragStart(500, 600, 0);
+    for (let i = 1; i <= 5; i++) s.dragMove(500, 600 - i * step, i * 16);
+    s.dragEnd(80);
+  }
+
+  it("follows the finger, then stops where it lifts, with no fling", () => {
+    const s = tallNarrow();
+    s.still = true;
+    flick(s);
+    expect(s.position.y).toBeCloseTo(300, 5);
+    expect(s.isAnimating).toBe(false);
+    expect(s.step(100)).toBe(false);
+    expect(s.position.y).toBeCloseTo(300, 5);
+  });
+
+  it("still reports how fast the finger let go, so a flick can turn a page", () => {
+    const s = tallNarrow();
+    s.still = true;
+    flick(s);
+    expect(s.velocity.y).toBeGreaterThan(1);
+  });
+
+  it("stretches past an edge under the finger, and lands on the edge when it lifts", () => {
+    const s = tallNarrow();
+    s.still = true;
+    s.dragStart(500, 300, 0);
+    s.dragMove(500, 500, 16);
+    expect(s.position.y).toBeLessThan(0);
+    expect(s.isOverscrolled).toBe(true);
+    s.dragEnd(400);
+    expect(s.position.y).toBe(0);
+    expect(s.isAnimating).toBe(false);
+  });
+
+  it("lands a glide and a snap at once", () => {
+    const s = tallNarrow();
+    s.still = true;
+    s.glideTo(0, 1500, 0);
+    expect(s.position.y).toBe(1500);
+    expect(s.isGliding).toBe(false);
+    expect(s.isAnimating).toBe(false);
+    s.snapTo(null, 900, 10);
+    expect(s.position.y).toBe(900);
+    expect(s.isAnimating).toBe(false);
+    expect(s.remaining).toBeNull();
+    // Clamped as a moving one would have come to rest.
+    s.snapTo(null, 99999, 20);
+    expect(s.position.y).toBe(3000 - 820);
+  });
+
+  it("lets a wheel's stretch go straight back to the edge", () => {
+    const s = tallNarrow();
+    s.still = true;
+    s.stretchTo(0, -80);
+    s.release(0);
+    expect(s.position.y).toBe(0);
+    expect(s.isAnimating).toBe(false);
+  });
+
+  it("lands a movement under way when it is turned on", () => {
+    const s = tallNarrow();
+    s.glideTo(0, 1500, 0);
+    s.step(50);
+    expect(s.isGliding).toBe(true);
+    s.still = true;
+    expect(s.position.y).toBe(1500);
+    expect(s.isAnimating).toBe(false);
+  });
+
+  it("moves again as before once turned off", () => {
+    const s = tallNarrow();
+    s.still = true;
+    s.still = false;
+    flick(s);
+    expect(s.isAnimating).toBe(true);
+    const lifted = s.position.y;
+    settle(s, 80);
+    expect(s.position.y).toBeGreaterThan(lifted);
+  });
+});

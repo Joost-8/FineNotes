@@ -8,6 +8,15 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- **E-ink screen knows Viwoods tablets** (discussion #309): Auto now turns it on for a Viwoods, such as the AiPaper Mini, as it does for a Boox.
+- **E-ink screen holds the page still**: the page stops where the finger lifts instead of coasting on; a page turn, a jump to a page, the spring back from an edge and a zoom land at once instead of gliding; FineNotes' bars, menus and dialogs lose their frosted glass and soft shadows and float on a thin line instead; and Draw ahead of the pen stays off, as its tail ghosted. A pull past the last page still adds one, and a flick still turns a page.
+
+### Fixed
+
+- **Smoother curves from a slow Android pen**: a pen that reaches Obsidian fewer than 100 times a second (a Viwoods AiPaper Mini's arrives about 70 times) had its fast curves drawn as straight pieces. FineNotes now learns the pen's rate from its strokes and fills the curve in between its samples, as it does where no in-between samples come at all. Copy shape diagnostics shows the rate it learned. The iPad is unchanged.
+
 ## [3.1.0] - 2026-12-11
 
 ### Added

@@ -36,14 +36,30 @@ const BOOX_MODELS: readonly RegExp[] = [
   /^(poke|leaf|palma|page|max ?lumi|kon-?tiki|darwin|lomonosov)\s?\d*[a-z]?( ?pro| ?c)?$/,
 ];
 
-/** Whether `model` is an e-ink device FineNotes knows: an Onyx BOOX. */
+/**
+ * Viwoods tablets, which carry the maker's name in the model: an AiPaper
+ * Mini reports "Viwoods AiPaper Mini". Every Viwoods is an e-ink one.
+ */
+const VIWOODS_MODELS: readonly RegExp[] = [/^viwoods\b.*$/];
+
+/** Whether `model` is an e-ink device FineNotes knows: an Onyx BOOX or a Viwoods. */
 export function isEinkModel(model: string | null | undefined): boolean {
   const name = (model ?? "").trim().toLowerCase();
   if (name === "") return false;
-  return BOOX_MODELS.some((pattern) => pattern.test(name));
+  return [...BOOX_MODELS, ...VIWOODS_MODELS].some((pattern) => pattern.test(name));
 }
 
 /** Whether FineNotes draws for an e-ink screen: the choice, or with "auto", the device. */
 export function einkOn(choice: EinkChoice, detected: boolean): boolean {
   return choice === "auto" ? detected : choice === "on";
+}
+
+/**
+ * Whether the pen's predicted samples are drawn ahead of the stroke ("Draw
+ * ahead of the pen", FineNotes#287): as the setting wants, never on e-ink.
+ * The tail is drawn and taken away again every frame, and px that turn
+ * black and back are what leave ghosts on an e-ink panel.
+ */
+export function drawsAheadOfPen(wanted: boolean, eink: boolean): boolean {
+  return wanted && !eink;
 }

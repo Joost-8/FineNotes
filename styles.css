@@ -2906,6 +2906,44 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
   animation: none;
 }
 
+/* E-ink, continued: no frosted glass and no soft shadows. A blur is redone
+   whenever what is under it changes and leaves a grey smear on the panel;
+   a shadow's gradient is dithered into noise. Surfaces are solid and float
+   on a crisp 1 px line instead. Rings that mark a choice are left alone:
+   only the elevation tokens change. The class is repeated to outrank the
+   look styles (`finenotes-style-*`), which set the same tokens. */
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink,
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink .theme-light,
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink .theme-dark,
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --gob-shadow-float: 0 0 0 1px var(--text-normal);
+  --gob-shadow-sheet: 0 0 0 1px var(--text-normal);
+  --gob-shadow-paper: 0 0 0 1px var(--text-normal);
+  --gob-shadow-raised: none;
+  --gob-blur: none;
+  --gob-frost: var(--background-primary);
+  --gob-pop-bg: var(--background-primary);
+  --gob-pill-bg: var(--background-primary);
+  --gob-bar-bg: var(--background-secondary);
+  --gob-side-bg: var(--background-secondary);
+}
+
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="goodobsidian-"],
+body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* "3 / 18" — bottom centre, out of the way of both the pill and the palm. */
 .goodobsidian-pageindicator {
   position: absolute;
