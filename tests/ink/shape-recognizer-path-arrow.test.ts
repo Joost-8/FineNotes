@@ -245,7 +245,8 @@ describe("pull back a little and hold: the retrace ends any path as it ends a li
       all += cases.length;
     }
     expect(snapped / all).toBeGreaterThanOrEqual(0.98);
-  });
+    // About 1.2 s alone, past 5 s under coverage beside 750 other files.
+  }, 30_000);
 
   it("snaps every path ended with one of the recording's real retraces", () => {
     const backs = realPullBacks();
