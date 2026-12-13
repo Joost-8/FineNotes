@@ -59,7 +59,11 @@ To try your build in a vault:
 CI runs the same steps as `npm run gates` on every push: the format check,
 lint, the review lint, the CSS lint, three merge checks (the coverage list, the
 size of the largest files, CSS class names), the language tables, the type
-check, the tests and the build. A pull request needs all of them green.
+check, the tests and the build. A pull request needs all of them green. It
+also needs a line under `## [Unreleased]` in `CHANGELOG.md` when it changes
+`src/` or `styles.css` (`npm run check:changelog`). A change users cannot
+notice, such as a refactor, gets the `no changelog` label from a maintainer
+instead.
 
 ## Android
 
@@ -136,6 +140,12 @@ Rules for Android work:
   GPL 3.0.
 
 ## Who is working on what
+
+New here? Start with an issue labelled
+[good first issue](https://github.com/Joost-8/FineNotes/labels/good%20first%20issue)
+(small and well understood) or
+[help wanted](https://github.com/Joost-8/FineNotes/labels/help%20wanted)
+(bigger, but agreed and open to anyone).
 
 An issue with an assignee is being worked on. Before starting on one, check
 that nobody is assigned to it, and say so in the issue (or open a draft pull

@@ -15,7 +15,11 @@ describe("the gates and CI", () => {
   const packageJson = JSON.parse(readFileSync("package.json", "utf8")) as {
     scripts: Record<string, string>;
   };
-  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  // CI is ci.yml, then the changelog check, which has its own workflow so a
+  // label change reruns only it.
+  const ci = [".github/workflows/ci.yml", ".github/workflows/changelog.yml"]
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
 
   it("runs only npm scripts that exist", () => {
     for (const step of STEPS) expect(packageJson.scripts, step.name).toHaveProperty(step.script);

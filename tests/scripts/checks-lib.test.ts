@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changelogMissing,
   classCollisions,
   classRules,
   countLines,
@@ -11,6 +12,7 @@ import {
   includeMatcher,
   overCaps,
   parseCoverageInclude,
+  unreleasedSection,
 } from "../../scripts/checks/lib.mjs";
 
 describe("parseCoverageInclude", () => {
@@ -287,5 +289,76 @@ describe("classCollisions", () => {
       "goodobsidian-a",
       "goodobsidian-b",
     ]);
+  });
+});
+
+describe("changelogMissing", () => {
+  const before = [
+    "# Changelog",
+    "",
+    "## [Unreleased]",
+    "",
+    "### Added",
+    "",
+    "- **Old thing.**",
+    "",
+    "## [3.1.0]",
+    "",
+    "- Released.",
+  ].join("\n");
+  const added = before.replace("- **Old thing.**", "- **Old thing.**\n- **New thing.**");
+
+  it("passes a branch that changed no code or styles", () => {
+    expect(
+      changelogMissing({
+        changed: ["docs/TRAPS.md", "tests/a.test.ts", "src/build.d.ts"],
+        changelogBefore: before,
+        changelogAfter: before,
+      }),
+    ).toEqual([]);
+  });
+
+  it("names the code and styles a branch changed with no new Unreleased line", () => {
+    expect(
+      changelogMissing({
+        changed: ["styles.css", "tests/b.test.ts", "src/view/toolbar.ts"],
+        changelogBefore: before,
+        changelogAfter: before,
+      }),
+    ).toEqual(["src/view/toolbar.ts", "styles.css"]);
+  });
+
+  it("passes when the Unreleased section gained a line", () => {
+    expect(
+      changelogMissing({
+        changed: ["src/main.ts"],
+        changelogBefore: before,
+        changelogAfter: added,
+      }),
+    ).toEqual([]);
+  });
+
+  it("does not count an edit to a released section, or blank lines", () => {
+    const released = before.replace("- Released.", "- Released, reworded.");
+    const spaced = before.replace("- **Old thing.**", "- **Old thing.**  \n\n");
+    for (const after of [released, spaced]) {
+      expect(
+        changelogMissing({
+          changed: ["src/main.ts"],
+          changelogBefore: before,
+          changelogAfter: after,
+        }),
+      ).toEqual(["src/main.ts"]);
+    }
+  });
+});
+
+describe("unreleasedSection", () => {
+  it("is empty without an Unreleased heading", () => {
+    expect(unreleasedSection("# Changelog\n\n## [1.0.0]\n\n- One.")).toBe("");
+  });
+
+  it("runs to the end of the file when no release follows", () => {
+    expect(unreleasedSection("## [Unreleased]\n\n- One.\n")).toBe("- One.");
   });
 });

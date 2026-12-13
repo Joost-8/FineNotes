@@ -11,9 +11,6 @@ FineNotes. Read these before changing code:
    Read the section for the area you touch.
 4. [docs/DESIGN.md](docs/DESIGN.md): for anything a user sees.
 
-If a `CLAUDE.md` file exists next to this one, you are in a maintainer's
-checkout: its rules come first.
-
 ## Rules that are never skipped
 
 - `npm run gates` passes before a pull request. It runs everything CI runs;
@@ -32,6 +29,6 @@ checkout: its rules come first.
   test on a device.
 - Changing a feature changes what hangs off it: its tests, its English
   strings in `src/i18n/`, and one line under `[Unreleased]` in
-  `CHANGELOG.md`.
+  `CHANGELOG.md` (CI checks it for any change to `src/` or `styles.css`).
 - No new dependency without asking in an issue first. Never copy code from
   projects whose licence is not compatible with the GPL 3.0.

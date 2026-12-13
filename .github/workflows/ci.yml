@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 # The steps across these parallel jobs match `npm run gates` (scripts/gates-lib.mjs)
-# in the same order; tests/scripts/gates-lib.test.ts fails when they differ.
+# in the same order, with changelog.yml's check last; tests/scripts/gates-lib.test.ts
+# fails when they differ.
 jobs:
   format-and-lint:
     name: Format & lint
