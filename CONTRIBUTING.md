@@ -20,6 +20,17 @@ use are what make it better.
 
 ## Working on the code
 
+Read these first; they save most review rounds:
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): where things are, and the
+  pure modules versus the Obsidian-facing code.
+- [docs/TRAPS.md](docs/TRAPS.md): bugs that were already made and fixed, by
+  area. Read the section for the area you touch.
+- [docs/DESIGN.md](docs/DESIGN.md): how the interface decides, for anything a
+  user sees.
+- [AGENTS.md](AGENTS.md), if you work with an AI coding agent: point it at
+  that file.
+
 You need Node 22 (see `.nvmrc`).
 
 ```
@@ -92,6 +103,13 @@ Rules for Android work:
   - Put new logic there, with tests.
   - Add each new pure module to the coverage `include` list in
     `vitest.config.mts`; otherwise it goes silently untested.
+- **Big files gain wiring, not behaviour.** `src/view/ink-surface.ts`,
+  `src/view/toolbar.ts`, `src/view/ink-view.ts`, `src/main.ts` and
+  `styles.css` are capped in size (`scripts/checks/file-size.json`, checked in
+  CI). New behaviour goes in a new module that they call.
+- **Changing a feature changes what hangs off it:** its tests, its English
+  strings (`src/i18n/`; the other languages are filled from them), and one
+  line under `[Unreleased]` in `CHANGELOG.md`.
 - **A warning is a failure.** `npm run lint` runs with `--max-warnings 0`.
   `npm run lint:review` enforces Obsidian's review rules, which plain lint does
   not.
@@ -127,6 +145,13 @@ request) so two people do not build the same thing.
 
 - Keep each pull request to one change, with tests for the logic.
 - Say how you tested it, and on which devices.
+- **A change to behaviour people already have** (what a gesture does, what
+  moves with what, a default) is agreed first: link the issue or discussion
+  where it was, or open the pull request as a draft and ask.
+- For anything a user sees, add screenshots in light and dark (see
+  [docs/DESIGN.md](docs/DESIGN.md)).
+- A change split over several pull requests says so in each ("Part of #N,
+  after #M"), so they can be reviewed and merged in order.
 - By contributing, you agree that your contribution is licensed under the
   project's licence, the [GNU General Public License v3.0 or later](LICENSE).
 
