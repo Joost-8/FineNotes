@@ -147,6 +147,19 @@ checked with you, since you have the device.
 - Nothing reaches outside the plugin (another app, the network), and nothing
   is on by default, that the maintainers cannot test: that is an extension.
 
+**An extension** is an Obsidian plugin of your own that works with FineNotes
+through its extension API: it hears the pen, saved strokes and changes to the
+view, reads where the pages are on screen, and can add a section to
+FineNotes' settings. You publish it and keep it working; FineNotes keeps the
+API's promises (`contracts/extension-api.md`), and the README links to
+published extensions. Start from `examples/finenotes-extension/`. The API is
+read-only and grows from real uses: if yours needs something it does not
+offer, open an issue saying what for.
+
+**The plugin's size is budgeted.** `npm run bundle` fails when `main.js`
+grows past `scripts/checks/bundle-size.json`. A pull request that needs more
+raises the budget itself and says why.
+
 ## Who is working on what
 
 An issue with an assignee is being worked on. Before starting on one, check

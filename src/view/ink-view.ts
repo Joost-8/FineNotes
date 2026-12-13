@@ -345,7 +345,8 @@ import { AddEquation, EditEquation, makeEquation, nextEquationId } from "../mode
 import { measureEquation, onEquationTypesetter } from "../canvas/equation-paint";
 import { EquationEditor } from "./equation-editor";
 import type { GraphSpec } from "../model/graph";
-import { type Stroke } from "../model/document";
+import { type Stroke, strokeBounds } from "../model/document";
+import type { PageBox } from "../canvas/page-layout";
 import { AddStrokeToPage } from "../model/page-commands";
 import {
   MARGIN_DEFAULT_PERCENT,
@@ -679,6 +680,8 @@ import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 import type { DeviceTraits } from "../devices/profile";
+import type { ActiveNotebook } from "../api/extension-host";
+import { strokeOnScreen } from "../api/screen";
 
 /** Quiet time after the page being read changes before it is remembered. */
 /** A notebook that has just opened waits this long before its first page's PDF text is read for OCR, ms. */
@@ -2239,6 +2242,36 @@ export class InkView extends TextFileView {
     this.surface?.setDevice(traits);
   }
 
+  // --- The extension API (`api/`) ---------------------------------------------
+
+  /** This notebook as the extension API sees it (`api/extension-host.ts`). */
+  apiState(): ActiveNotebook | null {
+    if (!this.file) return null;
+    const readOnly = this.isDamaged() || isReadOnly(this.doc);
+    return { path: this.file.path, readOnly, surface: this.surface?.apiSurface() ?? null };
+  }
+
+  private apiViewChanged(): void {
+    if (this.plugin.api.listens("view-changed")) this.plugin.api.viewChanged(this.file?.path ?? null);
+  }
+
+  private apiPen(down: boolean): void {
+    const path = this.file?.path;
+    if (path === undefined) return;
+    if (down) this.plugin.api.penDown(path);
+    else this.plugin.api.penUp(path);
+  }
+
+  private apiStrokeSaved(box: PageBox, stroke: Stroke): void {
+    const path = this.file?.path;
+    const bounds = strokeBounds(stroke);
+    if (path === undefined || bounds === null || !this.surface) return;
+    if (!this.plugin.api.listens("stroke-saved")) return;
+    const { view } = this.surface.apiSurface();
+    const rect = strokeOnScreen(bounds, box.x, box.y, stroke.size, view);
+    this.plugin.api.strokeSaved(path, box.index, rect);
+  }
+
   /** Show or hide the input debug overlay (the command, and the setting). */
   setDebug(enabled: boolean): void {
     this.showHud = enabled;
@@ -2355,6 +2388,7 @@ export class InkView extends TextFileView {
 
   /** Keep the pen in hand for the next notebook, and the next start (FineNotes#24). */
   private rememberPen(): void {
+    this.apiViewChanged();
     const tool = this.toolState.tool;
     if (tool !== "pen" && tool !== "highlighter") return;
     this.plugin.saveLastPen(penOfState(this.toolState));
@@ -5096,6 +5130,7 @@ export class InkView extends TextFileView {
         keepOptionsAcrossTools: () => this.settings.keepOptionsAcrossTools === true,
         onToolChange: (tool) => {
           this.surface?.setTool(tool);
+          this.apiViewChanged();
           if (tool === "text" && this.surface) this.plugin.offerTextHint(this.surface);
           // Picked from the bar: the slow way to a lasso or a shape.
           if (tool === "select") this.noteUse("lasso.tool");
@@ -5485,11 +5520,14 @@ export class InkView extends TextFileView {
         // The zoom or the screen changed: keep PDF pages as sharp as the ink.
         onStatus: () => {
           this.matchPdfResolution();
+          this.apiViewChanged();
           this.scheduleTabView();
         },
         onZoomBoxChange: (open) => this.toolbar?.setZoomBoxOpen(open),
+        onStrokeSaved: (box, stroke) => this.apiStrokeSaved(box, stroke),
         onPen: (down) => {
           this.penActivity(down);
+          this.apiPen(down);
           this.returnPenOptions(down);
         },
         onGestureStart: (tool, lent) => {
@@ -5556,6 +5594,7 @@ export class InkView extends TextFileView {
         },
         onToolChange: (tool) => {
           this.toolbar?.setState(this.toolState);
+          this.apiViewChanged();
           if (tool === "text" && this.surface) this.plugin.offerTextHint(this.surface);
         },
         onSizeScale: () => this.toolbar?.refreshSizeMarks(),

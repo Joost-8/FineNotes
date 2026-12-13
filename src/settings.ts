@@ -950,6 +950,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
         items: [this.navRow(), this.footerRow()],
       } as SettingDefinitionItem,
       ...this.generalGroups(),
+      ...this.extensionGroups(),
       ...this.writingGroups(),
       ...this.pagesGroups(),
       ...this.notesGroups(),
@@ -2028,6 +2029,32 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
   }
 
   /** The switch to reach for when strokes go missing or break. */
+  /**
+   * General › one group per extension that added settings (`api/`), headed by
+   * its name and drawn by it. Nothing when none did.
+   */
+  private extensionGroups(): SettingDefinitionItem[] {
+    return this.plugin.api.settingsSections().map((section, index) => {
+      const group: SettingDefinitionGroup & { id: string } = {
+        type: "group",
+        id: `general.extension-${index}`,
+        heading: section.name,
+        items: [
+          block((el) => {
+            // An extension's own code: its failure must not take the tab down.
+            try {
+              section.display(el);
+            } catch (error) {
+              console.warn(`FineNotes: the extension "${section.name}" could not draw its settings`, error);
+            }
+          }),
+        ],
+        cls: `${SECTION_CLS} ${SECTION_CLS}-general`,
+      };
+      return group;
+    });
+  }
+
   private troubleshootingGroups(): SettingDefinitionItem[] {
     return this.sectionGroups("troubleshooting", [
       [

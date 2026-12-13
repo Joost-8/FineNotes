@@ -4137,3 +4137,41 @@ describe("the E-ink screen setting on an open notebook", () => {
     expect(eased.zoom).toBeLessThan(2);
   });
 });
+
+describe("the surface for the extension API", () => {
+  const base = () => ({
+    surfaceEl: { getBoundingClientRect: () => ({ left: 10, top: 20, width: 300, height: 400 }) },
+    baseScale: 2,
+    userZoom: 1,
+    offsetX: 5,
+    viewport: { scrollY: 100 },
+    pageLayout: { boxes: [{ index: 0, id: "p", x: 0, y: 0, width: 50, height: 60 }] },
+    board: false,
+    stickyPlace: null,
+    editingTextView: () => null,
+    currentStyle: () => ({ tool: "pen", color: "#123456", size: 3, usePressure: true }),
+  });
+
+  it("hands over the paper, the pages and the pen a press would write with", () => {
+    const surface = surfaceWith({ ...base(), toolState: { tool: "pen" } });
+    const api = run<{ view: { scale: number; pane: object }; boxes: unknown[]; pen: unknown }>(
+      surface,
+      "apiSurface",
+    );
+    expect(api.view.pane).toEqual({ left: 10, top: 20, width: 300, height: 400 });
+    expect(api.view).toMatchObject({ offsetX: 5, scrollY: 100 });
+    expect(api.boxes).toHaveLength(1);
+    expect(api.pen).toEqual({ tool: "pen", color: "#123456", size: 3 });
+  });
+
+  it("has no pen with another tool, a text box open or a sticky note being placed", () => {
+    const pen = (extra: object) =>
+      run<{ pen: unknown }>(
+        surfaceWith({ ...base(), toolState: { tool: "pen" }, ...extra }),
+        "apiSurface",
+      ).pen;
+    expect(pen({ toolState: { tool: "select" } })).toBeNull();
+    expect(pen({ editingTextView: () => ({}) })).toBeNull();
+    expect(pen({ stickyPlace: () => undefined })).toBeNull();
+  });
+});

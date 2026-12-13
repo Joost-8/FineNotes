@@ -1,6 +1,7 @@
 import { paintWritingGuides } from "../canvas/writing-guides";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { bindScrollThumb } from "./scroll-thumb-drag";
+import type { ApiSurface } from "../api/screen";
 import { InkLatency, paintsPenDown } from "./ink-latency";
 import { joinRunOnLines } from "../translate/languages";
 import type { TranslateTarget } from "./translate-window";
@@ -1132,6 +1133,8 @@ export interface InkSurfaceCallbacks {
    * puts off work that would stall the ink until it has been up a moment.
    */
   onPen?: (down: boolean) => void;
+  /** A stroke was kept on page `box` and painted (the extension API, `api/`). */
+  onStrokeSaved?: (box: PageBox, stroke: Stroke) => void;
   /**
    * A pen or mouse gesture began on a page with `tool`; `lent` when a stylus
    * button or a key lent that tool for this press only.
@@ -5292,6 +5295,26 @@ export class InkSurface {
   /** What this surface draws with for the screen in hand ({@link InkSurfaceOptions.device}). */
   private get traits(): Readonly<DeviceTraits> {
     return this.options.device ?? NORMAL_TRAITS;
+  }
+
+  /** The paper, the pages and the pen as an extension sees them (`api/screen.ts`). */
+  apiSurface(): ApiSurface {
+    const r = this.surfaceEl.getBoundingClientRect();
+    const { tool } = this.toolState;
+    const writes = (tool === "pen" || tool === "highlighter") && !this.stickyPlace;
+    const style = writes && !this.editingTextView() ? this.currentStyle() : null;
+    return {
+      view: {
+        pane: { left: r.left, top: r.top, width: r.width, height: r.height },
+        ...{ scale: this.unitScale, offsetX: this.offsetX, scrollY: this.viewport.scrollY },
+      },
+      boxes: shownBoxes(this.pageLayout),
+      board: this.board,
+      pen: style && {
+        tool: style.tool === "highlighter" ? "highlighter" : "pen",
+        ...{ color: style.color, size: style.size },
+      },
+    };
   }
 
   /** Draw for another screen (the E-ink screen setting, a device recognised late). */
@@ -12929,6 +12952,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // would be missing for a frame. Ink run on over a join is mirrored on
     // the pages it reaches as part of the same step (`syncMirrors`).
     this.inkChanged([page.id], true);
+    this.callbacks.onStrokeSaved?.(box, stroke);
     return command;
   }
 

@@ -1,0 +1,9 @@
+{
+  "id": "finenotes-stroke-counter",
+  "name": "FineNotes Stroke Counter",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Counts the strokes written in FineNotes this session. An example FineNotes extension.",
+  "author": "Your name",
+  "isDesktopOnly": false
+}
