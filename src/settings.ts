@@ -2045,7 +2045,10 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             try {
               section.display(el);
             } catch (error) {
-              console.warn(`FineNotes: the extension "${section.name}" could not draw its settings`, error);
+              console.warn(
+                `FineNotes: the extension "${section.name}" could not draw its settings`,
+                error,
+              );
             }
           }),
         ],
