@@ -863,6 +863,18 @@ build.
   Crausaz, and has since been rewritten; it no longer contains InkedMark's
   code. Thanks for the start.
 
+## Extensions
+
+Extensions are separate Obsidian plugins that add to FineNotes, made and kept
+up by their authors, for example support for a particular tablet. FineNotes
+only tells them what happens on the page (the pen touched it, a stroke was
+saved, where the pages are on screen); they cannot change your notes through
+it, and FineNotes sends nothing anywhere for them.
+
+None is published yet. To write one, start from
+[examples/finenotes-extension](examples/finenotes-extension) and read
+[CONTRIBUTING.md](CONTRIBUTING.md), "Device support and extensions".
+
 ## Development
 
 ```

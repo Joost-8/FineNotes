@@ -679,6 +679,7 @@ import { rotatePage } from "./page-rotate";
 import { Presenter } from "./presenter";
 import { syncToolState } from "../model/synced-pens";
 import type { DeviceTraits } from "../devices/profile";
+import { NotebookApi } from "./notebook-api";
 
 /** Quiet time after the page being read changes before it is remembered. */
 /** A notebook that has just opened waits this long before its first page's PDF text is read for OCR, ms. */
@@ -2218,6 +2219,7 @@ export class InkView extends TextFileView {
    */
   private relayout(): void {
     this.surface?.layout();
+    this.apiLink.viewChanged();
     this.syncSidebarInset();
   }
 
@@ -2238,6 +2240,16 @@ export class InkView extends TextFileView {
   setDevice(traits: Readonly<DeviceTraits>): void {
     this.surface?.setDevice(traits);
   }
+
+  /** This notebook's side of the extension API (`notebook-api.ts`). */
+  readonly apiLink = new NotebookApi({
+    api: () => this.plugin.api,
+    path: () => this.file?.path ?? null,
+    readOnly: () => this.isDamaged() || isReadOnly(this.doc),
+    surface: () => this.surface?.apiSurface() ?? null,
+    view: () => this.surface?.apiView() ?? null,
+    viewKey: () => this.surface?.apiViewKey() ?? null,
+  });
 
   /** Show or hide the input debug overlay (the command, and the setting). */
   setDebug(enabled: boolean): void {
@@ -2355,6 +2367,7 @@ export class InkView extends TextFileView {
 
   /** Keep the pen in hand for the next notebook, and the next start (FineNotes#24). */
   private rememberPen(): void {
+    this.apiLink.viewChanged();
     const tool = this.toolState.tool;
     if (tool !== "pen" && tool !== "highlighter") return;
     this.plugin.saveLastPen(penOfState(this.toolState));
@@ -5096,6 +5109,7 @@ export class InkView extends TextFileView {
         keepOptionsAcrossTools: () => this.settings.keepOptionsAcrossTools === true,
         onToolChange: (tool) => {
           this.surface?.setTool(tool);
+          this.apiLink.viewChanged();
           if (tool === "text" && this.surface) this.plugin.offerTextHint(this.surface);
           // Picked from the bar: the slow way to a lasso or a shape.
           if (tool === "select") this.noteUse("lasso.tool");
@@ -5485,11 +5499,14 @@ export class InkView extends TextFileView {
         // The zoom or the screen changed: keep PDF pages as sharp as the ink.
         onStatus: () => {
           this.matchPdfResolution();
+          this.apiLink.viewChanged();
           this.scheduleTabView();
         },
         onZoomBoxChange: (open) => this.toolbar?.setZoomBoxOpen(open),
+        onStrokeSaved: (box, stroke) => this.apiLink.strokeSaved(box, stroke),
         onPen: (down) => {
           this.penActivity(down);
+          this.apiLink.pen(down);
           this.returnPenOptions(down);
         },
         onGestureStart: (tool, lent) => {
@@ -5556,6 +5573,7 @@ export class InkView extends TextFileView {
         },
         onToolChange: (tool) => {
           this.toolbar?.setState(this.toolState);
+          this.apiLink.viewChanged();
           if (tool === "text" && this.surface) this.plugin.offerTextHint(this.surface);
         },
         onSizeScale: () => this.toolbar?.refreshSizeMarks(),
@@ -5593,6 +5611,7 @@ export class InkView extends TextFileView {
         canCorrectWords: () => this.settings.handwritingOnDevice !== false,
         onReadingPoint: (index, y) => {
           this.sidebar?.setReadingPoint(index, y);
+          this.apiLink.viewChanged();
           this.scheduleTabView();
           // A board never changes page: where it was left is where it was scrolled.
           if (this.showingBoard) this.scheduleLastPage();

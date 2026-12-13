@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/tsconfig.tsbuildinfo && node esbuild.config.mjs production",
-    "bundle": "node esbuild.config.mjs production",
+    "bundle": "node esbuild.config.mjs production && node scripts/checks/bundle-size.mjs",
     "deploy": "node scripts/deploy.mjs",
     "lint": "eslint . --max-warnings 0 --cache --cache-location node_modules/.cache/eslint --concurrency 4",
     "lint:review": "eslint --config eslint.review.config.mjs --max-warnings 0 --cache --cache-location node_modules/.cache/eslint-review src",
