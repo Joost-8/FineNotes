@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  EINK_CHOICES,
-  einkOn,
-  isEinkModel,
-  parseEinkChoice,
-} from "../../src/model/eink";
+import { EINK_CHOICES, einkOn, isEinkModel, parseEinkChoice } from "../../src/model/eink";
 
 describe("e-ink choice", () => {
   it("keeps on and off, and reads anything else as auto", () => {
