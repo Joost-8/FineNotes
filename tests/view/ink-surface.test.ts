@@ -4105,7 +4105,7 @@ describe("the E-ink screen setting on an open notebook", () => {
     const surface = surfaceWith({
       options: {},
       scroller,
-      renderer: { keepWetShown: (on: boolean) => shown.push(on) },
+      renderer: { drawForEink: (on: boolean) => shown.push(on) },
       requestFrame: () => frames++,
     });
     run(surface, "setEinkScreen", true);

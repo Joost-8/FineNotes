@@ -115,6 +115,7 @@ import type { DocumentLayout, PageBox } from "./page-layout";
 import { pagesAhead } from "./look-ahead";
 import { type GridPhase, gridPhase, joinLines, joinedSides } from "./page-join";
 import { relativeLuminance } from "../model/cover";
+import { pageOutline, panelGrey } from "./eink-paper";
 import {
   baselineOffset,
   canvasFont,
@@ -1526,6 +1527,23 @@ export class Renderer {
   /** Whether the wet layer stays shown between strokes ({@link keepWetShown}). */
   private wetAlwaysShown = false;
 
+  /** Drawn for an e-ink screen ({@link drawForEink}). */
+  private eink = false;
+
+  /**
+   * Draw for an e-ink screen (`model/eink.ts`), or not: the wet layer stays
+   * shown between strokes ({@link keepWetShown}), and the desk is one of the
+   * panel's greys with a crisp line round each page instead of a shadow
+   * (`canvas/eink-paper.ts`). Changed, the desk is painted again at the next frame.
+   */
+  drawForEink(on: boolean): void {
+    this.keepWetShown(on);
+    if (this.eink === on) return;
+    this.eink = on;
+    this.backdropDesk = "";
+    this.dryShown = null;
+  }
+
   /**
    * Keep the wet layer shown between strokes, emptied rather than hidden:
    * for an e-ink screen (`model/eink.ts`), where hiding and showing a layer
@@ -1669,7 +1687,8 @@ export class Renderer {
       const page = doc.pages[box.index];
       if (page) papers.push(paperColorOf(page, this.paper));
     }
-    return deskFor(this.paper, papers);
+    const desk = deskFor(this.paper, papers);
+    return this.eink ? panelGrey(desk) : desk;
   }
 
   /**
@@ -1693,12 +1712,34 @@ export class Renderer {
     }
     ctx.fillStyle = this.desk;
     ctx.fillRect(0, 0, this.dry.canvas.width, this.dry.canvas.height);
-    const sprite = this.shadowSprite();
-    for (const box of boxes) {
-      const r = this.pageDeviceRect(box);
-      this.drawShadow(ctx, sprite, r.x, r.y, r.w, r.h, SHADOW_OFFSET_Y * this.screen.dpr);
+    if (this.eink) {
+      this.paintPageOutlines(ctx, boxes);
+    } else {
+      const sprite = this.shadowSprite();
+      for (const box of boxes) {
+        const r = this.pageDeviceRect(box);
+        this.drawShadow(ctx, sprite, r.x, r.y, r.w, r.h, SHADOW_OFFSET_Y * this.screen.dpr);
+      }
     }
     this.paintJoinMarks(ctx, boxes);
+  }
+
+  /**
+   * On e-ink, a line one device px wide round each page on screen, in place
+   * of its soft shadow (`canvas/eink-paper.ts`), on whole device px so it is
+   * one grey and not two half-greys. Under the tiles, just outside the page.
+   */
+  private paintPageOutlines(ctx: CanvasRenderingContext2D, boxes: readonly PageBox[]): void {
+    ctx.strokeStyle = pageOutline(this.desk);
+    ctx.lineWidth = 1;
+    for (const box of boxes) {
+      const r = this.pageDeviceRect(box);
+      const x = Math.round(r.x);
+      const y = Math.round(r.y);
+      const w = Math.round(r.x + r.w) - x;
+      const h = Math.round(r.y + r.h) - y;
+      ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+    }
   }
 
   /**

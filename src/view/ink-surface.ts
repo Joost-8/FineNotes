@@ -3564,7 +3564,7 @@ export class InkSurface {
     );
     renderer.highlighterAlpha = this.options.highlighterAlpha;
     renderer.paper = this.paper;
-    renderer.keepWetShown(this.options.einkScreen === true);
+    renderer.drawForEink(this.options.einkScreen === true);
     this.scroller.still = this.options.einkScreen === true;
     // A pan or scroll moves the dry layer rather than painting it again: on
     // a phone or tablet, whose compositor is always the GPU. Composited on
@@ -5293,7 +5293,7 @@ export class InkSurface {
   /** Draw for an e-ink screen, or not (the E-ink screen setting; see {@link InkSurfaceOptions.einkScreen}). */
   setEinkScreen(on: boolean): void {
     this.options.einkScreen = on;
-    this.renderer?.keepWetShown(on);
+    this.renderer?.drawForEink(on);
     // A fling, snap or glide under way lands; the next frame draws it there.
     this.scroller.still = on;
     this.requestFrame();
