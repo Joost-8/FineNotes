@@ -5400,13 +5400,12 @@ input[type="range"].goodobsidian-player-scrubber {
   --gob-slider-height: var(--gob-touch-compact);
 }
 
-/* The track takes the input's whole height and the 8 px bar is painted in its
-   middle: an 8 px track is placed differently by Chromium and WebKit (the
-   knob sat ~6 px above it in Chromium), while a full-height one puts the
-   knob at exactly its margin. The bar is a strip between two round caps;
-   the caps sit under the knob at either end of the range, so their colours
-   never need to change. The selectors outrank Obsidian's own
-   `input[type='range']` rules. */
+/* The track takes the input's whole height and paints the 8 px bar inside its
+   padding box using transparent top/bottom borders so the inner corner radius
+   (`border-radius: 4px / 50%` minus the vertical border) forms exact 4 px round
+   ends from one single gradient: no overlapping end caps on translucent themes
+   and no subpixel seams at fractional DPRs. The selectors outrank Obsidian's
+   own `input[type='range']` rules. */
 .goodobsidian-popover input[type="range"].goodobsidian-width-range::-webkit-slider-runnable-track,
 .goodobsidian-pen-modal input[type="range"].goodobsidian-width-range::-webkit-slider-runnable-track,
 .goodobsidian-zoombox-settings
@@ -5419,25 +5418,21 @@ input[type="range"].goodobsidian-player-scrubber {
 .goodobsidian-aimenu input[type="range"].goodobsidian-width-range::-webkit-slider-runnable-track,
 .goodobsidian-margin input[type="range"].goodobsidian-width-range::-webkit-slider-runnable-track,
 input[type="range"].goodobsidian-player-scrubber::-webkit-slider-runnable-track {
+  box-sizing: border-box;
   height: var(--gob-slider-height);
-  border: none;
-  background:
-    radial-gradient(circle 4px at 4px 50%, var(--gob-slider-fill) 3.5px, transparent 4px),
-    radial-gradient(
-      circle 4px at calc(100% - 4px) 50%,
-      var(--background-modifier-border) 3.5px,
-      transparent 4px
-    ),
-    linear-gradient(
-        to right,
-        var(--gob-slider-fill) var(--gob-range-fill, 0%),
-        var(--background-modifier-border) var(--gob-range-fill, 0%)
-      )
-      center / calc(100% - 8px) 8px no-repeat;
+  border-block: calc((var(--gob-slider-height) - 8px) / 2) solid transparent;
+  border-inline: 0;
+  border-radius: 4px / 50%;
+  background: linear-gradient(
+    to right,
+    var(--gob-slider-fill) var(--gob-range-fill, 0%),
+    var(--background-modifier-border) var(--gob-range-fill, 0%)
+  );
+  background-clip: padding-box;
 }
 
-/* A 16 px knob centred on the bar, so on the track's middle. It grows from
-   its own centre while held, so it never drifts. Obsidian lifts every knob
+/* A 16 px knob centred on the 8 px bar inside the track's padding box. It grows
+   from its own centre while held, so it never drifts. Obsidian lifts every knob
    with `position: relative; top: var(--slider-thumb-y)` (-9 px, sized for
    its own slider), which put ours 9 px above the bar: `top` is reset. */
 .goodobsidian-popover input[type="range"].goodobsidian-width-range::-webkit-slider-thumb,
@@ -5452,7 +5447,7 @@ input[type="range"].goodobsidian-player-scrubber::-webkit-slider-thumb {
   top: 0;
   width: 16px;
   height: 16px;
-  margin-top: calc((var(--gob-slider-height) - 16px) / 2);
+  margin-top: -4px;
   border: none;
   border-radius: 50%;
   background: var(--gob-slider-knob);
