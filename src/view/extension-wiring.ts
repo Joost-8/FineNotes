@@ -5,6 +5,7 @@
  */
 
 import type { App, Plugin } from "obsidian";
+import { API_READY_EVENT } from "../api/extension-api";
 import { ExtensionHost } from "../api/extension-host";
 import { afterPainted } from "./after-painted";
 import { InkView } from "./ink-view";
@@ -22,7 +23,10 @@ export function createExtensionApi(
   });
 }
 
-/** Tell extensions when another notebook (or none) comes to the front, and when FineNotes goes. */
+/**
+ * Tell extensions that FineNotes is ready (again, after an update), when
+ * another notebook (or none) comes to the front, and when FineNotes goes.
+ */
 export function installExtensionApi(plugin: Plugin, api: ExtensionHost): void {
   const workspace = plugin.app.workspace;
   plugin.registerEvent(
@@ -31,4 +35,5 @@ export function installExtensionApi(plugin: Plugin, api: ExtensionHost): void {
     }),
   );
   plugin.register(() => api.unload());
+  workspace.onLayoutReady(() => workspace.trigger(API_READY_EVENT, api));
 }

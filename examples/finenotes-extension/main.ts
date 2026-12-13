@@ -7,8 +7,8 @@
  * import it as "./extension-api".
  */
 
-import { Plugin, Setting } from "obsidian";
-import type { FineNotesApi } from "../../src/api/extension-api";
+import { type Events, Plugin, Setting } from "obsidian";
+import { API_READY_EVENT, type FineNotesApi } from "../../src/api/extension-api";
 
 /** FineNotes' API, when FineNotes is installed and on; null otherwise. */
 function fineNotes(plugin: Plugin): FineNotesApi | null {
@@ -20,14 +20,22 @@ function fineNotes(plugin: Plugin): FineNotesApi | null {
 
 export default class StrokeCounter extends Plugin {
   private strokes = 0;
+  private connected: FineNotesApi | null = null;
 
   override onload(): void {
-    // FineNotes may load after this plugin: look for it once Obsidian is ready.
-    this.app.workspace.onLayoutReady(() => this.connect());
+    // FineNotes may load after this plugin: look for it once Obsidian is ready,
+    // and connect again whenever FineNotes is ready anew (an update, a restart).
+    this.app.workspace.onLayoutReady(() => this.connect(fineNotes(this)));
+    this.registerEvent(
+      (this.app.workspace as Events).on(API_READY_EVENT, (api: unknown) =>
+        this.connect(api as FineNotesApi),
+      ),
+    );
   }
 
-  private connect(): void {
-    const api = fineNotes(this);
+  private connect(api: FineNotesApi | null): void {
+    if (api === this.connected) return;
+    this.connected = api;
     // Check for each feature you use: an older FineNotes may not have it.
     if (api === null || !api.supports("stroke-saved") || !api.supports("settings")) return;
     // Passing `this` as the owner: everything here goes when this plugin unloads.

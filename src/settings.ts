@@ -2028,7 +2028,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     ]);
   }
 
-  /** The switch to reach for when strokes go missing or break. */
   /**
    * General › one group per extension that added settings (`api/`), headed by
    * its name and drawn by it. Nothing when none did.
@@ -2037,7 +2036,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     return this.plugin.api.settingsSections().map((section, index) => {
       const group: SettingDefinitionGroup & { id: string } = {
         type: "group",
-        id: `general.extension-${index}`,
+        id: `general.extension-${index}-${section.name}`,
         heading: section.name,
         items: [
           block((el) => {
@@ -2058,6 +2057,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     });
   }
 
+  /** The switch to reach for when strokes go missing or break. */
   private troubleshootingGroups(): SettingDefinitionItem[] {
     return this.sectionGroups("troubleshooting", [
       [

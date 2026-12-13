@@ -13,8 +13,9 @@ against the API, so it always matches the version it sits beside.
 1. Make an Obsidian plugin as usual (Obsidian's sample plugin is a good start).
 2. Copy `src/api/extension-api.ts` from FineNotes into it, and import it as
    `./extension-api` in place of the path `main.ts` uses here.
-3. Copy `fineNotes()` from `main.ts`, and call it once Obsidian's layout is
-   ready: FineNotes may load after your plugin.
+3. Copy `fineNotes()` and `connect()` from `main.ts`: look for the API once
+   Obsidian's layout is ready, and connect again on `API_READY_EVENT`, which
+   FineNotes triggers whenever it is ready anew (after an update).
 4. Check `api.supports(feature)` for each feature you use.
 5. Pass your plugin as the `owner` of every listener and settings section, so
    they go when your plugin unloads.
@@ -32,8 +33,9 @@ against the API, so it always matches the version it sits beside.
 - `addSettings({ name, display })`: a section in FineNotes' settings.
 
 Everything is read-only, positions are CSS px in the window's client
-coordinates (as a `PointerEvent`'s `clientX`), and events arrive after
-FineNotes has drawn the frame, never while a stroke is being drawn. If you
+coordinates (as a `PointerEvent`'s `clientX`), and events arrive after the
+frame is drawn, sometimes while the pen is still writing: keep listeners
+short. If you
 need something the API does not have, open an issue on FineNotes first.
 
 Tell us when yours is published, and FineNotes' README will link to it.

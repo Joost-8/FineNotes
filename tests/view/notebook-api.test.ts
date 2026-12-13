@@ -15,6 +15,7 @@ const surface: ApiSurface = {
 function setup(path: string | null = "n.md") {
   const queue: (() => void)[] = [];
   let built = 0;
+  let key = "a";
   const api = new ExtensionHost({
     active: () => null,
     later: (deliver) => queue.push(deliver),
@@ -29,11 +30,16 @@ function setup(path: string | null = "n.md") {
       built++;
       return surface;
     },
+    view: () => {
+      built++;
+      return surface.view;
+    },
+    viewKey: () => key,
   });
   const flush = () => {
     while (queue.length > 0) queue.shift()!();
   };
-  return { api, link, flush, built: () => built };
+  return { api, link, flush, built: () => built, setKey: (k: string) => (key = k) };
 }
 
 const box = { index: 1, id: "p2", x: 0, y: 500, width: 300, height: 400 } as PageBox;
@@ -45,10 +51,33 @@ describe("a notebook's side of the extension API", () => {
     expect(setup(null).link.state()).toBeNull();
   });
 
-  it("builds nothing for a saved stroke when no extension listens", () => {
-    const { link, built } = setup();
-    link.strokeSaved(box, stroke);
-    expect(built()).toBe(0);
+  it("measures nothing for a saved stroke until it is delivered, and nothing if none listens", () => {
+    const quiet = setup();
+    quiet.link.strokeSaved(box, stroke);
+    quiet.flush();
+    expect(quiet.built()).toBe(0);
+
+    const heard = setup();
+    heard.api.on("stroke-saved", () => undefined);
+    heard.link.strokeSaved(box, stroke);
+    expect(heard.built()).toBe(0);
+    heard.flush();
+    expect(heard.built()).toBe(1);
+  });
+
+  it("tells a view change only when the view or the pen changed", () => {
+    const { api, link, flush, setKey } = setup();
+    let told = 0;
+    api.on("view-changed", () => told++);
+    link.viewChanged();
+    flush();
+    link.viewChanged();
+    flush();
+    expect(told).toBe(1);
+    setKey("scrolled");
+    link.viewChanged();
+    flush();
+    expect(told).toBe(2);
   });
 
   it("passes a saved stroke on with its page and its rect on screen", () => {

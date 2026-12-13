@@ -1,7 +1,7 @@
 import { paintWritingGuides } from "../canvas/writing-guides";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { bindScrollThumb } from "./scroll-thumb-drag";
-import type { ApiSurface } from "../api/screen";
+import type { ApiSurface, PaperView } from "../api/screen";
 import { InkLatency, paintsPenDown } from "./ink-latency";
 import { joinRunOnLines } from "../translate/languages";
 import type { TranslateTarget } from "./translate-window";
@@ -5299,22 +5299,35 @@ export class InkSurface {
 
   /** The paper, the pages and the pen as an extension sees them (`api/screen.ts`). */
   apiSurface(): ApiSurface {
-    const r = this.surfaceEl.getBoundingClientRect();
     const { tool } = this.toolState;
     const writes = (tool === "pen" || tool === "highlighter") && !this.stickyPlace;
     const style = writes && !this.editingTextView() ? this.currentStyle() : null;
-    return {
-      view: {
-        pane: { left: r.left, top: r.top, width: r.width, height: r.height },
-        ...{ scale: this.unitScale, offsetX: this.offsetX, scrollY: this.viewport.scrollY },
-      },
-      boxes: shownBoxes(this.pageLayout),
-      board: this.board,
-      pen: style && {
-        tool: style.tool === "highlighter" ? "highlighter" : "pen",
-        ...{ color: style.color, size: style.size },
-      },
-    };
+    const pen = style && { color: style.color, size: style.size };
+    const kind = style?.tool === "highlighter" ? "highlighter" : "pen";
+    const boxes = shownBoxes(this.pageLayout);
+    return { view: this.apiView(), boxes, board: this.board, pen: pen && { tool: kind, ...pen } };
+  }
+
+  /** Where the paper is on screen; reads the pane's rect, so not inside input handling. */
+  apiView(): PaperView {
+    const r = this.surfaceEl.getBoundingClientRect();
+    const pane = { left: r.left, top: r.top, width: r.width, height: r.height };
+    return { pane, scale: this.unitScale, offsetX: this.offsetX, scrollY: this.viewport.scrollY };
+  }
+
+  /** Changes when what an extension sees of the view or pen would; cheap, reads no layout. */
+  apiViewKey(): string {
+    const style = this.toolState.tool === "pen" || this.toolState.tool === "highlighter";
+    const pen = style ? this.currentStyle() : null;
+    const view = [this.unitScale, this.offsetX, this.viewport.scrollY, this.cssW, this.cssH];
+    return [
+      ...view,
+      this.toolState.tool,
+      pen?.color,
+      pen?.size,
+      !!this.stickyPlace,
+      !!this.editingTextView(),
+    ].join("|");
   }
 
   /** Draw for another screen (the E-ink screen setting, a device recognised late). */

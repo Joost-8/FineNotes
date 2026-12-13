@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { type ActiveNotebook, ExtensionHost } from "../../src/api/extension-host";
-import { API_FEATURES, API_VERSION, type ApiOwner } from "../../src/api/extension-api";
+import {
+  API_FEATURES,
+  API_READY_EVENT,
+  API_VERSION,
+  type ApiOwner,
+} from "../../src/api/extension-api";
 
 function setup(active: ActiveNotebook | null = null) {
   const queue: (() => void)[] = [];
@@ -54,7 +59,7 @@ describe("the extension API", () => {
     api.on("stroke-saved", (p) => heard.push(`stroke ${p.page} ${p.rect.width}`));
     api.on("view-changed", (p) => heard.push(`view ${p.notebook}`));
     api.penDown("n.md");
-    api.strokeSaved("n.md", 2, { left: 0, top: 0, width: 5, height: 5 });
+    api.strokeSaved("n.md", 2, () => ({ left: 0, top: 0, width: 5, height: 5 }));
     api.penUp("n.md");
     api.viewChanged("n.md");
     expect(heard).toEqual([]);
@@ -164,7 +169,7 @@ describe("the extension API's contract (contracts/extension-api.md)", () => {
     api.on("view-changed", keep("view-changed"));
     api.penDown("n");
     api.penUp("n");
-    api.strokeSaved("n", 0, { left: 0, top: 0, width: 1, height: 1 });
+    api.strokeSaved("n", 0, () => ({ left: 0, top: 0, width: 1, height: 1 }));
     api.viewChanged("n");
     flush();
     expect(seen).toEqual({
@@ -173,5 +178,28 @@ describe("the extension API's contract (contracts/extension-api.md)", () => {
       "stroke-saved": ["notebook", "page", "rect"],
       "view-changed": ["notebook"],
     });
+  });
+});
+
+describe("after FineNotes unloads", () => {
+  it("lets go of the plugin: a kept unsubscribe reaches nothing of it", () => {
+    let redraws = 0;
+    const api = new ExtensionHost({
+      active: () => null,
+      later: (deliver) => deliver(),
+      log: () => undefined,
+      settingsChanged: () => redraws++,
+    });
+    const off = api.addSettings({ name: "x", display: () => undefined });
+    expect(redraws).toBe(1);
+    api.unload();
+    off();
+    expect(redraws).toBe(1);
+  });
+});
+
+describe("the ready event", () => {
+  it("keeps its name: extensions listen for it by name", () => {
+    expect(API_READY_EVENT).toBe("finenotes:api-ready");
   });
 });

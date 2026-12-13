@@ -10,14 +10,22 @@
  * What it promises:
  * - Read-only: every value handed out is a frozen copy. Nothing here writes
  *   to a notebook.
- * - Never in the way of the ink: events are delivered after FineNotes has
- *   drawn the frame, never while a stroke is being drawn, and there is no
- *   event per pen sample.
+ * - Never in FineNotes' own work: events are delivered after the frame is
+ *   drawn, outside FineNotes' handling of the input, and there is no event
+ *   per pen sample. They can arrive while the pen is still writing, so a
+ *   listener stays short.
  * - Safe: an extension's listener that throws is logged and skipped;
  *   FineNotes carries on.
  * - Tidy: a listener or settings section given an `owner` (the extension's
  *   own plugin, or any Obsidian `Component`) goes when the owner unloads.
  */
+
+/**
+ * The workspace event FineNotes triggers, with the API, each time it is ready
+ * (`app.workspace.on(API_READY_EVENT, …)`): after it loads, and again after it
+ * is updated or switched off and on.
+ */
+export const API_READY_EVENT = "finenotes:api-ready";
 
 /** The version of this API: major.minor.patch. */
 export const API_VERSION = "1.0.0";
@@ -101,7 +109,7 @@ export interface ApiOwner {
   register(callback: () => void): void;
 }
 
-/** A section an extension adds to FineNotes' settings, under Extensions. */
+/** A section an extension adds to FineNotes' settings, under General. */
 export interface ExtensionSettings {
   /** The extension's name, the section's heading. */
   readonly name: string;

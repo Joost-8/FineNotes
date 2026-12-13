@@ -9,17 +9,22 @@ shapes, and fails when one changes.
 
 ## Where it is
 
-`app.plugins.plugins.finenotes.api`, once FineNotes has loaded (an extension
-looks for it in `workspace.onLayoutReady`). It is absent while FineNotes is
-off; after an `unload` event, the object stays but offers nothing.
+`app.plugins.plugins.finenotes.api`, once FineNotes has loaded. It is absent
+while FineNotes is off; after an `unload` event, the object stays but offers
+nothing. Each time FineNotes is ready (after it loads, and again after an
+update or being switched off and on), it triggers the workspace event
+`finenotes:api-ready` (`API_READY_EVENT`) with the new API. An extension
+looks for the API in `workspace.onLayoutReady` and also listens for that
+event.
 
 ## Promises
 
 1. **Read-only.** Every value handed out is a frozen copy. Nothing in the API
    changes a notebook.
-2. **Never in the way of the ink.** Events are delivered after the frame
-   FineNotes is drawing, never during a stroke. There is no event per pen
-   sample. `view-changed` is merged: many changes before a delivery are one
+2. **Never inside FineNotes' own work.** Events are delivered after the frame
+   is drawn, outside FineNotes' handling of the input. There is no event per
+   pen sample. An event can arrive while the pen is still writing (`pen-down`
+   always does), so a listener stays short. `view-changed` is merged: many changes before a delivery are one
    event.
 3. **An extension cannot break FineNotes.** A listener that throws is logged
    once and skipped; a settings section that throws is logged and left empty.
@@ -46,6 +51,16 @@ off; after an `unload` event, the object stays but offers nothing.
 `pen` is the pen a press would write with, `{ tool, color, width }`, `width`
 in CSS px at the zoom in view; null for another tool, an open text box, or a
 notebook that cannot be written in.
+
+`stroke-saved` is told when a stroke is kept, not every change to the ink: a
+stroke FineNotes takes back at once (a pen that flickered off the glass and
+back, a scribble that erases) was told, and its removal is not. `rect` is
+measured at delivery, where the stroke is then. Count strokes from the event
+only where an estimate will do.
+
+`view-changed` is told when the pane is scrolled, zoomed or resized, the tool
+or pen changes, or another notebook (or none) comes to the front; not when
+only the ink changes.
 
 ## Changing it
 

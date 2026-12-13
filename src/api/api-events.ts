@@ -4,7 +4,8 @@
  * errors go.
  *
  * - Delivery is never inside the call that emits: `later` (after the frame
- *   is drawn, in the view) runs it, so a slow listener cannot hold up ink.
+ *   is drawn, in the view) runs it, so a listener never runs inside
+ *   FineNotes' own work on an event.
  * - Every payload is frozen before any listener sees it.
  * - A listener that throws is reported once to `onError` and the others
  *   still hear the event.
@@ -78,6 +79,20 @@ export class ApiEvents {
     const frozen = deepFreeze(payload);
     const entries = [...(this.listeners.get(event) ?? [])];
     this.host.later(() => this.deliver(event, entries, frozen));
+  }
+
+  /**
+   * As {@link emit}, with the payload built at delivery by `build` (null: not
+   * delivered), so the emitter does no work for it.
+   */
+  emitBuilt<E extends ApiEvent>(event: E, build: () => ApiEventMap[E] | null): void {
+    if (this.stopped || this.count(event) === 0) return;
+    const entries = [...(this.listeners.get(event) ?? [])];
+    this.host.later(() => {
+      if (this.stopped) return;
+      const payload = build();
+      if (payload !== null) this.deliver(event, entries, deepFreeze(payload));
+    });
   }
 
   /** As {@link emit}, but one delivery for every emit before it, with the latest payload. */

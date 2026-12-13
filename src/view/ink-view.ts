@@ -2219,6 +2219,7 @@ export class InkView extends TextFileView {
    */
   private relayout(): void {
     this.surface?.layout();
+    this.apiLink.viewChanged();
     this.syncSidebarInset();
   }
 
@@ -2246,6 +2247,8 @@ export class InkView extends TextFileView {
     path: () => this.file?.path ?? null,
     readOnly: () => this.isDamaged() || isReadOnly(this.doc),
     surface: () => this.surface?.apiSurface() ?? null,
+    view: () => this.surface?.apiView() ?? null,
+    viewKey: () => this.surface?.apiViewKey() ?? null,
   });
 
   /** Show or hide the input debug overlay (the command, and the setting). */
@@ -5608,6 +5611,7 @@ export class InkView extends TextFileView {
         canCorrectWords: () => this.settings.handwritingOnDevice !== false,
         onReadingPoint: (index, y) => {
           this.sidebar?.setReadingPoint(index, y);
+          this.apiLink.viewChanged();
           this.scheduleTabView();
           // A board never changes page: where it was left is where it was scrolled.
           if (this.showingBoard) this.scheduleLastPage();

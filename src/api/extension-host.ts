@@ -38,6 +38,14 @@ export interface ExtensionHostDeps {
   settingsChanged(): void;
 }
 
+/** What the host is left with once FineNotes unloads: it holds on to nothing. */
+const UNLOADED: ExtensionHostDeps = {
+  active: () => null,
+  later: () => undefined,
+  log: () => undefined,
+  settingsChanged: () => undefined,
+};
+
 /** Call `run` the first time only. */
 function once(run: () => void): () => void {
   let done = false;
@@ -54,11 +62,15 @@ export class ExtensionHost implements FineNotesApi {
   private readonly sections: ExtensionSettings[] = [];
   private unloaded = false;
 
-  constructor(private readonly deps: ExtensionHostDeps) {
+  /**
+   * Extensions keep the functions `on` and `addSettings` return; through
+   * them, `deps` would keep the unloaded plugin alive, so it is let go.
+   */
+  constructor(private deps: ExtensionHostDeps) {
     this.events = new ApiEvents({
-      later: (deliver) => deps.later(deliver),
+      later: (deliver) => this.deps.later(deliver),
       onError: (event, error) =>
-        deps.log(`FineNotes: an extension's "${event}" listener threw`, error),
+        this.deps.log(`FineNotes: an extension's "${event}" listener threw`, error),
     });
   }
 
@@ -98,7 +110,7 @@ export class ExtensionHost implements FineNotesApi {
 
   // --- FineNotes' own calls ---------------------------------------------------
 
-  /** The sections extensions added, for Settings › Extensions. */
+  /** The sections extensions added, for Settings › General. */
   settingsSections(): readonly ExtensionSettings[] {
     return [...this.sections];
   }
@@ -116,8 +128,12 @@ export class ExtensionHost implements FineNotesApi {
     this.events.emit("pen-up", { notebook });
   }
 
-  strokeSaved(notebook: string, page: number, rect: ScreenRect): void {
-    this.events.emit("stroke-saved", { notebook, page, rect });
+  /** `rect` is measured at delivery, where the stroke is then (null: gone from view). */
+  strokeSaved(notebook: string, page: number, rect: () => ScreenRect | null): void {
+    this.events.emitBuilt("stroke-saved", () => {
+      const at = rect();
+      return at && { notebook, page, rect: at };
+    });
   }
 
   viewChanged(notebook: string | null): void {
@@ -130,5 +146,6 @@ export class ExtensionHost implements FineNotesApi {
     this.events.emitNowAndStop("unload", {});
     this.unloaded = true;
     this.sections.length = 0;
+    this.deps = UNLOADED;
   }
 }
