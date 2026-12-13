@@ -22,6 +22,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Stroke stabilization starts at pen-down and stays steady when your speed changes**: with Stroke stabilization on, the first few millimetres of a stroke now appear right away instead of popping in all at once; speeding up or slowing down mid-stroke no longer adds extra lag or pulls curves off course, and the trailing tip follows the pen smoothly at its real width. Stabilization at 0% and automatic whole-pixel smoothing are unchanged.
 - **Smoother curves from a slow Android pen**: a pen that reaches Obsidian fewer than 100 times a second (a Viwoods AiPaper Mini's arrives about 70 times) had its fast curves drawn as straight pieces. FineNotes now learns the pen's rate from its strokes and fills the curve in between its samples, as it does where no in-between samples come at all. Copy shape diagnostics shows the rate it learned. The iPad is unchanged.
 - **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
 
