@@ -469,7 +469,7 @@ export const settings = {
   "settings.notebookOwnFolder.line": "Its pictures, recordings and exports stay beside it.",
   "settings.shortcutsApp.line": "A Home Screen button, and PDFs from the share sheet.",
   "settings.sharedPdf.name": "Ask where to put a shared PDF",
-  "settings.sharedPdf.line": "On mobile, turn a shared PDF into a notebook in the folder you pick.",
+  "settings.sharedPdf.line": "On mobile, tap Import into vault, then pick the notebook's folder.",
   "settings.newNotebookContextMenu.line": "Right-click a folder to make a notebook in it.",
   "settings.libraryExplorer.line": "Opens the notebook library from the file explorer.",
   "settings.folderNotebooks.line": "A notebook's folder opens the notebook.",

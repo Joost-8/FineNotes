@@ -48,6 +48,7 @@ class ShareFolderModal extends FolderSuggestModal {
  */
 export class PdfSharePrompt {
   private readonly handled = new Set<string>();
+  private readonly pending = new Set<string>();
   private readonly timers = new Set<number>();
   /** One question at a time: PDFs shared together are asked about in turn. */
   private queue: Promise<void> = Promise.resolve();
@@ -63,6 +64,7 @@ export class PdfSharePrompt {
     this.plugin.register(() => {
       for (const timer of this.timers) window.clearTimeout(timer);
       this.timers.clear();
+      this.pending.clear();
     });
     this.plugin.registerEvent(
       app.workspace.on("file-open", (file) => {
@@ -75,6 +77,9 @@ export class PdfSharePrompt {
         if (this.handled.delete(oldPath)) this.handled.add(file.path);
       }),
     );
+    // Catch a PDF opened before workspace layout finished (e.g. cold start from Share).
+    const active = app.workspace.getActiveFile();
+    if (active instanceof TFile) this.opened(active);
   }
 
   private facts(file: TFile): SharedPdfFacts {
@@ -95,11 +100,13 @@ export class PdfSharePrompt {
   }
 
   private opened(file: TFile): void {
-    if (!shouldOfferSharedPdf(this.facts(file))) return;
-    // Asked about once, whatever is chosen, so closing the list never asks again.
-    this.handled.add(file.path);
+    if (!this.host.enabled()) return;
+    if (!/\.pdf$/i.test(file.path)) return;
+    if (this.handled.has(file.path) || this.pending.has(file.path)) return;
+    this.pending.add(file.path);
     const timer = window.setTimeout(() => {
       this.timers.delete(timer);
+      this.pending.delete(file.path);
       this.queue = this.queue.then(() => this.offer(file)).catch(() => undefined);
     }, SHARED_PDF_DEBOUNCE_MS);
     this.timers.add(timer);
@@ -109,6 +116,10 @@ export class PdfSharePrompt {
     const app = this.plugin.app;
     // Gone, or moved, while the question waited its turn.
     if (app.vault.getFileByPath(file.path) !== file) return;
+    // Evaluate after the debounce so file.stat has settled if Obsidian was still writing it.
+    if (!shouldOfferSharedPdf(this.facts(file))) return;
+    // Asked about once, whatever is chosen, so closing the list never asks again.
+    this.handled.add(file.path);
     const folder = await this.askFolder(file);
     if (folder === null) return;
     await this.host.importPdf(file, folder);

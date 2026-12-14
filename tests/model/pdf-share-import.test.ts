@@ -51,6 +51,12 @@ describe("isCandidateSharedPdfPath", () => {
     expect(isCandidateSharedPdfPath("Attachments/Sub/Lecture 4.pdf", "/Attachments/", CONFIG)).toBe(
       true,
     );
+    expect(
+      isCandidateSharedPdfPath("Courses/attachments/Lecture 4.pdf", "./attachments", CONFIG),
+    ).toBe(true);
+    expect(isCandidateSharedPdfPath("attachments/Lecture 4.pdf", "./attachments", CONFIG)).toBe(
+      true,
+    );
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "Attachments", CONFIG)).toBe(false);
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "./", CONFIG)).toBe(false);
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "", CONFIG)).toBe(false);

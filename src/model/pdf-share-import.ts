@@ -67,7 +67,11 @@ export function isCandidateSharedPdfPath(
   if (!/\.pdf$/i.test(path) || isExcludedSharedPdfPath(path, configDir)) return false;
   if (!path.includes("/")) return true;
   const folder = normalizeFolder(attachmentFolder);
-  return folder !== "" && path.startsWith(`${folder}/`);
+  if (folder === "") return false;
+  if (/^\.[\\/]/.test(attachmentFolder.trim())) {
+    return path.startsWith(`${folder}/`) || path.includes(`/${folder}/`);
+  }
+  return path.startsWith(`${folder}/`);
 }
 
 /** Whether the PDF appeared (was created or last written) within {@link SHARED_PDF_FRESH_MS}. */
