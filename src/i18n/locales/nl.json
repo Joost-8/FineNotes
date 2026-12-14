@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Uitzoomen",
   "notebooks.command.stylusOnly": "Modus Alleen stylus aan- of uitzetten",
   "notebooks.command.debugOverlay": "De invoer-debugoverlay tonen of verbergen",
+  "notebooks.command.cleanEink": "E-inkscherm opschonen (nabeelden wissen)",
   "notebooks.command.shapeDiagnostics": "Vormdiagnostiek kopiëren",
   "notebooks.command.changelog": "Het wijzigingslogboek tonen",
   "notebooks.menu.newNotebook": "Nieuw notitieboek",

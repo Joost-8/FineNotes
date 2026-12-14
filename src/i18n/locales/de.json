@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Verkleinern",
   "notebooks.command.stylusOnly": "Nur-Stift-Modus ein- oder ausschalten",
   "notebooks.command.debugOverlay": "Eingabe-Debug-Overlay ein- oder ausblenden",
+  "notebooks.command.cleanEink": "E-Ink-Bildschirm säubern (Geisterbilder entfernen)",
   "notebooks.command.shapeDiagnostics": "Form-Diagnose kopieren",
   "notebooks.command.changelog": "Änderungsprotokoll anzeigen",
   "notebooks.menu.newNotebook": "Neues Notizbuch",

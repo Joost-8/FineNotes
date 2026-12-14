@@ -1194,6 +1194,7 @@
   "notebooks.command.zoomOut": "Tālināt",
   "notebooks.command.stylusOnly": "Ieslēgt vai izslēgt režīmu Tikai irbulis",
   "notebooks.command.debugOverlay": "Rādīt vai slēpt ievades atkļūdošanas pārklājumu",
+  "notebooks.command.cleanEink": "Notīrīt e-tintes ekrānu (noņemt atlikušos attēlus)",
   "notebooks.command.shapeDiagnostics": "Kopēt formu diagnostiku",
   "notebooks.command.changelog": "Rādīt izmaiņu žurnālu",
   "notebooks.menu.newNotebook": "Jauna klade",

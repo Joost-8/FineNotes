@@ -1294,6 +1294,7 @@
   "notebooks.command.zoomOut": "הקטנה",
   "notebooks.command.stylusOnly": "הפעלה או כיבוי של מצב עט בלבד",
   "notebooks.command.debugOverlay": "הצגה או הסתרה של שכבת איתור באגים לקלט",
+  "notebooks.command.cleanEink": "ניקוי מסך הדיו האלקטרוני (הסרת שאריות תמונה)",
   "notebooks.command.shapeDiagnostics": "העתקת אבחון צורות",
   "notebooks.command.changelog": "הצגת יומן השינויים",
   "notebooks.menu.newNotebook": "מחברת חדשה",

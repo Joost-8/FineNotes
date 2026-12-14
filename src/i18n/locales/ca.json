@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Redueix",
   "notebooks.command.stylusOnly": "Activa o desactiva el mode només llapis òptic",
   "notebooks.command.debugOverlay": "Mostra o amaga la superposició de depuració d'entrada",
+  "notebooks.command.cleanEink": "Neteja la pantalla de tinta electrònica (elimina les imatges residuals)",
   "notebooks.command.shapeDiagnostics": "Copia el diagnòstic de formes",
   "notebooks.command.changelog": "Mostra el registre de canvis",
   "notebooks.menu.newNotebook": "Quadern nou",
