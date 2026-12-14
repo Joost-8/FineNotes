@@ -71,6 +71,14 @@ export class PdfSharePrompt {
         if (file instanceof TFile) this.opened(file);
       }),
     );
+    // Obsidian Mobile's "Import into vault" creates the PDF without opening it.
+    this.plugin.registerEvent(
+      app.vault.on("create", (file) => {
+        if (!(file instanceof TFile)) return;
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        this.opened(file);
+      }),
+    );
     // A PDF that has been imported moves; its old path must not be asked about again.
     this.plugin.registerEvent(
       app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {

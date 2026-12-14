@@ -36,6 +36,7 @@ function makeHost(now: number, initialActive: TFile | null = null) {
   const files = new Map<string, TFile>();
   let activeFile = initialActive;
   const openListeners: Array<(file: TFile | null) => void> = [];
+  const createListeners: Array<(file: TFile) => void> = [];
   const renameListeners: Array<(file: TFile, oldPath: string) => void> = [];
   const cleanups: Array<() => void> = [];
   const imported: Array<{ path: string; folder: string }> = [];
@@ -46,8 +47,9 @@ function makeHost(now: number, initialActive: TFile | null = null) {
       getConfig: (key: string) => (key === "attachmentFolderPath" ? "" : undefined),
       getFileByPath: (path: string) => files.get(path) ?? null,
       getMarkdownFiles: () => [],
-      on: (event: string, cb: (file: TFile, oldPath: string) => void) => {
-        if (event === "rename") renameListeners.push(cb);
+      on: (event: string, cb: (...args: never[]) => void) => {
+        if (event === "create") createListeners.push(cb as (file: TFile) => void);
+        if (event === "rename") renameListeners.push(cb as (file: TFile, oldPath: string) => void);
         return {};
       },
     },
@@ -85,6 +87,9 @@ function makeHost(now: number, initialActive: TFile | null = null) {
     },
     fireOpen: (file: TFile | null) => {
       for (const cb of openListeners) cb(file);
+    },
+    fireCreate: (file: TFile) => {
+      for (const cb of createListeners) cb(file);
     },
     cleanup: () => {
       for (const cb of cleanups) cb();
@@ -150,6 +155,30 @@ describe("PdfSharePrompt", () => {
 
     expect(modalHost.opened).toBe(true);
     expect(env.imported).toEqual([{ path: "Writing.pdf", folder: "" }]);
+    env.cleanup();
+  });
+
+  it("offers when Obsidian Mobile creates the PDF via Import into vault without opening it", async () => {
+    const now = Date.now();
+    const env = makeHost(now);
+    const pdf = env.addFile("6-introduction-to-psychosis-and-schizophrenia.pdf", now, now);
+    modalHost.choose = "Studies/5TH year";
+
+    const prompt = new PdfSharePrompt(env.plugin as never, {
+      enabled: () => true,
+      importPdf: async (file, folder) => {
+        env.imported.push({ path: file.path, folder });
+      },
+    });
+    prompt.start();
+    env.fireCreate(pdf);
+
+    await vi.advanceTimersByTimeAsync(SHARED_PDF_DEBOUNCE_MS + 10);
+
+    expect(modalHost.opened).toBe(true);
+    expect(env.imported).toEqual([
+      { path: "6-introduction-to-psychosis-and-schizophrenia.pdf", folder: "Studies/5TH year" },
+    ]);
     env.cleanup();
   });
 });
