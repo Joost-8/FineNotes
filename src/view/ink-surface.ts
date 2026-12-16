@@ -6658,8 +6658,7 @@ export class InkSurface {
     const box = this.pageLayout.boxes[pageIndex];
     const page = this.doc.pages[pageIndex];
     if (!box || !page) return;
-    const view = { scale: this.scale, offsetX: this.offsetX, scrollY: this.viewport.scrollY };
-    flashPageRing(this.surfaceEl, this.win, box, page, view);
+    flashPageRing(this.paperEl, this.win, box, page, this.scale);
   }
 
   /** The setting "Lock fit to width", read at each layout (`ScrollExtent.holdX`). */
