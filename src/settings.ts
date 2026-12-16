@@ -2084,6 +2084,17 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ]),
             "fast-forward",
           ),
+          // README's Troubleshooting points here: some tablets flicker a
+          // stroke at pen-up with it on (FineNotes#497). Read when a notebook opens.
+          this.tile(
+            toggle(
+              "desynchronizedCanvas",
+              t("settings.desynchronized.name"),
+              t("settings.desynchronized.line"),
+              ["latency", "glitch", "artifacts", "flicker", "garbled"],
+            ),
+            "zap",
+          ),
         ],
       ],
     ]);
