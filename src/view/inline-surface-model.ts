@@ -32,25 +32,24 @@ export interface PageRect {
 }
 
 /**
- * The ring around the page a block was opened at, in the surface's screen
+ * The ring around the page a block was opened at, in scaled paper
  * px: around its drawing (with `pad` of room) when it has one, else the
  * whole page; never smaller than `min` px a side.
  */
 export function flashRing(
   box: { x: number; y: number; width: number; height: number },
   drawn: PageRect | null,
-  view: { scale: number; offsetX: number; scrollY: number },
+  scale: number,
   pad = 20,
   min = 40,
 ): { left: number; top: number; width: number; height: number } {
-  const { scale } = view;
   const rx = drawn ? Math.max(0, drawn.minX - pad) : 0;
   const ry = drawn ? Math.max(0, drawn.minY - pad) : 0;
   const rw = drawn ? Math.min(box.width - rx, drawn.maxX - drawn.minX + pad * 2) : box.width;
   const rh = drawn ? Math.min(box.height - ry, drawn.maxY - drawn.minY + pad * 2) : box.height;
   return {
-    left: Math.round(view.offsetX + (box.x + rx) * scale),
-    top: Math.round((box.y + ry - view.scrollY) * scale),
+    left: Math.round((box.x + rx) * scale),
+    top: Math.round((box.y + ry) * scale),
     width: Math.max(min, Math.round(rw * scale)),
     height: Math.max(min, Math.round(rh * scale)),
   };

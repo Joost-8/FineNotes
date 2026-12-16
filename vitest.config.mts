@@ -122,6 +122,7 @@ export default defineConfig({
         "src/canvas/selection-raster.ts",
         "src/model/selection-text.ts",
         "src/view/after-painted.ts",
+        "src/view/panel-glide.ts",
         "src/canvas/layer-rect.ts",
         "src/canvas/damage.ts",
         "src/canvas/frame-pace.ts",

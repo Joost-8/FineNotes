@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Zvogëlo",
   "notebooks.command.stylusOnly": "Aktivizo ose çaktivizo mënyrën vetëm stilolaps",
   "notebooks.command.debugOverlay": "Shfaq ose fshih mbivendosjen e korrigjimit të hyrjes",
+  "notebooks.command.cleanEink": "Pastro ekranin e-ink (hiq imazhet e mbetura)",
   "notebooks.command.shapeDiagnostics": "Kopjo diagnostikimin e formave",
   "notebooks.command.changelog": "Shfaq listën e ndryshimeve",
   "notebooks.menu.newNotebook": "Fletore e re",

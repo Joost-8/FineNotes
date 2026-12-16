@@ -149,33 +149,6 @@ export function insideShape(shape: Stroke, x: number, y: number): boolean {
   return inside;
 }
 
-/** The share of a stroke's points that must lie in a shape for it to be the shape's content. */
-const CONTENT_SHARE = 0.9;
-
-/**
- * Whether `stroke` is written in `shape` (discussion #148: "content moves
- * along the shape"): nearly all its points inside the outline, whichever was
- * drawn first. A shape is never its own content.
- */
-export function holdsStroke(shape: Stroke, stroke: Stroke): boolean {
-  if (stroke === shape || stroke.id === shape.id) return false;
-  const n = Math.floor(stroke.pts.length / POINT_STRIDE);
-  if (n === 0) return false;
-  let inside = 0;
-  for (let i = 0; i < n; i++) {
-    if (insideShape(shape, stroke.pts[i * POINT_STRIDE], stroke.pts[i * POINT_STRIDE + 1])) {
-      inside++;
-    }
-  }
-  return inside >= Math.ceil(n * CONTENT_SHARE);
-}
-
-/** Whether a text box `h` page px tall is written in `shape`: its middle inside the outline. */
-export function holdsBox(shape: Stroke, box: TextBoxElement, h: number): boolean {
-  if (box.onShape === shape.id) return true;
-  return insideShape(shape, box.x + box.w / 2, box.y + h / 2);
-}
-
 /** The text box typed in shape `strokeId` on a page, if there is one. */
 export function labelOf(
   textBoxes: readonly TextBoxElement[],

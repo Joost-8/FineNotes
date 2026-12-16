@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "縮小",
   "notebooks.command.stylusOnly": "開啟或關閉僅限觸控筆模式",
   "notebooks.command.debugOverlay": "顯示或隱藏輸入除錯覆蓋層",
+  "notebooks.command.cleanEink": "清理電子墨水螢幕（清除殘影）",
   "notebooks.command.shapeDiagnostics": "複製形狀診斷資料",
   "notebooks.command.changelog": "顯示更新記錄",
   "notebooks.menu.newNotebook": "新增筆記本",

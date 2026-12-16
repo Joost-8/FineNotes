@@ -536,7 +536,7 @@ import type { Feature } from "../model/feature-index";
 import { TryHint } from "./try-hint";
 import { closeMenuOnPressOutside } from "./menu-dismiss";
 import { SearchJump } from "./search-jump";
-import { SearchOpenGate, SearchPanel, syncDockedInsets } from "./search-panel";
+import { SearchOpenGate, SearchPanel, panelOuterWidth, syncDockedInsets } from "./search-panel";
 import { NotebookSearchModal } from "./search-modal";
 import { type SearchResult, matchesOfKind } from "../search/search-results";
 import { pdfHitGroups } from "../search/pdf-hits";
@@ -6353,7 +6353,7 @@ export class InkView extends TextFileView {
         switchToOriginal: (query) => this.switchSearchLayout("original", query),
         goTo: (result, query) => void this.showSearchHits(result.pageIndex, query, result),
         onQuery: (query) => (this.lastSearch = query),
-        onLayout: (mutate) => this.relayoutForSearch(mutate),
+        onLayout: (mutate, opts) => this.relayoutForSearch(mutate, opts),
         onClose: () => {
           this.searchGate.cancel();
           this.searchJump.cancel();
@@ -6365,9 +6365,14 @@ export class InkView extends TextFileView {
       this.searchPanel.show(pages, this.lastSearch);
       onIndex = (index) => this.searchPanel?.setIndex(index);
     }
-    void this.readPdfSearchText(surface.document.pages, () => {
-      void this.notebookTextIndex(false).then(onIndex);
-    });
+    const runPdfRead = (): void => {
+      if (this.surface !== surface) return;
+      void this.readPdfSearchText(surface.document.pages, () => {
+        void this.notebookTextIndex(false).then(onIndex);
+      });
+    };
+    if (this.settings.searchLayout === "original") runPdfRead();
+    else this.searchPanel?.afterOpen(runPdfRead);
   }
 
   /**
@@ -6384,16 +6389,73 @@ export class InkView extends TextFileView {
   }
 
   /** Search's sidebar came or went: the page narrows or widens beside it, gliding. */
-  private relayoutForSearch(mutate?: () => void): void {
+  private relayoutForSearch(
+    mutate?: () => void,
+    opts?: { opening?: boolean; closing?: boolean; glide?: boolean },
+  ): void {
     const surface = this.surface;
+    // On reversal the pane can already have its target width. Lay it out
+    // directly and glide from the visible page without another paint wait.
+    const reversing = surface?.gliding;
+    if (opts?.opening) {
+      this.searchCloseGrowing = false;
+      const before = surface?.pageClientRect() ?? null;
+      mutate?.();
+      this.syncSidebarInset();
+      const panelEl = this.searchPanel?.el;
+      const width = panelOuterWidth(panelEl);
+      const plan =
+        surface && !reversing && width > 0 ? surface.planPanel("open", "right", width) : null;
+      if (surface && plan?.mode === "forward-open") {
+        surface.runPanelGlide(plan, "right", width, PANEL_SLIDE_MS);
+        return;
+      }
+      panelEl?.removeClass("is-opening");
+      if (!surface) return;
+      surface.keepScaleOnResize();
+      surface.layout();
+      if (before) surface.glideFrom(before, PANEL_SLIDE_MS, !reversing);
+      return;
+    }
+    if (opts?.closing) {
+      const panelEl = this.searchPanel?.el;
+      const width = panelOuterWidth(panelEl);
+      const plan =
+        surface && !reversing && width > 0 ? surface.planPanel("close", "right", width) : null;
+      if (surface && plan?.mode === "forward-close") {
+        mutate?.();
+        this.syncSidebarInset();
+        surface.runPanelGlide(plan, "right", width, PANEL_SLIDE_MS);
+        this.searchCloseGrowing = true;
+        return;
+      }
+      this.searchCloseGrowing = false;
+    }
+    if (opts?.glide === false) {
+      const panelEl = this.searchPanel?.el;
+      const settleOpen = Boolean(panelEl?.hasClass("is-opening"));
+      const settleClose = this.searchCloseGrowing;
+      this.searchCloseGrowing = false;
+      if (!settleOpen && !settleClose) return;
+      surface?.cancelGlide();
+      mutate?.();
+      this.syncSidebarInset();
+      if (!surface) return;
+      surface.keepScaleOnResize();
+      surface.layout();
+      return;
+    }
+    this.searchCloseGrowing = false;
     const before = surface?.pageClientRect() ?? null;
     mutate?.();
     this.syncSidebarInset();
     if (!surface) return;
     surface.keepScaleOnResize();
     surface.layout();
-    if (before) surface.glideFrom(before, PANEL_SLIDE_MS);
+    if (before && opts?.closing) surface.glideFrom(before, PANEL_SLIDE_MS);
   }
+
+  private searchCloseGrowing = false;
 
   /**
    * Turn to page `index` and light up what `query` found there (2.5): the
@@ -7756,20 +7818,69 @@ export class InkView extends TextFileView {
 
   private toggleSidebar(): void {
     if (!this.sidebar) return;
+    const surface = this.surface;
     // Where the page is now, so it can glide from there to its new place.
-    const before = this.surface?.pageClientRect() ?? null;
+    const reversing = surface?.gliding;
+    const before = surface?.pageClientRect() ?? null;
     // The pages take the left of the page from the Ask sidebar.
-    if (!this.sidebar.isOpen) this.chatPanel?.close();
-    const open = this.sidebar.toggle(true);
-    if (open) this.sidebar.setCurrentPage(this.surface?.currentPage ?? 0);
+    const opening = !this.sidebar.isOpen;
+    if (opening) this.chatPanel?.close();
+    if (opening) {
+      this.sidebar.setOpen(true, true, () => {
+        if (!this.sidebar?.el.hasClass("is-opening")) return;
+        surface?.cancelGlide();
+        this.sidebar.el.removeClass("is-opening");
+        this.syncSidebarInset();
+        surface?.keepScaleOnResize();
+        surface?.layout();
+      });
+      this.sidebar.setCurrentPage(surface?.currentPage ?? 0);
+      this.syncSidebarInset();
+      const width = panelOuterWidth(this.sidebar.el);
+      const plan =
+        surface && !reversing && width > 0 && this.sidebar.el.hasClass("is-opening")
+          ? surface.planPanel("open", "left", width)
+          : null;
+      if (surface && plan?.mode === "forward-open") {
+        surface.runPanelGlide(plan, "left", width, PANEL_SLIDE_MS);
+        return;
+      }
+      this.sidebar.el.removeClass("is-opening");
+      surface?.keepScaleOnResize();
+      surface?.layout();
+      if (before) surface?.glideFrom(before, PANEL_SLIDE_MS, !reversing);
+      return;
+    }
+    if (this.sidebar.waitingToOpen) {
+      this.sidebar.setOpen(false);
+      this.syncSidebarInset();
+      surface?.keepScaleOnResize();
+      surface?.layout();
+      return;
+    }
+    const width = panelOuterWidth(this.sidebar.el);
+    const plan =
+      surface && !reversing && width > 0 ? surface.planPanel("close", "left", width) : null;
+    if (surface && plan?.mode === "forward-close" && this.sidebar.canSlide()) {
+      this.sidebar.setOpen(false, true, () => {
+        surface.cancelGlide();
+        this.syncSidebarInset();
+        surface.keepScaleOnResize();
+        surface.layout();
+      });
+      this.syncSidebarInset();
+      surface.runPanelGlide(plan, "left", width, PANEL_SLIDE_MS);
+      return;
+    }
+    this.sidebar.setOpen(false, true);
     this.syncSidebarInset();
     // The surface narrows as the panel opens; its ResizeObserver would catch
     // that a frame late, so lay out now and the page never flashes clipped.
-    this.surface?.keepScaleOnResize();
-    this.surface?.layout();
+    surface?.keepScaleOnResize();
+    surface?.layout();
     // The panel slides in (or out) while the page glides beside it, both
     // GoodNotes' 200 ms `ease`, instead of everything jumping in one frame.
-    if (before) this.surface?.glideFrom(before, PANEL_SLIDE_MS);
+    if (before) surface?.glideFrom(before, PANEL_SLIDE_MS, false);
   }
 
   /**
@@ -7782,6 +7893,7 @@ export class InkView extends TextFileView {
     if (!sidebar || sidebar.isOverview) return;
     if (!sidebar.isOpen) {
       this.chatPanel?.close();
+      this.surface?.cancelGlide();
       sidebar.setOpen(true);
       sidebar.setCurrentPage(this.surface?.currentPage ?? 0);
       this.syncSidebarInset();

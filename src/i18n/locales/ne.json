@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "जुम आउट",
   "notebooks.command.stylusOnly": "स्टाइलस मात्र मोड खोल्नुहोस् वा बन्द गर्नुहोस्",
   "notebooks.command.debugOverlay": "इनपुट डिबग ओभरले देखाउनुहोस् वा लुकाउनुहोस्",
+  "notebooks.command.cleanEink": "E-ink स्क्रिन सफा गर्नुहोस् (बाँकी छायाँ हटाउनुहोस्)",
   "notebooks.command.shapeDiagnostics": "आकार निदान कपी गर्नुहोस्",
   "notebooks.command.changelog": "परिवर्तन सूची देखाउनुहोस्",
   "notebooks.menu.newNotebook": "नयाँ नोटबुक",

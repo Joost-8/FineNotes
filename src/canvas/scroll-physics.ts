@@ -197,6 +197,8 @@ interface Drag {
   /** Where the finger went down. */
   originX: number;
   originY: number;
+  /** Where the finger is now, to re-anchor when the content widens past the pane. */
+  lastX: number;
   /** Un-rubber-banded content position at the start of the drag. */
   baseX: number;
   baseY: number;
@@ -402,9 +404,18 @@ export class KineticScroller {
     this.freeAxes = extent.freeAxes === true;
     this.diagonalsScrollY = extent.diagonalsScrollY === true;
     this.holdX = extent.holdX === true;
+    const wasBounceX = this.bounceX;
     this.bounceX =
       extent.alwaysBounceX === true ||
       extent.contentWidth + lead + trail > extent.viewportWidth + 0.5;
+    if (this.drag && (!this.bounceX || !wasBounceX)) {
+      // While the content fits sideways, and on the step a zoom widens it past
+      // the pane, keep `x` clamped and re-anchor the drag so sideways drift
+      // before panning opened never jumps the page.
+      this.x = clamp(this.x, this.minX, this.maxX);
+      this.drag.baseX = this.x;
+      this.drag.originX = this.drag.lastX;
+    }
     if (this.targetX !== null) this.targetX = clamp(this.targetX, this.minX, this.maxX);
     if (this.targetY !== null) this.targetY = clamp(this.targetY, this.minY, this.maxY);
     if (this.glide) {
@@ -434,22 +445,23 @@ export class KineticScroller {
    * how a zoom keeps the point under the fingers fixed mid-pinch.
    */
   nudge(dx: number, dy: number): void {
-    this.x += dx;
+    const appliedDx = this.bounceX ? dx : 0;
+    this.x = this.bounceX ? this.x + appliedDx : clamp(this.x, this.minX, this.maxX);
     this.y += dy;
     if (this.glide) {
       // A zoom mid-glide keeps its anchor still: the glide's whole path moves with it.
-      this.glide.fromX += dx;
+      this.glide.fromX += appliedDx;
       this.glide.fromY += dy;
-      this.glide.toX = clamp(this.glide.toX + dx, this.minX, this.maxX);
+      this.glide.toX = clamp(this.glide.toX + appliedDx, this.minX, this.maxX);
       this.glide.toY = clamp(this.glide.toY + dy, this.minY, this.maxY);
     }
     // So does a snap's target: left behind, the spring pulled the view away
     // from the page it was settling on while the zoom sprang back, a page off
     // on an iPad (Joost's recording, 2026-10-21).
-    if (this.targetX !== null) this.targetX = clamp(this.targetX + dx, this.minX, this.maxX);
+    if (this.targetX !== null) this.targetX = clamp(this.targetX + appliedDx, this.minX, this.maxX);
     if (this.targetY !== null) this.targetY = clamp(this.targetY + dy, this.minY, this.maxY);
     if (this.drag) {
-      this.drag.baseX += dx;
+      this.drag.baseX = this.bounceX ? this.drag.baseX + appliedDx : this.x;
       this.drag.baseY += dy;
     } else if (!this.animating) {
       this.x = clamp(this.x, this.minX, this.maxX);
@@ -586,6 +598,7 @@ export class KineticScroller {
     this.drag = {
       originX: fingerX,
       originY: fingerY,
+      lastX: fingerX,
       baseX: this.rawFromDisplayed(this.x, this.minX, this.maxX, this.viewW, this.bounceX),
       baseY: this.rawFromDisplayed(this.y, this.minY, this.maxY, this.viewH, this.bounceY),
       lock: "undecided",
@@ -609,6 +622,7 @@ export class KineticScroller {
   dragMove(fingerX: number, fingerY: number, t: number): void {
     const drag = this.drag;
     if (!drag) return;
+    drag.lastX = fingerX;
     this.tracker.add(t, fingerX, fingerY);
     const dx = drag.originX - fingerX;
     const dy = drag.originY - fingerY;

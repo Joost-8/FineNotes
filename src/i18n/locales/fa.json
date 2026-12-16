@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "کوچک‌نمایی",
   "notebooks.command.stylusOnly": "روشن یا خاموش کردن حالت فقط قلم دیجیتال",
   "notebooks.command.debugOverlay": "نمایش یا پنهان کردن نمایش اشکال‌یابی ورودی",
+  "notebooks.command.cleanEink": "پاک‌سازی صفحه‌نمایش جوهر الکترونیکی (حذف تصاویر باقی‌مانده)",
   "notebooks.command.shapeDiagnostics": "رونوشت تشخیص‌های شکل",
   "notebooks.command.changelog": "نمایش فهرست تغییرات",
   "notebooks.menu.newNotebook": "دفترچهٔ جدید",

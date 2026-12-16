@@ -3,12 +3,15 @@
 import { describe, expect, it } from "vitest";
 import { penOptions } from "../../src/ink/freehand";
 import {
+  CONTINUOUS_HEAD_MS,
   LASER_FADE_MS,
   LASER_HOLD_MS,
   LaserSession,
   LaserTrail,
   MAX_LASER_POINTS,
+  continuousFade,
   fade,
+  splitContinuousBuckets,
   syncLaserStream,
 } from "../../src/canvas/laser-trail";
 
@@ -211,5 +214,99 @@ describe("LaserSession", () => {
     expect(retained).toBeLessThanOrEqual(MAX_LASER_POINTS);
     session.clear();
     expect(session.trail.activeStrokes(totalSamples + 1, true).strokes).toEqual([]);
+  });
+});
+
+describe("splitContinuousBuckets", () => {
+  it("keeps the entire 120 ms head at full 1.0 opacity instead of capping at the tip", () => {
+    const now = 2000;
+    const pts = Array.from({ length: 31 }, (_, i) => ({
+      x: i * 5,
+      y: 0,
+      t: now - 600 + i * 20,
+    }));
+    const runs = splitContinuousBuckets(pts, now, 16);
+    const full = runs.filter((r) => r.alpha === 1);
+    expect(full.length).toBeGreaterThanOrEqual(1);
+    const fullSpan = full[full.length - 1].pts.at(-1)!.x - full[0].pts[0].x;
+    expect(fullSpan).toBeGreaterThanOrEqual(25);
+  });
+
+  it("splits a slow 2-point stroke smoothly with interpolated coordinates, pressure, and tilt", () => {
+    const now = 2000;
+    const pts = [
+      { x: 0, y: 0, t: now - LASER_FADE_MS, p: 0.2, a: 30 },
+      { x: 100, y: 0, t: now, p: 0.8, a: 60 },
+    ];
+    const runs = splitContinuousBuckets(pts, now, 16);
+    expect(runs.length).toBe(17);
+    for (let i = 0; i < runs.length; i++) {
+      expect(runs[i].pts.length).toBe(2);
+      if (i > 0) {
+        expect(runs[i].pts[0].x).toBeCloseTo(runs[i - 1].pts[1].x, 6);
+        expect(runs[i].alpha).toBeGreaterThan(runs[i - 1].alpha);
+      }
+      expect(runs[i].pts[0].p).toBeGreaterThanOrEqual(0.2);
+      expect(runs[i].pts[1].a).toBeLessThanOrEqual(60);
+    }
+    expect(runs[runs.length - 1].alpha).toBe(1);
+  });
+
+  it("preserves the full remaining tail without snapping to a dot when max alpha is below 1/buckets", () => {
+    const pts = [
+      { x: 0, y: 0, t: 0 },
+      { x: 100, y: 0, t: 200 },
+    ];
+    const now = 200 + LASER_FADE_MS - 60;
+    const runs = splitContinuousBuckets(pts, now, 16);
+    expect(runs).toHaveLength(1);
+    expect(runs[0].alpha).toBeGreaterThan(0);
+    expect(runs[0].alpha).toBeLessThan(1 / 16);
+    // Clipped in time at `now - LASER_FADE_MS = 140`, so the live span starts at x = 70 (30 px), not x = 0.
+    expect(runs[0].pts[0].x).toBeCloseTo(70, 5);
+    expect(runs[0].pts[1].x).toBeCloseTo(100, 5);
+  });
+
+  it("coalesces dense 240 Hz strokes into at most buckets + 1 multi-point runs", () => {
+    const now = 2000;
+    const pts = Array.from({ length: 150 }, (_, i) => ({
+      x: i * 2,
+      y: Math.sin(i * 0.1) * 20,
+      t: now - 600 + (i / 149) * 600,
+    }));
+    const runs = splitContinuousBuckets(pts, now, 16);
+    expect(runs.length).toBeLessThanOrEqual(17);
+    expect(runs.some((r) => r.pts.length > 5)).toBe(true);
+    // Top fading bucket (below 1.0) does not stall at 1.0.
+    const fading = runs.filter((r) => r.pts[0].t < now - CONTINUOUS_HEAD_MS);
+    expect(fading.every((r) => r.alpha < 1)).toBe(true);
+  });
+
+  it("clips expired lead-in segments in time t instead of painting dead overhang", () => {
+    const pts = [
+      { x: 0, y: 0, t: 0 },
+      { x: 100, y: 0, t: 500 },
+    ];
+    const now = 950; // tZero = 300 -> x = 60
+    const runs = splitContinuousBuckets(pts, now, 16);
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs[0].pts[0].x).toBeCloseTo(60, 5);
+    expect(runs[runs.length - 1].pts.at(-1)!.x).toBeCloseTo(100, 5);
+  });
+
+  it("holds full brightness for CONTINUOUS_HEAD_MS before easing smoothly to zero", () => {
+    expect(continuousFade(0)).toBe(1);
+    expect(continuousFade(CONTINUOUS_HEAD_MS)).toBe(1);
+    expect(continuousFade(300)).toBeGreaterThan(0.5);
+    expect(continuousFade(LASER_FADE_MS)).toBe(0);
+  });
+
+  it("returns empty for expired or single-point strokes", () => {
+    expect(splitContinuousBuckets([{ x: 0, y: 0, t: 100 }], 100, 16)).toEqual([]);
+    const expired = [
+      { x: 0, y: 0, t: 0 },
+      { x: 10, y: 0, t: 10 },
+    ];
+    expect(splitContinuousBuckets(expired, 5000, 16)).toEqual([]);
   });
 });

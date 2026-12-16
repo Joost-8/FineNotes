@@ -1,25 +1,23 @@
 /**
- * Renders a {@link LaserFrame} with:
- * 1. A silky-smooth, consistent-size neon glow painted on a half-resolution
- *    offscreen canvas in ONE batched path per frame (1 Gaussian blur per width
- *    bucket instead of one per calligraphy/pressure segment -> stays fast on
- *    iPad, with a steady halo that never flickers with nib angle).
- * 2. A crisp, full-Retina white-hot core painted ON TOP of all glows using
- *    FineNotes' own `inkRuns` / `traceRun` engine (cached per stroke buffer) so
- *    every pen type renders 1:1 with zero duplicated pen math, and crossing
- *    strokes fuse seamlessly like interconnected neon tubes.
- * 3. Zero redundant repaints during stationary Sustain hold/fade: the caller
- *    fades the painted overlay canvas via GPU CSS `opacity`.
+ * Renders a {@link LaserFrame} onto the laser overlay canvas: a half-resolution
+ * neon glow behind a full-Retina white core traced through FineNotes' own
+ * `inkRuns` / `traceRun` engine so pen-inherited lasers keep their pressure,
+ * Pencil tilt, flat calligraphy nib, and chisel tip. Sustain mode batches all
+ * glows into two Gaussian blur passes and fades via GPU CSS `opacity`;
+ * continuous-fade mode batches disjoint sub-segment buckets clipped to the
+ * active trail's dirty rect.
  */
 
 import { type InkRun, inkRuns, radiusAt, traceRun } from "../ink/freehand";
+import { TILT_MAX_FACTOR } from "../ink/tilt";
 import {
   LASER_GLOW_PX,
   LASER_WIDTH_PX,
   type LaserFrame,
   type LaserPoint,
   type LaserStroke,
-  fade,
+  continuousFade,
+  splitContinuousBuckets,
 } from "./laser-trail";
 
 export interface LaserPaintOptions {
@@ -34,10 +32,17 @@ export interface LaserPaintOptions {
   width?: number;
 }
 
-/** Offscreen half-resolution scale for the Gaussian neon glow (1/16th Retina pixels). */
+/** Offscreen half-resolution scale for the neon glow (1/16th Retina pixels). */
 const GLOW_SCALE = 0.5;
-/** Number of smooth opacity buckets for continuous-fade (non-sustain) mode. */
-const FADE_BUCKETS = 12;
+/** Number of fade buckets for continuous-fade (non-sustain) mode. */
+const FADE_BUCKETS = 16;
+
+interface CssRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
 
 interface PreparedStroke {
   stroke: LaserStroke;
@@ -57,11 +62,14 @@ export class LaserPainter {
   private core = LASER_WIDTH_PX;
   private glowDoc: Document | null = null;
   private lastPaintKey = "";
+  private lastDirty: CssRect | null = null;
   private readonly runCache = new WeakMap<LaserStroke, CachedRuns>();
 
-  /** Drops cached frame key and offscreen glow canvas (e.g. on clear, swap, or window move). */
+  /** Drops cached frame key and releases the offscreen glow canvas (WebKit keeps non-zero backing stores). */
   reset(): void {
     this.lastPaintKey = "";
+    this.lastDirty = null;
+    if (this.glowCanvas) this.glowCanvas.width = this.glowCanvas.height = 0;
     this.glowCanvas = null;
     this.glowDoc = null;
   }
@@ -77,9 +85,10 @@ export class LaserPainter {
     this.core = opts.width ?? LASER_WIDTH_PX;
     const { strokes, alpha, tip, sustain } = frame;
     if (!(alpha > 0) || strokes.length === 0) {
-      if (this.lastPaintKey !== "") {
+      if (this.lastPaintKey !== "" || this.lastDirty !== null) {
         ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
         this.lastPaintKey = "";
+        this.lastDirty = null;
       }
       return;
     }
@@ -88,6 +97,7 @@ export class LaserPainter {
       const key = `${frame.version}|${opts.color}|${opts.ratio}|${opts.scale}|${opts.offsetX}|${opts.scrollY}|${opts.cssW}|${opts.cssH}|${this.core}`;
       if (key === this.lastPaintKey) return;
       this.lastPaintKey = key;
+      this.lastDirty = null;
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
       const glow = this.ensureGlowCanvas(ctx.canvas, opts.cssW, opts.cssH);
       const gctx = glow?.getContext("2d") ?? null;
@@ -96,11 +106,11 @@ export class LaserPainter {
       return;
     }
 
+    const fromSustain = this.lastPaintKey !== "";
     this.lastPaintKey = "";
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     const glow = this.ensureGlowCanvas(ctx.canvas, opts.cssW, opts.cssH);
     const gctx = glow?.getContext("2d") ?? null;
-    this.paintContinuous(ctx, gctx, glow, strokes, tip, frame.now, opts);
+    this.paintContinuous(ctx, gctx, glow, strokes, tip, frame.now, fromSustain, opts);
   }
 
   private runsOf(stroke: LaserStroke): readonly InkRun[] | null {
@@ -195,8 +205,11 @@ export class LaserPainter {
   }
 
   /**
-   * Continuous-fade mode (sustain OFF): bucket points by age so each fade step
-   * strokes with flush `butt` caps (zero seam dots), preserving Brush tilt.
+   * Continuous-fade mode (sustain OFF): splits each stroke once into disjoint
+   * sub-segment fade buckets, batches glow paths per fade level inside the
+   * dirty rect with one single blit to `ctx`, then paints crisp white cores
+   * via `inkRuns` / `traceRun` (preserving pressure, tilt, nib, and chisel).
+   * A held live tip stays at full opacity until lifted; lifted taps fade out.
    */
   private paintContinuous(
     ctx: CanvasRenderingContext2D,
@@ -205,70 +218,170 @@ export class LaserPainter {
     strokes: readonly LaserStroke[],
     tip: LaserFrame["tip"],
     nowMs: number,
+    fullClear: boolean,
     opts: LaserPaintOptions,
   ): void {
-    const { color, ratio, scale, offsetX, scrollY } = opts;
-    const buckets = new Map<number, Array<{ stroke: LaserStroke; pts: LaserPoint[] }>>();
-
+    const { color, ratio, scale, offsetX, scrollY, cssW, cssH } = opts;
+    const coreScale = this.core / LASER_WIDTH_PX;
+    let maxHaloCss = this.core;
     for (const stroke of strokes) {
+      const tiltScale = stroke.tilts ? TILT_MAX_FACTOR : 1;
+      maxHaloCss = Math.max(
+        maxHaloCss,
+        consistentHaloWidthPx(stroke, scale, this.core) * tiltScale,
+      );
+    }
+    const padCss = Math.ceil(maxHaloCss + 18 * coreScale + 8);
+    const dirty = trailBoundsCss(strokes, tip, scale, offsetX, scrollY, padCss, cssW, cssH);
+    const clear = fullClear ? null : unionRect(dirty, this.lastDirty);
+    if (clear) {
+      const cx = Math.floor(clear.x * ratio);
+      const cy = Math.floor(clear.y * ratio);
+      const cw = Math.min(ctx.canvas.width - cx, Math.ceil((clear.x + clear.w) * ratio) - cx);
+      const ch = Math.min(ctx.canvas.height - cy, Math.ceil((clear.y + clear.h) * ratio) - cy);
+      if (cw > 0 && ch > 0) ctx.clearRect(cx, cy, cw, ch);
+    } else {
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+    }
+    this.lastDirty = dirty;
+    if (!dirty) return;
+
+    // Collect disjoint bucketed runs (`O(N)` total points) and fading single-point taps.
+    const buckets = new Map<
+      number,
+      { alpha: number; items: Array<{ stroke: LaserStroke; pts: LaserPoint[] }> }
+    >();
+    const fadingDots: Array<{ point: LaserPoint; pen: LaserStroke["pen"]; alpha: number }> = [];
+
+    for (let s = 0; s < strokes.length; s++) {
+      const stroke = strokes[s];
       const pts = stroke.points;
-      if (pts.length < 2) continue;
-      let run: LaserPoint[] = [pts[0]];
-      let runStep = bucketOf(fade(nowMs - pts[1].t));
-      for (let i = 1; i < pts.length; i++) {
-        const step = bucketOf(fade(nowMs - pts[i].t));
-        if (step !== runStep) {
-          if (runStep > 0 && run.length >= 2) pushBucket(buckets, runStep, stroke, run);
-          run = [pts[i - 1], pts[i]];
-          runStep = step;
-        } else {
-          run.push(pts[i]);
+      const isLiveStroke = tip !== null && s === strokes.length - 1;
+      if (pts.length === 1) {
+        if (!isLiveStroke) {
+          const a = continuousFade(nowMs - pts[0].t);
+          if (a > 0) fadingDots.push({ point: pts[0], pen: stroke.pen, alpha: a });
         }
+        continue;
       }
-      if (runStep > 0 && run.length >= 2) pushBucket(buckets, runStep, stroke, run);
+      if (pts.length < 2) continue;
+      for (const run of splitContinuousBuckets(pts, nowMs, FADE_BUCKETS)) {
+        // Key by bucket step (distinguishing the full-1.0 head from fading step `FADE_BUCKETS`,
+        // and low-alpha tails below `1/FADE_BUCKETS` by step 0) so dense strokes stay <= 17 buckets.
+        const key =
+          run.alpha >= 1 - 1e-6 ? FADE_BUCKETS + 1 : run.alpha < 1 / FADE_BUCKETS ? 0 : run.step;
+        let entry = buckets.get(key);
+        if (!entry) {
+          entry = { alpha: run.alpha, items: [] };
+          buckets.set(key, entry);
+        } else if (key === 0 && run.alpha > entry.alpha) {
+          entry.alpha = run.alpha;
+        }
+        entry.items.push({ stroke, pts: run.pts });
+      }
+      // Round the head of lifted strokes so lifting the pen never snaps the tip to a flat stump.
+      if (!isLiveStroke) {
+        const head = pts[pts.length - 1];
+        const headAlpha = continuousFade(nowMs - head.t);
+        if (headAlpha > 0) fadingDots.push({ point: head, pen: stroke.pen, alpha: headAlpha });
+      }
     }
 
-    const ordered = [...buckets.entries()].sort(([a], [b]) => a - b);
+    const ordered = [...buckets.values()].sort((a, b) => a.alpha - b.alpha);
+    const glowRings = [
+      [16, 0.16],
+      [9, 0.34],
+      [4, 0.78],
+    ] as const;
 
+    // 1. Batched half-res neon glow inside the dirty rect (one clear + one blit per frame).
     if (gctx && glow) {
-      gctx.clearRect(0, 0, glow.width, glow.height);
-      gctx.save();
-      gctx.lineCap = "butt";
-      gctx.lineJoin = "round";
-      gctx.strokeStyle = color;
-      gctx.fillStyle = color;
-      const gx = (x: number): number => (x * scale + offsetX) * GLOW_SCALE;
-      const gy = (y: number): number => (y - scrollY) * scale * GLOW_SCALE;
+      const mx0 = Math.max(0, Math.round(dirty.x * GLOW_SCALE));
+      const my0 = Math.max(0, Math.round(dirty.y * GLOW_SCALE));
+      const mx1 = Math.min(glow.width, Math.round((dirty.x + dirty.w) * GLOW_SCALE));
+      const my1 = Math.min(glow.height, Math.round((dirty.y + dirty.h) * GLOW_SCALE));
+      const mw = mx1 - mx0;
+      const mh = my1 - my0;
 
-      for (const [extraPx, passStrength] of [
-        [16, 0.22],
-        [7.5, 0.55],
-      ] as const) {
-        for (const [step, items] of ordered) {
-          gctx.globalAlpha = (step / FADE_BUCKETS) * passStrength;
-          for (const { stroke, pts } of items) {
-            const haloW = consistentHaloWidthPx(stroke, scale, this.core);
-            gctx.lineWidth = Math.max(
-              1,
-              (haloW + (extraPx * this.core) / LASER_WIDTH_PX) * GLOW_SCALE,
+      if (mw > 0 && mh > 0) {
+        const gx = (x: number): number => (x * scale + offsetX) * GLOW_SCALE;
+        const gy = (y: number): number => (y - scrollY) * scale * GLOW_SCALE;
+        gctx.clearRect(mx0, my0, mw, mh);
+        gctx.save();
+        gctx.beginPath();
+        gctx.rect(mx0, my0, mw, mh);
+        gctx.clip();
+        gctx.lineCap = "butt";
+        gctx.lineJoin = "round";
+        gctx.strokeStyle = color;
+        gctx.fillStyle = color;
+
+        for (const [extraPx, passStrength] of glowRings) {
+          for (const { alpha, items } of ordered) {
+            gctx.globalAlpha = alpha * passStrength;
+            const byHalo = new Map<number, LaserPoint[][]>();
+            for (const { stroke, pts } of items) {
+              const haloW =
+                Math.round(consistentHaloWidthPx(stroke, scale, this.core) * GLOW_SCALE * 2) / 2;
+              let list = byHalo.get(haloW);
+              if (!list) {
+                list = [];
+                byHalo.set(haloW, list);
+              }
+              list.push(pts);
+            }
+            for (const [haloW, runs] of byHalo) {
+              gctx.lineWidth = Math.max(1, haloW + extraPx * coreScale * GLOW_SCALE);
+              strokeSmoothBatch(gctx, runs, gx, gy);
+            }
+          }
+          for (const dot of fadingDots) {
+            gctx.globalAlpha = dot.alpha * passStrength;
+            this.drawTip(
+              gctx,
+              dot,
+              scale * GLOW_SCALE,
+              GLOW_SCALE,
+              extraPx * 0.5 * coreScale * GLOW_SCALE,
+              gx,
+              gy,
             );
-            strokeSmoothBatch(gctx, [pts], gx, gy);
+          }
+          if (tip) {
+            gctx.globalAlpha = passStrength;
+            this.drawTip(
+              gctx,
+              tip,
+              scale * GLOW_SCALE,
+              GLOW_SCALE,
+              extraPx * 0.5 * coreScale * GLOW_SCALE,
+              gx,
+              gy,
+            );
           }
         }
+        gctx.restore();
+
+        const blitScale = ratio / GLOW_SCALE;
+        ctx.save();
+        ctx.imageSmoothingEnabled = true;
+        ctx.globalAlpha = 1;
+        ctx.drawImage(
+          glow,
+          mx0,
+          my0,
+          mw,
+          mh,
+          mx0 * blitScale,
+          my0 * blitScale,
+          mw * blitScale,
+          mh * blitScale,
+        );
+        ctx.restore();
       }
-      if (tip) {
-        const tipAlpha = fade(nowMs - tip.point.t);
-        if (tipAlpha > 0) {
-          gctx.globalAlpha = tipAlpha * 0.25;
-          this.drawTip(gctx, tip, scale * GLOW_SCALE, GLOW_SCALE, 8 * GLOW_SCALE, gx, gy);
-          gctx.globalAlpha = tipAlpha * 0.6;
-          this.drawTip(gctx, tip, scale * GLOW_SCALE, GLOW_SCALE, 3.5 * GLOW_SCALE, gx, gy);
-        }
-      }
-      gctx.restore();
-      blitGlow(ctx, glow);
     }
 
+    // 2. Crisp Retina white core via `inkRuns`/`traceRun` (preserving pen pressure, tilt, nib, chisel).
     ctx.save();
     ctx.lineCap = "butt";
     ctx.lineJoin = "round";
@@ -277,19 +390,20 @@ export class LaserPainter {
     const sx = (x: number): number => (x * scale + offsetX) * ratio;
     const sy = (y: number): number => (y - scrollY) * scale * ratio;
 
-    for (const [step, items] of ordered) {
-      ctx.globalAlpha = (step / FADE_BUCKETS) * 0.96;
+    for (const { alpha, items } of ordered) {
+      ctx.globalAlpha = alpha;
       for (const { stroke, pts } of items) {
         const item = this.sliceForPts(stroke, pts);
         this.drawCore(ctx, item, scale * ratio, ratio, sx, sy);
       }
     }
+    for (const dot of fadingDots) {
+      ctx.globalAlpha = dot.alpha;
+      this.drawTip(ctx, dot, scale * ratio, ratio, 0, sx, sy);
+    }
     if (tip) {
-      const tipAlpha = fade(nowMs - tip.point.t);
-      if (tipAlpha > 0) {
-        ctx.globalAlpha = tipAlpha * 0.96;
-        this.drawTip(ctx, tip, scale * ratio, ratio, 0, sx, sy);
-      }
+      ctx.globalAlpha = 1;
+      this.drawTip(ctx, tip, scale * ratio, ratio, 0, sx, sy);
     }
     ctx.restore();
   }
@@ -383,6 +497,7 @@ export class LaserPainter {
     const doc = main.ownerDocument;
     if (!doc) return null;
     if (!this.glowCanvas || this.glowDoc !== doc) {
+      if (this.glowCanvas) this.glowCanvas.width = this.glowCanvas.height = 0;
       const make = (doc as Document & { win?: { createEl?: typeof createEl } }).win?.createEl;
       this.glowCanvas =
         typeof make === "function"
@@ -410,6 +525,62 @@ function blitGlow(ctx: CanvasRenderingContext2D, glow: HTMLCanvasElement): void 
 }
 
 /**
+ * Tight bounding box of active strokes and tip in CSS px, aligned to `1 / GLOW_SCALE`
+ * (2 CSS px) so half-res glow crops and full-Retina clears match edge-for-edge.
+ */
+function trailBoundsCss(
+  strokes: readonly LaserStroke[],
+  tip: LaserFrame["tip"],
+  scale: number,
+  offsetX: number,
+  scrollY: number,
+  padCss: number,
+  cssW: number,
+  cssH: number,
+): CssRect | null {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const stroke of strokes) {
+    for (const pt of stroke.points) {
+      const x = pt.x * scale + offsetX;
+      const y = (pt.y - scrollY) * scale;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+  }
+  if (tip) {
+    const x = tip.point.x * scale + offsetX;
+    const y = (tip.point.y - scrollY) * scale;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  }
+  if (!(minX <= maxX)) return null;
+  const align = 1 / GLOW_SCALE;
+  const x0 = Math.max(0, Math.floor((minX - padCss) / align) * align);
+  const y0 = Math.max(0, Math.floor((minY - padCss) / align) * align);
+  const x1 = Math.min(cssW, Math.ceil((maxX + padCss) / align) * align);
+  const y1 = Math.min(cssH, Math.ceil((maxY + padCss) / align) * align);
+  if (x1 <= x0 || y1 <= y0) return null;
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+function unionRect(a: CssRect | null, b: CssRect | null): CssRect | null {
+  if (!a) return b;
+  if (!b) return a;
+  const x0 = Math.min(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  const x1 = Math.max(a.x + a.w, b.x + b.w);
+  const y1 = Math.max(a.y + a.h, b.y + b.h);
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+
+/**
  * Consistent halo width (CSS px) for a stroke: steady across nib angles and
  * pressure changes so the glow never flickers or slows down on iPad.
  */
@@ -417,25 +588,6 @@ function consistentHaloWidthPx(stroke: LaserStroke, scale: number, core: number)
   if (!stroke.pen) return core;
   const nominal = stroke.pen.thinning > 0 ? stroke.pen.size * 1.15 : stroke.pen.size;
   return Math.max(core, nominal * scale);
-}
-
-function bucketOf(alpha: number): number {
-  if (!(alpha > 0)) return 0;
-  return Math.min(FADE_BUCKETS, Math.max(1, Math.round(alpha * FADE_BUCKETS)));
-}
-
-function pushBucket(
-  buckets: Map<number, Array<{ stroke: LaserStroke; pts: LaserPoint[] }>>,
-  step: number,
-  stroke: LaserStroke,
-  pts: LaserPoint[],
-): void {
-  let list = buckets.get(step);
-  if (!list) {
-    list = [];
-    buckets.set(step, list);
-  }
-  list.push({ stroke, pts });
 }
 
 /** Batched smooth quadratic-Bezier stroke for one or more runs in a single draw call. */

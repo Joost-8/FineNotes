@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Zooma ut",
   "notebooks.command.stylusOnly": "Slå på eller av läget Bara penna",
   "notebooks.command.debugOverlay": "Visa eller dölj felsökningsöverlägget för inmatning",
+  "notebooks.command.cleanEink": "Rensa e-ink-skärmen (ta bort spökbilder)",
   "notebooks.command.shapeDiagnostics": "Kopiera formdiagnostik",
   "notebooks.command.changelog": "Visa ändringsloggen",
   "notebooks.menu.newNotebook": "Ny anteckningsbok",
