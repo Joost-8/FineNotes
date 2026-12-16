@@ -35,7 +35,6 @@ function surface() {
     selection: null,
     strokeIndex: { refreshPages: vi.fn() },
     syncTextBoxes: vi.fn(),
-    withShapeContent: (sel: unknown) => sel,
     strokeIds: { next: () => `s${++n}` },
     textBoxIds: { next: () => `t${++n}` },
   });
