@@ -24,6 +24,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - **No dark half-dot at the end of sliders**: sliders in tool menus no longer show a faint overlapping semicircle at the right end of the bar in Dark and Glass themes.
+- **Pinch to zoom** no longer makes the page jump sideways as it grows wider than the pane.
 - **Desynchronized canvas is back in Settings › Troubleshooting** (#497): the switch was taken out of the settings in 2.10, although the README still pointed to it. On some Android tablets the stroke just drawn flickers when the pen lifts; switching it off stops that. It applies to notebooks opened after the change.
 - **Smoother curves from a slow Android pen**: a pen that reaches Obsidian fewer than 100 times a second (a Viwoods AiPaper Mini's arrives about 70 times) had its fast curves drawn as straight pieces. FineNotes now learns the pen's rate from its strokes and fills the curve in between its samples, as it does where no in-between samples come at all. Copy shape diagnostics shows the rate it learned. The iPad is unchanged.
 - **Round colour swatches** stay round in desktop themes that change the shape of buttons. The corners of highlighted tools also fit inside their menus.
