@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Alejar",
   "notebooks.command.stylusOnly": "Activar o desactivar el modo solo lápiz",
   "notebooks.command.debugOverlay": "Mostrar u ocultar la superposición de depuración de entrada",
+  "notebooks.command.cleanEink": "Limpiar la pantalla de tinta electrónica (eliminar imágenes residuales)",
   "notebooks.command.shapeDiagnostics": "Copiar diagnósticos de formas",
   "notebooks.command.changelog": "Mostrar el registro de cambios",
   "notebooks.menu.newNotebook": "Cuaderno nuevo",

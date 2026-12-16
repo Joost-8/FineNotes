@@ -15,16 +15,24 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Clean the e-ink screen in your language**: the command's name is translated into all 42 languages FineNotes speaks.
 - **Pages on e-ink have a crisp edge**: the desk is one of the screen's own greys, and each page has a thin line round it instead of a soft shadow, which an e-ink screen showed as a speckled grey.
+- **Smoother trackpad zoom**: pictures and selection handles settle into place when you finish zooming, saving work while the page changes size.
 - **A scribble about to erase shows in grey on e-ink**, or in black for a light pen, instead of red: a black-and-white screen showed the red as a grey close to many pens' own.
 - **E-ink screen knows Viwoods tablets** (discussion #309): Auto now turns it on for a Viwoods, such as the AiPaper Mini, as it does for a Boox.
+- **Selecting a shape by its outline** leaves the handwriting inside it in place. Use the lasso to move both together.
 - **E-ink screen holds the page still**: the page stops where the finger lifts instead of coasting on; a page turn, a jump to a page, the spring back from an edge and a zoom land at once instead of gliding; FineNotes' bars, menus and dialogs lose their frosted glass and soft shadows and float on a thin line instead; and Draw ahead of the pen stays off, as its tail ghosted. A pull past the last page still adds one, and a flick still turns a page.
 
 ### Fixed
 
+- **No dark half-dot at the end of sliders**: sliders in tool menus no longer show a faint overlapping semicircle at the right end of the bar in Dark and Glass themes.
+- **Pinch to zoom** no longer makes the page jump sideways as it grows wider than the pane.
+- **Desynchronized canvas is back in Settings › Troubleshooting** (#497): the switch was taken out of the settings in 2.10, although the README still pointed to it. On some Android tablets the stroke just drawn flickers when the pen lifts; switching it off stops that. It applies to notebooks opened after the change.
 - **Smoother curves from a slow Android pen**: a pen that reaches Obsidian fewer than 100 times a second (a Viwoods AiPaper Mini's arrives about 70 times) had its fast curves drawn as straight pieces. FineNotes now learns the pen's rate from its strokes and fills the curve in between its samples, as it does where no in-between samples come at all. Copy shape diagnostics shows the rate it learned. The iPad is unchanged.
+- **Round colour swatches** stay round in desktop themes that change the shape of buttons. The corners of highlighted tools also fit inside their menus.
 - **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
 - **The text size shown updates when a text box is resized by its corner** (#494): the size number in the text options kept the old size until the box was selected again.
+- **Open in notebook** now keeps the highlight round the handwriting if you scroll before it fades.
 
 ## [3.1.0] - 2026-12-11
 
