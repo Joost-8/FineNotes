@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "জুম আউট",
   "notebooks.command.stylusOnly": "শুধু স্টাইলাস মোড চালু বা বন্ধ করুন",
   "notebooks.command.debugOverlay": "ইনপুট ডিবাগ ওভারলে দেখান বা লুকান",
+  "notebooks.command.cleanEink": "ই-ইঙ্ক স্ক্রিন পরিষ্কার করুন (রয়ে যাওয়া ছায়া মুছুন)",
   "notebooks.command.shapeDiagnostics": "আকৃতির ডায়াগনস্টিক কপি করুন",
   "notebooks.command.changelog": "পরিবর্তনের তালিকা দেখান",
   "notebooks.menu.newNotebook": "নতুন নোটবুক",

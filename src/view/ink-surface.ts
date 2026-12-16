@@ -703,8 +703,6 @@ import {
 } from "../canvas/text-layout";
 import {
   grownToFit,
-  holdsBox,
-  holdsStroke,
   insideShape,
   labelArea,
   labelFrame,
@@ -1952,7 +1950,7 @@ interface GroupDrag {
   pointerId: number;
   /** Set by a move: its text boxes and frame are placed on the next frame, against this page. */
   placeBox?: PageBox | null;
-  /** What moves: the selection, and what its closed shapes hold (`withShapeContent`). */
+  /** What moves, including the selected shapes' labels. */
   selection: GroupSelection;
   /** The selection itself, as it is kept once the drag is over. */
   own: GroupSelection;
@@ -2481,6 +2479,7 @@ export class InkSurface {
   private readonly scroller = new KineticScroller();
   /** A pinch in flight: the un-rubber-banded zoom the fingers are asking for. */
   private pinch: { raw: number; centerX: number; centerY: number; rect?: DOMRect } | null = null;
+  private wheelZoomRect: DOMRect | null = null;
   /** The ruler laid over the page (`ruler-overlay.ts`), out or put away. */
   private ruler: RulerOverlay | null = null;
   /** The zoom springing back inside its limits after a pinch overshot them. */
@@ -5984,6 +5983,7 @@ export class InkSurface {
       return;
     }
     const { clientWidth: cssW, clientHeight: cssH } = this.surfaceEl;
+    this.wheelZoomRect = null;
     const size = this.sizeWait.check(cssW, cssH);
     if (size === "retry") this.win.requestAnimationFrame(() => this.layout());
     if (size !== "layout") return;
@@ -6658,8 +6658,7 @@ export class InkSurface {
     const box = this.pageLayout.boxes[pageIndex];
     const page = this.doc.pages[pageIndex];
     if (!box || !page) return;
-    const view = { scale: this.scale, offsetX: this.offsetX, scrollY: this.viewport.scrollY };
-    flashPageRing(this.surfaceEl, this.win, box, page, view);
+    flashPageRing(this.paperEl, this.win, box, page, this.scale);
   }
 
   /** The setting "Lock fit to width", read at each layout (`ScrollExtent.holdX`). */
@@ -7190,6 +7189,17 @@ export class InkSurface {
     return true;
   }
 
+  private syncZoomOverlays(): void {
+    this.syncTextBoxes();
+    this.syncImageOverlay();
+    this.syncSelectionOverlay();
+    this.syncLockBadges();
+    this.syncCommentMarkers();
+    this.syncCalcChip();
+    this.syncSectionRibbons();
+    this.syncSpaceHandles();
+  }
+
   private clampZoom(zoom: number): number {
     if (!Number.isFinite(zoom)) return this.minZoom;
     return Math.min(MAX_SCALE, Math.max(this.minZoom, zoom));
@@ -7204,8 +7214,8 @@ export class InkSurface {
     if (this.inlineWidthLocked) return;
     // Read surface bounds once: ensurePaperSize/syncViewport mutate DOM styles,
     // so a second getBoundingClientRect() would force a synchronous layout flush
-    // on every touchmove of a pinch.
-    const rect = this.pinch?.rect ?? this.surfaceEl.getBoundingClientRect();
+    // on every touchmove of a pinch or trackpad wheel zoom.
+    const rect = this.pinch?.rect ?? this.wheelZoomRect ?? this.surfaceEl.getBoundingClientRect();
     let before = this.toLayout(anchorX, anchorY, rect);
     // A row's pages slide together as it zooms in (`syncRowGap`): keep the
     // point of the page under the fingers fixed, not the layout point.
@@ -7224,17 +7234,14 @@ export class InkSurface {
     this.scroller.nudge(delta.x, delta.y);
     this.syncViewport();
     this.syncInkCursor();
-    if (!this.pinch) {
-      this.syncTextBoxes();
-      this.syncImageOverlay();
-      this.syncSelectionOverlay();
-      this.syncLockBadges();
-      this.syncCommentMarkers();
-      this.syncCalcChip();
-      this.syncSectionRibbons();
-      this.syncSpaceHandles();
-    } else if (this.textBoxInputs.size > 0) {
-      this.syncTextBoxes();
+    if (!this.pinch && !this.wheelZoomRect) this.syncZoomOverlays();
+    else {
+      if (this.textBoxInputs.size > 0) this.syncTextBoxes();
+      // A mouse can grab a handle before the wheel settles.
+      if (!this.pinch) {
+        if (this.imageSel || this.cropping) this.syncImageOverlay();
+        if (this.selection) this.syncSelectionOverlay();
+      }
     }
     this.flashChrome(true);
     this.requestFrame();
@@ -7289,11 +7296,14 @@ export class InkSurface {
     if (event.ctrlKey || event.metaKey) {
       // A zoom is never a pull.
       this.endWheelPull();
+      this.wheelZoomRect ??= this.surfaceEl.getBoundingClientRect();
       const factor = wheelZoomFactor(event.deltaY * unit);
       this.applyZoom(this.clampZoom(this.userZoom * factor), event.clientX, event.clientY);
       window.clearTimeout(this.wheelZoomTimer);
       this.wheelZoomTimer = window.setTimeout(() => {
         this.wheelZoomTimer = 0;
+        this.wheelZoomRect = null;
+        this.syncZoomOverlays();
         this.requestFrame();
       }, WHEEL_ZOOM_SETTLE_MS);
       return;
@@ -7655,14 +7665,7 @@ export class InkSurface {
   /** Repaint backdrop + ink and re-place the text boxes and selection chrome (zoom, layout, edits). */
   private renderAll(): void {
     this.paint(Infinity);
-    this.syncTextBoxes();
-    this.syncImageOverlay();
-    this.syncSelectionOverlay();
-    this.syncLockBadges();
-    this.syncCommentMarkers();
-    this.syncCalcChip();
-    this.syncSectionRibbons();
-    this.syncSpaceHandles();
+    this.syncZoomOverlays();
     this.syncPageTabs();
   }
 
@@ -8700,7 +8703,7 @@ export class InkSurface {
       this.textFrameDrag = null;
       end();
       this.syncTextBoxes();
-      this.reportTextAnchor();
+      this.reportTextEditing(); // a corner scales the font size too (#494)
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onEnd);
@@ -14261,8 +14264,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.groupDrag = {
       pointerId: -1,
-      // The shape it took carries its text and ink (discussion #148).
-      selection: this.withShapeContent(sel),
+      selection: this.withShapeLabels(sel),
       own: sel,
       bounds,
       from: at,
@@ -17300,8 +17302,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private removeSelection(label: string): boolean {
     const live = this.liveSelection();
     if (!live) return false;
-    // A shape goes with what it holds: its text and the ink in it (discussion #148).
-    const sel = this.withShapeContent(live);
+    const sel = this.withShapeLabels(live);
     const box = this.boxForPage(sel.pageId);
     const bounds = this.groupBounds(sel);
     const elements: PageElements = {
@@ -17339,8 +17340,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /** Copy the selection. A lone picture is offered to the host for the system clipboard too. */
   private copySelection(copyGroupToSystem = true): boolean {
     const live = this.liveSelection();
-    // A shape is copied with what it holds (discussion #148).
-    const group = live ? this.withShapeContent(live) : null;
+    const group = live ? this.withShapeLabels(live) : null;
     if (group) {
       const bounds = this.groupBounds(group);
       if (!bounds) return false;
@@ -18751,30 +18751,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * Place a copy of everything selected just below and right of it (images
-   * share their files), as one undo step, and select the copy — GoodNotes'
-   * Duplicate.
-   */
-  /**
-   * An Alt drag's copy: everything selected (with what its shapes hold),
+   * An Alt drag's copy: everything selected, including shape labels,
    * copied exactly where it is as one step, and the copy selected so the
    * drag carries it. The original stays put.
    */
   private copyInPlace(own: GroupSelection): { command: Command; own: GroupSelection } | null {
     if (this.callbacks.isLocked?.()) return null;
-    const sel = this.withShapeContent(own);
+    const sel = this.withShapeLabels(own);
     const copies = copyElements(sel, this.freshIds(), 0, 0);
     const command = new AddElements(sel.pageId, copies);
     this.history.push(this.doc, command);
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     const copied: GroupSelection = {
-      ...own,
-      strokes: copies.strokes.slice(0, own.strokes.length),
-      images: copies.images.slice(0, own.images.length),
+      pageId: own.pageId,
+      ...copies,
       textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
-      tables: copies.tables?.slice(0, own.tables?.length ?? 0),
-      graphs: copies.graphs?.slice(0, own.graphs?.length ?? 0),
-      equations: copies.equations?.slice(0, own.equations?.length ?? 0),
     };
     this.selection = copied;
     this.syncTextBoxes();
@@ -18794,9 +18785,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const box = own ? this.boxForPage(own.pageId) : null;
     const bounds = own ? this.groupBounds(own) : null;
     if (!own || !box || !bounds || this.callbacks.isLocked?.()) return;
-    // A shape is duplicated with what it holds (discussion #148); the copy of
-    // the selection itself is selected, its own elements first in each list.
-    const sel = this.withShapeContent(own);
+    // Appended labels follow their shapes without joining the visible selection.
+    const sel = this.withShapeLabels(own);
     const d = clampGroupDelta(bounds, DUPLICATE_OFFSET, DUPLICATE_OFFSET, box);
     const copies = copyElements(sel, this.freshIds(), d.dx, d.dy);
     this.history.push(this.doc, new AddElements(sel.pageId, copies));
@@ -18811,7 +18801,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         ? copies
         : {
             ...copies,
-            strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
       { kept },
@@ -19130,9 +19119,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const own = copy?.own ?? sel;
     this.groupDrag = {
       pointerId: event.pointerId,
-      // A shape's text and the ink written in it move along (discussion #148);
-      // resized, its text keeps its size and wraps again in the new shape.
-      selection: this.withShapeContent(own, scale === null),
+      // On resize the label keeps its size and wraps again in the new shape.
+      selection: scale === null ? this.withShapeLabels(own) : own,
       own,
       copied: copy ? { command: copy.command, original: sel } : undefined,
       bounds,
@@ -19241,8 +19229,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!fingersOnSelection(frame, at, FINGER_TURN_MARGIN_PX / this.unitScale)) return null;
     return {
       pointerId: -1,
-      // A two-finger turn of shapes turns what they hold too (discussion #148).
-      selection: this.withShapeContent(sel),
+      selection: this.withShapeLabels(sel),
       own: sel,
       bounds,
       from: at,
@@ -23071,7 +23058,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.changed([pageId]);
   }
 
-  // --- Text and ink inside a shape (discussion #148) --------------------------
+  // --- Text inside a shape (discussion #148) --------------------------
 
   /** The selection's one closed shape, when it holds nothing else and text can be typed in it. */
   private loneLabelShape(sel: GroupSelection): Stroke | null {
@@ -23208,31 +23195,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
   }
 
-  /**
-   * A selection, with what its closed shapes hold added (discussion #148:
-   * "content moves along the shape"): their text, and the ink and text
-   * boxes written inside them, whichever came first. Only for a selection of
-   * shapes alone; a lasso round shapes and ink already holds both.
-   */
-  private withShapeContent(sel: GroupSelection, labels = true): GroupSelection {
-    const shapes = sel.strokes.filter(takesLabel);
-    if (shapes.length === 0 || shapes.length !== sel.strokes.length) return sel;
+  /** Only text typed on a shape belongs to it. A lasso can take the writing inside too. */
+  private withShapeLabels(sel: GroupSelection): GroupSelection {
+    if (!sel.strokes.length || !sel.strokes.every(takesLabel)) return sel;
     const page = this.doc.pages.find((candidate) => candidate.id === sel.pageId);
-    if (!page) return sel;
-    const strokes = new Set(sel.strokes);
+    if (!page?.textBoxes.length) return sel;
+    const ids = new Set(sel.strokes.map((shape) => shape.id));
     const boxes = new Set(sel.textBoxes);
-    for (const stroke of page.strokes) {
-      if (strokes.has(stroke) || isMirror(stroke) || stroke.onSticky !== undefined) continue;
-      if (shapes.some((shape) => holdsStroke(shape, stroke))) strokes.add(stroke);
+    for (const box of page.textBoxes) {
+      if (box.onShape === undefined || !ids.has(box.onShape)) continue;
+      if (!isMirror(box) && box.onSticky === undefined) boxes.add(box);
     }
-    for (const textBox of page.textBoxes) {
-      if (boxes.has(textBox) || isMirror(textBox) || textBox.onSticky !== undefined) continue;
-      if (!labels && shapes.some((shape) => textBox.onShape === shape.id)) continue;
-      const h = this.textBoxFrameOf(page.id, textBox).h;
-      if (shapes.some((shape) => holdsBox(shape, textBox, h))) boxes.add(textBox);
-    }
-    if (strokes.size === sel.strokes.length && boxes.size === sel.textBoxes.length) return sel;
-    return { ...sel, strokes: [...strokes], textBoxes: [...boxes] };
+    return boxes.size === sel.textBoxes.length ? sel : { ...sel, textBoxes: [...boxes] };
   }
 
   /**

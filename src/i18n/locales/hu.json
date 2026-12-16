@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Kicsinyítés",
   "notebooks.command.stylusOnly": "Csak érintőceruza mód be- vagy kikapcsolása",
   "notebooks.command.debugOverlay": "A bemeneti hibakereső réteg megjelenítése vagy elrejtése",
+  "notebooks.command.cleanEink": "E-ink képernyő tisztítása (szellemképek eltávolítása)",
   "notebooks.command.shapeDiagnostics": "Alakzat-diagnosztika másolása",
   "notebooks.command.changelog": "A változásnapló megjelenítése",
   "notebooks.menu.newNotebook": "Új jegyzetfüzet",

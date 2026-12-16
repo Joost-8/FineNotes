@@ -1294,6 +1294,7 @@
   "notebooks.command.zoomOut": "Умањи",
   "notebooks.command.stylusOnly": "Укључи или искључи режим само писаљке",
   "notebooks.command.debugOverlay": "Прикажи или сакриј преклоп за отклањање грешака уноса",
+  "notebooks.command.cleanEink": "Очисти E-ink екран (уклони заостале слике)",
   "notebooks.command.shapeDiagnostics": "Копирај дијагностику облика",
   "notebooks.command.changelog": "Прикажи листу измена",
   "notebooks.menu.newNotebook": "Нова бележница",
