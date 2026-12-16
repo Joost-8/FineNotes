@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Riduci",
   "notebooks.command.stylusOnly": "Attiva o disattiva la modalità solo stilo",
   "notebooks.command.debugOverlay": "Mostra o nascondi l'overlay di debug dell'input",
+  "notebooks.command.cleanEink": "Pulisci lo schermo e-ink (rimuovi le immagini residue)",
   "notebooks.command.shapeDiagnostics": "Copia la diagnostica delle forme",
   "notebooks.command.changelog": "Mostra il registro delle modifiche",
   "notebooks.menu.newNotebook": "Nuovo quaderno",

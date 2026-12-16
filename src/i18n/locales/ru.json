@@ -1359,6 +1359,7 @@
   "notebooks.command.zoomOut": "Уменьшить",
   "notebooks.command.stylusOnly": "Включить или выключить режим «Только стилус»",
   "notebooks.command.debugOverlay": "Показать или скрыть отладочное наложение ввода",
+  "notebooks.command.cleanEink": "Очистить экран e-ink (убрать остаточные изображения)",
   "notebooks.command.shapeDiagnostics": "Копировать диагностику фигур",
   "notebooks.command.changelog": "Показать список изменений",
   "notebooks.menu.newNotebook": "Новый блокнот",

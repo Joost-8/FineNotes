@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Diminuir o zoom",
   "notebooks.command.stylusOnly": "Ativar ou desativar o modo somente stylus",
   "notebooks.command.debugOverlay": "Mostrar ou ocultar a sobreposição de depuração de entrada",
+  "notebooks.command.cleanEink": "Limpar a tela e-ink (remover imagens residuais)",
   "notebooks.command.shapeDiagnostics": "Copiar diagnóstico de formas",
   "notebooks.command.changelog": "Mostrar o histórico de alterações",
   "notebooks.menu.newNotebook": "Novo caderno",

@@ -1359,6 +1359,7 @@
   "notebooks.command.zoomOut": "Pomniejsz",
   "notebooks.command.stylusOnly": "Włącz lub wyłącz tryb tylko rysik",
   "notebooks.command.debugOverlay": "Pokaż lub ukryj nakładkę debugowania wejścia",
+  "notebooks.command.cleanEink": "Wyczyść ekran e-ink (usuń powidoki)",
   "notebooks.command.shapeDiagnostics": "Kopiuj diagnostykę kształtów",
   "notebooks.command.changelog": "Pokaż dziennik zmian",
   "notebooks.menu.newNotebook": "Nowy notatnik",

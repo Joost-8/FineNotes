@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "ซูมออก",
   "notebooks.command.stylusOnly": "เปิดหรือปิดโหมดเฉพาะปากกาสไตลัส",
   "notebooks.command.debugOverlay": "แสดงหรือซ่อนการแสดงข้อมูลดีบักของอินพุต",
+  "notebooks.command.cleanEink": "ล้างหน้าจอ E-ink (ลบภาพค้าง)",
   "notebooks.command.shapeDiagnostics": "คัดลอกข้อมูลวินิจฉัยรูปร่าง",
   "notebooks.command.changelog": "แสดงบันทึกการเปลี่ยนแปลง",
   "notebooks.menu.newNotebook": "สมุดบันทึกใหม่",

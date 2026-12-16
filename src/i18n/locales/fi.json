@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Loitonna",
   "notebooks.command.stylusOnly": "Kytke Vain kynä -tila päälle tai pois",
   "notebooks.command.debugOverlay": "Näytä tai piilota syötteen vianetsintäkerros",
+  "notebooks.command.cleanEink": "Puhdista e-ink-näyttö (poista haamukuvat)",
   "notebooks.command.shapeDiagnostics": "Kopioi muotojen diagnostiikka",
   "notebooks.command.changelog": "Näytä muutosloki",
   "notebooks.menu.newNotebook": "Uusi muistikirja",

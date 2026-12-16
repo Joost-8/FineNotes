@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Zoom ut",
   "notebooks.command.stylusOnly": "Slå modusen Bare penn på eller av",
   "notebooks.command.debugOverlay": "Vis eller skjul feilsøkingsvisningen for inndata",
+  "notebooks.command.cleanEink": "Rens e-ink-skjermen (fjern etterbilder)",
   "notebooks.command.shapeDiagnostics": "Kopier formdiagnostikk",
   "notebooks.command.changelog": "Vis endringsloggen",
   "notebooks.menu.newNotebook": "Ny notatbok",
