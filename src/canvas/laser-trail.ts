@@ -18,6 +18,7 @@
 
 import type { PenOptions } from "../ink/freehand";
 import { StrokeBuilder, type InputSample, type StrokeBuilderOptions } from "../ink/stroke-builder";
+import { rejoinsStroke } from "../input/pen-rejoin";
 
 /** How long drawn laser strokes stay 100% solid after lifting the pen, ms. */
 export const LASER_HOLD_MS = 1000;
@@ -79,6 +80,8 @@ export class LaserTrail {
   private down = false;
   /** Timestamp of the most recent pen lift, or null while drawing/empty. */
   private liftedAt: number | null = null;
+  /** The stroke ended by the last `end()` call, eligible for `resume()`. */
+  private lastEnded: LaserStroke | null = null;
   /** Incremented whenever strokes or tip change. */
   private rev = 0;
 
@@ -87,6 +90,7 @@ export class LaserTrail {
     this.prune(p.t);
     this.down = true;
     this.liftedAt = null;
+    this.lastEnded = null;
     this.strokes.push({ points: [p], pen });
     this.trimToCap();
     this.rev++;
@@ -126,7 +130,36 @@ export class LaserTrail {
     if (!this.down) return;
     this.down = false;
     this.liftedAt = t;
+    this.lastEnded = this.strokes[this.strokes.length - 1] ?? null;
     this.rev++;
+  }
+
+  /** Latest point of the active stroke while the pen is down; null otherwise. */
+  currentEnd(): LaserPoint | null {
+    if (!this.down || this.strokes.length === 0) return null;
+    const pts = this.strokes[this.strokes.length - 1].points;
+    return pts.length > 0 ? pts[pts.length - 1] : null;
+  }
+
+  /** Rejoin the just-ended stroke when a pen-down arrives after a brief contact flicker. */
+  resume(p: LaserPoint, pen: PenOptions | null = null, sustain = true): boolean {
+    if (this.down) return false;
+    if (sustain) this.prune(p.t);
+    else this.pruneContinuous(p.t);
+    const last = this.strokes[this.strokes.length - 1];
+    if (!last || last !== this.lastEnded || last.pen !== pen || last.points.length === 0) {
+      return false;
+    }
+    this.down = true;
+    this.liftedAt = null;
+    this.lastEnded = null;
+    const prev = last.points[last.points.length - 1];
+    if (Math.hypot(p.x - prev.x, p.y - prev.y) >= 0.5) {
+      last.points.push(p);
+      this.trimToCap();
+    }
+    this.rev++;
+    return true;
   }
 
   /** Current unified opacity (0–1) for all strokes at time `t` in sustain mode. */
@@ -165,6 +198,7 @@ export class LaserTrail {
     this.strokes = [];
     this.down = false;
     this.liftedAt = null;
+    this.lastEnded = null;
     this.rev++;
   }
 
@@ -256,22 +290,53 @@ export class LaserSession {
   private builder: StrokeBuilder | null = null;
   private times: number[] = [];
   private lastSampleAt = 0;
+  private lastLift: {
+    t: number;
+    x: number;
+    y: number;
+    sustain: boolean;
+    builder: StrokeBuilder | null;
+    times: number[];
+  } | null = null;
 
   setPen(snapshot: LaserPenSnapshot | null): void {
     this.penSnapshot = snapshot;
+    this.lastLift = null;
   }
 
-  down(sample: InputSample, t: number, sustain: boolean): void {
+  down(sample: InputSample, t: number, sustain: boolean, maxRejoinDist = 0): boolean {
     const snap = this.penSnapshot;
+    const lift = this.lastLift;
+    this.lastLift = null;
+    const pt: LaserPoint = {
+      x: sample.x,
+      y: sample.y,
+      t,
+      p: snap ? sample.pressure || undefined : undefined,
+    };
+    if (
+      lift &&
+      maxRejoinDist > 0 &&
+      lift.sustain === sustain &&
+      rejoinsStroke(t - lift.t, Math.hypot(sample.x - lift.x, sample.y - lift.y), maxRejoinDist) &&
+      this.trail.resume(pt, snap?.pen ?? null, sustain)
+    ) {
+      this.builder = lift.builder;
+      this.times = lift.times;
+      this.lastSampleAt = t;
+      if (this.builder) {
+        this.builder.add({ ...sample, t });
+        this.syncBuilder(t, t, sustain, false);
+      }
+      return true;
+    }
     this.builder = snap ? new StrokeBuilder(snap.builderOpts) : null;
     this.times = [];
     this.lastSampleAt = t;
     this.builder?.add({ ...sample, t });
-    this.trail.start(
-      { x: sample.x, y: sample.y, t, p: snap ? sample.pressure || undefined : undefined },
-      snap?.pen ?? null,
-    );
+    this.trail.start(pt, snap?.pen ?? null);
     if (snap) this.syncBuilder(t, t, sustain, false);
+    return false;
   }
 
   move(samples: readonly InputSample[], t: number, sustain: boolean): void {
@@ -288,19 +353,39 @@ export class LaserSession {
     }
   }
 
-  up(t: number, sustain: boolean): void {
+  up(t: number, sustain: boolean, allowRejoin = true): void {
+    let canRejoin = allowRejoin;
     if (this.builder) {
-      // Any tail points flushed by settle() arrived at lastSampleAt, not at a delayed lift.
-      this.syncBuilder(t, this.lastSampleAt, sustain, true);
-      this.builder = null;
-      this.times = [];
+      // Snapshot settled geometry without mutating the live builder so a flicker rejoin continues smoothly.
+      const settledFlat = this.builder.points();
+      const settledTilts = this.builder.tilts();
+      const { points, flat, tilts } = syncLaserStream(
+        settledFlat,
+        settledTilts ?? [],
+        [],
+        [...this.times],
+        t,
+        sustain,
+        this.lastSampleAt,
+      );
+      if (points.length > 0) this.trail.replaceCurrent(points, flat, tilts);
+      else canRejoin = false;
     }
+    const liftBuilder = canRejoin ? this.builder : null;
+    const liftTimes = canRejoin ? this.times : [];
+    this.builder = null;
+    this.times = [];
+    const end = canRejoin ? this.trail.currentEnd() : null;
     this.trail.end(t);
+    this.lastLift = end
+      ? { t, x: end.x, y: end.y, sustain, builder: liftBuilder, times: liftTimes }
+      : null;
   }
 
   clear(): void {
     this.builder = null;
     this.times = [];
+    this.lastLift = null;
     this.trail.clear();
   }
 

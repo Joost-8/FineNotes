@@ -11944,19 +11944,21 @@ export class InkSurface {
         this.clearLaser();
       }
       this.lastLaserSustain = sustain;
-      this.laser.down(sample, now(), sustain);
+      if (this.laser.down(sample, now(), sustain, REJOIN_PX / this.gestureScale)) {
+        this.noteRejoin();
+      }
       this.requestLaser();
     },
     move: (_box, samples) => {
       this.laser.move(samples, now(), this.laserNow().hold);
       this.requestLaser();
     },
-    up: () => this.endLaser(),
-    cancel: () => this.endLaser(),
+    up: () => this.endLaser(true),
+    cancel: () => this.endLaser(false),
   };
 
-  private endLaser(): void {
-    this.laser.up(now(), this.laserNow().hold);
+  private endLaser(allowRejoin: boolean): void {
+    this.laser.up(now(), this.laserNow().hold, allowRejoin);
     this.activePage = null;
     this.requestLaser();
   }
@@ -12169,12 +12171,16 @@ export class InkSurface {
     this.penDownAt = lift.penDownAt;
     this.renderDry();
     this.changed();
+    this.noteRejoin();
+    return lift.builder;
+  }
+
+  private noteRejoin(): void {
     this.diagSums.rejoins++;
     if (this.debug) {
       this.hud.mark("rejoin");
       this.scheduleHud();
     }
-    return lift.builder;
   }
 
   private inkMove(box: PageBox, samples: PointerSample[]): void {
