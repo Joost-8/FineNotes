@@ -115,6 +115,8 @@ describe("wheel zoom", () => {
       minZoom: 0.8,
       cssH: 800,
       wheelZoomTimer: 0,
+      surfaceEl: { getBoundingClientRect: vi.fn(() => ({ left: 0, top: 0 })) },
+      syncZoomOverlays: vi.fn(),
       direction: "vertical",
       applyZoom,
       scroller: { bounds: { maxY: 200 }, scrollBy },
@@ -182,9 +184,12 @@ describe("wheel zoom", () => {
     vi.advanceTimersByTime(159);
     expect(p.frame).not.toHaveBeenCalled();
     expect(p.surface.wheelZoomTimer).not.toBe(0);
+    expect(p.surface.syncZoomOverlays).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(p.frame).toHaveBeenCalledOnce();
     expect(p.surface.wheelZoomTimer).toBe(0);
+    expect(p.surface.syncZoomOverlays).toHaveBeenCalledOnce();
+    expect(p.surface.wheelZoomRect).toBeNull();
   });
 
   it.each([0, 1, 2])("leaves ordinary scrolling unchanged for delta mode %s", (mode) => {

@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Zoom arrière",
   "notebooks.command.stylusOnly": "Activer ou désactiver le mode stylet uniquement",
   "notebooks.command.debugOverlay": "Afficher ou masquer la surcouche de débogage de la saisie",
+  "notebooks.command.cleanEink": "Nettoyer l’écran e-ink (effacer les images rémanentes)",
   "notebooks.command.shapeDiagnostics": "Copier les diagnostics des formes",
   "notebooks.command.changelog": "Afficher le journal des modifications",
   "notebooks.menu.newNotebook": "Nouveau carnet",

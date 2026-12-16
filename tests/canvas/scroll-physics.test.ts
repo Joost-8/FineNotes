@@ -965,3 +965,45 @@ describe("KineticScroller: still, for an e-ink screen", () => {
     expect(s.position.y).toBeGreaterThan(lifted);
   });
 });
+
+describe("horizontal panning when content widens past the viewport", () => {
+  it("keeps x centred while content fits and avoids a jump when bounceX enables mid-drag", () => {
+    const s = new KineticScroller();
+    const viewportWidth = 1180;
+    s.setExtent({
+      contentWidth: 960,
+      contentHeight: 4000,
+      viewportWidth,
+      viewportHeight: 820,
+      rangeX: { min: -110, max: -110 },
+    });
+    s.setPosition(-110, 500);
+    s.dragStart(800, 400, 0);
+    s.freeDrag();
+    for (let i = 1; i <= 10; i++) {
+      const contentWidth = 960 + i * 20;
+      const centred = (contentWidth - viewportWidth) / 2;
+      s.setExtent({
+        contentWidth,
+        contentHeight: 4000,
+        viewportWidth,
+        viewportHeight: 820,
+        rangeX: { min: centred, max: centred },
+      });
+      s.nudge(18, 5);
+      s.dragMove(800 - i * 4, 400, i * 16);
+      expect(s.position.x).toBeCloseTo(centred, 5);
+    }
+    const crossedWidth = 1200;
+    const crossedCentred = (crossedWidth - viewportWidth) / 2;
+    s.setExtent({
+      contentWidth: crossedWidth,
+      contentHeight: 4000,
+      viewportWidth,
+      viewportHeight: 820,
+      rangeX: { min: crossedCentred, max: crossedCentred },
+    });
+    s.dragMove(760, 400, 176);
+    expect(s.position.x).toBeCloseTo(crossedCentred, 5);
+  });
+});

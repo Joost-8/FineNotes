@@ -1359,6 +1359,7 @@
   "notebooks.command.zoomOut": "Oddálit",
   "notebooks.command.stylusOnly": "Zapnout nebo vypnout režim jen stylus",
   "notebooks.command.debugOverlay": "Zobrazit nebo skrýt ladicí překryv vstupu",
+  "notebooks.command.cleanEink": "Vyčistit displej e-ink (odstranit stíny po obrazu)",
   "notebooks.command.shapeDiagnostics": "Kopírovat diagnostiku tvarů",
   "notebooks.command.changelog": "Zobrazit seznam změn",
   "notebooks.menu.newNotebook": "Nový sešit",
