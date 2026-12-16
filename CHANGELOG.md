@@ -25,6 +25,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **FineNotes asks where to save a shared PDF as a notebook** even when sharing starts Obsidian or the PDF lands in a folder like `./attachments` beside a note. On mobile, you can also use **Import into vault** for a single PDF without opening it.
 - **No dark half-dot at the end of sliders**: sliders in tool menus no longer show a faint overlapping semicircle at the right end of the bar in Dark and Glass themes.
 - **Pinch to zoom** no longer makes the page jump sideways as it grows wider than the pane.
 - **Desynchronized canvas is back in Settings › Troubleshooting** (#497): the switch was taken out of the settings in 2.10, although the README still pointed to it. On some Android tablets the stroke just drawn flickers when the pen lifts; switching it off stops that. It applies to notebooks opened after the change.
