@@ -258,6 +258,8 @@ export interface BackdropPainter {
     weight?: number,
     target?: PaintTarget,
   ): void;
+  /** Whether painting `backdrop` now already has a ready raster cached (thumbnails skip uncached renders while scrolling). */
+  isCached?: (backdrop: Backdrop, geometry: PageGeometry, targetScale?: number) => boolean;
   /** What it holds, for the diagnostic HUD. */
   diagnostics?: () => string;
 }
