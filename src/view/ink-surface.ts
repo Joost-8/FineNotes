@@ -12589,13 +12589,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       tracer.push(pts[i], pts[i + 1], pts[i + 2], tiltFactor(tilt[i / 3]));
     }
     const settled = tracer.mark();
-    const runs = tracer.runs();
-    // Samples still provisional (`densify` waits for the next to fix the
-    // curve; centred smoothing for the next few): straight lines through
-    // them until they settle. The open run is the tracer's copy, so this
-    // changes nothing kept.
+    // Samples still provisional (`densify` waits for the next to fix the curve;
+    // centred smoothing and stabilization for the tail): traced on a shallow
+    // fork of the open run so the tail matches settled ink in curve and width.
+    const runs = tracer.runsWithTail(builder.tail);
     const open = runs[runs.length - 1];
-    if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
     // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
     if (open && this.prediction.hasSamples) {
       open.pts.push(

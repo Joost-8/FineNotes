@@ -25,6 +25,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Stroke stabilization starts at pen-down and stays steady when your speed changes**: with Stroke stabilization on, the first few millimetres of a stroke now appear right away instead of popping in all at once; speeding up or slowing down mid-stroke no longer adds extra lag or pulls curves off course, and the trailing tip follows the pen smoothly at its real width. Stabilization at 0% and automatic whole-pixel smoothing are unchanged.
 - **FineNotes asks where to save a shared PDF as a notebook** even when sharing starts Obsidian or the PDF lands in a folder like `./attachments` beside a note. On mobile, you can also use **Import into vault** for a single PDF without opening it.
 - **No dark half-dot at the end of sliders**: sliders in tool menus no longer show a faint overlapping semicircle at the right end of the bar in Dark and Glass themes.
 - **Pinch to zoom** no longer makes the page jump sideways as it grows wider than the pane.

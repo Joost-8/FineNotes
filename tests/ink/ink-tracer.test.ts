@@ -233,4 +233,28 @@ describe("the traced line", () => {
     traceRun(empty, { width: 3, pts: [] });
     expect(empty.toString()).toBe("");
   });
+
+  it("runsWithTail traces provisional points through the same curve and width rules without mutating settled state", () => {
+    const pen = penOptions(3, true);
+    const settled = [
+      [0, 0, 0.2],
+      [6, 1, 0.4],
+      [12, 4, 0.6],
+    ];
+    const tail = [
+      [18, 9, 0.8, Number.NaN],
+      [24, 16, 0.9, Number.NaN],
+    ];
+    const tracer = new InkTracer(pen);
+    for (const [x, y, p] of settled) tracer.push(x, y, p);
+    const before = tracer.runs();
+    const withTail = tracer.runsWithTail(tail);
+
+    const whole = new InkTracer(pen);
+    for (const [x, y, p] of settled) whole.push(x, y, p);
+    for (const [x, y, p] of tail) whole.push(x, y, p);
+    expect(withTail).toEqual(whole.runs());
+    expect(tracer.runs()).toEqual(before);
+    expect(tracer.length).toBe(settled.length);
+  });
 });
