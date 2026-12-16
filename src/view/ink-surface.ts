@@ -8703,7 +8703,7 @@ export class InkSurface {
       this.textFrameDrag = null;
       end();
       this.syncTextBoxes();
-      this.reportTextAnchor();
+      this.reportTextEditing(); // a corner scales the font size too (#494)
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onEnd);
