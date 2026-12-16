@@ -25,6 +25,7 @@ extracted from the matching section of this file by `release.yml`.
 
 - **Desynchronized canvas is back in Settings › Troubleshooting** (#497): the switch was taken out of the settings in 2.10, although the README still pointed to it. On some Android tablets the stroke just drawn flickers when the pen lifts; switching it off stops that. It applies to notebooks opened after the change.
 - **Smoother curves from a slow Android pen**: a pen that reaches Obsidian fewer than 100 times a second (a Viwoods AiPaper Mini's arrives about 70 times) had its fast curves drawn as straight pieces. FineNotes now learns the pen's rate from its strokes and fills the curve in between its samples, as it does where no in-between samples come at all. Copy shape diagnostics shows the rate it learned. The iPad is unchanged.
+- **Round colour swatches** stay round in desktop themes that change the shape of buttons. The corners of highlighted tools also fit inside their menus.
 - **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
 - **Open in notebook** now keeps the highlight round the handwriting if you scroll before it fades.
 
