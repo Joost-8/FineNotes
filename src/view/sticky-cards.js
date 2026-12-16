@@ -1,7 +1,7 @@
-/* global window, document, navigator, performance, Event, MutationObserver, NodeFilter, HTMLElement, Window, getComputedStyle, AbortController */
-// Sticky Cards 1.4.2, adapted to the FineNotes plugin lifecycle.
+/* global window, document, navigator, performance, Event, MutationObserver, NodeFilter, HTMLElement, Window, getComputedStyle, AbortController, createImageBitmap */
+// Sticky Cards 1.4.3, adapted to the FineNotes plugin lifecycle.
 import { t } from "../i18n/translate";
-import { Setting, Notice, Platform } from "obsidian";
+import { Setting, Platform } from "obsidian";
 
 const FOLD_STORAGE_KEY = "finenotes-sticky-cards:folded-v1";
 const WIDTH_STORAGE_KEY = "finenotes-sticky-cards:widths-v1";
@@ -16,6 +16,7 @@ const HEADING_RE = /^#{1,6}\s+/;
 const ARABIC_RUN_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
 const DEFAULT_PAGE_WIDTH = 1086;
 const MIN_RENDER_FONT_PX = 16;
+const MIN_ARROW_TARGET_PX = 28;
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -28,7 +29,17 @@ const DEFAULT_SETTINGS = {
   highlightBg: "#fff1a8",
 };
 
-const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (kept 100% in sync with INJECTED_CSS) */
+function blankStickyTextBoxes(boxes) {
+  return (boxes || []).map((tb) => (isStickyText(tb?.text) ? { ...tb, text: "" } : tb));
+}
+
+function fitCardToPage(x, width, pageWidth) {
+  if (x + width <= pageWidth - 6) return { x, width };
+  if (width <= pageWidth - 12) return { x: Math.max(6, pageWidth - width - 6), width };
+  return { x: 6, width: Math.max(0, pageWidth - 12) };
+}
+
+const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.3 — unified stylesheet (kept 100% in sync with INJECTED_CSS) */
 
 /* Keep .goodobsidian-textboxes z-index auto so ink overlay (5), editing cards (15),
    held Lasso cards (20), and FineNotes selection UI / context menus (50-60) layer cleanly */
@@ -76,6 +87,9 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
   pointer-events: auto !important;
   z-index: 1 !important;
 }
+
+.goodobsidian-page-textbox.fnsc-active.fnsc-folded { z-index: 2 !important; }
+.goodobsidian-page-textbox.fnsc-active:not(.fnsc-folded) { z-index: 3 !important; }
 
 .goodobsidian-page-textbox.fnsc-active.fnsc-editing {
   z-index: 15 !important;
@@ -173,7 +187,7 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
   border: 1px solid rgba(30, 90, 82, 0.22) !important;
   border-radius: 0.62em !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06) !important;
-  overflow: hidden !important;
+  overflow: visible !important;
   direction: ltr !important;
   text-align: left !important;
   pointer-events: auto !important;
@@ -195,7 +209,7 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
 }
 
 .goodobsidian-page-textbox.fnsc-active > .fnsc-card.fnsc-custom-h {
-  height: var(--fnsc-card-h, auto) !important;
+  height: var(--fnsc-card-h) !important;
   display: flex !important;
   flex-direction: column !important;
 }
@@ -231,6 +245,7 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
   background: var(--fnsc-head-bg, #faf8f4) !important;
   background-color: var(--fnsc-head-bg, #faf8f4) !important;
   border-bottom: 1px solid rgba(30, 90, 82, 0.11) !important;
+  border-radius: 0.62em 0.62em 0 0 !important;
   cursor: pointer !important;
   pointer-events: auto !important;
   min-width: 0 !important;
@@ -327,15 +342,37 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 0.72em !important;
+  font-size: 0.95em !important;
   line-height: 1 !important;
   color: var(--fnsc-accent, #1e5a52) !important;
-  transition: transform 0.16s ease !important;
-  padding: 0.12em !important;
+  position: relative !important;
+  z-index: 5 !important;
+  width: 1.55em !important;
+  height: 1.55em !important;
+  flex: 0 0 1.55em !important;
+  border-radius: 0 !important;
+  touch-action: manipulation !important;
+  cursor: pointer !important;
   pointer-events: auto !important;
 }
 
-.goodobsidian-page-textbox.fnsc-active .fnsc-card.is-folded .fnsc-arrow {
+.goodobsidian-page-textbox.fnsc-active .fnsc-arrow::before {
+  content: "" !important;
+  position: absolute !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: var(--fnsc-arrow-target, 28px) !important;
+  height: var(--fnsc-arrow-target, 28px) !important;
+  pointer-events: auto !important;
+}
+
+.goodobsidian-page-textbox.fnsc-active .fnsc-arrow > span {
+  transition: transform 0.16s ease !important;
+  pointer-events: none !important;
+}
+
+.goodobsidian-page-textbox.fnsc-active .fnsc-card.is-folded .fnsc-arrow > span {
   transform: rotate(180deg) !important;
 }
 
@@ -410,12 +447,6 @@ const INJECTED_CSS = `/* FineNotes Sticky Cards v1.4.2 — unified stylesheet (k
 .goodobsidian-page-textbox.fnsc-active .fnsc-tb-btn.fnsc-tb-hl {
   background: var(--fnsc-mark-bg, #fff1a8) !important;
   font-weight: 700 !important;
-}
-
-.goodobsidian-page-textbox.fnsc-active .fnsc-tb-btn.fnsc-tb-paste {
-  color: var(--fnsc-accent, #1e5a52) !important;
-  font-weight: 600 !important;
-  padding: 0.22em 0.48em !important;
 }
 
 .goodobsidian-page-textbox.fnsc-active .fnsc-tb-btn.fnsc-tb-del {
@@ -582,6 +613,40 @@ function clampCardWidth(val) {
   const n = Number(val);
   if (!Number.isFinite(n)) return DEFAULT_SETTINGS.cardWidth;
   return Math.max(130, Math.min(650, Math.round(n)));
+}
+
+function findSnapColumnForNewCard(existingBoxes, tapX, defaultW, pageWidth, tolerance = 45) {
+  const match = existingBoxes
+    .filter(
+      (box) =>
+        Number.isFinite(box.x) && Number.isFinite(box.w) && Math.abs(box.x - tapX) <= tolerance,
+    )
+    .sort((a, b) => Math.abs(a.x - tapX) - Math.abs(b.x - tapX))[0];
+  const w = match ? match.w : defaultW;
+  const x = Math.max(6, Math.min(match ? match.x : tapX, Math.max(6, pageWidth - w - 6)));
+  return { x, w };
+}
+
+function computeColumnAlignment(entries, tolerance = 60) {
+  const groups = [];
+  for (const entry of [...entries].sort((a, b) => a.y - b.y)) {
+    let group = groups.find(
+      (g) => g.pageId === entry.pageId && Math.abs(g.x - entry.x) <= tolerance,
+    );
+    if (!group) {
+      group = { pageId: entry.pageId, x: entry.x, entries: [] };
+      groups.push(group);
+    }
+    group.entries.push(entry);
+  }
+  return groups
+    .filter((g) => g.entries.length >= 2)
+    .flatMap((g) =>
+      g.entries.map((entry) => ({
+        entry,
+        x: Math.max(6, Math.min(g.x, Math.max(6, entry.pageWidth - entry.w - 6))),
+      })),
+    );
 }
 
 function clampStoredCardWidth(val) {
@@ -752,12 +817,355 @@ function parseStickyCard(raw) {
 
 function looksLikeRichMarkdown(text) {
   if (typeof text !== "string") return false;
-  const t = text.trim();
-  if (!t) return false;
-  if (PIN_LINE_RE.test(t) || HEADING_RE.test(t)) return true;
-  if (/==[^=\n]+==|\*\*[^*\n]+\*\*/.test(t)) return true;
-  if (t.includes("\n") && /^\s*[-*•]\s+/m.test(t)) return true;
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  if (PIN_LINE_RE.test(trimmed) || HEADING_RE.test(trimmed) || /^#{1,6}\s+/m.test(trimmed))
+    return true;
+  if (/==[^=\n]+==|\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`/.test(trimmed)) return true;
+  if (/^\s*\d+\.\s+/m.test(trimmed)) return true;
+  if (trimmed.includes("\n") && /^\s*[-*•]\s+/m.test(trimmed)) return true;
   return false;
+}
+
+function computeVerticalReflowShifts(card, others, deltaH, newH, pageHeight, folded) {
+  if (Math.abs(deltaH) <= 2) return [];
+  return others
+    .filter(
+      (other) =>
+        other.pageId === card.pageId &&
+        other.y >= card.y + 4 &&
+        other.x < card.x + card.w &&
+        other.x + other.w > card.x,
+    )
+    .map((other) => {
+      const y = folded
+        ? Math.max(card.y + newH + 6, other.y + deltaH)
+        : Math.max(
+            card.y + newH + 6,
+            Math.min(Math.max(0, pageHeight - other.h), other.y + deltaH),
+          );
+      return { other, y };
+    })
+    .filter(({ other, y }) => y !== other.y);
+}
+
+function shouldApplyCardPaste(text, title, gloss, body, inTitle) {
+  const trimmed = text.trim();
+  if (!trimmed) return false;
+  return (
+    (!title.trim() && !gloss.trim() && !body.trim()) ||
+    PIN_LINE_RE.test(trimmed) ||
+    HEADING_RE.test(trimmed) ||
+    (inTitle && !title.trim() && trimmed.includes("\n") && looksLikeRichMarkdown(trimmed))
+  );
+}
+
+function foldedScreenshotHeight(height, cropY, padY, otherBottom, cards) {
+  let bottom = otherBottom ?? -Infinity;
+  for (const { tb, rect } of cards) {
+    bottom = Math.max(bottom, tb.y + (rect.height * tb.w) / rect.width);
+  }
+  return Math.min(height, Math.max(1, bottom - cropY + padY));
+}
+
+function drawStickyCardOnCanvas(ctx, tb, folded, fontSize = 12) {
+  const parsed = parseStickyCard(tb.text);
+  if (!parsed || !(tb.w > 0)) return false;
+  const x = tb.x;
+  const y = tb.y;
+  const w = tb.w;
+  const header = Math.max(24, fontSize * 2.2);
+  const h = folded ? header : Math.max(header + 20, tb.h || 100);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.min(fontSize * 0.62, h / 2));
+  ctx.shadowColor = "rgba(0,0,0,0.06)";
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetY = 2;
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = "rgba(30,90,82,0.22)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.clip();
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = "#faf8f4";
+  ctx.fillRect(x, y, w, header);
+  ctx.fillStyle = "#1e5a52";
+  ctx.font = `${fontSize}px sans-serif`;
+  ctx.fillText("⋮⋮", x + 5, y + header * 0.68);
+  ctx.fillText(folded ? "▾" : "▴", x + w - fontSize * 1.5, y + header * 0.68);
+  ctx.fillStyle = "#262626";
+  ctx.font = `bold ${fontSize}px sans-serif`;
+  const titleX = x + 24;
+  const baseline = y + header * 0.68;
+  ctx.fillText(parsed.title, titleX, baseline, Math.max(1, w - 25));
+  const titleW = ctx.measureText(parsed.title).width;
+  if (parsed.gloss && titleW < w - 45) {
+    ctx.fillStyle = "#777777";
+    ctx.font = `${fontSize}px sans-serif`;
+    ctx.fillText(`(${parsed.gloss})`, titleX + titleW + 5, baseline, Math.max(1, w - titleW - 30));
+  }
+  if (!folded) {
+    let px = x + 8;
+    let py = y + header + fontSize * 1.4;
+    const right = x + w - 8;
+    const lineHeight = fontSize * 1.4;
+    const drawTokens = (tokens, style = "") => {
+      for (const token of tokens) {
+        const nextStyle =
+          token.type === "strong"
+            ? `${style} bold`
+            : token.type === "em"
+              ? `${style} italic`
+              : style;
+        if (token.children) {
+          drawTokens(token.children, nextStyle + (token.type === "mark" ? " mark" : ""));
+          continue;
+        }
+        for (const word of (token.text || "").split(/(\s+)/)) {
+          if (!word) continue;
+          if (word.includes("\n")) {
+            py += lineHeight;
+            px = x + 8;
+            continue;
+          }
+          ctx.font = `${nextStyle.includes("italic") ? "italic " : ""}${nextStyle.includes("bold") ? "bold " : ""}${fontSize}px sans-serif`;
+          if (token.type === "code") ctx.font = `${fontSize}px monospace`;
+          const width = ctx.measureText(word).width;
+          if (px + width > right && px > x + 8) {
+            py += lineHeight;
+            px = x + 8;
+          }
+          if (token.type === "code") {
+            ctx.fillStyle = "rgba(30,90,82,0.10)";
+            ctx.fillRect(px, py - fontSize, width, lineHeight);
+          }
+          if (nextStyle.includes("mark")) {
+            ctx.fillStyle = "#fff09a";
+            ctx.fillRect(px, py - fontSize, width, lineHeight);
+          }
+          ctx.fillStyle = "#262626";
+          ctx.fillText(word, px, py);
+          px += width;
+        }
+      }
+    };
+    for (const block of parsed.blocks) {
+      const lines = block.items || [block.text];
+      lines.forEach((line, i) => {
+        px = x + 8;
+        drawTokens(
+          tokenizeInline(
+            (block.type === "ul" ? "• " : block.type === "ol" ? `${i + 1}. ` : "") + line,
+          ),
+        );
+        py += lineHeight;
+      });
+    }
+  }
+  ctx.restore();
+  return true;
+}
+
+// Paint the mounted card in viewport coordinates, then map it to page units.
+// Ranges preserve the browser's line breaks and keep Arabic shaping within each run.
+function drawLiveStickyCardOnCanvas(ctx, tb, card) {
+  const rect = card?.getBoundingClientRect?.();
+  if (!rect || !(rect.width > 0 && rect.height > 0 && tb.w > 0)) return false;
+  const doc = card.ownerDocument;
+  const win = doc.defaultView;
+  const scale = tb.w / rect.width;
+  const visualScale = card.offsetWidth ? rect.width / card.offsetWidth : 1;
+  const style = (el) => win.getComputedStyle(el);
+  const local = (r) => ({ x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height });
+  const px = (value) => (parseFloat(value) || 0) * visualScale;
+  const rounded = (r, radius) => {
+    ctx.beginPath();
+    ctx.roundRect(r.x, r.y, r.w, r.h, Math.max(0, Math.min(radius, r.w / 2, r.h / 2)));
+  };
+  const cardStyle = style(card);
+  const box = { x: 0, y: 0, w: rect.width, h: rect.height };
+  ctx.save();
+  try {
+    ctx.translate(tb.x, tb.y);
+    ctx.scale(scale, scale);
+    rounded(box, px(cardStyle.borderTopLeftRadius));
+    ctx.fillStyle = cardStyle.backgroundColor;
+    ctx.shadowColor = "rgba(0,0,0,0.06)";
+    ctx.shadowBlur = 8 * visualScale;
+    ctx.shadowOffsetY = 2 * visualScale;
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.save();
+    rounded(box, px(cardStyle.borderTopLeftRadius));
+    ctx.clip();
+    const head = card.querySelector(".fnsc-head");
+    if (head) {
+      const hr = local(head.getBoundingClientRect());
+      const hs = style(head);
+      ctx.fillStyle = hs.backgroundColor;
+      ctx.fillRect(hr.x, hr.y, hr.w, hr.h);
+      const bw = px(hs.borderBottomWidth);
+      if (bw > 0 && hs.borderBottomStyle !== "none") {
+        ctx.fillStyle = hs.borderBottomColor;
+        ctx.fillRect(hr.x, hr.y + hr.h - bw, hr.w, bw);
+      }
+    }
+    const visible = (el) => {
+      for (let p = el; p && p !== card; p = p.parentElement) {
+        const s = style(p);
+        if (s.display === "none" || s.visibility === "hidden" || Number(s.opacity) === 0)
+          return false;
+      }
+      return true;
+    };
+    const font = (s) => `${s.fontStyle} ${s.fontWeight} ${px(s.fontSize)}px ${s.fontFamily}`;
+    const body = card.querySelector(".fnsc-body");
+    const clipElement = (el) => {
+      if (!el) return false;
+      const r = local(el.getBoundingClientRect());
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(r.x, r.y, r.w, r.h);
+      ctx.clip();
+      return true;
+    };
+    // Background fragments use element client rects, including wrapped inline pills.
+    for (const el of card.querySelectorAll("mark, code, .fnsc-mark, .fnsc-code")) {
+      if (!visible(el)) continue;
+      const clipped = body && body.contains(el) && clipElement(body);
+      const s = style(el);
+      ctx.fillStyle = s.backgroundColor;
+      for (const fragment of el.getClientRects()) {
+        const r = local(fragment);
+        rounded(r, px(s.borderRadius));
+        ctx.fill();
+      }
+      if (clipped) ctx.restore();
+    }
+    const walker = doc.createTreeWalker(card, 4);
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (
+        !parent ||
+        !node.data ||
+        parent.closest(".fnsc-arrow, .fnsc-toolbar, .fnsc-resize-handle") ||
+        !visible(parent)
+      ) {
+        continue;
+      }
+      const s = style(parent);
+      const range = doc.createRange();
+      const bodyClipped = body && body.contains(parent) && clipElement(body);
+      const ellipsisEl = parent.closest(".fnsc-title, .fnsc-gloss");
+      const es = ellipsisEl && style(ellipsisEl);
+      const ellipsis =
+        es &&
+        es.textOverflow === "ellipsis" &&
+        es.overflow === "hidden" &&
+        es.whiteSpace === "nowrap";
+      const titleClipped = ellipsis && clipElement(ellipsisEl);
+      ctx.font = font(s);
+      ctx.fillStyle = s.color;
+      ctx.textBaseline = "middle";
+      ctx.direction = s.direction;
+      // Group adjacent characters on each visual line so complex scripts shape correctly.
+      let start = 0;
+      let previous = null;
+      const paint = (end) => {
+        if (end <= start) return;
+        range.setStart(node, start);
+        range.setEnd(node, end);
+        const r = local(range.getBoundingClientRect());
+        if (r.w > 0 && r.h > 0) {
+          ctx.textAlign = s.direction === "rtl" ? "right" : "left";
+          let text = node.data.slice(start, end);
+          let textX = s.direction === "rtl" ? r.x + r.w : r.x;
+          if (ellipsis) {
+            const er = local(ellipsisEl.getBoundingClientRect());
+            const available = Math.max(
+              0,
+              s.direction === "rtl" ? textX - er.x : er.x + er.w - textX,
+            );
+            if (ctx.measureText(text).width > available) {
+              const chars = Array.from(text);
+              while (chars.length && ctx.measureText(chars.join("") + "\u2026").width > available) {
+                chars.pop();
+              }
+              text = ctx.measureText("\u2026").width <= available ? chars.join("") + "\u2026" : "";
+            }
+          }
+          ctx.fillText(text, textX, r.y + r.h / 2);
+        }
+      };
+      for (let i = 0; i < node.data.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        if (previous && r.height && previous.height && Math.abs(r.top - previous.top) > 1) {
+          paint(i);
+          start = i;
+        }
+        if (r.height) previous = r;
+      }
+      paint(node.data.length);
+      range.detach?.();
+      if (titleClipped) ctx.restore();
+      if (bodyClipped) ctx.restore();
+    }
+    for (const li of card.querySelectorAll("li")) {
+      if (!visible(li)) continue;
+      const clipped = body && body.contains(li) && clipElement(body);
+      const s = style(li);
+      const r = local(li.getBoundingClientRect());
+      const list = li.parentElement;
+      const index = Array.from(list.children)
+        .filter((el) => el.tagName === "LI")
+        .indexOf(li);
+      const marker =
+        list.tagName === "OL" ? `${(Number(list.getAttribute("start")) || 1) + index}.` : "•";
+      ctx.font = font(s);
+      ctx.fillStyle = style(card).getPropertyValue("--fnsc-accent").trim() || "#1e5a52";
+      ctx.textBaseline = "top";
+      ctx.textAlign = "right";
+      ctx.fillText(marker, r.x - 4 * visualScale, r.y);
+      if (clipped) ctx.restore();
+    }
+    const arrow = card.querySelector(".fnsc-arrow");
+    if (arrow && visible(arrow)) {
+      const glyph = arrow.querySelector?.("span") || arrow;
+      const r = local(glyph.getBoundingClientRect());
+      const s = style(glyph);
+      ctx.font = font(s);
+      ctx.fillStyle = s.color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.save();
+      ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+      if (card.classList.contains("is-folded")) ctx.rotate(Math.PI);
+      ctx.fillText("\u25b2", 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+    const border = px(cardStyle.borderTopWidth);
+    if (border > 0 && cardStyle.borderTopStyle !== "none") {
+      rounded(box, px(cardStyle.borderTopLeftRadius));
+      ctx.strokeStyle = cardStyle.borderTopColor;
+      ctx.lineWidth = border;
+      ctx.stroke();
+    }
+    return true;
+  } finally {
+    ctx.restore();
+  }
 }
 
 function tokenizeInline(str) {
@@ -1192,6 +1600,15 @@ function extractEffectiveFontPx(textarea) {
   return Math.max(1, Math.min(200, eff));
 }
 
+function computeCardFontPx({ cardFontSize, pageScale, textarea }) {
+  const locked = clampCardFontSize(cardFontSize);
+  if (typeof pageScale === "number" && Number.isFinite(pageScale) && pageScale > 0.05) {
+    return locked * pageScale;
+  }
+  const eff = extractEffectiveFontPx(textarea);
+  return (locked / 12) * eff;
+}
+
 function loadJsonMap(key) {
   try {
     const raw = window.localStorage.getItem(key);
@@ -1224,6 +1641,16 @@ function parseTextboxKey(boxKey) {
   if (!boxKey || !boxKey.includes(":")) return { pageId: "", id: boxKey || "" };
   const idx = boxKey.indexOf(":");
   return { pageId: boxKey.slice(0, idx), id: boxKey.slice(idx + 1) };
+}
+
+function isNativeGroupDragBox(surface, pageId, box) {
+  const drag = surface?.groupDrag;
+  return !!(
+    box &&
+    drag?.lifted &&
+    drag.selection?.pageId === pageId &&
+    drag.selection.textBoxes?.includes(box)
+  );
 }
 
 function findFineNotesTextbox(surface, root, pageScale) {
@@ -1615,6 +2042,7 @@ export class StickyCards {
     this.userTextToolBoxes = new WeakSet();
     this.styleObservers = new Map();
     this.updatingBoxes = new WeakSet();
+    this.patchedPictures = new Map();
     this.patchedSurfaces = new Map();
     this.patchedRenderers = new Map();
     this.activeEditSession = null;
@@ -1640,6 +2068,11 @@ export class StickyCards {
         id: "unfold-all-sticky-cards",
         name: t("toolbar.cards.unfoldAll"),
         callback: () => this.setAllFolded(false),
+      });
+      this.host.addCommand({
+        id: "align-sticky-cards-on-screen",
+        name: t("toolbar.cards.align"),
+        callback: () => this.alignStickyCardsOnScreen(),
       });
       this.host.addCommand({
         id: "reset-sticky-card-widths",
@@ -1764,7 +2197,7 @@ export class StickyCards {
     }
     this.styleObservers.clear();
 
-    const roots = document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active");
+    const roots = Array.from(document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active"));
     for (const root of roots) {
       this.teardownBox(root);
     }
@@ -1830,16 +2263,40 @@ export class StickyCards {
 
   /* ---------- FineNotes Surface, Renderer & Tool Patching ---------- */
 
-  patchFineNotesViews() {
+  patchFineNotesViews(plugin = this) {
     if (!this.app?.workspace?.iterateAllLeaves) return;
     this.app.workspace.iterateAllLeaves((leaf) => {
       const view = leaf?.view;
       if (!view?.surface || view.plugin !== this.host) return;
-      this.patchSurface(view.surface);
+      if (!this.patchedPictures.has(view) && typeof view.cropPicture === "function") {
+        const original = view.cropPicture;
+        this.patchedPictures.set(view, original);
+        view.cropPicture = async function (page, crop) {
+          if (!plugin.settings.enabled) return original.call(this, page, crop);
+          const boxes = page.textBoxes;
+          let blob;
+          try {
+            page.textBoxes = blankStickyTextBoxes(boxes);
+            blob = await original.call(this, page, crop);
+          } finally {
+            page.textBoxes = boxes;
+          }
+          if (!blob) return blob;
+          return plugin.paintScreenshotCards(
+            blob,
+            crop,
+            boxes || [],
+            this.file?.path || "",
+            page.id,
+            this.surface,
+          );
+        };
+      }
+      this.patchSurface(view.surface, view);
     });
   }
 
-  patchSurface(surface, plugin = this) {
+  patchSurface(surface, view = null, plugin = this) {
     if (!surface) return;
 
     if (!this.patchedSurfaces.has(surface)) {
@@ -1852,10 +2309,91 @@ export class StickyCards {
         origLabelTextHeight: surface.labelTextHeight,
         origPressHeldText: surface.pressHeldText,
         origFocusTextBox: surface.focusTextBox,
+        origSelectionPicture: surface.selectionPicture,
         overlayCanvas: null,
         overlayRaf: 0,
       };
       this.patchedSurfaces.set(surface, record);
+
+      if (typeof record.origSelectionPicture === "function") {
+        surface.selectionPicture = async function (selection, background) {
+          const renderSelection = plugin.settings.enabled
+            ? { ...selection, textBoxes: blankStickyTextBoxes(selection.textBoxes) }
+            : selection;
+          const result = await record.origSelectionPicture.call(this, renderSelection, background);
+          if (!result || !plugin.settings.enabled) return result;
+          const bounds = this.groupBounds(selection);
+          if (!bounds) return result;
+          const padX = (result.width - (bounds.maxX - bounds.minX)) / 2;
+          const padY = (result.height - (bounds.maxY - bounds.minY)) / 2;
+          let filePath = view?.file?.path || "";
+          if (!filePath) {
+            plugin.app?.workspace?.iterateAllLeaves?.((leaf) => {
+              if (leaf.view?.surface === this) filePath = leaf.view.file?.path || "";
+            });
+          }
+          const crop = {
+            x: bounds.minX - padX,
+            y: bounds.minY - padY,
+            width: result.width,
+            height: result.height,
+          };
+          result.blob = await plugin.paintScreenshotCards(
+            result.blob,
+            crop,
+            selection.textBoxes || [],
+            filePath,
+            selection.pageId,
+            this,
+          );
+          const folded = (selection.textBoxes || []).filter((tb) => {
+            const card = this.textBoxInputs
+              ?.get?.(`${selection.pageId}:${tb.id}`)
+              ?.root?.querySelector?.(":scope > .fnsc-card");
+            return (
+              isStickyText(tb.text) &&
+              !tb.rotation &&
+              card?.classList.contains("is-folded") &&
+              card.getBoundingClientRect().width > 0
+            );
+          });
+          if (folded.length) {
+            const other = this.groupBounds({
+              ...selection,
+              textBoxes: selection.textBoxes.filter((tb) => !folded.includes(tb)),
+            });
+            const cards = folded.map((tb) => ({
+              tb,
+              rect: this.textBoxInputs
+                .get(`${selection.pageId}:${tb.id}`)
+                .root.querySelector(":scope > .fnsc-card")
+                .getBoundingClientRect(),
+            }));
+            const height = foldedScreenshotHeight(result.height, crop.y, padY, other?.maxY, cards);
+            if (height < result.height) {
+              try {
+                const bitmap = await createImageBitmap(result.blob);
+                try {
+                  const canvas = document.createElement("canvas");
+                  canvas.width = bitmap.width;
+                  canvas.height = Math.max(1, Math.ceil((bitmap.height * height) / result.height));
+                  canvas.getContext("2d").drawImage(bitmap, 0, 0);
+                  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+                  if (blob) {
+                    result.blob = blob;
+                    result.height = height;
+                  }
+                } finally {
+                  bitmap.close?.();
+                }
+              } catch {
+                /* Keep the original image if trimming fails. */
+              }
+            }
+          }
+          return result;
+        };
+      }
 
       // 1) Hook scroller.setExtent so bottom sticky cards always get enough trailY above iPad keyboard
       if (surface.scroller && typeof record.origSetExtent === "function") {
@@ -2005,6 +2543,14 @@ export class StickyCards {
   }
 
   unpatchFineNotesViews() {
+    for (const [view, original] of this.patchedPictures) {
+      try {
+        view.cropPicture = original;
+      } catch {
+        /* Best effort when the view is detached. */
+      }
+    }
+    this.patchedPictures.clear();
     for (const { renderer, originals } of this.patchedRenderers.values()) {
       for (const [name, fn] of Object.entries(originals)) {
         try {
@@ -2028,11 +2574,51 @@ export class StickyCards {
         if (rec.origRenderDry) s.renderDry = rec.origRenderDry;
         if (rec.origSyncViewport) s.syncViewport = rec.origSyncViewport;
         if (rec.origSyncTextBoxes) s.syncTextBoxes = rec.origSyncTextBoxes;
+        if (rec.origSelectionPicture) s.selectionPicture = rec.origSelectionPicture;
       } catch {
         /* Best effort when the view is detached. */
       }
     }
     this.patchedSurfaces.clear();
+  }
+
+  async paintScreenshotCards(blob, crop, boxes, filePath, pageId, surface) {
+    const cards = boxes.filter((tb) => isStickyText(tb.text));
+    if (!cards.length) return blob;
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(blob);
+      const canvas = document.createElement("canvas");
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return blob;
+      ctx.drawImage(bitmap, 0, 0);
+      ctx.setTransform(
+        canvas.width / crop.width,
+        0,
+        0,
+        canvas.height / crop.height,
+        (-crop.x * canvas.width) / crop.width,
+        (-crop.y * canvas.height) / crop.height,
+      );
+      for (const tb of cards) {
+        const key = `${filePath}::${pageId}:${tb.id}`;
+        const card = surface?.textBoxInputs
+          ?.get?.(`${pageId}:${tb.id}`)
+          ?.root?.querySelector?.(":scope > .fnsc-card");
+        if (!drawLiveStickyCardOnCanvas(ctx, tb, card)) {
+          drawStickyCardOnCanvas(ctx, tb, this.isFolded(key), this.settings.cardFontSize || 12);
+        }
+      }
+      return await new Promise((resolve) =>
+        canvas.toBlob((result) => resolve(result || blob), "image/png"),
+      );
+    } catch {
+      return blob;
+    } finally {
+      bitmap?.close?.();
+    }
   }
 
   /* ---------- Lightweight Ink-Over-Card Overlay (Highlighter & Pen above Opaque Cards) ---------- */
@@ -2462,8 +3048,14 @@ export class StickyCards {
 
     if (!pageBox || !page || typeof surface.addTextBox !== "function") return;
 
-    const w = clampCardWidth(this.settings.cardWidth);
-    const x = Math.max(6, Math.min(pagePoint.x, Math.max(6, pageBox.width - w - 6)));
+    const defaultW = clampCardWidth(this.settings.cardWidth);
+    const existing = (page.textBoxes || [])
+      .filter((box) => isStickyText(box.text))
+      .map((box) => {
+        const key = `${view?.file?.path || ""}::${page.id}:${box.id}`;
+        return { x: box.x, w: this.getCardWidthUnits(key) };
+      });
+    const { x, w } = findSnapColumnForNewCard(existing, pagePoint.x, defaultW, pageBox.width);
     const y = Math.max(6, Math.min(pagePoint.y, Math.max(6, pageBox.height - 60)));
 
     surface.addTextBox(pageBox, { x, y, w });
@@ -2496,6 +3088,7 @@ export class StickyCards {
 
     const cardKey = this.getCardKey(viewObj.root);
     this.foldMap[cardKey] = false;
+    if (w !== defaultW) this.setCardWidthUnits(cardKey, w);
     saveJsonMap(FOLD_STORAGE_KEY, this.foldMap);
 
     this.syncBox(viewObj.root);
@@ -2633,16 +3226,10 @@ export class StickyCards {
       /* Best effort when the view is detached. */
     }
 
-    if (this.isTouchOrMobileDevice()) {
-      // iPadOS landscape virtual keyboard + QuickType predictive bar (~56-58% of screen height)
-      const fallback = innerH * (isLandscape ? 0.57 : 0.47);
-      const cssWithPredictive = cssKb > 0 ? cssKb + 54 : 0;
-      const vvWithPad = vvKb > 0 ? vvKb + 20 : 0;
-      const toolbarWithPad = mobileToolbarReserve > 0 ? mobileToolbarReserve + 12 : 0;
-      return Math.max(fallback, cssWithPredictive, vvWithPad, toolbarWithPad);
-    }
-
-    return Math.max(cssKb, vvKb, mobileToolbarReserve);
+    // Use the estimate only when WebKit and Obsidian report no keyboard edge.
+    const measured = Math.max(cssKb, vvKb, mobileToolbarReserve);
+    if (measured || !this.isTouchOrMobileDevice()) return measured;
+    return innerH * (isLandscape ? 0.57 : 0.47);
   }
 
   computeKeyboardTrailY(surface) {
@@ -2801,43 +3388,40 @@ export class StickyCards {
     const vv = win.visualViewport;
     const vvBottom = vv ? vv.offsetTop + vv.height : win.innerHeight;
     const reservedKb = this.computeKeyboardReservePx(win, doc);
-    const visibleTop = surfaceRect.top + 12;
-    const visibleBottom = Math.min(surfaceRect.bottom, vvBottom, win.innerHeight - reservedKb) - 26;
+    let top = Math.max(surfaceRect.top, vv?.offsetTop || 0);
+    const view = surface.surfaceEl.closest(".goodobsidian-view");
+    for (const bar of view?.querySelectorAll(".goodobsidian-toolbar, .goodobsidian-options") ||
+      []) {
+      const r = bar.getBoundingClientRect();
+      // Ignore side and bottom docks, and hidden rows.
+      if (r.height > 0 && r.width > r.height && r.top <= top + 12 && r.bottom > top) {
+        top = r.bottom;
+      }
+    }
+    const visibleTop = top + 12;
+    const visibleBottom = Math.min(surfaceRect.bottom, vvBottom, win.innerHeight - reservedKb) - 12;
 
     if (visibleBottom <= visibleTop + 28) return;
 
     const cardRect = session.card.getBoundingClientRect();
     const availH = visibleBottom - visibleTop;
     const caret = this.getActiveCaretRect(win, doc, session.card);
-    const caretTop = caret ? caret.top - 10 : null;
-    const caretBottom = caret ? caret.bottom + 24 : null;
-
     let deltaY = 0;
-
     if (cardRect.height <= availH) {
-      // Whole card fits between toolbar and keyboard — bring entire card clearly into view
-      if (cardRect.bottom > visibleBottom) {
-        deltaY = cardRect.bottom - visibleBottom;
-      } else if (cardRect.top < visibleTop) {
-        deltaY = cardRect.top - visibleTop;
+      if (cardRect.bottom > visibleBottom) deltaY = cardRect.bottom - visibleBottom;
+      else if (cardRect.top < visibleTop) deltaY = cardRect.top - visibleTop;
+    } else {
+      // Keep the heading in view until the typing line itself needs more room.
+      const line = caret && caret.bottom - caret.top <= availH ? caret : null;
+      if (!line) deltaY = cardRect.top - visibleTop;
+      else if (line.bottom > visibleBottom) deltaY = line.bottom - visibleBottom;
+      else if (line.top < visibleTop) deltaY = line.top - visibleTop;
+      else if (cardRect.top < visibleTop) {
+        deltaY = Math.max(cardRect.top - visibleTop, line.bottom - visibleBottom);
       }
-    } else if (caretBottom !== null && caretTop !== null) {
-      // Tall card: prioritize keeping the active typing line + generous margin strictly above the keyboard
-      if (caretBottom > visibleBottom) {
-        deltaY = caretBottom - visibleBottom;
-      } else if (caretTop < visibleTop) {
-        deltaY = caretTop - visibleTop;
-      }
-    } else if (cardRect.bottom > visibleBottom) {
-      deltaY = cardRect.bottom - visibleBottom;
     }
 
-    // Clamp so we never push the top of a small card above the top toolbar when unnecessary
-    if (deltaY > 0 && cardRect.height <= availH && cardRect.top - deltaY < visibleTop) {
-      deltaY = Math.max(0, cardRect.top - visibleTop);
-    }
-
-    if (Math.abs(deltaY) < 3) return;
+    if (Math.abs(deltaY) < 1) return;
 
     try {
       const pos = surface.scroller.position;
@@ -2951,6 +3535,8 @@ export class StickyCards {
     const surface = leaf?.view?.surface;
     const scale = this.resolvePageScale(root) || 1;
     const tbObj = findFineNotesTextbox(surface, root, scale);
+    if (card.classList.contains("is-folded") === folded) return;
+    const oldH = card.getBoundingClientRect().height / scale;
 
     if (tbObj) {
       if (folded) {
@@ -2996,13 +3582,107 @@ export class StickyCards {
     if (textarea) {
       this.updateCardLayout(root, textarea, card);
     }
+    if (surface && tbObj) {
+      const { pageId } = parseTextboxKey(root.getAttribute("data-textbox-key") || "");
+      const pageBox =
+        pageId && typeof surface.boxForPage === "function" ? surface.boxForPage(pageId) : null;
+      const newH = card.getBoundingClientRect().height / scale;
+      const cardRect = card.getBoundingClientRect();
+      const entries = Array.from(
+        document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active"),
+      )
+        .filter((otherRoot) => otherRoot !== root && this.findLeafForElement(otherRoot) === leaf)
+        .map((otherRoot) => {
+          const otherPageId = parseTextboxKey(
+            otherRoot.getAttribute("data-textbox-key") || "",
+          ).pageId;
+          const other = findFineNotesTextbox(surface, otherRoot, scale);
+          const rect = otherRoot.getBoundingClientRect();
+          return (
+            other && {
+              root: otherRoot,
+              tb: other,
+              pageId: otherPageId,
+              x: other.x,
+              y: other.y,
+              w: rect.width / scale,
+              h: rect.height / scale,
+            }
+          );
+        })
+        .filter(Boolean);
+      const current = { pageId, x: tbObj.x, y: tbObj.y, w: cardRect.width / scale };
+      const shifts = computeVerticalReflowShifts(
+        current,
+        entries,
+        newH - oldH,
+        newH,
+        pageBox?.height || 2000,
+        folded,
+      );
+      for (const { other, y } of shifts) {
+        other.tb.y = y;
+        other.root.style.top = `${(((pageBox?.y || 0) + y) * scale).toFixed(2)}px`;
+      }
+      if (shifts.length) triggerFineNotesPersist(leaf, surface, pageId);
+    }
     if (surface) {
       this.scheduleOverlayPaint(surface);
     }
   }
 
+  alignStickyCardsOnScreen() {
+    const byLeaf = new Map();
+    for (const root of document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active")) {
+      const rect = root.getBoundingClientRect();
+      if (
+        !rect.width ||
+        !rect.height ||
+        rect.bottom <= 0 ||
+        rect.right <= 0 ||
+        rect.top >= window.innerHeight ||
+        rect.left >= window.innerWidth
+      ) {
+        continue;
+      }
+      const leaf = this.findLeafForElement(root);
+      const surface = leaf?.view?.surface;
+      const pageId = parseTextboxKey(root.getAttribute("data-textbox-key") || "").pageId;
+      const pageBox = pageId && surface?.boxForPage?.(pageId);
+      const scale = this.resolvePageScale(root) || 1;
+      const tb = surface && findFineNotesTextbox(surface, root, scale);
+      if (!leaf || !pageBox || !tb || !Number.isFinite(tb.x) || !Number.isFinite(tb.y)) continue;
+      if (!byLeaf.has(leaf)) byLeaf.set(leaf, []);
+      byLeaf.get(leaf).push({
+        root,
+        tb,
+        surface,
+        pageBox,
+        pageId,
+        scale,
+        x: tb.x,
+        y: tb.y,
+        w: rect.width / scale,
+        pageWidth: pageBox.width,
+      });
+    }
+    for (const [leaf, entries] of byLeaf) {
+      const changedPages = new Map();
+      for (const { entry, x } of computeColumnAlignment(entries)) {
+        if (entry.tb.x === x) continue;
+        entry.tb.x = x;
+        entry.root.style.left = `${((entry.pageBox.x || 0) + x) * entry.scale}px`;
+        changedPages.set(entry.pageId, entry.surface);
+      }
+      for (const [pageId, surface] of changedPages) triggerFineNotesPersist(leaf, surface, pageId);
+    }
+  }
+
   setAllFolded(folded) {
-    const roots = document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active");
+    const roots = Array.from(document.querySelectorAll(".goodobsidian-page-textbox.fnsc-active"));
+    roots.sort(
+      (a, b) => (a.getBoundingClientRect().top - b.getBoundingClientRect().top) * (folded ? -1 : 1),
+    );
     for (const root of roots) {
       const card = root.querySelector(":scope > .fnsc-card");
       if (!card) continue;
@@ -3032,6 +3712,13 @@ export class StickyCards {
       const boxKey = root.getAttribute("data-textbox-key") || "";
       const { pageId } = parseTextboxKey(boxKey);
       const tbObj = findFineNotesTextbox(surface, root, effectiveScale);
+
+      // FineNotes places selected roots on each drag frame. Leave that geometry
+      // alone until FineNotes clears groupDrag and applies the committed frame.
+      if (isNativeGroupDragBox(surface, pageId, tbObj)) {
+        this.scheduleOverlayPaint(surface);
+        return;
+      }
 
       const dragHandle = card.querySelector(".fnsc-drag-handle");
       if (dragHandle) {
@@ -3102,26 +3789,19 @@ export class StickyCards {
 
       const pageBox =
         pageId && typeof surface?.boxForPage === "function" ? surface.boxForPage(pageId) : null;
-      if (
-        pageBox &&
-        tbObj &&
-        typeof tbObj.x === "number" &&
-        !isNativeResizing &&
-        !isHeld &&
-        !hasCustomWidth
-      ) {
-        const remainingUnits = pageBox.width - tbObj.x - 6;
-        if (remainingUnits > 120 && remainingUnits < effectiveWidthUnits) {
-          effectiveWidthUnits = remainingUnits;
-        }
-      }
-
       // Keep collapsed cards horizontal unless user explicitly narrowed them
       if (isFolded && !isNativeResizing && !hasCustomWidth && effectiveWidthUnits < 180) {
         effectiveWidthUnits = Math.min(
           clampCardWidth(this.settings.cardWidth),
           Math.max(180, effectiveWidthUnits),
         );
+      }
+
+      if (pageBox && tbObj && typeof tbObj.x === "number" && !isNativeResizing && !isHeld) {
+        const fitted = fitCardToPage(tbObj.x, effectiveWidthUnits, pageBox.width);
+        tbObj.x = fitted.x;
+        effectiveWidthUnits = fitted.width;
+        root.style.left = `${((pageBox.x || 0) + tbObj.x) * effectiveScale}px`;
       }
 
       // Sync tbObj.w ONLY when FineNotes is NOT holding/dragging the box
@@ -3205,6 +3885,10 @@ export class StickyCards {
       if (card.style.getPropertyValue("--fnsc-card-w") !== nextCardW) {
         card.style.setProperty("--fnsc-card-w", nextCardW);
       }
+      const nextArrowTarget = `${(MIN_ARROW_TARGET_PX / shrink).toFixed(2)}px`;
+      if (card.style.getPropertyValue("--fnsc-arrow-target") !== nextArrowTarget) {
+        card.style.setProperty("--fnsc-arrow-target", nextArrowTarget);
+      }
       if (card.style.transform !== nextTransform) {
         card.style.transform = nextTransform;
       }
@@ -3214,10 +3898,7 @@ export class StickyCards {
 
       const rawCardH = card.offsetHeight || 28;
       const visualBoxW = visualWidthPx;
-      const visualBoxH =
-        effectiveHeightUnits !== null
-          ? Math.max(14, effectiveHeightUnits * effectiveScale)
-          : Math.max(14, rawCardH * shrink);
+      const visualBoxH = Math.max(14, rawCardH * shrink);
 
       const nextBoxW = `${visualBoxW.toFixed(2)}px`;
       const nextBoxH = `${visualBoxH.toFixed(2)}px`;
@@ -3420,26 +4101,6 @@ export class StickyCards {
     this.updateCardLayout(root, textarea, card);
     this.ensureEditingCardVisible();
     return true;
-  }
-
-  async handlePasteButton(root, textarea, card) {
-    let text = "";
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.readText === "function") {
-        text = await navigator.clipboard.readText();
-      }
-    } catch {
-      text = "";
-    }
-
-    if (!text || !text.trim()) {
-      if (Notice) {
-        new Notice(t("toolbar.cards.clipboard"), 3000);
-      }
-      return;
-    }
-
-    this.applyMarkdownToEditingCard(root, textarea, card, text);
   }
 
   /* ---------- Inline WYSIWYG Edit Mode ---------- */
@@ -3784,7 +4445,9 @@ export class StickyCards {
 
     const arrow = doc.createElement("span");
     arrow.className = "fnsc-arrow";
-    arrow.textContent = "▲";
+    const arrowGlyph = doc.createElement("span");
+    arrowGlyph.textContent = "▲";
+    arrow.appendChild(arrowGlyph);
     arrow.setAttribute("role", "button");
     arrow.setAttribute("aria-label", t("toolbar.cards.toggle"));
 
@@ -3876,11 +4539,6 @@ export class StickyCards {
     toolbar.appendChild(
       makeTbBtn("1.", t("toolbar.cards.numbers"), "", () => execOnBody("insertOrderedList")),
     );
-    toolbar.appendChild(
-      makeTbBtn(t("toolbar.cards.paste"), t("toolbar.cards.pasteMarkdown"), "fnsc-tb-paste", () => {
-        this.handlePasteButton(root, textarea, card);
-      }),
-    );
 
     const spacer = doc.createElement("span");
     spacer.className = "fnsc-tb-spacer";
@@ -3952,14 +4610,22 @@ export class StickyCards {
       const plain = (e.clipboardData || window.clipboardData)?.getData("text/plain") || "";
       if (!plain) return;
 
-      if (looksLikeRichMarkdown(plain)) {
+      if (
+        shouldApplyCardPaste(
+          plain,
+          titleEl.textContent,
+          glossEl.textContent,
+          body.textContent,
+          titleEl.contains(e.target),
+        )
+      ) {
         e.preventDefault();
         e.stopPropagation();
         this.applyMarkdownToEditingCard(root, textarea, card, plain);
         return;
       }
 
-      if (e.currentTarget === body) {
+      if (body.contains(e.target)) {
         e.preventDefault();
         try {
           doc.execCommand("insertText", false, plain);
@@ -3974,14 +4640,14 @@ export class StickyCards {
         onEditorInput();
       }
     };
-    titleEl.addEventListener("paste", handleSmartPaste);
-    body.addEventListener("paste", handleSmartPaste);
+    card.addEventListener("paste", handleSmartPaste);
 
     // Dedicated fold tap on the ▲ arrow (works in normal, Lasso, and held mode)
     let lastArrowTap = 0;
     const triggerFoldArrow = (e) => {
       if (card.classList.contains("fnsc-editing")) return;
       e.stopPropagation();
+      e.stopImmediatePropagation();
       e.preventDefault();
       const now = Date.now();
       if (now - lastArrowTap < 250) return;
@@ -3992,8 +4658,19 @@ export class StickyCards {
     arrow.addEventListener("pointerdown", (e) => {
       if (card.classList.contains("fnsc-editing")) return;
       e.stopPropagation();
+      e.stopImmediatePropagation();
       e.preventDefault();
     });
+    arrow.addEventListener(
+      "touchstart",
+      (e) => {
+        if (card.classList.contains("fnsc-editing")) return;
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      },
+      { passive: false },
+    );
     arrow.addEventListener("pointerup", triggerFoldArrow);
     arrow.addEventListener("click", triggerFoldArrow);
 
@@ -4104,7 +4781,7 @@ export class StickyCards {
       const offsetY = pageBox?.y || 0;
 
       const cardWUnits = this.getCardWidthUnits(this.getCardKey(root));
-      const maxX = Math.max(0, pageWUnits - Math.min(cardWUnits, 140));
+      const maxX = Math.max(0, pageWUnits - cardWUnits - 6);
       const maxY = Math.max(0, pageHUnits - 30);
 
       const nextX = Math.max(0, Math.min(maxX, origX + dxUnits));
@@ -4239,4 +4916,20 @@ export class StickyCards {
   }
 }
 
-export { parseStickyCard, clampCardWidth, hasCardMarker };
+export {
+  parseStickyCard,
+  clampCardWidth,
+  hasCardMarker,
+  blankStickyTextBoxes,
+  fitCardToPage,
+  findSnapColumnForNewCard,
+  computeColumnAlignment,
+  computeVerticalReflowShifts,
+  shouldApplyCardPaste,
+  foldedScreenshotHeight,
+  drawStickyCardOnCanvas,
+  drawLiveStickyCardOnCanvas,
+  computeCardFontPx,
+  isNativeGroupDragBox,
+  looksLikeRichMarkdown,
+};

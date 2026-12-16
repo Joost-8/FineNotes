@@ -436,6 +436,7 @@ export const toolbar = {
   "toolbar.cards.section": "Sticky cards",
   "toolbar.cards.foldAll": "Fold all sticky cards on screen",
   "toolbar.cards.unfoldAll": "Unfold all sticky cards on screen",
+  "toolbar.cards.align": "Align sticky cards in columns",
   "toolbar.cards.reset": "Reset custom sticky card sizes",
   "toolbar.cards.expand": "Expand note",
   "toolbar.cards.fold": "Fold note",
@@ -449,10 +450,7 @@ export const toolbar = {
   "toolbar.cards.mark": "Yellow Highlight",
   "toolbar.cards.bullets": "Bullet list",
   "toolbar.cards.numbers": "Numbered list",
-  "toolbar.cards.paste": "Paste",
-  "toolbar.cards.pasteMarkdown": "Paste & format Markdown",
   "toolbar.cards.delete": "Delete sticky note",
   "toolbar.cards.done": "Done editing",
   "toolbar.cards.resize": "Drag to resize card width",
-  "toolbar.cards.clipboard": "Clipboard is empty or blocked — tap inside the note and use Paste.",
 } as const;
