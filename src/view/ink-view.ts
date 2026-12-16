@@ -2355,7 +2355,9 @@ export class InkView extends TextFileView {
         ? null
         : (index, at) => {
             this.toolbar?.setStickyArmed(false);
-            this.insertStickyNote(color, index, at);
+            const cards = this.plugin.stickyCards;
+            if (cards?.settings.enabled) cards.createStickyCardAt(this, index, at);
+            else this.insertStickyNote(color, index, at);
           },
     );
     this.toolbar?.setStickyArmed(color !== null);
@@ -5238,6 +5240,7 @@ export class InkView extends TextFileView {
           if (!this.isProtected() && this.file)
             this.plugin.openStickerPicker(this.imageMenuContext());
         },
+        useStickyCards: () => this.plugin.stickyCards?.settings.enabled === true,
         onStickyColor: (color) => this.armStickyNote(color),
         onStickyCancel: () => this.armStickyNote(null),
         onLayout: (layout) => this.plugin.saveToolbarLayout(layout),

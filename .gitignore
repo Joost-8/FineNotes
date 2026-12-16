@@ -63,3 +63,6 @@ scripts/whisper-runtime/out/
 
 # The downloadable MathJax worker (scripts/mathjax-runtime.mjs)
 build/
+
+# Local code index
+.codegraph/

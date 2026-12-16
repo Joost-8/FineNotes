@@ -1027,6 +1027,7 @@ export interface ToolbarCallbacks {
    * A sticky-note colour was picked: the next tap on a page sticks a note of
    * it there. Without it the bar has no sticky notes.
    */
+  useStickyCards?: () => boolean;
   onStickyColor?: (color: string) => void;
   /** The sticky notes button was tapped while a note waited to be placed: it waits no more. */
   onStickyCancel?: () => void;
@@ -2924,6 +2925,13 @@ export class Toolbar {
    * placed, a tap that stops it waiting.
    */
   private tapSticky(anchor: HTMLElement): void {
+    if (this.callbacks.useStickyCards?.()) {
+      const cancel = this.stickyButton?.hasClass("is-on");
+      this.closePopover();
+      if (cancel) this.callbacks.onStickyCancel?.();
+      else this.callbacks.onStickyColor?.(lastStickyColor);
+      return;
+    }
     if (this.stickyButton?.hasClass("is-on") || this.popoverKind === "sticky") {
       // Closing the colours while a note waits stops it waiting (`closePopover`).
       this.closePopover();
