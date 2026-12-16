@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "დაპატარავება",
   "notebooks.command.stylusOnly": "მხოლოდ სტილუსის რეჟიმის ჩართვა ან გამორთვა",
   "notebooks.command.debugOverlay": "შეყვანის გამართვის ფენის ჩვენება ან დამალვა",
+  "notebooks.command.cleanEink": "E-ink ეკრანის გასუფთავება (ნარჩენი გამოსახულების მოშორება)",
   "notebooks.command.shapeDiagnostics": "ფიგურების დიაგნოსტიკის კოპირება",
   "notebooks.command.changelog": "ცვლილებების ჟურნალის ჩვენება",
   "notebooks.menu.newNotebook": "ახალი რვეული",

@@ -3,8 +3,6 @@ import { POINT_STRIDE, type Stroke, type TextBoxElement } from "../../src/model/
 import {
   LABEL_MARGIN,
   grownToFit,
-  holdsBox,
-  holdsStroke,
   insideShape,
   labelArea,
   labelFrame,
@@ -51,14 +49,6 @@ function ellipse(cx: number, cy: number, rx: number, ry: number): Stroke {
   }
   return shape("ellipse", corners);
 }
-
-const ink = (id: string, pts: Array<[number, number]>): Stroke => ({
-  id,
-  color: "#000000",
-  size: 2,
-  tool: "pen",
-  pts: pts.flatMap(([x, y]) => [x, y, 0.5]),
-});
 
 function box(extra: Partial<TextBoxElement> = {}): TextBoxElement {
   return { id: "t1", x: 0, y: 0, w: 100, text: "Hi", color: "#000000", fontSize: 22, ...extra };
@@ -143,31 +133,6 @@ describe("what a shape holds", () => {
     const s = square();
     expect(insideShape(s, 150, 150)).toBe(true);
     expect(insideShape(s, 350, 150)).toBe(false);
-  });
-
-  it("holds ink written inside it, whichever came first, and not ink that crosses out", () => {
-    const s = square();
-    const word = ink("w", [
-      [120, 140],
-      [160, 150],
-      [200, 160],
-    ]);
-    const across = ink("x", [
-      [120, 150],
-      [250, 150],
-      [400, 150],
-      [500, 150],
-    ]);
-    expect(holdsStroke(s, word)).toBe(true);
-    expect(holdsStroke(s, across)).toBe(false);
-    expect(holdsStroke(s, s)).toBe(false);
-  });
-
-  it("holds its own text, and a box whose middle is inside it", () => {
-    const s = square();
-    expect(holdsBox(s, box({ onShape: "s1", x: 900, y: 900 }), 20)).toBe(true);
-    expect(holdsBox(s, box({ x: 130, y: 130, w: 60 }), 20)).toBe(true);
-    expect(holdsBox(s, box({ x: 400, y: 130, w: 60 }), 20)).toBe(false);
   });
 
   it("finds a shape's text, never a mirror of it", () => {

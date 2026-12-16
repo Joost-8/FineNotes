@@ -1221,6 +1221,7 @@
   "notebooks.command.zoomOut": "Зменшити",
   "notebooks.command.stylusOnly": "Увімкнути чи вимкнути режим «лише стилус»",
   "notebooks.command.debugOverlay": "Показати чи сховати налагоджувальний екран вводу",
+  "notebooks.command.cleanEink": "Очистити екран E-ink (прибрати залишкові зображення)",
   "notebooks.command.shapeDiagnostics": "Копіювати діагностику фігур",
   "notebooks.command.changelog": "Показати журнал змін",
   "notebooks.menu.newNotebook": "Новий блокнот",

@@ -1424,6 +1424,7 @@
   "notebooks.command.zoomOut": "Súmáil amach",
   "notebooks.command.stylusOnly": "Cuir mód Stylus amháin air nó as",
   "notebooks.command.debugOverlay": "Taispeáin nó folaigh forleagan dífhabhtaithe ionchuir",
+  "notebooks.command.cleanEink": "Glan an scáileán e-ink (bain íomhánna taibhse)",
   "notebooks.command.shapeDiagnostics": "Cóipeáil diagnóisic chruthanna",
   "notebooks.command.changelog": "Taispeáin an loga athruithe",
   "notebooks.menu.newNotebook": "Leabhar nótaí nua",

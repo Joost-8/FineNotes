@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Kichraytirish",
   "notebooks.command.stylusOnly": "Faqat stilus rejimini yoqish yoki oʻchirish",
   "notebooks.command.debugOverlay": "Kiritish nosozliklarini koʻrsatish qatlamini koʻrsatish yoki yashirish",
+  "notebooks.command.cleanEink": "E-ink ekranni tozalash (qolgan tasvirlarni o‘chirish)",
   "notebooks.command.shapeDiagnostics": "Shakl diagnostikasidan nusxa olish",
   "notebooks.command.changelog": "Oʻzgarishlar tarixini koʻrsatish",
   "notebooks.menu.newNotebook": "Yangi daftar",

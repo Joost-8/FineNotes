@@ -317,7 +317,7 @@ describe("StrokeBuilder stabilization", () => {
       },
     );
 
-    it("scribbles to erase are still scribbles up to 20%, but for one on the gate", () => {
+    it("scribbles to erase are still scribbles up to 20%", () => {
       const scribbles = (
         JSON.parse(readFileSync("tests/ink/fixtures/real-scribbles-ipad.json", "utf8")) as {
           strokes: { pts: number[] }[];
@@ -328,10 +328,73 @@ describe("StrokeBuilder stabilization", () => {
           detectScribble(build(samplesOf(pts), strength), { minSize: 9 }) ? [] : [i],
         );
       expect(missed(0.05)).toEqual([]);
-      // Each strength misses at most the one scribble sitting on a gate:
-      // stroke 7 at 20%.
       expect(missed(0.1)).toEqual([]);
-      expect(missed(0.2)).toEqual([7]);
+      expect(missed(0.2)).toEqual([]);
     });
+  });
+
+  it("emits the pen-down point immediately so the start of the stroke never pops in", () => {
+    for (const strength of [0.05, 0.2, 0.5, 1]) {
+      const b = new StrokeBuilder({ minDistance: 1.4, stabilize: stabilizationReach(strength) });
+      b.add({ x: 10, y: 20, pressure: 0.4 });
+      expect([...b.view]).toEqual([10, 20, 0.4]);
+      expect(b.tail).toEqual([]);
+      b.add({ x: 12, y: 20, pressure: 0.4 });
+      expect(b.view.length).toBeGreaterThanOrEqual(3);
+      expect(b.tail.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("keeps lag bounded to the reach across slow-to-fast speed changes", () => {
+    const reach = stabilizationReach(0.5);
+    const b = new StrokeBuilder({ minDistance: 1.4, stabilize: reach });
+    // Slow start (1.5 px per sample for 30 px), then fast straight downstroke (10 px per sample).
+    for (let x = 0; x <= 30; x += 1.5) b.add({ x, y: 100, pressure: 0.4 });
+    for (let x = 40; x <= 140; x += 10) {
+      b.add({ x, y: 100, pressure: 0.4 });
+      const settledX = b.view[b.view.length - 3];
+      // Lag stays within the reach plus one step rather than scaling with the dense back count.
+      expect(x - settledX).toBeLessThanOrEqual(reach + 11);
+    }
+    b.addFinal({ x: 140, y: 100, pressure: 0.4 });
+    // A straight line with a speed change stays straight: no sideways pull.
+    for (const [, y] of triples(b.points())) expect(y).toBeCloseTo(100, 6);
+  });
+
+  it("never folds backwards on a sharp slow-to-fast speed jump at any stabilization strength", () => {
+    const samples: Sample[] = [
+      { x: 0, y: 100, pressure: 0.4 },
+      { x: 1.5, y: 100, pressure: 0.4 },
+      { x: 3, y: 100, pressure: 0.4 },
+      { x: 4.5, y: 100, pressure: 0.4 },
+      { x: 6, y: 100, pressure: 0.4 },
+      { x: 7.5, y: 100, pressure: 0.4 },
+      { x: 37.5, y: 100, pressure: 0.4 },
+      { x: 67.5, y: 100, pressure: 0.4 },
+      { x: 97.5, y: 100, pressure: 0.4 },
+    ];
+    for (const strength of [0.05, 0.2, 0.5, 1]) {
+      for (const smoothing of ["off", "centred"] as const) {
+        const pts = triples(build(samples, strength, { smoothing }));
+        for (let i = 1; i < pts.length; i++) {
+          expect(pts[i][0], `x[${i}] at ${strength} (${smoothing})`).toBeGreaterThanOrEqual(
+            pts[i - 1][0] - 1e-6,
+          );
+          expect(pts[i][1]).toBeCloseTo(100, 6);
+        }
+      }
+    }
+  });
+
+  it("never folds backwards on mixed-speed strokes with whole-px centred smoothing and grid", () => {
+    const xs = [0, 10, 20, 40, 42, 44, 46, 76, 78, 80, 110];
+    const samples: Sample[] = xs.map((x) => ({ x, y: 100, pressure: 0.4 }));
+    for (const strength of [0.01, 0.05, 0.2, 0.5, 1]) {
+      const pts = triples(build(samples, strength, { smoothing: "centred", grid: 1 }));
+      for (let i = 1; i < pts.length; i++) {
+        expect(pts[i][0], `x[${i}] at ${strength}`).toBeGreaterThanOrEqual(pts[i - 1][0] - 1e-6);
+        expect(pts[i][1]).toBeCloseTo(100, 6);
+      }
+    }
   });
 });

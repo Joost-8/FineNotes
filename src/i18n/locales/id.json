@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "Perkecil",
   "notebooks.command.stylusOnly": "Aktifkan atau matikan mode Hanya stilus",
   "notebooks.command.debugOverlay": "Tampilkan atau sembunyikan hamparan debug input",
+  "notebooks.command.cleanEink": "Bersihkan layar e-ink (hapus bayangan sisa)",
   "notebooks.command.shapeDiagnostics": "Salin diagnostik bentuk",
   "notebooks.command.changelog": "Tampilkan catatan perubahan",
   "notebooks.menu.newNotebook": "Buku catatan baru",

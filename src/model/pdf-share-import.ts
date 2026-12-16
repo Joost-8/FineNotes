@@ -4,16 +4,16 @@
  * plain PDF. FineNotes then offers to turn it into a notebook in a folder the
  * person picks: the rules for which PDFs get that offer live here.
  *
- * A PDF is offered only when it was opened a moment after it appeared, which a
- * file that merely arrives (a sync, a restore, a download into the vault) is
- * not: nothing opens those. PURE: no DOM, no Obsidian.
+ * An open is the strongest signal. Mobile can also import without opening.
+ * Obsidian doesn't identify the source of a creation, so a single fresh PDF
+ * synced in the foreground can look like an import. PURE: no DOM, no Obsidian.
  */
 
 import { INBOX_FOLDER } from "./inbox";
 import { inkFileSuffix, stripInkSuffix } from "./ink-suffix";
 import { normalizeFolder } from "./new-notebook";
 
-/** How long after the PDF appeared opening it still counts as "just shared". */
+/** How long after the PDF appeared it still counts as "just shared". */
 export const SHARED_PDF_FRESH_MS = 60_000;
 
 /** Wait this long before asking: Obsidian opens the file while it is still being written. */
@@ -55,6 +55,22 @@ export function isExcludedSharedPdfPath(path: string, configDir: string): boolea
   return inside(config) || inside(inbox);
 }
 
+/** Direct destinations to check at startup, without walking the vault. */
+export function sharedPdfFolders(attachmentFolder: string, activePath: string): string[] {
+  const folder = normalizeFolder(attachmentFolder);
+  if (!folder) return [""];
+  const folders = ["", folder];
+  const slash = activePath.lastIndexOf("/");
+  if (isRelativeFolder(attachmentFolder) && slash > 0) {
+    folders.push(`${activePath.slice(0, slash)}/${folder}`);
+  }
+  return folders;
+}
+
+function isRelativeFolder(folder: string): boolean {
+  return /^\.[\\/]/.test(folder.trim());
+}
+
 /**
  * Whether `path` is a PDF at the vault's root or inside the attachment folder:
  * the two places a PDF handed to the vault is written.
@@ -67,7 +83,11 @@ export function isCandidateSharedPdfPath(
   if (!/\.pdf$/i.test(path) || isExcludedSharedPdfPath(path, configDir)) return false;
   if (!path.includes("/")) return true;
   const folder = normalizeFolder(attachmentFolder);
-  return folder !== "" && path.startsWith(`${folder}/`);
+  if (folder === "") return false;
+  return (
+    path.startsWith(`${folder}/`) ||
+    (isRelativeFolder(attachmentFolder) && path.includes(`/${folder}/`))
+  );
 }
 
 /** Whether the PDF appeared (was created or last written) within {@link SHARED_PDF_FRESH_MS}. */
@@ -95,11 +115,11 @@ export function hasRecentMatchingNotebook(
   });
 }
 
-/** Whether a PDF that was just opened should get the "which folder?" offer. */
-export function shouldOfferSharedPdf(facts: SharedPdfFacts): boolean {
+/** A queue delay ages the notebook check, but must not age the share itself. */
+export function shouldOfferSharedPdf(facts: SharedPdfFacts, seenAt = facts.now): boolean {
   if (!facts.enabled || facts.handled) return false;
   if (!isCandidateSharedPdfPath(facts.path, facts.attachmentFolder, facts.configDir)) return false;
-  if (!isFreshSharedPdf(facts.ctime, facts.mtime, facts.now)) return false;
+  if (!isFreshSharedPdf(facts.ctime, facts.mtime, seenAt)) return false;
   const name = facts.path.slice(facts.path.lastIndexOf("/") + 1).replace(/\.pdf$/i, "");
   return !hasRecentMatchingNotebook(name, facts.mtime, facts.notebooks, facts.now);
 }

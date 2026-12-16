@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "បង្រួម",
   "notebooks.command.stylusOnly": "បើក ឬបិទរបៀបស្តាយឡាសតែប៉ុណ្ណោះ",
   "notebooks.command.debugOverlay": "បង្ហាញ ឬលាក់ស្រទាប់ដកកំហុសបញ្ចូល",
+  "notebooks.command.cleanEink": "សម្អាតអេក្រង់ E-ink (លុបរូបភាពដែលនៅសល់)",
   "notebooks.command.shapeDiagnostics": "ចម្លងការវិនិច្ឆ័យរូបរាង",
   "notebooks.command.changelog": "បង្ហាញកំណត់ហេតុការផ្លាស់ប្តូរ",
   "notebooks.menu.newNotebook": "សៀវភៅកត់ត្រាថ្មី",

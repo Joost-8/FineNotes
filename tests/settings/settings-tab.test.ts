@@ -600,6 +600,7 @@ describe("the rows", () => {
       ["files", "Handwriting", "Handwriting model file", "text:hwrModelPath"],
       ["troubleshooting", "", "Input debug overlay", "toggle:debugHud"],
       ["troubleshooting", "", "Draw ahead of the pen", "toggle:predictInk"],
+      ["troubleshooting", "", "Desynchronized canvas", "toggle:desynchronizedCanvas"],
     ]);
   });
 
@@ -918,7 +919,6 @@ describe("which rows show", () => {
       "Templates folder",
       "Folder for recording transcripts",
       "Handwriting model file",
-      "Desynchronized canvas",
     ]) {
       expect(fresh, gone).not.toContain(gone);
     }

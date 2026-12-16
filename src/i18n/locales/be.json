@@ -1359,6 +1359,7 @@
   "notebooks.command.zoomOut": "Аддаліць",
   "notebooks.command.stylusOnly": "Уключыць або выключыць рэжым «толькі стылус»",
   "notebooks.command.debugOverlay": "Паказаць або схаваць адладачны экран уводу",
+  "notebooks.command.cleanEink": "Ачысціць экран з электронным чарнілам (прыбраць астаткавыя выявы)",
   "notebooks.command.shapeDiagnostics": "Скапіяваць дыягностыку фігур",
   "notebooks.command.changelog": "Паказаць спіс змен",
   "notebooks.menu.newNotebook": "Новы сшытак",

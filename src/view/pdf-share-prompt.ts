@@ -3,9 +3,13 @@ import { t } from "../i18n/translate";
 import {
   SHARED_PDF_DEBOUNCE_MS,
   type SharedPdfFacts,
+  isCandidateSharedPdfPath,
+  isFreshSharedPdf,
+  sharedPdfFolders,
   shouldOfferSharedPdf,
 } from "../model/pdf-share-import";
 import { FolderSuggestModal } from "./folder-suggest";
+import { shownDoc } from "./host-window";
 
 /** What the share prompt needs from the plugin. */
 export interface PdfShareHost {
@@ -48,7 +52,10 @@ class ShareFolderModal extends FolderSuggestModal {
  */
 export class PdfSharePrompt {
   private readonly handled = new Set<string>();
+  private readonly pending = new Set<TFile>();
   private readonly timers = new Set<number>();
+  private readonly creations = new Set<TFile>();
+  private creationTimer?: number;
   /** One question at a time: PDFs shared together are asked about in turn. */
   private queue: Promise<void> = Promise.resolve();
 
@@ -63,18 +70,62 @@ export class PdfSharePrompt {
     this.plugin.register(() => {
       for (const timer of this.timers) window.clearTimeout(timer);
       this.timers.clear();
+      this.pending.clear();
+      window.clearTimeout(this.creationTimer);
+      this.creations.clear();
     });
     this.plugin.registerEvent(
       app.workspace.on("file-open", (file) => {
         if (file instanceof TFile) this.opened(file);
       }),
     );
+    // Obsidian Mobile's "Import into vault" creates the PDF without opening it.
+    this.plugin.registerEvent(app.vault.on("create", (file) => this.created(file)));
     // A PDF that has been imported moves; its old path must not be asked about again.
     this.plugin.registerEvent(
       app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
         if (this.handled.delete(oldPath)) this.handled.add(file.path);
       }),
     );
+    // Catch a PDF opened before workspace layout finished (e.g. cold start from Share).
+    const active = app.workspace.getActiveFile();
+    if (active instanceof TFile) this.opened(active);
+    // An unopened import can also predate layout. Ignore files from earlier launches.
+    if (!this.watchCreations()) return;
+    for (const path of sharedPdfFolders(attachmentFolder(app), active?.path ?? "")) {
+      const folder = path ? app.vault.getFolderByPath(path) : app.vault.getRoot();
+      for (const file of folder?.children ?? []) {
+        if (!(file instanceof TFile) || file === active) continue;
+        if (file.stat.ctime === 0 || file.stat.ctime >= performance.timeOrigin) {
+          this.created(file, performance.timeOrigin);
+        }
+      }
+    }
+  }
+
+  private watchCreations(): boolean {
+    return (
+      this.host.enabled() &&
+      typeof document !== "undefined" &&
+      shownDoc().visibilityState === "visible"
+    );
+  }
+
+  /** Without an open, ignore background transfers and batches such as a sync or restore. */
+  private created(file: TAbstractFile, since = 0): void {
+    if (!(file instanceof TFile) || !this.watchCreations()) return;
+    const app = this.plugin.app;
+    if (!isCandidateSharedPdfPath(file.path, attachmentFolder(app), app.vault.configDir)) return;
+    this.creations.add(file);
+    window.clearTimeout(this.creationTimer);
+    this.creationTimer = window.setTimeout(() => {
+      const [only] = this.creations;
+      const single = this.creations.size === 1;
+      this.creations.clear();
+      if (!single || !only || only.stat.ctime < since || this.pending.has(only)) return;
+      this.pending.add(only);
+      this.enqueue(only, true);
+    }, SHARED_PDF_DEBOUNCE_MS);
   }
 
   private facts(file: TFile): SharedPdfFacts {
@@ -95,20 +146,39 @@ export class PdfSharePrompt {
   }
 
   private opened(file: TFile): void {
-    if (!shouldOfferSharedPdf(this.facts(file))) return;
-    // Asked about once, whatever is chosen, so closing the list never asks again.
-    this.handled.add(file.path);
+    if (!this.host.enabled()) return;
+    if (!/\.pdf$/i.test(file.path)) return;
+    if (this.handled.has(file.path) || this.pending.has(file)) return;
+    this.pending.add(file);
     const timer = window.setTimeout(() => {
       this.timers.delete(timer);
-      this.queue = this.queue.then(() => this.offer(file)).catch(() => undefined);
+      this.enqueue(file, false);
     }, SHARED_PDF_DEBOUNCE_MS);
     this.timers.add(timer);
   }
 
-  private async offer(file: TFile): Promise<void> {
+  private enqueue(file: TFile, unopened: boolean): void {
+    // Let the write settle, then stop the freshness clock before waiting for other prompts.
+    const seenAt = Date.now();
+    const { ctime, mtime } = file.stat;
+    if (!isFreshSharedPdf(ctime, mtime, seenAt)) {
+      this.pending.delete(file);
+      return;
+    }
+    this.queue = this.queue
+      .then(() => this.offer(file, seenAt, unopened))
+      .catch(() => undefined)
+      .finally(() => this.pending.delete(file));
+  }
+
+  private async offer(file: TFile, seenAt: number, unopened: boolean): Promise<void> {
     const app = this.plugin.app;
     // Gone, or moved, while the question waited its turn.
-    if (app.vault.getFileByPath(file.path) !== file) return;
+    if (!this.pending.has(file) || app.vault.getFileByPath(file.path) !== file) return;
+    if (unopened && !this.watchCreations()) return;
+    if (!shouldOfferSharedPdf(this.facts(file), seenAt)) return;
+    // Asked about once, whatever is chosen, so closing the list never asks again.
+    this.handled.add(file.path);
     const folder = await this.askFolder(file);
     if (folder === null) return;
     await this.host.importPdf(file, folder);

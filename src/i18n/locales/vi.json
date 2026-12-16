@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "Thu nhỏ",
   "notebooks.command.stylusOnly": "Bật hoặc tắt chế độ chỉ bút cảm ứng",
   "notebooks.command.debugOverlay": "Hiện hoặc ẩn lớp phủ gỡ lỗi nhập liệu",
+  "notebooks.command.cleanEink": "Làm sạch màn hình E-ink (xóa bóng mờ còn sót)",
   "notebooks.command.shapeDiagnostics": "Sao chép chẩn đoán hình",
   "notebooks.command.changelog": "Hiện nhật ký thay đổi",
   "notebooks.menu.newNotebook": "Sổ tay mới",

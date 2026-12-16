@@ -167,34 +167,16 @@ export class InkTracer {
    */
   push(x: number, y: number, pressure: number, widen = 1): void {
     this.pushed++;
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
-    const { prev, last } = this;
-    let r = radiusAt(pressure, this.pen) * (Number.isFinite(widen) && widen > 0 ? widen : 1);
-    // A flat nib: as wide as the direction it arrived from allows. The first
-    // point has no direction yet and starts at the nib's middle width.
-    if (this.pen.nib !== undefined) {
-      r *= last ? nibFactor(this.pen.nib, x - last.x, y - last.y) : (1 + NIB_HAIRLINE) / 2;
-    }
-    const dab: Dab = { x, y, r };
-    if (last && Math.hypot(x - last.x, y - last.y) < SAME_POINT) {
-      // The pen pressed harder where it stood: a wider dot there, and the
-      // line goes on from the wider point.
-      if (dab.r > last.r) {
-        this.chain.add(dab);
-        this.last = dab;
-      }
-      return;
-    }
-    if (!last) {
-      this.chain.add(dab);
-    } else if (!prev) {
-      // The first half segment, from the first point to the midpoint, is straight.
-      this.chain.add(midpoint(last, dab));
-    } else {
-      this.curve(midpoint(prev, last), last, midpoint(last, dab));
-    }
-    this.prev = last;
-    this.last = dab;
+    [this.prev, this.last] = traceStep(
+      this.pen,
+      this.chain,
+      this.prev,
+      this.last,
+      x,
+      y,
+      pressure,
+      widen,
+    );
   }
 
   /**
@@ -206,6 +188,33 @@ export class InkTracer {
     if (!this.last) return [];
     const chain = this.chain.copy();
     if (this.prev) chain.add(this.last);
+    return chain.runs;
+  }
+
+  /**
+   * The runs as they stand, followed by provisional `tail` points
+   * (`[x, y, pressure, altitude]` each) traced through the same curve and
+   * width rules without changing what this tracer has settled.
+   */
+  runsWithTail(tail: readonly (readonly number[])[]): InkRun[] {
+    if (tail.length === 0) return this.runs();
+    const chain = this.chain.copy();
+    let prev = this.prev;
+    let last = this.last;
+    for (const tip of tail) {
+      [prev, last] = traceStep(
+        this.pen,
+        chain,
+        prev,
+        last,
+        tip[0],
+        tip[1],
+        tip[2],
+        tiltFactor(tip[3]),
+      );
+    }
+    if (!last) return [];
+    if (prev) chain.add(last);
     return chain.runs;
   }
 
@@ -224,27 +233,66 @@ export class InkTracer {
   settled(): InkRun[] {
     return this.chain.runs.map((run) => ({ ...run, pts: [...run.pts] }));
   }
+}
 
-  /**
-   * The quadratic from `a` bending at `c` to `b`, cut into as few straight
-   * pieces as keep the line within {@link TOLERANCE} of the curve: a piece
-   * strays by a quarter of the curve's bow over the pieces squared.
-   */
-  private curve(a: Dab, c: Dab, b: Dab): void {
-    const bow = Math.hypot(c.x - (a.x + b.x) / 2, c.y - (a.y + b.y) / 2) / 2;
-    const pieces = Math.min(MAX_PIECES, Math.max(1, Math.ceil(Math.sqrt(bow / TOLERANCE))));
-    for (let i = 1; i <= pieces; i++) {
-      const t = i / pieces;
-      const u = 1 - t;
-      const wa = u * u;
-      const wc = 2 * u * t;
-      const wb = t * t;
-      this.chain.add({
-        x: wa * a.x + wc * c.x + wb * b.x,
-        y: wa * a.y + wc * c.y + wb * b.y,
-        r: wa * a.r + wc * c.r + wb * b.r,
-      });
+/** Advance a tracer cursor (`prev`, `last`) and append settled pieces to `chain`. */
+function traceStep(
+  pen: PenOptions,
+  chain: RunChain,
+  prev: Dab | null,
+  last: Dab | null,
+  x: number,
+  y: number,
+  pressure: number,
+  widen: number,
+): [Dab | null, Dab | null] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return [prev, last];
+  let r = radiusAt(pressure, pen) * (Number.isFinite(widen) && widen > 0 ? widen : 1);
+  // A flat nib: as wide as the direction it arrived from allows. The first
+  // point has no direction yet and starts at the nib's middle width.
+  if (pen.nib !== undefined) {
+    r *= last ? nibFactor(pen.nib, x - last.x, y - last.y) : (1 + NIB_HAIRLINE) / 2;
+  }
+  const dab: Dab = { x, y, r };
+  if (last && Math.hypot(x - last.x, y - last.y) < SAME_POINT) {
+    // The pen pressed harder where it stood: a wider dot there, and the
+    // line goes on from the wider point.
+    if (dab.r > last.r) {
+      chain.add(dab);
+      return [prev, dab];
     }
+    return [prev, last];
+  }
+  if (!last) {
+    chain.add(dab);
+  } else if (!prev) {
+    // The first half segment, from the first point to the midpoint, is straight.
+    chain.add(midpoint(last, dab));
+  } else {
+    traceCurve(chain, midpoint(prev, last), last, midpoint(last, dab));
+  }
+  return [last, dab];
+}
+
+/**
+ * The quadratic from `a` bending at `c` to `b`, cut into as few straight
+ * pieces as keep the line within {@link TOLERANCE} of the curve: a piece
+ * strays by a quarter of the curve's bow over the pieces squared.
+ */
+function traceCurve(chain: RunChain, a: Dab, c: Dab, b: Dab): void {
+  const bow = Math.hypot(c.x - (a.x + b.x) / 2, c.y - (a.y + b.y) / 2) / 2;
+  const pieces = Math.min(MAX_PIECES, Math.max(1, Math.ceil(Math.sqrt(bow / TOLERANCE))));
+  for (let i = 1; i <= pieces; i++) {
+    const t = i / pieces;
+    const u = 1 - t;
+    const wa = u * u;
+    const wc = 2 * u * t;
+    const wb = t * t;
+    chain.add({
+      x: wa * a.x + wc * c.x + wb * b.x,
+      y: wa * a.y + wc * c.y + wb * b.y,
+      r: wa * a.r + wc * c.r + wb * b.r,
+    });
   }
 }
 

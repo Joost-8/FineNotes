@@ -241,7 +241,7 @@ export function mapPressure(reading: number, settings: StrokeBuilderOptions): nu
  * Points in {@link view} never move once there (except for that first
  * pressure reading, see {@link revision}). What is still provisional — the
  * sample `densify` waits on, the samples `"centred"` smoothing waits on — is
- * {@link tail}: draw it as straight lines until it settles.
+ * {@link tail}: trace it on a shallow fork until it settles (`InkTracer.runsWithTail`).
  */
 export class StrokeBuilder {
   private readonly options: StrokeBuilderOptions;
@@ -340,8 +340,8 @@ export class StrokeBuilder {
    * waits on, each where a pen-up here would place it, so lifting does not
    * move the end of the stroke (FineNotes#179). A pen-up is one more sample,
    * so it is added for the reckoning and is the tail's last point: the pen's
-   * own position. Draw straight lines through them meanwhile; empty when
-   * nothing is provisional.
+   * own position. Traced provisionally while writing; empty when nothing is
+   * provisional.
    */
   get tail(): readonly (readonly number[])[] {
     const out: (readonly number[])[] = this.waiting ? [this.waiting] : [];
@@ -350,7 +350,8 @@ export class StrokeBuilder {
     held.push(held[held.length - 1]);
     along.push(along[along.length - 1]);
     for (let i = this.passed; i < held.length; i++) {
-      const [x, y] = this.placed(i, this.reachAt(i, true));
+      const win = this.windowAt(i, true);
+      const [x, y] = win >= 0 ? this.placed(i, win >> 8, win & 0xff) : [held[i][0], held[i][1]];
       out.push([x, y, held[i][2], held[i][3]]);
     }
     held.pop();
@@ -535,77 +536,197 @@ export class StrokeBuilder {
       return true;
     }
     while (this.passed < held.length) {
-      const reach = this.reachAt(this.passed, false);
-      if (reach < 0) break;
-      this.passOn(this.passed, reach);
+      const win = this.windowAt(this.passed, false);
+      if (win < 0) break;
+      this.passOn(this.passed, win >> 8, win & 0xff);
       this.passed++;
     }
     return true;
   }
 
   /**
-   * How many samples each side place held sample `i`: {@link CENTRED_HALF}
-   * with `"centred"`, or enough to span `stabilize` both ways, whichever is
-   * more; never more than {@link MAX_CENTRED_HALF}, nor than the stroke has
-   * before it. Mid-stroke, -1 while the samples after it do not reach that
-   * far yet; at the pen-up (`final`), never more than the stroke has after it.
+   * How many samples before and after held sample `i` place it, packed as
+   * `(back << 8) | ahead`, or -1 mid-stroke while not enough samples have
+   * arrived after `i`. With `"centred"` alone the window is symmetric in
+   * sample count (up to {@link CENTRED_HALF}); with `stabilize` it spans
+   * `stabilize` in arc length on each side (capped at {@link MAX_CENTRED_HALF}),
+   * shrinking symmetrically near the start and end so the stroke starts
+   * immediately at pen-down and ends at pen-up.
    */
-  private reachAt(i: number, final: boolean): number {
+  private windowAt(i: number, final: boolean): number {
     const n = this.held.length;
-    let half = this.options.smoothing === "centred" ? CENTRED_HALF : 0;
+    const baseHalf = this.options.smoothing === "centred" ? CENTRED_HALF : 0;
     const span = this.options.stabilize ?? 0;
-    if (span > 0) {
-      const along = this.along;
-      let back = 0;
-      while (back < i && back < MAX_CENTRED_HALF && along[i] - along[i - back] < span) back++;
-      let ahead = 0;
-      while (ahead < MAX_CENTRED_HALF && i + ahead < n - 1 && along[i + ahead] - along[i] < span) {
-        ahead++;
+    if (!(span > 0)) {
+      const reach = Math.min(baseHalf, MAX_CENTRED_HALF, i);
+      if (final) {
+        const r = Math.min(reach, n - 1 - i);
+        return (r << 8) | r;
       }
-      const short = ahead < MAX_CENTRED_HALF && along[i + ahead] - along[i] < span;
-      if (short && !final) return -1;
-      // One sample each side could only average the three, which pulls a
-      // curve inward (a 4 px loop by 15%); the quadratic needs two.
-      half = Math.max(half, MIN_STABILIZE_HALF, back, ahead);
+      return i + reach < n ? (reach << 8) | reach : -1;
     }
-    const reach = Math.min(half, MAX_CENTRED_HALF, i);
-    if (final) return Math.min(reach, n - 1 - i);
-    return i + reach < n ? reach : -1;
+    if (i === 0 || (final && i === n - 1)) return 0;
+    const along = this.along;
+    const rSpan = final
+      ? Math.min(span, along[i], along[n - 1] - along[i])
+      : Math.min(span, along[i]);
+    // One sample each side can only average the three, which pulls a curve
+    // inward (a 4 px loop by 15%); the quadratic needs two.
+    const minHalf = Math.max(baseHalf, MIN_STABILIZE_HALF);
+    const minBack = Math.min(minHalf, i);
+    const minAhead = final ? Math.min(minHalf, i, n - 1 - i) : Math.min(minHalf, i);
+    const maxBack =
+      final && n - 1 - i < CENTRED_HALF ? Math.min(i, n - 1 - i) : Math.min(i, MAX_CENTRED_HALF);
+    const maxAhead = i < CENTRED_HALF ? i : MAX_CENTRED_HALF;
+    let back = 0;
+    while (back < maxBack && (back < minBack || along[i] - along[i - back] < rSpan)) {
+      back++;
+    }
+    let ahead = 0;
+    while (
+      ahead < maxAhead &&
+      i + ahead < n - 1 &&
+      (ahead < minAhead || along[i + ahead] - along[i] < rSpan)
+    ) {
+      ahead++;
+    }
+    const short = ahead < minAhead || (ahead < maxAhead && along[i + ahead] - along[i] < rSpan);
+    if (short && !final) return -1;
+    return (back << 8) | ahead;
   }
 
   /** Centred: pass on every held sample, each with the widest window that fits. */
   private flushHeld(): void {
     for (; this.passed < this.held.length; this.passed++) {
-      this.passOn(this.passed, this.reachAt(this.passed, true));
+      const win = this.windowAt(this.passed, true);
+      if (win >= 0) this.passOn(this.passed, win >> 8, win & 0xff);
     }
   }
 
-  /** Pass on the held sample `i`, placed from the `reach` samples on each side of it. */
-  private passOn(i: number, reach: number): void {
-    const [x, y] = this.placed(i, reach);
+  /** Pass on the held sample `i`, placed from `back` samples before and `ahead` after it. */
+  private passOn(i: number, back: number, ahead: number): void {
+    const [x, y] = this.placed(i, back, ahead);
     this.take(x, y, this.held[i][2], this.held[i][3]);
   }
 
   /**
-   * Where the `reach` samples on each side of the held sample `i` put it:
-   * within half a {@link StrokeBuilderOptions.grid} step of the sample
-   * when one is given and stabilization is off.
+   * Where the window `[i - back, i + ahead]` places held sample `i`. With
+   * stabilization off (or narrower than `"centred"`'s own window), uses the
+   * fixed Savitzky-Golay weights and stays within half a
+   * {@link StrokeBuilderOptions.grid} step when one is given. With
+   * stabilization, fits a local quadratic in arc length so speed changes do
+   * not pull the curve toward the faster side.
    */
-  private placed(i: number, reach: number): [number, number] {
-    const weights = centredWeights(reach);
-    let x = 0;
-    let y = 0;
-    let sum = 0;
-    for (let j = 0; j < weights.length; j++) {
-      const s = this.held[i - reach + j];
-      x += weights[j] * s[0];
-      y += weights[j] * s[1];
-      sum += weights[j];
-    }
+  private placed(i: number, back: number, ahead: number): [number, number] {
+    if (back === 0 || ahead === 0) return [this.held[i][0], this.held[i][1]];
     const { grid, stabilize } = this.options;
-    if (!grid || grid <= 0 || (stabilize ?? 0) > 0) return [x / sum, y / sum];
-    const [sx, sy] = this.held[i];
-    return [withinStep(x / sum, sx, grid / 2), withinStep(y / sum, sy, grid / 2)];
+    const span = stabilize ?? 0;
+    const useFixed = !(span > 0) || this.centredSubsumesSpan(i, back, ahead, span);
+    if (useFixed) {
+      const weights = centredWeights(back);
+      let x = 0;
+      let y = 0;
+      let sum = 0;
+      for (let j = 0; j < weights.length; j++) {
+        const s = this.held[i - back + j];
+        x += weights[j] * s[0];
+        y += weights[j] * s[1];
+        sum += weights[j];
+      }
+      if (!grid || grid <= 0 || span > 0) return [x / sum, y / sum];
+      const [sx, sy] = this.held[i];
+      return [withinStep(x / sum, sx, grid / 2), withinStep(y / sum, sy, grid / 2)];
+    }
+    return this.placedArcLength(i, back, ahead);
+  }
+
+  /**
+   * True when whole-px `"centred"` smoothing's own window already reaches at
+   * least `span` with balanced spacing, so a low stabilization setting leaves
+   * that window bit-for-bit unchanged without breaking speed-change invariance.
+   */
+  private centredSubsumesSpan(i: number, back: number, ahead: number, span: number): boolean {
+    if (
+      this.options.smoothing !== "centred" ||
+      back !== ahead ||
+      back > CENTRED_HALF ||
+      span > CENTRED_HALF * this.options.minDistance
+    ) {
+      return false;
+    }
+    if (back < 2) return true;
+    const along = this.along;
+    const lastStep = this.held.length - 2;
+    let minStep = Infinity;
+    let maxStep = 0;
+    for (let k = i - back; k < i + ahead; k++) {
+      const step = along[k + 1] - along[k];
+      if (k === lastStep && step < this.options.minDistance) continue;
+      if (step < minStep) minStep = step;
+      if (step > maxStep) maxStep = step;
+    }
+    return maxStep <= 2.5 * minStep;
+  }
+
+  /**
+   * Local quadratic fit at sample `i` in arc length over `[i - back, i + ahead]`.
+   * Centred on `held[i]` to avoid cancellation at large board coordinates; falls
+   * back to a linear fit with fewer than 5 samples, or the mean if degenerate.
+   */
+  private placedArcLength(i: number, back: number, ahead: number): [number, number] {
+    const held = this.held;
+    const along = this.along;
+    const s0 = along[i];
+    const [x0, y0] = held[i];
+    const lo = i - back;
+    const hi = i + ahead;
+    const scale = Math.max(s0 - along[lo], along[hi] - s0);
+    if (!(scale > 1e-9)) return [x0, y0];
+    let m0 = 0;
+    let m1 = 0;
+    let m2 = 0;
+    let m3 = 0;
+    let m4 = 0;
+    let bx0 = 0;
+    let bx1 = 0;
+    let bx2 = 0;
+    let by0 = 0;
+    let by1 = 0;
+    let by2 = 0;
+    for (let k = lo; k <= hi; k++) {
+      const u = (along[k] - s0) / scale;
+      const u2 = u * u;
+      const dx = held[k][0] - x0;
+      const dy = held[k][1] - y0;
+      m0 += 1;
+      m1 += u;
+      m2 += u2;
+      m3 += u2 * u;
+      m4 += u2 * u2;
+      bx0 += dx;
+      bx1 += u * dx;
+      bx2 += u2 * dx;
+      by0 += dy;
+      by1 += u * dy;
+      by2 += u2 * dy;
+    }
+    if (back + ahead >= 4) {
+      const c0 = m2 * m4 - m3 * m3;
+      const c1 = m2 * m3 - m1 * m4;
+      const c2 = m1 * m3 - m2 * m2;
+      const det = m0 * c0 + m1 * c1 + m2 * c2;
+      if (Math.abs(det) > 1e-12) {
+        return [
+          x0 + (c0 * bx0 + c1 * bx1 + c2 * bx2) / det,
+          y0 + (c0 * by0 + c1 * by1 + c2 * by2) / det,
+        ];
+      }
+    }
+    const det = m0 * m2 - m1 * m1;
+    if (Math.abs(det) > 1e-12) {
+      return [x0 + (m2 * bx0 - m1 * bx1) / det, y0 + (m2 * by0 - m1 * by1) / det];
+    }
+    return [x0 + bx0 / m0, y0 + by0 / m0];
   }
 
   /** A builder in the same state, for settling without touching this one. */
