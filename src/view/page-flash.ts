@@ -19,10 +19,10 @@ export function flashPageRing(
   win: Window,
   box: PageBox,
   page: Page,
-  view: { scale: number; offsetX: number; scrollY: number },
+  scale: number,
 ): void {
-  if (!(view.scale > 0)) return;
-  const at = flashRing(box, drawnBounds(page), view);
+  if (!(scale > 0)) return;
+  const at = flashRing(box, drawnBounds(page), scale);
   const ring = host.createDiv({ cls: "goodobsidian-page-flash" });
   ring.setCssProps({
     left: `${at.left}px`,

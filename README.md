@@ -555,7 +555,7 @@ for you to type in.
 - **A notebook that opens read-only** did not load its ink, usually because a
   sync had not finished. Nothing on disk has changed: reopen it once the sync
   is done.
-- **Ink looks garbled?** Switch off **Desynchronized canvas** in the settings.
+- **Ink looks garbled, or a stroke flickers when you lift the pen?** Switch off **Desynchronized canvas** in Settings › Troubleshooting, then reopen the notebook.
 - **Reporting a bug:** run **Show or hide the input debug overlay** and make a
   screen recording. For a shape that will not snap, run **Copy shape
   diagnostics**: it saves a note, "FineNotes shape diagnostics.md", to paste

@@ -2481,6 +2481,7 @@ export class InkSurface {
   private readonly scroller = new KineticScroller();
   /** A pinch in flight: the un-rubber-banded zoom the fingers are asking for. */
   private pinch: { raw: number; centerX: number; centerY: number; rect?: DOMRect } | null = null;
+  private wheelZoomRect: DOMRect | null = null;
   /** The ruler laid over the page (`ruler-overlay.ts`), out or put away. */
   private ruler: RulerOverlay | null = null;
   /** The zoom springing back inside its limits after a pinch overshot them. */
@@ -5984,6 +5985,7 @@ export class InkSurface {
       return;
     }
     const { clientWidth: cssW, clientHeight: cssH } = this.surfaceEl;
+    this.wheelZoomRect = null;
     const size = this.sizeWait.check(cssW, cssH);
     if (size === "retry") this.win.requestAnimationFrame(() => this.layout());
     if (size !== "layout") return;
@@ -6658,8 +6660,7 @@ export class InkSurface {
     const box = this.pageLayout.boxes[pageIndex];
     const page = this.doc.pages[pageIndex];
     if (!box || !page) return;
-    const view = { scale: this.scale, offsetX: this.offsetX, scrollY: this.viewport.scrollY };
-    flashPageRing(this.surfaceEl, this.win, box, page, view);
+    flashPageRing(this.paperEl, this.win, box, page, this.scale);
   }
 
   /** The setting "Lock fit to width", read at each layout (`ScrollExtent.holdX`). */
@@ -7190,6 +7191,17 @@ export class InkSurface {
     return true;
   }
 
+  private syncZoomOverlays(): void {
+    this.syncTextBoxes();
+    this.syncImageOverlay();
+    this.syncSelectionOverlay();
+    this.syncLockBadges();
+    this.syncCommentMarkers();
+    this.syncCalcChip();
+    this.syncSectionRibbons();
+    this.syncSpaceHandles();
+  }
+
   private clampZoom(zoom: number): number {
     if (!Number.isFinite(zoom)) return this.minZoom;
     return Math.min(MAX_SCALE, Math.max(this.minZoom, zoom));
@@ -7204,8 +7216,8 @@ export class InkSurface {
     if (this.inlineWidthLocked) return;
     // Read surface bounds once: ensurePaperSize/syncViewport mutate DOM styles,
     // so a second getBoundingClientRect() would force a synchronous layout flush
-    // on every touchmove of a pinch.
-    const rect = this.pinch?.rect ?? this.surfaceEl.getBoundingClientRect();
+    // on every touchmove of a pinch or trackpad wheel zoom.
+    const rect = this.pinch?.rect ?? this.wheelZoomRect ?? this.surfaceEl.getBoundingClientRect();
     let before = this.toLayout(anchorX, anchorY, rect);
     // A row's pages slide together as it zooms in (`syncRowGap`): keep the
     // point of the page under the fingers fixed, not the layout point.
@@ -7224,17 +7236,14 @@ export class InkSurface {
     this.scroller.nudge(delta.x, delta.y);
     this.syncViewport();
     this.syncInkCursor();
-    if (!this.pinch) {
-      this.syncTextBoxes();
-      this.syncImageOverlay();
-      this.syncSelectionOverlay();
-      this.syncLockBadges();
-      this.syncCommentMarkers();
-      this.syncCalcChip();
-      this.syncSectionRibbons();
-      this.syncSpaceHandles();
-    } else if (this.textBoxInputs.size > 0) {
-      this.syncTextBoxes();
+    if (!this.pinch && !this.wheelZoomRect) this.syncZoomOverlays();
+    else {
+      if (this.textBoxInputs.size > 0) this.syncTextBoxes();
+      // A mouse can grab a handle before the wheel settles.
+      if (!this.pinch) {
+        if (this.imageSel || this.cropping) this.syncImageOverlay();
+        if (this.selection) this.syncSelectionOverlay();
+      }
     }
     this.flashChrome(true);
     this.requestFrame();
@@ -7289,11 +7298,14 @@ export class InkSurface {
     if (event.ctrlKey || event.metaKey) {
       // A zoom is never a pull.
       this.endWheelPull();
+      this.wheelZoomRect ??= this.surfaceEl.getBoundingClientRect();
       const factor = wheelZoomFactor(event.deltaY * unit);
       this.applyZoom(this.clampZoom(this.userZoom * factor), event.clientX, event.clientY);
       window.clearTimeout(this.wheelZoomTimer);
       this.wheelZoomTimer = window.setTimeout(() => {
         this.wheelZoomTimer = 0;
+        this.wheelZoomRect = null;
+        this.syncZoomOverlays();
         this.requestFrame();
       }, WHEEL_ZOOM_SETTLE_MS);
       return;
@@ -7655,14 +7667,7 @@ export class InkSurface {
   /** Repaint backdrop + ink and re-place the text boxes and selection chrome (zoom, layout, edits). */
   private renderAll(): void {
     this.paint(Infinity);
-    this.syncTextBoxes();
-    this.syncImageOverlay();
-    this.syncSelectionOverlay();
-    this.syncLockBadges();
-    this.syncCommentMarkers();
-    this.syncCalcChip();
-    this.syncSectionRibbons();
-    this.syncSpaceHandles();
+    this.syncZoomOverlays();
     this.syncPageTabs();
   }
 
