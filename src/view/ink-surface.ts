@@ -383,6 +383,7 @@ import {
   planBoardSpace,
 } from "../model/board-space";
 import { afterPainted } from "./after-painted";
+import { type PanelGlidePlan, planPanelGlide, shouldKeepScaleOnResize } from "./panel-glide";
 import { lowMemoryDevice, roomyDevice } from "./pdf-backdrop";
 import { slidesAround } from "../model/beside-pdfs";
 import { type PageSnapshot, prefersReducedMotion } from "./motion";
@@ -703,8 +704,6 @@ import {
 } from "../canvas/text-layout";
 import {
   grownToFit,
-  holdsBox,
-  holdsStroke,
   insideShape,
   labelArea,
   labelFrame,
@@ -1952,7 +1951,7 @@ interface GroupDrag {
   pointerId: number;
   /** Set by a move: its text boxes and frame are placed on the next frame, against this page. */
   placeBox?: PageBox | null;
-  /** What moves: the selection, and what its closed shapes hold (`withShapeContent`). */
+  /** What moves, including the selected shapes' labels. */
   selection: GroupSelection;
   /** The selection itself, as it is kept once the drag is over. */
   own: GroupSelection;
@@ -2336,6 +2335,7 @@ const ZOOM_PINCH_DEAD = 0.04;
 
 export class InkSurface {
   readonly surfaceEl: HTMLElement;
+  private readonly stageEl: HTMLElement;
   private readonly scrollEl: HTMLElement;
   private boundWin: HostWindow | null = null;
   private windowListeners: (() => void) | null = null;
@@ -2459,8 +2459,11 @@ export class InkSurface {
   private readonly zoomReadoutEl: HTMLElement;
   private readonly thumbYEl: HTMLElement;
   private readonly thumbXEl: HTMLElement;
-  /** The pane's glide from its old shape (see `glideFrom`), while it runs. */
+  /** The pane's glide from its old shape (see `glideFrom`, `runPanelGlide`), while it runs. */
   private flip: Animation | null = null;
+  private stopFlipWait: (() => void) | null = null;
+  private stagePinActive = false;
+  private glideSample: { time: Animation["currentTime"] | undefined; rect: DOMRect } | null = null;
   /** When each transient piece of chrome is due to fade (`now()` ms). */
   private readonly chromeUntil = { thumbs: 0, counter: 0, zoom: 0 };
   private chromeTimer = 0;
@@ -2481,6 +2484,7 @@ export class InkSurface {
   private readonly scroller = new KineticScroller();
   /** A pinch in flight: the un-rubber-banded zoom the fingers are asking for. */
   private pinch: { raw: number; centerX: number; centerY: number; rect?: DOMRect } | null = null;
+  private wheelZoomRect: DOMRect | null = null;
   /** The ruler laid over the page (`ruler-overlay.ts`), out or put away. */
   private ruler: RulerOverlay | null = null;
   /** The zoom springing back inside its limits after a pinch overshot them. */
@@ -3216,14 +3220,17 @@ export class InkSurface {
 
     this.surfaceEl = host.createDiv({ cls: "goodobsidian-surface" });
     this.syncDeskVar();
+    // Canvases and scroll layer live inside `stageEl` so surface glide transforms
+    // do not scale or shift HUD overlays mounted directly on `surfaceEl`.
+    this.stageEl = this.surfaceEl.createDiv({ cls: "goodobsidian-stage" });
     // The three layers, bottom to top: paper, committed ink, the stroke being drawn.
     const [backdropCanvas, dryCanvas, wetCanvas] = (["backdrop", "dry", "wet"] as const).map(
       (layer) =>
-        this.surfaceEl.createEl("canvas", {
+        this.stageEl.createEl("canvas", {
           cls: `goodobsidian-canvas goodobsidian-canvas-${layer}`,
         }),
     );
-    this.scrollEl = this.surfaceEl.createDiv({ cls: "goodobsidian-scroll" });
+    this.scrollEl = this.stageEl.createDiv({ cls: "goodobsidian-scroll" });
     if (drawsPenHoverCursor(Platform)) {
       this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl, !Platform.isIosApp);
     }
@@ -3399,7 +3406,7 @@ export class InkSurface {
     this.hudEl = this.surfaceEl.createDiv({ cls: "goodobsidian-hud" });
     this.eraserCursorEl = this.paperEl.createDiv({ cls: "goodobsidian-eraser-cursor is-hidden" });
     // Over the ink and text boxes, in screen px: the laser's trail.
-    this.laserCanvas = this.surfaceEl.createEl("canvas", {
+    this.laserCanvas = this.stageEl.createEl("canvas", {
       cls: "goodobsidian-canvas goodobsidian-canvas-laser",
     });
     this.setDebug(this.options.debug);
@@ -3751,7 +3758,7 @@ export class InkSurface {
     // moves by a transform), but a browser may still scroll an overflow:hidden
     // element to reveal a focused text box — iPadOS does, when the keyboard
     // opens. That slides the canvases out from under the page; undo it at once.
-    for (const el of [this.surfaceEl, this.scrollEl]) {
+    for (const el of [this.surfaceEl, this.stageEl, this.scrollEl]) {
       const pin = (): void => {
         if (el.scrollTop !== 0) el.scrollTop = 0;
         if (el.scrollLeft !== 0) el.scrollLeft = 0;
@@ -3768,7 +3775,11 @@ export class InkSurface {
     this.disposers.push(onWindowMoved(this.surfaceEl, () => this.windowMoved()));
 
     // A pane that changes size (a sidebar, a rotation, a split) is laid out again.
-    this.disposers.push(watchSize(this.surfaceEl, () => this.layout()));
+    this.disposers.push(
+      watchSize(this.surfaceEl, () => {
+        if (!this.stagePinActive) this.layout();
+      }),
+    );
 
     // Every path that changes the history — a stroke, an erase, a withdrawn
     // empty text box, undo, a new file — reaches the host's buttons this way.
@@ -3941,8 +3952,7 @@ export class InkSurface {
     this.zoomFrame?.destroy();
     this.zoomFrame = null;
     this.zoomCanvas = null;
-    this.flip?.cancel();
-    this.flip = null;
+    this.cancelGlide();
     this.renderer?.destroy();
     this.viewDoc.body.removeClass(TEXT_EDITING_BODY_CLASS);
     while (this.disposers.length > 0) this.disposers.shift()?.();
@@ -4602,23 +4612,27 @@ export class InkSurface {
     return { x: left - box.x, y: top - box.y, w: right - left, h: bottom - top };
   }
 
-  /**
-   * Where the page being read is drawn, in client px, measured with the pane
-   * at rest: a running {@link glideFrom} is finished first. For a host that
-   * animates the pane around the page (the page sidebar).
-   */
-  pageClientRect(): { left: number; top: number; width: number; height: number } | null {
-    this.flip?.finish();
-    this.flip = null;
-    const box = this.pageLayout.boxes[this.pageIndex];
+  get gliding(): boolean {
+    return Boolean(this.flip || this.stagePinActive);
+  }
+
+  /** Capture the rendered page before cancelling a slide, including a pinned stage. */
+  pageClientRect(
+    index = this.pageIndex,
+  ): { index: number; left: number; top: number; width: number; height: number } | null {
+    const stage = this.gliding ? this.stageEl.getBoundingClientRect() : null;
+    this.cancelGlide();
+    const box = this.pageLayout.boxes[index];
     const scale = this.scale;
     if (!box || !(scale > 0) || this.cssW === 0) return null;
-    const pane = this.surfaceEl.getBoundingClientRect();
+    const pane = stage ?? this.surfaceEl.getBoundingClientRect();
+    const k = stage ? stage.width / this.cssW : 1;
     return {
-      left: pane.left + this.offsetX + box.x * scale,
-      top: pane.top + (box.y - this.viewport.scrollY) * scale,
-      width: box.width * scale,
-      height: box.height * scale,
+      index,
+      left: pane.left + (this.offsetX + box.x * scale) * k,
+      top: pane.top + (box.y - this.viewport.scrollY) * scale * k,
+      width: box.width * scale * k,
+      height: box.height * scale * k,
     };
   }
 
@@ -4662,27 +4676,143 @@ export class InkSurface {
    * resized or repainted mid-glide, and the new layout is sharp the moment
    * it lands. Skipped when the page did not move, and for reduced motion.
    */
-  glideFrom(before: { left: number; top: number; width: number }, durationMs: number): void {
-    const after = this.pageClientRect();
+  glideFrom(
+    before: { index?: number; left: number; top: number; width: number },
+    durationMs: number,
+    waitForPaint = false,
+  ): void {
+    this.scroller.stop();
+    this.zoomAnim = null;
+    const after = this.pageClientRect(before.index ?? this.pageIndex);
     if (!after || !(after.width > 0) || !(before.width > 0)) return;
-    if (prefersReducedMotion() || typeof this.surfaceEl.animate !== "function") return;
+    if (prefersReducedMotion(this.win) || typeof this.stageEl.animate !== "function") return;
     const k = before.width / after.width;
     const pane = this.surfaceEl.getBoundingClientRect();
     // About the pane's top-left corner, the page's corner lands on `before`'s.
     const tx = before.left - pane.left - (after.left - pane.left) * k;
     const ty = before.top - pane.top - (after.top - pane.top) * k;
     if (Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5 && Math.abs(k - 1) < 0.001) return;
-    const flip = this.surfaceEl.animate(
+    this.surfaceEl.addClass("is-gliding");
+    const flip = this.stageEl.animate(
       [
         { transformOrigin: "0 0", transform: `translate(${tx}px, ${ty}px) scale(${k})` },
         { transformOrigin: "0 0", transform: "translate(0, 0) scale(1)" },
       ],
-      { duration: durationMs, easing: "ease" },
+      {
+        duration: durationMs,
+        easing: "ease",
+        fill: waitForPaint ? "backwards" : "none",
+      },
     );
     this.flip = flip;
+    if (waitForPaint) {
+      flip.pause();
+      this.stopFlipWait = afterPainted(this.win, () => {
+        this.stopFlipWait = null;
+        if (this.flip === flip) flip.play();
+      });
+    }
     flip.onfinish = () => {
-      if (this.flip === flip) this.flip = null;
+      if (this.flip !== flip) return;
+      this.flip = null;
+      this.surfaceEl.removeClass("is-gliding");
     };
+  }
+
+  /** Stop a glide in progress and release the stage's pinned width. */
+  cancelGlide(): void {
+    this.glideSample = null;
+    this.stopFlipWait?.();
+    this.stopFlipWait = null;
+    this.flip?.cancel();
+    this.flip = null;
+    this.strokeRect = null;
+    this.surfaceEl.removeClass("is-gliding");
+    if (this.stagePinActive) {
+      this.stagePinActive = false;
+      this.stageEl.setCssStyles({ left: "", right: "", width: "" });
+    }
+  }
+
+  /** Where the page will land when a side panel opens or closes, and how to glide it there. */
+  planPanel(
+    action: "open" | "close",
+    side: "left" | "right",
+    panelWidth: number,
+  ): PanelGlidePlan | null {
+    const pos = this.scroller.position;
+    return planPanelGlide({
+      action,
+      side,
+      panelWidth,
+      cssW: this.cssW,
+      cssH: this.cssH,
+      layout: this.pageLayout,
+      pageIndex: this.pageIndex,
+      scale: this.scale,
+      userZoom: this.userZoom,
+      minZoom: this.minZoom,
+      zoomInitialised: this.zoomInitialised,
+      atZoomFloor: this.atZoomFloor,
+      offsetX: this.offsetX,
+      scrollX: pos.x,
+      scrollY: pos.y,
+      trailY: this.typingField() ? keyboardHeight() : 0,
+      inline: this.inlineEmbedded || this.inlineWidthLocked,
+      inlineEmbedded: this.inlineEmbedded,
+      inlineWidthLocked: this.inlineWidthLocked,
+      keyboard: this.keyboardHolds(),
+      board: this.board,
+    });
+  }
+
+  /**
+   * Glide the stage forward to the geometry from {@link planPanel} while a side
+   * panel slides. The host settles the new width with {@link cancelGlide} and
+   * {@link layout} once the slide ends.
+   */
+  runPanelGlide(
+    plan: PanelGlidePlan,
+    side: "left" | "right",
+    panelWidth: number,
+    durationMs: number,
+  ): void {
+    this.cancelGlide();
+    this.scroller.stop();
+    this.zoomAnim = null;
+    if (prefersReducedMotion(this.win) || typeof this.stageEl.animate !== "function") return;
+    this.surfaceEl.addClass("is-gliding");
+    if (plan.mode === "forward-close") {
+      this.stagePinActive = true;
+      this.stageEl.setCssStyles({
+        left: side === "left" ? `${panelWidth}px` : "0px",
+        right: "auto",
+        width: `${this.cssW}px`,
+      });
+    }
+    if (!plan.moves) return;
+    const flip = this.stageEl.animate(
+      [
+        { transformOrigin: "0 0", transform: "translate(0, 0) scale(1)" },
+        {
+          transformOrigin: "0 0",
+          transform: `translate(${plan.dx}px, ${plan.dy}px) scale(${plan.k})`,
+        },
+      ],
+      {
+        duration: durationMs,
+        easing: "ease",
+        fill: plan.mode === "forward-open" ? "both" : "forwards",
+      },
+    );
+    this.flip = flip;
+    if (plan.mode === "forward-open") {
+      flip.pause();
+      this.stopFlipWait = afterPainted(this.win, () => {
+        this.stopFlipWait = null;
+        if (this.flip === flip) flip.play();
+      });
+    }
   }
 
   private pageAt(index: number): Page | null {
@@ -5984,6 +6114,7 @@ export class InkSurface {
       return;
     }
     const { clientWidth: cssW, clientHeight: cssH } = this.surfaceEl;
+    this.wheelZoomRect = null;
     const size = this.sizeWait.check(cssW, cssH);
     if (size === "retry") this.win.requestAnimationFrame(() => this.layout());
     if (size !== "layout") return;
@@ -6058,17 +6189,24 @@ export class InkSurface {
     this.baseScale = fit > 0 ? (inline ? cssW / fit : Math.min(1, cssW / fit)) : 1;
     // The options row opening or closing is no new pane: the page keeps its
     // size, as for the keyboard, and only moves (`followTopShift` below).
+    const priorMinZoom = this.minZoom;
+    const priorUserZoom = this.userZoom;
     this.updateZoomFloor(cssH, topShift !== 0);
     if (this.inlineWidthLocked) {
       this.userZoom = 1;
       this.scroller.setPosition(0, 0);
     }
-    // A panel opening beside a page that is zoomed in keeps the page the size
-    // it was, instead of shrinking it with the pane (a notebook of wide
-    // slides and narrow pages fits so small that the sidebar halved it).
+    // A panel opening beside a page zoomed past KEEP_SCALE_ZOOM_RATIO keeps
+    // its size instead of shrinking with the pane; at fit or lightly zoomed,
+    // let it refit so the whole page stays visible.
     if (this.holdScaleOnResize) {
       this.holdScaleOnResize = false;
-      if (zoomedIn && !turned && !this.pinch && priorScale > 0) {
+      if (
+        shouldKeepScaleOnResize(zoomedIn, priorUserZoom, priorMinZoom) &&
+        !turned &&
+        !this.pinch &&
+        priorScale > 0
+      ) {
         this.zoomAnim = null;
         this.userZoom = this.clampZoom(zoomKeepingScale(priorScale, this.baseScale, this.minZoom));
       }
@@ -6485,9 +6623,13 @@ export class InkSurface {
     }
   }
 
-  /** A text box is typed in or the keyboard is up: the pane's height is not the page's. */
+  /** A text box or dialog/search input is typed in, or the keyboard is up: the pane's height is not the page's. */
   private keyboardHolds(): boolean {
-    return this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) || keyboardHeight() > 0;
+    return (
+      this.viewDoc.body.hasClass(TEXT_EDITING_BODY_CLASS) ||
+      this.viewDoc.body.hasClass("goodobsidian-dialog-typing") ||
+      keyboardHeight() > 0
+    );
   }
 
   /**
@@ -6658,8 +6800,7 @@ export class InkSurface {
     const box = this.pageLayout.boxes[pageIndex];
     const page = this.doc.pages[pageIndex];
     if (!box || !page) return;
-    const view = { scale: this.scale, offsetX: this.offsetX, scrollY: this.viewport.scrollY };
-    flashPageRing(this.surfaceEl, this.win, box, page, view);
+    flashPageRing(this.paperEl, this.win, box, page, this.scale);
   }
 
   /** The setting "Lock fit to width", read at each layout (`ScrollExtent.holdX`). */
@@ -7190,6 +7331,17 @@ export class InkSurface {
     return true;
   }
 
+  private syncZoomOverlays(): void {
+    this.syncTextBoxes();
+    this.syncImageOverlay();
+    this.syncSelectionOverlay();
+    this.syncLockBadges();
+    this.syncCommentMarkers();
+    this.syncCalcChip();
+    this.syncSectionRibbons();
+    this.syncSpaceHandles();
+  }
+
   private clampZoom(zoom: number): number {
     if (!Number.isFinite(zoom)) return this.minZoom;
     return Math.min(MAX_SCALE, Math.max(this.minZoom, zoom));
@@ -7204,8 +7356,8 @@ export class InkSurface {
     if (this.inlineWidthLocked) return;
     // Read surface bounds once: ensurePaperSize/syncViewport mutate DOM styles,
     // so a second getBoundingClientRect() would force a synchronous layout flush
-    // on every touchmove of a pinch.
-    const rect = this.pinch?.rect ?? this.surfaceEl.getBoundingClientRect();
+    // on every touchmove of a pinch or trackpad wheel zoom.
+    const rect = this.pinch?.rect ?? this.wheelZoomRect ?? this.surfaceEl.getBoundingClientRect();
     let before = this.toLayout(anchorX, anchorY, rect);
     // A row's pages slide together as it zooms in (`syncRowGap`): keep the
     // point of the page under the fingers fixed, not the layout point.
@@ -7224,17 +7376,14 @@ export class InkSurface {
     this.scroller.nudge(delta.x, delta.y);
     this.syncViewport();
     this.syncInkCursor();
-    if (!this.pinch) {
-      this.syncTextBoxes();
-      this.syncImageOverlay();
-      this.syncSelectionOverlay();
-      this.syncLockBadges();
-      this.syncCommentMarkers();
-      this.syncCalcChip();
-      this.syncSectionRibbons();
-      this.syncSpaceHandles();
-    } else if (this.textBoxInputs.size > 0) {
-      this.syncTextBoxes();
+    if (!this.pinch && !this.wheelZoomRect) this.syncZoomOverlays();
+    else {
+      if (this.textBoxInputs.size > 0) this.syncTextBoxes();
+      // A mouse can grab a handle before the wheel settles.
+      if (!this.pinch) {
+        if (this.imageSel || this.cropping) this.syncImageOverlay();
+        if (this.selection) this.syncSelectionOverlay();
+      }
     }
     this.flashChrome(true);
     this.requestFrame();
@@ -7289,11 +7438,14 @@ export class InkSurface {
     if (event.ctrlKey || event.metaKey) {
       // A zoom is never a pull.
       this.endWheelPull();
+      this.wheelZoomRect ??= this.surfaceEl.getBoundingClientRect();
       const factor = wheelZoomFactor(event.deltaY * unit);
       this.applyZoom(this.clampZoom(this.userZoom * factor), event.clientX, event.clientY);
       window.clearTimeout(this.wheelZoomTimer);
       this.wheelZoomTimer = window.setTimeout(() => {
         this.wheelZoomTimer = 0;
+        this.wheelZoomRect = null;
+        this.syncZoomOverlays();
         this.requestFrame();
       }, WHEEL_ZOOM_SETTLE_MS);
       return;
@@ -7655,14 +7807,7 @@ export class InkSurface {
   /** Repaint backdrop + ink and re-place the text boxes and selection chrome (zoom, layout, edits). */
   private renderAll(): void {
     this.paint(Infinity);
-    this.syncTextBoxes();
-    this.syncImageOverlay();
-    this.syncSelectionOverlay();
-    this.syncLockBadges();
-    this.syncCommentMarkers();
-    this.syncCalcChip();
-    this.syncSectionRibbons();
-    this.syncSpaceHandles();
+    this.syncZoomOverlays();
     this.syncPageTabs();
   }
 
@@ -8700,7 +8845,7 @@ export class InkSurface {
       this.textFrameDrag = null;
       end();
       this.syncTextBoxes();
-      this.reportTextAnchor();
+      this.reportTextEditing(); // a corner scales the font size too (#494)
     };
     handle.addEventListener("pointermove", onMove);
     handle.addEventListener("pointerup", onEnd);
@@ -9438,14 +9583,25 @@ export class InkSurface {
   // --- Pen and finger input ------------------------------------------------------
 
   /** Client px -> layout space. Folds in scroll and horizontal centering. */
-  private toLayout(
-    clientX: number,
-    clientY: number,
-    rect = this.pressing
-      ? (this.strokeRect ?? (this.strokeRect = this.surfaceEl.getBoundingClientRect()))
-      : this.surfaceEl.getBoundingClientRect(),
-  ): { x: number; y: number } {
+  private toLayout(clientX: number, clientY: number, rect?: DOMRect): { x: number; y: number } {
     const scale = this.unitScale;
+    if (this.gliding) {
+      // A pinned stage moves independently of the pane. Reuse its bounds for
+      // coalesced samples from the same animation frame.
+      const time = this.flip?.currentTime;
+      if (!this.glideSample || time == null || time !== this.glideSample.time) {
+        this.glideSample = { time, rect: this.stageEl.getBoundingClientRect() };
+      }
+      rect = this.glideSample.rect;
+      const k = rect.width > 0 ? this.cssW / rect.width : 1;
+      return {
+        x: ((clientX - rect.left) * k - this.offsetX) / scale,
+        y: ((clientY - rect.top) * k) / scale + this.viewport.scrollY,
+      };
+    }
+    rect ??= this.pressing
+      ? (this.strokeRect ??= this.surfaceEl.getBoundingClientRect())
+      : this.surfaceEl.getBoundingClientRect();
     return {
       x: (clientX - rect.left - this.offsetX) / scale,
       y: (clientY - rect.top) / scale + this.viewport.scrollY,
@@ -12586,13 +12742,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       tracer.push(pts[i], pts[i + 1], pts[i + 2], tiltFactor(tilt[i / 3]));
     }
     const settled = tracer.mark();
-    const runs = tracer.runs();
-    // Samples still provisional (`densify` waits for the next to fix the
-    // curve; centred smoothing for the next few): straight lines through
-    // them until they settle. The open run is the tracer's copy, so this
-    // changes nothing kept.
+    // Samples still provisional (`densify` waits for the next to fix the curve;
+    // centred smoothing and stabilization for the tail): traced on a shallow
+    // fork of the open run so the tail matches settled ink in curve and width.
+    const runs = tracer.runsWithTail(builder.tail);
     const open = runs[runs.length - 1];
-    if (open) for (const tip of builder.tail) open.pts.push(tip[0], tip[1]);
     // "Draw ahead of the pen" (#287): a few px of the pen's guesses, on this copy only.
     if (open && this.prediction.hasSamples) {
       open.pts.push(
@@ -14261,8 +14415,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.groupDrag = {
       pointerId: -1,
-      // The shape it took carries its text and ink (discussion #148).
-      selection: this.withShapeContent(sel),
+      selection: this.withShapeLabels(sel),
       own: sel,
       bounds,
       from: at,
@@ -17300,8 +17453,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private removeSelection(label: string): boolean {
     const live = this.liveSelection();
     if (!live) return false;
-    // A shape goes with what it holds: its text and the ink in it (discussion #148).
-    const sel = this.withShapeContent(live);
+    const sel = this.withShapeLabels(live);
     const box = this.boxForPage(sel.pageId);
     const bounds = this.groupBounds(sel);
     const elements: PageElements = {
@@ -17339,8 +17491,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /** Copy the selection. A lone picture is offered to the host for the system clipboard too. */
   private copySelection(copyGroupToSystem = true): boolean {
     const live = this.liveSelection();
-    // A shape is copied with what it holds (discussion #148).
-    const group = live ? this.withShapeContent(live) : null;
+    const group = live ? this.withShapeLabels(live) : null;
     if (group) {
       const bounds = this.groupBounds(group);
       if (!bounds) return false;
@@ -18751,30 +18902,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * Place a copy of everything selected just below and right of it (images
-   * share their files), as one undo step, and select the copy — GoodNotes'
-   * Duplicate.
-   */
-  /**
-   * An Alt drag's copy: everything selected (with what its shapes hold),
+   * An Alt drag's copy: everything selected, including shape labels,
    * copied exactly where it is as one step, and the copy selected so the
    * drag carries it. The original stays put.
    */
   private copyInPlace(own: GroupSelection): { command: Command; own: GroupSelection } | null {
     if (this.callbacks.isLocked?.()) return null;
-    const sel = this.withShapeContent(own);
+    const sel = this.withShapeLabels(own);
     const copies = copyElements(sel, this.freshIds(), 0, 0);
     const command = new AddElements(sel.pageId, copies);
     this.history.push(this.doc, command);
     this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
     const copied: GroupSelection = {
-      ...own,
-      strokes: copies.strokes.slice(0, own.strokes.length),
-      images: copies.images.slice(0, own.images.length),
+      pageId: own.pageId,
+      ...copies,
       textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
-      tables: copies.tables?.slice(0, own.tables?.length ?? 0),
-      graphs: copies.graphs?.slice(0, own.graphs?.length ?? 0),
-      equations: copies.equations?.slice(0, own.equations?.length ?? 0),
     };
     this.selection = copied;
     this.syncTextBoxes();
@@ -18794,9 +18936,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const box = own ? this.boxForPage(own.pageId) : null;
     const bounds = own ? this.groupBounds(own) : null;
     if (!own || !box || !bounds || this.callbacks.isLocked?.()) return;
-    // A shape is duplicated with what it holds (discussion #148); the copy of
-    // the selection itself is selected, its own elements first in each list.
-    const sel = this.withShapeContent(own);
+    // Appended labels follow their shapes without joining the visible selection.
+    const sel = this.withShapeLabels(own);
     const d = clampGroupDelta(bounds, DUPLICATE_OFFSET, DUPLICATE_OFFSET, box);
     const copies = copyElements(sel, this.freshIds(), d.dx, d.dy);
     this.history.push(this.doc, new AddElements(sel.pageId, copies));
@@ -18811,7 +18952,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         ? copies
         : {
             ...copies,
-            strokes: copies.strokes.slice(0, own.strokes.length),
             textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
           },
       { kept },
@@ -19130,9 +19270,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const own = copy?.own ?? sel;
     this.groupDrag = {
       pointerId: event.pointerId,
-      // A shape's text and the ink written in it move along (discussion #148);
-      // resized, its text keeps its size and wraps again in the new shape.
-      selection: this.withShapeContent(own, scale === null),
+      // On resize the label keeps its size and wraps again in the new shape.
+      selection: scale === null ? this.withShapeLabels(own) : own,
       own,
       copied: copy ? { command: copy.command, original: sel } : undefined,
       bounds,
@@ -19241,8 +19380,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!fingersOnSelection(frame, at, FINGER_TURN_MARGIN_PX / this.unitScale)) return null;
     return {
       pointerId: -1,
-      // A two-finger turn of shapes turns what they hold too (discussion #148).
-      selection: this.withShapeContent(sel),
+      selection: this.withShapeLabels(sel),
       own: sel,
       bounds,
       from: at,
@@ -23071,7 +23209,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.changed([pageId]);
   }
 
-  // --- Text and ink inside a shape (discussion #148) --------------------------
+  // --- Text inside a shape (discussion #148) --------------------------
 
   /** The selection's one closed shape, when it holds nothing else and text can be typed in it. */
   private loneLabelShape(sel: GroupSelection): Stroke | null {
@@ -23208,31 +23346,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
   }
 
-  /**
-   * A selection, with what its closed shapes hold added (discussion #148:
-   * "content moves along the shape"): their text, and the ink and text
-   * boxes written inside them, whichever came first. Only for a selection of
-   * shapes alone; a lasso round shapes and ink already holds both.
-   */
-  private withShapeContent(sel: GroupSelection, labels = true): GroupSelection {
-    const shapes = sel.strokes.filter(takesLabel);
-    if (shapes.length === 0 || shapes.length !== sel.strokes.length) return sel;
+  /** Only text typed on a shape belongs to it. A lasso can take the writing inside too. */
+  private withShapeLabels(sel: GroupSelection): GroupSelection {
+    if (!sel.strokes.length || !sel.strokes.every(takesLabel)) return sel;
     const page = this.doc.pages.find((candidate) => candidate.id === sel.pageId);
-    if (!page) return sel;
-    const strokes = new Set(sel.strokes);
+    if (!page?.textBoxes.length) return sel;
+    const ids = new Set(sel.strokes.map((shape) => shape.id));
     const boxes = new Set(sel.textBoxes);
-    for (const stroke of page.strokes) {
-      if (strokes.has(stroke) || isMirror(stroke) || stroke.onSticky !== undefined) continue;
-      if (shapes.some((shape) => holdsStroke(shape, stroke))) strokes.add(stroke);
+    for (const box of page.textBoxes) {
+      if (box.onShape === undefined || !ids.has(box.onShape)) continue;
+      if (!isMirror(box) && box.onSticky === undefined) boxes.add(box);
     }
-    for (const textBox of page.textBoxes) {
-      if (boxes.has(textBox) || isMirror(textBox) || textBox.onSticky !== undefined) continue;
-      if (!labels && shapes.some((shape) => textBox.onShape === shape.id)) continue;
-      const h = this.textBoxFrameOf(page.id, textBox).h;
-      if (shapes.some((shape) => holdsBox(shape, textBox, h))) boxes.add(textBox);
-    }
-    if (strokes.size === sel.strokes.length && boxes.size === sel.textBoxes.length) return sel;
-    return { ...sel, strokes: [...strokes], textBoxes: [...boxes] };
+    return boxes.size === sel.textBoxes.length ? sel : { ...sel, textBoxes: [...boxes] };
   }
 
   /**

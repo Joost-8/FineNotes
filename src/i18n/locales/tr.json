@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "Uzaklaştır",
   "notebooks.command.stylusOnly": "Yalnızca kalem kipini aç veya kapat",
   "notebooks.command.debugOverlay": "Girdi hata ayıklama katmanını göster veya gizle",
+  "notebooks.command.cleanEink": "E-ink ekranı temizle (kalıntı görüntüleri sil)",
   "notebooks.command.shapeDiagnostics": "Şekil tanılamalarını kopyala",
   "notebooks.command.changelog": "Değişiklik günlüğünü göster",
   "notebooks.menu.newNotebook": "Yeni defter",

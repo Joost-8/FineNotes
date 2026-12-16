@@ -1294,6 +1294,7 @@
   "notebooks.command.zoomOut": "Micșorează",
   "notebooks.command.stylusOnly": "Activează sau dezactivează modul doar stylus",
   "notebooks.command.debugOverlay": "Arată sau ascunde suprapunerea de depanare a intrării",
+  "notebooks.command.cleanEink": "Curăță ecranul e-ink (elimină imaginile reziduale)",
   "notebooks.command.shapeDiagnostics": "Copiază diagnosticul formelor",
   "notebooks.command.changelog": "Arată lista de modificări",
   "notebooks.menu.newNotebook": "Caiet nou",

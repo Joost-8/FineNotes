@@ -5,6 +5,7 @@ import {
   isCandidateSharedPdfPath,
   isExcludedSharedPdfPath,
   isFreshSharedPdf,
+  sharedPdfFolders,
   shouldOfferSharedPdf,
   type SharedPdfFacts,
 } from "../../src/model/pdf-share-import";
@@ -43,6 +44,19 @@ describe("which folders never get the offer", () => {
   });
 });
 
+describe("sharedPdfFolders", () => {
+  it("checks the root and direct attachment destinations beside the active note at startup", () => {
+    expect(sharedPdfFolders("./", "Notes/A.md")).toEqual([""]);
+    expect(sharedPdfFolders("Attachments", "Notes/A.md")).toEqual(["", "Attachments"]);
+    expect(sharedPdfFolders("./attachments", "Notes/A.md")).toEqual([
+      "",
+      "attachments",
+      "Notes/attachments",
+    ]);
+    expect(sharedPdfFolders("./attachments", "A.md")).toEqual(["", "attachments"]);
+  });
+});
+
 describe("isCandidateSharedPdfPath", () => {
   it("takes PDFs at the root and inside the attachment folder only", () => {
     expect(isCandidateSharedPdfPath("Lecture 4.pdf", "", CONFIG)).toBe(true);
@@ -54,6 +68,22 @@ describe("isCandidateSharedPdfPath", () => {
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "Attachments", CONFIG)).toBe(false);
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "./", CONFIG)).toBe(false);
     expect(isCandidateSharedPdfPath("Courses/Lecture 4.pdf", "", CONFIG)).toBe(false);
+  });
+
+  it("matches whole relative attachment folders without broadening absolute ones", () => {
+    expect(isCandidateSharedPdfPath("Courses/attachments/A.pdf", "./attachments", CONFIG)).toBe(
+      true,
+    );
+    expect(isCandidateSharedPdfPath("attachments/A.pdf", "./attachments", CONFIG)).toBe(true);
+    expect(isCandidateSharedPdfPath("Courses/attachments/A.pdf", "attachments", CONFIG)).toBe(
+      false,
+    );
+    expect(isCandidateSharedPdfPath("Courses/attachments2/A.pdf", "./attachments", CONFIG)).toBe(
+      false,
+    );
+    expect(isCandidateSharedPdfPath(".obsidian/attachments/A.pdf", "./attachments", CONFIG)).toBe(
+      false,
+    );
   });
 
   it("leaves out other files, the inbox and the config folder", () => {
@@ -97,6 +127,17 @@ describe("hasRecentMatchingNotebook", () => {
 describe("shouldOfferSharedPdf", () => {
   it("offers a fresh PDF at the root", () => {
     expect(shouldOfferSharedPdf(facts())).toBe(true);
+  });
+
+  it("uses the time the share was seen for freshness and the current time for notebooks", () => {
+    const now = NOW + 90_000;
+    const name = "Lecture 4.notebook.md";
+    expect(
+      shouldOfferSharedPdf(facts({ now, notebooks: [{ name, mtime: now - 30_000 }] }), NOW),
+    ).toBe(true);
+    expect(shouldOfferSharedPdf(facts({ now, notebooks: [{ name, mtime: now }] }), NOW)).toBe(
+      false,
+    );
   });
 
   it("offers a fresh PDF in the attachment folder", () => {

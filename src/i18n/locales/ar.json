@@ -1489,6 +1489,7 @@
   "notebooks.command.zoomOut": "تصغير",
   "notebooks.command.stylusOnly": "تفعيل وضع القلم فقط أو إيقافه",
   "notebooks.command.debugOverlay": "إظهار طبقة تشخيص الإدخال أو إخفاؤها",
+  "notebooks.command.cleanEink": "تنظيف شاشة الحبر الإلكتروني (إزالة بقايا الصور)",
   "notebooks.command.shapeDiagnostics": "نسخ تشخيصات الأشكال",
   "notebooks.command.changelog": "عرض سجل التغييرات",
   "notebooks.menu.newNotebook": "دفتر جديد",

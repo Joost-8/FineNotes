@@ -1359,6 +1359,7 @@
   "notebooks.command.zoomOut": "Oddialiť",
   "notebooks.command.stylusOnly": "Zapnúť alebo vypnúť režim Iba pero",
   "notebooks.command.debugOverlay": "Zobraziť alebo skryť ladiace zobrazenie vstupu",
+  "notebooks.command.cleanEink": "Vyčistiť e-ink obrazovku (odstrániť tiene po obraze)",
   "notebooks.command.shapeDiagnostics": "Kopírovať diagnostiku tvarov",
   "notebooks.command.changelog": "Zobraziť zoznam zmien",
   "notebooks.menu.newNotebook": "Nový zošit",

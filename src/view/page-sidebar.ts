@@ -95,6 +95,7 @@ import { pageClipboard } from "../model/page-clipboard";
 import {
   type ClientBox,
   PANEL_SLIDE_MS,
+  currentTranslateX,
   type PageSnapshot,
   prefersReducedMotion,
   springCurve,
@@ -468,6 +469,7 @@ export class PageSidebar {
   private refreshTimer = 0;
   private paintFrame = 0;
   /** The slide in or out, while it runs. */
+  private stopSlideWait: (() => void) | null = null;
   private slide: Animation | null = null;
 
   private readonly stopWindowMoves: () => void;
@@ -678,12 +680,20 @@ export class PageSidebar {
     return this.open;
   }
 
+  get waitingToOpen(): boolean {
+    return this.stopSlideWait !== null;
+  }
+
+  canSlide(): boolean {
+    return !prefersReducedMotion(this.el.win) && typeof this.el.animate === "function";
+  }
+
   /**
    * Open or close the panel. With `animate` it slides in from the left edge
    * or back out over the page, GoodNotes' 200 ms `ease`; closing takes it out
    * of the layout at once, so the page can widen under it while it slides.
    */
-  setOpen(open: boolean, animate = false): void {
+  setOpen(open: boolean, animate = false, onFinish?: () => void): void {
     if (open === this.open) return;
     if (!open) {
       this.drag.cancel();
@@ -692,25 +702,39 @@ export class PageSidebar {
       this.setSelecting(false);
       this.render.onVisibleThumbnails?.(new Set());
     }
+    const fromX = animate && this.slide ? currentTranslateX(this.el) : null;
     this.open = open;
+    this.stopSlideWait?.();
+    this.stopSlideWait = null;
     this.slide?.cancel();
     this.slide = null;
+    this.el.removeClass("is-opening");
     this.el.removeClass("is-closing");
-    const motion = animate && !prefersReducedMotion() && typeof this.el.animate === "function";
+    const motion = animate && this.canSlide();
     if (open) {
       this.el.removeClass("is-hidden");
       this.sync();
       this.revealCurrent();
       if (this.tab === "files") this.refreshFiles();
       if (motion) {
+        if (onFinish) this.el.addClass("is-opening");
         // Started once the panel is drawn, or its first frames are skipped.
-        const slide = this.el.animate(
-          [{ transform: "translateX(-100%)" }, { transform: "translateX(0)" }],
-          { duration: PANEL_SLIDE_MS, easing: "ease" },
-        );
-        slide.pause();
+        const start = fromX === null ? "translateX(-100%)" : `translateX(${fromX}px)`;
+        const slide = this.el.animate([{ transform: start }, { transform: "translateX(0)" }], {
+          duration: PANEL_SLIDE_MS,
+          easing: "ease",
+          fill: "backwards",
+        });
         this.slide = slide;
-        afterPainted(this.el.win, () => {
+        slide.onfinish = () => {
+          if (this.slide !== slide) return;
+          this.slide = null;
+          onFinish?.();
+        };
+        if (fromX !== null) return;
+        slide.pause();
+        this.stopSlideWait = afterPainted(this.el.win, () => {
+          this.stopSlideWait = null;
           if (this.slide === slide) slide.play();
         });
       }
@@ -724,7 +748,7 @@ export class PageSidebar {
     // Held at the end until it is hidden: no frame between the slide ending
     // and `finish` being handled may show the panel back over the page.
     const slide = this.el.animate(
-      [{ transform: "translateX(0)" }, { transform: "translateX(-100%)" }],
+      [{ transform: `translateX(${fromX ?? 0}px)` }, { transform: "translateX(-100%)" }],
       { duration: PANEL_SLIDE_MS, easing: "ease", fill: "forwards" },
     );
     this.slide = slide;
@@ -735,6 +759,7 @@ export class PageSidebar {
       this.el.addClass("is-hidden");
       // Let go of the held transform, or it would outlive the next opening.
       slide.cancel();
+      onFinish?.();
     };
   }
 
@@ -1114,11 +1139,6 @@ export class PageSidebar {
     }
   }
 
-  toggle(animate = false): boolean {
-    this.setOpen(!this.open, animate);
-    return this.open;
-  }
-
   /** Show every page, or only the bookmarked ones, or only those in the contents. */
   setFilter(filter: PageFilter): void {
     this.filter = filter;
@@ -1362,6 +1382,8 @@ export class PageSidebar {
   destroy(): void {
     window.clearTimeout(this.refreshTimer);
     winOf(this.el).cancelAnimationFrame(this.paintFrame);
+    this.stopSlideWait?.();
+    this.stopSlideWait = null;
     this.slide?.cancel();
     this.slide = null;
     this.zoom?.cancel();

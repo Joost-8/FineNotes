@@ -1164,6 +1164,7 @@
   "notebooks.command.zoomOut": "ズームアウト",
   "notebooks.command.stylusOnly": "スタイラス専用モードのオン/オフ",
   "notebooks.command.debugOverlay": "入力デバッグオーバーレイを表示/非表示",
+  "notebooks.command.cleanEink": "E Inkディスプレイをリフレッシュ（残像を消去）",
   "notebooks.command.shapeDiagnostics": "図形の診断情報をコピー",
   "notebooks.command.changelog": "変更履歴を表示",
   "notebooks.menu.newNotebook": "新規ノートブック",

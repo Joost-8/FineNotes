@@ -1229,6 +1229,7 @@
   "notebooks.command.zoomOut": "አሳንስ",
   "notebooks.command.stylusOnly": "የስታይለስ-ብቻ ሁነታን አብራ ወይም አጥፋ",
   "notebooks.command.debugOverlay": "የግብዓት ማረሚያ መደራረቢያን አሳይ ወይም ደብቅ",
+  "notebooks.command.cleanEink": "የኢ-ኢንክ ማያውን አጽዳ (የቀሩ ምስሎችን አስወግድ)",
   "notebooks.command.shapeDiagnostics": "የቅርጽ ምርመራዎችን ቅዳ",
   "notebooks.command.changelog": "የለውጥ ዝርዝሩን አሳይ",
   "notebooks.menu.newNotebook": "አዲስ ደብተር",
