@@ -8,10 +8,10 @@
 
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PANEL_SLIDE_MS } from "../../src/view/motion";
+import { PANEL_SLIDE_MS, currentTranslateX } from "../../src/view/motion";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
-const { SearchPanel, currentTranslateX } = await import("../../src/view/search-panel");
+const { SearchPanel } = await import("../../src/view/search-panel");
 
 const css = readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
 
@@ -228,6 +228,31 @@ describe("currentTranslateX", () => {
 });
 
 describe("SearchPanel slide transitions", () => {
+  it("starts pending work once the panel lands and drops it on early close", () => {
+    const { panel, el, flushPainted } = makeHarness();
+    const read = vi.fn();
+    panel.show([], "");
+    panel.afterOpen(read);
+    panel.close();
+    flushPainted();
+    el.animations[0].onfinish?.();
+    expect(read).not.toHaveBeenCalled();
+    panel.show([], "");
+    panel.afterOpen(read);
+    flushPainted();
+    expect(read).not.toHaveBeenCalled();
+    el.animations.at(-1)?.onfinish?.();
+    expect(read).toHaveBeenCalledOnce();
+  });
+
+  it("starts work immediately with reduced motion", () => {
+    const { panel } = makeHarness({ reducedMotion: true });
+    const read = vi.fn();
+    panel.show([], "");
+    panel.afterOpen(read);
+    expect(read).toHaveBeenCalledOnce();
+  });
+
   it("waits for afterPainted on fresh open, focuses with preventScroll, and uses PANEL_SLIDE_MS ease", () => {
     const { panel, dock, el, field, events, flushPainted } = makeHarness();
     panel.show([], "");
@@ -242,7 +267,11 @@ describe("SearchPanel slide transitions", () => {
       { transform: "translateX(100%)" },
       { transform: "translateX(0)" },
     ]);
-    expect(openAnim.options).toEqual({ duration: PANEL_SLIDE_MS, easing: "ease" });
+    expect(openAnim.options).toEqual({
+      duration: PANEL_SLIDE_MS,
+      easing: "ease",
+      fill: "backwards",
+    });
     expect(openAnim.pause).toHaveBeenCalledTimes(1);
     expect(openAnim.play).not.toHaveBeenCalled();
 

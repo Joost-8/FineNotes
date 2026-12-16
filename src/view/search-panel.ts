@@ -37,7 +37,7 @@ import { afterPainted } from "./after-painted";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { type FeatureHost, featureHits, featureRow } from "./feature-rows";
 import { winOf } from "./host-window";
-import { PANEL_SLIDE_MS, prefersReducedMotion } from "./motion";
+import { PANEL_SLIDE_MS, currentTranslateX, prefersReducedMotion } from "./motion";
 import { ROW_BATCH, SearchRows } from "./search-rows";
 import { onTap } from "./selection-bar";
 
@@ -55,7 +55,10 @@ export interface SearchPanelHost {
    * When `mutate` is passed, the host captures page geometry before running it so
    * the page can glide from its previous position.
    */
-  onLayout(mutate?: () => void): void;
+  onLayout(
+    mutate?: () => void,
+    opts?: { opening?: boolean; closing?: boolean; glide?: boolean },
+  ): void;
   /** The panel closed. */
   onClose(): void;
   /** Open a feature the words meant: its tip, or its switch. */
@@ -123,23 +126,6 @@ export function syncDockedInsets(
   toolbar?.setSearchOpen?.(searchPanel?.isOpen ?? false);
 }
 
-/** Read the panel's current rendered horizontal translation (px) from its computed transform. */
-export function currentTranslateX(el: HTMLElement): number {
-  const transform = el.ownerDocument.defaultView?.getComputedStyle(el).transform;
-  if (!transform || transform === "none") return 0;
-  const m2d = transform.match(/^matrix\(([^)]+)\)$/);
-  if (m2d) {
-    const parts = m2d[1].split(",").map(Number);
-    return Number.isFinite(parts[4]) ? parts[4] : 0;
-  }
-  const m3d = transform.match(/^matrix3d\(([^)]+)\)$/);
-  if (m3d) {
-    const parts = m3d[1].split(",").map(Number);
-    return Number.isFinite(parts[12]) ? parts[12] : 0;
-  }
-  return 0;
-}
-
 export class SearchPanel {
   /** The panel, docked in the notebook's body while open. */
   readonly el: HTMLElement;
@@ -164,6 +150,7 @@ export class SearchPanel {
   /** The rows of what FineNotes can do with the words, after the results. */
   private features: HTMLElement[] = [];
   private open = false;
+  private pendingOpenWork: (() => void) | null = null;
   private slide: Animation | null = null;
   private stopWait: (() => void) | null = null;
 
@@ -236,10 +223,17 @@ export class SearchPanel {
       this.slide?.cancel();
       this.slide = null;
       this.open = true;
-      this.host.onLayout(() => {
-        this.el.removeClass("is-closing");
-        this.mount();
-      });
+      const willAnimate =
+        !prefersReducedMotion(winOf(this.el)) && typeof this.el.animate === "function";
+      this.host.onLayout(
+        () => {
+          this.el.removeClass("is-closing");
+          this.el.toggleClass("is-sliding", willAnimate);
+          this.el.toggleClass("is-opening", willAnimate);
+          this.mount();
+        },
+        willAnimate ? { opening: true } : undefined,
+      );
       this.field.value = query;
       this.search();
       this.field.focus({ preventScroll: true });
@@ -266,7 +260,15 @@ export class SearchPanel {
     this.render(Math.max(this.rows.length, ROW_BATCH));
   }
 
+  /** Start PDF text extraction once the opening slide has finished. */
+  afterOpen(run: () => void): void {
+    if (!this.open) return;
+    if (this.slide) this.pendingOpenWork = run;
+    else run();
+  }
+
   close(): void {
+    this.pendingOpenWork = null;
     if (!this.open) return;
     // Dismiss the iPadOS keyboard before sliding out so the page does not resize twice.
     this.field.blur();
@@ -284,15 +286,22 @@ export class SearchPanel {
       typeof this.el.animate === "function";
     if (!motion) {
       this.host.onLayout(() => {
+        this.el.removeClass("is-sliding");
+        this.el.removeClass("is-opening");
         this.el.removeClass("is-closing");
         this.unmount();
       });
       this.host.onClose();
       return;
     }
-    this.host.onLayout(() => {
-      this.el.addClass("is-closing");
-    });
+    this.host.onLayout(
+      () => {
+        this.el.addClass("is-sliding");
+        this.el.removeClass("is-opening");
+        this.el.addClass("is-closing");
+      },
+      { closing: true },
+    );
     const slide = this.el.animate(
       [{ transform: `translateX(${fromX}px)` }, { transform: "translateX(100%)" }],
       { duration: PANEL_SLIDE_MS, easing: "ease", fill: "forwards" },
@@ -301,19 +310,24 @@ export class SearchPanel {
     slide.onfinish = () => {
       if (this.slide !== slide) return;
       this.slide = null;
+      this.el.removeClass("is-sliding");
       this.el.removeClass("is-closing");
       this.unmount();
       // Let go of the held transform, or it would outlive the next opening.
       slide.cancel();
+      this.host.onLayout(undefined, { glide: false });
     };
     this.host.onClose();
   }
 
   destroy(): void {
+    this.pendingOpenWork = null;
     this.stopWait?.();
     this.stopWait = null;
     this.slide?.cancel();
     this.slide = null;
+    this.el.removeClass("is-sliding");
+    this.el.removeClass("is-opening");
     this.el.removeClass("is-closing");
     this.field.blur();
     this.keyboard.end();
@@ -333,10 +347,24 @@ export class SearchPanel {
     const slide = this.el.animate([{ transform: start }, { transform: "translateX(0)" }], {
       duration: PANEL_SLIDE_MS,
       easing: "ease",
+      fill: fromX === null ? "backwards" : "none",
     });
     this.slide = slide;
     slide.onfinish = () => {
-      if (this.slide === slide) this.slide = null;
+      if (this.slide !== slide) return;
+      this.slide = null;
+      this.el.removeClass("is-sliding");
+      if (this.open) {
+        this.host.onLayout(
+          () => {
+            this.el.removeClass("is-opening");
+          },
+          { glide: false },
+        );
+        const run = this.pendingOpenWork;
+        this.pendingOpenWork = null;
+        run?.();
+      }
     };
     // Fresh open: wait until the panel is drawn so the slide plays from its first frame (#207).
     if (fromX === null) {
