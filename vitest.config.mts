@@ -258,6 +258,7 @@ export default defineConfig({
         "src/input/palm-rejection.ts",
         "src/input/finger-draw.ts",
         "src/input/pen-rejoin.ts",
+        "src/input/lasso-rejoin.ts",
         "src/input/sample-rate.ts",
         "src/canvas/eink-paper.ts",
         "src/devices/**",
