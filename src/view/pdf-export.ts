@@ -332,21 +332,26 @@ export async function paintPagePreview(
   cssWidth: number,
   dpr: number,
   crop?: { x: number; y: number; width: number; height: number },
+  exactPdf = false,
 ): Promise<void> {
   const page = exportedPage(original, sources);
   const { width } = crop ?? page.geometry;
   if (!(width > 0) || !(cssWidth > 0)) return;
   // Cropped, only the pictures that reach into the cut are decoded.
   const shown = crop ? { ...page, images: page.images.filter((i) => reaches(i, crop)) } : page;
-  const painter = await preparePage(shown, sources, (cssWidth / width) * dpr);
-  renderPageThumbnail(canvas, page, painter, cssWidth, dpr, {
-    usePressure: sources.usePressure,
-    highlighterAlpha: sources.highlighterAlpha,
-    paper: sources.paper,
-    ...(sources.images ? { images: sources.images } : {}),
-    ...(sources.furniture ? { furniture: sources.furniture(original) } : {}),
-    ...(crop ? { crop } : {}),
-  });
+  const painter = await preparePage(shown, sources, (cssWidth / width) * dpr, exactPdf);
+  try {
+    renderPageThumbnail(canvas, page, painter, cssWidth, dpr, {
+      usePressure: sources.usePressure,
+      highlighterAlpha: sources.highlighterAlpha,
+      paper: sources.paper,
+      ...(sources.images ? { images: sources.images } : {}),
+      ...(sources.furniture ? { furniture: sources.furniture(original) } : {}),
+      ...(crop ? { crop } : {}),
+    });
+  } finally {
+    painter.releaseExact();
+  }
 }
 
 /** Whether a picture, turned any way about its centre, can reach into `box` (page px). */

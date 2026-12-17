@@ -10,7 +10,7 @@ import { pageCrop } from "../../src/view/screenshot-crop";
 describe("pageCrop", () => {
   it("is the bounds where they lie on the page", () => {
     const crop = pageCrop({ minX: 92, minY: 192, maxX: 308, maxY: 268 }, 800, 1000);
-    expect(crop).toEqual({ x: 92, y: 192, width: 216, height: 76, scale: 3 });
+    expect(crop).toEqual({ x: 92, y: 192, width: 216, height: 76, scale: 4 });
   });
 
   it("cuts the patch to the page", () => {

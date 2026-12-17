@@ -14,7 +14,8 @@ vi.mock("../../src/canvas/renderer", () => ({
   hasOverInk: (page: { textBoxes: unknown[] }) => page.textBoxes.length > 0,
 }));
 const { renderPageThumbnail } = await import("../../src/canvas/renderer");
-const { exportPagesToPdf, withExportSwitches } = await import("../../src/view/pdf-export");
+const { exportPagesToPdf, paintPagePreview, withExportSwitches } =
+  await import("../../src/view/pdf-export");
 const jpg = readFileSync(new URL("../export/fixtures/white.jpg", import.meta.url));
 const png = Uint8Array.from(
   Buffer.from(
@@ -304,5 +305,29 @@ describe("PDF export with vector ink", () => {
       { title: "V" },
     );
     expect(parts()).toEqual(["under", "over"]);
+  });
+});
+
+describe("paintPagePreview exact PDF rendering", () => {
+  it("rasterises a PDF page at the exact requested scale and releases it when exactPdf is true", async () => {
+    const close = vi.fn();
+    const renderExact = vi.fn(async () => ({
+      ok: true as const,
+      canvas: { width: 100, height: 100, close },
+    }));
+    const pdf = { renderExact, skipAnnotations: vi.fn() } as never;
+    const page = pdfPage();
+    const canvas = createEl("canvas");
+    await paintPagePreview(
+      canvas,
+      page,
+      { ...sources, pdf },
+      page.geometry.width,
+      3.5,
+      undefined,
+      true,
+    );
+    expect(renderExact).toHaveBeenCalledWith("Lecture.pdf", 0, page.geometry, 3.5);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });
