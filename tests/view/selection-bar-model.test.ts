@@ -13,6 +13,7 @@ import {
   isEnabled,
   menuLayout,
   placeFloating,
+  placePointPill,
 } from "../../src/view/selection-bar-model";
 
 function action(id: string, extra: Partial<SelectionAction> = {}): SelectionAction {
@@ -262,6 +263,30 @@ describe("placeFloating", () => {
       y: 92,
       below: true,
     });
+  });
+});
+
+describe("placePointPill", () => {
+  const visible = { minX: 0, minY: 0, maxX: 1000, maxY: 800 };
+  const size = { w: 88, h: 48 };
+  const opts = { offset: 10, margin: 8 };
+
+  it("places down-right of the pen lift when it fits", () => {
+    expect(placePointPill({ x: 300, y: 200 }, size, visible, opts)).toEqual({ x: 310, y: 210 });
+  });
+
+  it("flips left and clamps when near the right edge", () => {
+    expect(placePointPill({ x: 950, y: 200 }, size, visible, opts)).toEqual({ x: 852, y: 210 });
+    expect(placePointPill({ x: 1020, y: 200 }, size, visible, opts)).toEqual({ x: 904, y: 210 });
+  });
+
+  it("flips above and clamps when near the bottom edge or corner", () => {
+    expect(placePointPill({ x: 960, y: 770 }, size, visible, opts)).toEqual({ x: 862, y: 712 });
+    expect(placePointPill({ x: 995, y: 795 }, size, visible, opts)).toEqual({ x: 897, y: 737 });
+  });
+
+  it("clamps to the top-left margin when lifted near or past the top-left corner", () => {
+    expect(placePointPill({ x: -20, y: -20 }, size, visible, opts)).toEqual({ x: 8, y: 8 });
   });
 });
 

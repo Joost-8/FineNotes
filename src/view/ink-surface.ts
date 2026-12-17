@@ -784,7 +784,7 @@ import {
 import { PullAddIndicator } from "./pull-add-indicator";
 import { scrollDirectionOf } from "../model/scroll-direction";
 import { joinedPagesOf } from "../model/joined-pages";
-import type { PanelFill, SelectionAction } from "./selection-bar-model";
+import { type PanelFill, type SelectionAction, placePointPill } from "./selection-bar-model";
 import { selectionKind, selectionMenu } from "./selection-kind";
 import {
   copySelectionPngToSystemClipboard,
@@ -15120,10 +15120,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const ask = this.callbacks.canAskAi?.() ? this.callbacks.onAskAboutSelection : undefined;
     if (shoot || ask) {
       const pill = el.createDiv({ cls: "goodobsidian-empty-lasso-pill theme-dark" });
-      pill.setCssStyles({
-        left: `${((box.x + end.x) * scale + EMPTY_LASSO_PILL_OFFSET_PX).toFixed(1)}px`,
-        top: `${((box.y + end.y) * scale + EMPTY_LASSO_PILL_OFFSET_PX).toFixed(1)}px`,
-      });
       const action = (label: string, icon: string, run: () => void): void => {
         const button = pill.createEl("button", {
           cls: "goodobsidian-empty-lasso-shot clickable-icon",
@@ -15139,6 +15135,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         action(t("surface.selectionBar.screenshot"), "camera", () => shoot(box.index, bounds));
       if (ask)
         action(t("surface.selectionBar.askAi"), "messages-square", () => ask(box.index, bounds));
+      const count = (shoot ? 1 : 0) + (ask ? 1 : 0);
+      const at = placePointPill(
+        { x: (box.x + end.x) * scale, y: (box.y + end.y) * scale },
+        { w: pill.offsetWidth || count * 40 + 8, h: pill.offsetHeight || 48 },
+        this.visiblePaperRect(),
+        { offset: EMPTY_LASSO_PILL_OFFSET_PX, margin: 8 },
+      );
+      pill.setCssStyles({ left: `${at.x.toFixed(1)}px`, top: `${at.y.toFixed(1)}px` });
     }
     // On a PDF's tab the area stays until the next press, to be dragged off
     // onto the notes as a snippet (`startSnippetDrag`).

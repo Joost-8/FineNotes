@@ -26,6 +26,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Lasso screenshot pill stays on screen near edges and corners** (#532): the camera button shown after lassoing an empty area of a page now flips and clamps inside the visible pane instead of clipping off the edge.
 - **Lasso no longer lags or splits on brief Apple Pencil contact flickers**: lasso redraws now coalesce to one animation frame instead of redrawing on every high-rate pen move, and a brief pen lift-and-land flicker (`<= 50 ms`, `<= 16 px`) carries the same lasso loop on instead of cutting it mid-stroke.
 - **Laser pointer**: brief Apple Pencil contact flickers no longer split the laser trail into separate segments with gaps; quick lift-and-land pairs within 50 ms rejoin the trail seamlessly, matching the pen.
 - **Sidebar PDF thumbnails load right away and look crisp**: scrolling rapidly through a long PDF notebook's Pages sidebar defers uncached thumbnails briefly while scrolling, cancels thumbnails that left the viewport, prioritises thumbnails currently on screen, and progressively downscales PDF rasters for sharp preview text.
