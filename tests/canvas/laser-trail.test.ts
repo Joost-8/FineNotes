@@ -1,6 +1,7 @@
 /** `src/canvas/laser-trail.ts` — the laser pointer's neon trail and pen options (FineNotes#25). */
 
 import { describe, expect, it } from "vitest";
+import { REJOIN_MS, REJOIN_PX } from "../../src/input/pen-rejoin";
 import { penOptions } from "../../src/ink/freehand";
 import {
   CONTINUOUS_HEAD_MS,
@@ -214,6 +215,138 @@ describe("LaserSession", () => {
     expect(retained).toBeLessThanOrEqual(MAX_LASER_POINTS);
     session.clear();
     expect(session.trail.activeStrokes(totalSamples + 1, true).strokes).toEqual([]);
+  });
+
+  it("rejoins brief contact flickers for the default laser in both sustain and continuous modes", () => {
+    for (const sustain of [true, false]) {
+      const session = new LaserSession();
+      expect(session.down({ x: 0, y: 0, pressure: 0.2 }, 100, sustain, REJOIN_PX)).toBe(false);
+      session.move(
+        [
+          { x: 10, y: 0, pressure: 0.2 },
+          { x: 20, y: 0, pressure: 0.2 },
+        ],
+        120,
+        sustain,
+      );
+      session.up(130, sustain, true);
+
+      const rejoined = session.down({ x: 24, y: 2, pressure: 0.2 }, 130 + 20, sustain, REJOIN_PX);
+      expect(rejoined).toBe(true);
+      session.move([{ x: 35, y: 4, pressure: 0.2 }], 165, sustain);
+
+      const frame = session.trail.activeStrokes(165, sustain);
+      expect(frame.strokes).toHaveLength(1);
+      expect(frame.strokes[0].points.map((p) => p.x)).toEqual([0, 10, 20, 24, 35]);
+    }
+  });
+
+  it("rejoins a pen-inherited laser with centred smoothing and tilt into one continuous stroke", () => {
+    const session = new LaserSession();
+    session.setPen({
+      pen: penOptions(4, true),
+      builderOpts: {
+        minDistance: 2,
+        pressureEnabled: true,
+        fallbackPressure: 0.5,
+        smoothing: "centred",
+        tilt: true,
+      },
+    });
+    expect(session.down({ x: 0, y: 0, pressure: 0.3, altitude: 55 }, 100, false, REJOIN_PX)).toBe(
+      false,
+    );
+    session.move(
+      [
+        { x: 10, y: 0, pressure: 0.4, altitude: 56 },
+        { x: 20, y: 0, pressure: 0.5, altitude: 57 },
+        { x: 30, y: 0, pressure: 0.5, altitude: 58 },
+      ],
+      130,
+      false,
+    );
+    session.up(140, false, true);
+
+    expect(
+      session.down({ x: 34, y: 1, pressure: 0.5, altitude: 58 }, 140 + 18, false, REJOIN_PX),
+    ).toBe(true);
+    session.move(
+      [
+        { x: 45, y: 2, pressure: 0.6, altitude: 59 },
+        { x: 55, y: 3, pressure: 0.6, altitude: 60 },
+      ],
+      175,
+      false,
+    );
+    session.up(185, false, true);
+
+    const frame = session.trail.activeStrokes(185, false);
+    expect(frame.strokes).toHaveLength(1);
+    const pts = frame.strokes[0].points;
+    expect(pts.length).toBeGreaterThanOrEqual(6);
+    expect(pts[0].t).toBe(100);
+    expect(pts[pts.length - 1].t).toBe(175);
+    expect(frame.strokes[0].tilts).toHaveLength(pts.length);
+  });
+
+  it("does not rejoin across long gaps, large jumps, cancels, mode/pen changes, clear, or expiry", () => {
+    const startAndLift = (sustain = true): LaserSession => {
+      const s = new LaserSession();
+      s.down({ x: 0, y: 0, pressure: 0.2 }, 100, sustain, REJOIN_PX);
+      s.move([{ x: 20, y: 0, pressure: 0.2 }], 110, sustain);
+      s.up(120, sustain, true);
+      return s;
+    };
+
+    // Delay past REJOIN_MS.
+    const slow = startAndLift();
+    expect(slow.down({ x: 21, y: 0, pressure: 0.2 }, 120 + REJOIN_MS + 1, true, REJOIN_PX)).toBe(
+      false,
+    );
+    expect(slow.trail.activeStrokes(120 + REJOIN_MS + 1, true).strokes).toHaveLength(2);
+
+    // Distance past maxRejoinDist.
+    const far = startAndLift();
+    expect(far.down({ x: 20 + REJOIN_PX + 1, y: 0, pressure: 0.2 }, 130, true, REJOIN_PX)).toBe(
+      false,
+    );
+    expect(far.trail.activeStrokes(130, true).strokes).toHaveLength(2);
+
+    // Cancel (`allowRejoin = false`).
+    const cancelled = new LaserSession();
+    cancelled.down({ x: 0, y: 0, pressure: 0.2 }, 100, true, REJOIN_PX);
+    cancelled.move([{ x: 20, y: 0, pressure: 0.2 }], 110, true);
+    cancelled.up(120, true, false);
+    expect(cancelled.down({ x: 21, y: 0, pressure: 0.2 }, 130, true, REJOIN_PX)).toBe(false);
+    expect(cancelled.trail.activeStrokes(130, true).strokes).toHaveLength(2);
+
+    // Sustain mode changed between lift and next down.
+    const switched = startAndLift(true);
+    expect(switched.down({ x: 21, y: 0, pressure: 0.2 }, 130, false, REJOIN_PX)).toBe(false);
+    expect(switched.trail.activeStrokes(130, false).strokes).toHaveLength(2);
+
+    // Pen snapshot changed via setPen.
+    const changedPen = startAndLift();
+    changedPen.setPen({
+      pen: penOptions(4, true),
+      builderOpts: { minDistance: 2, pressureEnabled: true, fallbackPressure: 0.5 },
+    });
+    expect(changedPen.down({ x: 21, y: 0, pressure: 0.2 }, 130, true, REJOIN_PX)).toBe(false);
+    expect(changedPen.trail.activeStrokes(130, true).strokes).toHaveLength(2);
+
+    // clear() resets rejoin state.
+    const cleared = startAndLift();
+    cleared.clear();
+    expect(cleared.down({ x: 21, y: 0, pressure: 0.2 }, 130, true, REJOIN_PX)).toBe(false);
+    expect(cleared.trail.activeStrokes(130, true).strokes).toHaveLength(1);
+
+    // Expired stroke in continuous-fade mode is not rejoined.
+    const expired = new LaserSession();
+    expired.down({ x: 0, y: 0, pressure: 0.2 }, 100, false, REJOIN_PX);
+    expired.move([{ x: 20, y: 0, pressure: 0.2 }], 110, false);
+    const liftAt = 110 + LASER_FADE_MS + 10;
+    expired.up(liftAt, false, true);
+    expect(expired.down({ x: 21, y: 0, pressure: 0.2 }, liftAt + 10, false, REJOIN_PX)).toBe(false);
   });
 });
 
