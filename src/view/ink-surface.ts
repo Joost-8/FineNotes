@@ -273,6 +273,8 @@ import {
   boardScrollToCentre,
   layoutBoards,
   layoutNotebook,
+  readingAnchorY,
+  scrollForReadingAnchor,
   shownBoxes,
 } from "../canvas/page-layout";
 import { readingPointY } from "../canvas/reading-line";
@@ -4330,10 +4332,10 @@ export class InkSurface {
     return this.strokeIds.next();
   }
 
-  applyCommand(command: Command): void {
+  applyCommand(command: Command, focusPage?: Page): void {
     this.endExplore(true);
     this.dropSelection();
-    const place = this.readingPlace();
+    const place = this.readingPlace(focusPage);
     const pagesBefore = this.fixedPages ? [...this.doc.pages] : null;
     this.history.push(this.doc, command);
     // A PDF's tab keeps its pages as the PDF has them: a command that added,
@@ -4392,11 +4394,11 @@ export class InkSurface {
    * changing, such as the Margin popover. Returns whether `previous` was
    * taken back; it was not if another step came after it.
    */
-  replaceCommand(previous: Command | null, next: Command | null): boolean {
-    const place = this.readingPlace();
+  replaceCommand(previous: Command | null, next: Command | null, focusPage?: Page): boolean {
+    const place = this.readingPlace(focusPage);
     const took = previous !== null && this.history.withdraw(this.doc, previous);
     if (next) {
-      this.applyCommand(next);
+      this.applyCommand(next, focusPage);
       return took;
     }
     this.strokeIndex.rebuild(this.doc.pages);
@@ -4407,13 +4409,17 @@ export class InkSurface {
     return took;
   }
 
-  /** The page being read and where the view is on it, to come back to after pages move. */
-  private readingPlace(): { page: Page; y: number } | null {
-    const page = this.doc.pages[this.pageIndex];
-    const box = this.pageLayout.boxes[this.pageIndex];
+  /** The page being read (or `focusPage` when named) and where the pane's middle sits on it. */
+  private readingPlace(focusPage?: Page): { page: Page; y: number } | null {
+    const index = focusPage ? this.doc.pages.indexOf(focusPage) : this.pageIndex;
+    const page = index >= 0 ? this.doc.pages[index] : undefined;
+    const box = index >= 0 ? this.pageLayout.boxes[index] : undefined;
     if (!page || !box || !(this.scale > 0)) return null;
-    // In layout px, so a change of scale (the widest page gone) cannot skew it.
-    return { page, y: this.scroller.position.y / this.scale - box.y };
+    // Anchored at the pane's middle and clamped to the page, so a scale change on the last page never drifts off it.
+    return {
+      page,
+      y: readingAnchorY(this.scroller.position.y, this.cssH, this.scale, box.y, box.height),
+    };
   }
 
   /**
@@ -4433,7 +4439,10 @@ export class InkSurface {
       return;
     }
     // `layout` has already rescaled x; only the page's place in the column moved.
-    this.scroller.setPosition(this.scroller.position.x, (box.y + place.y) * this.scale);
+    this.scroller.setPosition(
+      this.scroller.position.x,
+      scrollForReadingAnchor(box.y, place.y, this.scale, this.cssH),
+    );
     this.syncViewport();
     this.requestFrame();
   }
