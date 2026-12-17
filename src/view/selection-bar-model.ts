@@ -340,6 +340,34 @@ export function placeFloating(
   return { x, y, below: preferBelow };
 }
 
+/**
+ * Where to put a small pill `size` big next to a lifted pen `point`, kept
+ * inside `visible` by at least `margin`. Prefers down-right of `point` by
+ * `offset`; when that would clip the right or bottom edge, flips to the other
+ * side of `point` and clamps within `visible`.
+ */
+export function placePointPill(
+  point: { x: number; y: number },
+  size: { w: number; h: number },
+  visible: Bounds,
+  options: { offset: number; margin: number },
+): { x: number; y: number } {
+  const { offset, margin } = options;
+  const minX = visible.minX + margin;
+  const maxX = Math.max(minX, visible.maxX - margin - size.w);
+  const rawX =
+    point.x + offset + size.w <= visible.maxX - margin
+      ? point.x + offset
+      : point.x - offset - size.w;
+  const minY = visible.minY + margin;
+  const maxY = Math.max(minY, visible.maxY - margin - size.h);
+  const rawY =
+    point.y + offset + size.h <= visible.maxY - margin
+      ? point.y + offset
+      : point.y - offset - size.h;
+  return { x: clamp(rawX, minX, maxX), y: clamp(rawY, minY, maxY) };
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

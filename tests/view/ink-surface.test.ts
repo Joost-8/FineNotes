@@ -37,6 +37,7 @@ import { ScribblePreviewGate } from "../../src/ink/scribble-preview";
 import { CommandKeyWatch } from "../../src/input/command-key";
 import { type SelectionAction, barItems, menuLayout } from "../../src/view/selection-bar-model";
 import { EINK_TRAITS, NORMAL_TRAITS } from "../../src/devices/profile";
+import { LassoRejoinGate, REJOIN_MS } from "../../src/input/lasso-rejoin";
 
 /** Notices shown, newest last. */
 const notices = vi.hoisted((): string[] => []);
@@ -4178,6 +4179,146 @@ describe("the surface for the extension API", () => {
     expect(pen({ toolState: { tool: "select" } })).toBeNull();
     expect(pen({ editingTextView: () => ({}) })).toBeNull();
     expect(pen({ stickyPlace: () => undefined })).toBeNull();
+  });
+});
+
+describe("lasso rejoin and frame-coalesced redraw", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function lassoSurface() {
+    let nextRaf = 1;
+    const rafs = new Map<number, () => void>();
+    const renderLasso = vi.fn();
+    const clearWet = vi.fn();
+    const selectInside = vi.fn();
+    const doc = documentOf(page("p1", []));
+    const box = { index: 0, id: "p1", x: 0, y: 0, width: 800, height: 1000 };
+    const win = {
+      requestAnimationFrame: vi.fn((cb: () => void) => {
+        const id = nextRaf++;
+        rafs.set(id, cb);
+        return id;
+      }),
+      cancelAnimationFrame: vi.fn((id: number) => {
+        rafs.delete(id);
+      }),
+    };
+    const surface = surfaceWith({
+      doc,
+      toolState: { tool: "select", lassoMode: "freehand" },
+      lasso: null,
+      lassoGate: new LassoRejoinGate(),
+      activePage: null,
+      joined: false,
+      board: false,
+      debug: false,
+      diagSums: { rejoins: 0 },
+      renderer: { renderLasso, clearWet },
+      atFitZoom: (px: number) => px,
+      clearSelection: () => undefined,
+      deselectImage: () => undefined,
+      startPress: () => undefined,
+      stopPress: () => undefined,
+      requestZoomPaint: () => undefined,
+      endTextSweep: () => undefined,
+      offerStrokeTap: () => false,
+      tapSelect: () => undefined,
+      selectInside,
+      liveSelection: () => ({ pageId: "p1" }),
+      groupBounds: () => ({ minX: 10, minY: 10, maxX: 120, maxY: 120 }),
+      keepOutline: () => undefined,
+      dropSelection: () => undefined,
+      showEmptyLasso: () => undefined,
+    });
+    Object.defineProperty(surface, "win", { value: win });
+    Object.defineProperty(surface, "snippetsOn", { value: false });
+    Object.defineProperty(surface, "gestureScale", { value: 1 });
+    const flushRaf = () => {
+      const pending = [...rafs.entries()];
+      rafs.clear();
+      for (const [, cb] of pending) cb();
+    };
+    return { surface, box, win, rafs, flushRaf, renderLasso, clearWet, selectInside };
+  }
+
+  it("coalesces high-rate selectMove calls into one renderLasso per frame and cancels on finish", () => {
+    const { surface, box, win, rafs, flushRaf, renderLasso } = lassoSurface();
+    run(surface, "selectStart", box, { x: 10, y: 10 }, "mouse");
+    run(surface, "selectMove", [{ x: 40, y: 10 }]);
+    run(surface, "selectMove", [{ x: 80, y: 10 }]);
+    run(surface, "selectMove", [{ x: 100, y: 40 }]);
+    expect(win.requestAnimationFrame).toHaveBeenCalledTimes(1);
+    expect(renderLasso).not.toHaveBeenCalled();
+
+    flushRaf();
+    expect(renderLasso).toHaveBeenCalledTimes(1);
+
+    // Finishing before the queued rAF fires cancels it instead of painting stale wet ink.
+    run(surface, "selectMove", [{ x: 100, y: 100 }]);
+    expect(rafs.size).toBe(1);
+    run(surface, "selectEnd", "mouse");
+    expect(rafs.size).toBe(0);
+    expect(renderLasso).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejoins flickering Apple Pencil lifts within REJOIN_MS and commits full loop after genuine lift", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    vi.stubGlobal("window", globalThis);
+    try {
+      const { surface, box, flushRaf, renderLasso, clearWet, selectInside } = lassoSurface();
+
+      run(surface, "selectStart", box, { x: 10, y: 10 }, "pen");
+      run(surface, "selectMove", [
+        { x: 120, y: 10 },
+        { x: 120, y: 120 },
+      ]);
+      flushRaf();
+      expect(renderLasso).toHaveBeenCalledTimes(1);
+
+      // Brief contact flicker: pen lifts, then lands nearby 12 ms later.
+      run(surface, "selectEnd", "pen");
+      expect(selectInside).not.toHaveBeenCalled();
+      expect(clearWet).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(12);
+      run(surface, "selectStart", box, { x: 110, y: 125 }, "pen");
+      expect((surface.diagSums as { rejoins: number }).rejoins).toBe(1);
+      expect(selectInside).not.toHaveBeenCalled();
+
+      // Continue drawing to close the loop around the area.
+      run(surface, "selectMove", [{ x: 10, y: 120 }]);
+      flushRaf();
+      expect(renderLasso).toHaveBeenCalledTimes(2);
+
+      // Genuine lift: commits once REJOIN_MS passes with the whole rejoined loop intact.
+      run(surface, "selectEnd", "pen");
+      expect(selectInside).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(REJOIN_MS);
+      expect(selectInside).toHaveBeenCalledTimes(1);
+      const [, loop] = selectInside.mock.calls[0] as [unknown, number[]];
+      expect(loop.slice(0, 2)).toEqual([10, 10]);
+      expect(loop).toContain(120);
+      expect(loop).toContain(125);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("commits mouse lasso lifts immediately without waiting for REJOIN_MS", () => {
+    const { surface, box, selectInside, clearWet } = lassoSurface();
+    run(surface, "selectStart", box, { x: 10, y: 10 }, "mouse");
+    run(surface, "selectMove", [
+      { x: 120, y: 10 },
+      { x: 120, y: 120 },
+      { x: 10, y: 120 },
+    ]);
+    run(surface, "selectEnd", "mouse");
+    expect(clearWet).toHaveBeenCalledTimes(1);
+    expect(selectInside).toHaveBeenCalledTimes(1);
   });
 });
 

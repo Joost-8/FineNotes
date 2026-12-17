@@ -394,6 +394,23 @@ describe("selectText", () => {
     const layout = layoutText([item("   ", 0, 50, 10, 30)], IDENTITY_PAGE);
     expect(selectText(layout, { x: 5, y: 46 }, { x: 25, y: 46 }, 2)).toBeNull();
   });
+
+  it("excludes adjacent punctuation when snapping a word, unless dragged across", () => {
+    const layout = layoutText(
+      [item("See (ADHD), don't miss 3.14.", 0, 50, 10, 280)],
+      IDENTITY_PAGE,
+    );
+    const mid = (idx: number) => (layout.chars[idx].x0 + layout.chars[idx].x1) / 2;
+    // Snapping inside "(ADHD)," takes "ADHD" without "(", ")" or ",".
+    expect(selectText(layout, { x: mid(5), y: 46 }, { x: mid(7), y: 46 }, 2)?.text).toBe("ADHD");
+    // Contractions ("don't") and decimals ("3.14") keep internal punctuation, drop trailing ".".
+    expect(selectText(layout, { x: mid(12), y: 46 }, { x: mid(13), y: 46 }, 2)?.text).toBe("don't");
+    expect(selectText(layout, { x: mid(23), y: 46 }, { x: mid(24), y: 46 }, 2)?.text).toBe("3.14");
+    // Dragging intentionally past trailing "." includes it for full-sentence highlights.
+    expect(
+      selectText(layout, { x: mid(0), y: 46 }, { x: layout.chars[27].x1 + 1, y: 46 }, 2)?.text,
+    ).toBe("See (ADHD), don't miss 3.14.");
+  });
 });
 
 describe("rangeRects", () => {

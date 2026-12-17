@@ -1492,12 +1492,14 @@ describe("memory on devices short of it", () => {
   it("cancels queued and in-flight off-screen thumbnails via setVisibleThumbnails", async () => {
     const c = cache();
     const cancels: ReturnType<typeof vi.fn>[] = [];
+    const plans: Array<{ warm?: boolean }> = [];
     const worker = {
       alive: true,
       open: vi.fn(async () => 20),
       close: vi.fn(),
       pageSize: vi.fn(async () => ({ width: 600, height: 800 })),
-      render: vi.fn(() => {
+      render: vi.fn((_path: string, _page: number, plan: { warm?: boolean }) => {
+        plans.push(plan);
         let rejectRender: (e: Error) => void = () => undefined;
         const promise = new Promise<never>((_resolve, reject) => {
           rejectRender = reject;
@@ -1508,20 +1510,171 @@ describe("memory on devices short of it", () => {
       }),
     };
     c.setWorker(worker as never);
-    // Request 4 thumbnails (pages 0, 1, 2, 3); 0 and 1 start in flight, 2 and 3 queue.
-    c.request("a.pdf", 0, 0.5);
-    c.request("a.pdf", 1, 0.5);
-    c.request("a.pdf", 2, 0.5);
-    c.request("a.pdf", 3, 0.5);
+    // Request 4 thumbnails (pages 0, 1, 2, 3); solo worker mode runs page 0 first and queues 1..3.
+    c.request("a.pdf", 0, 0.5, undefined, true);
+    c.request("a.pdf", 1, 0.5, undefined, true);
+    c.request("a.pdf", 2, 0.5, undefined, true);
+    c.request("a.pdf", 3, 0.5, undefined, true);
     await settle();
-    expect(worker.render).toHaveBeenCalledTimes(2);
+    expect(worker.render).toHaveBeenCalledTimes(1);
+    expect(plans[0]?.warm).toBe(false);
     // Scrolled past pages 0..2; only page 3 is still visible in the sidebar.
     c.setVisibleThumbnails(new Set(["a.pdf:3"]));
     expect(cancels[0]).toHaveBeenCalledTimes(1);
-    expect(cancels[1]).toHaveBeenCalledTimes(1);
     await settle();
     // Page 3 immediately starts rendering instead of waiting behind 0, 1, 2.
-    expect(worker.render).toHaveBeenCalledTimes(3);
+    expect(worker.render).toHaveBeenCalledTimes(2);
+    expect(worker.render).toHaveBeenLastCalledWith(
+      "a.pdf",
+      3,
+      expect.objectContaining({ warm: false }),
+    );
+    c.destroy();
+  });
+
+  it("cancels off-screen VaultBackdropRenderer thumbnail jobs (with area) and honours configured scale", async () => {
+    const c = cache();
+    const cancels: ReturnType<typeof vi.fn>[] = [];
+    const requestedScales: number[] = [];
+    const worker = {
+      alive: true,
+      open: vi.fn(async () => 20),
+      close: vi.fn(),
+      pageSize: vi.fn(async () => ({ width: 600, height: 800 })),
+      render: vi.fn(
+        (_path: string, _page: number, plan: { sourceScale: number; warm?: boolean }) => {
+          requestedScales.push(plan.sourceScale);
+          expect(plan.warm).toBe(false);
+          let rejectRender: (e: Error) => void = () => undefined;
+          const promise = new Promise<never>((_resolve, reject) => {
+            rejectRender = reject;
+          });
+          const cancel = vi.fn(() => rejectRender(new Error("cancelled")));
+          cancels.push(cancel);
+          return { promise, cancel };
+        },
+      ),
+    };
+    c.setWorker(worker as never);
+    const thumbPainter = new VaultBackdropRenderer(c);
+    // Sidebar thumbnail scale at dpr=2 (~0.469 → 0.5), while the thumbnail canvas itself is 0.234 (→ 0.25).
+    thumbPainter.setDeviceScale((120 * 2 * 2) / 1024);
+    const thumbGeometry = { width: 1024, height: 1448 };
+    const paintCtx = {
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      restore: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    for (const page of [0, 1, 2, 3]) {
+      thumbPainter.paint(paintCtx, { kind: "pdf", path: "a.pdf", page }, thumbGeometry, 1, {
+        deviceScale: (120 / 1024) * 2,
+      });
+    }
+    await settle();
+    // Worker runs thumbnails one at a time so the first visible page lands faster.
+    expect(worker.render).toHaveBeenCalledTimes(1);
+    // Uses configured 0.5 scale instead of dropping to 0.25.
+    expect(requestedScales.every((s) => Math.abs(s - 0.5 * (1024 / 600)) < 1e-3)).toBe(true);
+
+    // Scrolled past pages 0..2; only page 3 remains visible.
+    const dropped = c.setVisibleThumbnails(new Set(["a.pdf:3"]));
+    expect(dropped).toEqual(new Set(["a.pdf:0", "a.pdf:1", "a.pdf:2"]));
+    expect(cancels[0]).toHaveBeenCalledTimes(1);
+    await settle();
+    // Page 3 starts right away instead of waiting behind 0, 1, 2.
+    expect(worker.render).toHaveBeenCalledTimes(2);
+    c.destroy();
+  });
+
+  it("never cancels main-view page renders when setVisibleThumbnails updates", async () => {
+    const c = cache();
+    const cancels: ReturnType<typeof vi.fn>[] = [];
+    const worker = {
+      alive: true,
+      open: vi.fn(async () => 20),
+      close: vi.fn(),
+      pageSize: vi.fn(async () => ({ width: 600, height: 800 })),
+      render: vi.fn(() => {
+        const promise = new Promise<never>(() => undefined);
+        const cancel = vi.fn();
+        cancels.push(cancel);
+        return { promise, cancel };
+      }),
+    };
+    c.setWorker(worker as never);
+    const mainPainter = new VaultBackdropRenderer(c);
+    const pageGeometry = { width: 1200, height: 1600 };
+    mainPainter.prepare(
+      [
+        {
+          backdrop: { kind: "pdf", path: "a.pdf", page: 5 },
+          geometry: pageGeometry,
+          region: { minX: 0, minY: 0, maxX: 600, maxY: 800 },
+        },
+      ],
+      1.4,
+      false,
+    );
+    await settle();
+    expect(worker.render).toHaveBeenCalledTimes(1);
+    const dropped = c.setVisibleThumbnails(new Set());
+    expect(dropped.size).toBe(0);
+    expect(cancels[0]).not.toHaveBeenCalled();
+    c.destroy();
+  });
+
+  it("settles at zoom level 3 with sidebar thumbnails visible and stays within budget", async () => {
+    const c = cache();
+    pdf.pages = 63;
+    const mainPainter = new VaultBackdropRenderer(c);
+    const thumbPainter = new VaultBackdropRenderer(c);
+    thumbPainter.setDeviceScale((120 * 2 * 2) / 1024);
+    const pageGeometry = { width: 1200, height: 1600 };
+    const paintCtx = {
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      save: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      restore: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    const region = { minX: 100, minY: 100, maxX: 500, maxY: 600 };
+    const mainView = [
+      {
+        backdrop: { kind: "pdf" as const, path: "slides.pdf", page: 23 },
+        geometry: pageGeometry,
+        region,
+      },
+    ];
+    const paintThumbs = () => {
+      for (let p = 10; p < 22; p++) {
+        thumbPainter.paint(
+          paintCtx,
+          { kind: "pdf", path: "slides.pdf", page: p },
+          pageGeometry,
+          1,
+          {
+            deviceScale: (120 / 1200) * 2,
+          },
+        );
+      }
+    };
+    for (let round = 0; round < 3; round++) {
+      mainPainter.prepare(mainView, 3, false);
+      paintThumbs();
+      await settle();
+    }
+    const rendersAtRest = pdf.renders;
+    mainPainter.prepare(mainView, 3, false);
+    paintThumbs();
+    await settle();
+    expect(pdf.renders).toBe(rendersAtRest);
+    expect(c.bytes).toBeLessThan(PDF_BUDGET.hard);
     c.destroy();
   });
 });

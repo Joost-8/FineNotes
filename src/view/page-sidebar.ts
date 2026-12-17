@@ -82,6 +82,7 @@ import {
 import type { BoardSpotMark, ContentsLevel, PageChapter, PageSection } from "../model/document";
 import type { BackdropPainter, ImagePainter } from "../canvas/renderer";
 import { renderPageThumbnail } from "../canvas/renderer";
+import { orderVisibleThumbnails } from "../canvas/thumbnail-raster";
 import { type PageTexts, furnitureText } from "../model/furniture";
 import type { PaperTheme } from "../canvas/backdrop";
 import { type InkDocument, type Page, isCoverRuling } from "../model/document";
@@ -219,7 +220,7 @@ export interface PageSidebarRenderOptions {
   /** A board's layers hidden on this device, left out of its thumbnail (FineNotes#440). */
   hiddenLayers?: (page: Page) => ReadonlySet<string>;
   /** Called with `${path}:${page}` for currently visible PDF thumbnails, so off-screen thumbnail jobs cancel. */
-  onVisibleThumbnails?: (pages: ReadonlySet<string>) => void;
+  onVisibleThumbnails?: (pages: ReadonlySet<string>) => ReadonlySet<string> | void;
 }
 
 /** Where a page's transcription came from, as its row says it. */
@@ -301,10 +302,12 @@ const OVERVIEW_THUMB_WIDTH = 240;
  * made a dozen thumbnails each want a page-sized raster (FineNotes#1).
  */
 export function thumbnailRasterScale(dpr: number): number {
-  return (THUMB_WIDTH * dpr * 2) / 1024;
+  return Math.max(0.5, (THUMB_WIDTH * dpr * 2) / 1024);
 }
 /** Quiet time after an edit before thumbnails repaint. */
 const REFRESH_DEBOUNCE_MS = 350;
+/** Quiet time after scrolling settles before requesting uncached PDF thumbnails. */
+const SCROLL_SETTLE_MS = 80;
 
 /**
  * Past this many entries the contents open with every chapter folded, so a
@@ -468,6 +471,8 @@ export class PageSidebar {
   private fixed = false;
   private refreshTimer = 0;
   private paintFrame = 0;
+  private scrollTimer = 0;
+  private scrolling = false;
   /** The slide in or out, while it runs. */
   private stopSlideWait: (() => void) | null = null;
   private slide: Animation | null = null;
@@ -667,6 +672,21 @@ export class PageSidebar {
       },
       { root: this.scrollEl, rootMargin: "200px 0px" },
     );
+    this.scrollEl.addEventListener(
+      "scroll",
+      () => {
+        if (!this.open) return;
+        this.scrolling = true;
+        window.clearTimeout(this.scrollTimer);
+        this.scrollTimer = window.setTimeout(() => {
+          this.scrollTimer = 0;
+          this.scrolling = false;
+          this.schedulePaint();
+        }, SCROLL_SETTLE_MS);
+        this.schedulePaint();
+      },
+      { passive: true },
+    );
     // A frame asked of the window the panel left may never come.
     this.stopWindowMoves = onWindowMoved(this.el, () => {
       this.paintFrame = 0;
@@ -696,11 +716,14 @@ export class PageSidebar {
   setOpen(open: boolean, animate = false, onFinish?: () => void): void {
     if (open === this.open) return;
     if (!open) {
+      this.scrolling = false;
+      window.clearTimeout(this.scrollTimer);
+      this.scrollTimer = 0;
       this.drag.cancel();
       this.contentsDrag.cancel();
       this.setOverview(false);
       this.setSelecting(false);
-      this.render.onVisibleThumbnails?.(new Set());
+      this.clearCancelledThumbnails(this.render.onVisibleThumbnails?.(new Set()));
     }
     const fromX = animate && this.slide ? currentTranslateX(this.el) : null;
     this.open = open;
@@ -1349,6 +1372,18 @@ export class PageSidebar {
     if (this.open) this.schedulePaint();
   }
 
+  /** Clear `painted` on PDF thumbnails whose off-screen render was cancelled before landing. */
+  private clearCancelledThumbnails(cancelled: ReadonlySet<string> | void): void {
+    if (!cancelled || cancelled.size === 0) return;
+    const pages = this.doc?.pages ?? [];
+    this.thumbs.forEach((view, index) => {
+      const backdrop = pages[index]?.backdrop;
+      if (backdrop?.kind === "pdf" && cancelled.has(`${backdrop.path}:${backdrop.page}`)) {
+        view.painted = "";
+      }
+    });
+  }
+
   /**
    * Where the reader is, page `index` and `y` page px down it, as the page
    * scrolls: marks the contents entry being read, without moving the panel.
@@ -1381,6 +1416,9 @@ export class PageSidebar {
 
   destroy(): void {
     window.clearTimeout(this.refreshTimer);
+    window.clearTimeout(this.scrollTimer);
+    this.scrollTimer = 0;
+    this.scrolling = false;
     winOf(this.el).cancelAnimationFrame(this.paintFrame);
     this.stopSlideWait?.();
     this.stopSlideWait = null;
@@ -1871,23 +1909,68 @@ export class PageSidebar {
     const dpr = winOf(this.el).devicePixelRatio || 1;
     const width = this.overview ? OVERVIEW_THUMB_WIDTH : THUMB_WIDTH;
     const now = ++this.paints;
-    if (this.render.onVisibleThumbnails) {
-      const visiblePdf = new Set<string>();
-      this.thumbs.forEach((view, index) => {
-        const page = pages[index];
-        if (page && view.visible && page.backdrop.kind === "pdf") {
-          visiblePdf.add(`${page.backdrop.path}:${page.backdrop.page}`);
-        }
-      });
-      this.render.onVisibleThumbnails(visiblePdf);
-    }
+    const scrollRect =
+      typeof this.scrollEl?.getBoundingClientRect === "function"
+        ? this.scrollEl.getBoundingClientRect()
+        : null;
+    const hasViewport = !!scrollRect && scrollRect.height > 0;
+    const rawVisible: Array<{
+      item: { view: ThumbView; index: number; page: Page; inViewport: boolean };
+      inViewport: boolean;
+      distance: number;
+    }> = [];
     this.thumbs.forEach((view, index) => {
       const page = pages[index];
       if (!page || !view.visible) return;
+      let inViewport = true;
+      let distance = 0;
+      if (hasViewport && typeof view.root?.getBoundingClientRect === "function") {
+        const rect = view.root.getBoundingClientRect();
+        if (rect.height > 0 || rect.width > 0) {
+          inViewport = rect.bottom > scrollRect.top && rect.top < scrollRect.bottom;
+          if (!inViewport) {
+            distance =
+              rect.bottom <= scrollRect.top
+                ? scrollRect.top - rect.bottom
+                : rect.top - scrollRect.bottom;
+          }
+        }
+      }
+      rawVisible.push({ item: { view, index, page, inViewport }, inViewport, distance });
+    });
+    const ordered = orderVisibleThumbnails(rawVisible);
+    if (this.render.onVisibleThumbnails) {
+      const visiblePdf = new Set<string>();
+      for (const { page, inViewport } of ordered) {
+        if (page.backdrop.kind === "pdf" && (!this.scrolling || inViewport)) {
+          visiblePdf.add(`${page.backdrop.path}:${page.backdrop.page}`);
+        }
+      }
+      this.clearCancelledThumbnails(this.render.onVisibleThumbnails(visiblePdf));
+    }
+    const isPdfCached = (page: Page): boolean =>
+      page.backdrop.kind !== "pdf" ||
+      this.render.painter.isCached?.(
+        page.backdrop,
+        page.geometry,
+        (width / page.geometry.width) * dpr,
+      ) !== false;
+    const hasUncachedInViewport = ordered.some(
+      ({ view, page, inViewport }) =>
+        inViewport &&
+        page.backdrop.kind === "pdf" &&
+        view.painted !== pageSignature(page) &&
+        !isPdfCached(page),
+    );
+    for (const { view, index, page, inViewport } of ordered) {
       view.seen = now;
       this.syncSpots(view, page, index, dpr);
       const signature = pageSignature(page);
-      if (signature === view.painted) return;
+      if (signature === view.painted) continue;
+      if (page.backdrop.kind === "pdf" && !isPdfCached(page)) {
+        if (this.scrolling) continue;
+        if (!inViewport && hasUncachedInViewport) continue;
+      }
       renderPageThumbnail(view.canvas, this.thumbPage(page), this.render.painter, width, dpr, {
         usePressure: this.render.usePressure,
         highlighterAlpha: this.render.highlighterAlpha,
@@ -1897,7 +1980,7 @@ export class PageSidebar {
       });
       view.painted = signature;
       view.held = true;
-    });
+    }
     this.releaseOffscreen();
   }
 
