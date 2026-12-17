@@ -27,6 +27,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
 - **Sharper lasso screenshots on PDFs and pages** (#538): taking a picture with the lasso tool now rasterises PDF backdrops at the exact capture resolution instead of upscaling the low-resolution screen cache, and captures small regions at up to 4× scale.
 - **Lasso screenshot pill stays on screen near edges and corners** (#532): the camera button shown after lassoing an empty area of a page now flips and clamps inside the visible pane instead of clipping off the edge.
