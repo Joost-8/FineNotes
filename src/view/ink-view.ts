@@ -6107,7 +6107,7 @@ export class InkView extends TextFileView {
     const canvas = createEl("canvas");
     const out = createEl("canvas");
     try {
-      await paintPagePreview(canvas, page, sources, width, crop.scale);
+      await paintPagePreview(canvas, page, sources, width, crop.scale, undefined, true);
       out.width = Math.max(1, Math.round(crop.width * crop.scale));
       out.height = Math.max(1, Math.round(crop.height * crop.scale));
       const kx = canvas.width / width;
