@@ -33,6 +33,7 @@ import {
   shownRegion,
   visiblePdfArea,
 } from "../canvas/pdf-raster";
+import { downsampleSteps, thumbnailPdfScale } from "../canvas/thumbnail-raster";
 import type { Bounds, Backdrop, PageGeometry, PdfBackdrop, PdfFrame } from "../model/document";
 import { turnMatrix, turnOf, turnedSize, unturnBounds } from "../model/page-turn";
 import { coverPictureOf } from "../model/cover-picture";
@@ -126,6 +127,8 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
 
   /** `devicePixelRatio * viewScale`, quantised. Part of the PDF cache key. */
   private scale = 1;
+  /** Scale set explicitly via {@link setDeviceScale} (e.g. sidebar thumbnail sharpness). */
+  private configuredScale: number | null = null;
   /**
    * The ink tiles' level as of the last settled frame (`null` before the
    * first): page images are drawn at it exactly where they can be
@@ -183,6 +186,26 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   /** Tell the renderer what resolution PDF pages should be rasterised at. */
   setDeviceScale(deviceScale: number): void {
     this.scale = quantiseScale(deviceScale);
+    this.configuredScale = this.scale;
+  }
+
+  /** Whether `backdrop` at `geometry` already has a ready raster cached for immediate painting. */
+  isCached(backdrop: Backdrop, geometry: PageGeometry, targetScale?: number): boolean {
+    if (backdrop.kind !== "pdf" || !this.pdf) return true;
+    const at = sourceOf(backdrop, geometry);
+    const scale =
+      this.level !== null
+        ? pageRasterScale(at.geometry, this.level)
+        : thumbnailPdfScale(this.configuredScale, targetScale, quantiseScale);
+    const area = areaFor(at.backdrop, at.geometry);
+    if (this.pdf.peek(at.backdrop.path, at.backdrop.page, scale, area)) return true;
+    if (
+      this.level === null &&
+      this.pdf.peekNearest(at.backdrop.path, at.backdrop.page, scale, area, true)
+    ) {
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -443,7 +466,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         ? this.sides.has(pageKey(backdrop))
           ? Math.min(pageRasterScale(geometry, this.level), SIDE_SCALE)
           : pageRasterScale(geometry, this.level)
-        : quantiseScale(target?.deviceScale ?? this.scale);
+        : thumbnailPdfScale(this.configuredScale, target?.deviceScale, quantiseScale);
     const area = areaFor(backdrop, geometry);
     const exact = this.exact;
     const entry =
@@ -469,7 +492,8 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       if (stand)
         this.paintEntry(ctx, stand, geometry, paper, draws, backdrop.frame, target?.region);
       else fillPaper(ctx, geometry, paper);
-      this.pdf.request(backdrop.path, backdrop.page, scale, area);
+      if (this.level === null) this.pdf.request(backdrop.path, backdrop.page, scale, area, true);
+      else this.pdf.request(backdrop.path, backdrop.page, scale, area);
     }
     // Previews/exports never pick up viewport detail. Where the page image
     // falls short, a tile draws every cached detail patch that meets it,
@@ -613,8 +637,59 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       const h = canvas.height * k;
       box = { x: f.x + (f.width - w) / 2, y: f.y + (f.height - h) / 2, w, h };
     }
-    drawWithin(ctx, canvas, box, region);
+    if (this.level === null) {
+      this.paintThumbnailEntry(ctx, canvas, box, region);
+    } else {
+      drawWithin(ctx, canvas, box, region);
+    }
     draws.push({ source: canvas, ...box, ...(region ? { region } : {}) });
+  }
+
+  /**
+   * Draw a thumbnail PDF raster via progressive halving steps when shrinking
+   * >1.6x so WebKit's 2x2 bilinear filter preserves fine text clarity.
+   */
+  private paintThumbnailEntry(
+    ctx: CanvasRenderingContext2D,
+    canvas: HTMLCanvasElement | ImageBitmap,
+    box: { x: number; y: number; w: number; h: number },
+    region?: Bounds,
+  ): void {
+    let source: CanvasImageSource = canvas;
+    const scratch: HTMLCanvasElement[] = [];
+    try {
+      if (!region && typeof ctx.getTransform === "function" && typeof createEl === "function") {
+        const m = ctx.getTransform();
+        const dstW = Math.max(1, Math.round(box.w * Math.hypot(m.a, m.b)));
+        const dstH = Math.max(1, Math.round(box.h * Math.hypot(m.c, m.d)));
+        const steps = downsampleSteps(canvas.width, canvas.height, dstW, dstH);
+        for (const step of steps) {
+          const next = createEl("canvas");
+          next.width = step.width;
+          next.height = step.height;
+          const nextCtx = next.getContext("2d");
+          if (!nextCtx) {
+            next.width = next.height = 0;
+            break;
+          }
+          nextCtx.imageSmoothingEnabled = true;
+          nextCtx.imageSmoothingQuality = "high";
+          nextCtx.drawImage(source, 0, 0, step.width, step.height);
+          scratch.push(next);
+          source = next;
+        }
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      drawWithin(ctx, source, box, region);
+      ctx.restore();
+    } finally {
+      for (const temp of scratch) {
+        temp.width = 0;
+        temp.height = 0;
+      }
+    }
   }
 }
 

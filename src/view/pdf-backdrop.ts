@@ -29,6 +29,7 @@ import {
   planPdfRaster,
 } from "../canvas/pdf-raster";
 import { roomierPdfBudget } from "../canvas/pdf-tiles";
+import { shouldCancelThumbnail } from "../canvas/thumbnail-raster";
 import type { Bounds, PageGeometry, PdfFrame } from "../model/document";
 import {
   type PdfAssets,
@@ -283,6 +284,7 @@ interface RasterWork extends PdfRasterRequest {
   key: string;
   cancelled: boolean;
   background: boolean;
+  thumbnail?: boolean;
   cancelRender?: () => void;
   finish: (entry: PdfEntry) => void;
 }
@@ -327,7 +329,7 @@ export class PdfBackdropCache {
   /** Requests made while held, started on {@link setHeld}(false). */
   private readonly deferred = new Map<
     string,
-    { path: string; page: number; dprScale: number; area?: PdfRenderArea }
+    { path: string; page: number; dprScale: number; area?: PdfRenderArea; thumbnail?: boolean }
   >();
   private held = false;
   /**
@@ -476,7 +478,13 @@ export class PdfBackdropCache {
    * (the pen is writing), it waits: pdf.js paints on the main thread, and a
    * page landing mid-stroke stalls the ink.
    */
-  request(path: string, page: number, dprScale: number, area?: PdfRenderArea): void {
+  request(
+    path: string,
+    page: number,
+    dprScale: number,
+    area?: PdfRenderArea,
+    thumbnail = false,
+  ): void {
     if (this.destroyed) return;
     // A zoom may reveal a page with no image at all, the one beside the page
     // being read: blank paper would show until the zoom ends.
@@ -489,11 +497,22 @@ export class PdfBackdropCache {
     if (this.held && !nothingToShow) {
       const key = rasterKey(path, page, dprScale, area);
       if (!this.entries.has(key) && !this.inflight.has(key)) {
-        this.deferred.set(key, { path, page, dprScale, area });
+        const queued = this.deferred.get(key);
+        if (queued) {
+          if (!thumbnail) queued.thumbnail = false;
+        } else {
+          this.deferred.set(key, {
+            path,
+            page,
+            dprScale,
+            area,
+            ...(thumbnail ? { thumbnail: true } : {}),
+          });
+        }
       }
       return;
     }
-    void this.resolve(path, page, dprScale, area, !nothingToShow);
+    void this.resolve(path, page, dprScale, area, !nothingToShow, thumbnail);
   }
 
   /**
@@ -573,25 +592,28 @@ export class PdfBackdropCache {
   }
 
   /**
-   * Cancel queued or in-flight sidebar thumbnail renders (`!area`) that have
-   * scrolled out of view so fast sidebar scrolling does not starve visible
-   * thumbnails or the main page view.
+   * Cancel queued or in-flight sidebar thumbnail renders that have scrolled out
+   * of view so fast sidebar scrolling does not starve visible thumbnails or the
+   * main page view. Returns the `${path}:${page}` keys cancelled so the
+   * sidebar can mark those thumbnails for repaint if scrolled back into view.
    */
-  setVisibleThumbnails(pages: ReadonlySet<string>): void {
-    if (this.destroyed) return;
-    let cancelled = false;
+  setVisibleThumbnails(pages: ReadonlySet<string>): ReadonlySet<string> {
+    const cancelledPages = new Set<string>();
+    if (this.destroyed) return cancelledPages;
     for (const job of [...this.work.values()]) {
-      if (!job.area && job.background && !pages.has(`${job.path}:${job.page}`)) {
+      if (shouldCancelThumbnail(job, pages)) {
         this.cancel(job);
-        cancelled = true;
+        cancelledPages.add(`${job.path}:${job.page}`);
       }
     }
     for (const [key, request] of this.deferred) {
-      if (!request.area && !pages.has(`${request.path}:${request.page}`)) {
+      if (shouldCancelThumbnail({ ...request, background: true }, pages)) {
         this.deferred.delete(key);
+        cancelledPages.add(`${request.path}:${request.page}`);
       }
     }
-    if (cancelled) this.drain();
+    if (cancelledPages.size > 0) this.drain();
+    return cancelledPages;
   }
 
   /**
@@ -700,8 +722,8 @@ export class PdfBackdropCache {
     for (const next of this.paused.splice(0)) next();
     const waiting = [...this.deferred.values()];
     this.deferred.clear();
-    for (const { path, page, dprScale, area } of waiting)
-      void this.resolve(path, page, dprScale, area, true);
+    for (const { path, page, dprScale, area, thumbnail } of waiting)
+      void this.resolve(path, page, dprScale, area, true, thumbnail === true);
     this.drain();
   }
 
@@ -712,6 +734,7 @@ export class PdfBackdropCache {
     dprScale: number,
     area?: PdfRenderArea,
     background = false,
+    thumbnail = false,
   ): Promise<PdfEntry> {
     const key = rasterKey(path, page, dprScale, area);
     const cached = this.entries.peek(key);
@@ -721,7 +744,10 @@ export class PdfBackdropCache {
     const existing = this.inflight.get(key);
     if (existing) {
       const pending = this.work.get(key);
-      if (pending && !background) pending.background = false;
+      if (pending) {
+        if (!background) pending.background = false;
+        if (!thumbnail) pending.thumbnail = false;
+      }
       this.drain();
       return existing;
     }
@@ -738,6 +764,7 @@ export class PdfBackdropCache {
       area,
       cancelled: false,
       background,
+      ...(thumbnail ? { thumbnail: true } : {}),
       finish,
     };
     this.inflight.set(key, result);
@@ -811,15 +838,19 @@ export class PdfBackdropCache {
   private drain(): void {
     if (this.destroyed) return;
     while (this.running.size < MAX_INFLIGHT && this.queue.length) {
-      // On the single-threaded PDF worker, running a second background render
-      // alongside a visible detail patch interleaves them on one core and
-      // doubles time-to-sharp. Let the detail patch finish solo first.
-      if (this.worker?.alive && this.running.size > 0) {
-        let detailRunning = false;
-        for (const r of this.running) if (r.area?.region) detailRunning = true;
-        if (detailRunning) return;
+      // On the single-threaded PDF worker, running a second render alongside a
+      // visible detail patch or a thumbnail interleaves them on one core and
+      // slows time-to-first-landed; let each finish solo first.
+      const workerBusy = this.worker?.alive && this.running.size > 0;
+      if (workerBusy) {
+        let soloRunning = false;
+        for (const r of this.running)
+          if (r.area?.region || r.thumbnail || !r.area) soloRunning = true;
+        if (soloRunning) return;
       }
-      const index = this.queue.findIndex((job) => !this.held || !job.background);
+      const index = this.queue.findIndex(
+        (job) => (!this.held || !job.background) && (!workerBusy || (!job.thumbnail && !!job.area)),
+      );
       if (index === -1) return;
       const [job] = this.queue.splice(index, 1);
       if (job.cancelled) continue;
@@ -1065,6 +1096,7 @@ export class PdfBackdropCache {
     const scale = plan?.sourceScale ?? Math.min(Math.max(0.05, dprScale), cap);
     const render = worker.render(path, page, {
       ...(this.bare.has(path) ? { annotations: false as const } : {}),
+      ...(job?.thumbnail || !area ? { warm: false } : {}),
       sourceScale: scale,
       width: plan?.width ?? Math.max(1, Math.round(base.width * scale)),
       height: plan?.height ?? Math.max(1, Math.round(base.height * scale)),

@@ -20,8 +20,14 @@ vi.mock("obsidian", () => ({
   normalizePath: (path: string) => path,
 }));
 
-const { KEEP_PAINTED_OFFSCREEN, PageSidebar, pagePassesFilter, thumbnailTitleOf, thumbsToDetach } =
-  await import("../../src/view/page-sidebar");
+const {
+  KEEP_PAINTED_OFFSCREEN,
+  PageSidebar,
+  pagePassesFilter,
+  thumbnailRasterScale,
+  thumbnailTitleOf,
+  thumbsToDetach,
+} = await import("../../src/view/page-sidebar");
 
 interface FakeView {
   root: object;
@@ -122,6 +128,35 @@ describe("thumbnail canvases", () => {
     (PageSidebar.prototype as unknown as { invalidate: () => void }).invalidate.call(sidebar);
     show(0, 10);
     expect(holding()).toBeLessThanOrEqual(10 + KEEP_PAINTED_OFFSCREEN);
+  });
+
+  it("clears painted state for cancelled off-screen PDF thumbnails so scrolling back repaints them", () => {
+    vi.stubGlobal("window", { devicePixelRatio: 2 });
+    const doc = notebook(20);
+    doc.pages.forEach((p, i) => {
+      p.backdrop = { kind: "pdf", path: "book.pdf", page: i };
+    });
+    const { sidebar, show, painted } = sidebarOf(doc);
+    let active = new Set<string>();
+    (sidebar.render as Record<string, unknown>).onVisibleThumbnails = (
+      pages: ReadonlySet<string>,
+    ) => {
+      const cancelled = new Set<string>();
+      for (const key of active) {
+        if (!pages.has(key)) cancelled.add(key);
+      }
+      active = new Set(pages);
+      return cancelled;
+    };
+    show(0, 4);
+    expect(painted(0)).toBe(true);
+    // Scroll away within KEEP_PAINTED_OFFSCREEN: page 0's pending PDF render is cancelled.
+    show(8, 12);
+    expect(painted(0)).toBe(false);
+    // Scrolling back to page 0 must repaint and re-request it rather than leaving it blank.
+    show(0, 4);
+    expect(painted(0)).toBe(true);
+    expect(active.has("book.pdf:0")).toBe(true);
   });
 });
 
@@ -349,5 +384,73 @@ describe("thumbnail bookmark clearance on short pages", () => {
     expect(ribbonBlock).toContain("height: min(34px, 100%);");
     expect(svgBlock).toContain("height: min(22px, 100%);");
     expect(svgBlock).toContain("width: auto;");
+  });
+});
+
+describe("sidebar PDF thumbnail scheduling", () => {
+  it("floors thumbnailRasterScale at 0.5 even on 1x displays", () => {
+    expect(thumbnailRasterScale(1)).toBe(0.5);
+    expect(thumbnailRasterScale(2)).toBe(0.5);
+    expect(thumbnailRasterScale(3)).toBeCloseTo((120 * 3 * 2) / 1024);
+  });
+
+  it("paints in-viewport PDF thumbnails before margin thumbnails and defers uncached PDFs while scrolling", () => {
+    vi.stubGlobal("window", { devicePixelRatio: 2 });
+    const doc = notebook(6);
+    doc.pages.forEach((p, i) => {
+      p.backdrop = { kind: "pdf", path: "book.pdf", page: i };
+    });
+    const order: number[] = [];
+    const cached = new Set<number>([4]);
+    const rects = [
+      { top: -180, bottom: -20, width: 120, height: 160 }, // 0: off-screen above (margin)
+      { top: 20, bottom: 180, width: 120, height: 160 }, // 1: in viewport
+      { top: 200, bottom: 360, width: 120, height: 160 }, // 2: in viewport
+      { top: 450, bottom: 610, width: 120, height: 160 }, // 3: off-screen below (margin)
+      { top: 100, bottom: 260, width: 120, height: 160 }, // 4: in viewport, already cached
+      { top: 650, bottom: 810, width: 120, height: 160 }, // 5: far below
+    ];
+    const { sidebar, thumbs } = sidebarOf(doc);
+    thumbs.forEach((view, i) => {
+      view.visible = i < 5;
+      view.root = { getBoundingClientRect: () => rects[i] };
+    });
+    sidebar.scrollEl = { getBoundingClientRect: () => ({ top: 0, bottom: 400, height: 400 }) };
+    sidebar.render = {
+      painter: {
+        isCached: (b: { kind: string; page?: number }) =>
+          b.kind === "pdf" && typeof b.page === "number" ? cached.has(b.page) : true,
+        paint: (_ctx: unknown, b: { kind: string; page?: number }) => {
+          if (typeof b.page === "number") order.push(b.page);
+        },
+      },
+      usePressure: false,
+      highlighterAlpha: 0.35,
+    };
+
+    const paint = (): void =>
+      (PageSidebar.prototype as unknown as { paintVisible: () => void }).paintVisible.call(sidebar);
+
+    // While actively scrolling, only cached in-viewport PDF thumbnails paint.
+    sidebar.scrolling = true;
+    paint();
+    expect(thumbs[4].painted).not.toBe("");
+    expect(thumbs[1].painted).toBe("");
+    expect(thumbs[0].painted).toBe("");
+
+    // Once scrolling settles, in-viewport pages 1 & 2 paint; margin pages 0 & 3 wait until in-viewport ones are cached.
+    sidebar.scrolling = false;
+    paint();
+    expect(thumbs[1].painted).not.toBe("");
+    expect(thumbs[2].painted).not.toBe("");
+    expect(thumbs[0].painted).toBe("");
+    expect(thumbs[3].painted).toBe("");
+
+    // Once pages 1 & 2 are cached, off-screen margin pages paint too.
+    cached.add(1);
+    cached.add(2);
+    paint();
+    expect(thumbs[0].painted).not.toBe("");
+    expect(thumbs[3].painted).not.toBe("");
   });
 });

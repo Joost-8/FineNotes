@@ -225,7 +225,6 @@ import { type LineBlock, lineAt, lineOfBounds } from "../canvas/writing-lines";
 import {
   type SpaceLayout,
   type SpacePlan,
-  type SpaceTarget,
   planInsertSpace,
   spaceHandles,
   spaceStrip,
@@ -748,6 +747,7 @@ import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/lase
 import { LaserPainter } from "../canvas/laser-paint";
 import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
+import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
 import {
@@ -1903,42 +1903,6 @@ interface GroupSelection extends ElementLists {
   pageId: string;
 }
 
-/** A lasso being drawn, from pen-down to lift, on the page it started on. */
-interface LassoDraft {
-  box: PageBox;
-  mode: LassoMode;
-  /** The freehand loop so far. */
-  path: LassoPath;
-  /** Page-local pen-down point, and where the pen is now (the rectangle's corners). */
-  origin: Pt;
-  to: Pt;
-  /** The pen was held still long enough to open the Paste / Unlock bar instead. */
-  held: boolean;
-  /**
-   * A by-line lasso that came down on a PDF's text, which it selects as the
-   * pen drags (`startTextDrag`); `held` is set too, so the pen sweeps words.
-   */
-  textDrag?: true;
-  /** The page's lines, for a lasso selecting by line; empty otherwise. */
-  lines: LineBlock[];
-  /**
-   * A by-line lasso that went down in the margin inserts space instead: the
-   * line it started from, and how many lines the drag has opened so far.
-   */
-  space: { target: SpaceTarget; count: number; plan: SpacePlan | null; text: string } | null;
-  /**
-   * A by-line lasso on a board, which has no lines (discussion #276): it
-   * inserts space from wherever it went down, down or right as the drag
-   * first heads (`axis`, null until it has moved), and back to close it up.
-   */
-  boardSpace: {
-    axis: SpaceAxis | null;
-    amount: number;
-    plan: BoardSpacePlan | null;
-    text: string;
-  } | null;
-}
-
 /**
  * A lasso selection being dragged by its frame, from pointerdown to lift:
  * moved by its body, resized by a corner handle, or turned by its knob. The
@@ -2912,6 +2876,7 @@ export class InkSurface {
   /** A lasso has selected content; return only when its outside click dismisses it. */
   private selectionToolUsed = false;
   private lasso: LassoDraft | null = null;
+  private readonly lassoGate = new LassoRejoinGate<LassoDraft>();
   private groupDrag: GroupDrag | null = null;
   /** Every finger on the selection's frame: a second one makes the drag a turn. */
   private readonly selectionFingers = new FingerGesture({
@@ -3877,6 +3842,7 @@ export class InkSurface {
     ]) {
       if (frame) from?.cancelAnimationFrame(frame);
     }
+    this.lassoGate?.cancelDraw(from);
     this.frameReq = this.prefetchReq = this.hudFrame = this.wetFrame = 0;
     this.focusHoldFrame = this.relayoutFrame = this.laserFrame = 0;
     this.zoomPaintFrame = this.zoomSlideFrame = 0;
@@ -3911,6 +3877,7 @@ export class InkSurface {
     window.clearTimeout(this.wheelSnapTimer);
     window.clearTimeout(this.wheelPullTimer);
     this.cancelPendingReturn();
+    this.lassoGate?.clear(this.win);
     window.clearTimeout(this.detailRestTimer);
     this.hideOffPage();
     for (const frame of [
@@ -5308,6 +5275,7 @@ export class InkSurface {
     this.syncZoomTargetInteractive();
     this.syncZoomCatcher();
     this.syncPenCursor();
+    if (tool !== "select") this.flushPendingLasso();
     if (tool !== "select") this.dropSelection();
     // Locked pictures wear a badge only while the lasso could select them.
     this.syncLockBadges();
@@ -9700,6 +9668,7 @@ export class InkSurface {
     // Fingers. Native touch-scroll is off (touch-action: none), so the
     // scroller gets the raw gesture and the frame loop moves the page.
     onPanStart: (x, y, t) => {
+      this.flushPendingLasso();
       this.dropEmptyLasso();
       // A finger beside one dragging the selection by its frame: the two turn it.
       if (this.joinFrameFingers(x, y, t)) return;
@@ -9854,6 +9823,7 @@ export class InkSurface {
       this.requestFrame();
     },
     onPinchStart: (centerX, centerY, spread) => {
+      this.flushPendingLasso();
       // A pinch is never a pull: the ring goes, and stays gone for this gesture.
       if (this.pullGesture) this.pullGesture.pinched = true;
       this.pullAdd.hide();
@@ -10047,10 +10017,11 @@ export class InkSurface {
    * finding the page — and then the tool in use takes the gesture over.
    */
   private penDown(sample: PointerSample): void {
+    if (this.gestureTool() !== "select") this.flushPendingLasso();
     this.dropEmptyLasso();
     this.penAt = sample;
     this.settlePendingReturn(sample);
-    if (this.callbacks.isLocked?.()) return;
+    if (this.callbacks.isLocked?.()) return this.flushPendingLasso();
     if (this.dismissUsedSelection()) return;
     // Whatever this gesture commits is timestamped with its pen-down.
     this.penDownAt = this.clock();
@@ -10073,7 +10044,7 @@ export class InkSurface {
     // two pages does nothing, which is what GoodNotes does too.
     const box = boxAtPoint(this.pageLayout, sample.x, sample.y);
     this.activePage = box;
-    if (!box) return;
+    if (!box) return this.flushPendingLasso();
     const local = this.toPage(box, sample);
 
     if (this.cellEdit) {
@@ -11944,19 +11915,21 @@ export class InkSurface {
         this.clearLaser();
       }
       this.lastLaserSustain = sustain;
-      this.laser.down(sample, now(), sustain);
+      if (this.laser.down(sample, now(), sustain, REJOIN_PX / this.gestureScale)) {
+        this.noteRejoin();
+      }
       this.requestLaser();
     },
     move: (_box, samples) => {
       this.laser.move(samples, now(), this.laserNow().hold);
       this.requestLaser();
     },
-    up: () => this.endLaser(),
-    cancel: () => this.endLaser(),
+    up: () => this.endLaser(true),
+    cancel: () => this.endLaser(false),
   };
 
-  private endLaser(): void {
-    this.laser.up(now(), this.laserNow().hold);
+  private endLaser(allowRejoin: boolean): void {
+    this.laser.up(now(), this.laserNow().hold, allowRejoin);
     this.activePage = null;
     this.requestLaser();
   }
@@ -12038,21 +12011,21 @@ export class InkSurface {
 
   /** A loop, or a rectangle, selects on lift; a cancel is taken as the lift it most likely was. */
   private readonly lassoGesture: PenGesture = {
-    down: (box, at) => {
+    down: (box, at, sample) => {
       if (lassoModeFor(this.toolState) === "single") this.pickStart(box, at);
-      else this.selectStart(box, at);
+      else this.selectStart(box, at, sample.pointerType);
     },
     move: (box, samples) => {
       if (this.picking) this.pickMove(box, samples);
       else this.selectMove(samples.map((sample) => this.toPage(box, sample)));
     },
-    up: () => {
+    up: (_box, sample) => {
       if (this.picking) this.pickEnd();
-      else this.selectEnd();
+      else this.selectEnd(sample.pointerType);
     },
     cancel: () => {
       if (this.picking) this.pickEnd();
-      else this.selectEnd();
+      else this.selectEnd(this.lasso?.pointerType);
     },
   };
 
@@ -12169,12 +12142,16 @@ export class InkSurface {
     this.penDownAt = lift.penDownAt;
     this.renderDry();
     this.changed();
+    this.noteRejoin();
+    return lift.builder;
+  }
+
+  private noteRejoin(): void {
     this.diagSums.rejoins++;
     if (this.debug) {
       this.hud.mark("rejoin");
       this.scheduleHud();
     }
-    return lift.builder;
   }
 
   private inkMove(box: PageBox, samples: PointerSample[]): void {
@@ -14405,6 +14382,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * pen opens the Paste / Unlock bar, as the other lassos' do.
    */
   private pickStart(box: PageBox, at: Pt): void {
+    this.flushPendingLasso();
     this.tapSelect(box, at, PEN_TAP_TOLERANCE_PX);
     const sel = this.liveSelection();
     const bounds = sel ? this.groupBounds(sel) : null;
@@ -14464,7 +14442,22 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   // makes is one command from src/model/selection-commands.ts, one undo step.
 
   /** Start a lasso on the page the pen went down on, letting go of any selection. */
-  private selectStart(box: PageBox, local: Pt): void {
+  private selectStart(box: PageBox, local: Pt, pointerType?: string): void {
+    const pageId = this.doc?.pages[box.index]?.id ?? "";
+    const modeNow = lassoModeFor(this.toolState);
+    if (
+      this.lassoGate?.tryRejoin(
+        box.index,
+        pageId,
+        modeNow,
+        pointerType,
+        local,
+        this.atFitZoom(REJOIN_PX),
+        (d) => this.resumeLasso(box, d),
+        (d) => this.finishLasso(d),
+      )
+    )
+      return;
     this.clearSelection();
     this.deselectImage();
     const room = this.joined && !this.board ? this.shapeRoom(box) : undefined;
@@ -14525,6 +14518,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       origin: { x: local.x, y: local.y },
       to: { x: local.x, y: local.y },
       held: false,
+      ...(pointerType ? { pointerType } : {}),
       lines,
       space,
       boardSpace,
@@ -14597,8 +14591,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.dragBoardSpace(lasso, lasso.boardSpace, moved);
       return;
     }
+    this.lassoGate?.scheduleDraw(this.win, () => this.drawLasso());
+  }
+
+  private resumeLasso(box: PageBox, draft: LassoDraft): void {
+    this.lasso = draft;
+    this.activePage = box;
+    this.lassoGate?.scheduleDraw(this.win, () => this.drawLasso());
+    this.noteRejoin();
+  }
+
+  private drawLasso(lasso: LassoDraft | null = this.lasso): void {
+    if (!lasso || lasso.held || lasso.space || lasso.boardSpace) return;
     const loop = this.lassoLoop(lasso);
-    // Drawn rounded off and open, as Goodnotes draws it; taken on the loop as drawn.
     const freehand = lasso.mode === "freehand";
     this.renderer?.renderLasso(lasso.box.index, freehand ? smoothPath(loop) : loop, !freehand);
     this.requestZoomPaint();
@@ -14608,6 +14613,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private lassoHeld(): void {
     const lasso = this.lasso;
     if (!lasso) return;
+    this.lassoGate?.cancelDraw(this.win);
     lasso.held = true;
     this.renderer?.clearWet();
     this.requestZoomPaint();
@@ -14990,12 +14996,30 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return lineSpan(lasso.lines, lasso.origin, lasso.to);
   }
 
-  /** The pen lifted: a lasso too small to have been drawn was a tap. */
-  private selectEnd(): void {
+  /** The pen lifted: defer a pen flicker briefly, else finish the lasso. */
+  private selectEnd(pointerType?: string): void {
     const lasso = this.lasso;
     this.lasso = null;
     this.activePage = null;
     this.stopPress();
+    const pageId = lasso ? (this.doc?.pages[lasso.box.index]?.id ?? "") : "";
+    if (
+      lasso &&
+      this.lassoGate?.deferIfEligible(lasso, pointerType, pageId, (d) => this.finishLasso(d))
+    ) {
+      this.lassoGate.flushDraw(this.win, () => this.drawLasso(lasso));
+      return;
+    }
+    this.finishLasso(lasso);
+  }
+
+  private flushPendingLasso(): void {
+    this.lassoGate?.flush((draft) => this.finishLasso(draft));
+  }
+
+  /** Finish a lasso lift: a loop too small to have been drawn was a tap. */
+  private finishLasso(lasso: LassoDraft | null): void {
+    this.lassoGate?.cancelDraw(this.win);
     this.renderer?.clearWet();
     // A by-line tap on a highlight takes the highlight, as any lasso's tap
     // does; only a drag over it takes the words under it.
@@ -15886,7 +15910,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Let go of everything: a lasso being drawn, and either kind of selection. */
   private dropSelection(): void {
-    if (this.lasso) {
+    if (this.lasso || this.lassoGate?.clear(this.win)) {
       this.lasso = null;
       this.renderer?.clearWet();
     }
