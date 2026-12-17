@@ -19867,6 +19867,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private liftSelection(drag: GroupDrag, box: PageBox): void {
     drag.lifted = true;
+    this.settleDraggedNoteText(drag.selection.pageId, noteIdsOf(drag.selection.images));
     // Their mirrors over the join go too, or the old place would show there.
     const mirrors = this.selectionMirrors(drag.selection);
     this.renderer?.setHiddenStrokes(
@@ -19999,7 +20000,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private placeDraggedTextBoxes(drag: GroupDrag, box: PageBox): void {
     const scale = this.unitScale;
     const k = drag.scale?.k;
+    const draggedNotes = noteIdsOf(drag.selection.images);
     for (const textBox of drag.selection.textBoxes) {
+      if (textBox.onSticky !== undefined && draggedNotes?.has(textBox.onSticky)) continue;
       const key = `${drag.selection.pageId}:${textBox.id}`;
       const view = this.textBoxInputs.get(key);
       const shift = this.dragShift(drag.selection.pageId, textBox);
@@ -23396,9 +23399,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     };
   }
 
+  /** Park any focused or held DOM textarea on a dragged sticky note so the wet canvas paints it locked to the note. */
+  private settleDraggedNoteText(pageId: string, noteIds: ReadonlySet<string> | null): void {
+    if (!noteIds || noteIds.size === 0) return;
+    const page = this.doc.pages.find((p) => p.id === pageId);
+    if (!page) return;
+    for (const tb of page.textBoxes) {
+      if (tb.onSticky === undefined || !noteIds.has(tb.onSticky)) continue;
+      const view = this.textBoxInputs.get(`${pageId}:${tb.id}`);
+      if (!view) continue;
+      if (this.heldText === view) this.heldText = null;
+      if (view.root.contains(this.viewDoc.activeElement)) view.input.blur();
+    }
+    this.settleNoteText();
+  }
+
   /** Take the dragged image out of the tiles and draw it on the wet layer instead. */
   private liftImage(drag: ImageDrag, box: PageBox): void {
     drag.lifted = true;
+    if (drag.image.sticky) this.settleDraggedNoteText(drag.pageId, new Set([drag.image.id]));
     // Its mirrors over the join go too, or the old place would show there.
     const mirrors = this.selectionMirrors(this.imageAsSelection(drag.pageId, drag.image));
     this.renderer?.setHiddenImages(new Set([drag.image, ...mirrors.images]));
