@@ -133,6 +133,7 @@ export default defineConfig({
         "src/canvas/image-crop.ts",
         "src/canvas/image-raster.ts",
         "src/canvas/pdf-raster.ts",
+        "src/canvas/thumbnail-raster.ts",
         "src/canvas/pdf-tiles.ts",
         "src/canvas/pdf-text.ts",
         "src/canvas/pdf-ligatures.ts",
