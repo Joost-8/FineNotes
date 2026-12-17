@@ -32,6 +32,8 @@ const START_TIMEOUT_MS = 15_000;
 export interface PdfWorkerPlan {
   /** `false`: draw none of the PDF's own annotations (`PdfBackdrop.annotations`). */
   annotations?: false;
+  /** Whether to retain the parsed PDF page in `warmPages` (thumbnails set `false`). */
+  warm?: boolean;
   sourceScale: number;
   width: number;
   height: number;
@@ -231,7 +233,7 @@ self.addEventListener("message", async (event) => {
           tasks.delete(id);
         }
         return { bitmap: canvas.transferToImageBitmap() };
-      }, true);
+      }, m.warm !== false);
       if (outcome.cancelled) return reply(id, { ok: false, cancelled: true });
       if (outcome.memory) return reply(id, { ok: false, memory: true, error: "No canvas memory" });
       reply(id, { ok: true, bitmap: outcome.bitmap }, [outcome.bitmap]);
@@ -447,12 +449,13 @@ export class PdfWorker implements TextWorker {
     return (await this.ask({ type: "searchText", path, page })) as WorkerPageText;
   }
 
-  /** A page's operators among `keep`, for finding its pictures. */
+  /** A page's operators among `keep`, for finding its pictures (yields to interactive renders). */
   async operators(
     path: string,
     page: number,
     keep: readonly number[],
   ): Promise<{ fnArray: number[]; argsArray: unknown[] }> {
+    await this.waitUntilIdle();
     return (await this.ask({ type: "ops", path, page, keep: [...keep] })) as {
       fnArray: number[];
       argsArray: unknown[];
