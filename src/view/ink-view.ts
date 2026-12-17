@@ -9234,13 +9234,13 @@ export class InkView extends TextFileView {
         );
       });
       const next = unchanged ? null : new SetPageMargin(targets, choice.drop === true);
-      const took = surface.replaceCommand(step, next);
+      const took = surface.replaceCommand(step, next, page);
       if (!next && step && !took) {
         // Something else was done meanwhile: put the margins back as a step of its own.
         const back = new SetPageMargin(
           pages.map((p) => ({ page: p, ...(before.get(p) ?? stateOf(p)) })),
         );
-        surface.applyCommand(back);
+        surface.applyCommand(back, page);
         step = back;
       } else {
         step = next;
