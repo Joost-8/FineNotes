@@ -179,9 +179,24 @@ function isSpace(ch: string): boolean {
   return ch.trim() === "";
 }
 
-/** A word is a run of non-space characters; an ideograph is a word by itself. */
-function joinsWord(ch: string): boolean {
-  return !isSpace(ch) && !isWide(ch.codePointAt(0) ?? 0);
+/**
+ * Punctuation that sits outside a word (commas, periods, brackets, quotes,
+ * dashes). Word-snapping stops before it unless the user drags across it,
+ * while internal connectors (don't, 3.14, 1,000, 12:30) stay part of the word.
+ */
+const EDGE_PUNCT = /^[,.;:!?()[\]{}"'“”‘’«»‹›„‚—–…]$/;
+const INNER_JOIN = /^[.,:'’]$/;
+
+function isWordChar(ch: string): boolean {
+  return !isSpace(ch) && !isWide(ch.codePointAt(0) ?? 0) && !EDGE_PUNCT.test(ch);
+}
+
+/** Whether `chars[i]` continues an adjacent word inside `[start, end)`. */
+function joinsWordAt(chars: readonly TextChar[], i: number, start: number, end: number): boolean {
+  const ch = chars[i].ch;
+  if (isWordChar(ch)) return true;
+  if (!INNER_JOIN.test(ch)) return false;
+  return i > start && i + 1 < end && isWordChar(chars[i - 1].ch) && isWordChar(chars[i + 1].ch);
 }
 
 interface ItemBox {
@@ -722,12 +737,12 @@ function lineOf(layout: TextLayout, index: number): TextLine | null {
 function wholeWords(layout: TextLayout, lo: number, hi: number): TextRange {
   const { chars } = layout;
   const first = lineOf(layout, lo);
-  if (first && lo < chars.length && joinsWord(chars[lo].ch)) {
-    while (lo > first.start && joinsWord(chars[lo - 1].ch)) lo--;
+  if (first && lo < chars.length && joinsWordAt(chars, lo, first.start, first.end)) {
+    while (lo > first.start && joinsWordAt(chars, lo - 1, first.start, first.end)) lo--;
   }
   const last = lineOf(layout, hi - 1);
-  if (last && hi > 0 && joinsWord(chars[hi - 1].ch)) {
-    while (hi < last.end && joinsWord(chars[hi].ch)) hi++;
+  if (last && hi > 0 && joinsWordAt(chars, hi - 1, last.start, last.end)) {
+    while (hi < last.end && joinsWordAt(chars, hi, last.start, last.end)) hi++;
   }
   while (lo < hi && isSpace(chars[lo].ch)) lo++;
   while (hi > lo && isSpace(chars[hi - 1].ch)) hi--;
