@@ -512,7 +512,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Sticky notes
 
 - **Id:** `stickyNotes`
-- **What:** Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note.
+- **What:** Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note. The lasso picks up a folded note by its icon, to move, copy, recolour or delete it without opening it.
 - **Where:** Toolbar › More tools › Sticky notes, then tap the page.
 - **Words:** sticky note, post-it, note, memo, note on page, fold note, collapse note
 - **Tip:** `foldNote`

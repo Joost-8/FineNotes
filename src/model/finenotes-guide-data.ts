@@ -1187,7 +1187,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Sticky notes",
     words: "sticky note, post-it, note, memo, note on page, fold note, collapse note",
-    what: "Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note.",
+    what: "Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note. The lasso picks up a folded note by its icon, to move, copy, recolour or delete it without opening it.",
     where: "Toolbar › More tools › Sticky notes, then tap the page.",
     feature: "foldNote",
   },

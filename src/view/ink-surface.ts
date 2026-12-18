@@ -211,6 +211,7 @@ import {
   writingLines,
 } from "../canvas/backdrop";
 import { erasedPieces, erasesGrey } from "../canvas/erase-look";
+import { moveShown, shownFrame, shownOf, tapOpensNote } from "../canvas/folded-note";
 import { nightHighlighter } from "../canvas/night";
 import {
   type LineSpan,
@@ -5981,7 +5982,8 @@ export class InkSurface {
         this.deleteSelectedImage();
         return;
       case "deselect-image":
-        return this.deselectImage();
+        this.deselectImage();
+        return this.dropPickUp();
       case "delete-selection":
         return this.deleteSelection();
       case "clear-selection":
@@ -14267,11 +14269,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     return {
       strokes,
-      // A locked picture is never picked up (until it is unlocked), nor a
-      // folded note (until it is opened).
+      // A locked picture is never picked up (until it is unlocked); a folded
+      // note is, by its icon.
       images: filter.images
         ? own(page.images).filter(
-            (image) => image.locked !== true && !isFolded(image) && boxInLasso(image, poly),
+            (image) => image.locked !== true && boxInLasso(shownFrame(image), poly),
           )
         : [],
       // A note's text comes with its note (`select`), never on its own.
@@ -15095,6 +15097,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const picked = made ? this.groupBounds(made) : null;
     if (made && picked && b) this.selectionArea = { pageId: made.pageId, loop: { ...b }, picked };
     if (!made) {
+      // A lone picture or sticky note is selected as a picture, with its own bar.
+      if (this.liveImageSelection()) return;
       // Round nothing: the loop stays a moment, with a Screenshot button.
       this.showEmptyLasso(lasso.box, lasso.mode === "rect" ? loop : smoothPath(loop), lasso.to);
       return;
@@ -15359,7 +15363,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         .filter((l) => lassoTakesStroke(l.item, filter) && inLineSpan(span, l.line, l.bounds))
         .map((l) => l.item),
       images: filter.images
-        ? page.images.filter((image) => image.locked !== true && framed(frameBounds(image)))
+        ? page.images.filter(
+            (image) => image.locked !== true && framed(frameBounds(shownFrame(image))),
+          )
         : [],
       textBoxes: filter.textBoxes
         ? page.textBoxes.filter((textBox) =>
@@ -15420,7 +15426,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
-    if (picked && this.selection) this.pickUp = picked;
+    if (picked && (this.selection || this.imageSel)) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
   }
 
@@ -15950,10 +15956,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return onTurnedBox(this.textBoxFrameOf(pageId, textBox), textBox.rotation ?? 0, p);
   }
 
-  /** Bounds of everything in a selection, page space. */
+  /** Bounds of everything in a selection that shows, page space. */
   private groupBounds(sel: GroupSelection): Bounds | null {
-    return selectionBounds(sel.strokes, sel.images, [
-      ...sel.textBoxes.map((textBox) => this.textBoxCoverOf(sel.pageId, textBox)),
+    const shown = shownOf(sel);
+    return selectionBounds(shown.strokes, shown.images, [
+      ...shown.textBoxes.map((textBox) => this.textBoxCoverOf(sel.pageId, textBox)),
       ...(sel.tables ?? []).map((table) => this.tableFrameOf(table)),
       ...(sel.graphs ?? []).map(graphFrame),
       ...(sel.equations ?? []).map(graphFrame),
@@ -16242,7 +16249,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const drag = this.imageDrag;
     const t = drag && drag.image === image ? drag.draft : transformOf(image);
     const scale = this.unitScale;
-    const b = imageBounds(t);
+    const b = imageBounds(shownFrame(image, t));
+    // A folded note has no knob.
+    if (isFolded(image)) return b;
     const knob = rotateHandlePoint(t, ROTATE_HANDLE_OFFSET_PX / scale);
     const r = ROTATE_KNOB_RADIUS_PX / scale;
     return {
@@ -16288,8 +16297,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!note) return actions;
     // A sticky note is paper, not a picture: its colour in place of the
     // crop and the opacity, which a note has no use for.
+    // Folded, nor for a flip nobody would see.
+    const folded = isFolded(sel.image);
     const pictureOnly = (id: string): boolean =>
-      id === "crop" || id === "crop-image" || id.startsWith("opacity-");
+      id === "crop" ||
+      id === "crop-image" ||
+      id.startsWith("opacity-") ||
+      (folded && id.startsWith("flip-"));
     const colour: SelectionAction = {
       id: "note-colour",
       icon: "palette",
@@ -16304,12 +16318,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // Goodnotes' Collapse: the note folds away to its icon; a tap opens it.
     const fold: SelectionAction = {
       id: "note-fold",
-      icon: "minimize-2",
-      label: t("surface.command.foldNote"),
+      icon: folded ? "maximize-2" : "minimize-2",
+      label: t(folded ? "surface.command.openNote" : "surface.command.foldNote"),
       group: "style",
       bar: true,
       menu: "none",
-      run: () => this.foldSelectedNote(),
+      run: () => this.foldSelectedNote(!folded),
     };
     return [
       colour,
@@ -16540,7 +16554,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => this.startCellEdit(sel.pageId, table, { row: 0, col: 0 }),
       });
     }
-    const coloured = [...sel.strokes, ...(sel.equations ?? [])];
+    const coloured = [...shownOf(sel).strokes, ...(sel.equations ?? [])];
     if (menu.colour && coloured.length > 0) {
       const first = coloured[0].color;
       // First in the bar, a disc of its colour opening the colour panel
@@ -16572,14 +16586,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       });
     }
     // Its ink's look, to lay on other ink with the pen (`copyStyle`).
-    if (menu.colour && sel.strokes.length > 0) {
+    const styled = shownOf(sel).strokes;
+    if (menu.colour && styled.length > 0) {
       actions.push({
         id: "copy-style",
         icon: "paintbrush",
         label: t("surface.selectionBar.copyStyle"),
         group: "style",
         menu: "tile",
-        run: () => this.copyStyle(sel.strokes),
+        run: () => this.copyStyle(styled),
       });
     }
     if (menu.shapeStyle) actions.push(...this.shapeStyleActions(sel.strokes));
@@ -17572,8 +17587,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const sel = this.liveImageSelection();
     if (!sel) return false;
     clipboard.put(
-      { strokes: this.noteInk(sel), images: [sel.image], textBoxes: [] },
-      imageBounds(transformOf(sel.image)),
+      { strokes: this.noteInk(sel), images: [sel.image], textBoxes: this.noteText(sel) },
+      imageBounds(shownFrame(sel.image)),
     );
     // A note is no file: there is no picture for the system clipboard.
     if (!sel.image.sticky) this.callbacks.onCopyImage?.(sel.image);
@@ -17593,7 +17608,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.applyCommand(
       new RemoveElements(
         sel.pageId,
-        { strokes: this.noteInk(sel), images: [sel.image], textBoxes: [] },
+        { strokes: this.noteInk(sel), images: [sel.image], textBoxes: this.noteText(sel) },
         t("common.cut"),
       ),
     );
@@ -17856,9 +17871,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const pad = STICKER_PAD;
     const width = Math.max(1, bounds.maxX - bounds.minX + 2 * pad);
     const height = Math.max(1, bounds.maxY - bounds.minY + 2 * pad);
+    // Each picture its own id: a note's ink is drawn on the note it names.
+    let pictures = 0;
     const ids = {
       stroke: () => "s",
-      image: () => "i",
+      image: () => `i${pictures++}`,
       textBox: () => "t",
       table: () => "g",
       graph: () => "f",
@@ -19233,19 +19250,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private recolorSelection(color: string): void {
     const sel = this.liveSelection();
     const equations = sel?.equations ?? [];
-    if (!sel || (sel.strokes.length === 0 && equations.length === 0)) return;
+    // Ink folded away in a note keeps its colour.
+    const strokes = sel ? shownOf(sel).strokes : [];
+    if (!sel || (strokes.length === 0 && equations.length === 0)) return;
     if (this.callbacks.isLocked?.()) return;
-    const all = [...sel.strokes, ...equations];
+    const all = [...strokes, ...equations];
     if (all.every((element) => element.color === color)) return;
     const parts: Command[] = [];
-    if (sel.strokes.length > 0) parts.push(new RecolorStrokes(sel.pageId, sel.strokes, color));
+    if (strokes.length > 0) parts.push(new RecolorStrokes(sel.pageId, strokes, color));
     if (equations.length > 0) parts.push(new RecolorEquations(sel.pageId, equations, color));
     this.history.push(
       this.doc,
       parts.length === 1 ? parts[0] : new CompositeCommand(parts[0].label, parts),
     );
     const box = this.boxForPage(sel.pageId);
-    const bounds = selectionBounds(sel.strokes, [], equations.map(graphFrame));
+    const bounds = selectionBounds(strokes, [], equations.map(graphFrame));
     // A colour is not part of a stroke's cached outline: re-rasterise.
     if (box && bounds) this.renderer?.invalidateRegion(box.index, bounds);
     this.renderDry();
@@ -19434,10 +19453,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     };
   }
 
-  /** The selected picture as a selection of its own, a sticky note with its ink. */
+  /** The selected picture as a selection of its own, a sticky note with its ink; a folded one is not turned. */
   private pictureAsSelection(): GroupSelection | null {
     const picked = this.liveImageSelection();
-    if (!picked) return null;
+    if (!picked || isFolded(picked.image)) return null;
     return {
       pageId: picked.pageId,
       strokes: this.noteInk(picked),
@@ -19797,7 +19816,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         continue;
       add(selectionBounds([stroke], [], []));
     }
-    for (const image of page.images) if (!held.has(image)) add(imageBounds(transformOf(image)));
+    for (const image of page.images) if (!held.has(image)) add(imageBounds(shownFrame(image)));
     const frames: BoxFrame[] = [
       ...page.textBoxes
         .filter((t) => !held.has(t) && t.onSticky === undefined)
@@ -22458,19 +22477,40 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     ]);
   }
 
-  /** Fold the selected sticky note away to its icon, and let go of it. */
-  private foldSelectedNote(): void {
+  /** Fold the selected sticky note away to its icon, or open it again, and let go of it. */
+  private foldSelectedNote(folded: boolean): void {
     const sel = this.liveImageSelection();
     if (!sel || !sel.image.sticky || this.callbacks.isLocked?.()) return;
     this.deselectImage();
-    this.setNoteFolded(sel.pageId, sel.image, true);
+    this.setNoteFolded(sel.pageId, sel.image, folded);
   }
 
-  /** Fold `note` away, or open it again: one undo step, and its tiles painted again. */
+  /**
+   * Fold `note` away, or open it again: one undo step, and its tiles painted
+   * again. A folded note can be carried to the page's very edge; opened
+   * there, it slides back until its middle is on the page, as a drag keeps it.
+   */
   private setNoteFolded(pageId: string, note: ImageElement, folded: boolean): void {
-    this.history.push(this.doc, new SetNoteFolded(pageId, note, folded));
     const box = this.boxForPage(pageId);
-    if (box) this.renderer?.invalidateRegion(box.index, imageBounds(transformOf(note)));
+    const before = transformOf(note);
+    const after = folded || !box ? before : moveImage(before, 0, 0, this.imageRoom(box));
+    const fold = new SetNoteFolded(pageId, note, folded);
+    if (sameTransform(before, after)) this.history.push(this.doc, fold);
+    else {
+      const flips = { flipX: note.flipX, flipY: note.flipY };
+      const slide = this.withNoteInkFollowing(
+        { pageId, image: note },
+        new TransformImage(pageId, note.id, after),
+        { ...before, ...flips },
+        { ...after, ...flips },
+      );
+      this.history.push(this.doc, new CompositeCommand(fold.label, [slide, fold]));
+      this.strokeIndex.refreshPages(this.doc.pages, [pageId]);
+    }
+    if (box) {
+      this.renderer?.invalidateRegion(box.index, imageBounds(before));
+      this.renderer?.invalidateRegion(box.index, imageBounds(after));
+    }
     this.syncTextBoxes();
     this.renderDry();
     this.changed();
@@ -22489,7 +22529,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!box || !page || this.callbacks.isLocked?.()) return null;
     const p = this.toPage(box, at);
     const note = foldedNoteAt(page, p.x, p.y);
-    return note ? { pageId: page.id, note } : null;
+    if (!note) return null;
+    if (!this.joined || !isMirror(note)) return { pageId: page.id, note };
+    // Carried over a join, it shows here but is the other page's.
+    const owner = findOwner(this.doc, this.pageLayout, "images", note);
+    return owner ? { pageId: owner.page.id, note: owner.element } : null;
   }
 
   /**
@@ -22696,7 +22740,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!sel || !box || this.cropping) return;
     const scale = this.unitScale;
     const drag = this.imageDrag;
-    const t = drag && drag.image === sel.image ? drag.draft : transformOf(sel.image);
+    const at = drag && drag.image === sel.image ? drag.draft : transformOf(sel.image);
+    const t = shownFrame(sel.image, at);
+    // A folded note is only carried: no resize, no turn.
+    this.imageFrameEl.toggleClass("is-folded", isFolded(sel.image));
     this.imageFrameEl.setCssStyles({
       left: `${(box.x + t.x) * scale}px`,
       top: `${(box.y + t.y) * scale}px`,
@@ -22735,9 +22782,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const from = this.pagePoint(box, event.clientX, event.clientY);
     const scale = this.unitScale;
     const start = transformOf(sel.image);
-    const part =
-      hitImagePart(start, from, HANDLE_HIT_RADIUS_PX / scale, ROTATE_HANDLE_OFFSET_PX / scale) ??
-      "body";
+    const hit = isFolded(sel.image)
+      ? null
+      : hitImagePart(start, from, HANDLE_HIT_RADIUS_PX / scale, ROTATE_HANDLE_OFFSET_PX / scale);
+    const part = hit ?? "body";
     const grabbed = part === "body" || part === "rotate" ? from : imageHandlePoint(start, part);
     try {
       this.imageFrameEl.setPointerCapture(event.pointerId);
@@ -22785,17 +22833,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         // A picture or a sticky note lines up with the page's shapes and
         // objects as it moves, as in Goodnotes.
         const room = this.imageRoom(box);
-        const moved = moveImage(drag.start, p.x - drag.from.x, p.y - drag.from.y, room);
+        const move = (dx: number, dy: number): ImageTransform =>
+          moveShown(drag.image, drag.start, dx, dy, room);
+        const moved = move(p.x - drag.from.x, p.y - drag.from.y);
         const targets = (drag.alignTargets ??= this.alignTargetsOf(
           this.imageAsSelection(drag.pageId, drag.image),
         ));
         const aligned = this.alignMoveOf(
-          imageBounds(drag.start),
+          imageBounds(shownFrame(drag.image, drag.start)),
           moved.x - drag.start.x,
           moved.y - drag.start.y,
           targets,
         );
-        drag.draft = aligned ? moveImage(drag.start, aligned.dx, aligned.dy, room) : moved;
+        drag.draft = aligned ? move(aligned.dx, aligned.dy) : moved;
         this.showAlignGuides(aligned ? box : null, aligned);
         break;
       }
@@ -22828,7 +22878,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!drag || event.pointerId !== drag.pointerId) return;
     event.stopPropagation();
     this.endImageDrag(true);
-    if (event.type === "pointerup" && tapTypesOnNote(drag)) this.typeOnSelectedNote(drag);
+    if (event.type !== "pointerup") return;
+    if (tapTypesOnNote(drag)) this.typeOnSelectedNote(drag);
+    else if (tapOpensNote(drag)) {
+      swallowGhostClick(this.surfaceEl.ownerDocument, event);
+      this.foldSelectedNote(false);
+    }
   };
 
   // --- An arrow joining two shapes, picked up on its own --------------------
@@ -23412,6 +23467,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private typeOnSelectedNote(drag: ImageDrag): void {
     const box = this.boxForPage(drag.pageId);
     if (!box || this.callbacks.isLocked?.()) return;
+    // Typing is no step: a note picked up over a join stays here, or taking it back would lose the words.
+    this.pickUp = null;
     this.deselectImage();
     this.editNoteTextAt(box, drag.from);
   }
