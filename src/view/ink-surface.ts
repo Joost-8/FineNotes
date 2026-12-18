@@ -82,7 +82,7 @@ import {
 } from "../canvas/renderer";
 import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
-import { type PageFilter, pageStepFrom } from "../model/page-step";
+import { type PageFilter, filterSteps, pageStepFrom } from "../model/page-step";
 import { pageTabs } from "../model/page-tabs";
 import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
 import { coverPictureOf } from "../model/cover-picture";
@@ -5200,11 +5200,29 @@ export class InkSurface {
   }
 
   nextPage(): void {
-    this.goToPage(this.pageStep(1), true);
+    this.turnPage(1);
   }
 
   previousPage(): void {
-    this.goToPage(this.pageStep(-1), true);
+    this.turnPage(-1);
+  }
+
+  /**
+   * One page on or back. With the sidebar's filter passing pages over, its
+   * name shows, as the sidebar may be closed; and with none further on, the
+   * page being read stays as it is, not sent back to its top.
+   */
+  private turnPage(step: -1 | 1): void {
+    const to = this.pageStep(step);
+    const filter = isBoard(this.doc) ? null : this.stepFilter();
+    if (!filter || step < 0 || to !== this.pageIndex) this.goToPage(to, true);
+    if (filter) this.flashReadout(filter.name);
+  }
+
+  /** The sidebar's filter, while it passes pages over. */
+  private stepFilter(): { by: PageFilter; name: string } | null {
+    const filter = this.callbacks.pageFilter?.() ?? null;
+    return filter && filterSteps(this.doc.pages, filter.by) ? filter : null;
   }
 
   /**
@@ -5216,10 +5234,7 @@ export class InkSurface {
    */
   private pageStep(step: -1 | 1): number {
     if (isBoard(this.doc)) return this.pageIndex + step;
-    const filter = this.callbacks.pageFilter?.() ?? null;
-    // Pages are passed over: say by what, as the sidebar may be closed.
-    if (filter) this.flashReadout(filter.name);
-    return pageStepFrom(this.doc.pages, this.pageIndex, step, filter?.by);
+    return pageStepFrom(this.doc.pages, this.pageIndex, step, this.stepFilter()?.by);
   }
 
   /** Whether an add-page control should be enabled (see `onAddPageRequested`). */

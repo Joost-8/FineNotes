@@ -1882,6 +1882,8 @@ export class InkView extends TextFileView {
     // Where the PDF's tab was left goes into this save.
     this.saveTabView();
     await this.companion.close(file);
+    // A filter chosen in this notebook would steer paging in the next (#546).
+    this.sidebar?.setFilter("all");
     // A page asked for in this file is not one to look for in the next.
     this.pendingPageId = null;
     this.pendingHighlightPage = false;

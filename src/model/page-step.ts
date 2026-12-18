@@ -20,11 +20,17 @@ export function pagePassesFilter(page: Page, filter: PageFilter): boolean {
   return true;
 }
 
+/** Whether `filter` leaves pages out: one that no page passes shows nothing to step through, so it does not. */
+export function filterSteps(pages: readonly Page[], filter: PageFilter): boolean {
+  return (
+    filter !== "all" && pages.some((page) => page.board !== true && pagePassesFilter(page, filter))
+  );
+}
+
 /**
  * The index of the page `step` on from `from` in a notebook: boards among the
  * pages are stepped over (discussion #160), and so are the pages `filter`
- * leaves out (#546). `from` itself when there is none that way. A filter no
- * page passes shows nothing to step through, so it is left out of it.
+ * leaves out (#546, `filterSteps`). `from` itself when there is none that way.
  */
 export function pageStepFrom(
   pages: readonly Page[],
@@ -32,7 +38,7 @@ export function pageStepFrom(
   step: -1 | 1,
   filter: PageFilter = "all",
 ): number {
-  const some = pages.some((page) => page.board !== true && pagePassesFilter(page, filter));
+  const some = filterSteps(pages, filter);
   for (let i = from + step; i >= 0 && i < pages.length; i += step) {
     const page = pages[i];
     if (page.board !== true && (!some || pagePassesFilter(page, filter))) return i;
