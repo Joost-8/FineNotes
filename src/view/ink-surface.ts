@@ -821,6 +821,7 @@ import {
   toolAfterUse,
 } from "./tool-return";
 import { inkTargetAt } from "./ink-target";
+import { HeldInput } from "./held-input";
 import { PointerHud } from "./pointer-hud";
 import { type TextEndRecord, textEndLine } from "./text-end-hud";
 import { SizeWait, backingScale } from "./surface-size";
@@ -3118,6 +3119,8 @@ export class InkSurface {
   // numbers the surface adds (the last shape verdict, layouts, frame rate).
   private debug = false;
   private readonly hud = new PointerHud();
+  /** Whether a late stroke waited in the page or before it; only while the overlay is on. */
+  private heldInput: HeldInput | null = null;
   private hudFrame = 0;
   private hudLastVerdict = "-";
   /** Why the last text box stopped being edited (`text-end-hud.ts`). */
@@ -3869,6 +3872,8 @@ export class InkSurface {
    */
   destroy(): void {
     this.clearLaser();
+    this.heldInput?.destroy();
+    this.heldInput = null;
     this.penHover?.destroy();
     this.penHover = null;
     this.snippetDrag?.drag.cancel();
@@ -5470,6 +5475,8 @@ export class InkSurface {
   setDebug(enabled: boolean): void {
     this.debug = enabled;
     this.hudEl.toggleClass("is-hidden", !enabled);
+    this.heldInput?.destroy();
+    this.heldInput = enabled ? new HeldInput(this.surfaceEl) : null;
     if (!enabled) return;
     this.hud.restart();
     this.inkLatency.reset();
@@ -12644,7 +12651,8 @@ export class InkSurface {
 ` +
       this.hudFrames() +
       `
-${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd()
+${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd() +
+      `\n${this.heldInput?.line() ?? ""}`
     );
   }
 

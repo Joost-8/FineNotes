@@ -231,6 +231,7 @@ export default defineConfig({
         "src/view/pen-cursor.ts",
         "src/view/pen-hover-state.ts",
         "src/view/pointer-hud.ts",
+        "src/view/held-input.ts",
         "src/view/surface-size.ts",
         "src/view/write-hold.ts",
         "src/view/word-check-timer.ts",
