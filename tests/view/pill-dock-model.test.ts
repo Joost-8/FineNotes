@@ -97,6 +97,13 @@ describe("the colours an upright pill shows", () => {
   it("starts at the beginning when no colour of the row is chosen", () => {
     expect(colorWindow(9, -1, 3)).toBe(0);
   });
+
+  it("stays where it is after the colours were put in order, while the chosen one is in it", () => {
+    expect(colorWindow(9, 4, 3, 2)).toBe(2);
+    expect(colorWindow(9, 2, 3, 2)).toBe(2);
+    expect(colorWindow(9, 7, 3, 2)).toBe(6);
+    expect(colorWindow(4, 3, 3, 2)).toBe(1);
+  });
 });
 
 describe("the room the pill takes from an edge", () => {

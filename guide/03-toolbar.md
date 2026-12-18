@@ -86,6 +86,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `penColors`
 - **Tip:** `colourOff`
 
+### Reorder the pen's colours
+
+- **Id:** `penReorderColours`
+- **What:** Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.
+- **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it along the row
+- **Words:** move colour, rearrange swatches, sort colours, colour order, favourite colour first
+- **Settings:** `penColors`
+
 ### Colour picker
 
 - **Id:** `colourPicker`

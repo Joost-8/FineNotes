@@ -119,8 +119,12 @@ export function popoverSide(dock: PillDock): PopoverSide {
  * `length`, so the chosen one (at `chosen`, -1 for none) is among them:
  * in the middle where it can be, never past either end.
  */
-export function colorWindow(length: number, chosen: number, count: number): number {
+export function colorWindow(length: number, chosen: number, count: number, held?: number): number {
   if (length <= count || chosen < 0) return 0;
+  // A row just put in order stays where it is, while the chosen one is in it.
+  if (held !== undefined && chosen >= held && chosen < held + count && held + count <= length) {
+    return held;
+  }
   const middle = chosen - Math.floor((count - 1) / 2);
   return Math.max(0, Math.min(middle, length - count));
 }
