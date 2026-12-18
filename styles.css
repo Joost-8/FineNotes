@@ -11060,6 +11060,19 @@ input[type="range"].goodobsidian-player-scrubber {
   display: none;
 }
 
+/* A folded sticky note is only carried: no handles, and a target of a
+   finger's size round its small icon. */
+.goodobsidian-image-frame.is-folded .goodobsidian-image-handle,
+.goodobsidian-image-frame.is-folded .goodobsidian-image-rotate {
+  display: none;
+}
+
+.goodobsidian-image-frame.is-folded::before {
+  content: "";
+  position: absolute;
+  inset: min(0px, calc((100% - var(--gob-image-handle, 44px)) / 2));
+}
+
 /* The rotate knob hangs below the bottom edge on a stem: a white disc with
    circling arrows, its 44 px target centred on the disc. It turns with the
    picture, so after a half turn it hangs above. */

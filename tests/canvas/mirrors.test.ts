@@ -425,3 +425,52 @@ describe("a lasso selection moved onto the page beside (MoveElementsToPage)", ()
     expect(d.pages[0].strokes.map((s) => s.join)).toEqual(["p2/s1"]);
   });
 });
+
+describe("a folded sticky note over a join (#533)", () => {
+  function folded(): InkDocument {
+    const d = doc(1, 1);
+    d.pages[1].images.push({
+      ...picture("i1", 100, -20, 240, 240),
+      path: "",
+      sticky: { color: "#fff59d", folded: true },
+    });
+    d.pages[1].strokes.push(stroke("s1", [150, 60, 0.5, 170, 80, 0.5], { onSticky: "i1" }));
+    d.pages[1].textBoxes.push({
+      id: "t1",
+      x: 116,
+      y: -10,
+      w: 200,
+      text: "Call",
+      color: "#000000",
+      fontSize: 16,
+      onSticky: "i1",
+    });
+    return d;
+  }
+
+  it("shows its icon on the page beside it, and not the text folded away in it", () => {
+    const d = folded();
+    const ops = planMirrors(d, layoutPages(d.pages, { joined: true }));
+    expect(ops.map((op) => op.kind)).toContain("images");
+    expect(ops.map((op) => op.kind)).not.toContain("textBoxes");
+  });
+
+  it("is picked up onto the page beside it with its ink and text, and put back exactly", () => {
+    const d = folded();
+    // The note's id is taken on the page it goes to.
+    d.pages[0].images.push(picture("i1", 700, 100));
+    const before = JSON.stringify(d);
+    const { boxes } = layoutPages(d.pages, { joined: true });
+    const move = new MoveToPage("p2", "p1", boxes[1], boxes[0], { images: ["i1"] });
+    move.apply(d);
+    const [note] = move.movedOf("images");
+    expect(note.id).not.toBe("i1");
+    expect(d.pages[0].strokes.map((s) => s.onSticky)).toEqual([note.id]);
+    expect(d.pages[0].textBoxes.map((t) => t.onSticky)).toEqual([note.id]);
+    expect(d.pages[0].textBoxes[0].x - note.x).toBeCloseTo(16);
+    expect(d.pages[0].textBoxes[0].y - note.y).toBeCloseTo(10);
+    expect(d.pages[1].textBoxes).toEqual([]);
+    move.invert(d);
+    expect(JSON.stringify(d)).toBe(before);
+  });
+});
