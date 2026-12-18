@@ -194,6 +194,7 @@ import {
   colorAfterRemoving,
   contrastMark,
   penColorRow,
+  reorderPenColors,
   pickPenColor,
   pushRecentColor,
   removablePenColor,
@@ -3935,7 +3936,7 @@ export class Toolbar {
    * One of the pen's colours. A tap on the colour already chosen opens the
    * picker on it (the ▾ in the swatch says so), as GoodNotes does, and what
    * it picks takes that swatch's place; any other colour is just picked. A
-   * colour the user added can be deleted there, or dragged off the pill.
+   * colour the user added can be deleted there, or dragged (`dragSwatch`).
    */
   private penSwatch(parent: HTMLElement, color: string, colors: readonly string[]): void {
     const removable = removablePenColor(colors, this.reservedColors().length, color);
@@ -3950,13 +3951,41 @@ export class Toolbar {
         );
       } else this.setPenColor(color);
     });
-    if (removable) {
-      bindSwatchDrag(swatch, {
-        bar: () => this.optionsEl,
-        onRemove: () => this.removePenColor(color),
-      });
-    }
+    if (removable) this.dragSwatch(swatch, color, () => this.optionsEl);
     this.colorSwatches.set(color, swatch);
+  }
+
+  /** A colour the user added: hold it, then drag it along the row, or off `bar` to remove it. */
+  private dragSwatch(swatch: HTMLElement, color: string, bar: () => HTMLElement): void {
+    swatch.dataset.penColor = color;
+    const row = (): HTMLElement => swatch.parentElement ?? bar();
+    bindSwatchDrag(swatch, {
+      bar,
+      row,
+      movable: () => Array.from(row().querySelectorAll<HTMLElement>(":scope > [data-pen-color]")),
+      onRemove: () => this.removePenColor(color),
+      onMove: (order) => this.movePenColors(order.map((each) => each.dataset.penColor ?? "")),
+    });
+  }
+
+  /** The row's colours dragged into the order `shown`; they are the pen type's own. */
+  private movePenColors(shown: readonly string[]): void {
+    const picked = reorderPenColors(this.quickColors(), this.reservedColors().length, shown);
+    this.state.penColors = picked;
+    this.callbacks.onPenColors?.(picked);
+    this.keepPenInk();
+    const listed = this.popoverKind === "pen-colors";
+    this.buildOptions();
+    this.syncActive();
+    if (listed) this.reopenPenColorList();
+  }
+
+  /** The upright pill's list again, from the ⌄ of the pill just rebuilt. */
+  private reopenPenColorList(): void {
+    this.closePopover();
+    const label = t("toolbar.color.all");
+    const anchor = this.optionsEl.querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    if (anchor) this.togglePenColorList(anchor);
   }
 
   /** A dashed ring holding a "+", as GoodNotes' "add colour" (styles.css): the new colour joins the end. */
@@ -4003,6 +4032,9 @@ export class Toolbar {
         }
       });
       swatch.toggleClass("is-active", sameColor(color, this.state.color));
+      if (removablePenColor(colors, this.reservedColors().length, color)) {
+        this.dragSwatch(swatch, color, () => this.popover ?? grid);
+      }
     }
     if (colors.length < PEN_ROW_MAX) {
       const more = grid.createEl("button", { cls: "goodobsidian-color-more clickable-icon" });
@@ -4027,6 +4059,7 @@ export class Toolbar {
     if (!removablePenColor(row, reserved, color)) return;
     if (this.popoverKind === "pen-color") this.closePopover();
     const picked = removePenColor(row, reserved, color);
+    const listed = this.popoverKind === "pen-colors";
     this.state.penColors = picked;
     this.callbacks.onPenColors?.(picked);
     if (sameColor(color, this.state.color)) {
@@ -4039,6 +4072,7 @@ export class Toolbar {
     this.keepPenInk();
     this.buildOptions();
     this.syncActive();
+    if (listed) this.reopenPenColorList();
   }
 
   /**

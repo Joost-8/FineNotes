@@ -1,7 +1,8 @@
 /**
- * Holding a colour in the pen pill and dragging it off the pill removes it,
- * as an app leaves the Dock. The geometry is `swatch-drag-model.ts`; this is
- * the input and the drawing.
+ * Holding a colour in the pen pill and dragging it along the row puts it
+ * elsewhere there; dragging it off the pill removes it, as an app leaves the
+ * Dock. The geometry is `swatch-drag-model.ts`; this is the input and the
+ * drawing.
  *
  * - **Finger and Pencil:** touch events, as `page-drag.ts` reorders pages
  *   (CLAUDE.md ledger, "Finger drags in a scrolling panel"): rest on the
@@ -13,19 +14,29 @@
  * - **Mouse:** the same hold, on pointer events.
  *
  * While held, a copy of the disc follows the pointer and the colour fades
- * where it was; the copy shrinks once it is clear of the pill. Let go there
- * and `onRemove` runs; anywhere else it goes back. The click a hold ends in
- * is swallowed, so it does not also pick the colour.
+ * where it stands, the others making room as it moves past them; the copy
+ * shrinks once it is clear of the pill, and the row is as it was. Let go
+ * there and `onRemove` runs; on the pill, `onMove` with the order shown. The
+ * click a hold ends in is swallowed, so it does not also pick the colour.
+ *
+ * The others move round the held swatch, which never leaves the page itself:
+ * on Android a touch ends when the element it began on does.
  */
 
 import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
-import { offBar } from "./swatch-drag-model";
+import { type SlotPoint, edgeScroll, nearestSlot, offBar } from "./swatch-drag-model";
 import { docOf, winOf } from "./host-window";
 
 export interface SwatchDragOptions {
   /** The pill: a colour let go clear of it leaves the row. */
   bar: () => HTMLElement;
   onRemove: () => void;
+  /** The swatches that can change places, this one among them, in the order shown. */
+  movable: () => HTMLElement[];
+  /** The row they stand in, scrolled when the colour is held at an end of it. */
+  row: () => HTMLElement;
+  /** Let go in another place: the same swatches, in their new order. */
+  onMove: (order: HTMLElement[]) => void;
 }
 
 /** How long after a hold ends its click is swallowed, ms. */
@@ -41,25 +52,80 @@ export function bindSwatchDrag(swatch: HTMLElement, options: SwatchDragOptions):
   /** The pill's box, measured once at the lift: it stays put while a colour is held. */
   let barBox: DOMRect | null = null;
   let off = false;
+  let row: HTMLElement | null = null;
+  let rowBox: DOMRect | null = null;
+  /** The swatches as they stood at the lift, and as they stand now. */
+  let before: HTMLElement[] = [];
+  let order: HTMLElement[] = [];
+  /** Where each place is, less the row's scroll: measured at the lift, as the places stay put. */
+  let slots: SlotPoint[] = [];
+  let at = { x: 0, y: 0 };
+  let frame = 0;
+
+  /** Put this swatch at place `to`, the others round it. */
+  const stand = (to: number): void => {
+    if (order.indexOf(swatch) === to) return;
+    const others = before.filter((each) => each !== swatch);
+    for (const each of others.slice(0, to)) swatch.before(each);
+    for (const each of others.slice(to).reverse()) swatch.after(each);
+    order = [...others.slice(0, to), swatch, ...others.slice(to)];
+  };
 
   // Only the place is written per move, and nothing is measured: a layout
   // read between style writes on every move made the drag stutter.
   const place = (x: number, y: number): void => {
     if (!ghost) return;
+    at = { x, y };
     ghost.setCssStyles({ translate: `${x}px ${y}px` });
     const nowOff = barBox !== null && offBar(barBox, x, y);
     if (nowOff !== off) ghost.toggleClass("is-off", (off = nowOff));
+    if (off) stand(before.indexOf(swatch));
+    else if (slots.length > 1) {
+      stand(nearestSlot(slots, x + (row?.scrollLeft ?? 0), y + (row?.scrollTop ?? 0)));
+    }
+  };
+
+  /** While held at an end of a row that hides more, the row goes on that way. */
+  const scrollOn = (): void => {
+    frame = 0;
+    if (!ghost || !row || !rowBox) return;
+    if (!off) {
+      const left = row.scrollLeft;
+      const top = row.scrollTop;
+      if (row.scrollWidth > row.clientWidth) {
+        row.scrollLeft = left + edgeScroll(at.x, rowBox.left, rowBox.right);
+      }
+      if (row.scrollHeight > row.clientHeight) {
+        row.scrollTop = top + edgeScroll(at.y, rowBox.top, rowBox.bottom);
+      }
+      if (row.scrollLeft !== left || row.scrollTop !== top) place(at.x, at.y);
+    }
+    frame = winOf(swatch).requestAnimationFrame(scrollOn);
   };
 
   const lift = (x: number, y: number): void => {
     timer = 0;
+    if (!swatch.isConnected) return;
     barBox = options.bar().getBoundingClientRect();
     off = false;
+    row = options.row();
+    rowBox = row.getBoundingClientRect();
+    before = options.movable();
+    order = [...before];
+    const { scrollLeft, scrollTop } = row;
+    slots = before.map((each) => {
+      const box = each.getBoundingClientRect();
+      return {
+        x: (box.left + box.right) / 2 + scrollLeft,
+        y: (box.top + box.bottom) / 2 + scrollTop,
+      };
+    });
     ghost = docOf(swatch).body.createDiv({ cls: "goodobsidian-swatch-ghost" });
     // The disc's own colour: the one inline style, as the swatch has.
     ghost.setCssStyles({ backgroundColor: getComputedStyle(swatch).backgroundColor });
     swatch.addClass("is-lifted");
     place(x, y);
+    frame = winOf(swatch).requestAnimationFrame(scrollOn);
   };
 
   const end = (x: number, y: number, cancelled: boolean): void => {
@@ -71,9 +137,13 @@ export function bindSwatchDrag(swatch: HTMLElement, options: SwatchDragOptions):
     ghost = null;
     swatch.removeClass("is-lifted");
     swallowUntil = Date.now() + SWALLOW_CLICK_MS;
+    if (frame) winOf(swatch).cancelAnimationFrame(frame);
+    frame = 0;
     const box = barBox;
     barBox = null;
-    if (!cancelled && box && offBar(box, x, y)) options.onRemove();
+    if (cancelled) stand(before.indexOf(swatch));
+    else if (box && offBar(box, x, y)) options.onRemove();
+    else if (order.some((each, i) => each !== before[i])) options.onMove(order);
   };
 
   const press = (x: number, y: number): void => {

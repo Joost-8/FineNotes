@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  EDGE_SCROLL_PX,
   OFF_BAR_PX,
+  edgeScroll,
   hiddenEnds,
+  nearestSlot,
   offBar,
   pageScroll,
   scrollToShow,
@@ -21,6 +24,31 @@ describe("a swatch dragged off the pen pill", () => {
     expect(offBar(bar, 300, 50 - OFF_BAR_PX - 1)).toBe(true);
     expect(offBar(bar, 99 - OFF_BAR_PX, 70)).toBe(true);
     expect(offBar(bar, 501 + OFF_BAR_PX, 70)).toBe(true);
+  });
+});
+
+describe("a swatch dragged along its row (#523)", () => {
+  const row = [0, 1, 2, 3].map((i) => ({ x: 20 + i * 40, y: 20 }));
+
+  it("is over the nearest place, past either end too", () => {
+    expect(nearestSlot(row, 65, 30)).toBe(1);
+    expect(nearestSlot(row, 85, 0)).toBe(2);
+    expect(nearestSlot(row, -50, 20)).toBe(0);
+    expect(nearestSlot(row, 900, 20)).toBe(3);
+    expect(nearestSlot([], 0, 0)).toBe(-1);
+  });
+
+  it("finds its place in the upright pill's grid", () => {
+    const grid = [...row, ...row.map(({ x }) => ({ x, y: 60 }))];
+    expect(nearestSlot(grid, 62, 55)).toBe(5);
+    expect(nearestSlot(grid, 62, 35)).toBe(1);
+  });
+
+  it("scrolls the row only when held at one of its ends", () => {
+    expect(edgeScroll(100 + EDGE_SCROLL_PX - 1, 100, 400)).toBeLessThan(0);
+    expect(edgeScroll(400 - EDGE_SCROLL_PX + 1, 100, 400)).toBeGreaterThan(0);
+    expect(edgeScroll(250, 100, 400)).toBe(0);
+    expect(edgeScroll(101, 100, 150)).toBe(0);
   });
 });
 

@@ -677,6 +677,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "colourOff",
   },
   {
+    id: "penReorderColours",
+    area: "toolbar",
+    title: "Reorder the pen's colours",
+    words: "move colour, rearrange swatches, sort colours, colour order, favourite colour first",
+    what: "Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.",
+    where: "Toolbar › Pen › pen options pill › hold a swatch and drag it along the row",
+    settings: ["penColors"],
+  },
+  {
     id: "colourPicker",
     area: "toolbar",
     title: "Colour picker",
