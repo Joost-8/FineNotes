@@ -8,7 +8,9 @@
  * fingers that were down at once. Two taps of the same size, close in time
  * and place, make a double tap; the second tap then starts afresh, so a
  * triple tap is one double tap and a stray single, never two. With
- * "Tap once" chosen (discussion #522) every tap is told by itself instead.
+ * "Tap once" chosen (discussion #522) a sure tap is told by itself instead; a
+ * doubtful one (`sure`) still needs its second, so a resting hand, a small
+ * pinch or a gesture of the system's never undoes by itself.
  *
  * A finger the browser cancels counts as lifted. On Android the system claims
  * three-finger touches for its own gestures (a three-finger screenshot swipe,
@@ -20,11 +22,19 @@
  * PURE: no DOM. Positions are client px, times are event timestamps (ms).
  */
 
+import { PALM_CONTACT_PX } from "./finger-hold";
+
 /** A tap lasts at most this long, first finger down to last finger up. */
 export const MULTI_TAP_MAX_MS = 300;
 
 /** A finger that slides further than this (screen px) makes the group a scroll, not a tap. */
 export const MULTI_TAP_SLOP_PX = 24;
+
+/** With one tap enough: a finger that moved further than this (screen px) may be a small pinch or scroll. */
+export const SURE_TAP_SLOP_PX = 8;
+
+/** With one tap enough: fingers this soon after the pen (ms) may be the writing hand settling. */
+export const SURE_TAP_PEN_QUIET_MS = 600;
 
 /** The second tap must land within this long of the first one lifting. */
 export const DOUBLE_TAP_GAP_MS = 350;
@@ -68,10 +78,16 @@ interface Group {
   slid: boolean;
   pen: boolean;
   cancelled: boolean;
+  /** The furthest any finger moved, screen px. */
+  drift: number;
+  /** The widest contact any finger reported, CSS px. */
+  contact: number;
 }
 
 interface Tap {
   fingers: number;
+  /** Meant as a tap beyond doubt, so with one tap enough it needs no second. */
+  sure: boolean;
   start: number;
   end: number;
   x: number;
@@ -90,10 +106,12 @@ export class MultiFingerTap {
     private readonly onReport?: (report: TapReport) => void,
     /** One tap is enough, read live (discussion #522). */
     private readonly single: () => boolean = () => false,
+    /** When a pen last did anything, on the fingers' clock; `null` before the first. */
+    private readonly lastPenAt: () => number | null = () => null,
   ) {}
 
-  /** A finger landed. */
-  down(id: number, x: number, y: number, t: number): void {
+  /** A finger landed, `contact` CSS px wide (0 unknown). */
+  down(id: number, x: number, y: number, t: number, contact = 0): void {
     if (this.group && t - this.group.start > STALE_GROUP_MS) this.abandon(t);
     if (!this.group) {
       this.group = {
@@ -104,6 +122,8 @@ export class MultiFingerTap {
         slid: false,
         pen: false,
         cancelled: false,
+        drift: 0,
+        contact: 0,
       };
     }
     const group = this.group;
@@ -111,13 +131,16 @@ export class MultiFingerTap {
     group.down.set(id, touch);
     group.landed.push(touch);
     group.peak = Math.max(group.peak, group.down.size);
+    group.contact = Math.max(group.contact, contact);
   }
 
   /** A finger moved; a slide past the slop makes the group a scroll. */
   move(id: number, x: number, y: number): void {
     const group = this.group;
     const touch = group?.down.get(id);
-    if (group && touch && Math.hypot(x - touch.x0, y - touch.y0) > MULTI_TAP_SLOP_PX) {
+    if (!group || !touch) return;
+    group.drift = Math.max(group.drift, Math.hypot(x - touch.x0, y - touch.y0));
+    if (group.drift > MULTI_TAP_SLOP_PX) {
       group.slid = true;
       this.last = null;
     }
@@ -136,7 +159,7 @@ export class MultiFingerTap {
         : ms > MULTI_TAP_MAX_MS
           ? "slow"
           : "tap";
-    const paired = this.settle(outcome === "tap" ? finish(group, t) : null);
+    const paired = this.settle(outcome === "tap" ? finish(group, t, this.sure(group)) : null);
     this.report(group, ms, paired ? "double" : outcome);
   }
 
@@ -154,6 +177,22 @@ export class MultiFingerTap {
   penDown(): void {
     if (this.group) this.group.pen = true;
     this.last = null;
+  }
+
+  /**
+   * Whether a tap is one beyond doubt: two or three fingers that hardly
+   * moved, none taken by the system, none as wide as a palm, and not just
+   * after the pen.
+   */
+  private sure(group: Group): boolean {
+    const pen = this.lastPenAt();
+    return (
+      group.peak <= 3 &&
+      !group.cancelled &&
+      group.drift <= SURE_TAP_SLOP_PX &&
+      group.contact <= PALM_CONTACT_PX &&
+      (pen === null || group.start - pen >= SURE_TAP_PEN_QUIET_MS)
+    );
   }
 
   /** Drop a group whose last lift never came. */
@@ -178,7 +217,7 @@ export class MultiFingerTap {
     const last = this.last;
     this.last = null;
     if (!tap || tap.fingers < 2) return false;
-    if (this.single()) {
+    if (tap.sure && this.single()) {
       this.onTap(tap.fingers);
       return false;
     }
@@ -197,7 +236,7 @@ export class MultiFingerTap {
 }
 
 /** A group that qualified as a tap, with its size and centre. */
-function finish(group: Group, end: number): Tap {
+function finish(group: Group, end: number, sure: boolean): Tap {
   let x = 0;
   let y = 0;
   for (const touch of group.landed) {
@@ -205,7 +244,7 @@ function finish(group: Group, end: number): Tap {
     y += touch.y0;
   }
   const n = group.landed.length;
-  return { fingers: group.peak, start: group.start, end, x: x / n, y: y / n };
+  return { fingers: group.peak, sure, start: group.start, end, x: x / n, y: y / n };
 }
 
 /** A one-finger tap that did nothing on the page: where, and when it lifted. */

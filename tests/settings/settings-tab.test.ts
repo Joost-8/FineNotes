@@ -841,6 +841,12 @@ describe("which rows show", () => {
       expect(stored()).toEqual(switches);
       expect(tab.getControlValue("fingerTapUndo")).toBe(choice);
     }
+    // A tip's own switch says on or off, and leaves the number of taps alone.
+    await tab.setControlValue("fingerTapUndo", "once");
+    await tab.setControlValue("fingerTapUndo", false);
+    expect(tab.getControlValue("fingerTapUndo")).toBe("off");
+    await tab.setControlValue("fingerTapUndo", true);
+    expect(tab.getControlValue("fingerTapUndo")).toBe("once");
   });
 
   it("switching update checks tells the marks at once, and checks when switched on", async () => {

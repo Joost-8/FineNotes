@@ -13,6 +13,8 @@ import {
   MULTI_TAP_MAX_MS,
   MULTI_TAP_SLOP_PX,
   MultiFingerTap,
+  SURE_TAP_PEN_QUIET_MS,
+  SURE_TAP_SLOP_PX,
   STALE_GROUP_MS,
   type TapReport,
 } from "../../src/input/multi-finger-tap";
@@ -77,6 +79,61 @@ describe("MultiFingerTap", () => {
     tapAt(tap, 1, end + 900, { id0: 60 });
     expect(fired).toEqual([2, 2, 3]);
     expect(outcomes).toEqual(["tap", "tap", "tap", "slow", "slid", "pen"]);
+  });
+
+  it("with one tap enough, still asks a doubtful tap for its second (#522)", () => {
+    let pen: number | null = null;
+    const fired: number[] = [];
+    const make = (): MultiFingerTap =>
+      new MultiFingerTap(
+        (fingers) => fired.push(fingers),
+        undefined,
+        () => true,
+        () => pen,
+      );
+    const twice = (one: (tap: MultiFingerTap, t: number, id0: number) => void): number[][] => {
+      const tap = make();
+      fired.length = 0;
+      one(tap, 1000, 1);
+      const first = [...fired];
+      one(tap, 1300, 10);
+      return [first, [...fired]];
+    };
+    // The writing hand settling just after the pen lifted.
+    pen = 1000 - SURE_TAP_PEN_QUIET_MS + 1;
+    const settling = make();
+    tapAt(settling, 2, 1000);
+    expect(fired).toEqual([]);
+    tapAt(make(), 2, 1001);
+    expect(fired).toEqual([2]);
+    pen = null;
+    // A small pinch or scroll.
+    const pinch = twice((tap, t, id0) => {
+      tap.down(id0, 200, 300, t);
+      tap.down(id0 + 1, 400, 300, t + 5);
+      tap.move(id0 + 1, 400 + SURE_TAP_SLOP_PX + 1, 300);
+      tap.up(id0, t + 150);
+      tap.up(id0 + 1, t + 155);
+    });
+    expect(pinch).toEqual([[], [2]]);
+    // A palm's wide contact, and fingers the system took (a screenshot swipe).
+    const palm = twice((tap, t, id0) => {
+      tap.down(id0, 200, 300, t, 120);
+      tap.down(id0 + 1, 260, 300, t + 5, 20);
+      tap.up(id0, t + 100);
+      tap.up(id0 + 1, t + 105);
+    });
+    expect(palm).toEqual([[], [2]]);
+    const taken = twice((tap, t, id0) => {
+      for (let i = 0; i < 3; i++) tap.down(id0 + i, 200 + i * 60, 300, t + i);
+      for (let i = 0; i < 3; i++) tap.cancel(id0 + i, t + 55);
+    });
+    expect(taken).toEqual([[], [3]]);
+    // Four fingers or more are never one sure tap.
+    const tap = make();
+    fired.length = 0;
+    tapAt(tap, 5, 5000);
+    expect(fired).toEqual([]);
   });
 
   it("reports a three-finger double tap", () => {

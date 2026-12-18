@@ -219,7 +219,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Undo with two fingers",
     words:
       "two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo",
-    what: "Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same; Off switches both off.",
+    what: "Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same, but right after the pen, or when the fingers moved, it still waits for a second tap; Off switches both off.",
     where: "Settings › Writing › Undo with two fingers",
     notes: "Does nothing while the notebook is read-only.",
     seen: "two finger double tap does not undo, accidental undo",

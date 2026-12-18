@@ -2411,7 +2411,12 @@ export default class GoodObsidianPlugin extends Plugin {
       state = markShown(state, rule, day);
       const feature = featureById(rule.id);
       surface.showTextHint(
-        t(rule.text),
+        // With one tap enough, the hint must not teach two: that undoes twice.
+        t(
+          rule.id === "undo" && this.settings.fingerUndoOnce
+            ? "notebooks.nudge.undoOnce"
+            : rule.text,
+        ),
         () => undefined,
         feature ? () => this.showFeature(feature) : undefined,
       );

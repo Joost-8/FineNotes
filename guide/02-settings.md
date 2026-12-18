@@ -64,7 +64,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Undo with two fingers
 
 - **Id:** `settingFingerUndo`
-- **What:** Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same; Off switches both off.
+- **What:** Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same, but right after the pen, or when the fingers moved, it still waits for a second tap; Off switches both off.
 - **Where:** Settings › Writing › Undo with two fingers
 - **Notes:** Does nothing while the notebook is read-only.
 - **Words:** two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo

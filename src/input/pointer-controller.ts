@@ -302,6 +302,7 @@ export class PointerController {
       (fingers) => listener.onFingerTap?.(fingers),
       (report) => listener.onFingerTapReport?.(report),
       () => options.fingerTapsOnce?.() === true,
+      () => this.penSeenAt,
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),
@@ -790,7 +791,8 @@ export class PointerController {
   private fingerDown(event: PointerEvent, at: PointerEvent): void {
     const { pointerId } = event;
     // Every finger counts towards a tap, also one the scroll gesture leaves out.
-    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp);
+    const contact = Math.max(event.width || 0, event.height || 0);
+    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp, contact);
     if (this.fingers.down(pointerId, at.clientX, at.clientY, at.timeStamp)) {
       // Capture, so a fast swipe that leaves the pane still scrolls it.
       this.element.setPointerCapture(pointerId);

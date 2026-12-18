@@ -1016,8 +1016,9 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     }
     if (key === "fingerTapUndo") {
       // One choice, two switches: whether fingers undo, and whether one tap does.
-      this.plugin.settings.fingerTapUndo = value !== "off";
-      this.plugin.settings.fingerUndoOnce = value === "once";
+      // Its tip's own switch (`setSetting`) says only on or off.
+      this.plugin.settings.fingerTapUndo = value !== "off" && value !== false;
+      if (typeof value === "string") this.plugin.settings.fingerUndoOnce = value === "once";
       await this.plugin.saveSettings();
       return;
     }
