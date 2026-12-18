@@ -3,12 +3,17 @@
  * Wayland tablet whole strokes came in one move, after the lift).
  *
  * Chromium hands a page its pointer moves once a frame, and at once when the
- * pointer lifts. So a stroke in one late move was held either before the page
- * (the window system, the browser) or in the page, waiting for a frame that
- * did not come. `pointerrawupdate` is not held for a frame, so the two tell
- * apart: raw events all along but a long gap between frames is the second.
+ * pointer lifts; `pointerrawupdate` is not held for a frame. Read together:
  *
- * It listens only while the overlay is on: raw events cost a wake-up each.
+ * - raw events all along, a long wait between frames: the moves waited in the
+ *   page, for a frame that did not come.
+ * - `late` (an event's own time to its arrival) long, frames short: the stroke
+ *   was held before the page. `late` trusts the system's event times.
+ * - everything long: the page itself was busy.
+ *
+ * A pen resting on the glass also makes a long raw wait. It listens only
+ * while the overlay is on: raw events cost a wake-up each, and it asks for a
+ * frame all through a stroke, which may itself hide a missing one.
  */
 
 /** Counts a stroke's arrivals by the clock on arrival. PURE. */
@@ -44,10 +49,13 @@ export class HeldInput {
   private readonly raw = new ArrivalGaps();
   private pointer: number | null = null;
   private frame = 0;
-  private readonly win: Window;
+  /** The window that owes `frame`: a notebook can move to another. */
+  private win: Window | null = null;
+  private late = 0;
+  private readonly hasRaw: boolean;
 
   constructor(private readonly el: HTMLElement) {
-    this.win = el.ownerDocument.defaultView ?? window;
+    this.hasRaw = "onpointerrawupdate" in el;
     el.addEventListener("pointerdown", this.onDown, { capture: true, passive: true });
     el.addEventListener("pointerrawupdate", this.onRaw, { capture: true, passive: true });
     el.addEventListener("pointerup", this.onEnd, { capture: true, passive: true });
@@ -55,16 +63,21 @@ export class HeldInput {
   }
 
   destroy(): void {
-    this.win.cancelAnimationFrame(this.frame);
+    this.win?.cancelAnimationFrame(this.frame);
     this.el.removeEventListener("pointerdown", this.onDown, { capture: true });
     this.el.removeEventListener("pointerrawupdate", this.onRaw, { capture: true });
     this.el.removeEventListener("pointerup", this.onEnd, { capture: true });
     this.el.removeEventListener("pointercancel", this.onEnd, { capture: true });
   }
 
-  /** This stroke's raw events and frames, each as how many and the longest wait between two. */
+  /**
+   * This stroke's raw events ("-" where there are none to hear) and frames,
+   * each as how many and the longest wait between two, and how late its
+   * latest event came.
+   */
   line(): string {
-    return `held raw=${this.raw.text()} frames=${this.frames.text()}`;
+    const raw = this.hasRaw ? this.raw.text() : "-";
+    return `held raw=${raw} frames=${this.frames.text()} late=${Math.round(this.late)}ms`;
   }
 
   private readonly onDown = (event: PointerEvent): void => {
@@ -73,18 +86,23 @@ export class HeldInput {
     const now = performance.now();
     this.frames.start(now);
     this.raw.start(now);
-    this.win.cancelAnimationFrame(this.frame);
-    this.frame = this.win.requestAnimationFrame(this.onFrame);
+    this.late = Math.max(0, now - event.timeStamp);
+    this.win?.cancelAnimationFrame(this.frame);
+    this.win = this.el.ownerDocument.defaultView;
+    this.frame = this.win?.requestAnimationFrame(this.onFrame) ?? 0;
   };
 
   private readonly onRaw = (event: Event): void => {
-    if ((event as PointerEvent).pointerId === this.pointer) this.raw.add(performance.now());
+    if ((event as PointerEvent).pointerId !== this.pointer) return;
+    const now = performance.now();
+    this.raw.add(now);
+    this.late = Math.max(this.late, now - event.timeStamp);
   };
 
   private readonly onFrame = (): void => {
     if (this.pointer === null) return;
     this.frames.add(performance.now());
-    this.frame = this.win.requestAnimationFrame(this.onFrame);
+    this.frame = this.win?.requestAnimationFrame(this.onFrame) ?? 0;
   };
 
   private readonly onEnd = (event: PointerEvent): void => {
@@ -93,5 +111,6 @@ export class HeldInput {
     const now = performance.now();
     this.frames.close(now);
     this.raw.close(now);
+    this.late = Math.max(this.late, now - event.timeStamp);
   };
 }
