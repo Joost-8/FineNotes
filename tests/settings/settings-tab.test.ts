@@ -520,7 +520,7 @@ describe("the rows", () => {
       ["writing", "Pens", "Start with", "render"],
       ["writing", "Pens", "Saved pens", "render"],
       ...DEFAULT_PEN_NAMES.map((name) => ["writing", "Pens", name, "render"]),
-      ["writing", "Gestures", "Two-finger double-tap to undo", "toggle:fingerTapUndo"],
+      ["writing", "Gestures", "Undo with two fingers", "dropdown:fingerTapUndo"],
       ["writing", "Gestures", "Lasso takes what it touches", "toggle:lassoTouches"],
       ["writing", "Gestures", "Drag to size text boxes", "toggle:textDragSize"],
       ["writing", "Stylus", "Stylus side button", "render"],
@@ -825,6 +825,22 @@ describe("which rows show", () => {
       vi.unstubAllGlobals();
     }
     expect(opened).toEqual(["obsidian://show-plugin?id=finenotes"]);
+  });
+
+  it("undo with two fingers is one choice over two stored switches (#522)", async () => {
+    const plugin = makePlugin({});
+    const { tab } = makeTab(plugin);
+    const stored = () => [plugin.settings.fingerTapUndo, plugin.settings.fingerUndoOnce];
+    expect(tab.getControlValue("fingerTapUndo")).toBe("twice");
+    for (const [choice, switches] of [
+      ["once", [true, true]],
+      ["off", [false, false]],
+      ["twice", [true, false]],
+    ] as const) {
+      await tab.setControlValue("fingerTapUndo", choice);
+      expect(stored()).toEqual(switches);
+      expect(tab.getControlValue("fingerTapUndo")).toBe(choice);
+    }
   });
 
   it("switching update checks tells the marks at once, and checks when switched on", async () => {

@@ -1709,7 +1709,6 @@
   "settings.savedPens.restoreMessage": "Các bút đã lưu của bạn sẽ được thay bằng tám cây bút gốc của FineNotes.",
   "settings.savedPens.restore": "Khôi phục",
   "settings.savedPens.penLabel": "Bút {number}: {label}",
-  "settings.fingerTapUndo.name": "Chạm đúp hai ngón để hoàn tác",
   "settings.fingerTapUndo.desc": "Ba ngón để làm lại.",
   "settings.textDragSize.name": "Kéo để chọn cỡ khung văn bản",
   "settings.textDragSize.info": "Với công cụ Văn bản, kéo trên trang để vẽ cỡ của khung văn bản mới. Khi tắt, mỗi khung mới tự vừa với chữ khi bạn gõ. Chạm một lần vẫn tạo được khung trong cả hai trường hợp.",

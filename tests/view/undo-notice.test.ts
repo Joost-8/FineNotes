@@ -59,10 +59,10 @@ describe("the undo notice", () => {
 
   it("names the step for a finger double tap too, once", () => {
     const s = surface({ label: "Erase" }, null);
-    run(s, "fingerDoubleTap", 2);
+    run(s, "tapUndoes", 2);
     expect(s.flashReadout).toHaveBeenCalledTimes(1);
     expect(s.flashReadout).toHaveBeenCalledWith("Undid: Erase", expect.any(Number));
-    run(s, "fingerDoubleTap", 3);
+    run(s, "tapUndoes", 3);
     expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to redo");
   });
 });

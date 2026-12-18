@@ -1709,7 +1709,6 @@
   "settings.savedPens.restoreMessage": "保存したペンは、FineNotes標準の8本に置き換えられます。",
   "settings.savedPens.restore": "戻す",
   "settings.savedPens.penLabel": "ペン {number}: {label}",
-  "settings.fingerTapUndo.name": "2本指ダブルタップで元に戻す",
   "settings.fingerTapUndo.desc": "3本指でやり直し。",
   "settings.textDragSize.name": "ドラッグでテキストボックスのサイズを決める",
   "settings.textDragSize.info": "テキストツールで、ページ上をドラッグして新しいテキストボックスのサイズを決めます。オフの場合、新しいボックスは入力に合わせて広がります。タップならどちらでもボックスを作れます。",

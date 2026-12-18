@@ -51,6 +51,34 @@ describe("MultiFingerTap", () => {
     expect(fired).toEqual([2]);
   });
 
+  it("with one tap enough, reports each tap, and no slide, hold or tap under a pen (#522)", () => {
+    const fired: number[] = [];
+    const outcomes: string[] = [];
+    const tap = new MultiFingerTap(
+      (fingers) => fired.push(fingers),
+      (report) => outcomes.push(report.outcome),
+      () => true,
+    );
+    let end = tapAt(tap, 2, 1000);
+    end = tapAt(tap, 2, end + 100, { id0: 10 });
+    end = tapAt(tap, 3, end + 100, { id0: 20 });
+    expect(fired).toEqual([2, 2, 3]);
+    end = tapAt(tap, 2, end + 100, { id0: 30, hold: MULTI_TAP_MAX_MS + 1 });
+    tap.down(40, 200, 300, end + 100);
+    tap.down(41, 260, 300, end + 110);
+    tap.move(40, 200 + MULTI_TAP_SLOP_PX + 1, 300);
+    tap.up(40, end + 150);
+    tap.up(41, end + 160);
+    tap.down(50, 200, 300, end + 400);
+    tap.down(51, 260, 300, end + 410);
+    tap.penDown();
+    tap.up(50, end + 450);
+    tap.up(51, end + 460);
+    tapAt(tap, 1, end + 900, { id0: 60 });
+    expect(fired).toEqual([2, 2, 3]);
+    expect(outcomes).toEqual(["tap", "tap", "tap", "slow", "slid", "pen"]);
+  });
+
   it("reports a three-finger double tap", () => {
     const { tap, fired } = recogniser();
     const end = tapAt(tap, 3, 1000);

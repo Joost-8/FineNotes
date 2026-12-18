@@ -7,7 +7,8 @@
  * was short and no finger slid; a pen landing voids it. Its size is the most
  * fingers that were down at once. Two taps of the same size, close in time
  * and place, make a double tap; the second tap then starts afresh, so a
- * triple tap is one double tap and a stray single, never two.
+ * triple tap is one double tap and a stray single, never two. With
+ * "Tap once" chosen (discussion #522) every tap is told by itself instead.
  *
  * A finger the browser cancels counts as lifted. On Android the system claims
  * three-finger touches for its own gestures (a three-finger screenshot swipe,
@@ -83,10 +84,12 @@ export class MultiFingerTap {
   private last: Tap | null = null;
 
   constructor(
-    /** A double tap with this many fingers (2 or 3) was made. */
-    private readonly onDoubleTap: (fingers: number) => void,
+    /** A double tap (or, with `single`, a tap) with this many fingers (2 or 3) was made. */
+    private readonly onTap: (fingers: number) => void,
     /** Every finished group of two or more fingers, and what it was. */
     private readonly onReport?: (report: TapReport) => void,
+    /** One tap is enough, read live (discussion #522). */
+    private readonly single: () => boolean = () => false,
   ) {}
 
   /** A finger landed. */
@@ -175,13 +178,17 @@ export class MultiFingerTap {
     const last = this.last;
     this.last = null;
     if (!tap || tap.fingers < 2) return false;
+    if (this.single()) {
+      this.onTap(tap.fingers);
+      return false;
+    }
     if (
       last &&
       last.fingers === tap.fingers &&
       tap.start - last.end <= DOUBLE_TAP_GAP_MS &&
       Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE_PX
     ) {
-      this.onDoubleTap(tap.fingers);
+      this.onTap(tap.fingers);
       return true;
     }
     this.last = tap;

@@ -1297,6 +1297,8 @@ export interface InkSurfaceCallbacks {
   textDragSize?: () => boolean;
   /** Whether a two-finger double tap undoes and a three-finger one redoes. */
   fingerTapUndo?: () => boolean;
+  /** One tap undoes, not two (`settings.fingerUndoOnce`). */
+  fingerUndoOnce?: () => boolean;
   /** "Lasso takes what it touches" (settings, on unless it says false): any part of a stroke inside takes it. Read live. */
   lassoAnyPart?: () => boolean;
   /**
@@ -3594,6 +3596,7 @@ export class InkSurface {
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
+        fingerTapsOnce: () => this.callbacks.fingerUndoOnce?.() === true,
       },
     );
     input.attach();
@@ -9941,7 +9944,7 @@ export class InkSurface {
       }
       this.requestFrame();
     },
-    onFingerDoubleTap: (fingers) => this.fingerDoubleTap(fingers),
+    onFingerTap: (fingers) => this.tapUndoes(fingers),
     onFingerContact: (width, height) => {
       if (this.fingerHold.active) this.fingerHold.noteContact(width, height);
     },
@@ -9973,10 +9976,10 @@ export class InkSurface {
   };
 
   /**
-   * Two fingers double-tapped: undo; three: redo (GoodNotes' gestures). The
-   * result shows briefly in the readout pill, as a zoom's percentage does.
+   * Two fingers double-tapped (or tapped once, `fingerUndoOnce`): undo;
+   * three: redo (GoodNotes' gestures). The result shows briefly in the readout pill, as a zoom's percentage does.
    */
-  private fingerDoubleTap(fingers: number): void {
+  private tapUndoes(fingers: number): void {
     if (this.callbacks.fingerTapUndo?.() === false) return;
     if (this.callbacks.isLocked?.() === true) return;
     const redo = fingers >= 3;
@@ -11525,7 +11528,7 @@ export class InkSurface {
     onMove: (coalesced) => this.zoomStrokeMove(coalesced),
     onEnd: (sample) => this.zoomStrokeEnd(sample),
     onCancel: () => this.zoomStrokeCancel(),
-    onFingerDoubleTap: (fingers) => this.pointerCallbacks.onFingerDoubleTap?.(fingers),
+    onFingerTap: (fingers) => this.pointerCallbacks.onFingerTap?.(fingers),
     onFingerTapReport: (report) => this.pointerCallbacks.onFingerTapReport?.(report),
     onDebug: (record) => this.pointerCallbacks.onDebug?.(record),
   };

@@ -2057,7 +2057,6 @@
   "settings.savedPens.restoreMessage": "Cuirtear ocht bpeann FineNotes féin in ionad do phinn shábháilte.",
   "settings.savedPens.restore": "Athchuir",
   "settings.savedPens.penLabel": "Peann {number}: {label}",
-  "settings.fingerTapUndo.name": "Dhá thapáil le dhá mhéar chun cealú",
   "settings.fingerTapUndo.desc": "Trí mhéar chun athdhéanamh.",
   "settings.textDragSize.name": "Tarraing chun boscaí téacs a mhéadú",
   "settings.textDragSize.info": "Leis an uirlis Téacs, tarraing ar an leathanach chun méid bosca téacs nua a tharraingt. As, oireann gach bosca nua dá théacs de réir mar a chlóscríobhann tú. Déanann tapáil bosca ar aon nós.",

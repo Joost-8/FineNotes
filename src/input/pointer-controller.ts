@@ -182,7 +182,7 @@ export interface PointerControllerCallbacks {
   /** Fewer than two fingers remain. */
   onPinchEnd?(): void;
   /** A double tap with two or three fingers (`multi-finger-tap.ts`). */
-  onFingerDoubleTap?(fingers: number): void;
+  onFingerTap?(fingers: number): void;
   /** Every touch of two or more fingers and what it counted as, for the debug HUD. */
   onFingerTapReport?(report: TapReport): void;
   /** A finger reported its contact size, CSS px (on landing and as it moves). */
@@ -231,6 +231,8 @@ export interface PointerControllerOptions {
   pixelRatio?: () => number;
   /** Whether `onDebug` needs tilt/whole-pixel detail (only when the debug HUD is open). */
   debugDetail?: () => boolean;
+  /** `onFingerTap` hears every tap of two or three fingers, not only a double one (discussion #522). */
+  fingerTapsOnce?: () => boolean;
 }
 
 const PHASES = [
@@ -297,8 +299,9 @@ export class PointerController {
   ) {
     this.fingers = new FingerGesture(listener);
     this.taps = new MultiFingerTap(
-      (fingers) => listener.onFingerDoubleTap?.(fingers),
+      (fingers) => listener.onFingerTap?.(fingers),
       (report) => listener.onFingerTapReport?.(report),
+      () => options.fingerTapsOnce?.() === true,
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),

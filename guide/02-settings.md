@@ -61,15 +61,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `savedPens`
 - **Tip:** `savedPens`
 
-### Two-finger double-tap to undo
+### Undo with two fingers
 
 - **Id:** `settingFingerUndo`
-- **What:** Double-tap with two fingers to undo; with three fingers to redo. On by default.
-- **Where:** Settings › Writing › Two-finger double-tap to undo
+- **What:** Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same; Off switches both off.
+- **Where:** Settings › Writing › Undo with two fingers
 - **Notes:** Does nothing while the notebook is read-only.
-- **Words:** two finger tap, double tap undo, three finger redo, finger undo, gesture undo
+- **Words:** two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo
 - **Seen as:** two finger double tap does not undo, accidental undo
-- **Settings:** `fingerTapUndo`
+- **Settings:** `fingerTapUndo`, `fingerUndoOnce`
 - **Tip:** `undo`
 
 ### Lasso takes what it touches

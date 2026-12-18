@@ -49,7 +49,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "double tap, double-tap, squeeze, pencil pro, apple pencil 2, switch tool pencil, pencil gesture, barrel roll",
     what: "Apple Pencil double-tap and squeeze do not work in FineNotes: Obsidian's web view on the iPad does not pass them to plugins. Instead: two-finger double-tap undoes (three fingers redo), Pen gestures (scribble to erase, circle to lasso, hold to snap shapes) save switching tools, and the bar's buttons switch tools in one tap.",
     where:
-      "Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Two-finger double-tap to undo.",
+      "Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Undo with two fingers.",
     settings: ["fingerTapUndo"],
   },
   {
@@ -216,13 +216,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "settingFingerUndo",
     area: "settings",
-    title: "Two-finger double-tap to undo",
-    words: "two finger tap, double tap undo, three finger redo, finger undo, gesture undo",
-    what: "Double-tap with two fingers to undo; with three fingers to redo. On by default.",
-    where: "Settings › Writing › Two-finger double-tap to undo",
+    title: "Undo with two fingers",
+    words:
+      "two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo",
+    what: "Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same; Off switches both off.",
+    where: "Settings › Writing › Undo with two fingers",
     notes: "Does nothing while the notebook is read-only.",
     seen: "two finger double tap does not undo, accidental undo",
-    settings: ["fingerTapUndo"],
+    settings: ["fingerTapUndo", "fingerUndoOnce"],
     feature: "undo",
   },
   {
@@ -1778,7 +1779,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Two-finger double tap to undo, three to redo",
     words: "undo, redo, two finger tap, three finger tap, gesture undo",
     what: 'Double tap with two fingers to undo; with three fingers to redo. A readout says what was undone, or "Nothing to undo".',
-    where: 'Anywhere on the page. Settings › "Two-finger double-tap to undo".',
+    where: 'Anywhere on the page. Settings › "Undo with two fingers".',
     notes: "touch only",
     settings: ["fingerTapUndo"],
     feature: "undo",

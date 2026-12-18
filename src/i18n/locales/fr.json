@@ -1796,7 +1796,6 @@
   "settings.savedPens.restoreMessage": "Vos stylos enregistrés sont remplacés par les huit d'origine de FineNotes.",
   "settings.savedPens.restore": "Rétablir",
   "settings.savedPens.penLabel": "Stylo {number} : {label}",
-  "settings.fingerTapUndo.name": "Double toucher à deux doigts pour annuler",
   "settings.fingerTapUndo.desc": "Trois doigts rétablissent.",
   "settings.textDragSize.name": "Glisser pour dimensionner les zones de texte",
   "settings.textDragSize.info": "Avec l'outil Texte, faites glisser sur la page pour dessiner la taille d'une nouvelle zone de texte. Désactivé, chaque nouvelle zone s'ajuste à son texte pendant la saisie. Un simple toucher crée une zone dans les deux cas.",

@@ -1796,7 +1796,6 @@
   "settings.savedPens.restoreMessage": "As suas canetas guardadas são substituídas pelas oito do FineNotes.",
   "settings.savedPens.restore": "Repor",
   "settings.savedPens.penLabel": "Caneta {number}: {label}",
-  "settings.fingerTapUndo.name": "Toque duplo com dois dedos para anular",
   "settings.fingerTapUndo.desc": "Três dedos refazem.",
   "settings.textDragSize.name": "Arrastar para dimensionar caixas de texto",
   "settings.textDragSize.info": "Com a ferramenta de texto, arraste na página para desenhar o tamanho de uma nova caixa de texto. Desligado, cada nova caixa ajusta-se ao texto à medida que escreve. Um toque cria uma caixa de qualquer forma.",

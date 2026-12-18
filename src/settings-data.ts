@@ -399,6 +399,8 @@ export interface GoodObsidianSettings {
   keepOptionsAcrossTools: boolean;
   /** Double-tap with two fingers to undo, with three to redo. */
   fingerTapUndo: boolean;
+  /** With `fingerTapUndo`: one tap is enough instead of two (discussion #522). */
+  fingerUndoOnce: boolean;
   /** Read handwriting on this device: search, titles and links from ink. */
   handwritingOnDevice: boolean;
   /**
@@ -734,6 +736,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   returnToPenAfterUse: false,
   keepOptionsAcrossTools: false,
   fingerTapUndo: true,
+  fingerUndoOnce: false,
   handwritingOnDevice: true,
   replayInk: true,
   checkHandwrittenWords: false,

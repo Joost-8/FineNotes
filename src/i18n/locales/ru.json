@@ -1970,7 +1970,6 @@
   "settings.savedPens.restoreMessage": "Ваши сохранённые ручки будут заменены восемью ручками FineNotes.",
   "settings.savedPens.restore": "Вернуть",
   "settings.savedPens.penLabel": "Ручка {number}: {label}",
-  "settings.fingerTapUndo.name": "Отмена двойным касанием двух пальцев",
   "settings.fingerTapUndo.desc": "Тремя пальцами — повтор.",
   "settings.textDragSize.name": "Размер текстового поля перетаскиванием",
   "settings.textDragSize.info": "С инструментом «Текст» проведите по странице, чтобы задать размер нового текстового поля. Если выключено, каждое новое поле подстраивается под текст по мере набора. Касание создаёт поле в любом случае.",

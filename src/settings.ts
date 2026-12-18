@@ -234,6 +234,17 @@ function readerNames() {
   } as const;
 }
 
+type FingerUndo = "twice" | "once" | "off";
+
+/** How two fingers undo: two taps, as in Goodnotes, one, or not at all (discussion #522). */
+function fingerUndoChoices(): Record<FingerUndo, string> {
+  return {
+    twice: t("settings.fingerUndo.twice"),
+    once: t("settings.fingerUndo.once"),
+    off: t("common.off"),
+  };
+}
+
 /** "Updates": how a newer FineNotes is told, as its dropdown names the choices. */
 function updateChoices() {
   return {
@@ -241,6 +252,12 @@ function updateChoices() {
     dot: t("settings.updates.dot"),
     off: t("common.off"),
   } as const;
+}
+
+/** The "Undo with two fingers" choice its two stored switches add up to. */
+function fingerUndoOf(settings: GoodObsidianSettings): FingerUndo {
+  if (settings.fingerTapUndo === false) return "off";
+  return settings.fingerUndoOnce ? "once" : "twice";
 }
 
 /** The "Updates" choice the two stored switches add up to. */
@@ -965,6 +982,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
 
   override getControlValue(key: string): unknown {
     if (key === "checkForUpdates") return updateChoiceOf(this.plugin.settings);
+    if (key === "fingerTapUndo") return fingerUndoOf(this.plugin.settings);
     if (key === "handwritingOnDevice") {
       return handwritingReaderOf(this.plugin.settings, this.ownModelHere());
     }
@@ -994,6 +1012,13 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       this.plugin.updates.changed();
       if (on) void this.plugin.updates.check();
       this.update();
+      return;
+    }
+    if (key === "fingerTapUndo") {
+      // One choice, two switches: whether fingers undo, and whether one tap does.
+      this.plugin.settings.fingerTapUndo = value !== "off";
+      this.plugin.settings.fingerUndoOnce = value === "once";
+      await this.plugin.saveSettings();
       return;
     }
     if (key === "handwritingOnDevice") {
@@ -1251,11 +1276,12 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
         t("settings.writing.gesturesHeading"),
         [
           this.art(
-            toggle(
+            dropdown(
               "fingerTapUndo",
-              t("settings.fingerTapUndo.name"),
+              t("settings.fingerUndo.name"),
               t("settings.fingerTapUndo.desc"),
-              ["undo", "redo", "gesture", "fingers", "tap"],
+              fingerUndoChoices(),
+              ["undo", "redo", "gesture", "fingers", "tap", "double tap", "single tap"],
             ),
             "undo",
           ),

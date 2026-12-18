@@ -738,6 +738,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           this.syncFingerScroll();
         },
         fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
+        fingerUndoOnce: () => plugin.settings.fingerUndoOnce === true,
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,
