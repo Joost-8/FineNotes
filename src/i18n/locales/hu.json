@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Minden oldal",
   "notebooks.pdfImport.selectedPages": "Kijelölt oldalak",
   "notebooks.pdfImport.range": "Oldaltartomány",
-  "notebooks.pdfImport.rangeInfo": "Például: 1-3, 5. Az oldalak a megadott sorrendben kerülnek importálásra.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importálás",
   "notebooks.pdfImport.stopped": "A PDF importálása leállt: a jegyzetfüzet már nem szerkeszthető.",
   "notebooks.pdfImport.failed": "FineNotes: a PDF-et nem sikerült importálni — {reason}",

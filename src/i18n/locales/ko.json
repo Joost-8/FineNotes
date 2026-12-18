@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "모든 페이지",
   "notebooks.pdfImport.selectedPages": "선택한 페이지",
   "notebooks.pdfImport.range": "페이지 범위",
-  "notebooks.pdfImport.rangeInfo": "예: 1-3, 5. 입력한 순서대로 가져와요.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "가져오기",
   "notebooks.pdfImport.stopped": "PDF 가져오기가 중지됐어요: 노트북을 더 이상 편집할 수 없어요.",
   "notebooks.pdfImport.failed": "FineNotes: PDF를 가져오지 못했어요 — {reason}",

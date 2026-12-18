@@ -523,8 +523,6 @@ export const notebooks = {
   "notebooks.pdfImport.allPages": "All pages",
   "notebooks.pdfImport.selectedPages": "Selected pages",
   "notebooks.pdfImport.range": "Page range",
-  "notebooks.pdfImport.rangeInfo": "For example: 1-3, 5. Pages are imported in the order entered.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Import",
   "notebooks.pdfImport.room": "Room for notes",
   "notebooks.pdfImport.roomNone": "None",

@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Alle Seiten",
   "notebooks.pdfImport.selectedPages": "Ausgewählte Seiten",
   "notebooks.pdfImport.range": "Seitenbereich",
-  "notebooks.pdfImport.rangeInfo": "Zum Beispiel: 1-3, 5. Die Seiten werden in der eingegebenen Reihenfolge importiert.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importieren",
   "notebooks.pdfImport.stopped": "PDF-Import gestoppt: Das Notizbuch steht nicht mehr zur Bearbeitung zur Verfügung.",
   "notebooks.pdfImport.failed": "FineNotes: Das PDF konnte nicht importiert werden – {reason}",

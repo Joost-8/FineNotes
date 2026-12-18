@@ -1366,8 +1366,6 @@
   "notebooks.pdfImport.allPages": "Toate paginile",
   "notebooks.pdfImport.selectedPages": "Paginile selectate",
   "notebooks.pdfImport.range": "Interval de pagini",
-  "notebooks.pdfImport.rangeInfo": "De exemplu: 1-3, 5. Paginile sunt importate în ordinea introdusă.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importă",
   "notebooks.pdfImport.stopped": "Importul PDF s-a oprit: caietul nu mai este disponibil pentru editare.",
   "notebooks.pdfImport.failed": "FineNotes: nu s-a putut importa PDF-ul — {reason}",

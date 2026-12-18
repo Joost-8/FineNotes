@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Tüm sayfalar",
   "notebooks.pdfImport.selectedPages": "Seçilen sayfalar",
   "notebooks.pdfImport.range": "Sayfa aralığı",
-  "notebooks.pdfImport.rangeInfo": "Örneğin: 1-3, 5. Sayfalar girildiği sırayla içe aktarılır.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "İçe aktar",
   "notebooks.pdfImport.stopped": "PDF içe aktarma durdu: defter artık düzenlemeye uygun değil.",
   "notebooks.pdfImport.failed": "FineNotes: PDF içe aktarılamadı — {reason}",

@@ -11,6 +11,7 @@ import type { Ruling } from "../model/document";
 import { sizeGeometry } from "../model/templates";
 import { arrangePdfPage } from "./arrange-host";
 import { PdfImportModal } from "./pdf-import-modal";
+import { pdfPagePreviews } from "./pdf-page-choice";
 
 /** What the dialog chose: the PDF's pages (0-based) and the room each gets. */
 export interface PdfNotebookPick {
@@ -51,6 +52,7 @@ export function askPdfNotebook(
       undefined,
       {
         create: true,
+        previews: pdfPagePreviews(options.bytes, options.sizes, options.name),
         arrange: (first, initial) =>
           arrangePdfPage({
             app,

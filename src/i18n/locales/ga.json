@@ -1500,8 +1500,6 @@
   "notebooks.pdfImport.allPages": "Gach leathanach",
   "notebooks.pdfImport.selectedPages": "Leathanaigh roghnaithe",
   "notebooks.pdfImport.range": "Raon leathanach",
-  "notebooks.pdfImport.rangeInfo": "Mar shampla: 1-3, 5. Iompórtáiltear leathanaigh san ord a chuirtear isteach iad.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Iompórtáil",
   "notebooks.pdfImport.stopped": "Stopadh an t-iompórtáil PDF: níl an leabhar nótaí ar fáil le cur in eagar a thuilleadh.",
   "notebooks.pdfImport.failed": "FineNotes: níorbh fhéidir an PDF a iompórtáil — {reason}",

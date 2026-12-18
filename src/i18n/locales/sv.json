@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Alla sidor",
   "notebooks.pdfImport.selectedPages": "Valda sidor",
   "notebooks.pdfImport.range": "Sidintervall",
-  "notebooks.pdfImport.rangeInfo": "Till exempel: 1-3, 5. Sidorna importeras i den ordning de anges.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importera",
   "notebooks.pdfImport.stopped": "PDF-importen stoppades: anteckningsboken är inte längre tillgänglig för redigering.",
   "notebooks.pdfImport.failed": "FineNotes: kunde inte importera PDF — {reason}",

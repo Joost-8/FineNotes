@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Totes les pàgines",
   "notebooks.pdfImport.selectedPages": "Pàgines seleccionades",
   "notebooks.pdfImport.range": "Interval de pàgines",
-  "notebooks.pdfImport.rangeInfo": "Per exemple: 1-3, 5. Les pàgines s'importen en l'ordre indicat.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importa",
   "notebooks.pdfImport.stopped": "La importació del PDF s'ha aturat: el quadern ja no està disponible per editar.",
   "notebooks.pdfImport.failed": "FineNotes: no s'ha pogut importar el PDF — {reason}",

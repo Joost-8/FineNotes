@@ -212,6 +212,7 @@ import {
 } from "../model/paper-library";
 import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
+import { pdfPagePreviews } from "./pdf-page-choice";
 import { PdfTabStrip, PdfTabsPopover, type StripTab } from "./pdf-tab-strip";
 import {
   LAST_TABS_KEY,
@@ -10151,6 +10152,7 @@ export class InkView extends TextFileView {
               label: name,
             }),
           placed: place !== undefined,
+          previews: pdfPagePreviews(bytes, pages, name),
         },
       ).open();
     } catch (error) {

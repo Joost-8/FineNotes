@@ -1,6 +1,7 @@
 import { type App, Modal, Notice, Setting, type TFile, setIcon } from "obsidian";
-import { allPages, parsePageRange } from "../export/page-range";
+import { allPages } from "../export/page-range";
 import { DialogKeyboard } from "./dialog-keyboard";
+import { PdfPageChoice, type PdfPagePreviews } from "./pdf-page-choice";
 import { VaultFilePicker } from "./vault-file-picker";
 import { errorMessage } from "../util/errors";
 import { t, tn } from "../i18n/translate";
@@ -38,6 +39,8 @@ export interface PdfImportOptions {
    * (FineNotes#443): the summary does not say "after the current page".
    */
   placed?: boolean;
+  /** The pages to look at under Selected pages; without them only the typed range. */
+  previews?: PdfPagePreviews;
 }
 
 /** Import PDF › From vault: the vault's folders, the PDFs in them, search on top (vault-file-picker.ts). */
@@ -64,7 +67,7 @@ export class VaultPdfSuggestModal extends VaultFilePicker {
  * them (discussion #383), before any attachment is saved or notebook changed.
  */
 export class PdfImportModal extends Modal {
-  private range = "";
+  private choice: PdfPageChoice | null = null;
   private all = true;
   private room: RoomPick = typeof lastRoom === "string" ? lastRoom : "arrange";
   private arranged: ArrangedRoom | null = typeof lastRoom === "string" ? null : lastRoom;
@@ -160,28 +163,45 @@ export class PdfImportModal extends Modal {
     });
   }
 
-  /** Which pages to write on: all, or a range. */
+  /** Which pages to write on: all, or those ticked or typed. */
   private choosePages(): void {
     this.keyboard = new DialogKeyboard(this.modalEl);
-    new Setting(this.contentEl).setName(t("notebooks.pdfImport.pages")).addDropdown((dropdown) =>
-      dropdown
-        .addOption("all", t("notebooks.pdfImport.allPages"))
-        .addOption("custom", t("notebooks.pdfImport.selectedPages"))
-        .onChange((value) => {
-          this.all = value === "all";
-          row.settingEl.toggle(!this.all);
-        }),
+    const name = t("notebooks.pdfImport.pages");
+    const row = new Setting(this.contentEl).setName(name);
+    const choice = new PdfPageChoice(
+      this.contentEl,
+      this.total,
+      this.options.previews,
+      this.keyboard,
     );
-    const row = new Setting(this.contentEl)
-      .setName(t("notebooks.pdfImport.range"))
-      .setDesc(t("notebooks.pdfImport.rangeInfo"));
-    row.settingEl.toggle(false);
-    row.addText((field) => {
-      field.setPlaceholder(t("notebooks.pdfImport.rangePlaceholder")).onChange((value) => {
-        this.range = value;
-      });
-      this.keyboard?.watch(field.inputEl, row.settingEl);
+    this.choice = choice;
+    const seg = row.controlEl.createDiv({
+      cls: "goodobsidian-segmented goodobsidian-pdf-import-scope",
     });
+    seg.setAttribute("role", "radiogroup");
+    seg.setAttribute("aria-label", name);
+    const scopes = [
+      { all: true, label: t("notebooks.pdfImport.allPages") },
+      { all: false, label: t("notebooks.pdfImport.selectedPages") },
+    ].map(({ all, label }) => {
+      const button = seg.createEl("button", { cls: "clickable-icon", text: label });
+      button.setAttribute("role", "radio");
+      button.addEventListener("click", () => {
+        if (this.busy) return;
+        this.all = all;
+        sync();
+      });
+      return { all, button };
+    });
+    const sync = (): void => {
+      for (const { all, button } of scopes) {
+        button.toggleClass("is-active", all === this.all);
+        button.setAttribute("aria-checked", String(all === this.all));
+      }
+      this.modalEl.toggleClass("is-choosing-pages", !this.all && !!this.options.previews);
+      choice.show(!this.all);
+    };
+    sync();
     this.chooseRoom();
     new Setting(this.contentEl)
       .addButton((button) =>
@@ -195,7 +215,7 @@ export class PdfImportModal extends Modal {
             if (this.busy) return;
             const result = this.all
               ? { ok: true as const, pages: allPages(this.total) }
-              : parsePageRange(this.range, this.total, "import");
+              : choice.read();
             if (!result.ok) {
               new Notice(result.error);
               return;
@@ -267,6 +287,8 @@ export class PdfImportModal extends Modal {
 
   override onClose(): void {
     this.keyboard?.end();
+    this.choice?.destroy();
+    this.choice = null;
     this.contentEl.empty();
   }
 }

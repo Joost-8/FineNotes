@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "সব পাতা",
   "notebooks.pdfImport.selectedPages": "নির্বাচিত পাতা",
   "notebooks.pdfImport.range": "পাতার পরিসর",
-  "notebooks.pdfImport.rangeInfo": "যেমন: 1-3, 5। পাতাগুলো আপনার লেখা ক্রমে ইমপোর্ট হয়।",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "ইমপোর্ট",
   "notebooks.pdfImport.stopped": "PDF ইমপোর্ট থেমে গেছে: নোটবুক আর সম্পাদনার জন্য নেই।",
   "notebooks.pdfImport.failed": "FineNotes: PDF ইমপোর্ট করা যায়নি — {reason}",

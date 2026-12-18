@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Kaikki sivut",
   "notebooks.pdfImport.selectedPages": "Valitut sivut",
   "notebooks.pdfImport.range": "Sivualue",
-  "notebooks.pdfImport.rangeInfo": "Esimerkiksi: 1-3, 5. Sivut tuodaan syötetyssä järjestyksessä.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Tuo",
   "notebooks.pdfImport.stopped": "PDF:n tuonti pysähtyi: muistikirja ei ole enää muokattavissa.",
   "notebooks.pdfImport.failed": "FineNotes: PDF:ää ei voitu tuoda – {reason}",

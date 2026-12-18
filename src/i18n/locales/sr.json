@@ -1366,8 +1366,6 @@
   "notebooks.pdfImport.allPages": "Све странице",
   "notebooks.pdfImport.selectedPages": "Изабране странице",
   "notebooks.pdfImport.range": "Опсег страница",
-  "notebooks.pdfImport.rangeInfo": "На пример: 1-3, 5. Странице се увозе редоследом којим су унете.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Увези",
   "notebooks.pdfImport.stopped": "Увоз PDF-а је заустављен: бележница више није доступна за уређивање.",
   "notebooks.pdfImport.failed": "FineNotes: није могуће увести PDF — {reason}",

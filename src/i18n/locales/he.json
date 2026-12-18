@@ -1366,8 +1366,6 @@
   "notebooks.pdfImport.allPages": "כל העמודים",
   "notebooks.pdfImport.selectedPages": "עמודים נבחרים",
   "notebooks.pdfImport.range": "טווח עמודים",
-  "notebooks.pdfImport.rangeInfo": "למשל: 1-3, 5. העמודים מיובאים בסדר שבו הוזנו.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "ייבוא",
   "notebooks.pdfImport.stopped": "ייבוא ה-PDF נעצר: המחברת כבר לא זמינה לעריכה.",
   "notebooks.pdfImport.failed": "FineNotes: לא ניתן היה לייבא את ה-PDF — {reason}",

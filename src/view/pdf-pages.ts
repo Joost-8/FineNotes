@@ -109,3 +109,51 @@ export async function rasterizePdfFirstPage(
     await doc.destroy().catch(() => undefined);
   }
 }
+
+/**
+ * A PDF's pages drawn small, for choosing among them: opened at the first
+ * page asked for and kept open, so each next one costs only its own drawing.
+ */
+export class PdfPreviews {
+  private doc: Promise<PdfDocumentLike> | null = null;
+  private disposed = false;
+
+  constructor(
+    private readonly bytes: ArrayBuffer,
+    private readonly label?: string,
+  ) {}
+
+  readonly paint = async (
+    canvas: HTMLCanvasElement,
+    index: number,
+    cssWidth: number,
+  ): Promise<void> => {
+    if (this.disposed) return;
+    this.doc ??= this.open();
+    const page = await (await this.doc).getPage(index + 1);
+    const ratio = Math.min(2, canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: (cssWidth * ratio) / Math.max(1, base.width) });
+    canvas.width = Math.max(1, Math.round(viewport.width));
+    canvas.height = Math.max(1, Math.round(viewport.height));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    page.cleanup?.();
+  };
+
+  readonly dispose = (): void => {
+    this.disposed = true;
+    void this.doc?.then((doc) => doc.destroy()).catch(() => undefined);
+    this.doc = null;
+  };
+
+  private async open(): Promise<PdfDocumentLike> {
+    const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
+    // A copy: pdf.js may take the buffer it is given, and these bytes are saved later.
+    const data = new Uint8Array(this.bytes.slice(0));
+    return openPdf(lib.getDocument({ data, ...pdfAssets() }), this.label);
+  }
+}

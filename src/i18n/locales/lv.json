@@ -1262,8 +1262,6 @@
   "notebooks.pdfImport.allPages": "Visas lappuses",
   "notebooks.pdfImport.selectedPages": "Atlasītās lappuses",
   "notebooks.pdfImport.range": "Lappušu diapazons",
-  "notebooks.pdfImport.rangeInfo": "Piemēram: 1-3, 5. Lappuses tiek importētas ievadītajā secībā.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importēt",
   "notebooks.pdfImport.stopped": "PDF importēšana apturēta: klade vairs nav pieejama rediģēšanai.",
   "notebooks.pdfImport.failed": "FineNotes: neizdevās importēt PDF — {reason}",

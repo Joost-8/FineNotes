@@ -1433,8 +1433,6 @@
   "notebooks.pdfImport.allPages": "Все страницы",
   "notebooks.pdfImport.selectedPages": "Выбранные страницы",
   "notebooks.pdfImport.range": "Диапазон страниц",
-  "notebooks.pdfImport.rangeInfo": "Например: 1-3, 5. Страницы импортируются в том порядке, в каком введены.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Импортировать",
   "notebooks.pdfImport.stopped": "Импорт PDF остановлен: блокнот больше не доступен для редактирования.",
   "notebooks.pdfImport.failed": "FineNotes: не удалось импортировать PDF — {reason}",
