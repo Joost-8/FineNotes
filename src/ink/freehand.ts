@@ -25,7 +25,7 @@
  */
 
 import { type InkTip, POINT_STRIDE } from "../model/document";
-import { chiselPolygons } from "./chisel";
+import { chiselPolygons, flatBands } from "./chisel";
 import { tiltFactor } from "./tilt";
 
 /** How a pen draws. */
@@ -105,6 +105,8 @@ export interface InkRun {
    * polygons `chiselPolygons` makes of the polyline, `width` tall.
    */
   chisel?: boolean;
+  /** With `chisel`, a straight line: its ends stand square to it (`flatBands`). */
+  straight?: boolean;
 }
 
 /**
@@ -415,7 +417,7 @@ function centrelineRuns(pts: readonly number[], width: number, chisel: boolean):
   if (n === 0) return [];
   const xy: number[] = [];
   for (let i = 0; i < n; i++) xy.push(pts[i * 3], pts[i * 3 + 1]);
-  if (chisel) return [{ width, pts: xy, chisel }];
+  if (chisel) return [{ width, pts: xy, chisel, straight: true }];
   const closed =
     n > 2 &&
     Math.abs(pts[0] - pts[(n - 1) * 3]) < 1e-6 &&
@@ -438,7 +440,8 @@ export interface PathSink {
 export function traceRun(sink: PathSink, run: InkRun): void {
   const { pts } = run;
   if (run.chisel) {
-    for (const polygon of chiselPolygons(pts, run.width)) {
+    const polygons = run.straight ? flatBands(pts, run.width) : chiselPolygons(pts, run.width);
+    for (const polygon of polygons) {
       sink.moveTo(polygon[0], polygon[1]);
       for (let i = 2; i + 1 < polygon.length; i += 2) sink.lineTo(polygon[i], polygon[i + 1]);
       sink.closePath();
