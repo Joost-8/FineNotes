@@ -15425,7 +15425,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
-    if (picked && this.selection) this.pickUp = picked;
+    if (picked && (this.selection || this.imageSel)) this.pickUp = picked;
     else if (picked) this.dropPickUpOf(picked);
   }
 
@@ -16296,8 +16296,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!note) return actions;
     // A sticky note is paper, not a picture: its colour in place of the
     // crop and the opacity, which a note has no use for.
+    // Folded, nor for a flip nobody would see.
+    const folded = isFolded(sel.image);
     const pictureOnly = (id: string): boolean =>
-      id === "crop" || id === "crop-image" || id.startsWith("opacity-");
+      id === "crop" ||
+      id === "crop-image" ||
+      id.startsWith("opacity-") ||
+      (folded && id.startsWith("flip-"));
     const colour: SelectionAction = {
       id: "note-colour",
       icon: "palette",
@@ -16310,7 +16315,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       },
     };
     // Goodnotes' Collapse: the note folds away to its icon; a tap opens it.
-    const folded = isFolded(sel.image);
     const fold: SelectionAction = {
       id: "note-fold",
       icon: folded ? "maximize-2" : "minimize-2",
@@ -16549,7 +16553,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => this.startCellEdit(sel.pageId, table, { row: 0, col: 0 }),
       });
     }
-    const coloured = [...sel.strokes, ...(sel.equations ?? [])];
+    const coloured = [...shownOf(sel).strokes, ...(sel.equations ?? [])];
     if (menu.colour && coloured.length > 0) {
       const first = coloured[0].color;
       // First in the bar, a disc of its colour opening the colour panel
@@ -17581,8 +17585,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const sel = this.liveImageSelection();
     if (!sel) return false;
     clipboard.put(
-      { strokes: this.noteInk(sel), images: [sel.image], textBoxes: [] },
-      imageBounds(transformOf(sel.image)),
+      { strokes: this.noteInk(sel), images: [sel.image], textBoxes: this.noteText(sel) },
+      imageBounds(shownFrame(sel.image)),
     );
     // A note is no file: there is no picture for the system clipboard.
     if (!sel.image.sticky) this.callbacks.onCopyImage?.(sel.image);
@@ -17602,7 +17606,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.applyCommand(
       new RemoveElements(
         sel.pageId,
-        { strokes: this.noteInk(sel), images: [sel.image], textBoxes: [] },
+        { strokes: this.noteInk(sel), images: [sel.image], textBoxes: this.noteText(sel) },
         t("common.cut"),
       ),
     );
@@ -17865,9 +17869,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const pad = STICKER_PAD;
     const width = Math.max(1, bounds.maxX - bounds.minX + 2 * pad);
     const height = Math.max(1, bounds.maxY - bounds.minY + 2 * pad);
+    // Each picture its own id: a note's ink is drawn on the note it names.
+    let pictures = 0;
     const ids = {
       stroke: () => "s",
-      image: () => "i",
+      image: () => `i${pictures++}`,
       textBox: () => "t",
       table: () => "g",
       graph: () => "f",
@@ -19242,19 +19248,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private recolorSelection(color: string): void {
     const sel = this.liveSelection();
     const equations = sel?.equations ?? [];
-    if (!sel || (sel.strokes.length === 0 && equations.length === 0)) return;
+    // Ink folded away in a note keeps its colour.
+    const strokes = sel ? shownOf(sel).strokes : [];
+    if (!sel || (strokes.length === 0 && equations.length === 0)) return;
     if (this.callbacks.isLocked?.()) return;
-    const all = [...sel.strokes, ...equations];
+    const all = [...strokes, ...equations];
     if (all.every((element) => element.color === color)) return;
     const parts: Command[] = [];
-    if (sel.strokes.length > 0) parts.push(new RecolorStrokes(sel.pageId, sel.strokes, color));
+    if (strokes.length > 0) parts.push(new RecolorStrokes(sel.pageId, strokes, color));
     if (equations.length > 0) parts.push(new RecolorEquations(sel.pageId, equations, color));
     this.history.push(
       this.doc,
       parts.length === 1 ? parts[0] : new CompositeCommand(parts[0].label, parts),
     );
     const box = this.boxForPage(sel.pageId);
-    const bounds = selectionBounds(sel.strokes, [], equations.map(graphFrame));
+    const bounds = selectionBounds(strokes, [], equations.map(graphFrame));
     // A colour is not part of a stroke's cached outline: re-rasterise.
     if (box && bounds) this.renderer?.invalidateRegion(box.index, bounds);
     this.renderDry();
@@ -19443,10 +19451,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     };
   }
 
-  /** The selected picture as a selection of its own, a sticky note with its ink. */
+  /** The selected picture as a selection of its own, a sticky note with its ink; a folded one is not turned. */
   private pictureAsSelection(): GroupSelection | null {
     const picked = this.liveImageSelection();
-    if (!picked) return null;
+    if (!picked || isFolded(picked.image)) return null;
     return {
       pageId: picked.pageId,
       strokes: this.noteInk(picked),
@@ -22519,7 +22527,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!box || !page || this.callbacks.isLocked?.()) return null;
     const p = this.toPage(box, at);
     const note = foldedNoteAt(page, p.x, p.y);
-    return note ? { pageId: page.id, note } : null;
+    if (!note || !isMirror(note)) return note ? { pageId: page.id, note } : null;
+    // Carried over a join, it shows here but is the other page's.
+    const owner = findOwner(this.doc, this.pageLayout, "images", note);
+    return owner ? { pageId: owner.page.id, note: owner.element } : null;
   }
 
   /**

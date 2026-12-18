@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { moveShown, shownFrame, shownOf, tapOpensNote } from "../../src/canvas/folded-note";
 import { boxInLasso, polygonOf, selectionBounds } from "../../src/canvas/lasso";
-import type { ImageElement, Stroke, TextBoxElement } from "../../src/model/document";
+import {
+  type ImageElement,
+  type InkDocument,
+  type Stroke,
+  type TextBoxElement,
+  blankPage,
+} from "../../src/model/document";
+import { duplicateImage } from "../../src/model/images";
+import { ReorientElements, ScaleElements } from "../../src/model/selection-commands";
 import { FOLDED_SIDE, foldedFrame, newStickyNote } from "../../src/model/sticky-notes";
 
 const PAGE = { width: 1024, height: 1448 };
@@ -93,5 +101,50 @@ describe("a folded sticky note in the lasso (#533)", () => {
     expect(tapOpensNote({ image: note(true), lifted: true })).toBe(false);
     expect(tapOpensNote({ image: note(true), lifted: false, crowded: true })).toBe(false);
     expect(tapOpensNote({ image: note(false), lifted: false })).toBe(false);
+  });
+});
+
+describe("a folded sticky note in a selection that is flipped or resized (#533)", () => {
+  function setUp() {
+    const page = blankPage("p1", PAGE);
+    const elements = { strokes: [ink("n1")], images: [note(true)], textBoxes: [text("n1")] };
+    page.strokes.push(...elements.strokes);
+    page.images.push(...elements.images);
+    page.textBoxes.push(...elements.textBoxes);
+    const doc = { version: 3, view: {}, pages: [page] } as unknown as InkDocument;
+    return { doc, page, elements, before: JSON.stringify(page) };
+  }
+
+  it("lands its icon where the mirror puts it, the hidden note moved along whole", () => {
+    const { doc, page, elements, before } = setUp();
+    const flip = new ReorientElements("p1", elements, { kind: "flip", axis: "x" }, 365, 420);
+    flip.apply(doc);
+    // The icon's middle, 320, mirrored about 365.
+    expect(foldedFrame(page.images[0]).x + FOLDED_SIDE / 2).toBe(410);
+    expect(page.images[0]).toMatchObject({ x: 390, y: 400, w: 240, h: 240 });
+    expect(page.images[0].flipX).toBeUndefined();
+    expect(page.strokes[0].pts.slice(0, 2)).toEqual([590, 600]);
+    expect(page.textBoxes[0]).toMatchObject({ x: 410, y: 450 });
+    flip.invert(doc);
+    expect(JSON.stringify(page)).toBe(before);
+  });
+
+  it("goes along with a resize, and opens at its own size", () => {
+    const { doc, page, elements, before } = setUp();
+    const scale = new ScaleElements("p1", elements, 300, 400, 3);
+    scale.apply(doc);
+    expect(page.images[0]).toMatchObject({ x: 340, y: 440, w: 240, h: 240 });
+    expect(page.strokes[0]).toMatchObject({ size: 2, pts: [540, 640, 0.5, 560, 660, 0.5] });
+    expect(page.textBoxes[0]).toMatchObject({ x: 360, y: 490, w: 200, fontSize: 16 });
+    scale.invert(doc);
+    expect(JSON.stringify(page)).toBe(before);
+  });
+
+  it("is duplicated beside itself in the page's corner, not on top of itself", () => {
+    const { doc, page } = setUp();
+    const corner = note(true, { x: 850, y: 1300 });
+    const copy = duplicateImage(doc, page.geometry, corner);
+    expect(copy.x).toBeGreaterThan(corner.x);
+    expect(copy.y).toBeGreaterThan(corner.y);
   });
 });
