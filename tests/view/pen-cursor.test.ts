@@ -81,31 +81,47 @@ describe("cursorSize", () => {
 });
 
 describe("cursorFor: the pen and the Shape tool", () => {
-  it("is a dot filled with the ink colour, rimmed in white and ringed in faint dark", () => {
+  const outline = { outline: true };
+
+  it("is the ink alone by default: one filled circle, no rim, no ring", () => {
     const svg = svgOf(cursorFor("pen", "#2563eb", 10).url);
+    expect(svg).toContain("r='5' fill='#2563eb' stroke='none'");
+    expect(svg.match(/<circle/g)).toHaveLength(1);
+    expect(svg).not.toContain("stroke='#fff'");
+    expect(svg).not.toContain("rgba(0,0,0,0.35)");
+    expect(sizeOf(svg)).toEqual({ w: 10, h: 10 });
+  });
+
+  it("with its outline, is rimmed in white and ringed in faint dark", () => {
+    const svg = svgOf(cursorFor("pen", "#2563eb", 10, outline).url);
     expect(svg).toContain("fill='#2563eb'");
     expect(svg).toContain("stroke='#fff'");
     expect(svg).toContain("stroke='rgba(0,0,0,0.35)'");
     expect(svg).toContain("r='5'");
   });
 
-  it("is as wide as the nib on screen, plus its rims", () => {
-    expect(sizeOf(svgOf(cursorFor("pen", "#000", 10).url))).toEqual({ w: 15, h: 15 });
-    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1).url)).w).toBe(MIN_CURSOR_PX + 5);
-    expect(sizeOf(svgOf(cursorFor("pen", "#000", 999).url)).w).toBe(MAX_CURSOR_PX + 5);
+  it("is as wide as the nib on screen, plus its rims when outlined", () => {
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 10, outline).url))).toEqual({ w: 15, h: 15 });
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1, outline).url)).w).toBe(MIN_CURSOR_PX + 5);
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 999, outline).url)).w).toBe(MAX_CURSOR_PX + 5);
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1).url)).w).toBe(MIN_CURSOR_PX);
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 999).url)).w).toBe(MAX_CURSOR_PX);
   });
 
   it("has its hotspot at the centre", () => {
-    for (const width of [3, 10, 11, 40, 200]) {
-      const cursor = cursorFor("pen", "#000", width);
+    for (const [width, outline] of [3, 10, 11, 40, 200].flatMap((w) => [
+      [w, true] as const,
+      [w, false] as const,
+    ])) {
+      const cursor = cursorFor("pen", "#000", width, { outline });
       const { w, h } = sizeOf(svgOf(cursor.url));
       expect(cursor.hotX).toBe(Math.floor(w / 2));
       expect(cursor.hotY).toBe(Math.floor(h / 2));
     }
   });
 
-  it("draws white ink too: the dark ring keeps it on white paper", () => {
-    const svg = svgOf(cursorFor("pen", "#ffffff", 8).url);
+  it("draws white ink too: with its outline, the dark ring keeps it on white paper", () => {
+    const svg = svgOf(cursorFor("pen", "#ffffff", 8, outline).url);
     expect(svg).toContain("fill='#ffffff'");
     expect(svg).toContain("rgba(0,0,0,0.35)");
   });
@@ -141,16 +157,20 @@ describe("cursorFor: the pen and the Shape tool", () => {
 });
 
 describe("cursorFor: the highlighter", () => {
-  it("is a circle as wide as it marks, see-through in its colour, rimmed in white", () => {
-    const svg = svgOf(cursorFor("highlighter", "#facc15", 24, { highlighterAlpha: 0.4 }).url);
+  it("is a circle as wide as it marks, see-through in its colour, rimmed in white when outlined", () => {
+    const look = { highlighterAlpha: 0.4, outline: true };
+    const svg = svgOf(cursorFor("highlighter", "#facc15", 24, look).url);
     expect(svg).toContain("r='12' fill='#facc15' fill-opacity='0.4'");
     expect(svg).toContain("stroke='#fff'");
     expect(svg).not.toContain("<rect");
     expect(sizeOf(svg)).toEqual({ w: 29, h: 29 });
+    const bare = svgOf(cursorFor("highlighter", "#facc15", 24, { highlighterAlpha: 0.4 }).url);
+    expect(bare).not.toContain("stroke='#fff'");
+    expect(sizeOf(bare)).toEqual({ w: 24, h: 24 });
   });
 
   it("is a slim upright bar with the chisel tip", () => {
-    const look = { highlighterAlpha: 0.4, chisel: true };
+    const look = { highlighterAlpha: 0.4, chisel: true, outline: true };
     const cursor = cursorFor("highlighter", "#facc15", 24, look);
     const svg = svgOf(cursor.url);
     expect(svg).toContain("<rect");
@@ -171,8 +191,11 @@ describe("cursorFor: the highlighter", () => {
   });
 
   it("with the chisel tip is at least 10 px tall, and never wider than 10 px", () => {
-    const chisel = { chisel: true };
+    const chisel = { chisel: true, outline: true };
     expect(sizeOf(svgOf(cursorFor("highlighter", "#ff0", 2, chisel).url)).h).toBe(10 + 5);
+    const bare = svgOf(cursorFor("highlighter", "#ff0", 2, { chisel: true }).url);
+    expect(sizeOf(bare)).toEqual({ w: 4, h: 10 });
+    expect(bare.match(/<rect/g)).toHaveLength(1);
     const big = sizeOf(svgOf(cursorFor("highlighter", "#ff0", 300, chisel).url));
     expect(big.h).toBe(MAX_CURSOR_PX + 5);
     expect(big.w).toBe(10 + 5);
@@ -186,22 +209,27 @@ describe("cursorFor: the highlighter", () => {
 });
 
 describe("cursorFor: under a hovering pen (discussion #400)", () => {
-  const hovering = { hovering: true };
+  const hovering = { hovering: true, outline: true };
 
-  it("is the nib's own size down to a 3 px dot, with a slim rim", () => {
+  it("is the nib's own size down to a 3 px dot, with a slim rim when outlined", () => {
     const thin = svgOf(cursorFor("pen", "#2563eb", 1.4, hovering).url);
     expect(thin).toContain(`r='${MIN_HOVER_PX / 2}'`);
     expect(thin).toContain("fill='#2563eb'");
     expect(sizeOf(thin)).toEqual({ w: 6, h: 6 });
     expect(sizeOf(svgOf(cursorFor("pen", "#000", 12, hovering).url)).w).toBe(15);
+    const bare = svgOf(cursorFor("pen", "#2563eb", 1.4, { hovering: true }).url);
+    expect(sizeOf(bare)).toEqual({ w: MIN_HOVER_PX, h: MIN_HOVER_PX });
+    expect(bare.match(/<circle/g)).toHaveLength(1);
     expect(cursorSize(4.4, true)).toBe(4);
     expect(cursorSize(Number.NaN, true)).toBe(MIN_HOVER_PX);
   });
 
   it("leaves the mouse's dot, the laser and the chisel as they are", () => {
-    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1.4).url)).w).toBe(MIN_CURSOR_PX + 5);
+    expect(sizeOf(svgOf(cursorFor("pen", "#000", 1.4, { outline: true }).url)).w).toBe(
+      MIN_CURSOR_PX + 5,
+    );
     expect(cursorFor("laser", "#22c55e", 2, hovering)).toEqual(cursorFor("laser", "#22c55e", 2));
-    const chisel = { chisel: true };
+    const chisel = { chisel: true, outline: true };
     expect(cursorFor("highlighter", "#ff0", 24, { ...hovering, ...chisel })).toEqual(
       cursorFor("highlighter", "#ff0", 24, chisel),
     );
@@ -253,7 +281,7 @@ describe("escaping for a CSS url()", () => {
   });
 
   it("writes a CSS cursor value with the hotspot and a fallback", () => {
-    const cursor = cursorFor("pen", "#000", 10);
+    const cursor = cursorFor("pen", "#000", 10, { outline: true });
     expect(cursorCss(cursor, "crosshair")).toBe(`url("${cursor.url}") 7 7, crosshair`);
   });
 });
@@ -290,7 +318,7 @@ describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
   });
 
   it("puts its middle on the pen, to the screen's own pixel", () => {
-    const cursor = cursorFor("pen", "#000", 11);
+    const cursor = cursorFor("pen", "#000", 11, { outline: true });
     expect([cursor.width, cursor.height]).toEqual([16, 16]);
     const at = (dpr: number) => hoverCursorOffset(100.4, 50.8, { left: 20, top: 10 }, cursor, dpr);
     expect(at(1)).toEqual({ x: 72, y: 33 });
@@ -318,7 +346,7 @@ describe("rimFor (discussion #404)", () => {
     expect(rimFor("#f5ff5f")).toBe("#1a1a1a");
   });
   it("draws a white pen's dot with the dark rim", () => {
-    const url = decodeURIComponent(cursorFor("pen", "#ffffff", 4).url);
+    const url = decodeURIComponent(cursorFor("pen", "#ffffff", 4, { outline: true }).url);
     expect(url).toContain("#1a1a1a");
   });
 });

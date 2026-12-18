@@ -538,6 +538,8 @@ export interface GoodObsidianSettings {
   simpleLookShow: SimplePart[];
   /** Prototype: the chrome's style (`look.ts`), `default` for today's. */
   lookStyle: string;
+  /** The iPad's clock and battery are hidden while Obsidian is open (`system-status-bar.ts`). On by default. */
+  hideStatusBar: boolean;
   /** Prototype: the chrome's colour palette (`look.ts`), `obsidian` to match the theme. */
   lookPalette: string;
   /** Notebooks and folders starred in the library, by vault path. Cleaned where read. */
@@ -563,6 +565,8 @@ export interface GoodObsidianSettings {
    * ink dot now); checked where read.
    */
   penCursor: PenCursorStyle;
+  /** The ink dot wears a rim and a faint ring (`pen-cursor.ts`); off, it is the ink alone. */
+  penCursorOutline: boolean;
   /**
    * Highlighter strokes are drawn as straight runs that bend only where the
    * pen turned, as GoodNotes draws them (`ink/straighten.ts`).
@@ -772,6 +776,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   simpleLookHinted: false,
   simpleLookShow: [],
   lookStyle: "default",
+  hideStatusBar: true,
   lookPalette: "obsidian",
   libraryStars: [],
   libraryHidden: [],
@@ -780,6 +785,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   barrelButton: "erase",
   stylusButtonClick: "pen-menu",
   penCursor: "ink",
+  penCursorOutline: false,
   straightHighlighter: true,
   highlighterSnapText: true,
   onlyStylusMode: false,
@@ -950,6 +956,8 @@ export interface PenPreferences {
    * the page (a phone or tablet whose pen hover the page does not draw).
    */
   cursor: PenCursorStyle | null;
+  /** {@link GoodObsidianSettings.penCursorOutline}. */
+  cursorOutline: boolean;
 }
 
 /**
@@ -1060,6 +1068,7 @@ export function penPreferencesOf(
     | "straightHighlighter"
     | "highlighterSnapText"
     | "penCursor"
+    | "penCursorOutline"
   >,
   platform?: CursorPlatform,
 ): PenPreferences {
@@ -1076,6 +1085,7 @@ export function penPreferencesOf(
       platform?.isMobile && !drawsPenHoverCursor(platform)
         ? null
         : penCursorStyleOf(settings.penCursor),
+    cursorOutline: settings.penCursorOutline === true,
   };
 }
 
@@ -1101,6 +1111,7 @@ export function storePenPreferences(
     settings.highlighterSnapText = patch.highlighterSnapText !== false;
   }
   if (patch.cursor) settings.penCursor = penCursorStyleOf(patch.cursor);
+  if ("cursorOutline" in patch) settings.penCursorOutline = patch.cursorOutline === true;
 }
 
 /** Keep `typed`, the model for `from`, in `memory`, and bring back `next`'s. */
