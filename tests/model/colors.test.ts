@@ -9,6 +9,7 @@ import {
   pickPenColor,
   removablePenColor,
   removePenColor,
+  reorderPenColors,
   reservedPenColors,
   hexToRgb,
   parseHexColor,
@@ -251,6 +252,34 @@ describe("the pen's colour row", () => {
     expect(removablePenColor(row, 1, "#1971c2")).toBe(true);
     expect(removablePenColor(row, 1, "#1a1a1a")).toBe(false);
     expect(removablePenColor(row, 1, "#abcdef")).toBe(false);
+  });
+
+  it("puts the picked colours in the order they were dragged into (#523)", () => {
+    const row = ["#1a1a1a", "#e03131", "#1971c2", "#2f9e44"];
+    expect(reorderPenColors(row, 1, ["#2f9e44", "#e03131", "#1971c2"])).toEqual([
+      "#2f9e44",
+      "#e03131",
+      "#1971c2",
+    ]);
+  });
+
+  it("reorders the colours a short pill shows among their own slots, losing none", () => {
+    const row = ["#1a1a1a", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5"];
+    expect(reorderPenColors(row, 1, ["#f08c00", "#1971c2", "#2f9e44"])).toEqual([
+      "#e03131",
+      "#f08c00",
+      "#1971c2",
+      "#2f9e44",
+      "#9c36b5",
+    ]);
+    // Nothing that is not the user's own takes a slot.
+    expect(reorderPenColors(row, 1, ["#1a1a1a", "#abcdef", "", "#1971c2", "#e03131"])).toEqual([
+      "#1971c2",
+      "#e03131",
+      "#2f9e44",
+      "#f08c00",
+      "#9c36b5",
+    ]);
   });
 
   it("writes with the swatch before a removed one, or after it when it was first", () => {

@@ -243,6 +243,23 @@ export function removePenColor(
   return free.filter((c) => !sameColor(c, color));
 }
 
+/**
+ * The picked slots of `row` with the colours `shown` put in that order, each
+ * in a slot one of them held: a pill too short for the whole row shows some
+ * of it, and the colours it does not show stay where they are. A reserved
+ * colour, or one not in the row, is passed over.
+ */
+export function reorderPenColors(
+  row: readonly string[],
+  reservedCount: number,
+  shown: readonly string[],
+): string[] {
+  const free = row.slice(reservedCount);
+  const order = uniqueColors(shown).filter((c) => free.some((f) => sameColor(f, c)));
+  let next = 0;
+  return free.map((c) => (order.some((o) => sameColor(o, c)) ? order[next++] : c));
+}
+
 /** Whether `color` is one of `row`'s colours the user can remove. */
 export function removablePenColor(
   row: readonly string[],

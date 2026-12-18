@@ -25,7 +25,13 @@ import {
   POINT_STRIDE,
   pageById,
 } from "./document";
-import { type TextAdoption, adoptText, relinkNoteInk, releaseText } from "./sticky-notes";
+import {
+  type TextAdoption,
+  adoptText,
+  foldedShifts,
+  relinkNoteInk,
+  releaseText,
+} from "./sticky-notes";
 import { isBucketFill } from "./fill-region";
 import { scaleTable, tableFloorSize } from "./table";
 import { restoreTable } from "./table-commands";
@@ -376,9 +382,15 @@ export class ScaleElements implements Command {
     const on = elementsOnPage(page, this.elements);
     const sx = (x: number): number => ax + (x - ax) * k;
     const sy = (y: number): number => ay + (y - ay) * k;
+    const folded = foldedShifts(on.images, (x, y) => ({ x: sx(x), y: sy(y) }));
     this.scaled = {
       strokes: on.strokes.map((stroke) => {
         const saved = { stroke, pts: stroke.pts, size: stroke.size, radius: stroke.radius };
+        const shift = folded.get(stroke.onSticky ?? "");
+        if (shift) {
+          stroke.pts = translatePoints(stroke.pts, shift.dx, shift.dy);
+          return saved;
+        }
         stroke.pts = scalePoints(stroke.pts, ax, ay, k);
         stroke.size *= k;
         // Rounded corners grow with the shape, as its width does.
@@ -387,6 +399,12 @@ export class ScaleElements implements Command {
       }),
       images: on.images.map((image) => {
         const { x, y, w, h } = image;
+        const shift = folded.get(image.id);
+        if (shift) {
+          image.x = x + shift.dx;
+          image.y = y + shift.dy;
+          return { image, x, y, w, h };
+        }
         image.x = sx(x);
         image.y = sy(y);
         image.w = w * k;
@@ -395,6 +413,12 @@ export class ScaleElements implements Command {
       }),
       textBoxes: on.textBoxes.map((textBox) => {
         const { x, y, w, h, fontSize, border, radius } = textBox;
+        const shift = folded.get(textBox.onSticky ?? "");
+        if (shift) {
+          textBox.x = x + shift.dx;
+          textBox.y = y + shift.dy;
+          return { textBox, x, y, w, h, fontSize, border, radius };
+        }
         textBox.x = sx(x);
         textBox.y = sy(y);
         textBox.w = w * k;
@@ -581,14 +605,26 @@ export class ReorientElements implements Command {
       const note = on.images.find((image) => image.sticky && image.id === textBox.onSticky);
       if (note) onNote.set(textBox, { note, dx: textBox.x - note.x, dy: textBox.y - note.y });
     }
+    const folded = foldedShifts(motion.kind === "flip" ? on.images : [], (x, y) =>
+      reorientPoint(motion, cx, cy, x, y),
+    );
     this.saved = {
       strokes: on.strokes.map((stroke) => {
         const pts = stroke.pts;
-        stroke.pts = reorientPoints(pts, motion, cx, cy);
+        const shift = folded.get(stroke.onSticky ?? "");
+        stroke.pts = shift
+          ? translatePoints(pts, shift.dx, shift.dy)
+          : reorientPoints(pts, motion, cx, cy);
         return { stroke, pts };
       }),
       images: on.images.map((image) => {
         const saved = { ...image };
+        const shift = folded.get(image.id);
+        if (shift) {
+          image.x += shift.dx;
+          image.y += shift.dy;
+          return { image, saved };
+        }
         const c = reorientPoint(motion, cx, cy, image.x + image.w / 2, image.y + image.h / 2);
         image.x = c.x - image.w / 2;
         image.y = c.y - image.h / 2;

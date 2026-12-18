@@ -18,6 +18,11 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
+- **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
+
+### Changed
+
+- **The lasso picks up folded sticky notes** (#533): circle a folded note, alone or with other things, to move, copy, recolour or delete it without opening it first. A tap still opens it.
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
 - **Snap to Text excludes adjacent punctuation when highlighting words** (#537): snapping onto a word now leaves out surrounding commas, periods, quotes, and parentheses by default (while keeping contractions and decimals like `don't` and `3.14`), and still includes punctuation when you drag across it.

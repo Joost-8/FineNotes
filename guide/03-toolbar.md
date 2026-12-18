@@ -86,6 +86,14 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `penColors`
 - **Tip:** `colourOff`
 
+### Reorder the pen's colours
+
+- **Id:** `penReorderColours`
+- **What:** Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.
+- **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it along the row
+- **Words:** move colour, rearrange swatches, sort colours, colour order, favourite colour first
+- **Settings:** `penColors`
+
 ### Colour picker
 
 - **Id:** `colourPicker`
@@ -504,7 +512,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Sticky notes
 
 - **Id:** `stickyNotes`
-- **What:** Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note.
+- **What:** Tap the page to place a sticky note; write or type on it and its ink moves with it. Its bar has Colour, Fold note (folds to an icon a tap opens) and Lock note. The lasso picks up a folded note by its icon, to move, copy, recolour or delete it without opening it.
 - **Where:** Toolbar › More tools › Sticky notes, then tap the page.
 - **Words:** sticky note, post-it, note, memo, note on page, fold note, collapse note
 - **Tip:** `foldNote`
