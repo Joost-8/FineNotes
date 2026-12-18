@@ -2,11 +2,12 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const pdf = vi.hoisted(() => ({ opened: 0, destroyed: 0, drawn: [] as number[] }));
+const pdf = vi.hoisted(() => ({ opened: 0, destroyed: 0, drawn: [] as number[], fails: false }));
 vi.mock("obsidian", () => ({
   loadPdfJs: async () => ({
     getDocument: () => {
       pdf.opened++;
+      if (pdf.fails) return { promise: Promise.reject(new Error("no memory")) };
       return {
         promise: Promise.resolve({
           numPages: 3,
@@ -52,13 +53,24 @@ describe("PdfPreviews", () => {
     expect([sharp.width, sharp.height]).toEqual([240, 320]);
   });
 
-  it("lets the PDF go, and draws nothing after", async () => {
+  it("lets the PDF go, and opens it again for the next page", async () => {
     const previews = new PdfPreviews(new ArrayBuffer(8));
     await previews.paint(canvas() as unknown as HTMLCanvasElement, 0, 120);
-    previews.dispose();
+    previews.release();
+    previews.release();
     await vi.waitFor(() => expect(pdf.destroyed).toBe(1));
     await previews.paint(canvas() as unknown as HTMLCanvasElement, 1, 120);
-    expect(pdf.opened).toBe(1);
+    expect(pdf.opened).toBe(2);
+    expect(pdf.drawn).toEqual([1, 2]);
+  });
+
+  it("tries again after a PDF that did not open", async () => {
+    pdf.fails = true;
+    const previews = new PdfPreviews(new ArrayBuffer(8));
+    const draw = () => previews.paint(canvas() as unknown as HTMLCanvasElement, 0, 120);
+    await expect(draw()).rejects.toThrow("no memory");
+    pdf.fails = false;
+    await draw();
     expect(pdf.drawn).toEqual([1]);
   });
 });

@@ -222,6 +222,7 @@ export class PdfImportModal extends Modal {
             }
             this.busy = true;
             button.setDisabled(true);
+            choice.lock(true);
             try {
               let room: RoomChoice;
               if (this.room === "arrange" && this.options.arrange) {
@@ -241,6 +242,7 @@ export class PdfImportModal extends Modal {
             } finally {
               this.busy = false;
               button.setDisabled(false);
+              if (this.choice) choice.lock(false);
             }
           }),
       )

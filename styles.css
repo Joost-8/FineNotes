@@ -12382,7 +12382,12 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
   display: none;
 }
 
-/* Shorter than Export's: Room for notes and Import stay in view under it. */
+.goodobsidian-pdf-import-pages.is-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Shorter than Export's: Room for notes and Import stay in view under it, but on a phone. */
 .goodobsidian-pdf-import-pages .goodobsidian-export-grid {
   max-height: min(36vh, 400px);
 }

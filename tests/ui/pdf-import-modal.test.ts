@@ -50,6 +50,7 @@ vi.mock("../../src/view/page-grid", () => ({
     ) {
       state.grids.push(this);
     }
+    repaint(): void {}
     setSelection(order: number[]): void {
       this.ticked = order;
     }
@@ -129,9 +130,9 @@ describe("PDF import dialog", () => {
     expect(insert).toHaveBeenCalledWith([1, 2], "none");
   });
   it("picks pages from the PDF's own pages, in the order they are tapped (#495)", async () => {
-    const dispose = vi.fn();
+    const release = vi.fn();
     const sizes = Array.from({ length: 6 }, () => ({ width: 600, height: 800 }));
-    const previews = { sizes, paint: vi.fn(async () => undefined), dispose };
+    const previews = { sizes, paint: vi.fn(async () => undefined), release };
     const { insert, pages, buttons } = open(undefined, { previews });
     // Nothing of the PDF is drawn until its pages are asked for.
     expect(state.grids).toHaveLength(0);
@@ -157,9 +158,16 @@ describe("PDF import dialog", () => {
     pages.pick("all");
     pages.pick("some");
     expect(state.grids).toHaveLength(1);
+    // The previews' copy of the PDF is gone before the pages are saved.
+    release.mockClear();
+    insert.mockImplementationOnce(async () => {
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(pages.box.hasClass("is-busy")).toBe(true);
+      return false;
+    });
     await buttons.button("Import").click();
     expect(insert).toHaveBeenCalledWith([0, 1, 3, 4, 5], "none");
-    expect(dispose).toHaveBeenCalled();
+    expect(pages.box.hasClass("is-busy")).toBe(false);
   });
   it("cancel changes nothing", async () => {
     const { insert, modal, buttons } = open();

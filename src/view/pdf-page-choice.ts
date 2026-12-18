@@ -14,6 +14,7 @@ import {
 } from "../export/page-range";
 import { t } from "../i18n/translate";
 import type { DialogKeyboard } from "./dialog-keyboard";
+import { onEnterKey } from "./enter-key";
 import { PageGrid } from "./page-grid";
 import { PdfPreviews } from "./pdf-pages";
 
@@ -21,8 +22,8 @@ import { PdfPreviews } from "./pdf-pages";
 export interface PdfPagePreviews {
   sizes: ReadonlyArray<{ width: number; height: number }>;
   paint: (canvas: HTMLCanvasElement, index: number, cssWidth: number) => Promise<void>;
-  /** The dialog closed. */
-  dispose: () => void;
+  /** Let the PDF go until a page is drawn again. */
+  release: () => void;
 }
 
 /** The previews of the PDF in `bytes`; nothing is opened until a page is drawn. */
@@ -31,8 +32,8 @@ export function pdfPagePreviews(
   sizes: PdfPagePreviews["sizes"],
   label: string,
 ): PdfPagePreviews {
-  const { paint, dispose } = new PdfPreviews(bytes, label);
-  return { sizes, paint, dispose };
+  const { paint, release } = new PdfPreviews(bytes, label);
+  return { sizes, paint, release };
 }
 
 export class PdfPageChoice {
@@ -43,6 +44,7 @@ export class PdfPageChoice {
   private chosen: number[] = [];
   /** Where a shift-click span starts: the last page tapped. */
   private anchor: number | null = null;
+  private locked = false;
 
   constructor(
     parent: HTMLElement,
@@ -76,6 +78,7 @@ export class PdfPageChoice {
       if (typed.ok) this.tick(typed.pages);
       else if (!this.field.value.trim()) this.tick([]);
     });
+    onEnterKey(this.field, () => this.field.blur());
     keyboard.watch(this.field, bar);
     this.el.toggleClass("is-hidden", true);
   }
@@ -84,13 +87,17 @@ export class PdfPageChoice {
   show(shown: boolean): void {
     this.el.toggleClass("is-hidden", !shown);
     const { previews } = this;
+    if (!shown) previews?.release();
     if (!shown || this.grid || !previews) return;
     this.grid = new PageGrid(
       this.el,
       {
         pageCount: this.total,
         pageSize: (index) => previews.sizes[index],
-        paintPreview: previews.paint,
+        paintPreview: (canvas, index, width) =>
+          this.locked
+            ? Promise.reject(new Error("importing"))
+            : previews.paint(canvas, index, width),
       },
       (index, extend) => {
         const pages = toggleSelection(this.chosen, index, this.anchor, extend);
@@ -106,10 +113,22 @@ export class PdfPageChoice {
     return parsePageRange(this.field.value, this.total, "import");
   }
 
+  /**
+   * While the pages are arranged and saved: no more choosing, and the
+   * previews' copy of the PDF is let go (a textbook is held once, not twice).
+   */
+  lock(locked: boolean): void {
+    this.locked = locked;
+    this.el.toggleClass("is-busy", locked);
+    this.field.disabled = locked;
+    if (locked) this.previews?.release();
+    else this.grid?.repaint();
+  }
+
   destroy(): void {
     this.grid?.destroy();
     this.grid = null;
-    this.previews?.dispose();
+    this.previews?.release();
   }
 
   private choose(pages: number[]): void {
