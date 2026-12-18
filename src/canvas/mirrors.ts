@@ -36,6 +36,7 @@ import {
 import { inkReach, inkReachesPage, movePagePts } from "./page-join";
 import type { DocumentLayout, PageBox } from "./page-layout";
 import { HEAD_MAX } from "./shape-decor";
+import { isFolded } from "../model/sticky-notes";
 import { t } from "../i18n/translate";
 
 /** The element lists of a page that can hold mirrors. */
@@ -247,8 +248,12 @@ export function planMirrors(
       const from = boxes[p];
       const page = doc.pages[from.index];
       if (!page) continue;
+      // Text folded away in a note shows nowhere: only its note's icon may cross a join.
+      const folded = new Set(page.images.filter(isFolded).map((image) => image.id));
       for (const element of elementsOf(page, kind)) {
         if (isMirror(element)) continue;
+        if (kind === "textBoxes" && folded.has((element as TextBoxElement).onSticky ?? ""))
+          continue;
         const key = ownerKey(page.id, element.id);
         const stroke = kind === "strokes" ? (element as Stroke) : null;
         const bounds =
@@ -490,12 +495,12 @@ export class MoveToPage implements Command {
     if (!source || !target || source === target) return;
     const renamed = new Map<string, string>();
     const notes = new Set<string>();
-    // Notes first: the ink on a moved note goes with it, under its new id.
+    // Notes first: the ink and text on a moved note go with it, under its new id.
     for (const kind of MIRROR_KINDS) {
       const wanted = new Set(this.ids[kind] ?? []);
-      if (kind === "strokes") {
-        for (const stroke of source.strokes) {
-          if (stroke.onSticky !== undefined && notes.has(stroke.onSticky)) wanted.add(stroke.id);
+      if (kind === "strokes" || kind === "textBoxes") {
+        for (const on of source[kind]) {
+          if (on.onSticky !== undefined && notes.has(on.onSticky)) wanted.add(on.id);
         }
       }
       if (wanted.size === 0) continue;
@@ -518,10 +523,9 @@ export class MoveToPage implements Command {
           if (kind === "images") renamed.set(element.id, copy.id);
         }
         taken.add(copy.id);
-        if (kind === "strokes") {
-          const stroke = copy as Stroke;
-          if (stroke.onSticky !== undefined)
-            stroke.onSticky = renamed.get(stroke.onSticky) ?? stroke.onSticky;
+        if (kind === "strokes" || kind === "textBoxes") {
+          const on = copy as Stroke | TextBoxElement;
+          if (on.onSticky !== undefined) on.onSticky = renamed.get(on.onSticky) ?? on.onSticky;
         }
         this.moved.unshift({ kind, index: i, from: element, to: copy });
       }

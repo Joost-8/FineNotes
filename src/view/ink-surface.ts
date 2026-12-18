@@ -5982,7 +5982,8 @@ export class InkSurface {
         this.deleteSelectedImage();
         return;
       case "deselect-image":
-        return this.deselectImage();
+        this.deselectImage();
+        return this.dropPickUp();
       case "delete-selection":
         return this.deleteSelection();
       case "clear-selection":
@@ -16585,14 +16586,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       });
     }
     // Its ink's look, to lay on other ink with the pen (`copyStyle`).
-    if (menu.colour && sel.strokes.length > 0) {
+    const styled = shownOf(sel).strokes;
+    if (menu.colour && styled.length > 0) {
       actions.push({
         id: "copy-style",
         icon: "paintbrush",
         label: t("surface.selectionBar.copyStyle"),
         group: "style",
         menu: "tile",
-        run: () => this.copyStyle(sel.strokes),
+        run: () => this.copyStyle(styled),
       });
     }
     if (menu.shapeStyle) actions.push(...this.shapeStyleActions(sel.strokes));
@@ -22527,7 +22529,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!box || !page || this.callbacks.isLocked?.()) return null;
     const p = this.toPage(box, at);
     const note = foldedNoteAt(page, p.x, p.y);
-    if (!note || !isMirror(note)) return note ? { pageId: page.id, note } : null;
+    if (!note) return null;
+    if (!this.joined || !isMirror(note)) return { pageId: page.id, note };
     // Carried over a join, it shows here but is the other page's.
     const owner = findOwner(this.doc, this.pageLayout, "images", note);
     return owner ? { pageId: owner.page.id, note: owner.element } : null;
@@ -23464,6 +23467,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private typeOnSelectedNote(drag: ImageDrag): void {
     const box = this.boxForPage(drag.pageId);
     if (!box || this.callbacks.isLocked?.()) return;
+    // Typing is no step: a note picked up over a join stays here, or taking it back would lose the words.
+    this.pickUp = null;
     this.deselectImage();
     this.editNoteTextAt(box, drag.from);
   }
