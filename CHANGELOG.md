@@ -13,6 +13,11 @@ extracted from the matching section of this file by `release.yml`.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
 
+- **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
+
+### Changed
+
+- **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
 
 ### Changed

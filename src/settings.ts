@@ -528,6 +528,7 @@ const SHORTCUT_ICONS: Record<string, string> = {
   "view.next-page": "arrow-down",
   "view.previous-page": "arrow-up",
   "view.search": "search",
+  "view.page-sidebar": "panel-left",
   "view.fullscreen": "expand",
   "view.shortcuts": "circle-help",
   "bar.image": "image-plus",

@@ -257,7 +257,7 @@ describe("paging past a board among the pages (discussion #160)", () => {
     doc.pages.splice(1);
     doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p8", board: true });
     doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p9" });
-    Object.assign(surface, { doc, pageIndex: 0 });
+    Object.assign(surface, { doc, pageIndex: 0, callbacks: {} });
     expect(run(surface, "pageStep", 1)).toBe(2);
     surface.pageIndex = 2;
     expect(run(surface, "pageStep", -1)).toBe(0);
@@ -265,5 +265,32 @@ describe("paging past a board among the pages (discussion #160)", () => {
     const { surface: file } = boardSurface();
     Object.assign(file, { pageIndex: 0 });
     expect(run(file, "pageStep", 1)).toBe(1);
+  });
+
+  it("steps to the next page the sidebar's filter shows, and names the filter (#546)", () => {
+    const { surface } = boardSurface();
+    const doc = buildNewDocument(DEFAULT_NOTEBOOK_CHOICES, "Physics");
+    doc.pages.splice(1);
+    doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p8" });
+    doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p9", bookmarked: true });
+    const flashReadout = vi.fn();
+    const callbacks = { pageFilter: () => ({ by: "bookmarks", name: "Bookmarks only" }) };
+    const goToPage = vi.fn();
+    Object.assign(surface, { doc, pageIndex: 0, callbacks, flashReadout, goToPage });
+    run(surface, "nextPage");
+    expect(goToPage).toHaveBeenCalledWith(2, true);
+    expect(flashReadout).toHaveBeenCalledWith("Bookmarks only");
+    // None further on: the page being read keeps its place, and the name says why.
+    surface.pageIndex = 2;
+    goToPage.mockClear();
+    run(surface, "nextPage");
+    expect(goToPage).not.toHaveBeenCalled();
+    expect(flashReadout).toHaveBeenCalledTimes(2);
+    // No bookmark left: the filter passes nothing over, and is not named.
+    delete doc.pages[2].bookmarked;
+    surface.pageIndex = 0;
+    run(surface, "nextPage");
+    expect(goToPage).toHaveBeenCalledWith(1, true);
+    expect(flashReadout).toHaveBeenCalledTimes(2);
   });
 });

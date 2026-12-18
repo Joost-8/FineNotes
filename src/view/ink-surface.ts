@@ -82,6 +82,7 @@ import {
 } from "../canvas/renderer";
 import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
+import { type PageFilter, filterSteps, pageStepFrom } from "../model/page-step";
 import { pageTabs } from "../model/page-tabs";
 import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
 import { coverPictureOf } from "../model/cover-picture";
@@ -1272,6 +1273,8 @@ export interface InkSurfaceCallbacks {
   straightenHighlighter?: () => boolean;
   /** Whether the highlighter snaps to a PDF page's text (the setting); absent, it does. */
   highlighterSnapsToText?: () => boolean;
+  /** The sidebar's page filter and its name, which Next and Previous page keep to; null: every page. */
+  pageFilter?: () => { by: PageFilter; name: string } | null;
   /** The highlighter's tip, read live (`settings.highlighterTip`); absent is round. */
   highlighterTip?: () => HighlighterTip;
   /** Whether the ink dot wears its rim and ring (`settings.penCursorOutline`); absent is not. */
@@ -5198,26 +5201,41 @@ export class InkSurface {
   }
 
   nextPage(): void {
-    this.goToPage(this.pageStep(1), true);
+    this.turnPage(1);
   }
 
   previousPage(): void {
-    this.goToPage(this.pageStep(-1), true);
+    this.turnPage(-1);
+  }
+
+  /**
+   * One page on or back. With the sidebar's filter passing pages over, its
+   * name shows, as the sidebar may be closed; and with none further on, the
+   * page being read stays as it is, not sent back to its top.
+   */
+  private turnPage(step: -1 | 1): void {
+    const to = this.pageStep(step);
+    const filter = isBoard(this.doc) ? null : this.stepFilter();
+    if (!filter || step < 0 || to !== this.pageIndex) this.goToPage(to, true);
+    if (filter) this.flashReadout(filter.name);
+  }
+
+  /** The sidebar's filter, while it passes pages over. */
+  private stepFilter(): { by: PageFilter; name: string } | null {
+    const filter = this.callbacks.pageFilter?.() ?? null;
+    return filter && filterSteps(this.doc.pages, filter.by) ? filter : null;
   }
 
   /**
    * The page `step` pages on from the one being read, as paging reaches it:
    * in a notebook, boards among the pages are stepped over (discussion #160),
-   * as their column leaves them out; a board file steps from board to board.
+   * as their column leaves them out, and so are pages the sidebar's filter
+   * hides (#546); a board file steps from board to board.
    * The page being read when there is none that way.
    */
   private pageStep(step: -1 | 1): number {
-    const pages = this.doc.pages;
     if (isBoard(this.doc)) return this.pageIndex + step;
-    for (let i = this.pageIndex + step; i >= 0 && i < pages.length; i += step) {
-      if (pages[i]?.board !== true) return i;
-    }
-    return this.pageIndex;
+    return pageStepFrom(this.doc.pages, this.pageIndex, step, this.stepFilter()?.by);
   }
 
   /** Whether an add-page control should be enabled (see `onAddPageRequested`). */
