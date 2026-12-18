@@ -6108,7 +6108,7 @@ export class InkView extends TextFileView {
     const canvas = createEl("canvas");
     const out = createEl("canvas");
     try {
-      await paintPagePreview(canvas, page, sources, width, crop.scale);
+      await paintPagePreview(canvas, page, sources, width, crop.scale, undefined, true);
       out.width = Math.max(1, Math.round(crop.width * crop.scale));
       out.height = Math.max(1, Math.round(crop.height * crop.scale));
       const kx = canvas.width / width;
@@ -9235,13 +9235,13 @@ export class InkView extends TextFileView {
         );
       });
       const next = unchanged ? null : new SetPageMargin(targets, choice.drop === true);
-      const took = surface.replaceCommand(step, next);
+      const took = surface.replaceCommand(step, next, page);
       if (!next && step && !took) {
         // Something else was done meanwhile: put the margins back as a step of its own.
         const back = new SetPageMargin(
           pages.map((p) => ({ page: p, ...(before.get(p) ?? stateOf(p)) })),
         );
-        surface.applyCommand(back);
+        surface.applyCommand(back, page);
         step = back;
       } else {
         step = next;

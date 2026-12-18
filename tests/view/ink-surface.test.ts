@@ -4321,3 +4321,82 @@ describe("lasso rejoin and frame-coalesced redraw", () => {
     expect(selectInside).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("sticky note text during drag (#531)", () => {
+  it("blurs focused/held sticky note text and settles DOM before dragging", () => {
+    const blur = vi.fn();
+    const settleNoteText = vi.fn();
+    const active = {};
+    const view = {
+      root: { contains: (el: unknown) => el === active },
+      input: { blur },
+    };
+    const p = page("p1", []);
+    p.textBoxes.push({
+      id: "tb1",
+      x: 20,
+      y: 20,
+      w: 120,
+      text: "Hello",
+      fontSize: 16,
+      color: "#000",
+      onSticky: "n1",
+    });
+    const surface = surfaceWith({
+      doc: documentOf(p),
+      textBoxInputs: new Map([["p1:tb1", view]]),
+      heldText: view,
+      surfaceEl: { ownerDocument: { activeElement: active } },
+      settleNoteText,
+    });
+    run(surface, "settleDraggedNoteText", "p1", new Set(["n1"]));
+    expect(blur).toHaveBeenCalledTimes(1);
+    expect(surface.heldText).toBeNull();
+    expect(settleNoteText).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips sticky-note text boxes in placeDraggedTextBoxes while still moving standalone boxes", () => {
+    const stickyStyle = vi.fn();
+    const freeStyle = vi.fn();
+    const stickyTb = {
+      id: "tb1",
+      x: 20,
+      y: 20,
+      w: 100,
+      text: "Note",
+      fontSize: 16,
+      color: "#000",
+      onSticky: "n1",
+    };
+    const freeTb = {
+      id: "tb2",
+      x: 50,
+      y: 50,
+      w: 100,
+      text: "Free",
+      fontSize: 16,
+      color: "#000",
+    };
+    const surface = surfaceWith({
+      baseScale: 1,
+      userZoom: 1,
+      textBoxInputs: new Map([
+        ["p1:tb1", { root: { setCssStyles: stickyStyle } }],
+        ["p1:tb2", { root: { setCssStyles: freeStyle } }],
+      ]),
+      dragShift: () => ({ x: 10, y: 15 }),
+      shownTurn: () => 0,
+    });
+    const drag = {
+      selection: {
+        pageId: "p1",
+        images: [{ id: "n1", sticky: { color: "#fff59d" }, x: 0, y: 0, w: 200, h: 200 }],
+        textBoxes: [stickyTb, freeTb],
+      },
+      scale: null,
+    };
+    run(surface, "placeDraggedTextBoxes", drag, { x: 0, y: 0 });
+    expect(stickyStyle).not.toHaveBeenCalled();
+    expect(freeStyle).toHaveBeenCalledTimes(1);
+  });
+});

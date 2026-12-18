@@ -20,6 +20,8 @@ import {
   boxAtPoint,
   columnScrollRangeX,
   columnScrollRangeY,
+  readingAnchorY,
+  scrollForReadingAnchor,
   currentPageIndex,
   inkBeyondPage,
   fitScale,
@@ -519,5 +521,24 @@ describe("columnScrollRangeY (discussion #43: no grey above or below at the fill
   it("an empty notebook or a zero pane changes nothing", () => {
     expect(columnScrollRangeY(layoutPages([]), 1, paneW, paneH)).toBeUndefined();
     expect(columnScrollRangeY(layoutPages(uniform()), 1, 0, paneH)).toBeUndefined();
+  });
+});
+
+describe("readingAnchorY / scrollForReadingAnchor", () => {
+  it("keeps the same page-local point centred when scale changes", () => {
+    const anchor = readingAnchorY(2000, 1000, 1, 1800, 1400);
+    expect(anchor).toBe(700);
+    // Page shifts down and scale shrinks (e.g. a margin widens the notebook).
+    const nextScroll = scrollForReadingAnchor(3200, anchor, 0.5, 1000);
+    expect((nextScroll + 500) / 0.5 - 3200).toBeCloseTo(700, 9);
+  });
+
+  it("clamps the anchor onto the edited page so a short last page does not drift onto the previous page", () => {
+    // Viewport bottom-clamped so its middle sits above the last page (boxY = 5680).
+    const anchor = readingAnchorY(2500, 1000, 0.55, 5680, 768);
+    expect(anchor).toBe(0);
+    // Growing scale back keeps the edited page in view instead of jumping upward.
+    const nextScroll = scrollForReadingAnchor(5680, anchor, 0.8, 1000);
+    expect(nextScroll).toBeCloseTo(5680 * 0.8 - 500, 9);
   });
 });

@@ -17,6 +17,7 @@ extracted from the matching section of this file by `release.yml`.
 
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
+- **Snap to Text excludes adjacent punctuation when highlighting words** (#537): snapping onto a word now leaves out surrounding commas, periods, quotes, and parentheses by default (while keeping contractions and decimals like `don't` and `3.14`), and still includes punctuation when you drag across it.
 - **Clean the e-ink screen in your language**: the command's name is translated into all 42 languages FineNotes speaks.
 - **Pages on e-ink have a crisp edge**: the desk is one of the screen's own greys, and each page has a thin line round it instead of a soft shadow, which an e-ink screen showed as a speckled grey.
 - **Smoother trackpad zoom**: pictures and selection handles settle into place when you finish zooming, saving work while the page changes size.
@@ -28,8 +29,13 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
+- **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
+- **Sharper lasso screenshots on PDFs and pages** (#538): taking a picture with the lasso tool now rasterises PDF backdrops at the exact capture resolution instead of upscaling the low-resolution screen cache, and captures small regions at up to 4× scale.
+- **Lasso screenshot pill stays on screen near edges and corners** (#532): the camera button shown after lassoing an empty area of a page now flips and clamps inside the visible pane instead of clipping off the edge.
 - **Lasso no longer lags or splits on brief Apple Pencil contact flickers**: lasso redraws now coalesce to one animation frame instead of redrawing on every high-rate pen move, and a brief pen lift-and-land flicker (`<= 50 ms`, `<= 16 px`) carries the same lasso loop on instead of cutting it mid-stroke.
 - **Laser pointer**: brief Apple Pencil contact flickers no longer split the laser trail into separate segments with gaps; quick lift-and-land pairs within 50 ms rejoin the trail seamlessly, matching the pen.
+- **Sidebar PDF thumbnails load right away and look crisp**: scrolling rapidly through a long PDF notebook's Pages sidebar defers uncached thumbnails briefly while scrolling, cancels thumbnails that left the viewport, prioritises thumbnails currently on screen, and progressively downscales PDF rasters for sharp preview text.
 - **Smoother fading laser trail**: with Hold laser trail before fading off, the laser beam now stays bright briefly behind the pen and fades smoothly along slow strokes without choppy gaps or flat-ended chunks, while keeping pen width, pressure, tilt, and a steady dot when held still.
 - **Stroke stabilization starts at pen-down and stays steady when your speed changes**: with Stroke stabilization on, the first few millimetres of a stroke now appear right away instead of popping in all at once; speeding up or slowing down mid-stroke no longer adds extra lag or pulls curves off course, and the trailing tip follows the pen smoothly at its real width. Stabilization at 0% and automatic whole-pixel smoothing are unchanged.
 - **FineNotes asks where to save a shared PDF as a notebook** even when sharing starts Obsidian or the PDF lands in a folder like `./attachments` beside a note. On mobile, you can also use **Import into vault** for a single PDF without opening it.

@@ -453,4 +453,31 @@ describe("PDF backdrop display", () => {
       expect(cache.setVisibleRegions.mock.calls[1][0]).toHaveLength(2);
     });
   });
+
+  it("enables high-quality image smoothing when painting PDF thumbnail rasters", () => {
+    const entry = { ok: true as const, canvas: { width: 1200, height: 1600 } as HTMLCanvasElement };
+    const cache = {
+      peek: vi.fn(() => entry),
+      peekNearest: vi.fn(() => null),
+      request: vi.fn(),
+    };
+    const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
+    painter.setDeviceScale(0.5);
+    const fakeCtx = {
+      imageSmoothingEnabled: false,
+      imageSmoothingQuality: "low" as ImageSmoothingQuality,
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      restore: vi.fn(),
+      drawImage: vi.fn(() => {
+        expect(fakeCtx.imageSmoothingEnabled).toBe(true);
+        expect(fakeCtx.imageSmoothingQuality).toBe("high");
+      }),
+    } as unknown as CanvasRenderingContext2D;
+    painter.paint(fakeCtx, backdrop, geometry, 1, { deviceScale: 0.25 });
+    expect(fakeCtx.drawImage).toHaveBeenCalledOnce();
+  });
 });

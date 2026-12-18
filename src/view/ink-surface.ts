@@ -272,6 +272,8 @@ import {
   boardScrollToCentre,
   layoutBoards,
   layoutNotebook,
+  readingAnchorY,
+  scrollForReadingAnchor,
   shownBoxes,
 } from "../canvas/page-layout";
 import { readingPointY } from "../canvas/reading-line";
@@ -784,7 +786,7 @@ import {
 import { PullAddIndicator } from "./pull-add-indicator";
 import { scrollDirectionOf } from "../model/scroll-direction";
 import { joinedPagesOf } from "../model/joined-pages";
-import type { PanelFill, SelectionAction } from "./selection-bar-model";
+import { type PanelFill, type SelectionAction, placePointPill } from "./selection-bar-model";
 import { selectionKind, selectionMenu } from "./selection-kind";
 import {
   copySelectionPngToSystemClipboard,
@@ -4299,10 +4301,10 @@ export class InkSurface {
     return this.strokeIds.next();
   }
 
-  applyCommand(command: Command): void {
+  applyCommand(command: Command, focusPage?: Page): void {
     this.endExplore(true);
     this.dropSelection();
-    const place = this.readingPlace();
+    const place = this.readingPlace(focusPage);
     const pagesBefore = this.fixedPages ? [...this.doc.pages] : null;
     this.history.push(this.doc, command);
     // A PDF's tab keeps its pages as the PDF has them: a command that added,
@@ -4361,11 +4363,11 @@ export class InkSurface {
    * changing, such as the Margin popover. Returns whether `previous` was
    * taken back; it was not if another step came after it.
    */
-  replaceCommand(previous: Command | null, next: Command | null): boolean {
-    const place = this.readingPlace();
+  replaceCommand(previous: Command | null, next: Command | null, focusPage?: Page): boolean {
+    const place = this.readingPlace(focusPage);
     const took = previous !== null && this.history.withdraw(this.doc, previous);
     if (next) {
-      this.applyCommand(next);
+      this.applyCommand(next, focusPage);
       return took;
     }
     this.strokeIndex.rebuild(this.doc.pages);
@@ -4376,13 +4378,17 @@ export class InkSurface {
     return took;
   }
 
-  /** The page being read and where the view is on it, to come back to after pages move. */
-  private readingPlace(): { page: Page; y: number } | null {
-    const page = this.doc.pages[this.pageIndex];
-    const box = this.pageLayout.boxes[this.pageIndex];
+  /** The page being read (or `focusPage` when named) and where the pane's middle sits on it. */
+  private readingPlace(focusPage?: Page): { page: Page; y: number } | null {
+    const index = focusPage ? this.doc.pages.indexOf(focusPage) : this.pageIndex;
+    const page = index >= 0 ? this.doc.pages[index] : undefined;
+    const box = index >= 0 ? this.pageLayout.boxes[index] : undefined;
     if (!page || !box || !(this.scale > 0)) return null;
-    // In layout px, so a change of scale (the widest page gone) cannot skew it.
-    return { page, y: this.scroller.position.y / this.scale - box.y };
+    // Anchored at the pane's middle and clamped to the page, so a scale change on the last page never drifts off it.
+    return {
+      page,
+      y: readingAnchorY(this.scroller.position.y, this.cssH, this.scale, box.y, box.height),
+    };
   }
 
   /**
@@ -4402,7 +4408,10 @@ export class InkSurface {
       return;
     }
     // `layout` has already rescaled x; only the page's place in the column moved.
-    this.scroller.setPosition(this.scroller.position.x, (box.y + place.y) * this.scale);
+    this.scroller.setPosition(
+      this.scroller.position.x,
+      scrollForReadingAnchor(box.y, place.y, this.scale, this.cssH),
+    );
     this.syncViewport();
     this.requestFrame();
   }
@@ -15123,10 +15132,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const ask = this.callbacks.canAskAi?.() ? this.callbacks.onAskAboutSelection : undefined;
     if (shoot || ask) {
       const pill = el.createDiv({ cls: "goodobsidian-empty-lasso-pill theme-dark" });
-      pill.setCssStyles({
-        left: `${((box.x + end.x) * scale + EMPTY_LASSO_PILL_OFFSET_PX).toFixed(1)}px`,
-        top: `${((box.y + end.y) * scale + EMPTY_LASSO_PILL_OFFSET_PX).toFixed(1)}px`,
-      });
       const action = (label: string, icon: string, run: () => void): void => {
         const button = pill.createEl("button", {
           cls: "goodobsidian-empty-lasso-shot clickable-icon",
@@ -15142,6 +15147,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         action(t("surface.selectionBar.screenshot"), "camera", () => shoot(box.index, bounds));
       if (ask)
         action(t("surface.selectionBar.askAi"), "messages-square", () => ask(box.index, bounds));
+      const count = (shoot ? 1 : 0) + (ask ? 1 : 0);
+      const at = placePointPill(
+        { x: (box.x + end.x) * scale, y: (box.y + end.y) * scale },
+        { w: pill.offsetWidth || count * 40 + 8, h: pill.offsetHeight || 48 },
+        this.visiblePaperRect(),
+        { offset: EMPTY_LASSO_PILL_OFFSET_PX, margin: 8 },
+      );
+      pill.setCssStyles({ left: `${at.x.toFixed(1)}px`, top: `${at.y.toFixed(1)}px` });
     }
     // On a PDF's tab the area stays until the next press, to be dragged off
     // onto the notes as a snippet (`startSnippetDrag`).
@@ -19894,6 +19907,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private liftSelection(drag: GroupDrag, box: PageBox): void {
     drag.lifted = true;
+    this.settleDraggedNoteText(drag.selection.pageId, noteIdsOf(drag.selection.images));
     // Their mirrors over the join go too, or the old place would show there.
     const mirrors = this.selectionMirrors(drag.selection);
     this.renderer?.setHiddenStrokes(
@@ -20026,7 +20040,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private placeDraggedTextBoxes(drag: GroupDrag, box: PageBox): void {
     const scale = this.unitScale;
     const k = drag.scale?.k;
+    const draggedNotes = noteIdsOf(drag.selection.images);
     for (const textBox of drag.selection.textBoxes) {
+      if (textBox.onSticky !== undefined && draggedNotes?.has(textBox.onSticky)) continue;
       const key = `${drag.selection.pageId}:${textBox.id}`;
       const view = this.textBoxInputs.get(key);
       const shift = this.dragShift(drag.selection.pageId, textBox);
@@ -23423,9 +23439,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     };
   }
 
+  /** Park any focused or held DOM textarea on a dragged sticky note so the wet canvas paints it locked to the note. */
+  private settleDraggedNoteText(pageId: string, noteIds: ReadonlySet<string> | null): void {
+    if (!noteIds || noteIds.size === 0) return;
+    const page = this.doc.pages.find((p) => p.id === pageId);
+    if (!page) return;
+    for (const tb of page.textBoxes) {
+      if (tb.onSticky === undefined || !noteIds.has(tb.onSticky)) continue;
+      const view = this.textBoxInputs.get(`${pageId}:${tb.id}`);
+      if (!view) continue;
+      if (this.heldText === view) this.heldText = null;
+      if (view.root.contains(this.viewDoc.activeElement)) view.input.blur();
+    }
+    this.settleNoteText();
+  }
+
   /** Take the dragged image out of the tiles and draw it on the wet layer instead. */
   private liftImage(drag: ImageDrag, box: PageBox): void {
     drag.lifted = true;
+    if (drag.image.sticky) this.settleDraggedNoteText(drag.pageId, new Set([drag.image.id]));
     // Its mirrors over the join go too, or the old place would show there.
     const mirrors = this.selectionMirrors(this.imageAsSelection(drag.pageId, drag.image));
     this.renderer?.setHiddenImages(new Set([drag.image, ...mirrors.images]));

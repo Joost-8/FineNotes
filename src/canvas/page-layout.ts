@@ -961,3 +961,30 @@ export function boardScrollToCentre(
 ): { x: number; y: number } {
   return { x: at.x * scale - paneWidth / 2, y: at.y * scale - paneHeight / 2 };
 }
+
+/**
+ * The page-local y (layout px) at the middle of the pane, clamped to the page
+ * `[0, boxHeight]`, so re-fitting the view (such as changing a page's margins,
+ * even on the last page) keeps that page centred instead of drifting onto a
+ * neighbouring page.
+ */
+export function readingAnchorY(
+  scrollY: number,
+  paneHeight: number,
+  scale: number,
+  boxY: number,
+  boxHeight: number,
+): number {
+  const mid = (scrollY + paneHeight / 2) / scale - boxY;
+  return Math.min(boxHeight, Math.max(0, mid));
+}
+
+/** The scroll y (screen px) that puts `anchorY` on a page at `boxY` back in the middle of the pane. */
+export function scrollForReadingAnchor(
+  boxY: number,
+  anchorY: number,
+  scale: number,
+  paneHeight: number,
+): number {
+  return (boxY + anchorY) * scale - paneHeight / 2;
+}
