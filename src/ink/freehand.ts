@@ -109,7 +109,8 @@ export interface InkRun {
 
 /**
  * A stored stroke as runs: handwriting traced as it was written, a shape
- * (`shape`) along its exact centreline at the nib's width. `tilt`, the pen's
+ * (`shape`) along its exact centreline at the nib's width, a straight
+ * highlight with the tip it was drawn with. `tilt`, the pen's
  * altitude at each point (`Stroke.tilt`), widens it where the pen lay flat;
  * one that does not match the points is ignored. Empty for no points.
  */
@@ -119,7 +120,7 @@ export function inkRuns(
   shape = false,
   tilt?: readonly number[],
 ): InkRun[] {
-  if (shape) return centrelineRuns(pts, pen.size);
+  if (shape) return centrelineRuns(pts, pen.size, pen.chisel === true);
   const tracer = new InkTracer(pen);
   const tilted = tilt !== undefined && tilt.length * POINT_STRIDE === pts.length;
   for (let i = 0, k = 0; i + POINT_STRIDE <= pts.length; i += POINT_STRIDE, k++) {
@@ -409,11 +410,12 @@ function midpoint(a: Dab, b: Dab): Dab {
  * began (so a rectangle's first corner is joined, not capped twice). Empty
  * for no points.
  */
-function centrelineRuns(pts: readonly number[], width: number): InkRun[] {
+function centrelineRuns(pts: readonly number[], width: number, chisel: boolean): InkRun[] {
   const n = Math.floor(pts.length / POINT_STRIDE);
   if (n === 0) return [];
   const xy: number[] = [];
   for (let i = 0; i < n; i++) xy.push(pts[i * 3], pts[i * 3 + 1]);
+  if (chisel) return [{ width, pts: xy, chisel }];
   const closed =
     n > 2 &&
     Math.abs(pts[0] - pts[(n - 1) * 3]) < 1e-6 &&
@@ -474,6 +476,6 @@ export class SvgPath implements PathSink {
 /** A shape's centreline as SVG path data; empty for no points. */
 export function centrelinePath(pts: readonly number[]): string {
   const svg = new SvgPath();
-  for (const run of centrelineRuns(pts, 1)) traceRun(svg, run);
+  for (const run of centrelineRuns(pts, 1, false)) traceRun(svg, run);
   return svg.toString();
 }

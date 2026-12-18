@@ -5,6 +5,8 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { chiselPolygons } from "../../src/ink/chisel";
+import { inkRuns, penOptions } from "../../src/ink/freehand";
 import { type InkDocument, type Stroke, emptyDocument } from "../../src/model/document";
 import { History } from "../../src/model/history";
 import { decodeDocument, encodeDocument } from "../../src/model/serialize";
@@ -34,6 +36,20 @@ describe("highlightBand", () => {
       pts: [106, 94, 0.5, 284, 94, 0.5],
       size: 20,
     });
+  });
+
+  it("in the flat tip, its square ends stand where the text starts and ends (#544)", () => {
+    const rect = { x: 100, y: 84, w: 190, h: 20 };
+    const [stroke] = textHighlightStrokes([rect], "#ffd60a", ids(), "chisel");
+    expect(stroke.tip).toBe("chisel");
+    const runs = inkRuns(stroke.pts, penOptions(stroke.size, false, undefined, stroke.tip), true);
+    expect(runs).toHaveLength(1);
+    const corners = runs.flatMap((run) => chiselPolygons(run.pts, run.width)).flat();
+    const xs = corners.filter((_, i) => i % 2 === 0);
+    const ys = corners.filter((_, i) => i % 2 === 1);
+    expect([Math.min(...xs), Math.max(...xs)]).toEqual([100, 290]);
+    expect([Math.min(...ys), Math.max(...ys)]).toEqual([84, 104]);
+    expect(textHighlightStrokes([rect], "#ffd60a", ids())[0].tip).toBeUndefined();
   });
 
   it("shrinks to a dot on text narrower than its caps", () => {

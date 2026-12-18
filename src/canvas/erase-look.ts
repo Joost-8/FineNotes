@@ -120,7 +120,7 @@ export function erasedPieces(stroke: Stroke, rects: readonly EraseRect[]): Strok
     };
     // As the surviving pieces: calligraphy keeps its flat nib, a shape does not.
     if (stroke.nib !== undefined && stroke.shape === undefined) piece.nib = stroke.nib;
-    if (stroke.tip !== undefined && stroke.shape === undefined) piece.tip = stroke.tip;
+    if (stroke.tip !== undefined) piece.tip = stroke.tip;
     if (stroke.shape !== undefined) piece.shape = stroke.shape;
     if (stroke.dash !== undefined) piece.dash = stroke.dash;
     if (stroke.radius !== undefined) piece.radius = stroke.radius;
