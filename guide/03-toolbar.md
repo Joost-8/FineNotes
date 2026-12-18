@@ -530,7 +530,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Page thumbnails (sidebar)
 
 - **Id:** `pageThumbnails`
-- **What:** Opens or closes the page sidebar.
+- **What:** Opens or closes the page sidebar; Settings › Shortcuts can give it a key. While the sidebar is filtered to Bookmarks only or In the contents, the Next page and Previous page keys keep to the pages it shows.
 - **Where:** Toolbar › Page thumbnails (start zone)
 - **Words:** thumbnails, page list, sidebar, pages panel, contents, outline
 - **Tip:** `reorder`

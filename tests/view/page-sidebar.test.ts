@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type InkDocument, type Page, blankPage } from "../../src/model/document";
+import { pagePassesFilter } from "../../src/model/page-step";
 
 vi.mock("obsidian", () => ({
   Menu: class {},
@@ -23,7 +24,6 @@ vi.mock("obsidian", () => ({
 const {
   KEEP_PAINTED_OFFSCREEN,
   PageSidebar,
-  pagePassesFilter,
   thumbnailRasterScale,
   thumbnailTitleOf,
   thumbsToDetach,

@@ -257,7 +257,7 @@ describe("paging past a board among the pages (discussion #160)", () => {
     doc.pages.splice(1);
     doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p8", board: true });
     doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p9" });
-    Object.assign(surface, { doc, pageIndex: 0 });
+    Object.assign(surface, { doc, pageIndex: 0, callbacks: {} });
     expect(run(surface, "pageStep", 1)).toBe(2);
     surface.pageIndex = 2;
     expect(run(surface, "pageStep", -1)).toBe(0);
@@ -265,5 +265,18 @@ describe("paging past a board among the pages (discussion #160)", () => {
     const { surface: file } = boardSurface();
     Object.assign(file, { pageIndex: 0 });
     expect(run(file, "pageStep", 1)).toBe(1);
+  });
+
+  it("steps to the next page the sidebar's filter shows, and names the filter (#546)", () => {
+    const { surface } = boardSurface();
+    const doc = buildNewDocument(DEFAULT_NOTEBOOK_CHOICES, "Physics");
+    doc.pages.splice(1);
+    doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p8" });
+    doc.pages.push({ ...structuredClone(doc.pages[0]), id: "p9", bookmarked: true });
+    const flashReadout = vi.fn();
+    const callbacks = { pageFilter: () => ({ by: "bookmarks", name: "Bookmarks only" }) };
+    Object.assign(surface, { doc, pageIndex: 0, callbacks, flashReadout });
+    expect(run(surface, "pageStep", 1)).toBe(2);
+    expect(flashReadout).toHaveBeenCalledWith("Bookmarks only");
   });
 });

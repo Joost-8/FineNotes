@@ -13,8 +13,11 @@ extracted from the matching section of this file by `release.yml`.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
 
+- **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
+
 ### Changed
 
+- **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
 - **Snap to Text excludes adjacent punctuation when highlighting words** (#537): snapping onto a word now leaves out surrounding commas, periods, quotes, and parentheses by default (while keeping contractions and decimals like `don't` and `3.14`), and still includes punctuation when you drag across it.

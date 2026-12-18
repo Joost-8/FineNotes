@@ -1209,7 +1209,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Page thumbnails (sidebar)",
     words: "thumbnails, page list, sidebar, pages panel, contents, outline",
-    what: "Opens or closes the page sidebar.",
+    what: "Opens or closes the page sidebar; Settings › Shortcuts can give it a key. While the sidebar is filtered to Bookmarks only or In the contents, the Next page and Previous page keys keep to the pages it shows.",
     where: "Toolbar › Page thumbnails (start zone)",
     feature: "reorder",
   },

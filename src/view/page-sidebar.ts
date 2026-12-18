@@ -88,10 +88,10 @@ import type { PaperTheme } from "../canvas/backdrop";
 import { type InkDocument, type Page, isCoverRuling } from "../model/document";
 import { boardDrawing, boardThumbBox, isBoardPage } from "../model/board";
 import { withShownLayers } from "../model/layers";
-import { hasBookmark } from "../model/board-spots";
 import { SpotStrip } from "./spot-strip";
 import { releaseCanvas } from "./image-import";
 import { pageSignature } from "../model/page-signature";
+import { type PageFilter, pagePassesFilter } from "../model/page-step";
 import { pageClipboard } from "../model/page-clipboard";
 import {
   type ClientBox,
@@ -246,13 +246,8 @@ function tabTitle(tab: SidebarTab, board = false): string {
   return t("view.sidebar.files");
 }
 
-/**
- * Which pages the Pages tab shows: GoodNotes' "All pages" / "Bookmarks only",
- * or the pages listed in the contents (a title, or headings inside).
- */
-export type PageFilter = "all" | "bookmarks" | "contents";
-
-function filterInfo(filter: PageFilter): { label: string; icon: string; empty: string } {
+/** A filter's name, its icon, and what its empty list says. */
+export function filterInfo(filter: PageFilter): { label: string; icon: string; empty: string } {
   if (filter === "all") return { label: t("view.sidebar.filterAll"), icon: "files", empty: "" };
   if (filter === "bookmarks") {
     return {
@@ -266,13 +261,6 @@ function filterInfo(filter: PageFilter): { label: string; icon: string; empty: s
     icon: "list",
     empty: t("view.sidebar.filterContentsEmpty"),
   };
-}
-
-/** Whether `page` passes `filter`. */
-export function pagePassesFilter(page: Page, filter: PageFilter): boolean {
-  if (filter === "bookmarks") return hasBookmark(page);
-  if (filter === "contents") return page.title !== undefined || (page.sections?.length ?? 0) > 0;
-  return true;
 }
 
 /**
@@ -1160,6 +1148,11 @@ export class PageSidebar {
       setIcon(control, icon);
       control.addEventListener("click", act(action));
     }
+  }
+
+  /** The filter on the notes' pages, the sidebar open or not; a PDF's slides take none. */
+  get activeFilter(): PageFilter {
+    return this.pdfTab || this.single ? "all" : this.filter;
   }
 
   /** Show every page, or only the bookmarked ones, or only those in the contents. */

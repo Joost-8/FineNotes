@@ -82,6 +82,7 @@ import {
 } from "../canvas/renderer";
 import { GraphExplorer } from "./graph-explore";
 import { FloatingWindow } from "./floating-window";
+import { type PageFilter, pageStepFrom } from "../model/page-step";
 import { pageTabs } from "../model/page-tabs";
 import { turnBounds, turnOf, turnedSize } from "../model/page-turn";
 import { coverPictureOf } from "../model/cover-picture";
@@ -1271,6 +1272,8 @@ export interface InkSurfaceCallbacks {
   straightenHighlighter?: () => boolean;
   /** Whether the highlighter snaps to a PDF page's text (the setting); absent, it does. */
   highlighterSnapsToText?: () => boolean;
+  /** The sidebar's page filter and its name, which Next and Previous page keep to; null: every page. */
+  pageFilter?: () => { by: PageFilter; name: string } | null;
   /** The highlighter's tip, read live (`settings.highlighterTip`); absent is round. */
   highlighterTip?: () => HighlighterTip;
   /** Whether the ink dot wears its rim and ring (`settings.penCursorOutline`); absent is not. */
@@ -5207,16 +5210,16 @@ export class InkSurface {
   /**
    * The page `step` pages on from the one being read, as paging reaches it:
    * in a notebook, boards among the pages are stepped over (discussion #160),
-   * as their column leaves them out; a board file steps from board to board.
+   * as their column leaves them out, and so are pages the sidebar's filter
+   * hides (#546); a board file steps from board to board.
    * The page being read when there is none that way.
    */
   private pageStep(step: -1 | 1): number {
-    const pages = this.doc.pages;
     if (isBoard(this.doc)) return this.pageIndex + step;
-    for (let i = this.pageIndex + step; i >= 0 && i < pages.length; i += step) {
-      if (pages[i]?.board !== true) return i;
-    }
-    return this.pageIndex;
+    const filter = this.callbacks.pageFilter?.() ?? null;
+    // Pages are passed over: say by what, as the sidebar may be closed.
+    if (filter) this.flashReadout(filter.name);
+    return pageStepFrom(this.doc.pages, this.pageIndex, step, filter?.by);
   }
 
   /** Whether an add-page control should be enabled (see `onAddPageRequested`). */
