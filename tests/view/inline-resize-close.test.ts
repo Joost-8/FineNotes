@@ -49,7 +49,11 @@ function setup(dpr: number) {
   editor.doc = { pages: [page] };
   editor.stageEl = stageEl;
   editor.surface = { refreshInlinePage: vi.fn() };
-  editor.req = { slotEl: { clientWidth: 600, setCssStyles: vi.fn(), toggleClass: vi.fn() } };
+  const settings = { handwriteGrows: true };
+  editor.req = {
+    plugin: { settings },
+    slotEl: { clientWidth: 600, setCssStyles: vi.fn(), toggleClass: vi.fn() },
+  };
   editor.closed = false;
   editor.revision = 0;
   editor.scheduleSave = scheduleSave;
@@ -64,7 +68,7 @@ function setup(dpr: number) {
     });
   const move = (y: number): void =>
     listeners.get("pointermove")?.({ pointerId: 1, clientY: y, preventDefault });
-  return { editor, faux, page, listeners, down, move, scheduleSave };
+  return { editor, faux, page, listeners, down, move, scheduleSave, settings };
 }
 
 describe("inline resize drag teardown", () => {
@@ -109,5 +113,24 @@ describe("inline resize drag teardown", () => {
     (editor as { resizeFinish: ((c: boolean) => void) | null }).resizeFinish?.(false);
     expect(page.geometry.height).toBe(300);
     expect(faux.width).toBe(0);
+  });
+});
+
+describe("a block near its foot", () => {
+  it("gets taller while you write, unless it keeps its height (#527)", () => {
+    const { editor, page, settings, down, move, listeners } = setup(2);
+    const grow = (y: number): boolean =>
+      (editor as { maybeGrowHeight(y: number, buffer: number): boolean }).maybeGrowHeight(y, 64);
+    settings.handwriteGrows = false;
+    expect(grow(290)).toBe(false);
+    expect(page.geometry.height).toBe(300);
+    // Its bottom edge still sizes it.
+    down();
+    move(220);
+    listeners.get("pointerup")?.({ pointerId: 1 });
+    expect(page.geometry.height).toBe(420);
+    settings.handwriteGrows = true;
+    expect(grow(410)).toBe(true);
+    expect(page.geometry.height).toBeGreaterThan(420);
   });
 });

@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Handwriting blocks can keep their height** (#527): with Settings › Embeds in notes › Handwriting blocks fit their ink off, a Handwrite here block no longer gets taller while you write near its foot, nor shorter on Done. Drag its bottom edge to size it. On by default, as before.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
 

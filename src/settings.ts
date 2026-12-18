@@ -1789,6 +1789,15 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             // Only while "One notebook for everything" is chosen.
             visible: () => this.plugin.settings.handwriteBlocks === "one",
           },
+          this.tile(
+            toggle(
+              "handwriteGrows",
+              t("settings.handwriteGrows.name"),
+              t("settings.handwriteGrows.line"),
+              ["handwrite here", "height", "resize", "grow", "block", "embed"],
+            ),
+            "move-vertical",
+          ),
           // No tile and no ⓘ: a reference, not a setting; its cards take the row's width.
           drawnRow(
             t("settings.notes.embedName"),

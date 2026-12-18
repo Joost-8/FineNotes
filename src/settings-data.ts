@@ -635,6 +635,8 @@ export interface GoodObsidianSettings {
   inlineLastBackdrop?: SyntheticBackdrop;
   /** Where Handwrite here keeps a new block (model/handwrite-blocks.ts). */
   handwriteBlocks: HandwriteBlocks;
+  /** A Handwrite here block gets taller near its foot and is trimmed on Done (#527). Off: its height is the one dragged. */
+  handwriteGrows: boolean;
   /** The first-use question about it has been answered. */
   handwriteBlocksChosen: boolean;
   /** The notebook of "One notebook for everything"; "" for none. */
@@ -754,6 +756,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   promptForSharedPdfs: true,
   pageAppearance: "light",
   handwriteBlocks: "note",
+  handwriteGrows: true,
   handwriteBlocksChosen: false,
   handwriteNotebook: "",
   invertPdfPages: true,

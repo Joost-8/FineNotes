@@ -517,6 +517,8 @@ export const settings = {
   "settings.notes.statusOne": "One notebook",
   "settings.handwriteBlocks.name": "Where Handwrite here saves",
   "settings.handwriteBlocks.line": "The notebook that holds sketches drawn in a note.",
+  "settings.handwriteGrows.name": "Handwriting blocks fit their ink",
+  "settings.handwriteGrows.line": "Off, a block keeps its height until you drag its bottom edge.",
   "settings.handwriteNotebook.name": "Notebook for every sketch",
   "settings.handwriteNotebook.line": "Sketches from every note go into this notebook.",
   "settings.notes.embedName": "How to embed a notebook",
