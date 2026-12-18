@@ -7,6 +7,7 @@
 
 import { mintedId } from "./dot-ids";
 import type { Bounds, ImageElement, InkDocument, PageGeometry } from "./document";
+import { foldedFrame, isFolded } from "./sticky-notes";
 
 /** A new picture fits inside this fraction of the page's width and height. */
 export const IMAGE_PLACE_FRACTION = 0.6;
@@ -165,22 +166,24 @@ export function newImageElement(
  * A copy of `image` with a fresh id, nudged down and right so it reads as a
  * second picture, and kept on the page where it fits. Both share one file:
  * a duplicate never copies the attachment. The copy shows the same part of
- * the picture (its crop), mirrored the same way; it is never locked.
+ * the picture (its crop), mirrored the same way; it is never locked. A
+ * folded note is kept on the page by its icon, which is what shows.
  */
 export function duplicateImage(
   doc: InkDocument,
   page: PageGeometry,
   image: ImageElement,
 ): ImageElement {
+  const shown = isFolded(image) ? foldedFrame(image) : image;
   const x = clamp(
     image.x + DUPLICATE_OFFSET,
     Math.min(0, image.x),
-    Math.max(image.x, page.width - image.w),
+    Math.max(image.x, page.width - shown.w),
   );
   const y = clamp(
     image.y + DUPLICATE_OFFSET,
     Math.min(0, image.y),
-    Math.max(image.y, page.height - image.h),
+    Math.max(image.y, page.height - shown.h),
   );
   const copy = newImageElement(doc, image.path, { ...image, x, y });
   if (image.crop) copy.crop = { ...image.crop };

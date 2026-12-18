@@ -320,6 +320,16 @@ export const SHORTCUT_ACTIONS: readonly ShortcutAction[] = [
     yields: true,
   },
   {
+    id: "view.page-sidebar",
+    get label() {
+      return t("toolbar.pageThumbnails");
+    },
+    groupKey: "toolbar.shortcut.group.viewZoom",
+    holdable: false,
+    defaults: NO_INPUTS,
+    defaultMode: "press",
+  },
+  {
     id: "view.zoom-in",
     get label() {
       return t("toolbar.zoomIn");

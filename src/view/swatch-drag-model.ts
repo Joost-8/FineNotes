@@ -1,8 +1,8 @@
 /**
  * The pen pill's colour row as geometry (PURE): where it fades, how far it
- * scrolls to show a swatch, and when a held swatch has been dragged off the
- * pill (which removes it, as an app leaves the Dock). `swatch-drag.ts` is the
- * input and the drawing.
+ * scrolls to show a swatch, which place a held swatch is over, and when it
+ * has been dragged off the pill (which removes it, as an app leaves the
+ * Dock). `swatch-drag.ts` is the input and the drawing.
  */
 
 /** A box in client px. */
@@ -24,6 +24,38 @@ export function offBar(bar: ClientBox, x: number, y: number, margin = OFF_BAR_PX
     y < bar.top - margin ||
     y > bar.bottom + margin
   );
+}
+
+/** A point in client px, less how far its row is scrolled. */
+export interface SlotPoint {
+  x: number;
+  y: number;
+}
+
+/** The place nearest (`x`, `y`) among `slots`, in a row, a column or a grid; -1 with none. */
+export function nearestSlot(slots: readonly SlotPoint[], x: number, y: number): number {
+  let best = -1;
+  let least = Infinity;
+  slots.forEach((slot, i) => {
+    const d = Math.hypot(slot.x - x, slot.y - y);
+    if (d < least) {
+      least = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** How close to a scrolled row's end a held swatch scrolls it, CSS px. */
+export const EDGE_SCROLL_PX = 24;
+
+/** How far a frame scrolls a row under a swatch held at `at`, its box `start`..`end`: towards the end it is at. */
+export function edgeScroll(at: number, start: number, end: number, step = 5): number {
+  // A row too short for two ends scrolls by neither.
+  if (end - start < EDGE_SCROLL_PX * 3) return 0;
+  if (at < start + EDGE_SCROLL_PX) return -step;
+  if (at > end - EDGE_SCROLL_PX) return step;
+  return 0;
 }
 
 /** Which ends of a scrolled row hide more colours, and so fade. Half a px is rounding. */

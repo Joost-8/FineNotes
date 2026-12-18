@@ -280,6 +280,27 @@ export function foldedFrame(note: NoteFrame): NoteFrame {
 }
 
 /**
+ * How far each folded note among `images` goes, by id, when a resize or a
+ * flip takes page point (x, y) to `to(x, y)`: its icon's middle goes there,
+ * and the note hidden in it is moved as it is, not resized or mirrored, for
+ * nobody would see it change.
+ */
+export function foldedShifts(
+  images: readonly ImageElement[],
+  to: (x: number, y: number) => { x: number; y: number },
+): ReadonlyMap<string, { dx: number; dy: number }> {
+  const shifts = new Map<string, { dx: number; dy: number }>();
+  for (const image of images) {
+    if (!isFolded(image)) continue;
+    const icon = foldedFrame(image);
+    const from = { x: icon.x + icon.w / 2, y: icon.y + icon.h / 2 };
+    const at = to(from.x, from.y);
+    shifts.set(image.id, { dx: at.x - from.x, dy: at.y - from.y });
+  }
+  return shifts;
+}
+
+/**
  * The folded note whose icon is at page point (x, y), or `null`: the topmost
  * picture or open note there hides an icon under it, as it hides ink.
  */

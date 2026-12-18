@@ -607,6 +607,7 @@ import {
   type PageAction,
   PageSidebar,
   type PageSidebarRenderOptions,
+  filterInfo,
   thumbnailRasterScale,
   type SectionAction,
   type SelectionAction,
@@ -1881,6 +1882,8 @@ export class InkView extends TextFileView {
     // Where the PDF's tab was left goes into this save.
     this.saveTabView();
     await this.companion.close(file);
+    // A filter chosen in this notebook would steer paging in the next (#546).
+    this.sidebar?.setFilter("all");
     // A page asked for in this file is not one to look for in the next.
     this.pendingPageId = null;
     this.pendingHighlightPage = false;
@@ -5558,6 +5561,10 @@ export class InkView extends TextFileView {
         onShortcuts: () => this.toggleShortcuts(),
         shortcuts: () => this.plugin.shortcuts.table,
         onShortcutAction: (id) => this.runShortcutAction(id),
+        pageFilter: () => {
+          const by = this.presenter?.active ? "all" : (this.sidebar?.activeFilter ?? "all");
+          return by === "all" ? null : { by, name: filterInfo(by).label };
+        },
         onSavedPen: (index) => {
           const pen = savedPensOf(this.settings.savedPens)[index];
           // On its own button if it has one on the bar, as a tap there (#226).
@@ -8103,6 +8110,9 @@ export class InkView extends TextFileView {
         return true;
       case "view.search":
         void this.openSearch();
+        return true;
+      case "view.page-sidebar":
+        this.toggleSidebar();
         return true;
       case "edit.turn-into-text":
         this.turnSelectionIntoText();
