@@ -13363,7 +13363,8 @@ button.goodobsidian-color-delete.clickable-icon {
 
 /* A colour held to be dragged off: it fades where it was, and a copy of
    its disc follows the finger, shrinking once it is clear of the pill. */
-.goodobsidian-options .goodobsidian-swatch.is-lifted {
+.goodobsidian-options .goodobsidian-swatch.is-lifted,
+.goodobsidian-pen-color-grid .goodobsidian-swatch.is-lifted {
   opacity: 0.25;
 }
 

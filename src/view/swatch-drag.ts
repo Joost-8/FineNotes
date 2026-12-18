@@ -27,6 +27,9 @@ import { HOLD_MS, POINTER_SLOP_PX, TOUCH_SLOP_PX } from "./page-drag-model";
 import { type SlotPoint, edgeScroll, nearestSlot, offBar } from "./swatch-drag-model";
 import { docOf, winOf } from "./host-window";
 
+/** How far a held swatch moves before it counts as carried, CSS px. */
+const CARRIED_PX = 12;
+
 export interface SwatchDragOptions {
   /** The pill: a colour let go clear of it leaves the row. */
   bar: () => HTMLElement;
@@ -61,6 +64,8 @@ export function bindSwatchDrag(swatch: HTMLElement, options: SwatchDragOptions):
   let slots: SlotPoint[] = [];
   let at = { x: 0, y: 0 };
   let frame = 0;
+  /** Where it was lifted, until it is carried: a swatch held still at an end of the row scrolls nothing. */
+  let liftedAt: { x: number; y: number } | null = null;
 
   /** Put this swatch at place `to`, the others round it. */
   const stand = (to: number): void => {
@@ -88,8 +93,9 @@ export function bindSwatchDrag(swatch: HTMLElement, options: SwatchDragOptions):
   /** While held at an end of a row that hides more, the row goes on that way. */
   const scrollOn = (): void => {
     frame = 0;
-    if (!ghost || !row || !rowBox) return;
-    if (!off) {
+    if (!ghost || !row || !rowBox || !swatch.isConnected) return;
+    if (liftedAt && Math.hypot(at.x - liftedAt.x, at.y - liftedAt.y) > CARRIED_PX) liftedAt = null;
+    if (!off && !liftedAt) {
       const left = row.scrollLeft;
       const top = row.scrollTop;
       if (row.scrollWidth > row.clientWidth) {
@@ -124,6 +130,7 @@ export function bindSwatchDrag(swatch: HTMLElement, options: SwatchDragOptions):
     // The disc's own colour: the one inline style, as the swatch has.
     ghost.setCssStyles({ backgroundColor: getComputedStyle(swatch).backgroundColor });
     swatch.addClass("is-lifted");
+    liftedAt = { x, y };
     place(x, y);
     frame = winOf(swatch).requestAnimationFrame(scrollOn);
   };

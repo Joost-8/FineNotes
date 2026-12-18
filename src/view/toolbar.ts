@@ -1251,6 +1251,9 @@ export class Toolbar {
   private preset: BarPreset = "own";
   /** How far the docked side pill's colour column is scrolled. */
   private colorColumnScroll = 0;
+  /** The first colour the folded pill shows, and whether a rebuild leaves the colours in view as they are. */
+  private colorFirst = 0;
+  private keepColorView = false;
   /** Where the pill rested before "Dock tool options" brought it to the bar, to give back when it is off. */
   private pillDockBefore: PillDock | null = null;
   /** The row as shown now. */
@@ -3539,7 +3542,13 @@ export class Toolbar {
     } else if (folded) {
       // The chosen colour and its neighbours; the ⌄ holds the whole row.
       const chosen = colors.findIndex((c) => sameColor(c, this.state.color));
-      const first = colorWindow(colors.length, chosen, UPRIGHT_COLORS);
+      const first = colorWindow(
+        colors.length,
+        chosen,
+        UPRIGHT_COLORS,
+        this.keepColorView ? this.colorFirst : undefined,
+      );
+      this.colorFirst = first;
       for (const color of colors.slice(first, first + UPRIGHT_COLORS)) {
         this.penSwatch(this.optionsEl, color, colors);
       }
@@ -3975,7 +3984,10 @@ export class Toolbar {
     this.callbacks.onPenColors?.(picked);
     this.keepPenInk();
     const listed = this.popoverKind === "pen-colors";
+    // The colour stays in view where it was let go, not scrolled off to the chosen one.
+    this.keepColorView = true;
     this.buildOptions();
+    this.keepColorView = false;
     this.syncActive();
     if (listed) this.reopenPenColorList();
   }
@@ -4089,7 +4101,7 @@ export class Toolbar {
     const chosen = this.colorSwatches.get(
       [...this.colorSwatches.keys()].find((c) => sameColor(c, this.state.color)) ?? "",
     );
-    if (chosen) {
+    if (chosen && !this.keepColorView) {
       column.scrollTop = scrollToShow(
         column.scrollTop,
         column.clientHeight,
@@ -4127,7 +4139,7 @@ export class Toolbar {
     );
     /** Keep the chosen colour in view. Offsets are the pill's (the row is not positioned). */
     const showChosen = (): void => {
-      if (chosen) {
+      if (chosen && !this.keepColorView) {
         row.scrollLeft = scrollToShow(
           row.scrollLeft,
           row.clientWidth,
