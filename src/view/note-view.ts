@@ -29,6 +29,7 @@ import {
   buildNoteFile,
   freeNoteName,
   hasDefaultName,
+  isNamedByTitle,
   parseNoteFile,
   stripTextNoteSuffix,
   titleFileName,
@@ -312,6 +313,8 @@ export class TextNoteView extends TextFileView {
   private styles: HTMLElement | null = null;
   private readonly buttons = new Map<string, HTMLElement>();
   private renameTimer = 0;
+  /** The file name the note's title gave it: while the file has it, it follows the title. */
+  private namedBase = "";
   /** The highlight colour last picked (the Aa menu's dot). */
   private tint: Marks;
   /** The calculator's window, while it is open over the note. */
@@ -390,7 +393,10 @@ export class TextNoteView extends TextFileView {
     this.frontmatter = parsed.frontmatter;
     this.written = data;
     this.loadedPath = this.file?.path ?? null;
-    if (clear || !again) this.ownTexts.forget();
+    if (clear || !again) {
+      this.ownTexts.forget();
+      this.namedBase = titleFileName(noteTitle(parsed.note));
+    }
     this.ownTexts.note(data);
     const top = this.editor?.el.scrollTop ?? 0;
     this.editor?.load(parsed.note);
@@ -495,12 +501,16 @@ export class TextNoteView extends TextFileView {
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {
+    // Closed right after its title was typed: it still gets its name, once it is saved.
+    const name = this.renameTimer ? this.newName(file) : null;
     this.contentEl.win.clearTimeout(this.renameTimer);
+    this.renameTimer = 0;
     this.contentEl.win.clearTimeout(this.readTimer);
     this.readTimer = 0;
     // A recording still running lands in this note before it goes.
     await this.extras?.finishForUnload();
     await super.onUnloadFile(file);
+    if (name) await renameNote(this.app, file, name);
   }
 
   private showDate(): void {
@@ -579,7 +589,9 @@ export class TextNoteView extends TextFileView {
                     ? "notebooks.note.paper"
                     : key === "toText"
                       ? "notebooks.note.toText"
-                      : "notebooks.note.unreadable",
+                      : key === "drawing"
+                        ? "notebooks.handwrite.blockName"
+                        : "notebooks.note.unreadable",
         ),
     });
     this.list = new NoteList(content, {
@@ -1487,8 +1499,9 @@ export class TextNoteView extends TextFileView {
   // -------------------------------------------------------------- the file's name
 
   /**
-   * The file, and with it the tab, is named after the note's title: a
-   * moment after the title was last typed in, whatever it was called before.
+   * The file, and with it the tab, is named after the note's title, a
+   * moment after the title was last typed in. Only a file FineNotes named:
+   * a name somebody chose, or a daily note's date, stays.
    */
   private queueRename(): void {
     const win = this.contentEl.win;
@@ -1497,13 +1510,25 @@ export class TextNoteView extends TextFileView {
   }
 
   private async renameFromTitle(): Promise<void> {
+    this.renameTimer = 0;
     const file = this.file;
+    const name = file ? this.newName(file) : null;
+    if (!file || !name) return;
+    this.namedBase = name;
+    await renameNote(this.app, file, name);
+  }
+
+  /** The name the title gives the file now; null when it has it already, or is not ours to name. */
+  private newName(file: TFile): string | null {
     const note = this.editor?.current();
-    if (!file || !note) return;
-    // The name always follows the title (an empty title leaves it alone).
-    const base = titleFileName(noteTitle(note));
-    if (!base || hasDefaultName(file.name, base)) return;
-    await renameNote(this.app, file, base);
+    // An empty title leaves the name alone.
+    const base = note ? titleFileName(noteTitle(note)) : "";
+    if (!base || !isNamedByTitle(file.name, this.namedBase, t("notebooks.note.untitled"))) {
+      return null;
+    }
+    if (!hasDefaultName(file.name, base)) return base;
+    this.namedBase = base;
+    return null;
   }
 }
 

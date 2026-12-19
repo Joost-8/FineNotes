@@ -84,6 +84,7 @@ import {
   type TextRun,
 } from "../model/text-note";
 import { offsetOf, positionAt, readRuns } from "./note-dom";
+import { NoteClipboard } from "./note-clipboard";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
@@ -141,7 +142,8 @@ export interface NoteEditorHost {
   stateChanged(): void;
   /** Texts shown on the page. */
   text(
-    key: "title" | "delete" | "missing" | "unreadable" | "paper" | "editGraph" | "toText",
+    key:
+      "title" | "delete" | "missing" | "unreadable" | "paper" | "editGraph" | "toText" | "drawing",
   ): string;
   /** Edit a graph in the calculator; `done` gets the edited one. Absent: graphs cannot be edited. */
   editGraph?: (spec: GraphSpecData, done: (spec: GraphSpecData) => void) => void;
@@ -305,6 +307,7 @@ export class NoteEditor {
   private lastWritten: string | null = null;
   /** What a search found is lit, until the next touch or key. */
   private lit = false;
+  private readonly clipboard: NoteClipboard;
 
   constructor(
     parent: HTMLElement,
@@ -363,7 +366,24 @@ export class NoteEditor {
 
     this.root.addEventListener("beforeinput", this.onBeforeInput);
     this.root.addEventListener("input", this.onInput);
-    this.root.addEventListener("paste", this.onPaste);
+    this.clipboard = new NoteClipboard({
+      note: () => this.note,
+      range: () => this.clipRange(),
+      remove: (range) => {
+        if (this.selected) this.removeIsland(this.selected);
+        else {
+          const edit = deleteRange(this.note, range, this.newId);
+          this.apply(edit.note, edit.caret);
+        }
+      },
+      newId: this.newId,
+      newStrokeId: () => this.newStrokeId(),
+      drawingWord: () => host.text("drawing"),
+    });
+    // On the pane, not the text: a selected section's keys go there.
+    this.el.addEventListener("copy", (event) => this.onCopy(event, false));
+    this.el.addEventListener("cut", (event) => this.onCopy(event, true));
+    this.el.addEventListener("paste", this.onPaste);
     this.root.addEventListener("drop", this.onDrop);
     this.root.addEventListener("dragover", this.onDragOver);
     this.root.addEventListener("dragstart", (event) => event.preventDefault());
@@ -1408,7 +1428,9 @@ export class NoteEditor {
     if (blocks.length === 0) return;
     const last = this.note.blocks.length - 1;
     const end = { block: last, offset: blockLength(this.note.blocks[last]) };
-    const range = this.workingRange() ?? { start: end, end };
+    const section = this.selected ? this.clipRange() : null;
+    const range = section ?? this.workingRange() ?? { start: end, end };
+    this.selectIsland(null);
     let note = this.note;
     let at = range.start;
     if (!isCollapsed(range)) ({ note, caret: at } = deleteRange(note, range, this.newId));
@@ -1428,6 +1450,18 @@ export class NoteEditor {
     this.insertBlocks(blocks);
   }
 
+  /** What a copy takes: the selected section, else the selected text. */
+  private clipRange(): NoteRange | null {
+    const block = this.selected ? indexOfBlock(this.note, this.selected) : -1;
+    if (block >= 0) return { start: { block, offset: 0 }, end: { block, offset: 0 } };
+    return this.selection();
+  }
+
+  private onCopy(event: ClipboardEvent, cut: boolean): void {
+    if (this.drawing || this.inCell(event.target)) return;
+    this.clipboard.take(event, cut);
+  }
+
   private readonly onPaste = (event: ClipboardEvent): void => {
     event.preventDefault();
     const data = event.clipboardData;
@@ -1437,8 +1471,7 @@ export class NoteEditor {
       void this.insertImages(files);
       return;
     }
-    const text = data.getData("text/plain").replace(/\r\n?/g, "\n").replace(/\n+$/, "");
-    if (text) this.insertBlocks(decodeNote(text, this.newId).blocks);
+    this.insertBlocks(this.clipboard.read(data.getData("text/plain")));
   };
 
   private readonly onDragOver = (event: DragEvent): void => {

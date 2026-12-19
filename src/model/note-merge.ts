@@ -30,7 +30,7 @@ export function blockKey(block: NoteBlock): string {
     // Its strokes are known by their ids: an erase or a new stroke gives new ones.
     return `ink|${block.height}|${block.paper ?? ""}|${block.strokes.map((s) => s.id).join(",")}`;
   }
-  return encodeNote({ blocks: [block] });
+  return encodeNote({ blocks: [block] }, { fresh: true });
 }
 
 /** Index pairs of a longest common subsequence of `a` and `b`, in order. */

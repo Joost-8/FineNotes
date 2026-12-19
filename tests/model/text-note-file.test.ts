@@ -25,6 +25,7 @@ import {
   encodeNote,
   freeNoteName,
   hasDefaultName,
+  isNamedByTitle,
   isTextNoteName,
   newNoteFile,
   parseNoteFile,
@@ -285,11 +286,11 @@ describe("blocks as lines", () => {
     expect(shape(note)).toEqual(
       shape({
         blocks: [
-          body("Deep", "subheading"),
+          textBlock("x", "subheading", [run("Deep")], { level: 4 }),
           body("star", "bullet"),
-          body("plus", "bullet"),
-          textBlock("x", "dash", [run("four spaces")], { indent: 2 }),
-          body("three", "number"),
+          textBlock("x", "bullet", [run("plus")], { form: { bullet: "+" } }),
+          textBlock("x", "dash", [run("four spaces")], { indent: 1, form: { lead: "    " } }),
+          textBlock("x", "number", [run("three")], { start: 3, form: { end: ")" } }),
           textBlock("x", "check", [run("big x")], { checked: true }),
           body("tight", "quote"),
         ],
@@ -300,7 +301,9 @@ describe("blocks as lines", () => {
 
   it("reads an unclosed fence to the end", () => {
     expect(shape(decodeNote("```js\na\nb", ids()))).toEqual(
-      shape({ blocks: [body("a", "mono"), body("b", "mono")] }),
+      shape({
+        blocks: ["a", "b"].map((line) => textBlock("x", "mono", [run(line)], { code: "js" })),
+      }),
     );
   });
 
@@ -439,6 +442,16 @@ describe("the file", () => {
     const taken = new Set(["Plans.note.md", "Plans 2.note.md"]);
     expect(freeNoteName("Plans", (name) => taken.has(name))).toBe("Plans 3.note.md");
     expect(freeNoteName("New", () => false)).toBe("New.note.md");
+  });
+
+  it("renames only a file FineNotes named", () => {
+    expect(isNamedByTitle("Untitled.note.md", "", "Untitled")).toBe(true);
+    expect(isNamedByTitle("Untitled 3.note.md", "Old title", "Untitled")).toBe(true);
+    expect(isNamedByTitle("Old title 2.note.md", "Old title", "Untitled")).toBe(true);
+    expect(isNamedByTitle("My own name.note.md", "Old title", "Untitled")).toBe(false);
+    expect(isNamedByTitle("Anything.note.md", "", "Untitled")).toBe(false);
+    expect(isNamedByTitle("2026-12-19.note.md", "2026-12-19", "Untitled")).toBe(false);
+    expect(isNamedByTitle("Old title.md", "Old title", "Untitled")).toBe(false);
   });
 
   it("knows its file names", () => {
