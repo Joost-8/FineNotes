@@ -337,10 +337,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Folders for pictures, recordings, AI chats and exports
 
 - **Id:** `settingAttachmentFolders`
-- **What:** For notebooks without their own folder: where inserted pictures and imported PDFs, recordings (with their transcripts), saved AI chats and PDF exports go. Empty uses the default shown. A notebook with its own folder keeps its files there.
+- **What:** For notebooks without their own folder: where inserted pictures and imported PDFs, recordings (with their transcripts), saved AI chats and PDF exports go. Folder for pages keeps the handwriting of all new notebooks in one folder instead of a Pages folder next to each; older notebooks keep their place (FineNotes 3.1 and older cannot open the ones in it). Empty uses the default shown. A notebook with its own folder keeps its files there.
 - **Where:** Settings › Files and folders › For notebooks without their own folder
 - **Words:** attachments folder, pictures folder, recordings folder, chats folder, exports folder, where are files saved
-- **Settings:** `imagesFolder`, `recordingsFolder`, `chatsFolder`, `exportsFolder`
+- **Settings:** `imagesFolder`, `recordingsFolder`, `chatsFolder`, `exportsFolder`, `pagesFolder`
 
 ### Input debug overlay (missing strokes)
 

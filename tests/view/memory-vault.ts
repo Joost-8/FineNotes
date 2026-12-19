@@ -68,6 +68,10 @@ export function memoryVault(paths: string[]) {
         handlers.set(name, [...(handlers.get(name) ?? []), handler]);
         return { name };
       },
+      getRoot: () => ({
+        children: [...nodes.values()].filter((n) => !n.path.includes("/")),
+      }),
+      getAllLoadedFiles: () => [...nodes.values()],
       getFiles: () => [...nodes.values()].filter((n): n is TFile => n instanceof TFile),
       getMarkdownFiles: () =>
         [...nodes.values()].filter((n): n is TFile => n instanceof TFile && n.extension === "md"),
@@ -96,6 +100,16 @@ export function memoryVault(paths: string[]) {
         const made = file(path, text);
         emit("create", made);
         return made;
+      },
+      modify: async (f: TFile, text: string) => {
+        texts.set(f.path, text);
+        emit("modify", f);
+      },
+      process: async (f: TFile, change: (text: string) => string) => {
+        const text = change(texts.get(f.path) ?? "");
+        texts.set(f.path, text);
+        emit("modify", f);
+        return text;
       },
       cachedRead: async (f: TFile) => texts.get(f.path) ?? "",
       read: async (f: TFile) => texts.get(f.path) ?? "",

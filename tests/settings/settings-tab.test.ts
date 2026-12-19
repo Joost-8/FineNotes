@@ -599,6 +599,7 @@ describe("the rows", () => {
         ["Folder for recording transcripts", "transcriptsFolder"],
         ["Folder for AI chats", "chatsFolder"],
         ["Folder for PDF exports", "exportsFolder"],
+        ["Folder for pages", "pagesFolder"],
       ].map(([name, key]) => [
         "files",
         "For notebooks without their own folder",

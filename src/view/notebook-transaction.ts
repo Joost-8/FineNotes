@@ -3,8 +3,9 @@ import { VIEW_TYPE_INK } from "../constants";
 import { t } from "../i18n/translate";
 import type { InkDocument } from "../model/document";
 import { idsIn, type DotClock } from "../model/dot-ids";
-import { devicePagesFolderOf, isDevicePagesPayload, notebookIdOf } from "../model/device-pages";
+import { isDevicePagesPayload, notebookIdOf } from "../model/device-pages";
 import { buildInkFile, parseInkFile } from "../model/serialize";
+import { pagesFolderFor } from "./pages-place";
 import { rememberNotebookId } from "./device-pages-files";
 import { DevicePagesSession, deviceIdOf } from "./device-pages-session";
 
@@ -32,7 +33,7 @@ export async function readClosedNotebook(
     const id = notebookIdOf(parsed.payload);
     rememberNotebookId(file.path, id);
     if (id) {
-      const folder = devicePagesFolderOf(file.path, id);
+      const folder = pagesFolderFor(app, file.path, id);
       const session = new DevicePagesSession(
         app,
         file.path,
@@ -98,7 +99,7 @@ export async function editClosedNotebook<T>(
       const id = notebookIdOf(parsed.payload);
       rememberNotebookId(file.path, id);
       if (!id) throw new Error(t("notebooks.handwrite.errUnreadable"));
-      const folder = devicePagesFolderOf(file.path, id);
+      const folder = pagesFolderFor(app, file.path, id);
       const session = new DevicePagesSession(
         app,
         file.path,

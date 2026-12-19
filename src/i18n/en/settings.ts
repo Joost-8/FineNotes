@@ -248,6 +248,10 @@ export const settings = {
   "settings.folders.exports.name": "Folder for PDF exports",
   "settings.folders.exports.desc": "PDFs made with the share button.",
   "settings.folders.exports.placeholder": "Next to the notebook",
+  "settings.folders.pages.name": "Folder for pages",
+  "settings.folders.pages.desc":
+    "New notebooks' ink, in one place. FineNotes 3.1 cannot open them.",
+  "settings.folders.pages.placeholder": "Pages, next to the notebook",
 
   // --- AI and handwriting ---
   "settings.ai.status": "{reader} · {service}",

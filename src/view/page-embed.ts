@@ -46,12 +46,8 @@ import { isBoard, textLinesHeight } from "../model/board";
 import { DEFAULT_PAGE_GEOMETRY, type Page, type TextBoxElement } from "../model/document";
 import { pageSignature } from "../model/page-signature";
 import { parseInkFile } from "../model/serialize";
-import {
-  devicePagesFolderOf,
-  devicePagesFolderOfFile,
-  isDevicePagesPayload,
-  notebookIdOf,
-} from "../model/device-pages";
+import { devicePagesFolderOfFile, isDevicePagesPayload, notebookIdOf } from "../model/device-pages";
+import { pagesFolderFor } from "./pages-place";
 import {
   devicePagesFolderFor,
   devicePagesFolderPath,
@@ -584,7 +580,7 @@ export class PageEmbeds extends Component {
           : await readDevicePagesFolder(
               this.host.app,
               payload,
-              devicePagesFolderOf(file.path, id),
+              pagesFolderFor(this.host.app, file.path, id),
               this.host.paperWidth(),
               onlyPage,
             );

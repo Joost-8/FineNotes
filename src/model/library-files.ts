@@ -14,7 +14,7 @@ import { t, tn } from "../i18n/translate";
 import { freeName } from "./library-style";
 import { NOTEBOOK_FILE_SUFFIX } from "../constants";
 import { OWN_FOLDERS, OWN_FOLDER_PAGES, inkFileSuffix, stripInkSuffix } from "./new-notebook";
-import { devicePagesFolderOfFile, readDeviceFileName } from "./device-pages";
+import { devicePagesFolderOfFile, isSharedPagesId, readDeviceFileName } from "./device-pages";
 
 /** Whether `path` lies below `folder`. */
 function under(path: string, folder: string): boolean {
@@ -123,7 +123,8 @@ export interface TrashPlan {
  * `X` outlives `going`, the folder holds a `_meta` file, and nothing in it but
  * page files. A notebook sent to the trash without its folder leaves these,
  * and they are no files of the user's. A folder of the user's own that only
- * looks like one (`Pages/ch1/intro.draft.md`) has no `_meta` and stays.
+ * looks like one (`Pages/ch1/intro.draft.md`) has no `_meta` and stays. One in
+ * the vault's folder for pages (`pages-<id>`) stays: its notebook is anywhere.
  */
 function lostPageFolders(
   files: readonly string[],
@@ -136,7 +137,8 @@ function lostPageFolders(
   for (const p of files) {
     const folder = parentPath(p);
     const name = readDeviceFileName(baseName(p));
-    if (devicePagesFolderOfFile(p) === null || name === null) mixed.add(folder);
+    const shared = isSharedPagesId(baseName(folder));
+    if (shared || devicePagesFolderOfFile(p) === null || name === null) mixed.add(folder);
     else if (name.kind === "meta") meta.add(folder);
   }
   return new Set(
@@ -180,7 +182,11 @@ export function trashPlan(
     const unit = notebookUnit(note, files, isNotebook);
     if (unit === note) continue;
     roots.push(unit);
-    for (const p of files) if (under(p, unit) && ownedBy(p, unit, note)) doomed.add(p);
+    for (const p of files) {
+      // Pages in the vault's folder for pages may be any notebook's, wherever that folder is.
+      if (isSharedPagesId(parentPath(p))) continue;
+      if (under(p, unit) && ownedBy(p, unit, note)) doomed.add(p);
+    }
   }
 
   const trash = new Set<string>();

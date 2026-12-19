@@ -16,7 +16,8 @@
 import type { App, TFile } from "obsidian";
 import { type ImagePainter, renderPageThumbnail } from "../canvas/renderer";
 import { parseInkFile } from "../model/serialize";
-import { devicePagesFolderOf, isDevicePagesPayload, notebookIdOfText } from "../model/device-pages";
+import { isDevicePagesPayload, notebookIdOfText } from "../model/device-pages";
+import { pagesFolderFor } from "./pages-place";
 import {
   knownNotebookId,
   notebookStatOf,
@@ -128,7 +129,7 @@ export class NotebookPages {
     if (id !== null) {
       const parsed = parseInkFile(await read());
       if (parsed.payload !== undefined && isDevicePagesPayload(parsed.payload)) {
-        const folder = devicePagesFolderOf(file.path, id);
+        const folder = pagesFolderFor(this.app, file.path, id);
         const doc = await readDevicePagesFolder(this.app, parsed.payload, folder);
         return resultOf(doc, parsed.body, want, facts, searchText);
       }

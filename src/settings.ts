@@ -620,6 +620,12 @@ function folderRows() {
       t("settings.folders.exports.desc"),
       t("settings.folders.exports.placeholder"),
     ],
+    [
+      "pagesFolder",
+      t("settings.folders.pages.name"),
+      t("settings.folders.pages.desc"),
+      t("settings.folders.pages.placeholder"),
+    ],
   ] as const;
 }
 
@@ -1965,6 +1971,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       transcriptsFolder: "file-text",
       chatsFolder: "messages-square",
       exportsFolder: "file-output",
+      pagesFolder: "notebook-pen",
     };
     return this.sectionGroups("files", [
       [
@@ -2037,6 +2044,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
                 "attachments",
                 "where files are saved",
                 ...(key === "recordingsFolder" ? ["transcripts", "recording transcripts"] : []),
+                ...(key === "pagesFolder" ? ["ink files", "central folder"] : []),
               ]),
               visible: key !== "transcriptsFolder" || holds("transcriptsFolder"),
             },

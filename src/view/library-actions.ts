@@ -4,10 +4,17 @@
  * notebook never leaves its pictures, recordings and transcripts behind.
  */
 
-import { type App, Notice, type TFile } from "obsidian";
-import { devicePagesFolderOf, isDevicePagesPayload, notebookIdOf } from "../model/device-pages";
+import { type App, Notice, type TFile, TFolder } from "obsidian";
+import {
+  classifyFolderEntry,
+  isDevicePagesPayload,
+  isSharedPagesId,
+  notebookIdOf,
+  notebookIdOfText,
+} from "../model/device-pages";
 import { devicePagesNotebookText } from "../model/device-pages-writer";
 import { parseInkFile } from "../model/serialize";
+import { pagesFolderFor, pagesIdFor } from "./pages-place";
 import { readDevicePagesFolder } from "./device-pages-files";
 import { t } from "../i18n/translate";
 import { parentPath } from "../model/folder-notebook";
@@ -75,12 +82,16 @@ export class LibraryActions {
       this.unit(path),
       (p) => vault.getAbstractFileByPath(p) !== null,
     );
+    // Kept as one file per page per device (#274): the copy is a notebook of its own,
+    // with an id of its own, made of every device's pages as they are now.
+    const forked = await this.forkDevicePages(file, plan.note);
+    if (forked === undefined) {
+      new Notice(t("notebooks.handwrite.errSyncing"));
+      return null;
+    }
     for (const folder of plan.folders) {
       if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
     }
-    // Kept as one file per page per device (#274): the copy is a notebook of its own,
-    // with an id of its own, made of every device's pages as they are now.
-    const forked = await this.forkDevicePages(file);
     // A copy keeps no companion PDF: the original's stays the original's.
     const text = forked ?? (await vault.read(file));
     const copy = withoutCompanionKeys(text);
@@ -89,22 +100,68 @@ export class LibraryActions {
     return plan.note;
   }
 
-  /** A copy's file text for a notebook kept as page files, or `null` for any other notebook. */
-  private async forkDevicePages(file: TFile): Promise<string | null> {
+  /**
+   * A copy's file text for a notebook kept as page files, `null` for any other
+   * notebook, `undefined` while a part of it is not there: a copy would lack it.
+   */
+  private async forkDevicePages(file: TFile, to: string): Promise<string | null | undefined> {
     const { body, payload } = parseInkFile(await this.app.vault.read(file));
     const id =
       payload !== undefined && isDevicePagesPayload(payload) ? notebookIdOf(payload) : null;
     if (id === null || payload === undefined) return null;
-    const doc = await readDevicePagesFolder(this.app, payload, devicePagesFolderOf(file.path, id));
-    return doc ? devicePagesNotebookText(body, doc) : null;
+    const doc = await readDevicePagesFolder(
+      this.app,
+      payload,
+      pagesFolderFor(this.app, file.path, id),
+      undefined,
+      undefined,
+      true,
+    );
+    return doc ? devicePagesNotebookText(body, doc, pagesIdFor(this.app, to)) : undefined;
+  }
+
+  /**
+   * The pages of `going` in the vault's folder for pages (#524), but those
+   * that a copy made by hand, left here, also reads.
+   */
+  private async sharedPagesOf(going: readonly string[]): Promise<string[]> {
+    const { vault } = this.app;
+    const idOf = async (path: string): Promise<string | null> => {
+      const file = vault.getFileByPath(path);
+      const id = file && notebookIdOfText(await vault.cachedRead(file));
+      return id && isSharedPagesId(id) ? id : null;
+    };
+    const ids = new Set((await Promise.all(going.map(idOf))).filter((id) => id !== null));
+    if (ids.size === 0) return [];
+    const gone = new Set(going);
+    const left = this.files().filter((path) => this.isNotebook(path) && !gone.has(path));
+    for (const path of left) {
+      const id = await idOf(path);
+      if (id) ids.delete(id);
+    }
+    // Only the page files, and the folder with them when it holds nothing else.
+    return [...ids].flatMap((id) => {
+      const folder = vault.getAbstractFileByPath(pagesFolderFor(this.app, "", id));
+      if (!(folder instanceof TFolder)) return [];
+      const paths = folder.children.map((child) => child.path);
+      const pages = folder.children.filter((child) => classifyFolderEntry(child.name));
+      return pages.length === paths.length ? [folder.path] : pages.map((child) => child.path);
+    });
   }
 
   /** Ask once, naming what goes and what stays, then put it in the trash. Whether anything went. */
   async trash(picked: readonly Picked[]): Promise<boolean> {
-    const plan = trashPlan(picked, this.files(), this.isNotebook);
-    if (plan.trash.length === 0) return false;
+    const files = this.files();
+    const first = trashPlan(picked, files, this.isNotebook);
+    if (first.trash.length === 0) return false;
+    // Pages in the folder for pages go with their notebook: not among what "stays".
+    const pages = await this.sharedPagesOf(first.notebooks);
+    const others = files.filter(
+      (path) => !pages.includes(parentPath(path)) && !pages.includes(path),
+    );
+    const plan = pages.length > 0 ? trashPlan(picked, others, this.isNotebook) : first;
     if (!(await this.ask(trashQuestion(plan)))) return false;
-    for (const path of plan.trash) {
+    for (const path of [...pages, ...plan.trash]) {
       const item = this.app.vault.getAbstractFileByPath(path);
       if (item) await this.app.fileManager.trashFile(item);
     }

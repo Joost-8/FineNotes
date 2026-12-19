@@ -12,12 +12,14 @@ import {
   type FileStamp,
   classifyFolderEntry,
   devicePagesFolderOf,
+  isSharedPagesId,
   notebookStat,
   pagesFolderMove,
   readDeviceFileName,
   readDevicePagesNotebook,
 } from "../model/device-pages";
 import { normalizeVaultPathKey } from "../model/empty-open";
+import { pagesFolderFor } from "./pages-place";
 
 /**
  * The id of each notebook kept as page files, by path, as its file was last
@@ -41,9 +43,9 @@ export function knownNotebookId(path: string, stamp: string): string | null | un
 }
 
 /** The vault path of a notebook's page folder, from the id last read in its file (`null`: none). */
-export function devicePagesFolderPath(_app: App, file: TFile): string | null {
+export function devicePagesFolderPath(app: App, file: TFile): string | null {
   const id = knownIds.get(file.path)?.id;
-  return id ? devicePagesFolderOf(file.path, id) : null;
+  return id ? pagesFolderFor(app, file.path, id) : null;
 }
 
 /** A notebook's page folder, when it is kept as page files and the folder is there. */
@@ -60,6 +62,8 @@ export function devicePagesFolderFor(app: App, file: TFile): TFolder | null {
  * the first does it and the others find nothing left to move.
  */
 export function movePagesFolder(app: App, from: string, to: string, id: string): Promise<void> {
+  // In the vault's folder for pages (#524): it stays where it is.
+  if (isSharedPagesId(id)) return Promise.resolve();
   // One move at a time, each looking afresh: two callers asking at once (the
   // view and the rename handler) must not both move the folder.
   const run = moving.then(() => moveNow(app, from, to, id));
@@ -157,6 +161,8 @@ export async function readDevicePagesFolder(
   fallbackWidth?: number,
   /** One page alone: by its index, or by its id. */
   onlyPage?: number | string,
+  /** Nothing at all rather than a notebook with a part missing or not synced yet. */
+  whole = false,
 ): Promise<InkDocument | null> {
   const folder = app.vault.getAbstractFileByPath(folderPath);
   let files = folder instanceof TFolder ? deviceFilesIn(folder) : [];
@@ -178,7 +184,8 @@ export async function readDevicePagesFolder(
       );
       files = [...metas, ...files.filter((file) => names.has(normalizeVaultPathKey(file.name)))];
     }
-    return readDevicePagesNotebook(payload, await textsOf(app, files), fallbackWidth).doc;
+    const load = readDevicePagesNotebook(payload, await textsOf(app, files), fallbackWidth);
+    return whole && load.syncing ? null : load.doc;
   } catch {
     return null;
   }

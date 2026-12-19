@@ -37,7 +37,13 @@ import {
   explodeStored,
   orderKeyAt,
 } from "./device-pages-union";
-import { metaFileText, pageFileText, payloadHash, payloadHashSteps } from "./device-pages";
+import {
+  pagesIdParts,
+  metaFileText,
+  pageFileText,
+  payloadHash,
+  payloadHashSteps,
+} from "./device-pages";
 import { normalizeVaultPathKey } from "./empty-open";
 import { type Steps, finish } from "./steps";
 import { type FormatFeature, payloadLabel } from "./format-features";
@@ -627,13 +633,17 @@ export function legacyPayload(doc: InkDocument, id: string): string {
   return withPagesId(encodeDocumentWith(doc, ["device-pages"]), id);
 }
 
-/** `payload` labelled `device-pages=<id>`, beside the features it names; `null` without a label. */
+/**
+ * `payload` labelled `device-pages=<id>`, beside the features it names (and
+ * `pages-folder` for an id of {@link sharedPagesId}); `null` without a label.
+ */
 function withPagesIdOrNull(payload: string, id: string): string | null {
   const text = payload.trim();
   const colon = text.indexOf(":");
   const features = payloadFeatures(text);
   if (colon < 0 || features === null) return null;
-  return `${payloadLabel([...features, "device-pages"], id)}${text.slice(colon)}`;
+  const { id: bare, folder } = pagesIdParts(id);
+  return `${payloadLabel([...features, "device-pages"], bare, folder)}${text.slice(colon)}`;
 }
 
 function withPagesId(payload: string, id: string): string {
