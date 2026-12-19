@@ -3258,6 +3258,72 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "looks",
   },
   {
+    id: "textNotes",
+    area: "notebooks",
+    title: "Text notes: typing with handwriting in between",
+    words:
+      "text note, typed note, new note, apple notes, markdown note, write text and draw, drawing in a note",
+    what: "A text note is typed like any note, with headings, lists, checklists, tables, pictures, graphs, recordings and code, and the pen writes in it: touch the pen to the space under the text and a drawing section opens there. Only the file's lines you change are rewritten, so it stays an ordinary Markdown file. It is not a notebook: it has no pages.",
+    where:
+      "Home › New › New note, or the New note button in a text note's bar. Aa has the text styles; the pen button starts drawing, and Done (the check) or a tap on the text ends it.",
+  },
+  {
+    id: "noteContents",
+    area: "notebooks",
+    title: "Contents, headings and folding in a text note",
+    words:
+      "table of contents, outline, heading, subheading, jump to heading, fold, collapse, h4, h5, h6",
+    what: "A text note with headings has a Contents button that lists them and marks the one you are reading; a tap goes there. Headings go down to level 6. Obsidian's Outline and links to a heading work too, also when the heading is in a folded section.",
+    where:
+      "In the note's bar: Contents. Headings: Aa, with the chevron beside Subheading for Heading 4 to 6, or type one to six # and a space at the start of a line. The chevron beside a heading folds what is under it.",
+  },
+  {
+    id: "noteCode",
+    area: "notebooks",
+    title: "Code in a text note",
+    words: "code block, syntax, programming, monospace, backticks, copy code, language",
+    what: "A code block shows its language and Obsidian's colours, and a button copies it. Code inside a line works too.",
+    where:
+      "Type three backticks and a language, then Return; three backticks again end it, and so does Return on two empty lines. Tap the language to change it. Inside a line, put the code between two backticks. Aa › Monostyled does the same for lines already typed.",
+  },
+  {
+    id: "noteTables",
+    area: "notebooks",
+    title: "Tables in a text note",
+    words: "table, cell, row, column, line break in cell, new line in table",
+    what: "A table's cells are typed in place, and a cell can have more than one line.",
+    where:
+      "The bar's Table button puts one in. In a cell, Return goes to the cell below; Shift+Return, or the first button over the table, starts a new line in it. The other buttons add and delete rows and columns.",
+  },
+  {
+    id: "noteFind",
+    area: "notebooks",
+    title: "Find and replace in a text note",
+    words: "find, search, replace, find and replace, ctrl f, cmd f, next match",
+    what: "The search field finds words in the note you are in as well as in your other notes: every place lights up, table cells and handwriting too, with a count and arrows to go from one to the next. Replace changes one place, or all of them at once; handwriting is found but never replaced. Undo brings all of it back.",
+    where:
+      "The search field in the note's bar, or Mod+F. The arrows are under the field (Return and Shift+Return do the same); the button beside them opens Replace.",
+  },
+  {
+    id: "noteLasso",
+    area: "notebooks",
+    title: "Move, recolour or delete part of a drawing in a text note",
+    words: "lasso, select ink, move drawing, resize shape, change colour, copy drawing, edit arrow",
+    what: "The lasso picks strokes in a drawing: drag them, size them by a corner, give them another colour, copy, paste or delete them. A shape on its own also has handles on its sides; a line or an arrow has one at each end. What is copied can be pasted into another text note's drawing.",
+    where:
+      "While drawing in a text note, choose Lasso in the pen's palette. Draw a loop round the ink, or tap one stroke.",
+  },
+  {
+    id: "notePenGestures",
+    area: "notebooks",
+    title: "Scribble to erase and held shapes in a text note",
+    words: "scribble, erase by scribbling, hold to snap, clean shape, pen gestures",
+    what: "In a text note's drawing the pen does what it does in a notebook: scribble over writing to erase it (the line turns red when it will), and hold the pen still at the end of a shape to make it clean, then move the pen to size it. The first Undo after a scribble leaves the scribble as ink.",
+    where:
+      "Any drawing in a text note. The switches are the notebooks': in a notebook, pen's options › Pen settings › Pen gestures, where Scribble to erase and Make shapes can each be turned off for both.",
+    settings: ["penGestures"],
+  },
+  {
     id: "aiMenu",
     area: "ai",
     title: "The AI menu (sparkles button)",

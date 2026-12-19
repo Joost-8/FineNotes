@@ -96,6 +96,7 @@ import {
   modelMemoryOf,
   shownPaperTheme,
   storeHandwritingReader,
+  snapModeOf,
   storePenPreferences,
   switchLlmVendor,
   switchTranscribeVendor,
@@ -742,6 +743,8 @@ export default class GoodObsidianPlugin extends Plugin {
         new TextNoteView(leaf, {
           pressure: () => this.settings.pressureWidth,
           highlighterAlpha: () => this.settings.highlighterAlpha,
+          gestures: () => penGesturesOf(this.settings.penGestures),
+          holdShapes: () => snapModeOf(this.settings) !== "disabled",
           onlyStylus: () => this.settings.onlyStylusMode,
           openLibrary: () => void this.openLibrary(),
           newNote: (folder) => void this.createTextNote(folder),

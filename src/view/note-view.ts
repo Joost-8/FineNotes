@@ -51,13 +51,14 @@ import {
   type TextKind,
 } from "../model/text-note";
 import { pickImageFile, prepareImageBytes, saveImageAttachment } from "./image-import";
-import { NoteEditor, type EditorText } from "./note-editor";
+import { NoteEditor, type EditorText, type NoteEditorState } from "./note-editor";
 import { blockAtLine, blockOfSubpath } from "../model/note-contents";
 import { NoteContents } from "./note-contents-panel";
 import { BarFold, type FoldedAct } from "./note-bar-fold";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 import type { NotePen, NoteTool } from "./note-ink";
+import type { PenGestures } from "../ink/pen-gestures";
 import type { TableLabel } from "./note-table-view";
 import {
   defaultCalcPlace,
@@ -75,7 +76,9 @@ import type { ReadingGuard } from "../recognition/reading-guard";
 import type { InkMathsHost } from "./note-ink-maths";
 import { mergeNotes, OwnTexts } from "../model/note-merge";
 import { type ReadLine, lineHits } from "../search/hit-strokes";
-import { noteHits } from "../search/note-search";
+import { findInNote, type NoteHit } from "../search/note-find";
+import { NoteFind } from "./note-find";
+import { onEnterKey } from "./enter-key";
 import { NoteList } from "./note-list";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { NoteExtras } from "./note-extras";
@@ -90,6 +93,10 @@ export interface TextNoteHost {
   /** Pens thin and swell with pressure. */
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** The notebooks' Pen gestures (scribble to erase). */
+  gestures?: () => PenGestures;
+  /** The notebooks' Make shapes is on. */
+  holdShapes?: () => boolean;
   /** Only a stylus writes: fingers never do. */
   onlyStylus(): boolean;
   /** Open Home, the notebook library. */
@@ -125,8 +132,11 @@ export interface NoteReadingHost {
 const PEN_COLORS = ["#1a1a1a", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5"] as const;
 const MARKER_COLORS = ["#ffd43b", "#8ce99a", "#ffa8a8", "#74c0fc", "#eebefa", "#ffc078"] as const;
 
+/** The tools that make a mark of some size: the lasso makes none. */
+type SizedTool = Exclude<NoteTool, "lasso">;
+
 /** Each tool's size range and default: pens and highlighters in section units, the eraser in CSS px. */
-const SIZES: Readonly<Record<NoteTool, { min: number; max: number; step: number; base: number }>> =
+const SIZES: Readonly<Record<SizedTool, { min: number; max: number; step: number; base: number }>> =
   {
     pen: { min: 0.5, max: 14, step: 0.5, base: 3.5 },
     highlighter: { min: 6, max: 48, step: 1, base: 18 },
@@ -182,7 +192,7 @@ const TINT_NAMES: Readonly<Record<string, TextKey>> = {
 /** Set once a stylus has written on this device: from then on fingers scroll and never write. */
 const PEN_SEEN_KEY = "finenotes-note-pen-seen";
 
-function clampSize(tool: NoteTool, value: unknown): number {
+function clampSize(tool: SizedTool, value: unknown): number {
   const range = SIZES[tool];
   if (typeof value !== "number" || !Number.isFinite(value)) return range.base;
   return Math.max(range.min, Math.min(range.max, value));
@@ -220,6 +230,11 @@ export function readChoices(raw: unknown): PenChoices {
   } catch {
     return fallback;
   }
+}
+
+/** What of the note's state the lasso's part of the palette shows. */
+function pickKey({ picked, canPasteInk }: NoteEditorState): string {
+  return JSON.stringify([picked, canPasteInk]);
 }
 
 /** The text styles along the top of the Aa menu, as Apple Notes lists them. */
@@ -273,6 +288,7 @@ const TOOL_ICONS: Readonly<Record<NoteTool, string>> = {
   pen: "pen-line",
   highlighter: "highlighter",
   eraser: "eraser",
+  lasso: "lasso",
 };
 
 const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
@@ -362,6 +378,11 @@ export class TextNoteView extends TextFileView {
   /** The bar's search field, and what keeps it working above the iPad keyboard. */
   private findField: HTMLInputElement | null = null;
   private findKeyboard: DialogKeyboard | null = null;
+  private find: NoteFind | null = null;
+  /** What the lasso's part of the palette was last built for (`pickKey`). */
+  private pickShown = "";
+  /** Each section's lines as the device read them for a search, while its ink is the same. */
+  private readonly foundLines = new WeakMap<readonly Stroke[], readonly ReadLine[]>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -379,11 +400,18 @@ export class TextNoteView extends TextFileView {
         if (!this.editor || this.editor.isDrawing()) return true;
         // Typing a question in the Ask AI window, or a search in the bar: the keys are the field's.
         const active = this.contentEl.doc.activeElement;
-        if (active?.closest(".goodobsidian-ask-window, .finenotes-note-find")) return true;
+        const fields = ".goodobsidian-ask-window, .finenotes-note-find, .finenotes-note-found";
+        if (active?.closest(fields)) return true;
         this.editor.toggleMark(marks);
         return false;
       });
     };
+    // Find in this note: the search field does that too.
+    this.scope.register(["Mod"], "f", () => {
+      this.findField?.focus();
+      this.findField?.select();
+      return false;
+    });
     mark(["Mod"], "b", BOLD);
     mark(["Mod"], "i", ITALIC);
     mark(["Mod"], "u", UNDERLINE);
@@ -432,6 +460,8 @@ export class TextNoteView extends TextFileView {
     const top = this.editor?.el.scrollTop ?? 0;
     this.editor?.load(parsed.note);
     this.restoreFolds();
+    if (again) this.find?.noteChanged();
+    else this.find?.noteLoaded();
     // Read again (changed elsewhere): stay where the reader was.
     if (again && this.editor) this.editor.el.scrollTop = top;
     this.extras?.relinkFromLog(parsed.note);
@@ -504,6 +534,7 @@ export class TextNoteView extends TextFileView {
     const top = editor.el.scrollTop;
     editor.load(merged.note);
     this.restoreFolds();
+    this.find?.noteChanged();
     editor.el.scrollTop = top;
     this.extras?.relinkFromLog(merged.note);
     this.showDate();
@@ -587,6 +618,8 @@ export class TextNoteView extends TextFileView {
       },
       pressure: () => this.host.pressure(),
       highlighterAlpha: () => this.host.highlighterAlpha(),
+      ...(this.host.gestures ? { gestures: this.host.gestures } : {}),
+      ...(this.host.holdShapes ? { holdShapes: this.host.holdShapes } : {}),
       dark: () => this.isDark(),
       fingerDraws: () => this.fingerDraws(),
       imageUrl: (path) => this.imageUrl(path),
@@ -594,6 +627,7 @@ export class TextNoteView extends TextFileView {
       changed: () => {
         this.lastEdit = Date.now();
         this.requestSave();
+        this.find?.noteChanged();
         this.queueRename();
         this.scheduleReading(DEVICE_READ_IDLE_MS);
       },
@@ -702,6 +736,8 @@ export class TextNoteView extends TextFileView {
     this.findKeyboard?.end();
     this.findKeyboard = null;
     this.findField = null;
+    this.find?.destroy();
+    this.find = null;
     this.fold?.destroy();
     this.fold = null;
     this.contents = null;
@@ -724,6 +760,7 @@ export class TextNoteView extends TextFileView {
   private penInHand(): NotePen {
     const { tool } = this.choices;
     if (tool === "eraser") return { tool, color: "", size: this.choices.eraser.size };
+    if (tool === "lasso") return { tool, color: "", size: 0 };
     const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
     return { tool, color: choice.color, size: choice.size };
   }
@@ -885,7 +922,15 @@ export class TextNoteView extends TextFileView {
       this.closeStyles();
       clear.toggleClass("is-hidden", field.value === "");
       this.list?.setQuery(field.value);
+      this.find?.setQuery(field.value);
     });
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.find?.step(-1);
+    });
+    onEnterKey(field, () => this.find?.step(1));
     field.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -896,6 +941,22 @@ export class TextNoteView extends TextFileView {
     // The iPad keyboard: Obsidian's cap is lifted while typing, as in every field of ours.
     this.findKeyboard = new DialogKeyboard(find, { pad: true });
     this.findKeyboard.watch(field, find);
+    this.find = new NoteFind(parent, {
+      note: () => this.editor?.current() ?? null,
+      topBlock: () => this.editor?.topBlock() ?? 0,
+      pen: () => {
+        if (this.editor?.isPenDown()) return "down";
+        return this.editor?.isDrawing() ? "drawing" : null;
+      },
+      show: (hits, current, query, scroll) => {
+        if (!this.editor) return;
+        this.editor.keepsHits = query !== "";
+        this.editor.showHits(hits, current, scroll);
+        void this.lightInk(hits, query, () => this.find?.shows(hits) === true);
+      },
+      change: (next) => this.editor?.change(next),
+      replaceField: (input) => this.findKeyboard?.watch(input, input),
+    });
   }
 
   /** Set the bar's search field (empty ends the search). */
@@ -907,6 +968,7 @@ export class TextNoteView extends TextFileView {
       ?.querySelector(".finenotes-note-find-clear")
       ?.toggleClass("is-hidden", query === "");
     this.list?.setQuery(query);
+    this.find?.setQuery(query);
   }
 
   private exportHost(): NoteExportHost {
@@ -955,6 +1017,7 @@ export class TextNoteView extends TextFileView {
       this.fold?.fit();
     }
     set("contents", this.contents?.isOpen === true);
+    if (this.choices.tool === "lasso" && pickKey(state) !== this.pickShown) this.buildPalette();
     enable("undo", state.canUndo);
     enable("redo", state.canRedo);
     enable("styles", !state.drawing);
@@ -1134,6 +1197,7 @@ export class TextNoteView extends TextFileView {
     if (!palette) return;
     palette.empty();
     palette.dataset.dock = this.choices.dock;
+    palette.dataset.tool = this.choices.tool;
     this.contentEl.dataset.dock = this.choices.dock;
     const { tool } = this.choices;
 
@@ -1159,36 +1223,32 @@ export class TextNoteView extends TextFileView {
       ["pen", "pen-line", "notebooks.note.pen"],
       ["highlighter", "highlighter", "notebooks.note.highlighter"],
       ["eraser", "eraser", "notebooks.note.eraser"],
+      ["lasso", "lasso", "notebooks.note.lasso"],
     ];
     const toolGroup = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
     for (const [id, icon, label] of tools) {
       const button = this.button(toolGroup, `tool:${id}`, icon, label, () => {
         this.choices.tool = id;
+        if (id !== "lasso") this.editor?.clearPick();
         this.choicesChanged();
       });
       button.toggleClass("is-active", tool === id);
     }
 
-    if (tool !== "eraser") {
+    if (tool === "lasso") this.buildPicked(palette);
+    else if (tool !== "eraser") {
       const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
       const dark = this.isDark();
       const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
       for (const color of tool === "highlighter" ? MARKER_COLORS : PEN_COLORS) {
-        const swatch = colors.createEl("button", {
-          cls: "clickable-icon finenotes-note-swatch",
-          attr: { type: "button", "aria-label": color },
-        });
-        // The swatch shows the ink as the page will: black ink is light on a dark note.
-        const shown = dark && tool === "pen" ? nightColor(color) : color;
-        swatch.setCssProps({ "--fn-swatch": shown });
-        swatch.toggleClass("is-active", choice.color === color);
-        swatch.addEventListener("click", () => {
+        const swatch = this.swatch(colors, color, dark && tool === "pen", () => {
           choice.color = color;
           this.choicesChanged();
         });
+        swatch.toggleClass("is-active", choice.color === color);
       }
     }
-    this.buildSize(palette, tool);
+    if (tool !== "lasso") this.buildSize(palette, tool);
 
     const done = palette.createEl("button", {
       cls: "clickable-icon finenotes-note-done",
@@ -1199,7 +1259,46 @@ export class TextNoteView extends TextFileView {
   }
 
   /** The size of the tool in hand: any size in its range, shown as the mark it makes. */
-  private buildSize(palette: HTMLElement, tool: NoteTool): void {
+  /** The lasso's part of the palette: the colours and actions for what it picked. */
+  private buildPicked(palette: HTMLElement): void {
+    const state = this.editor?.state();
+    this.pickShown = state ? pickKey(state) : "";
+    const picked = state?.picked ?? null;
+    const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
+    for (const color of picked?.marker ? MARKER_COLORS : PEN_COLORS) {
+      const dark = this.isDark() && !picked?.marker;
+      const swatch = this.swatch(colors, color, dark, () => this.editor?.recolourPicked(color));
+      swatch.toggleClass("is-active", picked?.color === color);
+      swatch.disabled = !picked;
+    }
+    const acts = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
+    const act = (id: string, icon: string, label: TextKey, on: boolean, run: () => void): void => {
+      const button = this.button(acts, `ink:${id}`, icon, label, run);
+      if (button.instanceOf(HTMLButtonElement)) button.disabled = !on;
+    };
+    act("copy", "copy", "common.copy", picked !== null, () => this.editor?.copyPicked());
+    const paste = state?.canPasteInk === true;
+    act("paste", "clipboard-paste", "common.paste", paste, () => this.editor?.pasteInk());
+    act("delete", "trash-2", "common.delete", picked !== null, () => this.editor?.deletePicked());
+  }
+
+  private swatch(
+    parent: HTMLElement,
+    color: string,
+    dark: boolean,
+    choose: () => void,
+  ): HTMLButtonElement {
+    const swatch = parent.createEl("button", {
+      cls: "clickable-icon finenotes-note-swatch",
+      attr: { type: "button", "aria-label": color },
+    });
+    // The swatch shows the ink as the page will: black ink is light on a dark note.
+    swatch.setCssProps({ "--fn-swatch": dark ? nightColor(color) : color });
+    swatch.addEventListener("click", choose);
+    return swatch;
+  }
+
+  private buildSize(palette: HTMLElement, tool: SizedTool): void {
     const range = SIZES[tool];
     const choice =
       tool === "eraser"
@@ -1580,22 +1679,66 @@ export class TextNoteView extends TextFileView {
     const editor = this.editor;
     if (!query || !editor || !this.file) return;
     this.pendingSearch = null;
-    const note = editor.current();
-    const hits = noteHits(note, query);
-    editor.showHits(hits);
+    // The bar's search is on: it lights this note itself.
+    if (this.find?.active) return;
+    const hits = findInNote(editor.current(), query);
+    editor.showHits(hits, null, true);
+    await this.lightInk(hits, query, () => true);
+  }
+
+  /** The words of a search in the handwriting it found, as the device reads each section. */
+  private async lightInk(
+    hits: readonly NoteHit[],
+    query: string,
+    still: () => boolean,
+  ): Promise<void> {
+    const editor = this.editor;
     const host = this.host.reading;
-    if (!host) return;
-    for (const index of hits.ink) {
-      const block = note.blocks[index];
-      if (block?.type !== "ink") continue;
-      try {
-        const { lines } = await host.read(block.strokes);
-        if (this.editor !== editor || editor.current().blocks[index] !== block) return;
-        const words = lineHits(query, lines, block.reading?.text ?? "");
-        editor.markInk(block.id, words);
-      } catch {
-        // No model: the section's outline is the mark.
-      }
+    if (!host || !editor) return;
+    for (const hit of hits) {
+      const block = editor.current().blocks[hit.block];
+      if (hit.kind !== "ink" || block?.type !== "ink") continue;
+      const lines = this.foundLines.get(block.strokes) ?? (await this.readForSearch(block, still));
+      if (this.editor !== editor || !still()) return;
+      // Not read (no model, or the pen is at work): the section's outline is the mark.
+      if (!lines || editor.current().blocks[hit.block] !== block) continue;
+      editor.markInk(block.id, lineHits(query, lines, block.reading?.text ?? ""));
+    }
+  }
+
+  /**
+   * Read one section for a search, under the same rules as every reading
+   * here (`readNextSection`): one at a time, marked in the guard, never
+   * under the pen and never a section that took the app down before.
+   */
+  private async readForSearch(
+    block: InkBlock,
+    still: () => boolean,
+  ): Promise<readonly ReadLine[] | null> {
+    const host = this.host.reading;
+    const path = this.file?.path;
+    if (!host || !path || !host.enabled() || host.guard.paused) return null;
+    while (this.readBusy) {
+      await new Promise((done) => this.contentEl.win.setTimeout(done, DEVICE_READ_NEXT_MS));
+      if (!still()) return null;
+    }
+    const hash = inkReadingHash(block.strokes);
+    if (this.editor?.isPenDown() || host.guard.skipped(path).has(hash)) return null;
+    const index = this.editor?.current().blocks.indexOf(block) ?? 0;
+    const mark = { path, key: hash, hash, page: index + 1 };
+    this.readBusy = true;
+    host.guard.begin(mark);
+    try {
+      const { lines } = await host.read(block.strokes);
+      this.foundLines.set(block.strokes, lines);
+      return lines;
+    } catch {
+      host.guard.fail(mark);
+      return null;
+    } finally {
+      host.guard.end();
+      this.readBusy = false;
+      this.scheduleReading(DEVICE_READ_IDLE_MS);
     }
   }
 

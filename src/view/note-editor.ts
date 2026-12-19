@@ -72,6 +72,8 @@ import {
   textBlock,
   toggleChecked,
   toggleMark,
+  grownHeight,
+  inkBottom,
   trimmedHeight,
   withTypingLine,
   INK_PAPERS,
@@ -104,11 +106,13 @@ import {
 import { hasContents } from "../model/note-contents";
 import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
+import { DEFAULT_PEN_GESTURES, type PenGestures } from "../ink/pen-gestures";
+import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
 import { findMarks, marksKey, openLinkAt, rankNames, type TextMark } from "../model/note-links";
-import type { GraphSpecData } from "../model/document";
+import type { GraphSpecData, Stroke } from "../model/document";
 import { makeGraph } from "../model/graph-element";
 import type { GraphBlock } from "../model/text-note";
 import {
@@ -121,10 +125,19 @@ import {
 import { NoteGraph } from "./note-graph";
 import { InkMaths, type InkMathsHost } from "./note-ink-maths";
 import { inkReadingHash, turnInkIntoText, withReading } from "../model/ink-reading";
-import type { NoteHits } from "../search/note-search";
+import type { NoteHit } from "../search/note-find";
 
 /** The name of the highlight a search lights typed words with (styles.css). */
 const SEARCH_HIGHLIGHT = "finenotes-note-search";
+/** The one of them being shown, of a search in the note. */
+const CURRENT_HIGHLIGHT = "finenotes-note-current";
+
+/** Handwriting copied with the lasso: one for every note in the app, so it goes between them. */
+let copiedInk: readonly Stroke[] = [];
+/** The section it was copied from. */
+let copiedFrom = "";
+/** Room over ink pasted into another drawing, section units. */
+const PASTE_ROOM = 24;
 
 /** A window with the CSS Custom Highlight API (Safari 17.2, Chrome 105); older ones light no text. */
 type HighlightWindow = Window & {
@@ -149,6 +162,10 @@ export interface NoteEditorHost {
   foldsChanged?(titles: string[]): void;
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** The notebooks' Pen gestures, by their switches; absent, as they come. */
+  gestures?(): PenGestures;
+  /** The notebooks' Make shapes is on; absent, it is. */
+  holdShapes?(): boolean;
   dark(): boolean;
   fingerDraws(): boolean;
   /** A URL the picture at `path` can be shown from, or null when the vault has no such file. */
@@ -203,6 +220,10 @@ export interface NoteEditorState {
   canRedo: boolean;
   /** A list item is under the caret: it can be indented. */
   inList: boolean;
+  /** What the lasso picked: its one colour (null for several), and whether it is all highlighter. */
+  picked: { color: string | null; marker: boolean } | null;
+  /** The lasso copied something that can be put in. */
+  canPasteInk: boolean;
 }
 
 interface BlockView {
@@ -317,6 +338,8 @@ export class NoteEditor {
   private selected: string | null = null;
   private active: string | null = null;
   private drawing = false;
+  /** The section the lasso picked something in. */
+  private pickedIn: string | null = null;
   private penIsDown = false;
   private lastDownType = "";
   private drag: Drag | null = null;
@@ -386,13 +409,20 @@ export class NoteEditor {
       eraserSize: () => host.eraserSize(),
       pressure: () => host.pressure(),
       highlighterAlpha: () => host.highlighterAlpha(),
+      gestures: () => host.gestures?.() ?? DEFAULT_PEN_GESTURES,
+      holdShapes: () => host.holdShapes?.() !== false,
+      pickChanged: (id) => this.pickChanged(id),
       dark: () => host.dark(),
       fingerDraws: () => host.fingerDraws(),
       drawing: () => this.drawing,
       newStrokeId: () => this.newStrokeId(),
       penArrived: () => this.setDrawing(true, true),
       commit: (id, next, manual) => this.commitInk(id, next, manual === true),
-      touched: (id) => this.setActive(id),
+      touched: (id) => {
+        // The pen went elsewhere: what was picked in another section is let go.
+        if (this.pickedIn !== id) this.clearPick();
+        this.setActive(id);
+      },
       penDown: (down) => {
         this.penIsDown = down;
         if (down) this.maths?.penDown();
@@ -450,8 +480,11 @@ export class NoteEditor {
     this.tail.addEventListener("touchstart", this.onTailTouch, { passive: false });
     this.tail.addEventListener("touchmove", this.onTailTouch, { passive: false });
     this.el.doc.addEventListener("selectionchange", this.onSelectionChange);
-    this.el.addEventListener("pointerdown", () => this.clearHits(), { capture: true });
-    this.el.addEventListener("keydown", () => this.clearHits(), { capture: true });
+    const touched = (): void => {
+      if (!this.keepsHits) this.clearHits();
+    };
+    this.el.addEventListener("pointerdown", touched, { capture: true });
+    this.el.addEventListener("keydown", touched, { capture: true });
   }
 
   destroy(): void {
@@ -568,6 +601,8 @@ export class NoteEditor {
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
       inList,
+      picked: this.pickedSection()?.look ?? null,
+      canPasteInk: copiedInk.length > 0,
     };
   }
 
@@ -1212,6 +1247,11 @@ export class NoteEditor {
     this.queueState();
   }
 
+  /** The note changed as a whole (words replaced): one step to undo. */
+  change(next: TextNote): void {
+    this.apply(next);
+  }
+
   undo(): void {
     this.step(this.undoStack, this.redoStack);
   }
@@ -1541,6 +1581,10 @@ export class NoteEditor {
       }
       return;
     }
+    if (this.drawing && this.inkKey(key, mod)) {
+      handled();
+      return;
+    }
     if (key === "Escape" && this.drawing) {
       handled();
       this.setDrawing(false);
@@ -1742,6 +1786,99 @@ export class NoteEditor {
     this.apply(replaceBlock(this.note, index, next));
   }
 
+  // -------------------------------------------------------------- the lasso
+
+  private pickChanged(id: string): void {
+    const pick = this.views.get(id)?.ink?.pick;
+    if (pick?.any) {
+      if (this.pickedIn !== id) this.clearPick();
+      this.pickedIn = id;
+      // The pane takes the keys (Delete, copy) without raising a keyboard.
+      this.el.focus({ preventScroll: true });
+    } else if (this.pickedIn === id) this.pickedIn = null;
+    this.queueState();
+  }
+
+  /** The section with picked ink, what is picked, and how it looks. */
+  private pickedSection(): {
+    ink: InkSection;
+    block: InkBlock;
+    ids: ReadonlySet<string>;
+    look: { color: string | null; marker: boolean };
+  } | null {
+    const ink = this.pickedIn ? this.views.get(this.pickedIn)?.ink : undefined;
+    const block = this.note.blocks[indexOfBlock(this.note, this.pickedIn ?? "")];
+    if (!ink?.pick.any || block?.type !== "ink") return null;
+    const ids = ink.pick.picked;
+    return { ink, block, ids, look: pickedLook(block.strokes, ids) };
+  }
+
+  clearPick(): void {
+    const id = this.pickedIn;
+    this.pickedIn = null;
+    if (id) this.views.get(id)?.ink?.pick.clear();
+  }
+
+  recolourPicked(color: string): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    const strokes = recoloured(on.block.strokes, on.ids, color);
+    this.commitInk(on.block.id, { ...on.block, strokes }, false);
+  }
+
+  deletePicked(): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    const strokes = without(on.block.strokes, on.ids);
+    this.commitInk(on.block.id, { ...on.block, strokes }, false);
+  }
+
+  copyPicked(): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    copiedInk = on.block.strokes.filter((stroke) => on.ids.has(stroke.id));
+    copiedFrom = on.block.id;
+    this.queueState();
+  }
+
+  /** Put the copied ink in the section in use, where it was or a step beside it, picked. */
+  pasteInk(): void {
+    if (copiedInk.length === 0) return;
+    const used = [this.pickedIn, this.active, this.lastWritten].find(
+      (id) => id !== null && this.views.get(id)?.ink,
+    );
+    if (!used) this.openSection(null);
+    const id = used ?? this.active;
+    const block = this.note.blocks[indexOfBlock(this.note, id ?? "")];
+    if (!id || block?.type !== "ink") return;
+    const ink = this.views.get(id)?.ink;
+    const there = copiedFrom === id && inkBottom(copiedInk) <= block.height;
+    const top = there ? undefined : (ink?.viewTop ?? 0) + PASTE_ROOM;
+    const copies = pasted(block.strokes, copiedInk, () => this.newStrokeId(), top);
+    const strokes = [...block.strokes, ...copies];
+    const height = grownHeight(block.height, inkBottom(copies));
+    this.commitInk(id, { ...block, strokes, height }, false);
+    this.setActive(id);
+    this.views.get(id)?.ink?.pick.set(new Set(copies.map((stroke) => stroke.id)));
+  }
+
+  /** The keys that work on picked ink. */
+  private inkKey(key: string, mod: boolean): boolean {
+    if (mod && key === "v" && copiedInk.length > 0) {
+      this.pasteInk();
+      return true;
+    }
+    if (!this.pickedSection()) return false;
+    if (key === "Escape") this.clearPick();
+    else if (key === "Delete" || key === "Backspace") this.deletePicked();
+    else if (mod && key === "c") this.copyPicked();
+    else if (mod && key === "x") {
+      this.copyPicked();
+      this.deletePicked();
+    } else return false;
+    return true;
+  }
+
   // -------------------------------------------------------------- readings and search
 
   /** The section written in last, if it is still there. */
@@ -1794,36 +1931,67 @@ export class NoteEditor {
    * the sections that hold it with an outline, until `markInk` lights
    * their words. The first hit is scrolled into view.
    */
-  showHits(hits: NoteHits): void {
+  showHits(hits: readonly NoteHit[], current: number | null, scroll: boolean): void {
     this.clearHits();
     const ranges: Range[] = [];
-    for (const hit of hits.text) {
-      const start = this.domPoint({ block: hit.block, offset: hit.start });
-      const end = this.domPoint({ block: hit.block, offset: hit.end });
-      const range = this.root.doc.createRange();
-      try {
-        range.setStart(start.node, start.offset);
-        range.setEnd(end.node, end.offset);
-        ranges.push(range);
-      } catch {
-        // A line the page has not drawn: nothing to light there.
+    const now: Range[] = [];
+    hits.forEach((hit, i) => {
+      const view = this.views.get(this.note.blocks[hit.block]?.id ?? "");
+      if (hit.kind === "ink") {
+        view?.el.addClass("is-search-hit");
+        view?.el.toggleClass("is-current-hit", i === current);
+        return;
       }
-    }
+      const range = this.rangeOf(hit, view);
+      if (range) (i === current ? now : ranges).push(range);
+    });
     const win = this.root.win as HighlightWindow;
     const registry = win.CSS?.highlights;
-    if (registry && win.Highlight && ranges.length > 0) {
-      registry.set(SEARCH_HIGHLIGHT, new win.Highlight(...ranges));
+    if (registry && win.Highlight) {
+      if (ranges.length > 0) registry.set(SEARCH_HIGHLIGHT, new win.Highlight(...ranges));
+      if (now.length > 0) registry.set(CURRENT_HIGHLIGHT, new win.Highlight(...now));
     }
-    for (const index of hits.ink) {
-      this.views.get(this.note.blocks[index]?.id ?? "")?.el.addClass("is-search-hit");
+    this.lit = hits.length > 0;
+    const shown = hits[current ?? 0];
+    if (shown && scroll) this.bringIn(shown, now[0] ?? null);
+  }
+
+  /** The characters of a hit, on the page; null where the page has not drawn them. */
+  private rangeOf(
+    hit: Exclude<NoteHit, { kind: "ink" }>,
+    view: BlockView | undefined,
+  ): Range | null {
+    if (hit.kind === "cell") {
+      return view?.table?.rangeOf(hit.row, hit.column, hit.start, hit.end) ?? null;
     }
-    this.lit = ranges.length > 0 || hits.ink.length > 0;
-    // The first hit in the note's order.
-    const first = Math.min(hits.text[0]?.block ?? Infinity, hits.ink[0] ?? Infinity);
-    const block = Number.isFinite(first) ? this.note.blocks[first] : undefined;
-    if (block) this.views.get(block.id)?.el.scrollIntoView({ block: "center" });
+    const start = this.domPoint({ block: hit.block, offset: hit.start });
+    const end = this.domPoint({ block: hit.block, offset: hit.end });
+    const range = this.root.doc.createRange();
+    try {
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Scroll a hit to the middle, unless it can be seen already; a fold over it opens. */
+  private bringIn(hit: NoteHit, range: Range | null): void {
+    this.unfoldOver(hit.block);
+    const el = this.views.get(this.note.blocks[hit.block]?.id ?? "")?.el;
+    if (!el) return;
+    const at = (range ?? el).getBoundingClientRect();
+    const pane = this.el.getBoundingClientRect();
+    if (at.top < pane.top + 8 || at.bottom > pane.bottom - 8) {
+      const middle = at.top + at.height / 2 - (pane.top + pane.height / 2);
+      this.el.scrollTo({ top: Math.max(0, this.el.scrollTop + middle) });
+    }
     this.near.soon();
   }
+
+  /** A search in the note is on: what it found stays lit while the note is written in. */
+  keepsHits = false;
 
   /** Light the words a search found in a section, each its strokes. */
   markInk(id: string, groups: readonly (readonly string[])[]): void {
@@ -1837,9 +2005,11 @@ export class NoteEditor {
   clearHits(): void {
     if (!this.lit) return;
     this.lit = false;
-    (this.root.win as HighlightWindow).CSS?.highlights?.delete(SEARCH_HIGHLIGHT);
+    const registry = (this.root.win as HighlightWindow).CSS?.highlights;
+    registry?.delete(SEARCH_HIGHLIGHT);
+    registry?.delete(CURRENT_HIGHLIGHT);
     for (const view of this.views.values()) {
-      view.el.removeClass("is-search-hit");
+      view.el.removeClasses(["is-search-hit", "is-current-hit"]);
       view.ink?.setHits(null);
     }
   }
@@ -2150,6 +2320,7 @@ export class NoteEditor {
       this.root.blur();
       if (!byPen && !this.inkInSight()) this.openSection(range);
     } else {
+      this.clearPick();
       this.setActive(null);
       this.tidy();
     }
@@ -2261,6 +2432,11 @@ export class NoteEditor {
     if (!draws) return;
     event.preventDefault();
     if (!this.drawing) this.setDrawing(true, true);
+    if (this.host.pen().tool === "lasso") {
+      // Nothing to pick under the note: a tap there lets go.
+      this.clearPick();
+      return;
+    }
     this.sectionUnder(event.clientY)?.beginStroke(event);
   };
 
