@@ -755,7 +755,7 @@ import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-l
 import { FrameWait, writesFrameless } from "../input/frameless";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
-import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
+import { cancelsPalmTouch, cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
 import { type FingerTaps, tapActionOf, tapModeOf, tapTool } from "../input/finger-tap-action";
 import { toolName } from "./finger-tap-names";
@@ -3242,7 +3242,9 @@ export class InkSurface {
     // It lies beside the scroll element, not in it, so the page's touch
     // listener never sees a Pencil drawing here (`input/stylus-touch`).
     const catcherTouch = (event: TouchEvent): void => {
-      if (cancelsStylusTouch(event.type, event.changedTouches)) event.preventDefault();
+      if (cancelsStylusTouch(event.type, event.changedTouches) || this.cancelsPalm(event)) {
+        event.preventDefault();
+      }
     };
     for (const type of ["touchstart", "touchmove"] as const) {
       this.zoomCatcherEl.addEventListener(type, catcherTouch, { passive: false });
@@ -3618,25 +3620,9 @@ export class InkSurface {
     this.pointerInput = input;
     this.disposers.push(() => input.detach());
 
-    // iOS WebKit runs its own long-press recogniser on the raw *touch* stream,
-    // and when it claims a stationary pen it ends the pointer in pointercancel
-    // — which is exactly what draw-and-hold asks the user to do. Neither
-    // `touch-action: none` nor `-webkit-touch-callout: none` reaches that
-    // recogniser; cancelling touchstart does (pointer events are dispatched
-    // first and are unaffected). Stylus touches only: a finger tap must still
-    // synthesise the click that focuses a text box.
-    //
-    // touchmove is cancelled too, for iPadOS Scribble: with it on, the system
-    // watches every Pencil stroke for handwriting and swallows pointer events
-    // it claims (WebKit bug 217430; Apple forums thread 662874). Cancelling
-    // touchmove is the documented way to tell it the page owns the stroke.
-    //
-    // Finger touches on the page are stopped from bubbling past the surface:
-    // Obsidian mobile watches touches for its edge swipes (the sidebars, the
-    // file properties pane), and a swipe that starts on the page is a scroll,
-    // not a request for a sidebar. Touches on a text box are left alone; the
-    // box needs the click the browser synthesises from them. (That Obsidian
-    // listens on the bubbling path is an assumption; see the ledger.)
+    // Cancel touches WebKit or the system could claim for gestures (long press,
+    // Scribble, native pan), and keep the rest from Obsidian's edge swipes.
+    // Text boxes and the lasso menu keep their clicks unless a pen is down.
     const onTouch = (event: TouchEvent): void => {
       if (event.type === "touchstart") this.diagSums.touchStarts++;
       this.touchCount = event.touches.length;
@@ -3645,15 +3631,17 @@ export class InkSurface {
         if (cancelsStylusTouch(event.type, event.changedTouches)) event.preventDefault();
         return;
       }
+      const penDown = this.penIsDown;
       if (this.callbacks.fingerScrollsHost?.() === true) return;
-      if (onTextBox(event.target)) return;
+      if (!penDown && onTextBox(event.target)) return;
       // The lasso's menu scrolls by itself when it is taller than the view
       // (the custom colour picker): a finger there must not be cancelled.
-      if (onSelectionMenu(event.target)) {
+      if (!penDown && onSelectionMenu(event.target)) {
         event.stopPropagation();
         return;
       }
       event.stopPropagation();
+      if (this.cancelsPalm(event)) event.preventDefault();
       if (event.type === "touchmove" && this.touchPanning && event.cancelable) {
         event.preventDefault();
       }
@@ -10463,6 +10451,18 @@ export class InkSurface {
     this.syncZoomCatcher();
   }
 
+  /** A pen pointer is down on the page or the Zoom box. */
+  private get penIsDown(): boolean {
+    return this.pointerInput?.penDown === true || this.zoomInput?.penDown === true;
+  }
+
+  /** Whether a non-stylus touch is the resting hand's, to cancel. */
+  private cancelsPalm(event: TouchEvent): boolean {
+    const onlyStylus = this.callbacks.onlyStylusMode?.() === true && !isButtonLike(event.target);
+    const penDown = this.penIsDown;
+    return event.cancelable && cancelsPalmTouch(event.type, { onlyStylus, penDown });
+  }
+
   /** The first Magnifier drag draws the target; true when it took the press. */
   private startZoomMarquee(sample: Pt): boolean {
     if (this.toolState.zoomBox !== true || this.zoomBox) return false;
@@ -10763,13 +10763,13 @@ export class InkSurface {
     for (const type of ["pointerup", "pointercancel"] as const) {
       canvas.addEventListener(type, (event) => this.onZoomPanUp(event));
     }
-    // The Pencil's touchstart and touchmove are cancelled over the whole
-    // window, as on the page: otherwise iPadOS's long press ends a held pen
-    // in pointercancel and Scribble swallows strokes (`input/stylus-touch`).
-    // The window stops touch events from bubbling, so the page's own
-    // listener never sees these.
+    // The touches the pen needs kept for it are cancelled over the whole
+    // window, as on the page (`input/stylus-touch`). The window stops touch
+    // events from bubbling, so the page's own listener never sees these.
     const onTouch = (event: TouchEvent): void => {
-      if (cancelsStylusTouch(event.type, event.changedTouches)) event.preventDefault();
+      if (cancelsStylusTouch(event.type, event.changedTouches) || this.cancelsPalm(event)) {
+        event.preventDefault();
+      }
     };
     for (const type of ["touchstart", "touchmove"] as const) {
       frame.el.addEventListener(type, onTouch, { passive: false });
