@@ -154,6 +154,8 @@ describe("outlineContents", () => {
     command.apply(doc);
     expect(contentsEntries(doc)).toHaveLength(2);
     command.invert(doc);
+    // What the PDF offered stays noted, so its next change does not offer it again.
+    for (const page of doc.pages) delete page.pdfOutline;
     expect(doc.pages).toEqual(before);
   });
 

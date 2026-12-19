@@ -924,6 +924,12 @@ export interface Page {
    */
   sections?: PageSection[];
   /**
+   * What the page's PDF's own outline gave it when its entries last came in,
+   * so a changed PDF can be told from the user's own changes (discussion
+   * #185, `model/pdf-outline-update`). Absent on a page nothing came in on.
+   */
+  pdfOutline?: PdfOutlineEntry[];
+  /**
    * Named parts of the page that a note can embed alone,
    * `![[Mind map.notebook#Krebs cycle]]` (discussion #167; `model/regions`).
    * Absent when there are none.
@@ -1073,6 +1079,14 @@ export interface PageSection {
    * or a chapter on a page without one (`sectionDefaultLevel`).
    */
   level?: ContentsLevel;
+}
+
+/** An entry of a PDF's outline as a page keeps it: its title, level, and spot as fractions of the PDF page. */
+export interface PdfOutlineEntry {
+  title: string;
+  level: ContentsLevel;
+  x?: number;
+  y?: number;
 }
 
 /**

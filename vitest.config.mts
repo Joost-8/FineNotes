@@ -61,6 +61,7 @@ export default defineConfig({
         "src/settings-data.ts",
         "src/view/settings-art.ts",
         "src/model/contents-drag.ts",
+        "src/model/pdf-outline-update.ts",
         "src/model/library-rail.ts",
         "src/model/library-when.ts",
         "src/model/ink-suffix.ts",

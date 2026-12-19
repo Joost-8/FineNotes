@@ -413,6 +413,7 @@ export function duplicatePageAfter(
   delete copy.title;
   delete copy.titleLevel;
   delete copy.sections;
+  delete copy.pdfOutline;
   delete copy.chapters;
   // A region's name is what links reach it by: it stays with the original.
   delete copy.regions;

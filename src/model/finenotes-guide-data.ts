@@ -2776,7 +2776,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Contents (table of contents, chapters, headings)",
     words:
       "table of contents, TOC, contents, chapter, section, heading, outline, index, title a page",
-    what: 'The Contents tab lists every page given a title, with headings lassoed inside pages folding under it, and chapters. Add a page with "Add page N to contents" or Add to contents; New chapter adds a chapter; entries can be renamed, removed, indented/outdented and dragged. Tap an entry to go there.',
+    what: 'The Contents tab lists every page given a title, with headings lassoed inside pages folding under it, and chapters. Add a page with "Add page N to contents" or Add to contents; New chapter adds a chapter; entries can be renamed, removed, indented/outdented and dragged. Tap an entry to go there. A PDF\'s own outline comes in with its pages, and follows the PDF when that changes; entries you changed stay yours.',
     where:
       "page sidebar › Contents tab; More (⋯) › Add to contents / Rename in contents; page sidebar › ⌄ › Add to contents",
     feature: "contentsHeading",

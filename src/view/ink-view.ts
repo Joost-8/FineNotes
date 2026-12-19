@@ -420,6 +420,7 @@ import {
   SetChapter,
   SetContentsLevels,
   SetPageTitle,
+  type PageContents,
   SetPagesContents,
   SetSection,
   clearedContents,
@@ -433,7 +434,8 @@ import {
   outlineContents,
   tabOutlineEntries,
 } from "../model/pdf-outline";
-import { readPdfOutline } from "./pdf-outline";
+import { readPdfOutline, takePdfOutline } from "./pdf-outline";
+import { PdfOutlineUpdates } from "./pdf-outline-updates";
 import {
   type ChangeSet,
   type PagesSnapshot,
@@ -2124,6 +2126,7 @@ export class InkView extends TextFileView {
     // onUnloadFile is not reached when the tab closes: its companion is queued here.
     if (this.file) await this.companion.close(this.file);
     this.presenter?.stop();
+    this.outlineUpdates?.stop();
     window.clearTimeout(this.tabViewTimer);
     this.tabViewTimer = 0;
     window.clearTimeout(this.snippetTimer);
@@ -7195,6 +7198,7 @@ export class InkView extends TextFileView {
 
   /** The strip as the notebook is now: its tabs, the one shown, shown at all. */
   private syncPdfTabs(): void {
+    this.outlineUpdates?.schedule();
     const strip = this.pdfTabs;
     if (!strip) return;
     const shown = this.takesPdfTabs && showsStrip(this.doc);
@@ -7327,6 +7331,42 @@ export class InkView extends TextFileView {
         this.syncSidebarOutline();
     });
   }
+
+  /** The contents follow a PDF whose own outline changed (discussion #185). A view built from its prototype in a test has none. */
+  private readonly outlineUpdates: PdfOutlineUpdates | undefined = new PdfOutlineUpdates({
+    app: () => this.app,
+    document: () => {
+      const free = !this.guard.locked && !this.devicePagesSyncing() && !isReadOnly(this.doc);
+      return this.surface && !this.onPdfTab && free ? this.doc : null;
+    },
+    busy: () => this.writeHold.writing(performance.now()) || this.surface?.holdsSomething === true,
+    notebook: () => this.file?.path ?? "",
+    read: async (path) => {
+      const file = this.app.vault.getFileByPath(path);
+      if (!file) throw new Error(path);
+      return takePdfOutline(await this.app.vault.readBinary(file), path);
+    },
+    keep: () => this.requestSave(),
+    apply: (contents, label) => {
+      const surface = this.surface;
+      const command = new SetPagesContents(contents, label);
+      const changed = (act: () => void): void => {
+        act();
+        this.sidebar?.flush();
+        this.requestSave();
+      };
+      changed(() => surface?.applyCommand(command));
+      const undo = (before: PageContents[]): void => {
+        if (!surface || this.surface !== surface || this.onPdfTab || this.isProtected()) return;
+        changed(() =>
+          surface.isLatest(command)
+            ? surface.undo()
+            : surface.applyCommand(new SetPagesContents(before, label)),
+        );
+      };
+      return { undo };
+    },
+  });
 
   /** The outline of the PDF at `path`; none when it is missing or cannot be read. */
   private async readOutline(path: string): Promise<OutlineItem[]> {

@@ -34,6 +34,7 @@ export function pageForClipboard(page: Page): Page {
   delete copy.title;
   delete copy.titleLevel;
   delete copy.sections;
+  delete copy.pdfOutline;
   delete copy.chapters;
   delete copy.regions;
   delete copy.tab;

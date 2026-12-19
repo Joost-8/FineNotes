@@ -79,6 +79,8 @@ export const PAGE_FIELDS = [
   "tab",
   "title",
   "titleLevel",
+  // What the page's PDF gave its contents (discussion #185).
+  "pdfOutline",
   // A PDF tab's page of marks: its own id (the page's id here is made of the tab's and its PDF page).
   "markId",
 ] as const;
