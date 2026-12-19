@@ -546,7 +546,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Folders for pictures, recordings, AI chats and exports",
     words:
       "attachments folder, pictures folder, recordings folder, chats folder, exports folder, where are files saved",
-    what: "For notebooks without their own folder: where inserted pictures and imported PDFs, recordings (with their transcripts), saved AI chats and PDF exports go. Folder for pages keeps the handwriting of all new notebooks in one folder instead of a Pages folder next to each; to bring an older one along, duplicate it on Home and delete the original (FineNotes 3.1 and older cannot open those notebooks). Empty uses the default shown. A notebook with its own folder keeps its files there.",
+    what: "For notebooks without their own folder: where inserted pictures and imported PDFs, recordings (with their transcripts), saved AI chats and PDF exports go. Folder for pages keeps the handwriting of all new notebooks in one folder instead of a Pages folder next to each; older notebooks keep their place (FineNotes 3.1 and older cannot open the ones in it). Empty uses the default shown. A notebook with its own folder keeps its files there.",
     where: "Settings › Files and folders › For notebooks without their own folder",
     settings: ["imagesFolder", "recordingsFolder", "chatsFolder", "exportsFolder", "pagesFolder"],
   },

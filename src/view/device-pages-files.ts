@@ -161,6 +161,8 @@ export async function readDevicePagesFolder(
   fallbackWidth?: number,
   /** One page alone: by its index, or by its id. */
   onlyPage?: number | string,
+  /** Nothing at all rather than a notebook with a part missing or not synced yet. */
+  whole = false,
 ): Promise<InkDocument | null> {
   const folder = app.vault.getAbstractFileByPath(folderPath);
   let files = folder instanceof TFolder ? deviceFilesIn(folder) : [];
@@ -182,7 +184,8 @@ export async function readDevicePagesFolder(
       );
       files = [...metas, ...files.filter((file) => names.has(normalizeVaultPathKey(file.name)))];
     }
-    return readDevicePagesNotebook(payload, await textsOf(app, files), fallbackWidth).doc;
+    const load = readDevicePagesNotebook(payload, await textsOf(app, files), fallbackWidth);
+    return whole && load.syncing ? null : load.doc;
   } catch {
     return null;
   }

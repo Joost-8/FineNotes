@@ -9,7 +9,8 @@
  * Only when that folder is gone, moved by the user, is it looked for by name.
  */
 
-import { type App, type TAbstractFile, TFile, TFolder } from "obsidian";
+import { type App, Notice, type TAbstractFile, TFile, TFolder, normalizePath } from "obsidian";
+import { t } from "../i18n/translate";
 import { cleanFolder } from "../model/attachment-folders";
 import {
   classifyFolderEntry,
@@ -68,45 +69,66 @@ function asSpelled(app: App, folder: string): string {
 export function pagesIdFor(app: App, path: string, id: string = randomId()): string {
   return root === undefined || isFolderNotebook(path)
     ? id
-    : sharedPagesId(asSpelled(app, root), id);
+    : sharedPagesId(asSpelled(app, normalizePath(root)), id);
 }
 
-/** The page folder of the notebook at `path` with `id` (`notebookIdOf`), there or not yet. */
-export function pagesFolderFor(app: App, path: string, id: string): string {
-  if (!isSharedPagesId(id)) return devicePagesFolderOf(path, id);
-  if (app.vault.getAbstractFileByPath(id)) return id;
-  return foldersNamed(app, nameOf(id))[0] ?? id;
+/** The page files in the folder at `path`, by name. */
+function pageFilesIn(app: App, path: string): Map<string, TFile> {
+  const folder = app.vault.getAbstractFileByPath(path);
+  const files = folder instanceof TFolder ? folder.children : [];
+  return new Map(
+    files
+      .filter((file): file is TFile => file instanceof TFile && !!classifyFolderEntry(file.name))
+      .map((file) => [file.name, file]),
+  );
+}
+
+/** When a notebook's folder at `path` was last written; `null` when no device's `_meta` is in it. */
+function lastWritten(app: App, path: string): number | null {
+  const files = [...pageFilesIn(app, path).values()];
+  if (!files.some((file) => classifyFolderEntry(file.name)?.kind === "meta")) return null;
+  return Math.max(...files.map((file) => file.stat.mtime));
 }
 
 /**
- * The page files of a notebook in the folder for pages that are in a second
- * folder of its name, brought to the one read: the user moved the folder
- * while another device still wrote to the old place. A file that is in both
- * stays in both, and the one read counts.
+ * The page folder of the notebook at `path` with `id` (`notebookIdOf`), there
+ * or not yet. One in the folder for pages that is gone, or left empty, was
+ * moved: it is then the folder of its name last written to, so an old backup
+ * is not taken for it.
  */
-export function gatherPages(app: App, path: string, id: string): Promise<void> {
-  if (!isSharedPagesId(id)) return Promise.resolve();
-  // One at a time: two views opening a notebook must not both move its files.
-  gathering = gathering
-    .then(() => gatherNow(app, path, id))
-    .catch((error: unknown) => {
-      console.error("FineNotes: could not bring a notebook's pages together", error);
-    });
-  return gathering;
+export function pagesFolderFor(app: App, path: string, id: string): string {
+  if (!isSharedPagesId(id)) return devicePagesFolderOf(path, id);
+  if (lastWritten(app, id) !== null) return id;
+  const found = foldersNamed(app, nameOf(id))
+    .map((folder) => ({ folder, at: lastWritten(app, folder) }))
+    .filter((one): one is { folder: string; at: number } => one.at !== null);
+  return found.sort((a, b) => b.at - a.at)[0]?.folder ?? id;
 }
 
-let gathering: Promise<void> = Promise.resolve();
+/**
+ * A second folder of a notebook's pages holding a file that the one read
+ * (`folder`) lacks or has older: the folder was moved while another device
+ * still wrote to the old place. Nothing is moved by itself, since only the
+ * user knows which is a backup.
+ */
+export function pagesElsewhere(app: App, folder: string): string | undefined {
+  if (!isSharedPagesId(folder)) return undefined;
+  const here = pageFilesIn(app, folder);
+  return foldersNamed(app, nameOf(folder)).find(
+    (other) =>
+      other !== folder &&
+      [...pageFilesIn(app, other)].some(
+        ([name, file]) => file.stat.mtime > (here.get(name)?.stat.mtime ?? -1),
+      ),
+  );
+}
 
-async function gatherNow(app: App, path: string, id: string): Promise<void> {
-  const to = pagesFolderFor(app, path, id);
-  for (const from of foldersNamed(app, nameOf(id))) {
-    const folder = from === to ? null : app.vault.getAbstractFileByPath(from);
-    if (!(folder instanceof TFolder)) continue;
-    for (const child of [...folder.children]) {
-      const place = `${to}/${child.name}`;
-      if (!(child instanceof TFile) || !classifyFolderEntry(child.name)) continue;
-      if (!app.vault.getAbstractFileByPath(place)) await app.fileManager.renameFile(child, place);
-    }
-    if (folder.children.length === 0) await app.fileManager.trashFile(folder);
-  }
+const told = new Set<string>();
+
+/** Says once that a notebook's pages are in two folders ({@link pagesElsewhere}). */
+export function tellOfSecondFolder(app: App, folder: string): void {
+  const other = pagesElsewhere(app, folder);
+  if (other === undefined || told.has(`${folder}\n${other}`)) return;
+  told.add(`${folder}\n${other}`);
+  new Notice(t("view.pagesInTwoFolders", { folder, other }), 15000);
 }

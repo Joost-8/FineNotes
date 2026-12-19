@@ -19,7 +19,7 @@ import {
   readMetaFile,
   readPageFile,
 } from "../model/device-pages";
-import { gatherPages, pagesFolderFor } from "./pages-place";
+import { pagesFolderFor, tellOfSecondFolder } from "./pages-place";
 import { type SyncHoldState, computeSyncHold } from "../model/device-pages-hold";
 import {
   type DeviceFileWrite,
@@ -174,7 +174,7 @@ export class DevicePagesSession {
   readFiles(): Promise<Map<string, string>> {
     // In turn with every view's writes: a save is read once it is on disk, never half way.
     return siblingWrites.queue(this.notebook, async () => {
-      await gatherPages(this.app, this.path, notebookIdOf(this.payload) ?? "");
+      tellOfSecondFolder(this.app, this.folder);
       const at = siblingWrites.count(this.notebook);
       const texts = await this.readTexts();
       readAt.set(texts, at);

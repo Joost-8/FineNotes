@@ -182,7 +182,11 @@ export function trashPlan(
     const unit = notebookUnit(note, files, isNotebook);
     if (unit === note) continue;
     roots.push(unit);
-    for (const p of files) if (under(p, unit) && ownedBy(p, unit, note)) doomed.add(p);
+    for (const p of files) {
+      // Pages in the vault's folder for pages may be any notebook's, wherever that folder is.
+      if (isSharedPagesId(parentPath(p))) continue;
+      if (under(p, unit) && ownedBy(p, unit, note)) doomed.add(p);
+    }
   }
 
   const trash = new Set<string>();
