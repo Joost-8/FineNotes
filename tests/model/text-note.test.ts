@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { codeEdges } from "../../src/model/text-note";
 import type { Stroke } from "../../src/model/document";
 import {
   BOLD,
@@ -564,5 +565,20 @@ describe("folding headings", () => {
     expect(
       [h("a", "title"), h("b", "heading"), h("c", "subheading"), b("d")].map(headingRank),
     ).toEqual([1, 2, 3, 0]);
+  });
+});
+
+describe("a code block's first and last line", () => {
+  it("are marked, and a block right under another has its own", () => {
+    const code = (opens?: true): NoteBlock => textBlock("c", "mono", [], opens ? { opens } : {});
+    const text: NoteBlock = textBlock("t", "body", []);
+    const blocks = [text, code(), code(), code(true), text];
+    expect(blocks.map((_, i) => codeEdges(blocks, i))).toEqual([
+      { start: false, end: false },
+      { start: true, end: false },
+      { start: false, end: true },
+      { start: true, end: true },
+      { start: false, end: false },
+    ]);
   });
 });

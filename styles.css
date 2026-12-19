@@ -25939,6 +25939,8 @@ button.clickable-icon.finenotes-note-button:disabled {
 /* --- the page ------------------------------------------------------------ */
 
 .finenotes-note-scroll {
+  /* Without it, every key lays a long note out twice: with the scrollbar and without. */
+  scrollbar-gutter: stable;
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -26071,16 +26073,14 @@ button.clickable-icon.finenotes-note-button:disabled {
   background: var(--background-secondary);
 }
 
-.finenotes-note-doc > :not([data-kind="mono"]) + [data-kind="mono"],
-.finenotes-note-doc > [data-kind="mono"]:first-child {
+.finenotes-note-line.is-code-start {
   margin-top: 6px;
   padding-top: 8px;
   border-start-start-radius: 10px;
   border-start-end-radius: 10px;
 }
 
-/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- rounds the last line of a monostyled run; scoped to the note's own lines */
-.finenotes-note-doc > [data-kind="mono"]:not(:has(+ [data-kind="mono"])) {
+.finenotes-note-line.is-code-end {
   margin-bottom: 6px;
   padding-bottom: 8px;
   border-end-start-radius: 10px;
