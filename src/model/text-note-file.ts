@@ -325,6 +325,8 @@ function separates(above: NoteBlock, below: NoteBlock): boolean {
 export interface EncodeOptions {
   /** Write every block anew, also those that could be written as they were read. */
   fresh?: boolean;
+  /** Filled with the line each block starts on, from 0. */
+  starts?: number[];
 }
 
 /**
@@ -340,6 +342,7 @@ export function encodeNote(note: TextNote, options: EncodeOptions = {}): string 
     const block = blocks[i];
     const source = options.fresh ? null : sourceAt(blocks, i);
     lines.push(...gapBefore(above, block, source, i === blocks.length - 1));
+    const from = lines.length;
     let count = 1;
     if (source) {
       count = source.blocks.length;
@@ -352,6 +355,11 @@ export function encodeNote(note: TextNote, options: EncodeOptions = {}): string 
       lists.end();
     } else {
       lines.push(...blockLines(block, lists, nextLine(blocks, i + 1)));
+    }
+    if (options.starts) {
+      // A fence's own lines count one each, under the line that opens it.
+      const inner = block.type === "text" && block.kind === "mono" ? 1 : 0;
+      for (let k = 0; k < count; k++) options.starts.push(from + inner + k);
     }
     i += count - 1;
     above = blocks[i];

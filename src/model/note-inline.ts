@@ -12,6 +12,7 @@
 import {
   ANY_HIGHLIGHT,
   BOLD,
+  CODE,
   HIGHLIGHT,
   HIGHLIGHTS,
   ITALIC,
@@ -204,11 +205,27 @@ function write(runs: readonly TextRun[], care: Care): string {
     }
   };
   for (const run of runs) {
-    reach(run.marks);
-    out += escapeText(run.text, care);
+    reach(run.marks & ~CODE);
+    out += run.marks & CODE ? codeMark(run.text) : escapeText(run.text, care);
   }
   reach(0);
   return out;
+}
+
+/** Text as a code span: nothing in it is escaped, so its fence is longer than any ticks it holds. */
+function codeMark(text: string): string {
+  let longest = 0;
+  for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
+  const fence = "`".repeat(longest + 1);
+  const pad = /^`|`$/.test(text) ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/** What a code span holds: its ticks off, and the one space that keeps a tick apart from them. */
+function codeInside(span: string): string {
+  const ticks = /^`+/.exec(span)?.[0].length ?? 1;
+  const text = span.slice(ticks, -ticks);
+  return /^ (?=.*\S).* $/.test(text) ? text.slice(1, -1) : text;
 }
 
 function same(a: readonly TextRun[], b: readonly TextRun[]): boolean {
@@ -224,7 +241,10 @@ export function encodeInline(runs: readonly TextRun[]): string {
     const text = write(tight, care);
     if (same(decodeInline(text), tight)) return text;
   }
-  return write(tight, 2);
+  const text = write(tight, 2);
+  if (!tight.some((run) => run.marks & CODE) || same(decodeInline(text), tight)) return text;
+  // Code that Markdown would read into a link before it ("[[a" and code "]]"): its words come first.
+  return encodeInline(normalizeRuns(tight.map((run) => ({ ...run, marks: run.marks & ~CODE }))));
 }
 
 // ---------------------------------------------------------------- reading
@@ -299,6 +319,12 @@ export function decodeInline(text: string): TextRun[] {
   while (i < text.length) {
     const c = text[i];
     const opaque = opaqueAt(text, i);
+    if (opaque > 0 && c === "`") {
+      flush();
+      runs.push({ text: codeInside(text.slice(i, i + opaque)), marks: marks | CODE });
+      i += opaque;
+      continue;
+    }
     if (opaque > 0) {
       pending += text.slice(i, i + opaque);
       i += opaque;

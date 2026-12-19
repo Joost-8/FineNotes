@@ -24,6 +24,7 @@ import { decodeNote } from "../model/text-note-file";
 import { relinkNotePaths } from "../model/note-files";
 import {
   BOLD,
+  CODE,
   HIGHLIGHTS,
   withMarkOn,
   INK_DEFAULT_HEIGHT,
@@ -38,6 +39,7 @@ import {
   blockText,
   clampInkHeight,
   clampPoint,
+  closeCode,
   deleteAtEnd,
   deleteRange,
   hasMark,
@@ -56,6 +58,7 @@ import {
   isCollapsed,
   keepStarts,
   kindIn,
+  levelIn,
   marksBefore,
   moveBlock,
   orderedRange,
@@ -63,6 +66,7 @@ import {
   replaceBlock,
   setKind,
   shortcutKind,
+  shortcutLevel,
   sliceRuns,
   splitBlock,
   textBlock,
@@ -72,6 +76,7 @@ import {
   withTypingLine,
   INK_PAPERS,
   type AudioBlock,
+  type HeadingLevel,
   type ImageBlock,
   type InkBlock,
   type InkPaper,
@@ -88,6 +93,15 @@ import {
 import { offsetOf, positionAt, readRuns } from "./note-dom";
 import { NoteChanges, bothLines } from "./note-changes";
 import { NoteClipboard } from "./note-clipboard";
+import {
+  codeText,
+  languageName,
+  setCodeLanguage,
+  typedFence,
+  wordsOutsideCode,
+} from "../model/note-code";
+import { hasContents } from "../model/note-contents";
+import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
@@ -145,10 +159,7 @@ export interface NoteEditorHost {
   /** The caret, the styles under it, undo or the mode changed: the bar may need redrawing. */
   stateChanged(): void;
   /** Texts shown on the page. */
-  text(
-    key:
-      "title" | "delete" | "missing" | "unreadable" | "paper" | "editGraph" | "toText" | "drawing",
-  ): string;
+  text(key: EditorText): string;
   /** Edit a graph in the calculator; `done` gets the edited one. Absent: graphs cannot be edited. */
   editGraph?: (spec: GraphSpecData, done: (spec: GraphSpecData) => void) => void;
   /**
@@ -166,9 +177,24 @@ export interface NoteEditorHost {
   drawAudio?: (card: HTMLElement, block: AudioBlock) => void;
 }
 
+export type EditorText =
+  | "title"
+  | "delete"
+  | "missing"
+  | "unreadable"
+  | "paper"
+  | "editGraph"
+  | "toText"
+  | "drawing"
+  | "plainCode";
+
 /** What the bar shows about the place the caret is. */
 export interface NoteEditorState {
   kind: TextKind | null;
+  /** A subheading's level below the usual three. */
+  level: HeadingLevel | undefined;
+  /** The note has headings to list. */
+  contents: boolean;
   marks: Marks;
   drawing: boolean;
   canUndo: boolean;
@@ -319,6 +345,7 @@ export class NoteEditor {
   /** The handwriting sections close enough to the screen to hold a canvas. */
   private readonly near: NearSections;
   private readonly wetLayer: HTMLCanvasElement;
+  private readonly code: CodePaint;
   /** The line that shows the title's placeholder. */
   private firstLine: HTMLElement | null = null;
 
@@ -345,6 +372,7 @@ export class NoteEditor {
 
     this.changes = new NoteChanges(this.root);
     this.near = new NearSections(this.el);
+    this.code = new CodePaint(this.root, (id) => this.views.get(id)?.el);
     this.wetLayer = createEl("canvas", { cls: "finenotes-note-ink-layer is-wet" });
     this.wetLayer.width = 0;
     this.wetLayer.height = 0;
@@ -431,6 +459,7 @@ export class NoteEditor {
     this.maths?.dispose();
     this.changes.stop();
     this.near.stop();
+    this.code.destroy();
     this.wetLayer.width = 0;
     this.wetLayer.height = 0;
     this.el.win.cancelAnimationFrame(this.stateFrame);
@@ -470,14 +499,43 @@ export class NoteEditor {
     return this.note;
   }
 
-  /** Scroll so block `index` is at the top (Home opens a note at one of its pages). */
+  /** Scroll so block `index` is at the top, out of any folded heading that holds it. */
   revealBlock(index: number): void {
     const block = this.note.blocks[index];
+    this.unfoldOver(index);
     const el = block ? this.views.get(block.id)?.el : undefined;
     if (!el) return;
     const top = el.getBoundingClientRect().top - this.el.getBoundingClientRect().top;
     this.el.scrollTo({ top: Math.max(0, this.el.scrollTop + top - 16) });
     this.near.soon();
+  }
+
+  /** Open every folded heading block `index` is under. */
+  private unfoldOver(index: number): void {
+    const { blocks } = this.note;
+    if (!blocks[index]) return;
+    let under = headingRank(blocks[index]) || Infinity;
+    let opened = false;
+    for (let i = index - 1; i >= 0 && this.folded.size > 0; i--) {
+      const rank = headingRank(blocks[i]);
+      if (rank === 0 || rank >= under) continue;
+      under = rank;
+      opened = this.folded.delete(blocks[i].id) || opened;
+    }
+    if (!opened) return;
+    this.markFolds();
+    this.host.foldsChanged?.(this.foldedTitles());
+  }
+
+  /** The last block that starts at or above the top of what is on screen. */
+  topBlock(): number {
+    const line = this.el.getBoundingClientRect().top + 40;
+    let found = 0;
+    this.note.blocks.forEach((block, i) => {
+      const el = this.views.get(block.id)?.el;
+      if (el && !el.hasClass("is-folded-away") && el.getBoundingClientRect().top <= line) found = i;
+    });
+    return found;
   }
 
   /** The small line over the title: when the note was last changed. */
@@ -495,13 +553,14 @@ export class NoteEditor {
       inList = kind !== null && canIndent(kind);
       if (this.pending) marks = this.pending.marks;
       else {
-        for (const mark of [BOLD, ITALIC, UNDERLINE, STRIKE, ...HIGHLIGHTS.map((h) => h.mark)]) {
-          if (hasMark(this.note, range, mark)) marks |= mark;
-        }
+        const all = [BOLD, ITALIC, UNDERLINE, STRIKE, CODE, ...HIGHLIGHTS.map((h) => h.mark)];
+        for (const mark of all) if (hasMark(this.note, range, mark)) marks |= mark;
       }
     }
     return {
       kind,
+      level: range ? levelIn(this.note, range) : undefined,
+      contents: hasContents(this.note),
       marks,
       drawing: this.drawing,
       canUndo: this.undoStack.length > 0,
@@ -521,6 +580,7 @@ export class NoteEditor {
     if (this.stateFrame) return;
     this.stateFrame = this.el.win.requestAnimationFrame(() => {
       this.stateFrame = 0;
+      this.code.follow(this.note.blocks);
       this.host.stateChanged();
     });
   }
@@ -638,6 +698,9 @@ export class NoteEditor {
       const edges = codeEdges(blocks, i);
       el.toggleClass("is-code-start", edges.start);
       el.toggleClass("is-code-end", edges.end);
+      if (edges.start) {
+        el.dataset.lang = languageName((block as TextBlock).code) || this.host.text("plainCode");
+      } else if (el.dataset.lang !== undefined) delete el.dataset.lang;
       const marker = markers[i];
       if (marker === null) {
         if (el.dataset.marker !== undefined) delete el.dataset.marker;
@@ -650,7 +713,8 @@ export class NoteEditor {
   /** The first line shows the title's placeholder while it is empty. */
   private markFirst(): void {
     const first = this.note.blocks[0];
-    const line = first?.type === "text" ? (this.views.get(first.id)?.el ?? null) : null;
+    const words = first?.type === "text" && first.kind !== "mono";
+    const line = words ? (this.views.get(first.id)?.el ?? null) : null;
     if (line === this.firstLine) return;
     if (this.firstLine) delete this.firstLine.dataset.placeholder;
     this.firstLine = line;
@@ -735,10 +799,13 @@ export class NoteEditor {
     el.dataset.kind = block.kind;
     if (block.indent) el.dataset.indent = String(block.indent);
     else delete el.dataset.indent;
+    el.spellcheck = block.kind !== "mono";
+    if (block.level) el.dataset.level = String(block.level);
+    else delete el.dataset.level;
     if (block.checked) el.dataset.checked = "true";
     else delete el.dataset.checked;
     el.toggleClass("is-blank", block.runs.length === 0);
-    const marks = block.kind === "mono" ? [] : findMarks(blockText(block));
+    const marks = block.kind === "mono" ? [] : findMarks(wordsOutsideCode(block));
     const key = marksKey(marks);
     if (
       !fresh &&
@@ -764,6 +831,7 @@ export class NoteEditor {
       if (run.marks & STRIKE) holder = holder.createEl("s");
       const tint = HIGHLIGHTS.find((h) => (run.marks & h.mark) !== 0);
       if (tint) holder = holder.createEl("mark", { attr: { "data-tint": tint.name } });
+      if (run.marks & CODE) holder = holder.createEl("code", { attr: { spellcheck: "false" } });
       appendMarked(holder, run.text, at, marks);
       at += run.text.length;
     }
@@ -777,7 +845,7 @@ export class NoteEditor {
       const block = view.block;
       if (lines && !lines.has(view.el)) continue;
       if (block.type !== "text" || block.kind === "mono") continue;
-      const key = marksKey(findMarks(blockText(block)));
+      const key = marksKey(findMarks(wordsOutsideCode(block)));
       if ((view.el.dataset.marks ?? "") === key) continue;
       this.drawLine(view.el, block, true);
       drawn = true;
@@ -1311,6 +1379,17 @@ export class NoteEditor {
       event.preventDefault();
       const here = this.note.blocks[range.end.block];
       if (here && this.folded.has(here.id)) this.toggleFold(here.id);
+      // "```python" and Return opens a code block, as in Markdown.
+      const fence =
+        collapsed && here?.type === "text" && here.kind === "body"
+          ? typedFence(blockText(here))
+          : null;
+      if (here && fence !== null && range.end.offset === blockLength(here)) {
+        const line = textBlock(here.id, "mono", [], { code: fence, opens: true });
+        const at = { block: range.end.block, offset: 0 };
+        this.apply(replaceBlock(this.note, at.block, line), at);
+        return;
+      }
       let note = this.note;
       let at = range.start;
       if (!collapsed) ({ note, caret: at } = deleteRange(note, range, this.newId));
@@ -1357,14 +1436,25 @@ export class NoteEditor {
     if (data === " ") {
       // "- " at the start of a line makes it a bullet, as Markdown users expect.
       const typed = blockText(block).slice(0, range.start.offset);
-      const kind = typed.length <= 3 ? shortcutKind(block.kind, typed) : null;
+      const kind = typed.length <= 6 ? shortcutKind(block.kind, typed) : null;
       if (kind) {
         event.preventDefault();
         const rest = sliceRuns(block.runs, range.start.offset);
-        const next = replaceBlock(this.note, range.start.block, textBlock(block.id, kind, rest));
+        const level = shortcutLevel(typed);
+        const line = textBlock(block.id, kind, rest, { level });
+        const next = replaceBlock(this.note, range.start.block, line);
         this.apply(next, { block: range.start.block, offset: 0 });
         return;
       }
+    }
+    // The second ` of a pair turns what is between them into code; typing goes on after it.
+    const code = data === "`" ? closeCode(this.note, range.start) : null;
+    if (code) {
+      event.preventDefault();
+      const marks = marksBefore(block.runs, range.start.offset) & ~CODE;
+      this.apply(code.note, code.caret);
+      this.pending = { marks, at: code.caret };
+      return;
     }
     if (this.pending && data) {
       event.preventDefault();
@@ -1497,10 +1587,10 @@ export class NoteEditor {
     this.apply(toggleMark(this.note, range, mark), range);
   }
 
-  setKind(kind: TextKind): void {
+  setKind(kind: TextKind, level?: HeadingLevel): void {
     const range = this.workingRange();
     if (!range || this.drawing) return;
-    this.apply(setKind(this.note, range, kind), range);
+    this.apply(setKind(this.note, range, kind, level), range);
   }
 
   indent(delta: number): void {
@@ -1780,7 +1870,12 @@ export class NoteEditor {
   /** A press on a checklist item's box, or on a section, must not move the caret. */
   private readonly onRootMouseDown = (event: MouseEvent): void => {
     if (this.inCell(event.target)) return;
-    if (this.checkAt(event) !== null || this.foldAt(event) || this.islandAt(event.target)) {
+    if (
+      this.checkAt(event) !== null ||
+      this.foldAt(event) ||
+      codeHeadAt(event) ||
+      this.islandAt(event.target)
+    ) {
       event.preventDefault();
     }
   };
@@ -1791,6 +1886,12 @@ export class NoteEditor {
     if (fold) {
       event.preventDefault();
       this.toggleFold(fold);
+      return;
+    }
+    const head = codeHeadAt(event);
+    if (head) {
+      event.preventDefault();
+      this.tapCode(event, head);
       return;
     }
     const mark = this.markAt(event);
@@ -1808,6 +1909,24 @@ export class NoteEditor {
     this.apply(toggleChecked(this.note, index));
     if (range && this.root.doc.activeElement === this.root) this.select(range);
   };
+
+  /** A tap on a code block's head: copy it, or choose its language. */
+  private tapCode(event: MouseEvent, head: { line: HTMLElement; part: "name" | "copy" }): void {
+    const id = head.line.dataset.fnId ?? "";
+    const index = indexOfBlock(this.note, id);
+    const block = this.note.blocks[index];
+    if (block?.type !== "text") return;
+    if (head.part === "copy") {
+      void copyCode(head.line, codeText(this.note.blocks, index)).catch((error: unknown) =>
+        console.error("FineNotes: the code was not copied", error),
+      );
+      return;
+    }
+    languageMenu(event, block.code, this.host.text("plainCode"), (code) => {
+      const at = indexOfBlock(this.note, id);
+      if (at >= 0) this.apply(setCodeLanguage(this.note, at, code));
+    });
+  }
 
   /** The checklist item whose box is under the pointer, by index; else null. */
   private checkAt(event: MouseEvent): number | null {

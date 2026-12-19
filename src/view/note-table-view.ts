@@ -6,7 +6,8 @@
  * text changed from outside (undo, a file read).
  *
  * Tab moves to the next cell (and adds a row after the last), Shift+Tab
- * back; Return goes to the cell below, adding a row at the foot.
+ * back; Return goes to the cell below, adding a row at the foot;
+ * Shift+Return starts a new line in the cell.
  */
 
 import { setIcon } from "obsidian";
@@ -29,6 +30,18 @@ export interface TableViewHost {
 }
 
 export type TableLabel = "addRow" | "addColumn" | "deleteRow" | "deleteColumn" | "deleteTable";
+
+/**
+ * A cell's text as the page holds it. A line break at the very end shows
+ * only with something after it: one more, which is not the cell's.
+ */
+function shown(text: string): string {
+  return text.endsWith("\n") ? `${text}\n` : text;
+}
+
+function textOf(el: Element | null): string {
+  return (el?.textContent ?? "").replace(/\n$/, "");
+}
 
 interface Cell {
   row: number;
@@ -109,7 +122,7 @@ export class NoteTableView {
             spellcheck: "true",
           },
         });
-        cell.setText(text);
+        cell.setText(shown(text));
         const side = this.block.align?.[column];
         if (side) cell.dataset.align = side;
       });
@@ -191,7 +204,7 @@ export class NoteTableView {
 
   private cellsMatch(): boolean {
     return this.block.rows.every((cells, row) =>
-      cells.every((text, column) => (this.cellEl({ row, column })?.textContent ?? "") === text),
+      cells.every((text, column) => textOf(this.cellEl({ row, column })) === text),
     );
   }
 
@@ -204,7 +217,7 @@ export class NoteTableView {
     event.stopPropagation();
     const cell = this.cellOf(event.target);
     if (!cell) return;
-    const next = setCell(this.block, cell.row, cell.column, cell.el.textContent ?? "");
+    const next = setCell(this.block, cell.row, cell.column, textOf(cell.el));
     if (next === this.block) return;
     this.block = next;
     this.host.commit(next.id, next, true);
@@ -221,11 +234,18 @@ export class NoteTableView {
   };
 
   private readonly onPaste = (event: ClipboardEvent): void => {
-    // Plain text only: a cell holds one line of text.
+    // Plain text only, its line breaks kept.
     event.preventDefault();
     event.stopPropagation();
-    const cell = this.cellOf(event.target);
-    const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/[\r\n\t]+/g, " ");
+    const text = (event.clipboardData?.getData("text/plain") ?? "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/\t+/g, " ")
+      .replace(/\n+$/, "");
+    this.put(this.cellOf(event.target), text);
+  };
+
+  /** Put `text` in a cell at the caret, over what is selected there. */
+  private put(cell: (Cell & { el: HTMLElement }) | null, text: string): void {
     const selection = this.el.win.getSelection();
     if (!cell || !text || !selection || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
@@ -233,15 +253,20 @@ export class NoteTableView {
     range.deleteContents();
     const node = this.el.doc.createTextNode(text);
     range.insertNode(node);
-    range.setStartAfter(node);
+    // At the cell's end a line break needs one more after it to show (see `shown`).
+    const after = this.el.doc.createRange();
+    after.selectNodeContents(cell.el);
+    after.setStartAfter(node);
+    if (text.endsWith("\n") && after.toString() === "") cell.el.appendText("\n");
+    range.setStart(node, text.length);
     range.collapse(true);
     selection.removeAllRanges();
     selection.addRange(range);
-    const next = setCell(this.block, cell.row, cell.column, cell.el.textContent ?? "");
+    const next = setCell(this.block, cell.row, cell.column, textOf(cell.el));
     if (next === this.block) return;
     this.block = next;
     this.host.commit(next.id, next, false);
-  };
+  }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const cell = this.cellOf(event.target);
@@ -272,6 +297,10 @@ export class NoteTableView {
     }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
+      if (event.shiftKey) {
+        this.put(cell, "\n");
+        return;
+      }
       const row = cell.row + 1;
       if (row >= this.block.rows.length) this.change(addRow(this.block, row), { ...cell, row });
       else this.focusCell({ row, column: cell.column });
