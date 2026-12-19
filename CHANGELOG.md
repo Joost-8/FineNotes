@@ -11,6 +11,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
+- **Links to a page follow it** (discussion #530): when pages are added, removed or moved, links like `[[#page=3]]` in the notebook change with them, also after Add cover. Links in your other notes are never changed by themselves: a notice counts the ones that now open the wrong page, and its Update button changes them.
 - **Handwriting blocks can keep their height** (#527): with Settings › Embeds in notes › Handwriting blocks fit their ink off, a Handwrite here block no longer gets taller while you write near its foot, nor shorter on Done. Drag its bottom edge to size it. On by default, as before.
 - **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.

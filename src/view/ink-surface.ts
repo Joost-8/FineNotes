@@ -624,6 +624,7 @@ import {
   type TextBoxFrame,
 } from "../model/page-commands";
 import { isLinked, linkStrokes, linksOf, withLinkedStrokes } from "../model/links";
+import { followPages } from "../model/page-link-moves";
 import { SetTask, inkBounds, taskBoxRect, tasksOf, tickTask } from "../model/tasks";
 import { TurnInkIntoText, inkTextBox, sharedInkColor } from "../model/ink-to-text";
 import { fadeChanges } from "../audio/replay";
@@ -1332,6 +1333,8 @@ export interface InkSurfaceCallbacks {
    * out its Undo and Redo buttons. Sent once on construction too.
    */
   onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void;
+  /** Whether a link's path ("" for none) names the notebook shown: its page numbers follow the pages. */
+  ownsLinkPath?: (path: string) => boolean;
   /** An undo (`redo` false) or redo took `command` back or did it again. */
   onHistoryStep?: (command: Command, redo: boolean) => void;
   /**
@@ -3769,6 +3772,8 @@ export class InkSurface {
     // empty text box, undo, a new file — reaches the host's buttons this way.
     this.history.onChange = () => this.syncHistory();
     this.history.onPush = () => this.layerStep();
+    this.history.follow = (before, after) =>
+      followPages(before, after, (path) => this.callbacks.ownsLinkPath?.(path) ?? path === "");
     // The first session is made of the fields above (`surface-session.ts`).
     this.session = {
       doc,
@@ -4076,6 +4081,7 @@ export class InkSurface {
     );
     prev.history.onChange = null;
     prev.history.onPush = null;
+    prev.history.follow = null;
 
     this.session = next;
     this.doc = next.doc;
@@ -4091,6 +4097,8 @@ export class InkSurface {
     this.textBoxIds.catchUp(textBoxIdsOf(next.doc));
     this.history.onChange = () => this.syncHistory();
     this.history.onPush = () => this.layerStep();
+    this.history.follow = (before, after) =>
+      followPages(before, after, (path) => this.callbacks.ownsLinkPath?.(path) ?? path === "");
     this.syncLayers();
 
     const pageIds = next.doc.pages.map((page) => page.id);

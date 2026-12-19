@@ -282,6 +282,12 @@ export const view = {
   "view.link.removeLabel": "Remove link",
   "view.link.pageCopied": "Link to page {page} copied.",
   "view.link.embedCopied": "Embed copied.",
+  "view.link.pagesMoved.one": "{count} link in another note now opens the wrong page.",
+  "view.link.pagesMoved.other": "{count} links in other notes now open the wrong page.",
+  "view.link.updatePages": "Update",
+  "view.link.pagesUpdated": "Links updated.",
+  "view.link.pagesNotUpdated.one": "{count} note could not be updated.",
+  "view.link.pagesNotUpdated.other": "{count} notes could not be updated.",
   "view.pageCopied": "Page {page} copied.",
   "view.link.homeCopied":
     "Link copied. On an iPad, paste it into a Shortcuts shortcut's Open URLs, then add the shortcut to your Home Screen.",
