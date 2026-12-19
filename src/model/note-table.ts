@@ -38,9 +38,14 @@ export function squareRows(rows: readonly (readonly string[])[]): string[][] {
   return out.length > 0 ? out : [[""]];
 }
 
-/** A cell's text on one line: a table cell holds no line breaks. */
+/** A cell's text, its line breaks all one kind; on disk each is a `<br>`. */
 export function cleanCell(text: string): string {
-  return text.replace(/[\r\n]+/g, " ");
+  return text.replace(/\r\n?/g, "\n");
+}
+
+/** How many lines a row is tall. */
+export function rowLineCount(cells: readonly string[]): number {
+  return Math.max(1, ...cells.map((cell) => cell.split("\n").length));
 }
 
 export function columnCount(block: TableBlock): number {
@@ -120,8 +125,9 @@ const rowLines = new WeakMap<readonly string[], string>();
 function encodeCell(text: string): string {
   return text
     .trim()
-    .replace(/\\(?=[\\|]|$)/g, "\\\\")
-    .replace(/\|/g, "\\|");
+    .replace(/\\(?=[\\|\n]|$)/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\n/g, "<br>");
 }
 
 const RULES: Readonly<Record<"left" | "center" | "right", string>> = {
@@ -166,7 +172,7 @@ export function splitTableRow(line: string): string[] {
     }
   }
   cells.push(cell.trim());
-  return cells;
+  return cells.map((text) => text.replace(/ *<br *\/?> */gi, "\n"));
 }
 
 const SEPARATOR = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;

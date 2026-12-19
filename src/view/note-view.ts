@@ -37,6 +37,7 @@ import {
 import {
   ANY_HIGHLIGHT,
   BOLD,
+  CODE,
   HIGHLIGHT,
   HIGHLIGHTS,
   ITALIC,
@@ -44,12 +45,16 @@ import {
   UNDERLINE,
   emptyNote,
   noteTitle,
+  type HeadingLevel,
   type InkPaper,
   type Marks,
   type TextKind,
 } from "../model/text-note";
 import { pickImageFile, prepareImageBytes, saveImageAttachment } from "./image-import";
-import { NoteEditor } from "./note-editor";
+import { NoteEditor, type EditorText } from "./note-editor";
+import { blockAtLine, blockOfSubpath } from "../model/note-contents";
+import { NoteContents } from "./note-contents-panel";
+import { BarFold, type FoldedAct } from "./note-bar-fold";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 import type { NotePen, NoteTool } from "./note-ink";
@@ -231,7 +236,28 @@ const MARK_BUTTONS: ReadonlyArray<[Marks, string, TextKey]> = [
   [ITALIC, "italic", "notebooks.note.italic"],
   [UNDERLINE, "underline", "notebooks.note.underline"],
   [STRIKE, "strikethrough", "notebooks.note.strike"],
+  [CODE, "code", "notebooks.note.code"],
 ];
+
+/** The headings below a subheading: behind the chevron beside it. */
+const LEVEL_ROWS: ReadonlyArray<[HeadingLevel, TextKey]> = [
+  [4, "notebooks.note.heading4"],
+  [5, "notebooks.note.heading5"],
+  [6, "notebooks.note.heading6"],
+];
+
+const EDITOR_TEXTS: Readonly<Record<EditorText, TextKey>> = {
+  title: "notebooks.note.titlePlaceholder",
+  delete: "common.delete",
+  missing: "notebooks.note.missingPicture",
+  unreadable: "notebooks.note.unreadable",
+  paper: "notebooks.note.paper",
+  editGraph: "calculator.editGraph",
+  toText: "notebooks.note.toText",
+  drawing: "notebooks.handwrite.blockName",
+  plainCode: "notebooks.note.plainCode",
+  copyFailed: "notebooks.note.codeNotCopied",
+};
 
 /** The lists in the Aa menu: an icon, or the marker itself where no icon says it. */
 const LIST_BUTTONS: ReadonlyArray<[TextKind, string | null, string, TextKey]> = [
@@ -259,6 +285,7 @@ const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
 const TABLE_LABELS: Readonly<Record<TableLabel, TextKey>> = {
   addRow: "notebooks.note.table.addRow",
   addColumn: "notebooks.note.table.addColumn",
+  newLine: "notebooks.note.table.newLine",
   deleteRow: "notebooks.note.table.deleteRow",
   deleteColumn: "notebooks.note.table.deleteColumn",
   deleteTable: "notebooks.note.table.delete",
@@ -312,6 +339,10 @@ export class TextNoteView extends TextFileView {
   private palette: HTMLElement | null = null;
   private styles: HTMLElement | null = null;
   private readonly buttons = new Map<string, HTMLElement>();
+  /** What each bar button does, for the ones the ⋯ holds in a narrow pane. */
+  private readonly acts = new Map<string, FoldedAct>();
+  private fold: BarFold | null = null;
+  private contents: NoteContents | null = null;
   private renameTimer = 0;
   /** The file name the note's title gave it: while the file has it, it follows the title. */
   private namedBase = "";
@@ -575,24 +606,7 @@ export class TextNoteView extends TextFileView {
               this.editGraph(spec, done),
           }
         : {}),
-      text: (key) =>
-        t(
-          key === "editGraph"
-            ? "calculator.editGraph"
-            : key === "title"
-              ? "notebooks.note.titlePlaceholder"
-              : key === "delete"
-                ? "common.delete"
-                : key === "missing"
-                  ? "notebooks.note.missingPicture"
-                  : key === "paper"
-                    ? "notebooks.note.paper"
-                    : key === "toText"
-                      ? "notebooks.note.toText"
-                      : key === "drawing"
-                        ? "notebooks.handwrite.blockName"
-                        : "notebooks.note.unreadable",
-        ),
+      text: (key) => t(EDITOR_TEXTS[key]),
     });
     this.list = new NoteList(content, {
       app: this.app,
@@ -602,6 +616,7 @@ export class TextNoteView extends TextFileView {
       toggled: (open) => {
         content.toggleClass("has-note-list", open);
         this.buttons.get("list")?.toggleClass("is-hidden", open);
+        this.fold?.fit();
       },
       clearSearch: () => this.setFind(""),
     });
@@ -635,6 +650,10 @@ export class TextNoteView extends TextFileView {
           const anchor = this.buttons.get("styles");
           if (!anchor?.contains(event.target as Node)) this.closeStyles();
         }
+        const target = event.target as Node;
+        if (!this.contents?.contains(target) && !this.fold?.anchor("contents")?.contains(target)) {
+          this.contents?.close();
+        }
       },
       { capture: true },
     );
@@ -644,7 +663,12 @@ export class TextNoteView extends TextFileView {
         this.buildPalette();
       }),
     );
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.refresh()));
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        this.refresh();
+        this.editor?.refreshCode();
+      }),
+    );
     // The date strip follows the file: each save (after typing or drawing stops) moves it on.
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
@@ -678,6 +702,10 @@ export class TextNoteView extends TextFileView {
     this.findKeyboard?.end();
     this.findKeyboard = null;
     this.findField = null;
+    this.fold?.destroy();
+    this.fold = null;
+    this.contents = null;
+    this.acts.clear();
     this.editor?.destroy();
     this.editor = null;
     this.buttons.clear();
@@ -729,6 +757,7 @@ export class TextNoteView extends TextFileView {
       act();
     });
     this.buttons.set(id, button);
+    this.acts.set(id, { icon, label: name, act });
     return button;
   }
 
@@ -749,6 +778,22 @@ export class TextNoteView extends TextFileView {
         this.refresh();
       });
     }
+    // The note's headings, as a notebook's Contents: shown once there are some to go to.
+    this.contents = new NoteContents(this.contentEl, {
+      note: () => this.editor?.current() ?? emptyNote(() => "b0"),
+      reading: () => this.editor?.topBlock() ?? 0,
+      goTo: (id) => {
+        const blocks = this.editor?.current().blocks ?? [];
+        this.editor?.revealBlock(blocks.findIndex((block) => block.id === id));
+      },
+      closed: () => this.refresh(),
+    });
+    this.button(where, "contents", "list-tree", "notebooks.note.contents", () => {
+      this.closeStyles();
+      const anchor = this.fold?.anchor("contents");
+      if (anchor) this.contents?.toggle(anchor, t("notebooks.note.contents"));
+      this.refresh();
+    }).addClass("is-hidden");
     this.button(where, "home", "home", "notebooks.note.home", () => this.host.openLibrary());
     this.button(where, "new", "square-pen", "notebooks.note.new", () => {
       const parent = this.file?.parent;
@@ -769,9 +814,10 @@ export class TextNoteView extends TextFileView {
       this.editor?.insertTable();
     });
     // A picture or a recording, as Apple Notes' paperclip offers them.
-    const attach = this.button(insert, "picture", "paperclip", "notebooks.note.attach", () => {
+    this.button(insert, "picture", "paperclip", "notebooks.note.attach", () => {
       this.closeStyles();
-      this.extras?.attachMenu(attach, () => this.pickPicture());
+      const anchor = this.fold?.anchor("picture");
+      if (anchor) this.extras?.attachMenu(anchor, () => this.pickPicture());
     });
     if (this.host.loadCalculator) {
       this.button(insert, "calculator", "calculator", "calculator.calculator", () =>
@@ -782,9 +828,10 @@ export class TextNoteView extends TextFileView {
     const right = bar.createDiv({ cls: "finenotes-note-bar-group is-right" });
     const pen = this.pill(right);
     // Share, as Apple Notes puts it: its rarer choices (PDF, Markdown, text) in its menu.
-    const share = this.button(pen, "share", "share", "notebooks.note.share", () => {
+    this.button(pen, "share", "share", "notebooks.note.share", () => {
       this.closeStyles();
-      shareMenu(share, this.exportHost());
+      const anchor = this.fold?.anchor("share");
+      if (anchor) shareMenu(anchor, this.exportHost());
     });
     this.button(pen, "ask", "sparkles", "notebooks.note.askAi", () => {
       this.closeStyles();
@@ -794,7 +841,19 @@ export class TextNoteView extends TextFileView {
       this.closeStyles();
       this.editor?.setDrawing(!this.editor.isDrawing());
     });
+    const more = this.button(pen, "more", "more-horizontal", "common.more", () => {
+      this.closeStyles();
+      this.contents?.close();
+      this.fold?.openMenu();
+    });
+    more.addClass("is-hidden");
     this.buildFind(right);
+    this.fold = new BarFold(
+      bar,
+      more,
+      (id) => this.buttons.get(id),
+      (id) => this.acts.get(id),
+    );
   }
 
   /**
@@ -889,6 +948,13 @@ export class TextNoteView extends TextFileView {
     this.buttons
       .get("picture")
       ?.toggleClass("is-recording", this.extras?.recordings.isRecording === true);
+    const contents = this.buttons.get("contents");
+    if (contents && contents.hasClass("is-hidden") === state.contents) {
+      contents.toggleClass("is-hidden", !state.contents);
+      if (!state.contents) this.contents?.close();
+      this.fold?.fit();
+    }
+    set("contents", this.contents?.isOpen === true);
     enable("undo", state.canUndo);
     enable("redo", state.canRedo);
     enable("styles", !state.drawing);
@@ -899,7 +965,10 @@ export class TextNoteView extends TextFileView {
     if (full) {
       const on = this.host.fullScreen();
       setIcon(full, on ? "minimize-2" : "maximize-2");
-      full.setAttribute("aria-label", t(on ? "toolbar.leaveFullScreen" : "toolbar.fullScreen"));
+      const label = t(on ? "toolbar.leaveFullScreen" : "toolbar.fullScreen");
+      full.setAttribute("aria-label", label);
+      const act = this.acts.get("full");
+      if (act) Object.assign(act, { label, icon: on ? "minimize-2" : "maximize-2" });
     }
     this.contentEl.toggleClass("is-drawing", state.drawing);
     this.contentEl.toggleClass("is-finger-draw", this.fingerDraws());
@@ -907,8 +976,9 @@ export class TextNoteView extends TextFileView {
     if (state.drawing) this.closeStyles();
     const kinds: TextKind[] = [...KIND_ROWS.map(([k]) => k), ...LIST_BUTTONS.map(([k]) => k)];
     for (const kind of [...kinds, "check" as const, "quote" as const]) {
-      set(`kind:${kind}`, state.kind === kind);
+      set(`kind:${kind}`, state.kind === kind && !(kind === "subheading" && state.level));
     }
+    for (const [level] of LEVEL_ROWS) set(`kind:h${level}`, state.level === level);
     for (const [mark] of MARK_BUTTONS) set(`mark:${mark}`, (state.marks & mark) !== 0);
     set("highlight", (state.marks & ANY_HIGHLIGHT) !== 0);
     enable("indent", state.inList);
@@ -967,7 +1037,32 @@ export class TextNoteView extends TextFileView {
       row.addEventListener("mousedown", (event) => event.preventDefault());
       row.addEventListener("click", () => this.editor?.setKind(kind));
       this.buttons.set(`kind:${kind}`, row);
+      if (kind !== "subheading") continue;
+      const deeper = this.button(
+        kinds,
+        "kind:deeper",
+        "chevron-down",
+        "notebooks.note.deeperHeadings",
+        () => deeper.toggleClass("is-active", !levels.toggleAttribute("hidden")),
+      );
+      deeper.addClass("finenotes-note-deeper");
     }
+    // Headings 4 to 6: a row of their own, open where the caret is in one.
+    const levels = panel.createDiv({ cls: "finenotes-note-styles-kinds" });
+    for (const [level, label] of LEVEL_ROWS) {
+      const row = levels.createEl("button", {
+        cls: "clickable-icon finenotes-note-style",
+        text: t(label),
+        attr: { type: "button", "data-level": String(level) },
+      });
+      row.addEventListener("pointerdown", (event) => event.preventDefault());
+      row.addEventListener("mousedown", (event) => event.preventDefault());
+      row.addEventListener("click", () => this.editor?.setKind("subheading", level));
+      this.buttons.set(`kind:h${level}`, row);
+    }
+    const inDeeper = this.editor?.state().level !== undefined;
+    levels.toggleAttribute("hidden", !inDeeper);
+    this.buttons.get("kind:deeper")?.toggleClass("is-active", inDeeper);
 
     const first = panel.createDiv({ cls: "finenotes-note-styles-row" });
     const marks = first.createDiv({ cls: "finenotes-note-styles-group" });
@@ -1454,12 +1549,20 @@ export class TextNoteView extends TextFileView {
   /**
    * `{ noteBlock }`: Home opened the note at a page of its preview, which
    * starts at that block. `{ search }`: a search opened it at what it found
-   * (`openSearchHit`): light it once the note is in.
+   * (`openSearchHit`): light it once the note is in. `{ line }`: a heading
+   * tapped in Obsidian's Outline, by its line in the file. `{ subpath }`: a
+   * link to one of the note's headings.
    */
   override setEphemeralState(state: unknown): void {
     super.setEphemeralState(state);
     const block = (state as { noteBlock?: unknown } | null)?.noteBlock;
     if (typeof block === "number" && Number.isInteger(block)) this.editor?.revealBlock(block);
+    const { line, subpath } = (state ?? {}) as { line?: unknown; subpath?: unknown };
+    const note = this.editor?.current();
+    let index = -1;
+    if (note && typeof line === "number") index = blockAtLine(note, this.frontmatter, line);
+    else if (note && typeof subpath === "string") index = blockOfSubpath(note, subpath);
+    if (index >= 0) this.editor?.revealBlock(index);
     const search = (state as { search?: unknown } | null)?.search;
     if (typeof search !== "string" || search.trim() === "") return;
     this.pendingSearch = search;

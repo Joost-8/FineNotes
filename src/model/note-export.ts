@@ -152,7 +152,7 @@ export function notePlainText(note: TextNote): string {
       return;
     }
     if (block.type === "table") {
-      for (const row of block.rows) lines.push(row.join("\t"));
+      for (const row of block.rows) lines.push(row.join("\t").replace(/\n/g, " "));
       return;
     }
     // Handwriting as this device read it; nothing when it has not been read.

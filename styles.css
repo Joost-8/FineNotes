@@ -25843,10 +25843,10 @@ button.goodobsidian-slide-dot.clickable-icon[data-pressed] .goodobsidian-slide-c
 
 .finenotes-note-bar-group {
   display: flex;
+  /* Never under its own buttons' width: the bar sees when it is full (note-bar-fold.ts). */
   flex: 1 1 0;
   gap: 8px;
   align-items: center;
-  min-width: 0;
 }
 
 .finenotes-note-bar-group.is-middle {
@@ -26059,6 +26059,24 @@ button.clickable-icon.finenotes-note-button:disabled {
   font-weight: 650;
 }
 
+/* The headings below a subheading: smaller, then quieter. */
+.finenotes-note-line[data-level="4"] {
+  font-size: 16px;
+}
+
+.finenotes-note-line[data-level="5"] {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.finenotes-note-line[data-level="6"] {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
 .finenotes-note-line[data-kind="title"]:first-child,
 .finenotes-note-line[data-kind="heading"]:first-child,
 .finenotes-note-line[data-kind="subheading"]:first-child {
@@ -26070,12 +26088,14 @@ button.clickable-icon.finenotes-note-button:disabled {
   font-family: var(--font-monospace);
   font-size: 14.5px;
   line-height: 1.6;
+  direction: ltr;
   background: var(--background-secondary);
 }
 
 .finenotes-note-line.is-code-start {
   margin-top: 6px;
-  padding-top: 8px;
+  /* The head: the language on the left, the copy button on the right (note-code.ts). */
+  padding-top: 32px;
   border-start-start-radius: 10px;
   border-start-end-radius: 10px;
 }
@@ -26085,6 +26105,90 @@ button.clickable-icon.finenotes-note-button:disabled {
   padding-bottom: 8px;
   border-end-start-radius: 10px;
   border-end-end-radius: 10px;
+}
+
+.finenotes-note-line.is-code-start::before {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  height: 30px;
+  font-family: var(--font-interface);
+  font-size: 12.5px;
+  line-height: 30px;
+  color: var(--text-muted);
+  cursor: pointer;
+  content: attr(data-lang) " \25BE";
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.finenotes-note-line.is-code-start::after {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  content: "";
+  background-color: var(--text-muted);
+  -webkit-mask: var(--fn-copy) center / contain no-repeat;
+  mask: var(--fn-copy) center / contain no-repeat;
+}
+
+.finenotes-note-line.is-code-start.is-copied::after {
+  background-color: var(--interactive-accent);
+  -webkit-mask-image: var(--fn-done);
+  mask-image: var(--fn-done);
+}
+
+/* Obsidian's "copy" and "check" icons: a mark drawn by CSS takes no setIcon. */
+.finenotes-note-doc {
+  --fn-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E");
+  --fn-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+/* Code inside a line. */
+.finenotes-note-doc code {
+  padding: 0.1em 0.3em;
+  font-family: var(--font-monospace);
+  font-size: 0.88em;
+  color: inherit;
+  background: var(--background-secondary);
+  border-radius: 5px;
+}
+
+/* A code block's colours (CSS highlights). Themes set `--code-*` on the body, which a
+   highlight cannot read everywhere: Obsidian's own light and dark values stand behind. */
+::highlight(finenotes-code-comment) {
+  color: var(--code-comment, #8a8a8a);
+}
+
+::highlight(finenotes-code-keyword) {
+  color: var(--code-keyword, #c2187a);
+}
+
+::highlight(finenotes-code-string) {
+  color: var(--code-string, #078a52);
+}
+
+::highlight(finenotes-code-function) {
+  color: var(--code-function, #a8770a);
+}
+
+::highlight(finenotes-code-value) {
+  color: var(--code-value, #7852ee);
+}
+
+::highlight(finenotes-code-operator) {
+  color: var(--code-operator, #d0302c);
+}
+
+::highlight(finenotes-code-property) {
+  color: var(--code-property, #0a8f8f);
+}
+
+::highlight(finenotes-code-important) {
+  color: var(--code-important, #c75a00);
 }
 
 .finenotes-note-line[data-kind="quote"] {
@@ -27109,6 +27213,38 @@ button.clickable-icon.finenotes-note-style[data-kind="subheading"] {
   font-weight: 650;
 }
 
+button.clickable-icon.finenotes-note-button.finenotes-note-deeper {
+  width: 30px;
+  margin-inline-start: -10px;
+  color: var(--text-muted);
+}
+
+button.clickable-icon.finenotes-note-deeper .svg-icon {
+  transition: transform 0.15s ease;
+}
+
+button.clickable-icon.finenotes-note-deeper.is-active .svg-icon {
+  transform: rotate(180deg);
+}
+
+.finenotes-note-styles-kinds[hidden] {
+  display: none;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="4"] {
+  font-weight: 650;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="5"] {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="6"] {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 button.clickable-icon.finenotes-note-style[data-kind="mono"] {
   font-family: var(--font-monospace);
   font-size: 14px;
@@ -27505,6 +27641,8 @@ button.clickable-icon.finenotes-note-button.is-recording::before {
 .finenotes-note-find input[type="search"]:focus,
 .finenotes-note-find input[type="search"]:focus-visible {
   flex: 1;
+  /* No width of its own: the field shrinks before a button leaves the bar. */
+  width: 0;
   min-width: 0;
   height: 100%;
   padding: 0;
@@ -27533,8 +27671,71 @@ button.finenotes-note-find-clear.clickable-icon {
 }
 
 button.finenotes-note-find-clear.clickable-icon.is-hidden,
-button.finenotes-note-button.clickable-icon.is-hidden {
+button.finenotes-note-button.clickable-icon.is-hidden,
+button.finenotes-note-button.clickable-icon.is-folded {
   display: none;
+}
+
+.finenotes-note-bar.is-tight .finenotes-note-find {
+  min-width: 44px;
+}
+
+/* A note's Contents, under its button. */
+.finenotes-note-contents {
+  position: absolute;
+  top: var(--fn-contents-y, 56px);
+  left: var(--fn-contents-x, 8px);
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(360px, calc(100% - 16px));
+  max-height: min(60vh, calc(100% - var(--fn-contents-y, 56px) - 16px));
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--gob-pop-bg);
+  border: var(--gob-bar-border);
+  border-radius: 20px;
+  box-shadow: var(--gob-shadow-sheet);
+  -webkit-backdrop-filter: var(--gob-blur, blur(22px) saturate(1.7));
+  backdrop-filter: var(--gob-blur, blur(22px) saturate(1.7));
+}
+
+button.clickable-icon.finenotes-note-contents-row {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 10px 14px;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--text-normal);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="0"] {
+  font-weight: 600;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="2"] {
+  padding-inline-start: 30px;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="3"] {
+  padding-inline-start: 46px;
+}
+
+button.clickable-icon.finenotes-note-contents-row:is([data-depth="4"], [data-depth="5"]) {
+  padding-inline-start: 62px;
+}
+
+button.clickable-icon.finenotes-note-contents-row.is-active {
+  color: var(--gob-active-fg);
+  background: var(--gob-active-bg);
 }
 
 /* The list: on the left of the note, full height, the bar and the page beside it. */

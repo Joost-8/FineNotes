@@ -18,6 +18,7 @@ import { paintGraph } from "../canvas/graph-paint";
 import { inkRuns } from "../ink/freehand";
 import type { Stroke } from "../model/document";
 import { makeGraph } from "../model/graph-element";
+import { rowLineCount } from "../model/note-table";
 import { noteGraphHeight } from "./note-graph";
 import {
   NOTE_CONTENT_HEIGHT,
@@ -32,6 +33,7 @@ import {
 } from "../model/note-pages";
 import {
   BOLD,
+  CODE,
   HIGHLIGHT,
   INK_WIDTH,
   ITALIC,
@@ -42,6 +44,7 @@ import {
   listMarkers,
   type ImageBlock,
   type GraphBlock,
+  type HeadingLevel,
   type InkBlock,
   type NoteBlock,
   type TextBlock,
@@ -159,6 +162,7 @@ type Laid =
 
 /** A table's row height on a page, and the most rows a preview draws. */
 const TABLE_ROW = 30;
+const TABLE_LINE = 20;
 
 /** A note laid out on pages, ready to draw any of them. */
 export interface NoteLayout {
@@ -170,8 +174,16 @@ export interface NoteLayout {
 function font(style: KindStyle, marks: number, fonts: NoteFonts): string {
   const italic = marks & ITALIC ? "italic " : "";
   const weight = marks & BOLD ? Math.max(700, style.weight) : style.weight;
-  return `${italic}${weight} ${style.size}px ${style.mono ? fonts.mono : fonts.text}`;
+  const size = marks & CODE && !style.mono ? style.size * 0.88 : style.size;
+  return `${italic}${weight} ${size}px ${style.mono || marks & CODE ? fonts.mono : fonts.text}`;
 }
+
+/** The three headings below a subheading: smaller, then quieter. */
+const DEEPER: Readonly<Record<HeadingLevel, KindStyle>> = {
+  4: { ...BODY, size: 16, weight: 650, before: 7 },
+  5: { ...BODY, size: 15, weight: 600, before: 5 },
+  6: { ...BODY, size: 14, weight: 600, before: 5 },
+};
 
 /**
  * `note` laid out on pages: each paragraph wrapped with `ctx`'s
@@ -191,7 +203,7 @@ export function layoutNote(
   const isMono = (b: NoteBlock | undefined): boolean => b?.type === "text" && b.kind === "mono";
   blocks.forEach((block, i) => {
     if (block.type === "text") {
-      const style = STYLES[block.kind] ?? BODY;
+      const style = block.level ? DEEPER[block.level] : (STYLES[block.kind] ?? BODY);
       const indent = block.indent ?? 0;
       const left = isList(block.kind)
         ? LIST_TEXT + indent * LIST_INDENT
@@ -246,7 +258,7 @@ export function layoutNote(
       measured.push({
         before: SECTION_GAP,
         after: SECTION_GAP,
-        lines: block.rows.map(() => TABLE_ROW),
+        lines: block.rows.map(rowHeight),
         whole: false,
       });
       return;
@@ -323,7 +335,7 @@ export function paintNotePage(
       ctx.rect(-NOTE_PAGE_MARGIN_X, slice.y, NOTE_PAGE_WIDTH, slice.height);
       ctx.clip();
       // A table breaks between rows: a slice shows rows `from` to `to`.
-      const into = item.type === "table" ? slice.from * TABLE_ROW : slice.offset;
+      const into = item.type === "table" ? rowTop(item.rows, slice.from) : slice.offset;
       ctx.translate(0, slice.y - into);
       if (item.type === "ink") (options.ink ?? ((c, b) => drawInk(c, b, options)))(ctx, item.block);
       else if (item.type === "image") drawPicture(ctx, item.picture, palette);
@@ -392,6 +404,11 @@ function drawText(
     for (const run of lines[i] ?? []) {
       ctx.font = font(style, run.marks, fonts);
       const w = ctx.measureText(run.text).width;
+      if (run.marks & CODE) {
+        ctx.fillStyle = palette.code;
+        roundedRect(ctx, x - 2, mid - style.size * 0.62, w + 4, style.size * 1.24, [4, 4, 4, 4]);
+        ctx.fill();
+      }
       if (run.marks & HIGHLIGHT) {
         ctx.fillStyle = "rgba(255, 212, 59, 0.48)";
         roundedRect(ctx, x, mid - style.size * 0.66, w, style.size * 1.32, [3, 3, 3, 3]);
@@ -518,6 +535,16 @@ function drawPicture(
 }
 
 /** A table: its grid, the header row shaded, each cell's text cut to fit. */
+/** A row's height: a line more for each line break in its fullest cell. */
+function rowHeight(cells: readonly string[]): number {
+  return TABLE_ROW + (rowLineCount(cells) - 1) * TABLE_LINE;
+}
+
+/** Where row `r` starts, from the table's top. */
+function rowTop(rows: readonly (readonly string[])[], r: number): number {
+  return rows.slice(0, r).reduce((sum, cells) => sum + rowHeight(cells), 0);
+}
+
 function drawTable(
   ctx: CanvasRenderingContext2D,
   rows: readonly (readonly string[])[],
@@ -527,27 +554,34 @@ function drawTable(
   const columns = Math.max(1, rows[0]?.length ?? 1);
   const width = INK_WIDTH / columns;
   ctx.fillStyle = palette.code;
-  ctx.fillRect(0, 0, INK_WIDTH, TABLE_ROW);
+  ctx.fillRect(0, 0, INK_WIDTH, rowHeight(rows[0] ?? []));
+  const bottom = rowTop(rows, rows.length);
   ctx.strokeStyle = palette.faint;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let r = 0; r <= rows.length; r++) {
-    ctx.moveTo(0, r * TABLE_ROW);
-    ctx.lineTo(INK_WIDTH, r * TABLE_ROW);
+    const y = rowTop(rows, r);
+    ctx.moveTo(0, y);
+    ctx.lineTo(INK_WIDTH, y);
   }
   for (let c = 0; c <= columns; c++) {
     ctx.moveTo(c * width, 0);
-    ctx.lineTo(c * width, rows.length * TABLE_ROW);
+    ctx.lineTo(c * width, bottom);
   }
   ctx.stroke();
   ctx.textBaseline = "middle";
   rows.forEach((cells, r) => {
     ctx.font = `${r === 0 ? 650 : 400} 15px ${fonts.text}`;
     ctx.fillStyle = palette.text;
+    const top = rowTop(rows, r) + TABLE_ROW / 2;
     cells.forEach((cell, c) => {
-      let text = cell;
-      while (text.length > 1 && ctx.measureText(text).width > width - 16) text = text.slice(0, -1);
-      ctx.fillText(text === cell ? text : `${text}…`, c * width + 8, r * TABLE_ROW + TABLE_ROW / 2);
+      cell.split("\n").forEach((line, l) => {
+        let text = line;
+        while (text.length > 1 && ctx.measureText(text).width > width - 16) {
+          text = text.slice(0, -1);
+        }
+        ctx.fillText(text === line ? text : `${text}…`, c * width + 8, top + l * TABLE_LINE);
+      });
     });
   });
 }

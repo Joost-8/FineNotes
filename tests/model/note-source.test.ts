@@ -191,7 +191,7 @@ describe("one edit", () => {
       ["fourth", "#### A fourth level!"],
       ["sixth", "###### And a sixth!"],
       ["Euler", "Euler: \\(x \\to 0\\) and $a_1 * b_1 * c_1$ and \\{a\\}!"],
-      ["Some `code", "Some `code * with * stars` and a_b_c!"],
+      ["Some code", "Some `code * with * stars` and a_b_c!"],
       ["def f", "def f(x):!"],
       ["three", "3. three!"],
       ["nested", "   1) nested!"],
@@ -315,8 +315,6 @@ describe("styled text others wrote", () => {
     for (const text of [
       "\\(x \\to 0\\)",
       "$a * b * c$ and $\\{x\\}$",
-      "`**not bold**`",
-      "``a ` b``",
       "[x](http://a.b/_c_)",
       "http://a.b/_c_/d",
       "[[_private_ note]]",
