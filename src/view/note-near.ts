@@ -18,7 +18,9 @@ export class NearSections {
   private readonly sections = new Map<Element, NearSection>();
 
   constructor(private readonly pane: HTMLElement) {
-    const Observer = (pane.win as Window & typeof globalThis).IntersectionObserver;
+    const { IntersectionObserver: Observer } = pane.win as Window & {
+      IntersectionObserver: typeof IntersectionObserver;
+    };
     this.observer = new Observer(
       (entries) => {
         for (const entry of entries) {

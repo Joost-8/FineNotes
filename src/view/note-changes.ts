@@ -34,7 +34,9 @@ export class NoteChanges {
   private changes: ChangeLike[] = [];
 
   constructor(private readonly root: HTMLElement) {
-    const Observer = (root.win as Window & typeof globalThis).MutationObserver;
+    const { MutationObserver: Observer } = root.win as Window & {
+      MutationObserver: typeof MutationObserver;
+    };
     this.observer = new Observer((records) => this.changes.push(...records));
     this.observer.observe(root, { childList: true, characterData: true, subtree: true });
   }
