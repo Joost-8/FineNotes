@@ -78,7 +78,6 @@ export class PageLinkUpdates {
         button.addEventListener("click", () => {
           notice.hide();
           if (this.notice === notice) this.notice = null;
-          this.order.updated(moved.keys());
           void this.update(moved);
         });
       }),
@@ -138,7 +137,9 @@ export class PageLinkUpdates {
       } catch {
         missed = true;
       }
+      // One that could not be written is offered again when pages move again.
       if (missed) failed++;
+      else this.order.updated([...moved.keys()].filter((link) => link.note === path));
     }
     new Notice(failed > 0 ? tn("view.link.pagesNotUpdated", failed) : t("view.link.pagesUpdated"));
   }

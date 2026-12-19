@@ -32,22 +32,32 @@ export function pageMoves(before: readonly string[], after: readonly string[]): 
 /** A page subpath in every form `pageFromSubpath` reads; `%20` as a Markdown link writes a space. */
 const SUBPATH_RE = /^(#(?:\s|%20)*(?:page(?:\s|%20)*=?(?:\s|%20)*|p))(\d+)((?:\s|%20)*)$/i;
 
-/** A link's target with its page number moved, or `null` when it names no page that moved here. */
-export function movedPageTarget(target: string, moves: PageMoves, own: OwnPath): string | null {
+/** The number a link's page has now, given the one it names; `undefined`: leave the link. */
+type Renumber = (page: number) => number | undefined;
+
+/** A link's target with its page number as `to` has it, or `null` when it stays as it is. */
+function renumberTarget(target: string, to: Renumber, own: OwnPath): string | null {
   const hash = target.indexOf("#");
   if (hash < 0 || isExternalTarget(target)) return null;
   const match = SUBPATH_RE.exec(target.slice(hash));
-  const to = match ? moves.get(Number(match[2])) : undefined;
-  if (!match || to === undefined) return null;
-  const path = target.slice(0, hash).replace(/%20/g, " ").trim();
-  return own(path) ? `${target.slice(0, hash)}${match[1]}${to}${match[3]}` : null;
+  if (!match || !own(target.slice(0, hash).replace(/%20/g, " ").trim())) return null;
+  const page = to(Number(match[2]));
+  if (page === undefined || page === Number(match[2])) return null;
+  return `${target.slice(0, hash)}${match[1]}${page}${match[3]}`;
 }
 
+/** A link's target with its page number moved, or `null` when it names no page that moved here. */
+export function movedPageTarget(target: string, moves: PageMoves, own: OwnPath): string | null {
+  return renumberTarget(target, (page) => moves.get(page), own);
+}
+
+const numberAtEnd = (text: string): string | undefined => /(\d+)(?:\s|%20)*$/.exec(text)?.[1];
+
 /** Shown text that ends in the page's number, as "Copy link to page" writes it, with the new one. */
-function movedLabel(label: string, target: string, moves: PageMoves): string {
-  const from = Number(/(\d+)(?:\s|%20)*$/.exec(target)?.[1]);
+function movedLabel(label: string, from: string, to: string): string {
+  const was = numberAtEnd(from);
   return label.replace(/(\bpage )(\d+)$/i, (whole, word: string, number: string) =>
-    Number(number) === from ? `${word}${moves.get(from) ?? from}` : whole,
+    number === was ? `${word}${numberAtEnd(to) ?? number}` : whole,
   );
 }
 
@@ -55,24 +65,27 @@ function movedLabel(label: string, target: string, moves: PageMoves): string {
 // may hold a pair of brackets, as `Lecture%20(1).notebook` does). One line each.
 const LINK_RE = /\[\[([^[\]\n]+?)\]\]|\[([^[\]\n]*)\]\((<[^<>\n]+>|(?:[^()\s]|\([^()\s]*\))+)\)/g;
 
-/** `text` with its links to moved pages of this notebook pointed at their new numbers. */
-export function movePageLinks(text: string, moves: PageMoves, own: OwnPath): string {
-  if (moves.size === 0 || !text.includes("#")) return text;
+function renumberLinks(text: string, number: Renumber, own: OwnPath): string {
+  if (!text.includes("#")) return text;
   return text.replace(LINK_RE, (whole, wiki?: string, label?: string, href?: string) => {
     if (wiki !== undefined) {
       const bar = wiki.indexOf("|");
       const target = bar < 0 ? wiki : wiki.slice(0, bar);
-      const to = movedPageTarget(target, moves, own);
+      const to = renumberTarget(target, number, own);
       if (to === null) return whole;
-      const shown = bar < 0 ? "" : `|${movedLabel(wiki.slice(bar + 1), target, moves)}`;
-      return `[[${to}${shown}]]`;
+      return `[[${to}${bar < 0 ? "" : `|${movedLabel(wiki.slice(bar + 1), target, to)}`}]]`;
     }
     const angled = href?.startsWith("<") === true;
     const target = angled ? (href ?? "").slice(1, -1) : (href ?? "");
-    const to = movedPageTarget(target, moves, own);
+    const to = renumberTarget(target, number, own);
     if (to === null) return whole;
-    return `[${movedLabel(label ?? "", target, moves)}](${angled ? `<${to}>` : to})`;
+    return `[${movedLabel(label ?? "", target, to)}](${angled ? `<${to}>` : to})`;
   });
+}
+
+/** `text` with its links to moved pages of this notebook pointed at their new numbers. */
+export function movePageLinks(text: string, moves: PageMoves, own: OwnPath): string {
+  return moves.size === 0 ? text : renumberLinks(text, (page) => moves.get(page), own);
 }
 
 /**
@@ -82,9 +95,8 @@ export function movePageLinks(text: string, moves: PageMoves, own: OwnPath): str
  */
 export class FollowPageLinks implements Command {
   readonly label = "";
-  /** Every text and ink link that names a place, as it was and as {@link apply} left it. */
-  private boxes = new Map<TextBoxElement, { was: string; now: string }>();
-  private links = new Map<InkLink, { was: string; now: string }>();
+  /** The numbers each text's and ink link's page links had and got, in the order they stand. */
+  private numbers = new Map<TextBoxElement | InkLink, Array<{ was: number; now: number }>>();
 
   constructor(
     private readonly moves: PageMoves,
@@ -92,43 +104,41 @@ export class FollowPageLinks implements Command {
   ) {}
 
   apply(doc: InkDocument): void {
-    this.boxes.clear();
-    this.links.clear();
-    for (const page of doc.pages) {
-      for (const box of page.textBoxes) {
-        if (!box.text.includes("#")) continue;
-        const now = movePageLinks(box.text, this.moves, this.own);
-        this.boxes.set(box, { was: box.text, now });
-        if (now !== box.text) box.text = now;
-      }
-      for (const link of page.links ?? []) {
-        const now = movedPageTarget(link.target, this.moves, this.own) ?? link.target;
-        this.links.set(link, { was: link.target, now });
-        if (now !== link.target) link.target = now;
-      }
-    }
+    this.numbers.clear();
+    this.each(doc, (holder) => {
+      const numbers: Array<{ was: number; now: number }> = [];
+      this.numbers.set(holder, numbers);
+      return (was) => {
+        const now = this.moves.get(was) ?? was;
+        numbers.push({ was, now });
+        return now;
+      };
+    });
   }
 
   /**
    * Back to the numbers before. Typing in a text box is no step of its own,
-   * so a text changed since keeps its words, and only its links move back.
+   * so only the numbers go back, never the text: each link that was there to
+   * what it was (one to a page the step removed kept its number, and may now
+   * read as another page's), one typed since by where its page goes.
    */
   invert(doc: InkDocument): void {
     const back = new Map([...this.moves].map(([from, to]) => [to, from]));
+    this.each(doc, (holder) => {
+      const numbers = this.numbers.get(holder) ?? [];
+      let at = 0;
+      return (now) => (numbers[at]?.now === now ? numbers[at++].was : back.get(now));
+    });
+  }
+
+  private each(doc: InkDocument, number: (holder: TextBoxElement | InkLink) => Renumber): void {
     for (const page of doc.pages) {
       for (const box of page.textBoxes) {
-        const known = this.boxes.get(box);
-        const text =
-          known && known.now === box.text ? known.was : movePageLinks(box.text, back, this.own);
+        const text = renumberLinks(box.text, number(box), this.own);
         if (text !== box.text) box.text = text;
       }
       for (const link of page.links ?? []) {
-        const known = this.links.get(link);
-        const target =
-          known && known.now === link.target
-            ? known.was
-            : (movedPageTarget(link.target, back, this.own) ?? link.target);
-        if (target !== link.target) link.target = target;
+        link.target = renumberTarget(link.target, number(link), this.own) ?? link.target;
       }
     }
   }
@@ -162,7 +172,7 @@ export interface OutsideLink {
 export class LinkedOrder {
   private order: string[] = [];
   /** The order each link not updated yet was right for, by note and text. */
-  private readonly waiting = new Map<string, string[]>();
+  private waiting = new Map<string, string[]>();
 
   /** Another notebook (`other`), or this one read again: the pages as they are now. */
   reset(pages: readonly Page[], other = true): void {
@@ -179,17 +189,25 @@ export class LinkedOrder {
   look(pages: readonly Page[], links: readonly OutsideLink[]): Map<OutsideLink, string> {
     const now = idsOf(pages);
     const moved = new Map<OutsideLink, string>();
+    const waiting = new Map<string, string[]>();
     for (const link of links) {
       const was = this.waiting.get(keyOf(link)) ?? this.order;
-      const text = movePageLinks(link.text, pageMoves(was, now), link.own);
-      if (text === link.text) continue;
-      moved.set(link, text);
+      let gone = false;
+      const text = renumberLinks(
+        link.text,
+        (page) => {
+          const id = was[page - 1];
+          const at = id === undefined ? -1 : now.indexOf(id);
+          // Its page was removed: nothing to offer, but an undo may bring it back.
+          gone = id !== undefined && at < 0;
+          return at < 0 ? undefined : at + 1;
+        },
+        link.own,
+      );
+      if (text !== link.text) moved.set(link, text);
+      if (gone || text !== link.text) waiting.set(keyOf(link), was);
     }
-    const kept = new Map(
-      [...moved.keys()].map((link) => [keyOf(link), this.waiting.get(keyOf(link)) ?? this.order]),
-    );
-    this.waiting.clear();
-    for (const [key, was] of kept) this.waiting.set(key, was);
+    this.waiting = waiting;
     this.order = now;
     return moved;
   }

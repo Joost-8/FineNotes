@@ -150,6 +150,19 @@ describe("text typed after the pages moved", () => {
   });
 });
 
+describe("a link to a page that was removed", () => {
+  it("is its page's again after the undo, whatever was typed beside it", () => {
+    const { doc, history } = notebook();
+    const box = doc.pages[0].textBoxes[0];
+    box.text = "[[#page=2]] [[#page=3]]";
+    history.push(doc, new RemovePage(1));
+    expect(box.text).toBe("[[#page=2]] [[#page=2]]");
+    box.text += " typed";
+    history.undo(doc);
+    expect(box.text).toBe("[[#page=2]] [[#page=3]] typed");
+  });
+});
+
 describe("links in other notes", () => {
   const pages = (...ids: string[]): Page[] => ids.map((id) => ({ ...blankPage(id), id }));
   const link = (text: string) => ({ note: "Lecture.md", text: `[[Physics.notebook${text}]]`, own });
@@ -178,6 +191,19 @@ describe("links in other notes", () => {
     const undone = order.look(pages("x", "a", "b", "c"), links);
     expect(texts(undone)).toEqual(["[[Physics.notebook#page=4]]"]);
     expect(order.look(pages("a", "b", "c"), links).size).toBe(0);
+  });
+
+  it("to a removed page are right again after its undo, also when waiting", () => {
+    const order = new LinkedOrder();
+    order.reset(pages("a", "b", "c"));
+    const links = [link("#page=2"), link("#page=3")];
+    expect(texts(order.look(pages("a", "c"), links))).toEqual(["[[Physics.notebook#page=2]]"]);
+    expect(order.look(pages("a", "b", "c"), links).size).toBe(0);
+    order.look(pages("x", "a", "b", "c"), [links[0]]);
+    expect(order.look(pages("x", "a", "c"), [links[0]]).size).toBe(0);
+    expect(texts(order.look(pages("x", "a", "b", "c"), [links[0]]))).toEqual([
+      "[[Physics.notebook#page=3]]",
+    ]);
   });
 
   it("written meanwhile are right for the pages as they were then", () => {
