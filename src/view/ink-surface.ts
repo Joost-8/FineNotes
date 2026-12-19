@@ -3102,6 +3102,7 @@ export class InkSurface {
   /** The frame the stroke in progress is next drawn in (`scheduleWet`). */
   private wetFrame = 0;
   private readonly wetWait = new FrameWait(writesFrameless(Platform));
+  private readonly zoomWait = new FrameWait(writesFrameless(Platform));
   /**
    * The stroke in progress, traced as it grows: the tracer settles each
    * point's geometry once, and each frame draws that plus the unsettled
@@ -7026,7 +7027,14 @@ export class InkSurface {
    * the page's own frame is already coming and will paint it.
    */
   private requestZoomPaint(): void {
-    if (!this.zoomBox || this.frameReq || this.zoomPaintFrame) return;
+    if (!this.zoomBox) return;
+    if (this.frameReq || this.zoomPaintFrame) {
+      if (!this.zoomWait.late(now())) return;
+      this.zoomWait.drew(now());
+      this.paintZoomBox();
+      return;
+    }
+    this.zoomWait.asked(now());
     this.zoomPaintFrame = this.win.requestAnimationFrame(() => {
       this.zoomPaintFrame = 0;
       this.paintZoomBox();
@@ -10728,6 +10736,7 @@ export class InkSurface {
       this.zoomPointerCallbacks,
       {
         route: (event, press) => this.zoomBoxRoute(event, press),
+        rawMoves: writesFrameless(Platform),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
@@ -12689,7 +12698,7 @@ export class InkSurface {
       this.hudFrames() +
       `
 ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd() +
-      `\n${this.heldInput?.line() ?? ""}`
+      `\n${this.heldInput?.line() ?? ""}${this.wetWait.hud()}`
     );
   }
 
@@ -12749,27 +12758,31 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       if (!this.wetWait.late(now())) return;
       // The frame is not coming: draw what there is now (#427).
       this.win.cancelAnimationFrame(this.wetFrame);
-      this.drawWet();
+      this.wetWait.drew(now());
+      this.paintWet(null);
       return;
     }
     this.wetWait.asked(now());
-    this.wetFrame = this.win.requestAnimationFrame((t) => {
-      if (!this.debug) {
-        this.drawWet();
-        return;
-      }
-      const started = now();
+    this.wetFrame = this.win.requestAnimationFrame((t) => this.paintWet(t));
+  }
+
+  /** Draw it, in the frame at `t` or without one, and time it for the HUD. */
+  private paintWet(t: number | null): void {
+    if (!this.debug) {
       this.drawWet();
-      const ended = now();
-      const ink = ended - started;
-      this.hudInkMs = this.hudInkMs ? this.hudInkMs * 0.8 + ink * 0.2 : ink;
-      const shown = this.inkLatency.painted(ended);
-      if (shown !== null) {
-        this.win.requestAnimationFrame(() => this.inkLatency.framed(shown, now()));
-      }
-      this.countFrame(t);
-      this.scheduleHud();
-    });
+      return;
+    }
+    const started = now();
+    this.drawWet();
+    const ended = now();
+    const ink = ended - started;
+    this.hudInkMs = this.hudInkMs ? this.hudInkMs * 0.8 + ink * 0.2 : ink;
+    const shown = this.inkLatency.painted(ended);
+    if (shown !== null) {
+      this.win.requestAnimationFrame(() => this.inkLatency.framed(shown, now()));
+    }
+    if (t !== null) this.countFrame(t);
+    this.scheduleHud();
   }
 
   private drawWet(): void {

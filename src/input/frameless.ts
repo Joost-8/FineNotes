@@ -55,6 +55,7 @@ export const LATE_FRAME_MS = 40;
 /** How long ago the frame that is to draw the ink was asked for. */
 export class FrameWait {
   private since = 0;
+  private drawn = 0;
 
   constructor(private readonly on: boolean) {}
 
@@ -66,5 +67,16 @@ export class FrameWait {
   /** Whether the frame asked for is late at `now`, where that is watched. */
   late(now: number): boolean {
     return this.on && now - this.since >= LATE_FRAME_MS;
+  }
+
+  /** The ink was drawn at `now` without its frame; the next is waited for from here. */
+  drew(now: number): void {
+    this.since = now;
+    this.drawn += 1;
+  }
+
+  /** For the debug overlay: how often a frame was not waited for; nothing where that is not watched. */
+  hud(): string {
+    return this.on ? ` unframed=${this.drawn}` : "";
   }
 }

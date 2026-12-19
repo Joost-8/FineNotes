@@ -324,8 +324,12 @@ export class PointerController {
       pointerdown: (event) => this.down(event),
       pointermove: (event) => {
         const { pointerId } = event;
-        if (pointerId === this.stroke && this.raw.repeats(pointerId)) event.preventDefault();
-        else this.moved(event);
+        if (pointerId !== this.stroke || !this.raw.repeats(pointerId)) this.moved(event);
+        else {
+          event.preventDefault();
+          // Its samples came before; the browser's guesses come only with it.
+          this.predict(event);
+        }
       },
       pointerup: (event) => this.released(event, false),
       pointercancel: (event) => this.released(event, true),
@@ -908,12 +912,18 @@ export class PointerController {
     this.listener.onStart(this.sample(event), this.pressOf(event));
   }
 
-  /** The writing pen's move before its frame; hovering, and every other pointer, keep to `pointermove`. */
+  /**
+   * The move of a pen that writes, or whose press is held back, before its
+   * frame; hovering, and every other pointer, keep to `pointermove`.
+   */
   private readonly onRaw = (event: Event): void => {
     const move = event as PointerEvent;
-    if (move.pointerType !== "pen" || move.pointerId !== this.stroke) return;
-    this.raw.hear(move.pointerId);
+    const { pointerId, pointerType } = move;
+    if (pointerType !== "pen") return;
+    if (pointerId !== this.stroke && pointerId !== this.held?.pointerId) return;
     this.moved(move);
+    // After the move: the one that turns a held press into a stroke begins it.
+    if (pointerId === this.stroke) this.raw.hear(pointerId);
   };
 
   private moved(event: PointerEvent, taken = event.getCoalescedEvents?.() ?? []): void {
@@ -960,7 +970,7 @@ export class PointerController {
       this.penRate.add(kept.map((item) => item.t));
     }
     this.debug("move", event, samples.length, taken);
-    if (event.pointerType === "pen") this.predict(event);
+    if (event.pointerType === "pen" && event.type !== RAW) this.predict(event);
     if (samples.length > 0) this.listener.onMove(samples);
   }
 
