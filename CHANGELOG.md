@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **Handwriting blocks can keep their height** (#527): with Settings › Embeds in notes › Handwriting blocks fit their ink off, a Handwrite here block no longer gets taller while you write near its foot, nor shorter on Done. Drag its bottom edge to size it. On by default, as before.
 - **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
@@ -20,6 +21,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
+- **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
 - **Pick a PDF's pages by looking at them** (#495): Import PDF › Selected pages shows every page as a thumbnail, as Export does. Tap the ones you want, in the order you want them, or type a range.
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.

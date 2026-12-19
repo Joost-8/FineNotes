@@ -574,7 +574,12 @@ import {
   mimeTypeOf,
 } from "../export/export-choice";
 import { exportNamesOf, ownPdfName, pdfName, rememberPdfName } from "../export/export-name";
-import { inkFileSuffix, stripInkSuffix, uniqueFileName } from "../model/new-notebook";
+import {
+  inkFileSuffix,
+  parseNotebookChoices,
+  stripInkSuffix,
+  uniqueFileName,
+} from "../model/new-notebook";
 import { TEMPLATE_EXTENSION, buildTemplatePackage } from "../import/template-package";
 import { SaveTemplateModal, type TemplateDetails } from "./template-ui";
 import { MorePanel } from "./more-panel";
@@ -601,6 +606,7 @@ import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
 import { coverPictureOption } from "./cover-picture-option";
+import { canAddCover, coverPageFor } from "../model/add-cover";
 import { changeCoverDesign, coverHasPicture, notebookShape } from "../model/cover-image";
 import { LIGHT_PAPER, type PaperTheme, paperTheme, swatchesNight } from "../canvas/backdrop";
 import { lassoFilterOf, lassoModeOf } from "../canvas/lasso";
@@ -8708,6 +8714,9 @@ export class InkView extends TextFileView {
       case "change-cover":
         this.openCoverPicker(anchor, index);
         return;
+      case "add-cover":
+        this.addCover(anchor);
+        return;
       case "rotate-page":
         if (!rotatePage(surface, index)) return;
         break;
@@ -9035,6 +9044,7 @@ export class InkView extends TextFileView {
         bookmarked: this.showingBoard ? spotBookmarkedHere(surface) : page.bookmarked === true,
         titled: page.title !== undefined,
         cover,
+        coverable: canAddCover(doc, index),
         single: this.isSinglePage,
         inlineSketch: pageActions.isInlineSketchPage(page),
         board: this.showingBoard,
@@ -9071,6 +9081,7 @@ export class InkView extends TextFileView {
         saveAsTemplate: (at) => void this.savePageAsTemplate(at),
         openMargin: (at) => this.openMarginPopover(at, anchor),
         changeTemplate: (at) => act(cover ? "change-cover" : "change-template", at),
+        addCover: () => act("add-cover", index),
         goToPage: (at) => surface.goToPage(at, true),
         clear: (at) => act("clear", at),
         remove: (at) => act("delete", at),
@@ -9590,6 +9601,25 @@ export class InkView extends TextFileView {
   }
 
   /**
+   * "Add cover" (discussion #530): a cover in front of the first page, as one
+   * undo step, and its picker open on it. The picker hangs from `anchor`,
+   * placed before the thumbnails move down.
+   */
+  private addCover(anchor: HTMLElement): void {
+    const surface = this.surface;
+    if (!surface || this.refuseSinglePage() || !canAddCover(surface.document)) return;
+    const choices = parseNotebookChoices(this.settings.lastNotebookChoices);
+    // One left open on a cover since undone would count as the second tap on ⋯.
+    this.coverPopover?.popover.close();
+    surface.applyCommand(
+      new AddPage(0, coverPageFor(surface.document, this.notebookTitle(), choices)),
+    );
+    this.openCoverPicker(anchor, 0);
+    surface.goToPage(0, true);
+    this.requestSave();
+  }
+
+  /**
    * "Change cover" for cover page `index`: the design × colour picker, hung
    * from the thumbnail's "…" button. Each tap is one undoable `changeCover`
    * (the backdrop through `SetBackdrop`, the title recoloured to match). A
@@ -9605,11 +9635,17 @@ export class InkView extends TextFileView {
     if (this.isProtected()) return;
     const page = this.doc.pages[index];
     if (!page || page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)) return;
+    // An undo can take the cover away under the open picker.
+    const gone = (): boolean => {
+      if (this.surface?.document.pages.includes(page)) return false;
+      this.coverPopover?.popover.close();
+      return true;
+    };
     const popover = new CoverPopover(anchor, {
       backdrop: page.backdrop,
       geometry: page.geometry,
       onPick: (backdrop) => {
-        if (!this.surface || this.isProtected()) return;
+        if (!this.surface || gone() || this.isProtected()) return;
         const now = page.backdrop;
         const same =
           now.kind !== "pdf" &&
@@ -9630,7 +9666,7 @@ export class InkView extends TextFileView {
           notePath: () => this.file?.path,
           imagesFolder: () => this.attachmentFolder("images"),
           apply: (command) => {
-            if (!this.surface || this.isProtected()) return false;
+            if (!this.surface || gone() || this.isProtected()) return false;
             this.surface.applyCommand(command);
             return true;
           },

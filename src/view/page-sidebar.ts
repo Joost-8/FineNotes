@@ -107,6 +107,7 @@ import { ContentsDrag } from "./contents-drag";
 import { PageDrag } from "./page-drag";
 import { rangeOf } from "./page-drag-model";
 import { isElement, onWindowMoved, winOf } from "./host-window";
+import { canAddCover } from "../model/add-cover";
 import { pageShowsPicture } from "../model/cover-picture";
 import { isInlineSketchPage } from "../model/inline-sketch";
 
@@ -115,6 +116,8 @@ export type PageAction =
   | "add-after"
   | "change-template"
   | "change-cover"
+  /** Put a cover in front of a notebook without one (discussion #530). */
+  | "add-cover"
   | "duplicate"
   /** Turn the page a quarter turn clockwise, with everything on it (FineNotes#387). */
   | "rotate-page"
@@ -2365,6 +2368,11 @@ export class PageSidebar {
           .setIcon("layout-template")
           .onClick(act("change-template")),
       );
+      if (this.doc && canAddCover(this.doc, index)) {
+        menu.addItem((item) =>
+          item.setTitle(t("view.sidebar.addCover")).setIcon("book-plus").onClick(act("add-cover")),
+        );
+      }
       // A slide that came in sideways is turned here, not in another app (FineNotes#387).
       menu.addItem((item) =>
         item

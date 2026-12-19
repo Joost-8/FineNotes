@@ -109,7 +109,8 @@ describe("pointHandles", () => {
   it("an open arc is bent at its middle without moving its ends", () => {
     const arc = flat(arcPoints(100, 100, 80, 0, Math.PI));
     const handles = pointHandles("arc", arc)!;
-    const middle = Math.floor(handles.points.length / 2);
+    expect(handles.looks).toEqual(["ring", "dot", "ring", "dot", "ring"]);
+    const middle = 2;
     const moved = movePoint("arc", arc, handles, middle, {
       x: handles.at[middle * 2],
       y: handles.at[middle * 2 + 1] + 30,

@@ -10,6 +10,7 @@
  *   │ Copy link to page                   │
  *   │ Duplicate page                      │
  *   │ Change template (or cover)          │
+ *   │ Add cover (first page, none yet)    │
  *   │ Margin                  (Right 33 %)│
  *   │ Save page as template               │
  *   │ Go to page                  (1 – 9) │
@@ -58,6 +59,8 @@ export interface MorePanelPage {
   titled: boolean;
   /** A cover page changes cover, not template. */
   cover: boolean;
+  /** The first page of a notebook without a cover: one can be put in front of it. */
+  coverable?: boolean;
   /** A single page cannot be duplicated or deleted. */
   single: boolean;
   /** An inline handwriting page (`hw-…`) created by Handwrite here. */
@@ -102,6 +105,7 @@ export interface MorePanelActions {
   copyEmbed?: (index: number) => void;
   duplicate: (index: number) => void;
   changeTemplate: (index: number, anchor: HTMLElement) => void;
+  addCover?: () => void;
   /** Open the Margin popover for the page (on ⋯ itself: the row goes with the panel). */
   openMargin?: (index: number) => void;
   /** Keep the page as a paper in My templates (not offered on a cover). */
@@ -303,6 +307,14 @@ export class MorePanel {
       text: page.cover ? t("view.morePanel.changeCover") : t("view.morePanel.changeTemplate"),
       run: (button) => actions.changeTemplate(page.index, button),
     });
+    const addCover = actions.addCover;
+    if (addCover && page.coverable) {
+      this.row(card, {
+        icon: "book-plus",
+        text: t("view.morePanel.addCover"),
+        run: () => addCover(),
+      });
+    }
     const openMargin = actions.openMargin;
     if (openMargin && page.margin) {
       const row = this.row(card, {

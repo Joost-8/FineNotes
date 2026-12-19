@@ -1520,6 +1520,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "designPaper",
   },
   {
+    id: "moreAddCover",
+    area: "toolbar",
+    title: "Add cover",
+    words:
+      "cover for a pdf, custom cover, cover image, cover picture, notebook preview, thumbnail on home",
+    what: "Puts a cover in front of a notebook that has none, such as one made from a PDF; pick a design, a colour or your own picture. Home then shows it instead of the PDF's first page. Delete the cover page to go back.",
+    where: "On the first page: Toolbar › ⋯ › Add cover, or the page's menu in Page thumbnails",
+  },
+  {
     id: "moreMargin",
     area: "toolbar",
     title: "Margin",
@@ -2207,8 +2216,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "cornerPoints",
     area: "page",
     title: "Move a single corner; bend a curved shape",
-    words: "corner points, edit points, vertex, bend circle, reshape",
-    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it.',
+    words:
+      "corner points, edit points, vertex, bend circle, reshape, curve, parabola, symmetric graph",
+    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end and one in the middle that carry the whole curve and settle where both sides are the same (a symmetric graph); a small dot between them adds a bend.',
     where: "Select one shape › corner points button.",
     feature: "cornerPoints",
   },
