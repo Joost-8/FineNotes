@@ -9569,6 +9569,8 @@ export class InkView extends TextFileView {
     const surface = this.surface;
     if (!surface || this.refuseSinglePage() || !canAddCover(surface.document)) return;
     const choices = parseNotebookChoices(this.settings.lastNotebookChoices);
+    // One left open on a cover since undone would count as the second tap on ⋯.
+    this.coverPopover?.popover.close();
     surface.applyCommand(
       new AddPage(0, coverPageFor(surface.document, this.notebookTitle(), choices)),
     );
@@ -9593,11 +9595,17 @@ export class InkView extends TextFileView {
     if (this.isProtected()) return;
     const page = this.doc.pages[index];
     if (!page || page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)) return;
+    // An undo can take the cover away under the open picker.
+    const gone = (): boolean => {
+      if (this.surface?.document.pages.includes(page)) return false;
+      this.coverPopover?.popover.close();
+      return true;
+    };
     const popover = new CoverPopover(anchor, {
       backdrop: page.backdrop,
       geometry: page.geometry,
       onPick: (backdrop) => {
-        if (!this.surface || this.isProtected()) return;
+        if (!this.surface || gone() || this.isProtected()) return;
         const now = page.backdrop;
         const same =
           now.kind !== "pdf" &&
@@ -9618,7 +9626,7 @@ export class InkView extends TextFileView {
           notePath: () => this.file?.path,
           imagesFolder: () => this.attachmentFolder("images"),
           apply: (command) => {
-            if (!this.surface || this.isProtected()) return false;
+            if (!this.surface || gone() || this.isProtected()) return false;
             this.surface.applyCommand(command);
             return true;
           },

@@ -13,6 +13,7 @@ import { coverMonogramBox, coverTitleBox } from "./cover";
 import { notebookShape } from "./cover-image";
 import { type InkDocument, type Page, isCoverRuling } from "./document";
 import { mintedId } from "./dot-ids";
+import { isInlineSketchPage } from "./inline-sketch";
 import {
   DEFAULT_NOTEBOOK_CHOICES,
   type NotebookChoices,
@@ -22,10 +23,15 @@ import {
 import { nextPageId } from "./page-commands";
 import { coverBackdrop, sizeGeometry } from "./templates";
 
-/** Whether "Add cover" belongs on page `index` of `doc`: the first page of a notebook that does not open on a cover. */
+/**
+ * Whether "Add cover" belongs on page `index` of `doc`: the first page of a
+ * notebook that does not open on a cover. Not a note's handwriting blocks
+ * (`hw-…`): a notebook of those alone is the note's, and takes its next one.
+ */
 export function canAddCover(doc: InkDocument, index = 0): boolean {
   const first = doc.pages[0];
   if (index !== 0 || !first || doc.single === true || doc.endless === true) return false;
+  if (isInlineSketchPage(first)) return false;
   return first.backdrop.kind === "pdf" || !isCoverRuling(first.backdrop.kind);
 }
 

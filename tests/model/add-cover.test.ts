@@ -40,6 +40,9 @@ describe("canAddCover", () => {
     expect(canAddCover(buildNewDocument(CHOICES, "Covered"))).toBe(false);
     expect(canAddCover(buildNewDocument({ ...CHOICES, type: "single" }, "Page"))).toBe(false);
     expect(canAddCover(buildNewDocument({ ...CHOICES, type: "endless" }, "Board"))).toBe(false);
+    const blocks = buildNewDocument({ ...CHOICES, cover: "none" }, "Note");
+    blocks.pages = [blankPage("hw-abc")];
+    expect(canAddCover(blocks)).toBe(false);
   });
 });
 
