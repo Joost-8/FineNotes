@@ -55,6 +55,7 @@ import type { PressInput } from "./pen-modifiers";
 import { freshSamples, type RawSample } from "./repeat-samples";
 import { PenSampleRate } from "./sample-rate";
 import { StylusClicks } from "./stylus-click";
+import type { TapMode } from "./finger-tap-action";
 import { type BridgePoint, type BridgeStats, StylusSelectBridge } from "./stylus-select-bridge";
 
 export type { PinchInfo };
@@ -181,8 +182,8 @@ export interface PointerControllerCallbacks {
   onPinch?(info: PinchInfo): void;
   /** Fewer than two fingers remain. */
   onPinchEnd?(): void;
-  /** A double tap with two or three fingers (`multi-finger-tap.ts`). */
-  onFingerDoubleTap?(fingers: number): void;
+  /** A tap (`count` 1) or double tap (2) with two or more fingers (`multi-finger-tap.ts`). */
+  onMultiTap?(fingers: number, count: 1 | 2): void;
   /** Every touch of two or more fingers and what it counted as, for the debug HUD. */
   onFingerTapReport?(report: TapReport): void;
   /** A finger reported its contact size, CSS px (on landing and as it moves). */
@@ -231,6 +232,10 @@ export interface PointerControllerOptions {
   pixelRatio?: () => number;
   /** Whether `onDebug` needs tilt/whole-pixel detail (only when the debug HUD is open). */
   debugDetail?: () => boolean;
+  /** Which taps of this many fingers `onMultiTap` hears; double ones only by default (discussion #522). */
+  multiTapMode?: (fingers: number) => TapMode;
+  /** When a pen last touched any surface the writing hand rests beside (the Zoom box's too). */
+  lastPenTouch?: () => number | null;
 }
 
 const PHASES = [
@@ -258,6 +263,8 @@ export class PointerController {
   private rounded = false;
   /** See {@link lastPenAt}. */
   private penSeenAt: number | null = null;
+  /** See {@link lastPenTouch}. */
+  private penTouchedAt: number | null = null;
   /** The raw samples the open stroke's last move carried. */
   private lastMove: RawSample[] = [];
   /** How often the pen is really sampled, learned from its strokes (`sample-rate.ts`). */
@@ -297,8 +304,14 @@ export class PointerController {
   ) {
     this.fingers = new FingerGesture(listener);
     this.taps = new MultiFingerTap(
-      (fingers) => listener.onFingerDoubleTap?.(fingers),
+      (fingers, count) => listener.onMultiTap?.(fingers, count),
       (report) => listener.onFingerTapReport?.(report),
+      (fingers) => options.multiTapMode?.(fingers) ?? "double",
+      () => options.lastPenTouch?.() ?? this.penTouchedAt,
+      (fn, ms) => {
+        const timer = window.setTimeout(fn, ms);
+        return () => window.clearTimeout(timer);
+      },
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),
@@ -321,6 +334,7 @@ export class PointerController {
 
   detach(): void {
     this.hover.stop();
+    this.taps.stop();
     this.selectBridge.detach();
     for (const phase of PHASES) this.element.removeEventListener(phase, this.handlers[phase]);
   }
@@ -368,6 +382,11 @@ export class PointerController {
    */
   get lastPenAt(): number | null {
     return this.penSeenAt;
+  }
+
+  /** When a pen last touched the glass, its lift included, hovering left out; `null` before the first. */
+  get lastPenTouch(): number | null {
+    return this.penTouchedAt;
   }
 
   /** Space is held, so a pen or mouse press moves the page (FineNotes#7). */
@@ -787,7 +806,8 @@ export class PointerController {
   private fingerDown(event: PointerEvent, at: PointerEvent): void {
     const { pointerId } = event;
     // Every finger counts towards a tap, also one the scroll gesture leaves out.
-    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp);
+    const contact = Math.max(event.width || 0, event.height || 0);
+    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp, contact);
     if (this.fingers.down(pointerId, at.clientX, at.clientY, at.timeStamp)) {
       // Capture, so a fast swipe that leaves the pane still scrolls it.
       this.element.setPointerCapture(pointerId);
@@ -1021,7 +1041,12 @@ export class PointerController {
   }
 
   private notePenSeen(event: PointerEvent): void {
-    if (event.pointerType === "pen") this.penSeenAt = event.timeStamp;
+    if (event.pointerType === "pen") {
+      this.penSeenAt = event.timeStamp;
+      // A lift has no button down any more; a hovering pen never had contact.
+      if (event.type === "pointerup" || (event.buttons & 1) !== 0)
+        this.penTouchedAt = event.timeStamp;
+    }
     this.notePenReturned(event);
   }
 

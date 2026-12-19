@@ -333,6 +333,7 @@ export const surface = {
   "surface.notice.imageLocked": "FineNotes: image locked. To unlock it, hold the lasso on it.",
   "surface.readout.nothingToRedo": "Nothing to redo",
   "surface.readout.nothingToUndo": "Nothing to undo",
+  "surface.readout.toolNotHere": "{tool} is not on the toolbar here",
   "surface.readout.noLinesErasing": "No lines on this page: erasing normally",
   "surface.readout.noLinesSelecting": "No lines on this page: selecting a rectangle",
   "surface.readout.dragToInsertOrRemove": "Drag down to insert lines, up to remove empty ones",

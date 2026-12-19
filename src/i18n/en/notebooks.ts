@@ -523,8 +523,6 @@ export const notebooks = {
   "notebooks.pdfImport.allPages": "All pages",
   "notebooks.pdfImport.selectedPages": "Selected pages",
   "notebooks.pdfImport.range": "Page range",
-  "notebooks.pdfImport.rangeInfo": "For example: 1-3, 5. Pages are imported in the order entered.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Import",
   "notebooks.pdfImport.room": "Room for notes",
   "notebooks.pdfImport.roomNone": "None",
@@ -968,7 +966,9 @@ export const notebooks = {
 
   // One-time hints after doing something the slow way (model/nudges.ts).
   "notebooks.nudge.undo": "Two-finger double tap undoes",
+  "notebooks.nudge.undoOnce": "Two-finger tap undoes",
   "notebooks.nudge.redoThree": "Three-finger double tap redoes",
+  "notebooks.nudge.redoThreeOnce": "Three-finger tap redoes",
   "notebooks.nudge.scribble": "Scribble over ink to erase it",
   "notebooks.nudge.circleLasso": "Circle ink and hold to select it",
   "notebooks.nudge.hold": "Draw and hold to make a shape",

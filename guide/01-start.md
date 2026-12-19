@@ -34,10 +34,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Apple Pencil double-tap and squeeze
 
 - **Id:** `pencilDoubleTap`
-- **What:** Apple Pencil double-tap and squeeze do not work in FineNotes: Obsidian's web view on the iPad does not pass them to plugins. Instead: two-finger double-tap undoes (three fingers redo), Pen gestures (scribble to erase, circle to lasso, hold to snap shapes) save switching tools, and the bar's buttons switch tools in one tap.
-- **Where:** Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Two-finger double-tap to undo.
+- **What:** Apple Pencil double-tap and squeeze do not work in FineNotes: Obsidian's web view on the iPad does not pass them to plugins. Instead: two-finger double-tap undoes (three fingers redo), a two-finger tap can switch to the eraser or another tool, Pen gestures (scribble to erase, circle to lasso, hold to snap shapes) save switching tools, and the bar's buttons switch tools in one tap.
+- **Where:** Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Two-finger double tap.
 - **Words:** double tap, double-tap, squeeze, pencil pro, apple pencil 2, switch tool pencil, pencil gesture, barrel roll
-- **Settings:** `fingerTapUndo`
+- **Settings:** `twoFingerDoubleTap`
 
 ### Flashcards and spaced repetition
 

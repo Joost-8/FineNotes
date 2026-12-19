@@ -10,6 +10,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Handwriting blocks can keep their height** (#527): with Settings › Embeds in notes › Handwriting blocks fit their ink off, a Handwrite here block no longer gets taller while you write near its foot, nor shorter on Done. Drag its bottom edge to size it. On by default, as before.
+- **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
 
@@ -18,6 +20,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
+- **Pick a PDF's pages by looking at them** (#495): Import PDF › Selected pages shows every page as a thumbnail, as Export does. Tap the ones you want, in the order you want them, or type a range.
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
 
@@ -38,6 +41,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
 - **Sharper lasso screenshots on PDFs and pages** (#538): taking a picture with the lasso tool now rasterises PDF backdrops at the exact capture resolution instead of upscaling the low-resolution screen cache, and captures small regions at up to 4× scale.

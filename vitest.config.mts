@@ -275,6 +275,7 @@ export default defineConfig({
         "src/input/hover-erase.ts",
         "src/input/finger-gesture.ts",
         "src/input/multi-finger-tap.ts",
+        "src/input/finger-tap-action.ts",
         "src/input/finger-hold.ts",
         "src/input/repeat-samples.ts",
         "src/view/paste-choice.ts",

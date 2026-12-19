@@ -34,15 +34,20 @@ describe("drawnStroke", () => {
     expect(drawnStroke("s1", style, pts, { tilt: [30] }).tilt).toBeUndefined();
   });
 
+  it("a straight line keeps the highlighter's flat tip (#544)", () => {
+    const flat = { ...style, tip: "chisel" } as const;
+    expect(drawnStroke("s1", flat, pts, {}, { shape: "line" }).tip).toBe("chisel");
+  });
+
   it("a shape keeps no nib, tip or tilt", () => {
     const s = drawnStroke(
       "s1",
       { ...style, tip: "chisel" },
       pts,
       { tilt: [30, 30] },
-      { shape: "line" },
+      { shape: "rect" },
     );
-    expect(s.shape).toBe("line");
+    expect(s.shape).toBe("rect");
     expect(s.nib).toBeUndefined();
     expect(s.tip).toBeUndefined();
     expect(s.tilt).toBeUndefined();

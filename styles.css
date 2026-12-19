@@ -12370,6 +12370,37 @@ body:not(.is-phone) .modal.goodobsidian-contents-modal {
   font-size: 16px;
 }
 
+/* Import PDF, Selected pages (#495): the same bar and grid, in a dialog as wide. */
+.goodobsidian-pdf-import-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.goodobsidian-pdf-import-pages.is-hidden {
+  display: none;
+}
+
+.goodobsidian-pdf-import-pages.is-busy {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Shorter than Export's: Room for notes and Import stay in view under it, but on a phone. */
+.goodobsidian-pdf-import-pages .goodobsidian-export-grid {
+  max-height: min(36vh, 400px);
+}
+
+body:not(.is-phone) .goodobsidian-segmented.goodobsidian-pdf-import-scope button {
+  flex: 1 0 auto;
+  white-space: nowrap;
+}
+
+body:not(.is-phone) .modal.goodobsidian-dialog.is-choosing-pages {
+  width: min(760px, calc(100vw - 32px));
+}
+
 /* Every page, scrollable: the page sidebar's thumbnails, as many per row as fit. */
 .goodobsidian-export-grid {
   display: grid;

@@ -47,10 +47,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Apple Pencil double-tap and squeeze",
     words:
       "double tap, double-tap, squeeze, pencil pro, apple pencil 2, switch tool pencil, pencil gesture, barrel roll",
-    what: "Apple Pencil double-tap and squeeze do not work in FineNotes: Obsidian's web view on the iPad does not pass them to plugins. Instead: two-finger double-tap undoes (three fingers redo), Pen gestures (scribble to erase, circle to lasso, hold to snap shapes) save switching tools, and the bar's buttons switch tools in one tap.",
+    what: "Apple Pencil double-tap and squeeze do not work in FineNotes: Obsidian's web view on the iPad does not pass them to plugins. Instead: two-finger double-tap undoes (three fingers redo), a two-finger tap can switch to the eraser or another tool, Pen gestures (scribble to erase, circle to lasso, hold to snap shapes) save switching tools, and the bar's buttons switch tools in one tap.",
     where:
-      "Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Two-finger double-tap to undo.",
-    settings: ["fingerTapUndo"],
+      "Pen gestures: Toolbar › Pen › tap the pen type in hand › Pen gestures. Finger undo: Settings › Writing › Two-finger double tap.",
+    settings: ["twoFingerDoubleTap"],
   },
   {
     id: "flashcards",
@@ -216,13 +216,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "settingFingerUndo",
     area: "settings",
-    title: "Two-finger double-tap to undo",
-    words: "two finger tap, double tap undo, three finger redo, finger undo, gesture undo",
-    what: "Double-tap with two fingers to undo; with three fingers to redo. On by default.",
-    where: "Settings › Writing › Two-finger double-tap to undo",
+    title: "Two-finger tap and double tap",
+    words:
+      "two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo, switch tool, tap for eraser, gesture eraser, change gesture",
+    what: "What a tap and a double tap with two fingers do: Nothing, Undo, Redo, Last tool, Pen, Highlighter, Eraser, Lasso, Text, Shapes or Hand. By default a double tap undoes and a single tap does nothing. With a tool chosen, the same tap again goes back to the tool before. Three fingers redo, with one tap where a single two-finger tap undoes, else with two; with both set to Nothing they do nothing. A single tap right after writing, or with fingers that moved, is ignored, so a resting hand changes nothing: tap again. Where the two do different things, a single tap acts a moment later, in case a second follows.",
+    where: "Settings › Writing › Two-finger double tap / Two-finger tap",
     notes: "Does nothing while the notebook is read-only.",
     seen: "two finger double tap does not undo, accidental undo",
-    settings: ["fingerTapUndo"],
+    settings: ["twoFingerTap", "twoFingerDoubleTap"],
     feature: "undo",
   },
   {
@@ -361,6 +362,16 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     what: "New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files). All on by default.",
     where: "Settings › Pages › In Obsidian's file list",
     settings: ["showNewNotebookInContextMenu", "showNewNotebookInExplorer", "folderNotebooks"],
+  },
+  {
+    id: "settingHandwriteGrows",
+    area: "settings",
+    title: "Handwriting blocks fit their ink",
+    words: "handwrite here, block height, auto resize, resize, grow, taller, embed size, sketch",
+    what: "On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it.",
+    where: "Settings › Embeds in notes › Handwriting blocks fit their ink",
+    seen: "the block grows by itself, the text under the block moves while I write, the block jumps",
+    settings: ["handwriteGrows"],
   },
   {
     id: "settingShortcuts",
@@ -753,8 +764,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "highlighterTip",
     area: "toolbar",
     title: "Highlighter tip (round / chisel)",
-    words: "chisel tip, round tip, flat highlighter, highlighter shape",
-    what: "Round or flat chisel tip for new highlighter strokes; each stroke keeps the tip it was drawn with.",
+    words: "chisel tip, round tip, flat highlighter, highlighter shape, square ends, rounded ends",
+    what: "Round or flat chisel tip for new highlights, with square ends, on text and straight lines too; each stroke keeps the tip it was drawn with.",
     where: "Toolbar › Pen (Highlighter in hand) › ⌄ › Tip",
     settings: ["highlighterTip"],
     feature: "chisel",
@@ -1273,7 +1284,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     where:
       "Toolbar › Undo / Redo; Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y; two-finger double-tap undoes, three-finger redoes.",
     notes: "(keys on desktop; two-finger/three-finger double tap on touch is a separate gesture)",
-    settings: ["fingerTapUndo"],
+    settings: ["twoFingerDoubleTap"],
     feature: "undo",
   },
   {
@@ -1778,9 +1789,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Two-finger double tap to undo, three to redo",
     words: "undo, redo, two finger tap, three finger tap, gesture undo",
     what: 'Double tap with two fingers to undo; with three fingers to redo. A readout says what was undone, or "Nothing to undo".',
-    where: 'Anywhere on the page. Settings › "Two-finger double-tap to undo".',
+    where: 'Anywhere on the page. Settings › Writing › "Two-finger double tap".',
     notes: "touch only",
-    settings: ["fingerTapUndo"],
+    settings: ["twoFingerDoubleTap"],
     feature: "undo",
   },
   {
@@ -2973,8 +2984,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Import a PDF into a notebook",
     words:
-      "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages",
-    what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or a page range ("1-3, 5", in the order typed). Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
+      "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages, choose pages, select pages, page range, some pages",
+    what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or Selected pages: tap the pages among their thumbnails, or type a range ("1-3, 5"); they go in the order tapped or typed. Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
     where:
       'Toolbar › PDF ("Insert PDF") › From files / From vault; Toolbar › Add page (+) › From a PDF or picture… (before, after or at the end); file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
     settings: ["imagesFolder"],

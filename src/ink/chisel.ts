@@ -12,7 +12,8 @@
  * highlighter is drawn opaque into a scratch canvas and laid down once
  * (`paintOnce` in `canvas/renderer.ts`), so the overlaps never darken.
  *
- * The rectangle keeps to the page's axes, not to the stroke's direction.
+ * The rectangle keeps to the page's axes, not to the stroke's direction; only
+ * a straight highlight's turns with its line ({@link flatBands}).
  * Pure: numbers in, polygons out.
  */
 
@@ -52,6 +53,36 @@ export function chiselPolygons(xy: readonly number[], height: number): number[][
   }
   if (pieces === 0 && !Number.isNaN(lastX)) polygons.push(rectangle(lastX, lastY, w, h));
   return polygons;
+}
+
+/**
+ * A straight highlight, as chisel polygons: a band `height` across with ends
+ * square to the line, reaching as far past them as the tip does on a level
+ * line. So a highlight over text still covers it after its page was turned.
+ */
+export function flatBands(xy: readonly number[], height: number): number[][] {
+  const h = Number.isFinite(height) && height > 0 ? height / 2 : 0;
+  const bands: number[][] = [];
+  for (let i = 0; i + 3 < xy.length; i += 2) {
+    const [ax, ay, bx, by] = [xy[i], xy[i + 1], xy[i + 2], xy[i + 3]];
+    const length = Math.hypot(bx - ax, by - ay);
+    if (!(length >= SAME_POINT) || !Number.isFinite(length)) continue;
+    const ux = ((bx - ax) / length) * h;
+    const uy = ((by - ay) / length) * h;
+    const ex = ux * CHISEL_ASPECT;
+    const ey = uy * CHISEL_ASPECT;
+    bands.push([
+      ax - ex + uy,
+      ay - ey - ux,
+      ax - ex - uy,
+      ay - ey + ux,
+      bx + ex - uy,
+      by + ey + ux,
+      bx + ex + uy,
+      by + ey - ux,
+    ]);
+  }
+  return bands.length > 0 ? bands : chiselPolygons(xy.slice(0, 2), height);
 }
 
 /** The tip's rectangle at `x, y`: half widths `w` across and `h` up and down. */

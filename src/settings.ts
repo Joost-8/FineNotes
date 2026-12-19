@@ -163,6 +163,7 @@ import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { StylusClickAction } from "./input/stylus-click";
+import { fingerTapNames } from "./view/finger-tap-names";
 import { learnWindow } from "./recognition/hwr/learn-window-model";
 import { lookPaletteNames, lookPaletteOf, lookStyleNames, lookStyleOf } from "./model/look";
 import { EINK_CHOICES, type EinkChoice, parseEinkChoice } from "./model/eink";
@@ -1251,13 +1252,24 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
         t("settings.writing.gesturesHeading"),
         [
           this.art(
-            toggle(
-              "fingerTapUndo",
-              t("settings.fingerTapUndo.name"),
-              t("settings.fingerTapUndo.desc"),
-              ["undo", "redo", "gesture", "fingers", "tap"],
+            dropdown(
+              "twoFingerDoubleTap",
+              t("settings.fingerTap.twiceName"),
+              t("settings.fingerTap.twiceLine"),
+              fingerTapNames(),
+              ["undo", "redo", "gesture", "fingers", "tap", "double tap", "tool", "eraser"],
             ),
-            "undo",
+            "fingerDoubleTap",
+          ),
+          this.art(
+            dropdown(
+              "twoFingerTap",
+              t("settings.fingerTap.onceName"),
+              t("settings.fingerTap.onceLine"),
+              fingerTapNames(),
+              ["undo", "gesture", "fingers", "single tap", "tool", "eraser", "switch"],
+            ),
+            "fingerTap",
           ),
           this.art(
             toggle(
@@ -1789,6 +1801,15 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             // Only while "One notebook for everything" is chosen.
             visible: () => this.plugin.settings.handwriteBlocks === "one",
           },
+          this.tile(
+            toggle(
+              "handwriteGrows",
+              t("settings.handwriteGrows.name"),
+              t("settings.handwriteGrows.line"),
+              ["handwrite here", "height", "resize", "grow", "block", "embed"],
+            ),
+            "move-vertical",
+          ),
           // No tile and no ⓘ: a reference, not a setting; its cards take the row's width.
           drawnRow(
             t("settings.notes.embedName"),
