@@ -20,6 +20,7 @@ import {
   setCell,
 } from "../model/note-table";
 import type { TableBlock } from "../model/text-note";
+import { positionAt } from "./note-dom";
 
 export interface TableViewHost {
   /** The table changed; `typing` groups the change with the typing around it for undo. */
@@ -105,6 +106,18 @@ export class NoteTableView {
     selection.removeAllRanges();
     selection.addRange(range);
     this.focus = cell;
+  }
+
+  /** These characters of a cell, as a range to light; null where the page has no such cell. */
+  rangeOf(row: number, column: number, start: number, end: number): Range | null {
+    const el = this.cellEl({ row, column });
+    if (!el) return null;
+    const range = this.el.doc.createRange();
+    const from = positionAt(el as Node, start);
+    const to = positionAt(el as Node, end);
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    return range;
   }
 
   // -------------------------------------------------------------- building

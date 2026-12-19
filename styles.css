@@ -27421,6 +27421,17 @@ button.clickable-icon.finenotes-note-island-button.is-edit {
   background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
 }
 
+/* The one a search in the note is at. */
+::highlight(finenotes-note-current) {
+  color: #1a1a1a;
+  background-color: #ffa62b;
+}
+
+.finenotes-note-ink.is-search-hit.is-current-hit,
+.finenotes-note-ink.is-current-hit {
+  outline: 2px solid #ffa62b;
+}
+
 .finenotes-note-ink.is-search-hit {
   outline-color: var(--text-highlight-bg);
 }
@@ -27674,6 +27685,92 @@ button.finenotes-note-find-clear.clickable-icon.is-hidden,
 button.finenotes-note-button.clickable-icon.is-hidden,
 button.finenotes-note-button.clickable-icon.is-folded {
   display: none;
+}
+
+/* Find in the note: a pill under the search field while it holds words (note-find.ts). */
+.finenotes-note-bar-group.is-right {
+  position: relative;
+}
+
+.finenotes-note-found {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 3px;
+  background: var(--gob-pop-bg);
+  border: var(--gob-bar-border);
+  border-radius: 23px;
+  box-shadow: var(--gob-shadow-float);
+  -webkit-backdrop-filter: var(--gob-blur, blur(18px) saturate(1.6));
+  backdrop-filter: var(--gob-blur, blur(18px) saturate(1.6));
+}
+
+.finenotes-note-found.is-hidden,
+.finenotes-note-found-row.is-hidden {
+  display: none;
+}
+
+.finenotes-note-found-row {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.finenotes-note-found-count {
+  flex: 1;
+  padding: 0 10px 0 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+button.clickable-icon.finenotes-note-found-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--text-normal);
+  border-radius: 999px;
+}
+
+button.clickable-icon.finenotes-note-found-button.is-text {
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+button.clickable-icon.finenotes-note-found-button.is-active {
+  color: var(--gob-active-fg);
+  background: var(--gob-active-bg);
+}
+
+button.clickable-icon.finenotes-note-found-button:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.finenotes-note-found input[type="text"].finenotes-note-found-field {
+  flex: 1;
+  width: 150px;
+  min-width: 80px;
+  height: 40px;
+  padding: 0 14px;
+  /* 16 px: iPadOS zooms into a smaller field on focus. */
+  font-size: 16px;
+  background: var(--gob-well);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
 }
 
 .finenotes-note-bar.is-tight .finenotes-note-find {

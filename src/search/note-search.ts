@@ -24,8 +24,7 @@ import {
 export function notePageText(note: TextNote): PageText {
   const sources: PageSource[] = [];
   const typed = note.blocks
-    .filter((block) => block.type === "text")
-    .map(blockText)
+    .flatMap((block) => (block.type === "table" ? block.rows.flat() : [blockText(block)]))
     .filter((line) => line.trim() !== "")
     .join("\n");
   if (typed) sources.push({ kind: "text", text: typed });

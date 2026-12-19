@@ -75,7 +75,8 @@ import type { ReadingGuard } from "../recognition/reading-guard";
 import type { InkMathsHost } from "./note-ink-maths";
 import { mergeNotes, OwnTexts } from "../model/note-merge";
 import { type ReadLine, lineHits } from "../search/hit-strokes";
-import { noteHits } from "../search/note-search";
+import { findInNote, type NoteHit } from "../search/note-find";
+import { NoteFind } from "./note-find";
 import { NoteList } from "./note-list";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { NoteExtras } from "./note-extras";
@@ -360,6 +361,9 @@ export class TextNoteView extends TextFileView {
   /** The bar's search field, and what keeps it working above the iPad keyboard. */
   private findField: HTMLInputElement | null = null;
   private findKeyboard: DialogKeyboard | null = null;
+  private find: NoteFind | null = null;
+  /** Each section's lines as the device read them for a search, while its ink is the same. */
+  private readonly foundLines = new WeakMap<readonly Stroke[], Promise<readonly ReadLine[]>>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -377,11 +381,18 @@ export class TextNoteView extends TextFileView {
         if (!this.editor || this.editor.isDrawing()) return true;
         // Typing a question in the Ask AI window, or a search in the bar: the keys are the field's.
         const active = this.contentEl.doc.activeElement;
-        if (active?.closest(".goodobsidian-ask-window, .finenotes-note-find")) return true;
+        const fields = ".goodobsidian-ask-window, .finenotes-note-find, .finenotes-note-found";
+        if (active?.closest(fields)) return true;
         this.editor.toggleMark(marks);
         return false;
       });
     };
+    // Find in this note: the search field does that too.
+    this.scope.register(["Mod"], "f", () => {
+      this.findField?.focus();
+      this.findField?.select();
+      return false;
+    });
     mark(["Mod"], "b", BOLD);
     mark(["Mod"], "i", ITALIC);
     mark(["Mod"], "u", UNDERLINE);
@@ -592,6 +603,7 @@ export class TextNoteView extends TextFileView {
       changed: () => {
         this.lastEdit = Date.now();
         this.requestSave();
+        this.find?.noteChanged();
         this.queueRename();
         this.scheduleReading(DEVICE_READ_IDLE_MS);
       },
@@ -695,6 +707,8 @@ export class TextNoteView extends TextFileView {
     this.findKeyboard?.end();
     this.findKeyboard = null;
     this.findField = null;
+    this.find?.destroy();
+    this.find = null;
     this.fold?.destroy();
     this.fold = null;
     this.contents = null;
@@ -875,8 +889,14 @@ export class TextNoteView extends TextFileView {
       this.closeStyles();
       clear.toggleClass("is-hidden", field.value === "");
       this.list?.setQuery(field.value);
+      this.find?.setQuery(field.value);
     });
     field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && !event.isComposing) {
+        event.preventDefault();
+        this.find?.step(event.shiftKey ? -1 : 1);
+        return;
+      }
       if (event.key !== "Escape") return;
       event.preventDefault();
       this.setFind("");
@@ -886,6 +906,18 @@ export class TextNoteView extends TextFileView {
     // The iPad keyboard: Obsidian's cap is lifted while typing, as in every field of ours.
     this.findKeyboard = new DialogKeyboard(find, { pad: true });
     this.findKeyboard.watch(field, find);
+    this.find = new NoteFind(parent, {
+      note: () => this.editor?.current() ?? null,
+      topBlock: () => this.editor?.topBlock() ?? 0,
+      show: (hits, current, query, scroll) => {
+        if (!this.editor) return;
+        this.editor.keepsHits = query !== "";
+        this.editor.showHits(hits, current, scroll);
+        void this.lightInk(hits, query, () => this.find?.shows(hits) === true);
+      },
+      change: (next) => this.editor?.change(next),
+      replaceField: (input) => this.findKeyboard?.watch(input, input),
+    });
   }
 
   /** Set the bar's search field (empty ends the search). */
@@ -897,6 +929,7 @@ export class TextNoteView extends TextFileView {
       ?.querySelector(".finenotes-note-find-clear")
       ?.toggleClass("is-hidden", query === "");
     this.list?.setQuery(query);
+    this.find?.setQuery(query);
   }
 
   private exportHost(): NoteExportHost {
@@ -1568,19 +1601,35 @@ export class TextNoteView extends TextFileView {
     const editor = this.editor;
     if (!query || !editor || !this.file) return;
     this.pendingSearch = null;
-    const note = editor.current();
-    const hits = noteHits(note, query);
-    editor.showHits(hits);
+    // The bar's search is on: it lights this note itself.
+    if (this.find?.active) return;
+    const { hits } = findInNote(editor.current(), query);
+    editor.showHits(hits, null, true);
+    await this.lightInk(hits, query, () => true);
+  }
+
+  /** The words of a search in the handwriting it found, as the device reads each section. */
+  private async lightInk(
+    hits: readonly NoteHit[],
+    query: string,
+    still: () => boolean,
+  ): Promise<void> {
+    const editor = this.editor;
     const host = this.host.reading;
-    if (!host) return;
-    for (const index of hits.ink) {
-      const block = note.blocks[index];
-      if (block?.type !== "ink") continue;
+    if (!host || !editor) return;
+    for (const hit of hits) {
+      const block = editor.current().blocks[hit.block];
+      if (hit.kind !== "ink" || block?.type !== "ink") continue;
+      let reading = this.foundLines.get(block.strokes);
+      if (!reading) {
+        reading = host.read(block.strokes).then(({ lines }) => lines);
+        this.foundLines.set(block.strokes, reading);
+      }
       try {
-        const { lines } = await host.read(block.strokes);
-        if (this.editor !== editor || editor.current().blocks[index] !== block) return;
-        const words = lineHits(query, lines, block.reading?.text ?? "");
-        editor.markInk(block.id, words);
+        const lines = await reading;
+        if (this.editor !== editor || !still()) return;
+        if (editor.current().blocks[hit.block] !== block) continue;
+        editor.markInk(block.id, lineHits(query, lines, block.reading?.text ?? ""));
       } catch {
         // No model: the section's outline is the mark.
       }

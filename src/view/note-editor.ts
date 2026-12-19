@@ -120,10 +120,12 @@ import {
 import { NoteGraph } from "./note-graph";
 import { InkMaths, type InkMathsHost } from "./note-ink-maths";
 import { inkReadingHash, turnInkIntoText, withReading } from "../model/ink-reading";
-import type { NoteHits } from "../search/note-search";
+import type { NoteHit } from "../search/note-find";
 
 /** The name of the highlight a search lights typed words with (styles.css). */
 const SEARCH_HIGHLIGHT = "finenotes-note-search";
+/** The one of them being shown, of a search in the note. */
+const CURRENT_HIGHLIGHT = "finenotes-note-current";
 
 /** A window with the CSS Custom Highlight API (Safari 17.2, Chrome 105); older ones light no text. */
 type HighlightWindow = Window & {
@@ -448,8 +450,11 @@ export class NoteEditor {
     this.tail.addEventListener("touchstart", this.onTailTouch, { passive: false });
     this.tail.addEventListener("touchmove", this.onTailTouch, { passive: false });
     this.el.doc.addEventListener("selectionchange", this.onSelectionChange);
-    this.el.addEventListener("pointerdown", () => this.clearHits(), { capture: true });
-    this.el.addEventListener("keydown", () => this.clearHits(), { capture: true });
+    const touched = (): void => {
+      if (!this.keepsHits) this.clearHits();
+    };
+    this.el.addEventListener("pointerdown", touched, { capture: true });
+    this.el.addEventListener("keydown", touched, { capture: true });
   }
 
   destroy(): void {
@@ -1205,6 +1210,11 @@ export class NoteEditor {
     this.queueState();
   }
 
+  /** The note changed as a whole (words replaced): one step to undo. */
+  change(next: TextNote): void {
+    this.apply(next);
+  }
+
   undo(): void {
     this.step(this.undoStack, this.redoStack);
   }
@@ -1781,36 +1791,67 @@ export class NoteEditor {
    * the sections that hold it with an outline, until `markInk` lights
    * their words. The first hit is scrolled into view.
    */
-  showHits(hits: NoteHits): void {
+  showHits(hits: readonly NoteHit[], current: number | null, scroll: boolean): void {
     this.clearHits();
     const ranges: Range[] = [];
-    for (const hit of hits.text) {
-      const start = this.domPoint({ block: hit.block, offset: hit.start });
-      const end = this.domPoint({ block: hit.block, offset: hit.end });
-      const range = this.root.doc.createRange();
-      try {
-        range.setStart(start.node, start.offset);
-        range.setEnd(end.node, end.offset);
-        ranges.push(range);
-      } catch {
-        // A line the page has not drawn: nothing to light there.
+    const now: Range[] = [];
+    hits.forEach((hit, i) => {
+      const view = this.views.get(this.note.blocks[hit.block]?.id ?? "");
+      if (hit.kind === "ink") {
+        view?.el.addClass("is-search-hit");
+        view?.el.toggleClass("is-current-hit", i === current);
+        return;
       }
-    }
+      const range = this.rangeOf(hit, view);
+      if (range) (i === current ? now : ranges).push(range);
+    });
     const win = this.root.win as HighlightWindow;
     const registry = win.CSS?.highlights;
-    if (registry && win.Highlight && ranges.length > 0) {
-      registry.set(SEARCH_HIGHLIGHT, new win.Highlight(...ranges));
+    if (registry && win.Highlight) {
+      if (ranges.length > 0) registry.set(SEARCH_HIGHLIGHT, new win.Highlight(...ranges));
+      if (now.length > 0) registry.set(CURRENT_HIGHLIGHT, new win.Highlight(...now));
     }
-    for (const index of hits.ink) {
-      this.views.get(this.note.blocks[index]?.id ?? "")?.el.addClass("is-search-hit");
+    this.lit = hits.length > 0;
+    const shown = hits[current ?? 0];
+    if (shown && scroll) this.bringIn(shown, now[0] ?? null);
+  }
+
+  /** The characters of a hit, on the page; null where the page has not drawn them. */
+  private rangeOf(
+    hit: Exclude<NoteHit, { kind: "ink" }>,
+    view: BlockView | undefined,
+  ): Range | null {
+    if (hit.kind === "cell") {
+      return view?.table?.rangeOf(hit.row, hit.column, hit.start, hit.end) ?? null;
     }
-    this.lit = ranges.length > 0 || hits.ink.length > 0;
-    // The first hit in the note's order.
-    const first = Math.min(hits.text[0]?.block ?? Infinity, hits.ink[0] ?? Infinity);
-    const block = Number.isFinite(first) ? this.note.blocks[first] : undefined;
-    if (block) this.views.get(block.id)?.el.scrollIntoView({ block: "center" });
+    const start = this.domPoint({ block: hit.block, offset: hit.start });
+    const end = this.domPoint({ block: hit.block, offset: hit.end });
+    const range = this.root.doc.createRange();
+    try {
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Scroll a hit to the middle, unless it can be seen already; a fold over it opens. */
+  private bringIn(hit: NoteHit, range: Range | null): void {
+    this.unfoldOver(hit.block);
+    const el = this.views.get(this.note.blocks[hit.block]?.id ?? "")?.el;
+    if (!el) return;
+    const at = (range ?? el).getBoundingClientRect();
+    const pane = this.el.getBoundingClientRect();
+    if (at.top < pane.top + 8 || at.bottom > pane.bottom - 8) {
+      const middle = at.top + at.height / 2 - (pane.top + pane.height / 2);
+      this.el.scrollTo({ top: Math.max(0, this.el.scrollTop + middle) });
+    }
     this.near.soon();
   }
+
+  /** A search in the note is on: what it found stays lit while the note is written in. */
+  keepsHits = false;
 
   /** Light the words a search found in a section, each its strokes. */
   markInk(id: string, groups: readonly (readonly string[])[]): void {
@@ -1824,9 +1865,11 @@ export class NoteEditor {
   clearHits(): void {
     if (!this.lit) return;
     this.lit = false;
-    (this.root.win as HighlightWindow).CSS?.highlights?.delete(SEARCH_HIGHLIGHT);
+    const registry = (this.root.win as HighlightWindow).CSS?.highlights;
+    registry?.delete(SEARCH_HIGHLIGHT);
+    registry?.delete(CURRENT_HIGHLIGHT);
     for (const view of this.views.values()) {
-      view.el.removeClass("is-search-hit");
+      view.el.removeClasses(["is-search-hit", "is-current-hit"]);
       view.ink?.setHits(null);
     }
   }
