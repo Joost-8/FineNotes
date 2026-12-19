@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **One folder for all pages** (discussion #524): Settings › Files and folders › Folder for pages keeps the handwriting of notebooks without their own folder in one place, instead of a Pages folder next to each. It counts for notebooks made from then on; older ones keep their place. FineNotes 3.1 and older cannot open such a notebook, so update your other devices first.
 - **Links to a page follow it** (discussion #530): when pages are added, removed or moved, links like `[[#page=3]]` in the notebook change with them, also after Add cover. Links in your other notes are never changed by themselves: a notice counts the ones that now open the wrong page, and its Update button changes them.
@@ -22,6 +23,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
 - **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
@@ -47,6 +49,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
@@ -270,9 +273,8 @@ own hand. Notebooks now sync page by page.
     text note and notebook. Typed and handwritten sums show their answer,
     function lines offer their graph, and the calculator, recordings and
     Ask AI are on the bar.
-  - `[[links]]` and `#tags` with suggestions, organising by tag, and a Share
-    button: Export as PDF (pick the pages), Export as Markdown, Copy as
-    text.
+  - `[[links]]` with suggestions, and a Share button: Export as PDF (pick
+    the pages), Export as Markdown, Copy as text.
   - The file is ordinary Markdown, `Title.note.md`, named after the note's
     title: it reads in any Markdown editor, and Obsidian's search, links and
     sync treat it as a note. A change made on another device is merged

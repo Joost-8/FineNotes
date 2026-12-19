@@ -15,7 +15,7 @@
 
 import { type VersionVector, covers, readDot } from "./provenance";
 import { encodeNote } from "./text-note-file";
-import type { InkBlock, NoteBlock, TextNote } from "./text-note";
+import { isTypingLine, type InkBlock, type NoteBlock, type TextNote } from "./text-note";
 
 /** What a merge made: the note, and how many sections it kept from both sides. */
 export interface NoteMerge {
@@ -30,7 +30,7 @@ export function blockKey(block: NoteBlock): string {
     // Its strokes are known by their ids: an erase or a new stroke gives new ones.
     return `ink|${block.height}|${block.paper ?? ""}|${block.strokes.map((s) => s.id).join(",")}`;
   }
-  return encodeNote({ blocks: [block] });
+  return encodeNote({ blocks: [block] }, { fresh: true });
 }
 
 /** Index pairs of a longest common subsequence of `a` and `b`, in order. */
@@ -146,7 +146,9 @@ function both(
 }
 
 /** Merge `mine` and `theirs`, both changed from `base`. */
-export function mergeNotes(base: TextNote, mine: TextNote, theirs: TextNote): NoteMerge {
+export function mergeNotes(base: TextNote, shown: TextNote, theirs: TextNote): NoteMerge {
+  // The line the page adds to type on is in no file: it is nothing this device added.
+  const mine: TextNote = { blocks: shown.blocks.filter((block) => !isTypingLine(block)) };
   const b = base.blocks.map(blockKey);
   const m = mine.blocks.map(blockKey);
   const t = theirs.blocks.map(blockKey);
