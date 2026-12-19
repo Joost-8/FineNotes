@@ -751,6 +751,7 @@ import { CommandKeyWatch } from "../input/command-key";
 import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/laser-trail";
 import { LaserPainter } from "../canvas/laser-paint";
 import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
+import { FrameWait, writesFrameless } from "../input/frameless";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
@@ -3100,6 +3101,7 @@ export class InkSurface {
   private pendingReturn: (ToolLift & { timer: number }) | null = null;
   /** The frame the stroke in progress is next drawn in (`scheduleWet`). */
   private wetFrame = 0;
+  private readonly wetWait = new FrameWait(writesFrameless(Platform));
   /**
    * The stroke in progress, traced as it grows: the tracer settles each
    * point's geometry once, and each frame draws that plus the unsettled
@@ -3603,6 +3605,7 @@ export class InkSurface {
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
+        rawMoves: writesFrameless(Platform),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
         lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
@@ -12741,7 +12744,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * several times a frame; the outline is drawn once, with whatever arrived.
    */
   private scheduleWet(): void {
-    if (this.wetFrame !== 0 || !this.builder) return;
+    if (!this.builder) return;
+    if (this.wetFrame !== 0) {
+      if (!this.wetWait.late(now())) return;
+      // The frame is not coming: draw what there is now (#427).
+      this.win.cancelAnimationFrame(this.wetFrame);
+      this.drawWet();
+      return;
+    }
+    this.wetWait.asked(now());
     this.wetFrame = this.win.requestAnimationFrame((t) => {
       if (!this.debug) {
         this.drawWet();
