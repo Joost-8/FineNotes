@@ -10,8 +10,8 @@
  * triple tap is one double tap and a stray single, never two. Where a single
  * tap does something (discussion #522, `TapMode`) a sure tap is told by itself:
  * at once, or after the wait for a second when a double tap does something
- * else. A doubtful one (`sure`) still needs its second, so a resting hand, a
- * small pinch or a gesture of the system's never acts by itself.
+ * else. A doubtful one (`sure`) counts only as half of a double tap, so a
+ * resting hand, a small pinch or a gesture of the system's never acts by itself.
  *
  * A finger the browser cancels counts as lifted. On Android the system claims
  * three-finger touches for its own gestures (a three-finger screenshot swipe,
@@ -110,7 +110,7 @@ export class MultiFingerTap {
     private readonly onReport?: (report: TapReport) => void,
     /** Which taps count for this many fingers, read live (discussion #522). */
     private readonly mode: (fingers: number) => TapMode = () => "double",
-    /** When a pen last did anything, on the fingers' clock; `null` before the first. */
+    /** When a pen last touched the glass, on the fingers' clock; `null` before the first. */
     private readonly lastPenAt: () => number | null = () => null,
     /** Run `fn` after `ms`; the answer calls it off. */
     private readonly later: (fn: () => void, ms: number) => () => void = () => () => undefined,
@@ -177,12 +177,14 @@ export class MultiFingerTap {
   }
 
   /**
-   * A pen landed: the group is void, and so is a tap waiting for its partner.
+   * A pen landed: the group is void, and so is a doubtful tap waiting for its partner.
    * The group's fingers are still followed until they lift, so a late finger
    * cannot start a fresh group of its own.
    */
   penDown(): void {
     if (this.group) this.group.pen = true;
+    // A sure tap that waited counts: the pen came to use the tool it took.
+    this.release();
     this.stop();
   }
 

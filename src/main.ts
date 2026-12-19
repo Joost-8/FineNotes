@@ -1474,8 +1474,6 @@ export default class GoodObsidianPlugin extends Plugin {
     }
     const loaded = this.settings as unknown as Record<string, unknown>;
     delete loaded.experimentalTrocr;
-    // Two-finger undo was a switch until a tap could do more (discussion #522).
-    delete loaded.fingerTapUndo;
     // The laser's dot frequency is gone: the trail is one smooth line now.
     delete loaded.laserDotFrequency;
     // "Pressure sensitivity", on by default until 2026-09-30: pressure is

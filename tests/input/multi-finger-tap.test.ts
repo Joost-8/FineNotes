@@ -178,11 +178,11 @@ describe("MultiFingerTap", () => {
     tap.move(60, 200 + MULTI_TAP_SLOP_PX + 1, 300);
     expect(fired.slice(3)).toEqual(["2x1"]);
     tap.up(60, end + 200);
-    // The pen comes down during the wait: it was the writing hand.
+    // The pen comes down during the wait, to use the tool: the tap counts, once.
     tapAt(tap, 2, end + 2000, { id0: 70 });
     tap.penDown();
     expect(due).toBeNull();
-    expect(fired).toHaveLength(4);
+    expect(fired.slice(4)).toEqual(["2x1"]);
   });
 
   it("reports a three-finger double tap", () => {

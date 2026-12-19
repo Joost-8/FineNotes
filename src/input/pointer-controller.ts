@@ -234,6 +234,8 @@ export interface PointerControllerOptions {
   debugDetail?: () => boolean;
   /** Which taps of this many fingers `onMultiTap` hears; double ones only by default (discussion #522). */
   multiTapMode?: (fingers: number) => TapMode;
+  /** When a pen last touched any surface the writing hand rests beside (the Zoom box's too). */
+  lastPenTouch?: () => number | null;
 }
 
 const PHASES = [
@@ -261,6 +263,8 @@ export class PointerController {
   private rounded = false;
   /** See {@link lastPenAt}. */
   private penSeenAt: number | null = null;
+  /** See {@link lastPenTouch}. */
+  private penTouchedAt: number | null = null;
   /** The raw samples the open stroke's last move carried. */
   private lastMove: RawSample[] = [];
   /** How often the pen is really sampled, learned from its strokes (`sample-rate.ts`). */
@@ -303,7 +307,7 @@ export class PointerController {
       (fingers, count) => listener.onMultiTap?.(fingers, count),
       (report) => listener.onFingerTapReport?.(report),
       (fingers) => options.multiTapMode?.(fingers) ?? "double",
-      () => this.penSeenAt,
+      () => options.lastPenTouch?.() ?? this.penTouchedAt,
       (fn, ms) => {
         const timer = window.setTimeout(fn, ms);
         return () => window.clearTimeout(timer);
@@ -378,6 +382,11 @@ export class PointerController {
    */
   get lastPenAt(): number | null {
     return this.penSeenAt;
+  }
+
+  /** When a pen last touched the glass, its lift included, hovering left out; `null` before the first. */
+  get lastPenTouch(): number | null {
+    return this.penTouchedAt;
   }
 
   /** Space is held, so a pen or mouse press moves the page (FineNotes#7). */
@@ -1032,7 +1041,12 @@ export class PointerController {
   }
 
   private notePenSeen(event: PointerEvent): void {
-    if (event.pointerType === "pen") this.penSeenAt = event.timeStamp;
+    if (event.pointerType === "pen") {
+      this.penSeenAt = event.timeStamp;
+      // A lift has no button down any more; a hovering pen never had contact.
+      if (event.type === "pointerup" || (event.buttons & 1) !== 0)
+        this.penTouchedAt = event.timeStamp;
+    }
     this.notePenReturned(event);
   }
 

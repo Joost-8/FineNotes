@@ -3599,6 +3599,7 @@ export class InkSurface {
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
+        lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
     );
     input.attach();
@@ -5678,19 +5679,16 @@ export class InkSurface {
       this.callbacks.returnToPenOnReselect?.() === true,
       this.drawingTool,
     );
-    if (this.practice && !isPracticeTool(next)) {
-      this.keyVerdict = "practice";
-      return;
-    }
-    if (this.fixedPages && !isPdfTabTool(next)) {
-      this.keyVerdict = "off";
-      return;
-    }
-    if (this.callbacks.toolOff?.(next) === true) {
-      this.keyVerdict = "off";
-      return;
-    }
-    this.putToolInHand(next);
+    const refused = this.toolRefused(next);
+    if (refused) this.keyVerdict = refused;
+    else this.putToolInHand(next);
+  }
+
+  /** Why a tool cannot be taken here: a practice file, a PDF's tab, or not on the bar. */
+  private toolRefused(tool: ActiveTool): "practice" | "off" | null {
+    if (this.practice && !isPracticeTool(tool)) return "practice";
+    if (this.fixedPages && !isPdfTabTool(tool)) return "off";
+    return this.callbacks.toolOff?.(tool) === true ? "off" : null;
   }
 
   /** The tool in hand. */
@@ -6082,8 +6080,12 @@ export class InkSurface {
    * writing hand (`finger-hold.ts`).
    */
   private lastPenAt(): number | null {
-    const page = this.pointerInput?.lastPenAt ?? null;
-    const box = this.zoomInput?.lastPenAt ?? null;
+    return this.lastPen("lastPenAt");
+  }
+
+  private lastPen(what: "lastPenAt" | "lastPenTouch"): number | null {
+    const page = this.pointerInput?.[what] ?? null;
+    const box = this.zoomInput?.[what] ?? null;
     if (page === null) return box;
     return box === null ? page : Math.max(page, box);
   }
@@ -9991,9 +9993,14 @@ export class InkSurface {
     const action = tapActionOf(this.fingerTaps(), fingers, count);
     if (action === "none" || this.callbacks.isLocked?.() === true) return;
     if (action !== "undo" && action !== "redo") {
-      const tool = tapTool(action, this.toolState.tool, this.toolBefore, this.drawingTool);
       const from = this.toolState.tool;
-      this.applyToolShortcut(tool);
+      const before = this.toolBefore && !this.toolRefused(this.toolBefore) ? this.toolBefore : null;
+      const tool = tapTool(action, from, before, this.drawingTool);
+      if (this.toolRefused(tool)) {
+        this.flashReadout(t("surface.readout.toolNotHere", { tool: toolName(tool) ?? "" }));
+        return;
+      }
+      if (tool !== from) this.putToolInHand(tool);
       const name = toolName(this.toolState.tool);
       if (name && this.toolState.tool !== from) this.flashReadout(name);
       return;
@@ -10708,6 +10715,7 @@ export class InkSurface {
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
+        lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
     );
     input.attach();

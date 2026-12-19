@@ -68,7 +68,10 @@ import { penOfState, penTypeFor, Toolbar, type ToolbarState } from "./toolbar";
 import { syncToolState } from "../model/synced-pens";
 import {
   INLINE_BAR_ITEMS,
+  barItemOfTool,
   inlineLayoutFrom,
+  isInlineBarItem,
+  isItemOff,
   mergeInlineLayout,
   normalizeLayout,
   type BarItemId,
@@ -730,6 +733,18 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         palette,
       },
       {
+        // A key or a finger tap took the tool: the block's bar follows.
+        onToolChange: () => this.toolbar?.setState(this.toolState),
+        onPenShortcut: (tool) => {
+          if (!this.toolbar) return false;
+          this.toolbar.pressPenKey(tool);
+          return true;
+        },
+        toolOff: (tool) => {
+          const item = barItemOfTool(tool);
+          if (item === null) return false;
+          return !isInlineBarItem(item) || isItemOff(normalizeLayout(storedLayout()), item);
+        },
         onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
         fingerDrawing: () => plugin.fingerDrawing,
         onPenReturned: () => {

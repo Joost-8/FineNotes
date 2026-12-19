@@ -73,12 +73,17 @@ describe("the undo notice", () => {
       (s.toolState as { tool: string }).tool = tool;
     });
     let locked = false;
+    let off = "";
     Object.assign(s, {
       toolState: { tool: "text" },
       toolBefore: null,
       drawingTool: "pen",
       setTool,
-      callbacks: { fingerTaps: () => ({ once: "eraser", twice: "undo" }), isLocked: () => locked },
+      callbacks: {
+        fingerTaps: () => ({ once: "eraser", twice: "undo" }),
+        isLocked: () => locked,
+        toolOff: (tool: string) => tool === off,
+      },
     });
     run(s, "multiTap", 2, 1);
     expect(s.toolState).toEqual({ tool: "eraser" });
@@ -87,8 +92,17 @@ describe("the undo notice", () => {
     expect(s.toolState).toEqual({ tool: "text" });
     run(s, "multiTap", 2, 2);
     expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to undo");
+    // Not on the bar: it says so. The tool before gone from it: back to the pen.
+    off = "eraser";
+    run(s, "multiTap", 2, 1);
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Eraser is not on the toolbar here");
+    expect(setTool).toHaveBeenCalledTimes(2);
+    off = "text";
+    Object.assign(s, { toolState: { tool: "eraser" }, toolBefore: "text" });
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "pen" });
     locked = true;
     run(s, "multiTap", 2, 1);
-    expect(setTool).toHaveBeenCalledTimes(2);
+    expect(setTool).toHaveBeenCalledTimes(3);
   });
 });

@@ -40,7 +40,8 @@ export function fingerTapActionOf(value: unknown, fallback: FingerTapAction): Fi
 
 /**
  * The stored double-tap choice. Until 3.1 it was a switch, `fingerTapUndo`:
- * a vault that had it off keeps its double tap doing nothing.
+ * a vault that had it off keeps its double tap doing nothing. The old key is
+ * left in the settings file, for a device that has not updated yet.
  */
 export function storedDoubleTap(saved: Readonly<Record<string, unknown>>): FingerTapAction {
   const before = saved.fingerTapUndo === false ? "none" : "undo";
