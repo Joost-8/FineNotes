@@ -624,6 +624,7 @@ import {
   type TextBoxFrame,
 } from "../model/page-commands";
 import { isLinked, linkStrokes, linksOf, withLinkedStrokes } from "../model/links";
+import { followPages } from "../model/page-link-moves";
 import { SetTask, inkBounds, taskBoxRect, tasksOf, tickTask } from "../model/tasks";
 import { TurnInkIntoText, inkTextBox, sharedInkColor } from "../model/ink-to-text";
 import { fadeChanges } from "../audio/replay";
@@ -1333,6 +1334,8 @@ export interface InkSurfaceCallbacks {
    * out its Undo and Redo buttons. Sent once on construction too.
    */
   onHistoryChange?: (canUndo: boolean, canRedo: boolean) => void;
+  /** Whether a link's path ("" for none) names the notebook shown: its page numbers follow the pages. */
+  ownsLinkPath?: (path: string) => boolean;
   /** An undo (`redo` false) or redo took `command` back or did it again. */
   onHistoryStep?: (command: Command, redo: boolean) => void;
   /**
@@ -3773,6 +3776,8 @@ export class InkSurface {
     // empty text box, undo, a new file — reaches the host's buttons this way.
     this.history.onChange = () => this.syncHistory();
     this.history.onPush = () => this.layerStep();
+    this.history.follow = (before, after) =>
+      followPages(before, after, (path) => this.callbacks.ownsLinkPath?.(path) ?? path === "");
     // The first session is made of the fields above (`surface-session.ts`).
     this.session = {
       doc,
@@ -4080,6 +4085,7 @@ export class InkSurface {
     );
     prev.history.onChange = null;
     prev.history.onPush = null;
+    prev.history.follow = null;
 
     this.session = next;
     this.doc = next.doc;
@@ -4095,6 +4101,8 @@ export class InkSurface {
     this.textBoxIds.catchUp(textBoxIdsOf(next.doc));
     this.history.onChange = () => this.syncHistory();
     this.history.onPush = () => this.layerStep();
+    this.history.follow = (before, after) =>
+      followPages(before, after, (path) => this.callbacks.ownsLinkPath?.(path) ?? path === "");
     this.syncLayers();
 
     const pageIds = next.doc.pages.map((page) => page.id);
@@ -4348,6 +4356,7 @@ export class InkSurface {
     this.renderer?.invalidateAll();
     this.layout();
     if (command.keepsReading) this.keepReading(place);
+    this.refreshTypedText();
     this.changed();
   }
 
@@ -23741,13 +23750,16 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * The box being typed in shows the text an undo or redo left in it (a
-   * Markdown paste taken back): the sync leaves a focused box's field alone.
+   * The box being typed in shows the text a step left in it (a Markdown paste
+   * taken back, a link that followed its page): the sync leaves a focused box's field alone.
    */
   private refreshTypedText(): void {
     const typing = this.editingTextView();
     const typed = typing ? this.liveTextBox(typing.pageId, typing.id) : undefined;
-    if (typing && typed && typing.input.value !== typed.text) typing.input.value = typed.text;
+    if (!typing || !typed || typing.input.value === typed.text) return;
+    const { selectionStart, selectionEnd } = typing.input;
+    typing.input.value = typed.text;
+    typing.input.setSelectionRange(selectionStart, selectionEnd);
   }
 
   /** Whether `command` is the newest step, so {@link undo} would take exactly it back. */

@@ -5,7 +5,7 @@
  */
 
 import type { Command } from "./commands";
-import type { InkDocument } from "./document";
+import type { InkDocument, Page } from "./document";
 import { t } from "../i18n/translate";
 
 /** How many steps back undo reaches before the oldest becomes permanent. */
@@ -29,6 +29,13 @@ export class History {
    */
   onPush: ((command: Command) => void) | null = null;
 
+  /**
+   * Asked after a {@link push} that added, removed or moved a page, with the
+   * pages before and after: what has to follow them (links that name a page
+   * by number) becomes part of the step.
+   */
+  follow: ((before: readonly Page[], after: readonly Page[]) => Command | null) | null = null;
+
   constructor(private readonly limit: number = DEFAULT_LIMIT) {}
 
   /**
@@ -37,6 +44,7 @@ export class History {
    * good. A command that throws while applying is not recorded.
    */
   push(doc: InkDocument, command: Command): void {
+    const pages = this.follow ? [...doc.pages] : null;
     command.apply(doc);
     // A step made only to make way for the next one (`Command.joinsNext`,
     // such as picking up over a join) is taken back together with it.
@@ -48,6 +56,10 @@ export class History {
     }
     if (this.done.length > this.limit) this.done.shift();
     this.undone.length = 0;
+    if (pages && (pages.length !== doc.pages.length || pages.some((p, i) => p !== doc.pages[i]))) {
+      const extra = this.follow?.(pages, doc.pages);
+      if (extra) this.attach(doc, extra);
+    }
     this.onPush?.(command);
     this.onChange?.();
   }
