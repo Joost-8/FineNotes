@@ -29,6 +29,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Pick a PDF's pages by looking at them** (#495): Import PDF › Selected pages shows every page as a thumbnail, as Export does. Tap the ones you want, in the order you want them, or type a range.
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
+- FineNotes prepares long recordings for Gemini transcription and large attachments for Ask AI faster.
 
 ### Changed
 

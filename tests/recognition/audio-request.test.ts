@@ -296,6 +296,14 @@ describe("helpers", () => {
     expect(geminiAudioMimeType("")).toBe("audio/m4a");
   });
 
+  it("encodes only the selected bytes, including every byte value and partial triples", () => {
+    const bytes = Uint8Array.from({ length: 65_540 }, (_, i) => i & 255);
+    for (const length of [0, 65_535, 65_536, 65_537]) {
+      const view = bytes.subarray(1, 1 + length);
+      expect(bytesToBase64(view)).toBe(Buffer.from(view).toString("base64"));
+    }
+  });
+
   it("base64-encodes large inputs without overflowing the stack", () => {
     expect(bytesToBase64(new Uint8Array([0, 1, 2, 255]))).toBe("AAEC/w==");
     const big = new Uint8Array(200_000).fill(65);
