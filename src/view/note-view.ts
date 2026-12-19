@@ -256,6 +256,7 @@ const EDITOR_TEXTS: Readonly<Record<EditorText, TextKey>> = {
   toText: "notebooks.note.toText",
   drawing: "notebooks.handwrite.blockName",
   plainCode: "notebooks.note.plainCode",
+  copyFailed: "notebooks.note.codeNotCopied",
 };
 
 /** The lists in the Aa menu: an icon, or the marker itself where no icon says it. */
@@ -284,6 +285,7 @@ const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
 const TABLE_LABELS: Readonly<Record<TableLabel, TextKey>> = {
   addRow: "notebooks.note.table.addRow",
   addColumn: "notebooks.note.table.addColumn",
+  newLine: "notebooks.note.table.newLine",
   deleteRow: "notebooks.note.table.deleteRow",
   deleteColumn: "notebooks.note.table.deleteColumn",
   deleteTable: "notebooks.note.table.delete",
@@ -661,7 +663,12 @@ export class TextNoteView extends TextFileView {
         this.buildPalette();
       }),
     );
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.refresh()));
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        this.refresh();
+        this.editor?.refreshCode();
+      }),
+    );
     // The date strip follows the file: each save (after typing or drawing stops) moves it on.
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
@@ -775,7 +782,10 @@ export class TextNoteView extends TextFileView {
     this.contents = new NoteContents(this.contentEl, {
       note: () => this.editor?.current() ?? emptyNote(() => "b0"),
       reading: () => this.editor?.topBlock() ?? 0,
-      goTo: (index) => this.editor?.revealBlock(index),
+      goTo: (id) => {
+        const blocks = this.editor?.current().blocks ?? [];
+        this.editor?.revealBlock(blocks.findIndex((block) => block.id === id));
+      },
       closed: () => this.refresh(),
     });
     this.button(where, "contents", "list-tree", "notebooks.note.contents", () => {
@@ -1050,7 +1060,9 @@ export class TextNoteView extends TextFileView {
       row.addEventListener("click", () => this.editor?.setKind("subheading", level));
       this.buttons.set(`kind:h${level}`, row);
     }
-    levels.toggleAttribute("hidden", this.editor?.state().level === undefined);
+    const inDeeper = this.editor?.state().level !== undefined;
+    levels.toggleAttribute("hidden", !inDeeper);
+    this.buttons.get("kind:deeper")?.toggleClass("is-active", inDeeper);
 
     const first = panel.createDiv({ cls: "finenotes-note-styles-row" });
     const marks = first.createDiv({ cls: "finenotes-note-styles-group" });

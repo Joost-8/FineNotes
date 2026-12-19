@@ -8,8 +8,12 @@ import {
   CODE,
   blockText,
   codeEdges,
+  removeBlock,
+  replaceBlock,
   textBlock,
   type NoteBlock,
+  type NoteEdit,
+  type NotePoint,
   type TextBlock,
   type TextNote,
 } from "./text-note";
@@ -89,6 +93,35 @@ export function codeText(blocks: readonly NoteBlock[], index: number): string {
     .slice(block.from, block.to + 1)
     .map((line) => blockText(line))
     .join("\n");
+}
+
+/** A fence's words with another language; what follows the first word (`{1,3}`) stays. */
+export function withLanguage(code: string | undefined, language: string): string {
+  return language === "" ? "" : (code ?? "").replace(/^[^\s{,]*/, language);
+}
+
+/**
+ * Return on a code block's last line, where it ends the block: after the
+ * closing fence typed as in Markdown, or on a second empty line. The caret
+ * goes on in body text. Null: Return is a new line of code.
+ */
+export function leaveCode(note: TextNote, at: NotePoint): NoteEdit | null {
+  const line = note.blocks[at.block];
+  const block = codeBlockAt(note.blocks, at.block);
+  if (line?.type !== "text" || !block || block.to !== at.block) return null;
+  const text = blockText(line);
+  if (/^`{3,}\s*$/.test(text) && at.offset === text.length) {
+    return {
+      note: replaceBlock(note, at.block, textBlock(line.id)),
+      caret: { block: at.block, offset: 0 },
+    };
+  }
+  const above = note.blocks[at.block - 1];
+  if (text !== "" || at.block === block.from || blockText(above) !== "") return null;
+  return {
+    note: replaceBlock(removeBlock(note, at.block), at.block - 1, textBlock(line.id)),
+    caret: { block: at.block - 1, offset: 0 },
+  };
 }
 
 /** The note with the code block around line `index` in language `code` ("" for none). */

@@ -897,7 +897,7 @@ export function closeCode(note: TextNote, at: NotePoint): NoteEdit | null {
   const before = blockText(block).slice(0, at.offset);
   const open = before.lastIndexOf("`");
   const inner = before.slice(open + 1);
-  if (open < 0 || inner.trim() === "" || before[open - 1] === "`") return null;
+  if (open < 0 || inner.trim() === "" || /[`\p{L}\p{N}]/u.test(before[open - 1] ?? "")) return null;
   if (sliceRuns(block.runs, open, at.offset).some((run) => (run.marks & CODE) !== 0)) return null;
   const code = sliceRuns(block.runs, open + 1, at.offset).map((run) => ({
     text: run.text,

@@ -165,12 +165,12 @@ function escapeText(text: string, care: Care): string {
 /**
  * Runs with marks only on stretches that start and end on a non-space:
  * `**bold **` is not bold in Markdown, so the spaces at a marked run's edges
- * are written unmarked.
+ * are written unmarked. Code keeps its spaces: they are inside its ticks.
  */
 function tightRuns(runs: readonly TextRun[]): TextRun[] {
   const out: TextRun[] = [];
   for (const run of runs) {
-    if (run.marks === 0) {
+    if (run.marks === 0 || run.marks & CODE) {
       out.push(run);
       continue;
     }
@@ -217,7 +217,8 @@ function codeMark(text: string): string {
   let longest = 0;
   for (const run of text.match(/`+/g) ?? []) longest = Math.max(longest, run.length);
   const fence = "`".repeat(longest + 1);
-  const pad = /^`|`$/.test(text) ? " " : "";
+  // One space at each end is the fence's, not the code's: code that has its own gets one more.
+  const pad = /^`|`$|^ .*\S.* $/.test(text) ? " " : "";
   return `${fence}${pad}${text}${pad}${fence}`;
 }
 
