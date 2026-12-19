@@ -3217,7 +3217,7 @@ export class InkSurface {
     );
     this.scrollEl = this.stageEl.createDiv({ cls: "goodobsidian-scroll" });
     if (drawsPenHoverCursor(Platform)) {
-      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl, !Platform.isIosApp);
+      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
     }
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
@@ -5957,7 +5957,7 @@ export class InkSurface {
     this.inkCursorKey = key;
     const down = cursorFor(tool, shown, width, { ...look, drawing: true });
     const air = { ...look, hovering: Platform.isIosApp };
-    this.penHover?.setImage(cursorFor(tool, shown, width, air), down);
+    this.penHover?.setImage(cursorFor(tool, shown, width, air));
     this.surfaceEl.setCssProps({
       "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),

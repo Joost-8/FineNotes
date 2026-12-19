@@ -7006,7 +7006,7 @@ export class Toolbar {
           this.popoverRender?.();
         },
       );
-      // The dot the page draws under a hovering pen (the iPad, Linux) is new: marked Beta.
+      // The dot the page draws under a hovering Pencil is new: marked Beta.
       if (drawsPenHoverCursor(Platform)) {
         const label = row.querySelector<HTMLElement>(".goodobsidian-popover-label");
         label?.createSpan({ cls: "goodobsidian-beta-tag", text: t("notebooks.importModal.beta") });

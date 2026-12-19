@@ -287,8 +287,9 @@ describe("escaping for a CSS url()", () => {
 });
 
 describe("the cursor drawn for a hovering pen (FineNotes#266)", () => {
-  it("is drawn on Linux computers only", () => {
-    expect(drawsPenHoverCursor({ isLinux: true, isMobile: false })).toBe(true);
+  it("is not drawn on a computer: on Linux it held the pen's strokes back (#427)", () => {
+    expect(drawsPenHoverCursor({ isLinux: true, isMobile: false })).toBe(false);
+    expect(penCursorStyleFor("ink", { isLinux: true, isMobile: false })).toBe("ink");
     expect(drawsPenHoverCursor({ isLinux: false, isMobile: false })).toBe(false);
     // Android reports Linux too; its pen hover keeps its own.
     expect(drawsPenHoverCursor({ isLinux: true, isMobile: true })).toBe(false);
