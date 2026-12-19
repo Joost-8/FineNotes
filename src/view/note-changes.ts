@@ -6,6 +6,8 @@
  * it). When in doubt the answer is "all of it", which is only slower.
  */
 
+import { onWindowMoved, winOf } from "./host-window";
+
 /** The part of a mutation this module reads. */
 export interface ChangeLike {
   readonly target: Node;
@@ -29,16 +31,33 @@ export function linesChanged(root: Node, changes: readonly ChangeLike[]): Set<No
   return lines;
 }
 
+/** The lines of two changes together; null, "any of them", stays that. */
+export function bothLines(
+  a: ReadonlySet<Node> | null,
+  b: ReadonlySet<Node> | null,
+): ReadonlySet<Node> | null {
+  return a && b ? new Set([...a, ...b]) : null;
+}
+
 export class NoteChanges {
-  private readonly observer: MutationObserver;
+  private observer!: MutationObserver;
+  private readonly stopMoves: () => void;
   private changes: ChangeLike[] = [];
 
   constructor(private readonly root: HTMLElement) {
-    const { MutationObserver: Observer } = root.win as Window & {
-      MutationObserver: typeof MutationObserver;
-    };
+    this.watch();
+    // An observer works by its own window's clock: one for the window the note is in now.
+    this.stopMoves = onWindowMoved(root, () => {
+      this.changes.push(...this.observer.takeRecords());
+      this.observer.disconnect();
+      this.watch();
+    });
+  }
+
+  private watch(): void {
+    const { MutationObserver: Observer } = winOf(this.root);
     this.observer = new Observer((records) => this.changes.push(...records));
-    this.observer.observe(root, { childList: true, characterData: true, subtree: true });
+    this.observer.observe(this.root, { childList: true, characterData: true, subtree: true });
   }
 
   /** The lines changed since the last call, or null for "read them all". */
@@ -56,6 +75,7 @@ export class NoteChanges {
   }
 
   stop(): void {
+    this.stopMoves();
     this.observer.disconnect();
   }
 }

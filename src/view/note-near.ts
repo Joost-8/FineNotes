@@ -4,6 +4,8 @@
  * gives a page a few hundred MB for all of them together.
  */
 
+import { onWindowMoved, watchSize, winOf } from "./host-window";
+
 /** How far past the screen a section is still drawn, as a share of the pane's height. */
 const AHEAD = 1;
 
@@ -14,21 +16,35 @@ export interface NearSection {
 }
 
 export class NearSections {
-  private readonly observer: IntersectionObserver;
+  private observer!: IntersectionObserver;
   private readonly sections = new Map<Element, NearSection>();
+  private readonly stops: Array<() => void>;
+  private looking = false;
 
   constructor(private readonly pane: HTMLElement) {
-    const { IntersectionObserver: Observer } = pane.win as Window & {
-      IntersectionObserver: typeof IntersectionObserver;
-    };
+    this.watch();
+    this.stops = [
+      // An observer works by its own window's clock: one for the window the note is in now.
+      onWindowMoved(pane, () => {
+        this.observer.disconnect();
+        this.watch();
+      }),
+      // Its tab shown again: the ink is there in the same frame.
+      watchSize(pane, () => this.look()),
+    ];
+  }
+
+  private watch(): void {
+    const { IntersectionObserver: Observer } = winOf(this.pane);
     this.observer = new Observer(
       (entries) => {
         for (const entry of entries) {
           this.sections.get(entry.target)?.setNear(entry.isIntersecting);
         }
       },
-      { root: pane, rootMargin: `${AHEAD * 100}% 0px` },
+      { root: this.pane, rootMargin: `${AHEAD * 100}% 0px` },
     );
+    for (const el of this.sections.keys()) this.observer.observe(el);
   }
 
   add(section: NearSection): void {
@@ -41,8 +57,17 @@ export class NearSections {
     this.observer.unobserve(section.el);
   }
 
-  /** Look now instead of after the next frame: a note just opened, or jumped in, shows its ink at once. */
-  look(): void {
+  /** Look once what runs now is done and before it is painted: a note just opened, jumped in or unfolded. */
+  soon(): void {
+    if (this.looking) return;
+    this.looking = true;
+    void Promise.resolve().then(() => {
+      this.looking = false;
+      this.look();
+    });
+  }
+
+  private look(): void {
     const pane = this.pane.getBoundingClientRect();
     if (pane.height === 0) return;
     const room = pane.height * AHEAD;
@@ -53,6 +78,7 @@ export class NearSections {
   }
 
   stop(): void {
+    for (const stop of this.stops) stop();
     this.observer.disconnect();
     this.sections.clear();
   }

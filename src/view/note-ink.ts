@@ -61,6 +61,8 @@ const RESIZE_ROOM = 6;
 export interface InkSectionHost {
   /** The canvas the open stroke is drawn on: one for the whole note, put in the section written on. */
   wetLayer(): HTMLCanvasElement;
+  /** A stroke is open in some section: the wet layer is its. */
+  writing(): boolean;
   pen(): NotePen;
   /** The eraser's radius, CSS px, for a pen's other end. */
   eraserSize(): number;
@@ -104,6 +106,8 @@ export class InkSection {
   private readonly edge: HTMLElement;
   /** On the screen or close to it: only then is the drawing held on a canvas. */
   private near = false;
+  /** What was last said of that: it waits for a stroke or a drag to end. */
+  private seen = true;
   private readonly observer: ResizeObserver;
   /** CSS px per section unit, and device px per CSS px, as last laid out. */
   private scale = 1;
@@ -191,6 +195,7 @@ export class InkSection {
 
   /** The section came close to the screen, or left it. */
   setNear(near: boolean): void {
+    this.seen = near;
     if (near === this.near || (!near && this.busy)) return;
     this.near = near;
     if (near) this.layout(true);
@@ -206,7 +211,10 @@ export class InkSection {
   /** Bring the wet layer here, as big as the section. */
   private takeWet(): void {
     const wet = this.host.wetLayer();
-    if (wet.parentElement !== this.el) this.dry.after(wet);
+    if (wet.parentElement !== this.el) {
+      this.dry.after(wet);
+      this.wipe(wet);
+    }
     this.sizeLayer(wet);
   }
 
@@ -499,7 +507,7 @@ export class InkSection {
     if (event.pointerType !== "pen") return;
     this.el.addClass("is-pen-near");
     // Ready before the pen lands.
-    if (!this.busy && this.near) this.takeWet();
+    if (!this.host.writing() && this.near) this.takeWet();
   };
 
   private readonly onLeave = (event: PointerEvent): void => {
@@ -517,6 +525,8 @@ export class InkSection {
   private readonly onDown = (event: PointerEvent): void => {
     this.lastDownType = event.pointerType;
     if (this.busy || event.target === this.edge || this.edge.contains(event.target as Node)) return;
+    // One stroke at a time in the whole note: a second finger or the palm draws nothing.
+    if (this.host.writing()) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const pen = event.pointerType === "pen";
     if (event.pointerType === "touch" && !(this.host.drawing() && this.host.fingerDraws())) return;
@@ -702,6 +712,7 @@ export class InkSection {
     } else {
       this.paintDry();
     }
+    if (!this.seen) this.setNear(false);
   };
 
   /** The eraser's radius in section units: its size is CSS px, the same on screen at any width. */
@@ -768,5 +779,6 @@ export class InkSection {
       this.host.commit(this.block.id, { ...this.block, height: this.liveHeight }, true);
     }
     this.layout(true);
+    if (!this.seen) this.setNear(false);
   };
 }

@@ -86,7 +86,7 @@ import {
   type TextRun,
 } from "../model/text-note";
 import { offsetOf, positionAt, readRuns } from "./note-dom";
-import { NoteChanges } from "./note-changes";
+import { NoteChanges, bothLines } from "./note-changes";
 import { NoteClipboard } from "./note-clipboard";
 import { NearSections } from "./note-near";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
@@ -314,6 +314,8 @@ export class NoteEditor {
   private readonly clipboard: NoteClipboard;
   /** The lines the browser changed since the page was last read. */
   private readonly changes: NoteChanges;
+  /** Lines typed in whose links are still to be drawn (null: any). */
+  private undecorated: ReadonlySet<Node> | null = new Set();
   /** The handwriting sections close enough to the screen to hold a canvas. */
   private readonly near: NearSections;
   private readonly wetLayer: HTMLCanvasElement;
@@ -349,6 +351,7 @@ export class NoteEditor {
 
     this.inkHost = {
       wetLayer: () => this.wetLayer,
+      writing: () => this.isPenDown(),
       pen: () => host.pen(),
       eraserSize: () => host.eraserSize(),
       pressure: () => host.pressure(),
@@ -453,7 +456,6 @@ export class NoteEditor {
     this.selected = null;
     this.lastSelection = null;
     this.render();
-    this.near.look();
     this.queueState();
   }
 
@@ -475,6 +477,7 @@ export class NoteEditor {
     if (!el) return;
     const top = el.getBoundingClientRect().top - this.el.getBoundingClientRect().top;
     this.el.scrollTo({ top: Math.max(0, this.el.scrollTop + top - 16) });
+    this.near.soon();
   }
 
   /** The small line over the title: when the note was last changed. */
@@ -599,6 +602,7 @@ export class NoteEditor {
   /** Show a fold's chevron on headings that hold something, and hide what folded ones hold. */
   private markFolds(): void {
     const plan = foldPlan(this.note.blocks, this.folded);
+    this.near.soon();
     this.note.blocks.forEach((block, i) => {
       const el = this.views.get(block.id)?.el;
       const step = plan[i];
@@ -659,6 +663,7 @@ export class NoteEditor {
       ink.el.toggleClass("is-empty", block.strokes.length === 0);
       this.addIslandBar(ink.el, block.id, true);
       this.near.add(ink);
+      this.near.soon();
       return { el: ink.el, block, ink };
     }
     if (block.type === "image") {
@@ -1224,6 +1229,7 @@ export class NoteEditor {
         this.views.delete(id);
       }
       this.markFirst();
+      this.markLists();
       this.markAnswers();
       this.sweepGraphs();
     }
@@ -1375,12 +1381,15 @@ export class NoteEditor {
     if (this.inCell(event.target)) return;
     const before = this.note;
     const lines = this.changes.take();
+    this.undecorated = bothLines(this.undecorated, lines);
     if (this.syncFromDom(lines)) {
       this.record(before, this.selectionBefore, true);
       this.host.changed();
     }
+    // A composing keyboard's words wait: drawing the line again would end the composition.
     if (!(event as InputEvent).isComposing) {
-      this.redecorate(lines);
+      this.redecorate(this.undecorated);
+      this.undecorated = new Set();
       this.updateSuggest();
     }
     this.queueState();
@@ -1710,6 +1719,7 @@ export class NoteEditor {
     const first = Math.min(hits.text[0]?.block ?? Infinity, hits.ink[0] ?? Infinity);
     const block = Number.isFinite(first) ? this.note.blocks[first] : undefined;
     if (block) this.views.get(block.id)?.el.scrollIntoView({ block: "center" });
+    this.near.soon();
   }
 
   /** Light the words a search found in a section, each its strokes. */
