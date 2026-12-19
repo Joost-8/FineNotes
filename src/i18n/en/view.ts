@@ -12,7 +12,7 @@ export const view = {
   "view.contents.indent": "Indent",
   "view.contents.outdent": "Outdent",
   "view.contents.fromPdf": "Contents from the PDF",
-  "view.contents.updatedFromPdf": "Contents updated: the PDF's own changed",
+  "view.contents.updatedFromPdf": "Contents updated from the PDF",
   "view.contents.addedFromPdf.one": "Added 1 entry from the PDF to the contents",
   "view.contents.addedFromPdf.other": "Added {count} entries from the PDF to the contents",
   "view.contentsTitle.add": "Add",

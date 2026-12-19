@@ -420,6 +420,7 @@ import {
   SetChapter,
   SetContentsLevels,
   SetPageTitle,
+  type PageContents,
   SetPagesContents,
   SetSection,
   clearedContents,
@@ -433,7 +434,7 @@ import {
   outlineContents,
   tabOutlineEntries,
 } from "../model/pdf-outline";
-import { readPdfOutline } from "./pdf-outline";
+import { readPdfOutline, takePdfOutline } from "./pdf-outline";
 import { PdfOutlineUpdates } from "./pdf-outline-updates";
 import {
   type ChangeSet,
@@ -7332,7 +7333,14 @@ export class InkView extends TextFileView {
       const free = !this.guard.locked && !this.devicePagesSyncing() && !isReadOnly(this.doc);
       return this.surface && !this.onPdfTab && free ? this.doc : null;
     },
-    read: (path) => this.readOutline(path),
+    busy: () => this.writeHold.writing(performance.now()) || this.surface?.holdsSomething === true,
+    notebook: () => this.file?.path ?? "",
+    read: async (path) => {
+      const file = this.app.vault.getFileByPath(path);
+      if (!file) throw new Error(path);
+      return takePdfOutline(await this.app.vault.readBinary(file), path);
+    },
+    keep: () => this.requestSave(),
     apply: (contents, label) => {
       const surface = this.surface;
       const command = new SetPagesContents(contents, label);
@@ -7342,7 +7350,7 @@ export class InkView extends TextFileView {
         this.requestSave();
       };
       changed(() => surface?.applyCommand(command));
-      return (before) => {
+      const undo = (before: PageContents[]): void => {
         if (!surface || this.surface !== surface || this.onPdfTab || this.isProtected()) return;
         changed(() =>
           surface.isLatest(command)
@@ -7350,6 +7358,7 @@ export class InkView extends TextFileView {
             : surface.applyCommand(new SetPagesContents(before, label)),
         );
       };
+      return { undo };
     },
   });
 

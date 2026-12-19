@@ -2,24 +2,26 @@
  * Notices that a PDF behind an open notebook's pages has changed, and brings
  * its new outline into the contents (discussion #185, `model/pdf-outline-update`).
  *
- * A PDF is only read again when its file is not the one this device last
- * looked at (its time and size, kept per device), so opening a notebook whose
- * PDFs are as they were costs nothing. It runs a moment after the notebook
- * opened or the file changed: a sync writes a PDF in pieces. The file counts
- * as looked at before it is read, so one that takes the app down is not read
- * again at the next start.
+ * A PDF is only read again when its file is not the one this notebook last
+ * looked at on this device (its time and size), so opening a notebook whose
+ * PDFs are as they were costs nothing. A device that never looked takes the
+ * PDF as it is: it may be the older file, with the newer one still to sync.
+ * It runs a moment after the notebook opened or the file changed (a sync
+ * writes a PDF in pieces), and waits until the notebook is not in use. The
+ * file counts as looked at before it is read, so one that takes the app down
+ * is not read again at the next start; one that could not be read is.
  */
 
 import { type App, Notice, Platform } from "obsidian";
 import type { PageContents } from "../model/contents";
-import type { InkDocument } from "../model/document";
+import type { InkDocument, Page } from "../model/document";
 import type { OutlineItem } from "../model/pdf-outline";
 import { updatedOutline } from "../model/pdf-outline-update";
 import { t } from "../i18n/translate";
 
 export const OUTLINE_SEEN_KEY = "goodobsidian:pdf-outlines-seen";
-/** PDFs remembered per device; the ones longest unseen go first. */
-const MAX_SEEN = 400;
+/** PDFs remembered per device, each notebook's its own; the ones longest unseen go first. */
+const MAX_SEEN = 1000;
 const WAIT_MS = 1500;
 /** A tablet is not made to read a PDF larger than this on its own, bytes. */
 const MAX_TABLET_BYTES = 60e6;
@@ -28,10 +30,16 @@ export interface PdfOutlineUpdateHost {
   app: () => App;
   /** The notebook's own pages while they may change; null when they may not now (read-only, a PDF's tab, closed). */
   document: () => InkDocument | null;
-  /** The outline of the PDF at `path`; none when it cannot be read. */
+  /** Whether the user is busy in the notebook: writing, with something selected, exploring a graph. */
+  busy: () => boolean;
+  /** The open notebook's own path. */
+  notebook: () => string;
+  /** The outline of the PDF at `path`; throws when it cannot be read. */
   read: (path: string) => Promise<OutlineItem[]>;
-  /** Put `contents` in as one undo step; gives back its undo, which takes what the pages had `before`. */
-  apply: (contents: PageContents[], label: string) => (before: PageContents[]) => void;
+  /** Save what the pages keep: not a change the user made, so no undo step. */
+  keep: () => void;
+  /** Put `contents` in as one undo step; its `undo` takes it back, or puts `before` in once there are later steps. */
+  apply: (contents: PageContents[], label: string) => { undo: (before: PageContents[]) => void };
 }
 
 function readSeen(raw: unknown): Record<string, string> {
@@ -41,9 +49,19 @@ function readSeen(raw: unknown): Record<string, string> {
   );
 }
 
+function shown({ title, titleLevel, sections }: Page): Omit<PageContents, "page"> {
+  return { title, titleLevel, sections };
+}
+
+function contentsNow(page: Page): PageContents {
+  return { page, ...shown(page) };
+}
+
 export class PdfOutlineUpdates {
   private timer = 0;
   private running = false;
+  /** PDFs that could not be read (locked, say), not tried again while this notebook is open. */
+  private readonly failed = new Set<string>();
 
   constructor(private readonly host: PdfOutlineUpdateHost) {}
 
@@ -76,38 +94,48 @@ export class PdfOutlineUpdates {
     const app = this.host.app();
     const stat = app.vault.getFileByPath(path)?.stat;
     if (!stat) return;
+    const key = `${this.host.notebook()}\n${path}`;
     const stamp = `${stat.mtime}:${stat.size}`;
-    const seen = readSeen(app.loadLocalStorage(OUTLINE_SEEN_KEY) as unknown)[path];
-    if (seen === stamp) return;
-    // Never looked at here, and nothing kept to compare with: this is the PDF from now on.
+    const seen = readSeen(app.loadLocalStorage(OUTLINE_SEEN_KEY) as unknown)[key];
+    if (seen === stamp || this.failed.has(`${key}\n${stamp}`)) return;
     const kept = doc.pages.some(
       ({ backdrop, pdfOutline }) =>
         pdfOutline !== undefined && backdrop.kind === "pdf" && backdrop.path === path,
     );
-    this.remember(path, stamp);
-    if (seen === undefined && !kept) return;
+    this.remember(key, stamp);
+    if (seen === undefined && kept) return;
     if (Platform.isMobile && stat.size > MAX_TABLET_BYTES) return;
-    const items = await this.host.read(path);
-    // Another notebook, or a read-only one, by now: looked at again when it opens.
-    if (this.host.document() !== doc) return this.remember(path, seen);
-    const contents = updatedOutline(doc, path, items);
-    if (contents.length === 0) return;
-    const before = contents.map(({ page }) => ({
-      page,
-      title: page.title,
-      titleLevel: page.titleLevel,
-      sections: page.sections,
-    }));
-    const undo = this.host.apply(contents, t("view.contents.fromPdf"));
-    this.say(() => undo(before));
+    if (!(await this.free(doc))) return this.remember(key, seen);
+    const items = await this.host.read(path).catch(() => null);
+    if (!items) this.failed.add(`${key}\n${stamp}`);
+    // Not read, or another notebook by now: looked at again when it opens.
+    if (!items || !(await this.free(doc))) return this.remember(key, seen);
+    const { contents, keep } = updatedOutline(doc, path, items);
+    if (keep.size === 0) return;
+    for (const [page, entries] of keep) page.pdfOutline = entries;
+    if (contents.length === 0) return this.host.keep();
+    const before = contents.map(({ page }) => contentsNow(page));
+    const { undo } = this.host.apply(contents, t("view.contents.fromPdf"));
+    const after = contents.map(({ page }) => JSON.stringify(shown(page)));
+    // A page the user has changed since keeps that.
+    this.say(() => undo(before.filter(({ page }, i) => JSON.stringify(shown(page)) === after[i])));
+  }
+
+  /** Wait until the user is not busy in `doc`; false when it closed meanwhile. */
+  private async free(doc: InkDocument): Promise<boolean> {
+    while (this.host.document() === doc) {
+      if (!this.host.busy()) return true;
+      await new Promise((done) => window.setTimeout(done, WAIT_MS));
+    }
+    return false;
   }
 
   /** Note `stamp` as the file looked at last; without one, as never looked at. */
-  private remember(path: string, stamp: string | undefined): void {
+  private remember(key: string, stamp: string | undefined): void {
     const app = this.host.app();
-    const { [path]: _old, ...rest } = readSeen(app.loadLocalStorage(OUTLINE_SEEN_KEY) as unknown);
+    const { [key]: _old, ...rest } = readSeen(app.loadLocalStorage(OUTLINE_SEEN_KEY) as unknown);
     const entries = Object.entries(rest);
-    if (stamp !== undefined) entries.push([path, stamp]);
+    if (stamp !== undefined) entries.push([key, stamp]);
     app.saveLocalStorage(OUTLINE_SEEN_KEY, Object.fromEntries(entries.slice(-MAX_SEEN)));
   }
 

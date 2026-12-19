@@ -3,7 +3,9 @@
  * the notebook's contents follow it, and leave the user's own work alone.
  *
  * Each page keeps what the outline gave it (`Page.pdfOutline`). When the PDF
- * changes, that is compared with what the outline says now, page by page:
+ * changes, the entries kept are matched with those it has now, across the
+ * whole notebook: a page put in front moves every entry, and an "Exercises"
+ * in each chapter must be matched with its own. Then:
  *
  * - An entry the PDF dropped, renamed or moved is dropped, renamed or moved
  *   in the contents, when it still reads as the PDF gave it (title, level).
@@ -11,8 +13,8 @@
  *   user left it.
  * - One new in the PDF is added, as on an import.
  *
- * A page from before this kept nothing: there only entries whose title and
- * place the page does not have yet are added, and none is removed.
+ * A notebook from before this kept nothing to compare with. Nothing in its
+ * contents changes then: what the PDF has now is kept, to follow from there.
  *
  * PURE: no DOM, no Obsidian.
  */
@@ -67,39 +69,111 @@ function sameEntry(a: PdfOutlineEntry, b: PdfOutlineEntry): boolean {
   return a.title === b.title && a.level === b.level && Math.abs(spot(a) - spot(b)) <= SAME_SPOT;
 }
 
-/** Take the entries `a` and `b` share out of both; what is left of each. */
-function differences(
-  a: readonly PdfOutlineEntry[],
-  b: readonly PdfOutlineEntry[],
-): { gone: PdfOutlineEntry[]; fresh: PdfOutlineEntry[]; kept: PdfOutlineEntry[] } {
-  const fresh = [...b];
-  const gone: PdfOutlineEntry[] = [];
-  const kept: PdfOutlineEntry[] = [];
-  for (const entry of a) {
-    const i = fresh.findIndex((other) => sameEntry(entry, other));
-    if (i < 0) gone.push(entry);
-    else kept.push(...fresh.splice(i, 1));
-  }
-  return { gone, fresh, kept };
+/** An entry and the notebook's page it is on. */
+interface Placed {
+  page: Page;
+  entry: PdfOutlineEntry;
 }
 
-/** Take out of `fresh` the entry `gone` has become: the same title elsewhere on the page, or another title in its place. */
-function takeSuccessor(
-  gone: PdfOutlineEntry,
-  fresh: PdfOutlineEntry[],
-): PdfOutlineEntry | undefined {
-  let i = fresh.findIndex((entry) => entry.title === gone.title);
-  if (i < 0) {
-    let near = NEAR_SPOT;
-    fresh.forEach((entry, at) => {
-      const d = Math.abs(spot(entry) - spot(gone));
-      if (d <= near && (i < 0 || d < near)) {
-        near = d;
-        i = at;
-      }
-    });
+/** Larger than this (old × new entries), they are not aligned, only looked up by title. */
+const MAX_ALIGN = 4_000_000;
+
+/**
+ * For each of `old`, the one of `now` it has become, or nothing; and those of
+ * `now` that are new. First the longest run of titles in the same order
+ * (an entry that did not move at all counting for more), then a title that
+ * moved out of order, then a new title where the old one stood.
+ */
+function matched(
+  old: readonly Placed[],
+  now: readonly Placed[],
+): { next: (Placed | undefined)[]; fresh: Placed[] } {
+  const next = new Array<number>(old.length).fill(-1);
+  const taken = new Set<number>();
+  const take = (i: number, j: number): void => {
+    next[i] = j;
+    taken.add(j);
+  };
+  align(old, now, take);
+  old.forEach((was, i) => {
+    if (next[i] >= 0) return;
+    const j = now.findIndex((is, at) => !taken.has(at) && is.entry.title === was.entry.title);
+    if (j >= 0) take(i, j);
+  });
+  // What is left between two matches: renamed, when one for one, or in the same spot.
+  let from = 0;
+  while (from < old.length) {
+    if (next[from] >= 0) {
+      from++;
+      continue;
+    }
+    let to = from;
+    while (to < old.length && next[to] < 0) to++;
+    const low = from > 0 ? next[from - 1] + 1 : 0;
+    const high = to < old.length ? next[to] : now.length;
+    const free: number[] = [];
+    for (let j = low; j < high; j++) if (!taken.has(j)) free.push(j);
+    const oneForOne =
+      free.length === to - from &&
+      free.every((j, k) => now[j].entry.level === old[from + k].entry.level);
+    for (let i = from; i < to; i++) {
+      const j = oneForOne
+        ? free[i - from]
+        : free.find((at) => !taken.has(at) && sameSpot(old[i], now[at]));
+      if (j !== undefined) take(i, j);
+    }
+    from = to;
   }
-  return i < 0 ? undefined : fresh.splice(i, 1)[0];
+  return {
+    next: next.map((j) => (j < 0 ? undefined : now[j])),
+    fresh: now.filter((_, j) => !taken.has(j)),
+  };
+}
+
+function sameSpot(a: Placed, b: Placed): boolean {
+  return (
+    a.page === b.page &&
+    a.entry.level === b.entry.level &&
+    Math.abs(spot(a.entry) - spot(b.entry)) <= NEAR_SPOT
+  );
+}
+
+/** Pair off the titles `old` and `now` have in the same order (a longest common subsequence). */
+function align(
+  old: readonly Placed[],
+  now: readonly Placed[],
+  take: (i: number, j: number) => void,
+): void {
+  const worth = (i: number, j: number): number => {
+    if (old[i].entry.title !== now[j].entry.title) return 0;
+    return old[i].page === now[j].page && sameEntry(old[i].entry, now[j].entry) ? 3 : 2;
+  };
+  let start = 0;
+  while (start < old.length && start < now.length && worth(start, start) === 3) {
+    take(start, start);
+    start++;
+  }
+  const n = old.length - start;
+  const m = now.length - start;
+  if (n === 0 || m === 0 || n * m > MAX_ALIGN) return;
+  const best = new Int32Array((n + 1) * (m + 1));
+  const at = (i: number, j: number): number => i * (m + 1) + j;
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      const w = worth(start + i, start + j);
+      best[at(i, j)] = Math.max(
+        best[at(i + 1, j)],
+        best[at(i, j + 1)],
+        w > 0 ? w + best[at(i + 1, j + 1)] : 0,
+      );
+    }
+  }
+  for (let i = 0, j = 0; i < n && j < m;) {
+    const w = worth(start + i, start + j);
+    if (w > 0 && best[at(i, j)] === w + best[at(i + 1, j + 1)]) take(start + i++, start + j++);
+    else if (best[at(i, j)] === best[at(i + 1, j)]) i++;
+    else j++;
+  }
 }
 
 /** The entry of `draft` that still reads as the PDF gave it, not one of `claimed`. */
@@ -124,90 +198,123 @@ function draftOf(page: Page): Draft {
   };
 }
 
+/** The notebook's page of each page of the PDF at `path`: the one that keeps its entries, else the first. */
+function pagesOf(doc: InkDocument, path: string): Map<number, Page> {
+  const keeping = doc.pages.filter((page) => page.pdfOutline !== undefined);
+  return new Map([...pagesByPdfPage(doc.pages, path), ...pagesByPdfPage(keeping, path)]);
+}
+
+/** What a changed PDF does to a notebook. */
+export interface OutlineUpdate {
+  /** The contents that change, each page's whole, ready for `SetPagesContents`. */
+  contents: PageContents[];
+  /** What each page is to keep now (`Page.pdfOutline`), where that changes. */
+  keep: Map<Page, PdfOutlineEntry[]>;
+}
+
 /**
- * The contents the notebook's pages of the PDF at `path` get now its outline
- * is `items`, each changed page's whole, ready for `SetPagesContents`. Empty
- * when nothing the user sees would change, and for an outline without
- * entries: a PDF saved again without its bookmarks says nothing of them.
+ * What the notebook gets now the outline of the PDF at `path` is `items`.
+ * Nothing at all for an outline that had entries and has none now: a PDF
+ * saved again without its bookmarks says nothing of them.
  */
 export function updatedOutline(
   doc: InkDocument,
   path: string,
   items: readonly OutlineItem[],
-): PageContents[] {
-  if (items.length === 0) return [];
-  const now = new Map<number, PdfOutlineEntry[]>();
+): OutlineUpdate {
+  const pages = pagesOf(doc, path);
+  const order = [...pages.entries()].sort(([a], [b]) => a - b).map(([, page]) => page);
+  const now = new Map<Page, PdfOutlineEntry[]>();
   for (const item of items.slice(0, MAX_OUTLINE_ITEMS)) {
+    const page = pages.get(item.page);
     const entry = outlineEntry(item);
-    if (!entry) continue;
-    const list = now.get(item.page);
+    if (!page || !entry) continue;
+    const list = now.get(page);
     if (list) list.push(entry);
-    else now.set(item.page, [entry]);
+    else now.set(page, [entry]);
   }
-
-  const work: { page: Page; draft: Draft; fresh: PdfOutlineEntry[]; changed: boolean }[] = [];
-  /** Titles of entries the PDF dropped from a page where the user had changed or removed them. */
-  const usersOwn = new Set<string>();
-  const pages = pagesByPdfPage(doc.pages, path);
-  for (const [number, page] of pages) {
-    const draft = draftOf(page);
-    const entries = now.get(number) ?? [];
-    if (page.pdfOutline === undefined) {
-      const fresh = entries.filter((entry) => !alreadyThere(page, draft, entry));
-      work.push({ page, draft, fresh, changed: false });
-      continue;
-    }
-    const { gone, fresh, kept } = differences(page.pdfOutline, entries);
-    const claimed = new Set<Held>();
-    for (const entry of kept) {
-      const held = untouched(draft, entry, claimed);
-      if (held) claimed.add(held);
-    }
-    let changed = false;
-    for (const entry of gone) {
-      const next = takeSuccessor(entry, fresh);
-      const held = untouched(draft, entry, claimed);
-      if (!held) {
-        if (!next) usersOwn.add(entry.title);
-        continue;
-      }
-      claimed.add(held);
-      changed = true;
-      if (!next) drop(draft, held);
-      else if (!follow(page, draft, held, entry, next, claimed)) {
-        // A page's title now half way down, or a heading now at its top: made anew.
-        drop(draft, held);
-        fresh.push(next);
-      }
-    }
-    work.push({ page, draft, fresh, changed });
+  const keep = new Map<Page, PdfOutlineEntry[]>();
+  const none: OutlineUpdate = { contents: [], keep };
+  if (!order.some((page) => page.pdfOutline !== undefined)) {
+    for (const [page, entries] of now) keep.set(page, entries);
+    // No entries yet: noted on the first page, so the first ones are seen to be new.
+    if (now.size === 0 && order.length > 0) keep.set(order[0], []);
+    return none;
   }
+  const placed = (entries: (page: Page) => readonly PdfOutlineEntry[]): Placed[] =>
+    order.flatMap((page) =>
+      [...entries(page)].sort((a, b) => spot(a) - spot(b)).map((entry) => ({ page, entry })),
+    );
+  const old = placed((page) => page.pdfOutline ?? []);
+  if (items.length === 0 && old.length > 0) return none;
+  for (const page of order) {
+    const entries = now.get(page) ?? [];
+    const kept = page.pdfOutline ?? [];
+    const same = kept.length === entries.length && kept.every((e, i) => sameEntry(e, entries[i]));
+    if (!same) keep.set(page, entries);
+  }
+  if (keep.size === 0) return none;
 
-  const out: PageContents[] = [];
-  const shapes = new Map<Page, { page: Page; draft: Draft; changed: boolean }>();
+  const { next, fresh } = matched(
+    old,
+    placed((page) => now.get(page) ?? []),
+  );
+  const drafts = new Map<Page, Draft>(order.map((page) => [page, draftOf(page)]));
+  const changed = new Set<Page>();
+  const claims = new Map<Page, Set<Held>>();
+  const claimsOn = (page: Page): Set<Held> => {
+    const on = claims.get(page) ?? new Set<Held>();
+    claims.set(page, on);
+    return on;
+  };
+  const stays = (was: Placed, is: Placed | undefined): boolean =>
+    is !== undefined && is.page === was.page && sameEntry(was.entry, is.entry);
+  // Those that stay first, so that a changed one of the same title does not take their place.
+  old.forEach((was, i) => {
+    if (!stays(was, next[i])) return;
+    const held = untouched(drafts.get(was.page)!, was.entry, claimsOn(was.page));
+    if (held) claimsOn(was.page).add(held);
+  });
+  old.forEach((was, i) => {
+    const is = next[i];
+    if (stays(was, is)) return;
+    const draft = drafts.get(was.page)!;
+    const held = untouched(draft, was.entry, claimsOn(was.page));
+    if (!held) return;
+    claimsOn(was.page).add(held);
+    changed.add(was.page);
+    if (
+      is?.page === was.page &&
+      follow(was.page, draft, held, was.entry, is.entry, claimsOn(was.page))
+    )
+      return;
+    // Gone, on another page, or turned from a title into a heading: made anew there.
+    drop(draft, held);
+    if (is) fresh.push(is);
+  });
+
+  const shapes = new Map<Page, Page>();
+  for (const [page, draft] of drafts) {
+    const { title, titleLevel, sections } = draft;
+    shapes.set(page, { ...page, title, titleLevel, sections });
+  }
   const additions: OutlineItem[] = [];
-  for (const { page, draft, fresh, changed } of work) {
-    const shape: Page = {
-      ...page,
-      title: draft.title,
-      titleLevel: draft.titleLevel,
-      sections: draft.sections,
-    };
-    shapes.set(shape, { page, draft, changed });
-    if (page.backdrop.kind !== "pdf") continue;
-    const at = page.backdrop.page;
-    for (const entry of fresh) {
-      if (usersOwn.has(entry.title)) continue;
-      additions.push({ title: entry.title, depth: entry.level, page: at, x: entry.x, y: entry.y });
-    }
+  for (const { page, entry } of fresh) {
+    const draft = drafts.get(page)!;
+    const there = [draft.title, ...draft.sections.map((section) => section.title)];
+    if (there.includes(entry.title)) continue;
+    const { title, level, x, y } = entry;
+    additions.push({ title, depth: level, page: pdfPageOf(page), x, y });
   }
   additions.sort((a, b) => a.page - b.page || (a.y ?? 0) - (b.y ?? 0));
   const added = new Map(
-    outlineContents(doc, path, additions, [...shapes.keys()]).map((each) => [each.page, each]),
+    outlineContents(doc, path, additions, [...shapes.values()]).map((each) => [each.page, each]),
   );
-  for (const [shape, { page, draft, changed }] of shapes) {
+  const contents: PageContents[] = [];
+  for (const [page, draft] of drafts) {
+    const shape = shapes.get(page)!;
     const more = added.get(shape);
-    if (!changed && !more) continue;
+    if (!changed.has(page) && !more) continue;
     if (more) {
       const titled: Page = { ...shape, title: more.title, titleLevel: more.titleLevel };
       for (const section of more.sections ?? []) {
@@ -217,25 +324,13 @@ export function updatedOutline(
       draft.titleLevel = more.titleLevel ?? 1;
       draft.sections = more.sections ?? [];
     }
-    out.push(contentsOf(page, draft, now.get(pdfPageOf(page)) ?? []));
+    contents.push(contentsOf(page, draft));
   }
-  return out;
+  return { contents, keep };
 }
 
 function pdfPageOf(page: Page): number {
   return page.backdrop.kind === "pdf" ? page.backdrop.page : -1;
-}
-
-/** Whether a page that kept nothing has `entry` already: its title, or an entry in its place. */
-function alreadyThere(page: Page, draft: Draft, entry: PdfOutlineEntry): boolean {
-  if (draft.title === entry.title) return true;
-  if (draft.title !== undefined && spot(entry) <= OUTLINE_TOP) return true;
-  const frame = pdfFrameOf(page.backdrop, page.geometry);
-  return draft.sections.some(
-    (section) =>
-      section.title === entry.title ||
-      Math.abs((section.y - frame.y) / frame.height - spot(entry)) <= NEAR_SPOT,
-  );
 }
 
 function drop(draft: Draft, held: Held): void {
@@ -271,7 +366,7 @@ function follow(
 }
 
 /** A draft as the page's new contents: a heading's level is stored only where it differs from its default. */
-function contentsOf(page: Page, draft: Draft, pdfOutline: PdfOutlineEntry[]): PageContents {
+function contentsOf(page: Page, draft: Draft): PageContents {
   const titled: Page = { ...page, title: draft.title, titleLevel: draft.titleLevel };
   const fallback = sectionDefaultLevel(titled);
   const sections = draft.sections.map((section) => {
@@ -284,7 +379,6 @@ function contentsOf(page: Page, draft: Draft, pdfOutline: PdfOutlineEntry[]): Pa
     title: draft.title,
     titleLevel: draft.title === undefined ? undefined : draft.titleLevel,
     sections: sortSections(sections),
-    pdfOutline,
   };
 }
 

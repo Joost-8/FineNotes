@@ -39,12 +39,15 @@ function imported(items = V1, pages = 4): InkDocument {
 }
 
 function update(doc: InkDocument, items: OutlineItem[]): SetPagesContents | null {
-  const contents = updatedOutline(doc, PATH, items);
+  const { contents, keep } = updatedOutline(doc, PATH, items);
+  for (const [page, entries] of keep) page.pdfOutline = entries;
   if (contents.length === 0) return null;
   const command = new SetPagesContents(contents, "");
   command.apply(doc);
   return command;
 }
+
+const NOTHING = { contents: [], keep: new Map() };
 
 const lines = (doc: InkDocument): string[] =>
   contentsEntries(doc).map((e) => `${e.index + 1} ${"-".repeat(e.level)} ${e.title}`);
@@ -52,13 +55,13 @@ const lines = (doc: InkDocument): string[] =>
 describe("a PDF's changed outline", () => {
   it("changes nothing when it is the same, also after a save", () => {
     const doc = imported();
-    expect(updatedOutline(doc, PATH, V1)).toEqual([]);
+    expect(updatedOutline(doc, PATH, V1)).toEqual(NOTHING);
     const again = decodeDocument(encodeDocument(doc));
     expect(again.pages[1].pdfOutline).toEqual([
       { title: "Sets", level: 1 },
       { title: "Unions", level: 2, y: 0.4 },
     ]);
-    expect(updatedOutline(again, PATH, V1)).toEqual([]);
+    expect(updatedOutline(again, PATH, V1)).toEqual(NOTHING);
   });
 
   it("brings in new, renamed, moved and removed entries", () => {
@@ -140,26 +143,91 @@ describe("a PDF's changed outline", () => {
     const next = [...V1, { title: "Graphs", depth: 1, page: 3 }];
     update(doc, next)!.invert(doc);
     expect(lines(doc)).toEqual(before);
-    expect(updatedOutline(doc, PATH, next)).toEqual([]);
+    expect(updatedOutline(doc, PATH, next)).toEqual(NOTHING);
   });
 
   it("an outline without entries says nothing: a PDF saved without its bookmarks", () => {
-    expect(updatedOutline(imported(), PATH, [])).toEqual([]);
+    expect(updatedOutline(imported(), PATH, [])).toEqual(NOTHING);
   });
 
-  it("a notebook from before this only gains what it does not have", () => {
+  it("changes nothing in a notebook from before this, and follows the PDF from there", () => {
     const doc = imported();
     for (const page of doc.pages) delete page.pdfOutline;
-    doc.pages[0].title = "My intro";
-    expect(updatedOutline(doc, PATH, V1)).toEqual([]);
-    update(doc, [V1[0], { title: "Sums", depth: 2, page: 1, y: 0.7 }]);
-    expect(lines(doc)).toEqual([
-      "1 - My intro",
-      "2 - Sets",
-      "2 -- Unions",
-      "2 -- Sums",
-      "3 - Maps",
+    delete doc.pages[2].title;
+    const before = lines(doc);
+    // A page put in front: compared with nothing, every entry would come in twice.
+    const shifted = V1.map((item) => ({ ...item, page: item.page + 1 }));
+    expect(update(doc, shifted)).toBeNull();
+    expect(lines(doc)).toEqual(before);
+    update(doc, [...shifted, { title: "Graphs", depth: 1, page: 3, y: 0.5 }]);
+    expect(lines(doc)).toEqual([...before, "4 - Graphs"]);
+  });
+
+  it("a PDF that had no outline gets its first entries", () => {
+    const doc = book(4);
+    expect(update(doc, [])).toBeNull();
+    expect(doc.pages[0].pdfOutline).toEqual([]);
+    update(doc, V1);
+    expect(lines(doc)).toEqual(["1 - Intro", "2 - Sets", "2 -- Unions", "3 - Maps"]);
+  });
+
+  describe("a page put in front", () => {
+    const CHAPTERS: OutlineItem[] = [0, 2, 4].flatMap((page, n) => [
+      { title: `Chapter ${n + 1}`, depth: 1, page },
+      { title: "Exercises", depth: 2, page: page + 1 },
     ]);
+    const SHIFTED = CHAPTERS.map((item) => ({ ...item, page: item.page + 1 }));
+
+    it("moves every entry along", () => {
+      const doc = imported(CHAPTERS, 8);
+      update(doc, SHIFTED);
+      expect(lines(doc)).toEqual([
+        "2 - Chapter 1",
+        "3 -- Exercises",
+        "4 - Chapter 2",
+        "5 -- Exercises",
+        "6 - Chapter 3",
+        "7 -- Exercises",
+      ]);
+      update(doc, CHAPTERS);
+      expect(lines(doc)).toEqual(lines(imported(CHAPTERS, 8)));
+    });
+
+    it("loses only the one the user removed, others of its title and its neighbours kept", () => {
+      const doc = imported(CHAPTERS, 8);
+      delete doc.pages[1].title;
+      update(doc, SHIFTED);
+      expect(lines(doc)).toEqual([
+        "2 - Chapter 1",
+        "4 - Chapter 2",
+        "5 -- Exercises",
+        "6 - Chapter 3",
+        "7 -- Exercises",
+      ]);
+    });
+  });
+
+  it("compares the page that keeps the entries, not a copy of it dragged in front", () => {
+    const doc = imported();
+    const copy = { ...structuredClone(doc.pages[1]), id: "p9" };
+    for (const key of ["title", "titleLevel", "sections", "pdfOutline"] as const) delete copy[key];
+    doc.pages.unshift(copy);
+    expect(updatedOutline(doc, PATH, V1)).toEqual(NOTHING);
+  });
+
+  it("aligns a long outline", () => {
+    const long = Array.from({ length: 1500 }, (_, n): OutlineItem => ({
+      title: `S${n % 40}`,
+      depth: 1,
+      page: n,
+    }));
+    const doc = imported(long, 1501);
+    update(
+      doc,
+      long.map((item) => ({ ...item, page: item.page + 1 })),
+    );
+    expect(lines(doc)).toHaveLength(1500);
+    expect(lines(doc)[0]).toBe("2 - S0");
   });
 
   it("reads back only what it can use", () => {

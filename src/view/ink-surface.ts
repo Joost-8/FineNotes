@@ -17602,6 +17602,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   // free, stepping 24 px down and right past copies already there, else
   // centred in view — or on the spot a tap-and-hold opened the bar.
 
+  /** Whether a change from elsewhere would take something out of the user's hands: a selection, a graph explored. */
+  get holdsSomething(): boolean {
+    return this.hasSelection() || this.exploring !== null;
+  }
+
   /** Whether anything is selected that Cut or Copy could take. */
   private hasSelection(): boolean {
     return this.liveSelection() !== null || this.liveImageSelection() !== null;

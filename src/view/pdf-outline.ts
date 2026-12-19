@@ -51,17 +51,27 @@ export async function readPdfOutline(
   bytes: ArrayBuffer | Uint8Array,
   label?: string,
 ): Promise<OutlineItem[]> {
+  try {
+    return await takePdfOutline(bytes.slice(0), label);
+  } catch {
+    return [];
+  }
+}
+
+/** The outline of the PDF in `bytes`, which are the reader's to keep; throws when it cannot be read. */
+export async function takePdfOutline(
+  bytes: ArrayBuffer | Uint8Array,
+  label?: string,
+): Promise<OutlineItem[]> {
   let doc: DocumentLike | null = null;
   try {
     const lib = await loadPdfJs().then((value: unknown) => value as PdfJsLike);
-    const copy = bytes instanceof Uint8Array ? bytes.slice(0) : new Uint8Array(bytes.slice(0));
+    const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
     // Never asks: the pages were read (and the PDF unlocked) first.
-    doc = await openPdf(lib.getDocument({ data: copy, ...pdfAssets() }), label, false);
+    doc = await openPdf(lib.getDocument({ data, ...pdfAssets() }), label, false);
     const outline = await doc.getOutline();
     if (!outline || outline.length === 0) return [];
     return await flatten(doc, outline);
-  } catch {
-    return [];
   } finally {
     await doc?.destroy().catch(() => undefined);
   }

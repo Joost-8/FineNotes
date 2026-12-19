@@ -19,55 +19,108 @@ const PATH = "book.pdf";
 const V1: OutlineItem[] = [{ title: "Intro", depth: 1, page: 0 }];
 const V2: OutlineItem[] = [{ title: "Introduction", depth: 1, page: 0 }];
 
+const change = (file: { stat: { mtime: number; size: number } }): void => {
+  file.stat = { mtime: file.stat.mtime + 1, size: file.stat.size + 1 };
+};
+
 function setup(kept = true) {
   const doc: InkDocument = emptyDocument();
   doc.pages = [{ ...blankPage("p1"), backdrop: { kind: "pdf", path: PATH, page: 0 } }];
   if (kept) new SetPagesContents(outlineContents(doc, PATH, V1), "").apply(doc);
   const store = new Map<string, unknown>();
   const file = { stat: { mtime: 1, size: 10 } };
-  const state = { doc: doc as InkDocument | null, items: V1 };
+  const state = { doc: doc as InkDocument | null, items: V1, busy: false, notebook: "A" };
+  const keep = vi.fn();
   const read = vi.fn(async () => state.items);
   const apply = vi.fn((contents: PageContents[]) => {
     new SetPagesContents(contents, "").apply(doc);
-    return () => undefined;
+    return { undo: (before: PageContents[]) => new SetPagesContents(before, "").apply(doc) };
   });
   const app = {
     vault: { getFileByPath: (path: string) => (path === PATH ? file : null) },
     loadLocalStorage: (key: string) => store.get(key) ?? null,
     saveLocalStorage: (key: string, value: unknown) => store.set(key, value),
   } as unknown as App;
-  const updates = new PdfOutlineUpdates({
-    app: () => app,
-    document: () => state.doc,
-    read,
-    apply,
-  });
-  return { doc, file, state, read, apply, updates };
+  const reopened = () =>
+    new PdfOutlineUpdates({
+      app: () => app,
+      document: () => state.doc,
+      busy: () => state.busy,
+      notebook: () => state.notebook,
+      read,
+      keep,
+      apply,
+    });
+  const updates = reopened();
+  return { doc, file, state, read, keep, apply, updates, reopened };
 }
 
 describe("PdfOutlineUpdates", () => {
   beforeEach(() => vi.useRealTimers());
 
-  it("reads a PDF once, and again only when its file changed", async () => {
-    const { doc, file, state, read, apply, updates } = setup();
+  it("takes a PDF it never looked at as it is, and reads it when its file changed", async () => {
+    const { doc, file, state, read, updates } = setup();
+    await updates.check();
+    expect(read).not.toHaveBeenCalled();
+    change(file);
+    state.items = V2;
+    await updates.check();
+    await updates.check();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(doc.pages[0].title).toBe("Introduction");
+  });
+
+  it("looks once per notebook: a second one on the same PDF follows too", async () => {
+    const { file, state, read, updates } = setup();
+    await updates.check();
+    state.notebook = "B";
+    await updates.check();
+    change(file);
+    await updates.check();
+    state.notebook = "A";
+    await updates.check();
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps what the PDF has when nothing was kept, without a change to undo", async () => {
+    const { doc, read, keep, apply, updates } = setup(false);
+    await updates.check();
+    await updates.check();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(keep).toHaveBeenCalledTimes(1);
+    expect(apply).not.toHaveBeenCalled();
+    expect(doc.pages[0].title).toBeUndefined();
+    expect(doc.pages[0].pdfOutline).toEqual([{ title: "Intro", level: 1 }]);
+  });
+
+  it("a PDF that could not be read is tried again the next time the notebook opens, not before", async () => {
+    const { file, state, read, apply, updates, reopened } = setup();
+    await updates.check();
+    change(file);
+    state.items = V2;
+    read.mockRejectedValueOnce(new Error("locked"));
     await updates.check();
     await updates.check();
     expect(read).toHaveBeenCalledTimes(1);
     expect(apply).not.toHaveBeenCalled();
-    file.stat = { mtime: 2, size: 11 };
-    state.items = V2;
-    await updates.check();
-    expect(read).toHaveBeenCalledTimes(2);
-    expect(doc.pages[0].title).toBe("Introduction");
+    await reopened().check();
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
-  it("never reads one nothing was kept of until it changes", async () => {
-    const { file, read, updates } = setup(false);
+  it("waits while the user is busy", async () => {
+    vi.useFakeTimers();
+    const { file, state, read, apply, updates } = setup();
     await updates.check();
+    change(file);
+    state.items = V2;
+    state.busy = true;
+    const done = updates.check();
+    await vi.advanceTimersByTimeAsync(6000);
     expect(read).not.toHaveBeenCalled();
-    file.stat = { mtime: 2, size: 11 };
-    await updates.check();
-    expect(read).toHaveBeenCalledTimes(1);
+    state.busy = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    await done;
+    expect(apply).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a notebook that may not change, and looks again later", async () => {
