@@ -1520,6 +1520,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "designPaper",
   },
   {
+    id: "moreAddCover",
+    area: "toolbar",
+    title: "Add cover",
+    words:
+      "cover for a pdf, custom cover, cover image, cover picture, notebook preview, thumbnail on home",
+    what: "Puts a cover in front of a notebook that has none, such as one made from a PDF; pick a design, a colour or your own picture. Home then shows it instead of the PDF's first page. Delete the cover page to go back.",
+    where: "On the first page: Toolbar › ⋯ › Add cover, or the page's menu in Page thumbnails",
+  },
+  {
     id: "moreMargin",
     area: "toolbar",
     title: "Margin",
