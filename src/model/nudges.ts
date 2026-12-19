@@ -40,6 +40,11 @@ export interface NudgeRule {
   /** A gesture of the fingers: only where there is a touch screen. */
   touch: boolean;
   text: TextKey;
+  /**
+   * A finger-tap gesture (discussion #522): said only where two fingers
+   * undo, and in these words where a single tap does.
+   */
+  once?: TextKey;
 }
 
 export const NUDGE_RULES: readonly NudgeRule[] = [
@@ -50,6 +55,7 @@ export const NUDGE_RULES: readonly NudgeRule[] = [
     after: 5,
     touch: true,
     text: "notebooks.nudge.undo",
+    once: "notebooks.nudge.undoOnce",
   },
   {
     id: "redoThree",
@@ -58,6 +64,7 @@ export const NUDGE_RULES: readonly NudgeRule[] = [
     after: 3,
     touch: true,
     text: "notebooks.nudge.redoThree",
+    once: "notebooks.nudge.redoThreeOnce",
   },
   {
     id: "scribble",
@@ -117,18 +124,19 @@ export function recordUse(state: NudgeState, event: NudgeEvent): NudgeState {
 /**
  * The hint that `event` (just counted into `state`) has earned, or null.
  * Only the slow way of a rule earns its hint, so a hint always follows the
- * thing it is about.
+ * thing it is about. `taps`: how many two-finger taps undo (0 none).
  */
 export function dueNudge(
   state: NudgeState,
   event: NudgeEvent,
-  now: { day: string; touch: boolean },
+  now: { day: string; touch: boolean; taps?: 0 | 1 | 2 },
   rules: readonly NudgeRule[] = NUDGE_RULES,
 ): NudgeRule | null {
   if (state.lastDay === now.day) return null;
   for (const rule of rules) {
     if (rule.slow !== event) continue;
     if (rule.touch && !now.touch) continue;
+    if (rule.once && now.taps === 0) continue;
     if (state.shown.includes(rule.id)) continue;
     if ((state.counts[rule.fast] ?? 0) > 0) continue;
     if ((state.counts[rule.slow] ?? 0) >= rule.after) return rule;

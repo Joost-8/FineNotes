@@ -67,6 +67,7 @@ import {
   WorkspaceLeaf,
   normalizePath,
 } from "obsidian";
+import { fingerTapActionOf, storedDoubleTap, tapsToUndo } from "./input/finger-tap-action";
 import { disposeVaultFonts } from "./view/font-store";
 import { type OsFacts, bugFormDevice, bugReportUrl, osName } from "./model/bug-report";
 import { readOsFacts } from "./view/os-facts";
@@ -1453,6 +1454,8 @@ export default class GoodObsidianPlugin extends Plugin {
     const saved = own ?? (await this.settingsFromPreviousId());
     this.firstInstall = saved === null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+    this.settings.twoFingerTap = fingerTapActionOf(this.settings.twoFingerTap, "none");
+    this.settings.twoFingerDoubleTap = storedDoubleTap({ ...saved });
     loadSnapSettings(this.settings, saved ?? {});
     this.settings.laserDefaultColor = laserDefaultColorOf(this.settings.laserDefaultColor);
     Object.assign(this.settings, cleanHandwriteSettings(this.settings));
@@ -2406,12 +2409,17 @@ export default class GoodObsidianPlugin extends Plugin {
       this.nudges ?? parseNudges(this.app.loadLocalStorage(NUDGES_KEY) as unknown);
     let state = recordUse(before, event);
     const day = dayOf(new Date());
-    const rule = dueNudge(state, event, { day, touch: Platform.isMobile });
+    const taps = tapsToUndo({
+      once: this.settings.twoFingerTap,
+      twice: this.settings.twoFingerDoubleTap,
+    });
+    const rule = dueNudge(state, event, { day, touch: Platform.isMobile, taps });
     if (rule) {
       state = markShown(state, rule, day);
       const feature = featureById(rule.id);
       surface.showTextHint(
-        t(rule.text),
+        // With one tap enough, the hint must not teach two: that undoes twice.
+        t(taps === 1 && rule.once ? rule.once : rule.text),
         () => undefined,
         feature ? () => this.showFeature(feature) : undefined,
       );

@@ -59,10 +59,50 @@ describe("the undo notice", () => {
 
   it("names the step for a finger double tap too, once", () => {
     const s = surface({ label: "Erase" }, null);
-    run(s, "fingerDoubleTap", 2);
+    run(s, "multiTap", 2, 2);
     expect(s.flashReadout).toHaveBeenCalledTimes(1);
     expect(s.flashReadout).toHaveBeenCalledWith("Undid: Erase", expect.any(Number));
-    run(s, "fingerDoubleTap", 3);
+    run(s, "multiTap", 3, 2);
     expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to redo");
+  });
+
+  it("a tap set to a tool takes it, names it, and goes back on the next one (#522)", () => {
+    const s = surface(null, null);
+    const setTool = vi.fn((tool: string) => {
+      s.toolBefore = (s.toolState as { tool: string }).tool;
+      (s.toolState as { tool: string }).tool = tool;
+    });
+    let locked = false;
+    let off = "";
+    Object.assign(s, {
+      toolState: { tool: "text" },
+      toolBefore: null,
+      drawingTool: "pen",
+      setTool,
+      callbacks: {
+        fingerTaps: () => ({ once: "eraser", twice: "undo" }),
+        isLocked: () => locked,
+        toolOff: (tool: string) => tool === off,
+      },
+    });
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "eraser" });
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Eraser");
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "text" });
+    run(s, "multiTap", 2, 2);
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to undo");
+    // Not on the bar: it says so. The tool before gone from it: back to the pen.
+    off = "eraser";
+    run(s, "multiTap", 2, 1);
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Eraser is not on the toolbar here");
+    expect(setTool).toHaveBeenCalledTimes(2);
+    off = "text";
+    Object.assign(s, { toolState: { tool: "eraser" }, toolBefore: "text" });
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "pen" });
+    locked = true;
+    run(s, "multiTap", 2, 1);
+    expect(setTool).toHaveBeenCalledTimes(3);
   });
 });

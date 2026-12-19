@@ -755,6 +755,8 @@ import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
+import { type FingerTaps, tapActionOf, tapModeOf, tapTool } from "../input/finger-tap-action";
+import { toolName } from "./finger-tap-names";
 import {
   type ActiveTool,
   type ToolbarState,
@@ -1296,8 +1298,8 @@ export interface InkSurfaceCallbacks {
   diskState?: () => string;
   /** "Drag to size text boxes" (settings): a Text-tool drag draws the new box. Read live. */
   textDragSize?: () => boolean;
-  /** Whether a two-finger double tap undoes and a three-finger one redoes. */
-  fingerTapUndo?: () => boolean;
+  /** What a two-finger tap and double tap do; unset, a double tap undoes. Read live. */
+  fingerTaps?: () => FingerTaps;
   /** "Lasso takes what it touches" (settings, on unless it says false): any part of a stroke inside takes it. Read live. */
   lassoAnyPart?: () => boolean;
   /**
@@ -2336,6 +2338,8 @@ export class InkSurface {
   private eraserClickBack: ActiveTool | null = null;
   /** The tool in use before Text, which an unpinned Text tool returns to. */
   private toolBeforeText: ActiveTool | null = null;
+  /** The tool in hand before this one, for a finger tap that goes back to it (`tapTool`). */
+  private toolBefore: ActiveTool | null = null;
   /** The pen or highlighter last in use, which the return-to-pen settings go back to. */
   private drawingTool: ActiveTool = "pen";
   /** A Text-tool gesture made while a box was being edited: it only ends the edit. */
@@ -3595,6 +3599,8 @@ export class InkSurface {
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
+        multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
+        lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
     );
     input.attach();
@@ -5294,6 +5300,7 @@ export class InkSurface {
     this.drawingTool = drawingToolOf(this.drawingTool, tool);
     // A tool picked by hand overrides a return still waiting to happen.
     this.cancelPendingReturn();
+    if (tool !== this.toolSeen) this.toolBefore = this.toolSeen;
     this.toolSeen = tool;
     this.eraserClickBack = null;
     this.toolState.tool = tool;
@@ -5673,19 +5680,16 @@ export class InkSurface {
       this.callbacks.returnToPenOnReselect?.() === true,
       this.drawingTool,
     );
-    if (this.practice && !isPracticeTool(next)) {
-      this.keyVerdict = "practice";
-      return;
-    }
-    if (this.fixedPages && !isPdfTabTool(next)) {
-      this.keyVerdict = "off";
-      return;
-    }
-    if (this.callbacks.toolOff?.(next) === true) {
-      this.keyVerdict = "off";
-      return;
-    }
-    this.putToolInHand(next);
+    const refused = this.toolRefused(next);
+    if (refused) this.keyVerdict = refused;
+    else this.putToolInHand(next);
+  }
+
+  /** Why a tool cannot be taken here: a practice file, a PDF's tab, or not on the bar. */
+  private toolRefused(tool: ActiveTool): "practice" | "off" | null {
+    if (this.practice && !isPracticeTool(tool)) return "practice";
+    if (this.fixedPages && !isPdfTabTool(tool)) return "off";
+    return this.callbacks.toolOff?.(tool) === true ? "off" : null;
   }
 
   /** The tool in hand. */
@@ -6077,8 +6081,12 @@ export class InkSurface {
    * writing hand (`finger-hold.ts`).
    */
   private lastPenAt(): number | null {
-    const page = this.pointerInput?.lastPenAt ?? null;
-    const box = this.zoomInput?.lastPenAt ?? null;
+    return this.lastPen("lastPenAt");
+  }
+
+  private lastPen(what: "lastPenAt" | "lastPenTouch"): number | null {
+    const page = this.pointerInput?.[what] ?? null;
+    const box = this.zoomInput?.[what] ?? null;
     if (page === null) return box;
     return box === null ? page : Math.max(page, box);
   }
@@ -9946,7 +9954,7 @@ export class InkSurface {
       }
       this.requestFrame();
     },
-    onFingerDoubleTap: (fingers) => this.fingerDoubleTap(fingers),
+    onMultiTap: (fingers, count) => this.multiTap(fingers, count),
     onFingerContact: (width, height) => {
       if (this.fingerHold.active) this.fingerHold.noteContact(width, height);
     },
@@ -9977,14 +9985,32 @@ export class InkSurface {
     },
   };
 
+  private fingerTaps(): FingerTaps {
+    return this.callbacks.fingerTaps?.() ?? { once: "none", twice: "undo" };
+  }
+
   /**
-   * Two fingers double-tapped: undo; three: redo (GoodNotes' gestures). The
-   * result shows briefly in the readout pill, as a zoom's percentage does.
+   * Two fingers tapped or double-tapped the page: undo, or a tool, as the
+   * settings say; three: redo (GoodNotes' gestures). The result shows briefly
+   * in the readout pill, as a zoom's percentage does.
    */
-  private fingerDoubleTap(fingers: number): void {
-    if (this.callbacks.fingerTapUndo?.() === false) return;
-    if (this.callbacks.isLocked?.() === true) return;
-    const redo = fingers >= 3;
+  private multiTap(fingers: number, count: number): void {
+    const action = tapActionOf(this.fingerTaps(), fingers, count);
+    if (action === "none" || this.callbacks.isLocked?.() === true) return;
+    if (action !== "undo" && action !== "redo") {
+      const from = this.toolState.tool;
+      const before = this.toolBefore && !this.toolRefused(this.toolBefore) ? this.toolBefore : null;
+      const tool = tapTool(action, from, before, this.drawingTool);
+      if (this.toolRefused(tool)) {
+        this.flashReadout(t("surface.readout.toolNotHere", { tool: toolName(tool) ?? "" }));
+        return;
+      }
+      if (tool !== from) this.putToolInHand(tool);
+      const name = toolName(this.toolState.tool);
+      if (name && this.toolState.tool !== from) this.flashReadout(name);
+      return;
+    }
+    const redo = action === "redo";
     const can = redo ? this.history.canRedo() : this.history.canUndo();
     // A step names itself in the readout (`stepHistory`).
     if (!can)
@@ -10693,6 +10719,8 @@ export class InkSurface {
         route: (event, press) => this.zoomBoxRoute(event, press),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
+        multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
+        lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
     );
     input.attach();
@@ -11530,7 +11558,7 @@ export class InkSurface {
     onMove: (coalesced) => this.zoomStrokeMove(coalesced),
     onEnd: (sample) => this.zoomStrokeEnd(sample),
     onCancel: () => this.zoomStrokeCancel(),
-    onFingerDoubleTap: (fingers) => this.pointerCallbacks.onFingerDoubleTap?.(fingers),
+    onMultiTap: (fingers, count) => this.multiTap(fingers, count),
     onFingerTapReport: (report) => this.pointerCallbacks.onFingerTapReport?.(report),
     onDebug: (record) => this.pointerCallbacks.onDebug?.(record),
   };
