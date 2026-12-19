@@ -742,6 +742,7 @@ export default class GoodObsidianPlugin extends Plugin {
         new TextNoteView(leaf, {
           pressure: () => this.settings.pressureWidth,
           highlighterAlpha: () => this.settings.highlighterAlpha,
+          gestures: () => penGesturesOf(this.settings.penGestures),
           onlyStylus: () => this.settings.onlyStylusMode,
           openLibrary: () => void this.openLibrary(),
           newNote: (folder) => void this.createTextNote(folder),

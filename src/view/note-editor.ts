@@ -72,6 +72,8 @@ import {
   textBlock,
   toggleChecked,
   toggleMark,
+  grownHeight,
+  inkBottom,
   trimmedHeight,
   withTypingLine,
   INK_PAPERS,
@@ -104,11 +106,13 @@ import {
 import { hasContents } from "../model/note-contents";
 import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
+import { DEFAULT_PEN_GESTURES, type PenGestures } from "../ink/pen-gestures";
+import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
 import { findMarks, marksKey, openLinkAt, rankNames, type TextMark } from "../model/note-links";
-import type { GraphSpecData } from "../model/document";
+import type { GraphSpecData, Stroke } from "../model/document";
 import { makeGraph } from "../model/graph-element";
 import type { GraphBlock } from "../model/text-note";
 import {
@@ -127,6 +131,9 @@ import type { NoteHit } from "../search/note-find";
 const SEARCH_HIGHLIGHT = "finenotes-note-search";
 /** The one of them being shown, of a search in the note. */
 const CURRENT_HIGHLIGHT = "finenotes-note-current";
+
+/** Handwriting copied with the lasso: one for every note in the app, so it goes between them. */
+let copiedInk: readonly Stroke[] = [];
 
 /** A window with the CSS Custom Highlight API (Safari 17.2, Chrome 105); older ones light no text. */
 type HighlightWindow = Window & {
@@ -151,6 +158,8 @@ export interface NoteEditorHost {
   foldsChanged?(titles: string[]): void;
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** The notebooks' Pen gestures, by their switches; absent, as they come. */
+  gestures?(): PenGestures;
   dark(): boolean;
   fingerDraws(): boolean;
   /** A URL the picture at `path` can be shown from, or null when the vault has no such file. */
@@ -205,6 +214,10 @@ export interface NoteEditorState {
   canRedo: boolean;
   /** A list item is under the caret: it can be indented. */
   inList: boolean;
+  /** What the lasso picked: its one colour (null for several), and whether it is all highlighter. */
+  picked: { color: string | null; marker: boolean } | null;
+  /** The lasso copied something that can be put in. */
+  canPasteInk: boolean;
 }
 
 interface BlockView {
@@ -319,6 +332,8 @@ export class NoteEditor {
   private selected: string | null = null;
   private active: string | null = null;
   private drawing = false;
+  /** The section the lasso picked something in. */
+  private pickedIn: string | null = null;
   private penIsDown = false;
   private lastDownType = "";
   private drag: Drag | null = null;
@@ -388,6 +403,8 @@ export class NoteEditor {
       eraserSize: () => host.eraserSize(),
       pressure: () => host.pressure(),
       highlighterAlpha: () => host.highlighterAlpha(),
+      gestures: () => host.gestures?.() ?? DEFAULT_PEN_GESTURES,
+      pickChanged: (id) => this.pickChanged(id),
       dark: () => host.dark(),
       fingerDraws: () => host.fingerDraws(),
       drawing: () => this.drawing,
@@ -573,6 +590,8 @@ export class NoteEditor {
       canUndo: this.undoStack.length > 0,
       canRedo: this.redoStack.length > 0,
       inList,
+      picked: this.pickedSection()?.look ?? null,
+      canPasteInk: copiedInk.length > 0,
     };
   }
 
@@ -1551,6 +1570,10 @@ export class NoteEditor {
       }
       return;
     }
+    if (this.drawing && this.inkKey(key, mod)) {
+      handled();
+      return;
+    }
     if (key === "Escape" && this.drawing) {
       handled();
       this.setDrawing(false);
@@ -1750,6 +1773,95 @@ export class NoteEditor {
     else this.grown.add(id);
     this.lastWritten = id;
     this.apply(replaceBlock(this.note, index, next));
+  }
+
+  // -------------------------------------------------------------- the lasso
+
+  private pickChanged(id: string): void {
+    const pick = this.views.get(id)?.ink?.pick;
+    if (pick?.any) {
+      if (this.pickedIn !== id) this.clearPick();
+      this.pickedIn = id;
+      // The pane takes the keys (Delete, copy) without raising a keyboard.
+      this.el.focus({ preventScroll: true });
+    } else if (this.pickedIn === id) this.pickedIn = null;
+    this.queueState();
+  }
+
+  /** The section with picked ink, what is picked, and how it looks. */
+  private pickedSection(): {
+    ink: InkSection;
+    block: InkBlock;
+    ids: ReadonlySet<string>;
+    look: { color: string | null; marker: boolean };
+  } | null {
+    const ink = this.pickedIn ? this.views.get(this.pickedIn)?.ink : undefined;
+    const block = this.note.blocks[indexOfBlock(this.note, this.pickedIn ?? "")];
+    if (!ink?.pick.any || block?.type !== "ink") return null;
+    const ids = ink.pick.picked;
+    return { ink, block, ids, look: pickedLook(block.strokes, ids) };
+  }
+
+  clearPick(): void {
+    const id = this.pickedIn;
+    this.pickedIn = null;
+    if (id) this.views.get(id)?.ink?.pick.clear();
+  }
+
+  recolourPicked(color: string): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    const strokes = recoloured(on.block.strokes, on.ids, color);
+    this.commitInk(on.block.id, { ...on.block, strokes }, false);
+  }
+
+  deletePicked(): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    const strokes = without(on.block.strokes, on.ids);
+    this.commitInk(on.block.id, { ...on.block, strokes }, false);
+  }
+
+  copyPicked(): void {
+    const on = this.pickedSection();
+    if (!on) return;
+    copiedInk = on.block.strokes.filter((stroke) => on.ids.has(stroke.id));
+    this.queueState();
+  }
+
+  /** Put the copied ink in the section in use, where it was or a step beside it, picked. */
+  pasteInk(): void {
+    if (copiedInk.length === 0) return;
+    const used = [this.pickedIn, this.active, this.lastWritten].find(
+      (id) => id !== null && this.views.get(id)?.ink,
+    );
+    if (!used) this.openSection(null);
+    const id = used ?? this.active;
+    const block = this.note.blocks[indexOfBlock(this.note, id ?? "")];
+    if (!id || block?.type !== "ink") return;
+    const copies = pasted(block.strokes, copiedInk, () => this.newStrokeId());
+    const strokes = [...block.strokes, ...copies];
+    const height = grownHeight(block.height, inkBottom(copies));
+    this.commitInk(id, { ...block, strokes, height }, false);
+    this.setActive(id);
+    this.views.get(id)?.ink?.pick.set(new Set(copies.map((stroke) => stroke.id)));
+  }
+
+  /** The keys that work on picked ink. */
+  private inkKey(key: string, mod: boolean): boolean {
+    if (mod && key === "v" && copiedInk.length > 0) {
+      this.pasteInk();
+      return true;
+    }
+    if (!this.pickedSection()) return false;
+    if (key === "Escape") this.clearPick();
+    else if (key === "Delete" || key === "Backspace") this.deletePicked();
+    else if (mod && key === "c") this.copyPicked();
+    else if (mod && key === "x") {
+      this.copyPicked();
+      this.deletePicked();
+    } else return false;
+    return true;
   }
 
   // -------------------------------------------------------------- readings and search
@@ -2193,6 +2305,7 @@ export class NoteEditor {
       this.root.blur();
       if (!byPen && !this.inkInSight()) this.openSection(range);
     } else {
+      this.clearPick();
       this.setActive(null);
       this.tidy();
     }

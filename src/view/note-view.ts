@@ -51,13 +51,14 @@ import {
   type TextKind,
 } from "../model/text-note";
 import { pickImageFile, prepareImageBytes, saveImageAttachment } from "./image-import";
-import { NoteEditor, type EditorText } from "./note-editor";
+import { NoteEditor, type EditorText, type NoteEditorState } from "./note-editor";
 import { blockAtLine, blockOfSubpath } from "../model/note-contents";
 import { NoteContents } from "./note-contents-panel";
 import { BarFold, type FoldedAct } from "./note-bar-fold";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 import type { NotePen, NoteTool } from "./note-ink";
+import type { PenGestures } from "../ink/pen-gestures";
 import type { TableLabel } from "./note-table-view";
 import {
   defaultCalcPlace,
@@ -91,6 +92,8 @@ export interface TextNoteHost {
   /** Pens thin and swell with pressure. */
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** The notebooks' Pen gestures (scribble to erase). */
+  gestures?: () => PenGestures;
   /** Only a stylus writes: fingers never do. */
   onlyStylus(): boolean;
   /** Open Home, the notebook library. */
@@ -126,8 +129,11 @@ export interface NoteReadingHost {
 const PEN_COLORS = ["#1a1a1a", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5"] as const;
 const MARKER_COLORS = ["#ffd43b", "#8ce99a", "#ffa8a8", "#74c0fc", "#eebefa", "#ffc078"] as const;
 
+/** The tools that make a mark of some size: the lasso makes none. */
+type SizedTool = Exclude<NoteTool, "lasso">;
+
 /** Each tool's size range and default: pens and highlighters in section units, the eraser in CSS px. */
-const SIZES: Readonly<Record<NoteTool, { min: number; max: number; step: number; base: number }>> =
+const SIZES: Readonly<Record<SizedTool, { min: number; max: number; step: number; base: number }>> =
   {
     pen: { min: 0.5, max: 14, step: 0.5, base: 3.5 },
     highlighter: { min: 6, max: 48, step: 1, base: 18 },
@@ -183,7 +189,7 @@ const TINT_NAMES: Readonly<Record<string, TextKey>> = {
 /** Set once a stylus has written on this device: from then on fingers scroll and never write. */
 const PEN_SEEN_KEY = "finenotes-note-pen-seen";
 
-function clampSize(tool: NoteTool, value: unknown): number {
+function clampSize(tool: SizedTool, value: unknown): number {
   const range = SIZES[tool];
   if (typeof value !== "number" || !Number.isFinite(value)) return range.base;
   return Math.max(range.min, Math.min(range.max, value));
@@ -221,6 +227,11 @@ export function readChoices(raw: unknown): PenChoices {
   } catch {
     return fallback;
   }
+}
+
+/** What of the note's state the lasso's part of the palette shows. */
+function pickKey({ picked, canPasteInk }: NoteEditorState): string {
+  return JSON.stringify([picked, canPasteInk]);
 }
 
 /** The text styles along the top of the Aa menu, as Apple Notes lists them. */
@@ -274,6 +285,7 @@ const TOOL_ICONS: Readonly<Record<NoteTool, string>> = {
   pen: "pen-line",
   highlighter: "highlighter",
   eraser: "eraser",
+  lasso: "lasso",
 };
 
 const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
@@ -364,6 +376,8 @@ export class TextNoteView extends TextFileView {
   private findField: HTMLInputElement | null = null;
   private findKeyboard: DialogKeyboard | null = null;
   private find: NoteFind | null = null;
+  /** What the lasso's part of the palette was last built for (`pickKey`). */
+  private pickShown = "";
   /** Each section's lines as the device read them for a search, while its ink is the same. */
   private readonly foundLines = new WeakMap<readonly Stroke[], Promise<readonly ReadLine[]>>();
 
@@ -443,6 +457,8 @@ export class TextNoteView extends TextFileView {
     const top = this.editor?.el.scrollTop ?? 0;
     this.editor?.load(parsed.note);
     this.restoreFolds();
+    if (again) this.find?.noteChanged();
+    else this.find?.noteLoaded();
     // Read again (changed elsewhere): stay where the reader was.
     if (again && this.editor) this.editor.el.scrollTop = top;
     this.extras?.relinkFromLog(parsed.note);
@@ -515,6 +531,7 @@ export class TextNoteView extends TextFileView {
     const top = editor.el.scrollTop;
     editor.load(merged.note);
     this.restoreFolds();
+    this.find?.noteChanged();
     editor.el.scrollTop = top;
     this.extras?.relinkFromLog(merged.note);
     this.showDate();
@@ -598,6 +615,7 @@ export class TextNoteView extends TextFileView {
       },
       pressure: () => this.host.pressure(),
       highlighterAlpha: () => this.host.highlighterAlpha(),
+      ...(this.host.gestures ? { gestures: this.host.gestures } : {}),
       dark: () => this.isDark(),
       fingerDraws: () => this.fingerDraws(),
       imageUrl: (path) => this.imageUrl(path),
@@ -738,6 +756,7 @@ export class TextNoteView extends TextFileView {
   private penInHand(): NotePen {
     const { tool } = this.choices;
     if (tool === "eraser") return { tool, color: "", size: this.choices.eraser.size };
+    if (tool === "lasso") return { tool, color: "", size: 0 };
     const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
     return { tool, color: choice.color, size: choice.size };
   }
@@ -988,6 +1007,7 @@ export class TextNoteView extends TextFileView {
       this.fold?.fit();
     }
     set("contents", this.contents?.isOpen === true);
+    if (this.choices.tool === "lasso" && pickKey(state) !== this.pickShown) this.buildPalette();
     enable("undo", state.canUndo);
     enable("redo", state.canRedo);
     enable("styles", !state.drawing);
@@ -1167,6 +1187,7 @@ export class TextNoteView extends TextFileView {
     if (!palette) return;
     palette.empty();
     palette.dataset.dock = this.choices.dock;
+    palette.dataset.tool = this.choices.tool;
     this.contentEl.dataset.dock = this.choices.dock;
     const { tool } = this.choices;
 
@@ -1192,36 +1213,32 @@ export class TextNoteView extends TextFileView {
       ["pen", "pen-line", "notebooks.note.pen"],
       ["highlighter", "highlighter", "notebooks.note.highlighter"],
       ["eraser", "eraser", "notebooks.note.eraser"],
+      ["lasso", "lasso", "notebooks.note.lasso"],
     ];
     const toolGroup = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
     for (const [id, icon, label] of tools) {
       const button = this.button(toolGroup, `tool:${id}`, icon, label, () => {
         this.choices.tool = id;
+        if (id !== "lasso") this.editor?.clearPick();
         this.choicesChanged();
       });
       button.toggleClass("is-active", tool === id);
     }
 
-    if (tool !== "eraser") {
+    if (tool === "lasso") this.buildPicked(palette);
+    else if (tool !== "eraser") {
       const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
       const dark = this.isDark();
       const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
       for (const color of tool === "highlighter" ? MARKER_COLORS : PEN_COLORS) {
-        const swatch = colors.createEl("button", {
-          cls: "clickable-icon finenotes-note-swatch",
-          attr: { type: "button", "aria-label": color },
-        });
-        // The swatch shows the ink as the page will: black ink is light on a dark note.
-        const shown = dark && tool === "pen" ? nightColor(color) : color;
-        swatch.setCssProps({ "--fn-swatch": shown });
-        swatch.toggleClass("is-active", choice.color === color);
-        swatch.addEventListener("click", () => {
+        const swatch = this.swatch(colors, color, dark && tool === "pen", () => {
           choice.color = color;
           this.choicesChanged();
         });
+        swatch.toggleClass("is-active", choice.color === color);
       }
     }
-    this.buildSize(palette, tool);
+    if (tool !== "lasso") this.buildSize(palette, tool);
 
     const done = palette.createEl("button", {
       cls: "clickable-icon finenotes-note-done",
@@ -1232,7 +1249,46 @@ export class TextNoteView extends TextFileView {
   }
 
   /** The size of the tool in hand: any size in its range, shown as the mark it makes. */
-  private buildSize(palette: HTMLElement, tool: NoteTool): void {
+  /** The lasso's part of the palette: the colours and actions for what it picked. */
+  private buildPicked(palette: HTMLElement): void {
+    const state = this.editor?.state();
+    this.pickShown = state ? pickKey(state) : "";
+    const picked = state?.picked ?? null;
+    const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
+    for (const color of picked?.marker ? MARKER_COLORS : PEN_COLORS) {
+      const dark = this.isDark() && !picked?.marker;
+      const swatch = this.swatch(colors, color, dark, () => this.editor?.recolourPicked(color));
+      swatch.toggleClass("is-active", picked?.color === color);
+      swatch.disabled = !picked;
+    }
+    const acts = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
+    const act = (id: string, icon: string, label: TextKey, on: boolean, run: () => void): void => {
+      const button = this.button(acts, `ink:${id}`, icon, label, run);
+      if (button.instanceOf(HTMLButtonElement)) button.disabled = !on;
+    };
+    act("copy", "copy", "common.copy", picked !== null, () => this.editor?.copyPicked());
+    const paste = state?.canPasteInk === true;
+    act("paste", "clipboard-paste", "common.paste", paste, () => this.editor?.pasteInk());
+    act("delete", "trash-2", "common.delete", picked !== null, () => this.editor?.deletePicked());
+  }
+
+  private swatch(
+    parent: HTMLElement,
+    color: string,
+    dark: boolean,
+    choose: () => void,
+  ): HTMLButtonElement {
+    const swatch = parent.createEl("button", {
+      cls: "clickable-icon finenotes-note-swatch",
+      attr: { type: "button", "aria-label": color },
+    });
+    // The swatch shows the ink as the page will: black ink is light on a dark note.
+    swatch.setCssProps({ "--fn-swatch": dark ? nightColor(color) : color });
+    swatch.addEventListener("click", choose);
+    return swatch;
+  }
+
+  private buildSize(palette: HTMLElement, tool: SizedTool): void {
     const range = SIZES[tool];
     const choice =
       tool === "eraser"

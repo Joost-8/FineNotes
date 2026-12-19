@@ -1620,6 +1620,7 @@ export const notebooks = {
   "notebooks.note.pen": "Pen",
   "notebooks.note.highlighter": "Highlighter",
   "notebooks.note.eraser": "Eraser",
+  "notebooks.note.lasso": "Lasso",
   "notebooks.note.picture": "Picture",
   "notebooks.note.missingPicture": "Picture not found",
   "notebooks.note.unreadable": "A section this version of FineNotes cannot read",

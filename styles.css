@@ -26535,6 +26535,54 @@ button.clickable-icon.finenotes-note-button:disabled {
   pointer-events: none;
 }
 
+/* Ink the lasso carries: painted once, then its layer moves (note-ink-pick.ts). */
+.finenotes-note-ink-layer.is-wet {
+  transform: var(--fn-layer-move, none);
+  transform-origin: 0 0;
+}
+
+/* What the lasso picked: a frame, with the handles that size or bend it. */
+.finenotes-note-pick {
+  position: absolute;
+  top: var(--fn-pick-y);
+  left: var(--fn-pick-x);
+  width: var(--fn-pick-w);
+  height: var(--fn-pick-h);
+  pointer-events: none;
+  outline: 1.5px dashed var(--interactive-accent);
+  border-radius: 2px;
+}
+
+.finenotes-note-pick.is-line {
+  outline: none;
+}
+
+.finenotes-note-pick.is-line.is-moving {
+  outline: 1.5px dashed var(--interactive-accent);
+}
+
+.finenotes-note-pick.is-moving > .finenotes-note-pick-handle {
+  display: none;
+}
+
+.finenotes-note-pick-handle {
+  position: absolute;
+  top: var(--fn-handle-y);
+  left: var(--fn-handle-x);
+  width: 12px;
+  height: 12px;
+  background: var(--background-primary);
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--fn-handle-turn, 0rad));
+}
+
+.finenotes-note-pick-handle.is-side {
+  width: 20px;
+  height: 8px;
+  border-radius: 999px;
+}
+
 /* A section with paper of its own draws its rules; nothing else goes behind them. */
 .finenotes-note-scroll.is-drawing .finenotes-note-ink[data-paper] {
   background-image: none;
@@ -27003,6 +27051,38 @@ body:not(.is-mobile) .finenotes-note-palette[data-dock="bottom"] {
 .finenotes-note-palette button.clickable-icon.finenotes-note-button.is-active {
   color: var(--gob-active-fg);
   background: var(--gob-active-bg);
+}
+
+/* The lasso's palette is the longest: it scrolls where the pane is too small for
+   it, and beside a short pane it leaves Undo to the bar, which has it too. */
+.finenotes-note-palette[data-tool="lasso"] {
+  overflow: auto;
+}
+
+.finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"]) {
+  max-height: calc(100% - 136px);
+}
+
+/* Scrolled or not, Done stays at hand. */
+.finenotes-note-palette[data-tool="lasso"] > .finenotes-note-done {
+  position: sticky;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  flex: none;
+}
+
+@media (max-height: 900px) {
+  .finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"])
+    > .is-history {
+    display: none;
+  }
+
+  .finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"])
+    > .finenotes-note-palette-group.is-history
+    + .finenotes-note-palette-group {
+    padding-top: 0;
+    border-top: 0;
+  }
 }
 
 .finenotes-note-palette-group.is-history button.clickable-icon.finenotes-note-button {
