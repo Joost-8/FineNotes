@@ -43,6 +43,16 @@ describe("an open curve's three points", () => {
     expect(at[9]).toBeCloseTo(crooked[crooked.length - 2], 6);
   });
 
+  it("leaves a nearly closed curve, and pieces of other shapes, to the bend of one stretch", () => {
+    const ring = flat(arcPoints(300, 300, 100, 0.1, Math.PI * 2 - 0.2));
+    expect(arcHandlesAt(ring)).toBeNull();
+    expect(pointHandles("arc", ring)?.curve).toBeDefined();
+    expect(pointHandles("cloud", crooked)?.arc).toBeUndefined();
+    expect(pointHandles("arc", crooked)?.arc).toBe(true);
+    // The longest arc the recogniser makes is still carried whole.
+    expect(arcHandlesAt(flat(arcPoints(300, 300, 100, 0, (Math.PI * 5) / 3)))).not.toBeNull();
+  });
+
   it("the middle is the middle when the samples are even in number", () => {
     const pts = flat([-5, -3, -1, 1, 3, 5].map((y) => ({ x: y * y * 4, y: y * 20 })));
     const at = arcHandlesAt(pts)!;

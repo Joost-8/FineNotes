@@ -29,6 +29,13 @@ const LAST = 4;
  */
 const MIN_HEIGHT = 4;
 
+/**
+ * No point of the curve moves more than this many times as far as the ring
+ * dragged. A drawn arc stays under 1.5; a nearly closed one, its ends side by
+ * side, would fling its far side off the page.
+ */
+const MAX_WEIGHT = 2.5;
+
 /** This near the spot that makes both sides the same, a ring goes there: screen px. */
 const EVEN_PX = 8;
 
@@ -39,8 +46,8 @@ function round2(value: number): number {
 /**
  * Where the five handles of the open curve `pts` sit (x, y, …): evenly by
  * sample, between two samples where it falls there, so the middle of a curve
- * with an even number of samples is its middle. Null when the curve is too
- * flat to be carried by three points.
+ * with an even number of samples is its middle. Null when three points cannot
+ * carry the curve: it is too flat, or its ends nearly meet.
  */
 export function arcHandlesAt(pts: readonly number[]): number[] | null {
   const last = Math.floor(pts.length / POINT_STRIDE) - 1;
@@ -55,7 +62,22 @@ export function arcHandlesAt(pts: readonly number[]): number[] | null {
       at.push(a + (pts[(i + 1) * POINT_STRIDE + axis] - a) * f);
     }
   }
-  return at.every(Number.isFinite) && height(ringsOf(at)) >= MIN_HEIGHT ? at : null;
+  if (!at.every(Number.isFinite)) return null;
+  const rings = ringsOf(at);
+  if (height(rings) < MIN_HEIGHT) return null;
+  for (let i = 0; i + 1 < pts.length; i += POINT_STRIDE) {
+    const weights = weightsOf(rings, { x: pts[i], y: pts[i + 1] });
+    if (weights.some((w) => Math.abs(w) > MAX_WEIGHT)) return null;
+  }
+  return at;
+}
+
+/** How much of each ring's move `p` takes: its barycentric weights in their triangle. */
+function weightsOf([a, m, b]: [Pt, Pt, Pt], p: Pt): [number, number, number] {
+  const area = cross(a, m, b);
+  const wb = cross(a, m, p) / area;
+  const wm = cross(a, p, b) / area;
+  return [1 - wb - wm, wm, wb];
 }
 
 function pointAt(at: readonly number[], handle: number): Pt {
@@ -102,17 +124,11 @@ export function dragArc(
   const old = ringsOf(at);
   const now: [Pt, Pt, Pt] = [...old];
   now[handle / 2] = to;
-  const [a, m, b] = old;
-  const area = cross(a, m, b);
-  if (area === 0 || height(now) < MIN_HEIGHT) return null;
+  if (height(old) === 0 || height(now) < MIN_HEIGHT) return null;
   const out = pts.slice();
   for (let i = 0; i + 1 < pts.length; i += POINT_STRIDE) {
     const p = { x: pts[i], y: pts[i + 1] };
-    // How much of each ring's move this point takes (its barycentric weights).
-    const wb = cross(a, m, p) / area;
-    const wm = cross(a, p, b) / area;
-    const wa = 1 - wb - wm;
-    const w = [wa, wm, wb][handle / 2];
+    const w = weightsOf(old, p)[handle / 2];
     // The other two rings stay to the last digit.
     if (Math.abs(w) < 1e-9) continue;
     out[i] = round2(p.x + (to.x - old[handle / 2].x) * w);
