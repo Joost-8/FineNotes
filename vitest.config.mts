@@ -52,6 +52,7 @@ export default defineConfig({
         "src/model/reserved-swatch.ts",
         "src/model/cover-picture.ts",
         "src/model/cover-image.ts",
+        "src/model/add-cover.ts",
         "src/model/my-covers.ts",
         "src/model/synced-pens.ts",
         "src/model/saved-laser.ts",
