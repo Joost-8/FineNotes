@@ -7,10 +7,11 @@
  * was short and no finger slid; a pen landing voids it. Its size is the most
  * fingers that were down at once. Two taps of the same size, close in time
  * and place, make a double tap; the second tap then starts afresh, so a
- * triple tap is one double tap and a stray single, never two. With
- * "Tap once" chosen (discussion #522) a sure tap is told by itself instead; a
- * doubtful one (`sure`) still needs its second, so a resting hand, a small
- * pinch or a gesture of the system's never undoes by itself.
+ * triple tap is one double tap and a stray single, never two. Where a single
+ * tap does something (discussion #522, `TapMode`) a sure tap is told by itself:
+ * at once, or after the wait for a second when a double tap does something
+ * else. A doubtful one (`sure`) still needs its second, so a resting hand, a
+ * small pinch or a gesture of the system's never acts by itself.
  *
  * A finger the browser cancels counts as lifted. On Android the system claims
  * three-finger touches for its own gestures (a three-finger screenshot swipe,
@@ -23,6 +24,7 @@
  */
 
 import { PALM_CONTACT_PX } from "./finger-hold";
+import type { TapMode } from "./finger-tap-action";
 
 /** A tap lasts at most this long, first finger down to last finger up. */
 export const MULTI_TAP_MAX_MS = 300;
@@ -98,16 +100,20 @@ export class MultiFingerTap {
   private group: Group | null = null;
   /** The last finished tap, waiting for its partner. */
   private last: Tap | null = null;
+  /** `last` is a single tap that counts unless a second follows: calls off its timer. */
+  private waiting: (() => void) | null = null;
 
   constructor(
-    /** A double tap (or, with `single`, a tap) with this many fingers (2 or 3) was made. */
-    private readonly onTap: (fingers: number) => void,
+    /** A tap (`count` 1) or a double tap (2) with this many fingers (2 or more) was made. */
+    private readonly onTap: (fingers: number, count: 1 | 2) => void,
     /** Every finished group of two or more fingers, and what it was. */
     private readonly onReport?: (report: TapReport) => void,
-    /** One tap is enough, read live (discussion #522). */
-    private readonly single: () => boolean = () => false,
+    /** Which taps count for this many fingers, read live (discussion #522). */
+    private readonly mode: (fingers: number) => TapMode = () => "double",
     /** When a pen last did anything, on the fingers' clock; `null` before the first. */
     private readonly lastPenAt: () => number | null = () => null,
+    /** Run `fn` after `ms`; the answer calls it off. */
+    private readonly later: (fn: () => void, ms: number) => () => void = () => () => undefined,
   ) {}
 
   /** A finger landed, `contact` CSS px wide (0 unknown). */
@@ -142,6 +148,7 @@ export class MultiFingerTap {
     group.drift = Math.max(group.drift, Math.hypot(x - touch.x0, y - touch.y0));
     if (group.drift > MULTI_TAP_SLOP_PX) {
       group.slid = true;
+      this.release();
       this.last = null;
     }
   }
@@ -176,7 +183,22 @@ export class MultiFingerTap {
    */
   penDown(): void {
     if (this.group) this.group.pen = true;
+    this.stop();
+  }
+
+  /** Forget a tap still waiting for its partner. */
+  stop(): void {
+    this.waiting?.();
+    this.waiting = null;
     this.last = null;
+  }
+
+  /** No second tap came: the waiting one was a single tap. */
+  private release(): void {
+    const tap = this.last;
+    if (!this.waiting || !tap) return;
+    this.stop();
+    this.onTap(tap.fingers, 1);
   }
 
   /**
@@ -200,7 +222,7 @@ export class MultiFingerTap {
     const group = this.group;
     if (!group) return;
     this.group = null;
-    this.last = null;
+    this.stop();
     this.report(group, t - group.start, "stale");
   }
 
@@ -215,22 +237,31 @@ export class MultiFingerTap {
    */
   private settle(tap: Tap | null): boolean {
     const last = this.last;
-    this.last = null;
-    if (!tap || tap.fingers < 2) return false;
-    if (tap.sure && this.single()) {
-      this.onTap(tap.fingers);
-      return false;
-    }
-    if (
-      last &&
+    const paired =
+      tap !== null &&
+      last !== null &&
       last.fingers === tap.fingers &&
       tap.start - last.end <= DOUBLE_TAP_GAP_MS &&
-      Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE_PX
-    ) {
-      this.onTap(tap.fingers);
+      Math.hypot(tap.x - last.x, tap.y - last.y) <= DOUBLE_TAP_DISTANCE_PX;
+    if (!paired) this.release();
+    this.stop();
+    if (!tap || tap.fingers < 2) return false;
+    const mode = this.mode(tap.fingers);
+    if (tap.sure && mode === "single") {
+      this.onTap(tap.fingers, 1);
+      return false;
+    }
+    if (paired) {
+      this.onTap(tap.fingers, mode === "single" ? 1 : 2);
       return true;
     }
     this.last = tap;
+    if (tap.sure && mode === "both") {
+      // Fingers down again by then may be the second tap: their lift settles it.
+      this.waiting = this.later(() => {
+        if (!this.group) this.release();
+      }, DOUBLE_TAP_GAP_MS);
+    }
     return false;
   }
 }

@@ -737,8 +737,10 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           this.toolbar?.setFingerDrawing(false);
           this.syncFingerScroll();
         },
-        fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
-        fingerUndoOnce: () => plugin.settings.fingerUndoOnce === true,
+        fingerTaps: () => ({
+          once: plugin.settings.twoFingerTap,
+          twice: plugin.settings.twoFingerDoubleTap,
+        }),
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,

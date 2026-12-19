@@ -1970,7 +1970,7 @@
   "settings.savedPens.restoreMessage": "Vaše uložená pera budou nahrazena původními osmi pery FineNotes.",
   "settings.savedPens.restore": "Obnovit",
   "settings.savedPens.penLabel": "Pero {number}: {label}",
-  "settings.fingerTapUndo.desc": "Třemi prsty znovu.",
+  "settings.fingerTap.twiceLine": "Třemi prsty znovu.",
   "settings.textDragSize.name": "Velikost textových polí tažením",
   "settings.textDragSize.info": "S nástrojem Text táhněte po stránce a nakreslete velikost nového textového pole. Vypnuto: každé nové pole se přizpůsobí textu, jak píšete. Klepnutí pole vytvoří v obou případech.",
   "settings.customColors.name": "Vlastní barvy",

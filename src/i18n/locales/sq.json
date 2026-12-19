@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "Stilolapsat e tu të ruajtur zëvendësohen me tetë të FineNotes.",
   "settings.savedPens.restore": "Rikthe",
   "settings.savedPens.penLabel": "Stilolapsi {number}: {label}",
-  "settings.fingerTapUndo.desc": "Tre gishta ribëjnë.",
+  "settings.fingerTap.twiceLine": "Tre gishta ribëjnë.",
   "settings.textDragSize.name": "Tërhiq për madhësinë e kutive të tekstit",
   "settings.textDragSize.info": "Me veglën Tekst, tërhiq në faqe për të vizatuar madhësinë e një kutie të re teksti. Joaktive, çdo kuti e re përshtatet me tekstin ndërsa shkruan. Një prekje krijon kuti në të dyja rastet.",
   "settings.customColors.name": "Ngjyra të personalizuara",

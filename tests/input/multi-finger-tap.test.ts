@@ -59,7 +59,7 @@ describe("MultiFingerTap", () => {
     const tap = new MultiFingerTap(
       (fingers) => fired.push(fingers),
       (report) => outcomes.push(report.outcome),
-      () => true,
+      () => "single",
     );
     let end = tapAt(tap, 2, 1000);
     end = tapAt(tap, 2, end + 100, { id0: 10 });
@@ -88,7 +88,7 @@ describe("MultiFingerTap", () => {
       new MultiFingerTap(
         (fingers) => fired.push(fingers),
         undefined,
-        () => true,
+        () => "single",
         () => pen,
       );
     const twice = (one: (tap: MultiFingerTap, t: number, id0: number) => void): number[][] => {
@@ -134,6 +134,55 @@ describe("MultiFingerTap", () => {
     fired.length = 0;
     tapAt(tap, 5, 5000);
     expect(fired).toEqual([]);
+  });
+
+  it("where a double tap does something else, a single one waits for it (#522)", () => {
+    const fired: string[] = [];
+    let due: (() => void) | null = null;
+    const tap = new MultiFingerTap(
+      (fingers, count) => fired.push(`${fingers}x${count}`),
+      undefined,
+      () => "both",
+      undefined,
+      (fn) => {
+        due = fn;
+        return () => {
+          due = null;
+        };
+      },
+    );
+    const timeUp = (): void => due?.();
+    // One tap: told once the wait is over, and once only.
+    let end = tapAt(tap, 2, 1000);
+    expect(fired).toEqual([]);
+    timeUp();
+    expect(fired).toEqual(["2x1"]);
+    expect(due).toBeNull();
+    // Two: the double tap alone.
+    end = tapAt(tap, 2, end + 1000, { id0: 10 });
+    end = tapAt(tap, 2, end + 100, { id0: 20 });
+    expect(fired).toEqual(["2x1", "2x2"]);
+    expect(due).toBeNull();
+    // The second still down when the wait ends: its lift settles it.
+    end = tapAt(tap, 2, end + 1000, { id0: 30 });
+    tap.down(40, 200, 300, end + 300);
+    tap.down(41, 260, 300, end + 310);
+    timeUp();
+    expect(fired).toHaveLength(2);
+    tap.up(40, end + 400);
+    tap.up(41, end + 405);
+    expect(fired).toEqual(["2x1", "2x2", "2x2"]);
+    // A scroll right after the tap: the tap was a single one.
+    end = tapAt(tap, 2, end + 2000, { id0: 50 });
+    tap.down(60, 200, 300, end + 100);
+    tap.move(60, 200 + MULTI_TAP_SLOP_PX + 1, 300);
+    expect(fired.slice(3)).toEqual(["2x1"]);
+    tap.up(60, end + 200);
+    // The pen comes down during the wait: it was the writing hand.
+    tapAt(tap, 2, end + 2000, { id0: 70 });
+    tap.penDown();
+    expect(due).toBeNull();
+    expect(fired).toHaveLength(4);
   });
 
   it("reports a three-finger double tap", () => {

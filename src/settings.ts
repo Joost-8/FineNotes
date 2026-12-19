@@ -163,6 +163,7 @@ import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { StylusClickAction } from "./input/stylus-click";
+import { fingerTapNames } from "./view/finger-tap-names";
 import { learnWindow } from "./recognition/hwr/learn-window-model";
 import { lookPaletteNames, lookPaletteOf, lookStyleNames, lookStyleOf } from "./model/look";
 import { EINK_CHOICES, type EinkChoice, parseEinkChoice } from "./model/eink";
@@ -234,17 +235,6 @@ function readerNames() {
   } as const;
 }
 
-type FingerUndo = "twice" | "once" | "off";
-
-/** How two fingers undo: two taps, as in Goodnotes, one, or not at all (discussion #522). */
-function fingerUndoChoices(): Record<FingerUndo, string> {
-  return {
-    twice: t("settings.fingerUndo.twice"),
-    once: t("settings.fingerUndo.once"),
-    off: t("common.off"),
-  };
-}
-
 /** "Updates": how a newer FineNotes is told, as its dropdown names the choices. */
 function updateChoices() {
   return {
@@ -252,12 +242,6 @@ function updateChoices() {
     dot: t("settings.updates.dot"),
     off: t("common.off"),
   } as const;
-}
-
-/** The "Undo with two fingers" choice its two stored switches add up to. */
-function fingerUndoOf(settings: GoodObsidianSettings): FingerUndo {
-  if (settings.fingerTapUndo === false) return "off";
-  return settings.fingerUndoOnce ? "once" : "twice";
 }
 
 /** The "Updates" choice the two stored switches add up to. */
@@ -982,7 +966,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
 
   override getControlValue(key: string): unknown {
     if (key === "checkForUpdates") return updateChoiceOf(this.plugin.settings);
-    if (key === "fingerTapUndo") return fingerUndoOf(this.plugin.settings);
     if (key === "handwritingOnDevice") {
       return handwritingReaderOf(this.plugin.settings, this.ownModelHere());
     }
@@ -1012,14 +995,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       this.plugin.updates.changed();
       if (on) void this.plugin.updates.check();
       this.update();
-      return;
-    }
-    if (key === "fingerTapUndo") {
-      // One choice, two switches: whether fingers undo, and whether one tap does.
-      // Its tip's own switch (`setSetting`) says only on or off.
-      this.plugin.settings.fingerTapUndo = value !== "off" && value !== false;
-      if (typeof value === "string") this.plugin.settings.fingerUndoOnce = value === "once";
-      await this.plugin.saveSettings();
       return;
     }
     if (key === "handwritingOnDevice") {
@@ -1278,13 +1253,23 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
         [
           this.art(
             dropdown(
-              "fingerTapUndo",
-              t("settings.fingerUndo.name"),
-              t("settings.fingerTapUndo.desc"),
-              fingerUndoChoices(),
-              ["undo", "redo", "gesture", "fingers", "tap", "double tap", "single tap"],
+              "twoFingerDoubleTap",
+              t("settings.fingerTap.twiceName"),
+              t("settings.fingerTap.twiceLine"),
+              fingerTapNames(),
+              ["undo", "redo", "gesture", "fingers", "tap", "double tap", "tool", "eraser"],
             ),
-            "undo",
+            "fingerDoubleTap",
+          ),
+          this.art(
+            dropdown(
+              "twoFingerTap",
+              t("settings.fingerTap.onceName"),
+              t("settings.fingerTap.onceLine"),
+              fingerTapNames(),
+              ["undo", "gesture", "fingers", "single tap", "tool", "eraser", "switch"],
+            ),
+            "fingerTap",
           ),
           this.art(
             toggle(

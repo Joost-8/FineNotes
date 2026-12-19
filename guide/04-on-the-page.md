@@ -129,10 +129,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 
 - **Id:** `fingerTapUndo`
 - **What:** Double tap with two fingers to undo; with three fingers to redo. A readout says what was undone, or "Nothing to undo".
-- **Where:** Anywhere on the page. Settings › "Undo with two fingers".
+- **Where:** Anywhere on the page. Settings › Writing › "Two-finger double tap".
 - **Notes:** touch only
 - **Words:** undo, redo, two finger tap, three finger tap, gesture undo
-- **Settings:** `fingerTapUndo`
+- **Settings:** `twoFingerDoubleTap`
 - **Tip:** `undo`
 
 ### Hold a finger for Paste, Text box, Comment, Select all

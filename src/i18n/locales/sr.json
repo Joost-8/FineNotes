@@ -1883,7 +1883,7 @@
   "settings.savedPens.restoreMessage": "Ваша сачувана пера замењују се FineNotes-ових осам.",
   "settings.savedPens.restore": "Врати",
   "settings.savedPens.penLabel": "Перо {number}: {label}",
-  "settings.fingerTapUndo.desc": "Три прста понављају.",
+  "settings.fingerTap.twiceLine": "Три прста понављају.",
   "settings.textDragSize.name": "Превуци да одредиш величину оквира за текст",
   "settings.textDragSize.info": "Алатком за текст превуците по страници да нацртате величину новог оквира за текст. Када је искључено, сваки нови оквир се прилагођава тексту док куцате. Додир у оба случаја прави оквир.",
   "settings.customColors.name": "Прилагођене боје",

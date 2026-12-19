@@ -1709,7 +1709,7 @@
   "settings.savedPens.restoreMessage": "ปากกาที่คุณบันทึกไว้จะถูกแทนที่ด้วยปากกาแปดด้ามของ FineNotes",
   "settings.savedPens.restore": "คืนค่า",
   "settings.savedPens.penLabel": "ปากกา {number}: {label}",
-  "settings.fingerTapUndo.desc": "แตะสามนิ้วเพื่อทำซ้ำ",
+  "settings.fingerTap.twiceLine": "แตะสามนิ้วเพื่อทำซ้ำ",
   "settings.textDragSize.name": "ลากเพื่อกำหนดขนาดกล่องข้อความ",
   "settings.textDragSize.info": "เมื่อใช้เครื่องมือข้อความ ให้ลากบนหน้าเพื่อกำหนดขนาดของกล่องข้อความใหม่ เมื่อปิด กล่องใหม่ทุกกล่องจะขยายพอดีกับข้อความที่คุณพิมพ์ การแตะจะสร้างกล่องได้ไม่ว่าจะตั้งแบบไหน",
   "settings.customColors.name": "สีกำหนดเอง",

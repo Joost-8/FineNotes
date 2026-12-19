@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "আপনার সংরক্ষিত কলমের জায়গায় FineNotes-এর নিজস্ব আটটি আসবে।",
   "settings.savedPens.restore": "ফিরিয়ে আনুন",
   "settings.savedPens.penLabel": "কলম {number}: {label}",
-  "settings.fingerTapUndo.desc": "তিন আঙুলে রিডু।",
+  "settings.fingerTap.twiceLine": "তিন আঙুলে রিডু।",
   "settings.textDragSize.name": "টেনে টেক্সট বক্সের আকার ঠিক করুন",
   "settings.textDragSize.info": "টেক্সট টুল দিয়ে পাতায় টেনে নতুন টেক্সট বক্সের আকার আঁকুন। বন্ধ থাকলে প্রতিটি নতুন বক্স টাইপ করার সাথে সাথে লেখার মাপে বসে। ট্যাপ করলে দুই ক্ষেত্রেই বক্স তৈরি হয়।",
   "settings.customColors.name": "নিজস্ব রং",

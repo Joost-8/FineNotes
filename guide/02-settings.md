@@ -61,15 +61,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `savedPens`
 - **Tip:** `savedPens`
 
-### Undo with two fingers
+### Two-finger tap and double tap
 
 - **Id:** `settingFingerUndo`
-- **What:** Double-tap with two fingers to undo; with three fingers to redo. On by default. Tap once makes a single tap do the same, but right after the pen, or when the fingers moved, it still waits for a second tap; Off switches both off.
-- **Where:** Settings › Writing › Undo with two fingers
+- **What:** What a tap and a double tap with two fingers do: Nothing, Undo, Redo, Last tool, Pen, Highlighter, Eraser, Lasso, Text, Shapes or Hand. By default a double tap undoes and a single tap does nothing. With a tool chosen, the same tap again goes back to the tool before. Three fingers redo, with one tap where a single two-finger tap undoes, else with two; with both set to Nothing they do nothing. A single tap right after the pen, or with fingers that moved, waits for a second one. Where the two do different things, a single tap acts a moment later, in case a second follows.
+- **Where:** Settings › Writing › Two-finger double tap / Two-finger tap
 - **Notes:** Does nothing while the notebook is read-only.
-- **Words:** two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo
+- **Words:** two finger tap, double tap undo, single tap undo, three finger redo, finger undo, gesture undo, switch tool, tap for eraser, gesture eraser, change gesture
 - **Seen as:** two finger double tap does not undo, accidental undo
-- **Settings:** `fingerTapUndo`, `fingerUndoOnce`
+- **Settings:** `twoFingerTap`, `twoFingerDoubleTap`
 - **Tip:** `undo`
 
 ### Lasso takes what it touches

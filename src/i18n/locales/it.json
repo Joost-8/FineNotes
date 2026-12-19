@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "Le tue penne salvate vengono sostituite dalle otto di FineNotes.",
   "settings.savedPens.restore": "Ripristina",
   "settings.savedPens.penLabel": "Penna {number}: {label}",
-  "settings.fingerTapUndo.desc": "Con tre dita si ripristina.",
+  "settings.fingerTap.twiceLine": "Con tre dita si ripristina.",
   "settings.textDragSize.name": "Trascina per dimensionare le caselle di testo",
   "settings.textDragSize.info": "Con lo strumento Testo, trascina sulla pagina per disegnare la dimensione di una nuova casella di testo. Disattivato, ogni nuova casella si adatta al testo mentre scrivi. Un tocco crea comunque una casella.",
   "settings.customColors.name": "Colori personalizzati",

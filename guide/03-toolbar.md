@@ -587,7 +587,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Where:** Toolbar › Undo / Redo; Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z or Ctrl+Y; two-finger double-tap undoes, three-finger redoes.
 - **Notes:** (keys on desktop; two-finger/three-finger double tap on touch is a separate gesture)
 - **Words:** undo, redo, take back, oops, ctrl z, cmd z, go back, mistake
-- **Settings:** `fingerTapUndo`
+- **Settings:** `twoFingerDoubleTap`
 - **Tip:** `undo`
 
 ### Full screen

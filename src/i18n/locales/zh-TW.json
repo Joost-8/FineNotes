@@ -1709,7 +1709,7 @@
   "settings.savedPens.restoreMessage": "你已儲存的筆會被 FineNotes 內建的八支筆取代。",
   "settings.savedPens.restore": "還原",
   "settings.savedPens.penLabel": "筆 {number}：{label}",
-  "settings.fingerTapUndo.desc": "三指點兩下則重做。",
+  "settings.fingerTap.twiceLine": "三指點兩下則重做。",
   "settings.textDragSize.name": "拖移以決定文字方塊大小",
   "settings.textDragSize.info": "使用文字工具時，在頁面上拖移即可畫出新文字方塊的大小。關閉時，每個新方塊都會隨你輸入的文字調整大小。不論開關，輕點都能建立方塊。",
   "settings.customColors.name": "自訂顏色",

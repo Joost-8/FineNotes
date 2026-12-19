@@ -59,10 +59,36 @@ describe("the undo notice", () => {
 
   it("names the step for a finger double tap too, once", () => {
     const s = surface({ label: "Erase" }, null);
-    run(s, "tapUndoes", 2);
+    run(s, "multiTap", 2, 2);
     expect(s.flashReadout).toHaveBeenCalledTimes(1);
     expect(s.flashReadout).toHaveBeenCalledWith("Undid: Erase", expect.any(Number));
-    run(s, "tapUndoes", 3);
+    run(s, "multiTap", 3, 2);
     expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to redo");
+  });
+
+  it("a tap set to a tool takes it, names it, and goes back on the next one (#522)", () => {
+    const s = surface(null, null);
+    const setTool = vi.fn((tool: string) => {
+      s.toolBefore = (s.toolState as { tool: string }).tool;
+      (s.toolState as { tool: string }).tool = tool;
+    });
+    let locked = false;
+    Object.assign(s, {
+      toolState: { tool: "text" },
+      toolBefore: null,
+      drawingTool: "pen",
+      setTool,
+      callbacks: { fingerTaps: () => ({ once: "eraser", twice: "undo" }), isLocked: () => locked },
+    });
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "eraser" });
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Eraser");
+    run(s, "multiTap", 2, 1);
+    expect(s.toolState).toEqual({ tool: "text" });
+    run(s, "multiTap", 2, 2);
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Nothing to undo");
+    locked = true;
+    run(s, "multiTap", 2, 1);
+    expect(setTool).toHaveBeenCalledTimes(2);
   });
 });

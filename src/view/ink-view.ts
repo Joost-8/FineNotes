@@ -5541,8 +5541,10 @@ export class InkView extends TextFileView {
         pencilTilt: () => this.settings.pencilTilt === true,
         predictInk: () => this.settings.predictInk === true,
         textDragSize: () => this.settings.textDragSize === true,
-        fingerTapUndo: () => this.settings.fingerTapUndo !== false,
-        fingerUndoOnce: () => this.settings.fingerUndoOnce === true,
+        fingerTaps: () => ({
+          once: this.settings.twoFingerTap,
+          twice: this.settings.twoFingerDoubleTap,
+        }),
         lassoAnyPart: () => this.settings.lassoTouches !== false,
         onlyStylusMode: () => this.plugin.stylusOnly,
         fingerDrawing: () => this.plugin.fingerDrawing,

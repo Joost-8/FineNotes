@@ -1765,7 +1765,7 @@
   "settings.savedPens.restoreMessage": "Tavas saglabātās pildspalvas tiks aizstātas ar FineNotes astoņām pildspalvām.",
   "settings.savedPens.restore": "Atjaunot",
   "settings.savedPens.penLabel": "Pildspalva {number}: {label}",
-  "settings.fingerTapUndo.desc": "Trīs pirksti atkārto.",
+  "settings.fingerTap.twiceLine": "Trīs pirksti atkārto.",
   "settings.textDragSize.name": "Vilkt, lai noteiktu teksta lodziņa izmēru",
   "settings.textDragSize.info": "Ar teksta rīku velc lappusē, lai uzzīmētu jaunā teksta lodziņa izmēru. Izslēgts: katrs jauns lodziņš pielāgojas tekstam, kamēr raksti. Pieskāriens izveido lodziņu abos gadījumos.",
   "settings.customColors.name": "Pielāgotas krāsas",

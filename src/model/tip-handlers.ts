@@ -32,8 +32,8 @@ export const TIP_HANDLERS = {
   // Start here.
   hold: [`${SURFACE}#snapHeldStroke`],
   scribble: [`${SURFACE}#scribbleErase`, "src/ink/scribble.ts#detectScribble"],
-  undo: [`${SURFACE}#tapUndoes`],
-  redoThree: [`${SURFACE}#tapUndoes`],
+  undo: [`${SURFACE}#multiTap`],
+  redoThree: [`${SURFACE}#multiTap`],
   circleLasso: [`${SURFACE}#noteCircleLoop`, `${SURFACE}#watchCircleHold`],
   pullPage: ["src/canvas/page-layout.ts#pullAddAllowed"],
   fillScreen: [`${SURFACE}#zoomOnDoubleTap`],

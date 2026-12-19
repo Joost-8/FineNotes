@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "De lagrede pennene dine erstattes av FineNotes' egne åtte.",
   "settings.savedPens.restore": "Gjenopprett",
   "settings.savedPens.penLabel": "Penn {number}: {label}",
-  "settings.fingerTapUndo.desc": "Tre fingre gjør om.",
+  "settings.fingerTap.twiceLine": "Tre fingre gjør om.",
   "settings.textDragSize.name": "Dra for å velge størrelse på tekstbokser",
   "settings.textDragSize.info": "Med tekstverktøyet drar du på siden for å tegne størrelsen på en ny tekstboks. Av: hver nye boks tilpasses teksten mens du skriver. Et trykk lager en boks uansett.",
   "settings.customColors.name": "Egne farger",

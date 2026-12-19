@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "قلم‌های ذخیره‌شدهٔ شما با هشت قلم خود FineNotes جایگزین می‌شوند.",
   "settings.savedPens.restore": "بازگرداندن",
   "settings.savedPens.penLabel": "قلم {number}: {label}",
-  "settings.fingerTapUndo.desc": "سه انگشت بازانجام می‌دهد.",
+  "settings.fingerTap.twiceLine": "سه انگشت بازانجام می‌دهد.",
   "settings.textDragSize.name": "کشیدن برای اندازهٔ کادر متن",
   "settings.textDragSize.info": "با ابزار متن، روی صفحه بکشید تا اندازهٔ کادر متن تازه را مشخص کنید. در حالت خاموش، هر کادر تازه هنگام تایپ به اندازهٔ متنش می‌شود. یک لمس در هر حالت کادری می‌سازد.",
   "settings.customColors.name": "رنگ‌های دلخواه",

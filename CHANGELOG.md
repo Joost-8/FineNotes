@@ -10,7 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
-- **Undo with one tap** (discussion #522): Settings › Writing › Undo with two fingers can be set to Tap once, so a single tap with two fingers undoes and with three redoes. It starts at Tap twice, as before.
+- **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
 

@@ -12,6 +12,7 @@
  * (`--art-*`, from {@link artStateOf}).
  */
 
+import { FINGER_TAP_ACTIONS } from "../input/finger-tap-action";
 import { SIZES } from "../constants";
 import { DARK_PAPER, LIGHT_PAPER } from "../canvas/backdrop";
 import { nightColor, nightRule } from "../canvas/night";
@@ -128,6 +129,58 @@ export function paletteClass(palette: string): string {
 
 /** A line of handwriting, roughly 30 wide, for a `g` to place. */
 const WORD = "M0 8c3-9 5-9 7-2s4 6 6-1 5-5 6 0 3 5 5 1 4-5 6-2";
+
+/** Two fingers tapping, and what `key`'s tap does beside them: undo, redo, or a tool. */
+function fingerTapArt(key: "once" | "twice"): ArtShape[] {
+  const tools = FINGER_TAP_ACTIONS.filter((a) => a !== "none" && a !== "undo" && a !== "redo");
+  const some = `${key}=undo|redo|${tools.join("|")}`;
+  const arrow = ["M49 15L44 20L49 25", "M44 20H54.5A6.5 6.5 0 0 1 54.5 33H49"];
+  return [
+    PAPER,
+    // A hand with two fingers down: 2-beat tap dip + pulsing tap dots.
+    group("ga-hand-group", [
+      path(
+        "ga-hand-fill",
+        "M16.5 19.2A2 2 0 0 1 20.5 19.2V25.5V18.2A2 2 0 0 1 24.5 18.2V26A1.8 1.8 0 0 1 28.1 26V27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6Z",
+      ),
+      path("ga-hand-outline", "M16.5 27V19.2A2 2 0 0 1 20.5 19.2V25.8"),
+      path("ga-hand-outline", "M20.5 25.5V18.2A2 2 0 0 1 24.5 18.2V26.2"),
+      path("ga-hand-outline", "M24.5 26A1.8 1.8 0 0 1 28.1 26V28"),
+      path(
+        "ga-hand-outline",
+        "M28.1 27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6V27",
+      ),
+    ]),
+    dot("ga-finger", 18.5, 14.2, 1.55, some),
+    dot("ga-finger", 22.5, 13.2, 1.55, some),
+    group(
+      "ga-undo-arrow",
+      arrow.map((d) => path("ga-accent-line", d)),
+      `${key}=undo`,
+    ),
+    group(
+      "ga-undo-arrow",
+      arrow.map((d) => path("ga-line", d)),
+      `${key}=none`,
+    ),
+    group(
+      "ga-undo-arrow",
+      [
+        path("ga-accent-line", "M52 15L57 20L52 25"),
+        path("ga-accent-line", "M57 20H46.5A6.5 6.5 0 0 0 46.5 33H52"),
+      ],
+      `${key}=redo`,
+    ),
+    group(
+      "ga-undo-arrow",
+      [
+        path("ga-accent-line", "M44 33L45.2 28.2L55.6 17.8A2.5 2.5 0 0 1 59.2 21.4L48.8 31.8Z"),
+        path("ga-accent-line", "M53 20.4L56.6 24"),
+      ],
+      `${key}=${tools.join("|")}`,
+    ),
+  ];
+}
 
 /**
  * The drawings, by setting. Rows that cannot be drawn (a folder, a key) get a
@@ -264,41 +317,8 @@ export const ART = {
       "tool=select",
     ),
   ],
-  undo: [
-    PAPER,
-    // A hand with two fingers down: 2-beat tap dip + pulsing tap dots.
-    group("ga-hand-group", [
-      path(
-        "ga-hand-fill",
-        "M16.5 19.2A2 2 0 0 1 20.5 19.2V25.5V18.2A2 2 0 0 1 24.5 18.2V26A1.8 1.8 0 0 1 28.1 26V27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6Z",
-      ),
-      path("ga-hand-outline", "M16.5 27V19.2A2 2 0 0 1 20.5 19.2V25.8"),
-      path("ga-hand-outline", "M20.5 25.5V18.2A2 2 0 0 1 24.5 18.2V26.2"),
-      path("ga-hand-outline", "M24.5 26A1.8 1.8 0 0 1 28.1 26V28"),
-      path(
-        "ga-hand-outline",
-        "M28.1 27.4A1.7 1.7 0 0 1 31.5 27.6V32.2A6.8 6.8 0 0 1 24.7 39H20.6C18 39 15.8 37.8 14.4 35.8L11.8 32.2A1.85 1.85 0 0 1 14.8 30L16.5 31.6V27",
-      ),
-    ]),
-    dot("ga-finger", 18.5, 14.2, 1.55, "undo=on"),
-    dot("ga-finger", 22.5, 13.2, 1.55, "undo=on"),
-    group(
-      "ga-undo-arrow",
-      [
-        path("ga-accent-line", "M49 15L44 20L49 25"),
-        path("ga-accent-line", "M44 20H54.5A6.5 6.5 0 0 1 54.5 33H49"),
-      ],
-      "undo=on",
-    ),
-    group(
-      "ga-undo-arrow",
-      [
-        path("ga-line", "M49 15L44 20L49 25"),
-        path("ga-line", "M44 20H54.5A6.5 6.5 0 0 1 54.5 33H49"),
-      ],
-      "undo=off",
-    ),
-  ],
+  fingerDoubleTap: fingerTapArt("twice"),
+  fingerTap: fingerTapArt("once"),
   lasso: [
     PAPER,
     { tag: "ellipse", cls: "ga-dash ga-lasso-loop", attrs: { cx: 29, cy: 24, rx: 20, ry: 14 } },
@@ -665,7 +685,8 @@ export function artStateOf(
       sstatus: YES_NO(settings.simpleLook && settings.simpleLookShow.includes("statusBar")),
       updates: extra.updates,
       tool,
-      undo: YES_NO(settings.fingerTapUndo),
+      twice: settings.twoFingerDoubleTap,
+      once: settings.twoFingerTap,
       lasso: YES_NO(settings.lassoTouches),
       drag: YES_NO(settings.textDragSize),
       barrel: settings.barrelButton,
@@ -718,7 +739,8 @@ const ART_STATE_KEY: Partial<Record<ArtId, string>> = {
   barrel: "barrel",
   stylusClick: "click",
   tilt: "tilt",
-  undo: "undo",
+  fingerDoubleTap: "twice",
+  fingerTap: "once",
   lasso: "lasso",
   textDrag: "drag",
   ownFolder: "own",
@@ -758,7 +780,10 @@ export function paintArt(root: HTMLElement, state: ArtState): void {
     svg.classList.toggle("is-barrel-held", id === "barrel" && val !== "none");
     svg.classList.toggle("is-barrel-none", id === "barrel" && val === "none");
     svg.classList.toggle("is-click-none", id === "stylusClick" && val === "none");
-    svg.classList.toggle("is-undo-on", id === "undo" && val === "on");
+    svg.classList.toggle(
+      "is-undo-on",
+      (id === "fingerDoubleTap" || id === "fingerTap") && val !== "none",
+    );
     svg.classList.toggle("is-lasso-on", id === "lasso" && val === "on");
     svg.classList.toggle("is-drag-on", id === "textDrag" && val === "on");
     svg.classList.toggle("is-own-on", id === "ownFolder" && val === "on");

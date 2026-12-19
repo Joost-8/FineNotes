@@ -170,7 +170,7 @@ class Rig {
             onPinchStart: (x, y) => log.push(`pinchStart ${x},${y}`),
             onPinch: (i) => log.push(`pinch x${i.scaleFactor} at ${i.centerX},${i.centerY}`),
             onPinchEnd: () => log.push("pinchEnd"),
-            onFingerTap: (fingers) => log.push(`doubleTap ${fingers}`),
+            onMultiTap: (fingers) => log.push(`doubleTap ${fingers}`),
             onPredict: (p, t) => log.push(`predict [${p.map(show).join(" | ")}] t=${t}`),
             onPenReturned: () => {
               log.push("penReturned");

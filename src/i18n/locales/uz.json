@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "Saqlangan ruchkalaringiz oʻrniga FineNotes’ning oʻz sakkiztasi qoʻyiladi.",
   "settings.savedPens.restore": "Tiklash",
   "settings.savedPens.penLabel": "{number}-ruchka: {label}",
-  "settings.fingerTapUndo.desc": "Uch barmoq qaytaradi.",
+  "settings.fingerTap.twiceLine": "Uch barmoq qaytaradi.",
   "settings.textDragSize.name": "Matn qutisi oʻlchamini sudrab belgilash",
   "settings.textDragSize.info": "Matn asbobi bilan sahifada sudrab yangi matn qutisining oʻlchamini chizing. Oʻchiq boʻlsa, har bir yangi quti yozganingiz sari matniga moslashadi. Bosish ikkala holatda ham quti hosil qiladi.",
   "settings.customColors.name": "Boshqa ranglar",

@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "Deine gespeicherten Stifte werden durch die acht Stifte von FineNotes ersetzt.",
   "settings.savedPens.restore": "Wiederherstellen",
   "settings.savedPens.penLabel": "Stift {number}: {label}",
-  "settings.fingerTapUndo.desc": "Drei Finger stellen wieder her.",
+  "settings.fingerTap.twiceLine": "Drei Finger stellen wieder her.",
   "settings.textDragSize.name": "Textfeldgröße durch Ziehen",
   "settings.textDragSize.info": "Mit dem Text-Werkzeug ziehst du auf der Seite die Größe eines neuen Textfelds auf. Aus: Jedes neue Feld passt sich beim Tippen seinem Text an. Ein Tippen erzeugt in beiden Fällen ein Feld.",
   "settings.customColors.name": "Eigene Farben",

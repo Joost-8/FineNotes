@@ -55,6 +55,7 @@ import type { PressInput } from "./pen-modifiers";
 import { freshSamples, type RawSample } from "./repeat-samples";
 import { PenSampleRate } from "./sample-rate";
 import { StylusClicks } from "./stylus-click";
+import type { TapMode } from "./finger-tap-action";
 import { type BridgePoint, type BridgeStats, StylusSelectBridge } from "./stylus-select-bridge";
 
 export type { PinchInfo };
@@ -181,8 +182,8 @@ export interface PointerControllerCallbacks {
   onPinch?(info: PinchInfo): void;
   /** Fewer than two fingers remain. */
   onPinchEnd?(): void;
-  /** A double tap with two or three fingers (`multi-finger-tap.ts`). */
-  onFingerTap?(fingers: number): void;
+  /** A tap (`count` 1) or double tap (2) with two or more fingers (`multi-finger-tap.ts`). */
+  onMultiTap?(fingers: number, count: 1 | 2): void;
   /** Every touch of two or more fingers and what it counted as, for the debug HUD. */
   onFingerTapReport?(report: TapReport): void;
   /** A finger reported its contact size, CSS px (on landing and as it moves). */
@@ -231,8 +232,8 @@ export interface PointerControllerOptions {
   pixelRatio?: () => number;
   /** Whether `onDebug` needs tilt/whole-pixel detail (only when the debug HUD is open). */
   debugDetail?: () => boolean;
-  /** `onFingerTap` hears every tap of two or three fingers, not only a double one (discussion #522). */
-  fingerTapsOnce?: () => boolean;
+  /** Which taps of this many fingers `onMultiTap` hears; double ones only by default (discussion #522). */
+  multiTapMode?: (fingers: number) => TapMode;
 }
 
 const PHASES = [
@@ -299,10 +300,14 @@ export class PointerController {
   ) {
     this.fingers = new FingerGesture(listener);
     this.taps = new MultiFingerTap(
-      (fingers) => listener.onFingerTap?.(fingers),
+      (fingers, count) => listener.onMultiTap?.(fingers, count),
       (report) => listener.onFingerTapReport?.(report),
-      () => options.fingerTapsOnce?.() === true,
+      (fingers) => options.multiTapMode?.(fingers) ?? "double",
       () => this.penSeenAt,
+      (fn, ms) => {
+        const timer = window.setTimeout(fn, ms);
+        return () => window.clearTimeout(timer);
+      },
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),
@@ -325,6 +330,7 @@ export class PointerController {
 
   detach(): void {
     this.hover.stop();
+    this.taps.stop();
     this.selectBridge.detach();
     for (const phase of PHASES) this.element.removeEventListener(phase, this.handlers[phase]);
   }

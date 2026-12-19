@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "თქვენი შენახული კალმები შეიცვლება FineNotes-ის საკუთარი რვათი.",
   "settings.savedPens.restore": "აღდგენა",
   "settings.savedPens.penLabel": "კალამი {number}: {label}",
-  "settings.fingerTapUndo.desc": "სამი თითი გამეორებისთვის.",
+  "settings.fingerTap.twiceLine": "სამი თითი გამეორებისთვის.",
   "settings.textDragSize.name": "ტექსტის ველის ზომა გადათრევით",
   "settings.textDragSize.info": "ტექსტის ხელსაწყოთი გვერდზე გადათრევით ახალი ტექსტის ველის ზომას ხატავთ. გამორთვისას ყოველი ახალი ველი აკრეფისას ტექსტს მისდევს. შეხებით ველი ორივე შემთხვევაში იქმნება.",
   "settings.customColors.name": "საკუთარი ფერები",

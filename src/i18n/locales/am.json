@@ -1796,7 +1796,7 @@
   "settings.savedPens.restoreMessage": "የተቀመጡ ብዕሮችዎ በFineNotes የራሱ ስምንት ይተካሉ።",
   "settings.savedPens.restore": "መልስ",
   "settings.savedPens.penLabel": "ብዕር {number}፦ {label}",
-  "settings.fingerTapUndo.desc": "ሦስት ጣቶች ይደግማሉ።",
+  "settings.fingerTap.twiceLine": "ሦስት ጣቶች ይደግማሉ።",
   "settings.textDragSize.name": "የጽሑፍ ሳጥኖችን በመጎተት መጠን ስጥ",
   "settings.textDragSize.info": "በጽሑፍ መሣሪያ፣ የአዲስ የጽሑፍ ሳጥን መጠን ለመሳል በገጹ ላይ ይጎትቱ። ሲጠፋ እያንዳንዱ አዲስ ሳጥን በሚጽፉበት ጊዜ ከጽሑፉ ጋር ይስማማል። መታ ማድረግ በሁለቱም ሁኔታ ሳጥን ይፈጥራል።",
   "settings.customColors.name": "ብጁ ቀለማት",

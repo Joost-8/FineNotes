@@ -1709,7 +1709,7 @@
   "settings.savedPens.restoreMessage": "저장된 펜이 FineNotes 기본 여덟 개로 바뀌어요.",
   "settings.savedPens.restore": "복원",
   "settings.savedPens.penLabel": "펜 {number}: {label}",
-  "settings.fingerTapUndo.desc": "세 손가락 탭은 다시 실행이에요.",
+  "settings.fingerTap.twiceLine": "세 손가락 탭은 다시 실행이에요.",
   "settings.textDragSize.name": "드래그로 텍스트 상자 크기 지정",
   "settings.textDragSize.info": "텍스트 도구로 페이지에서 드래그하면 새 텍스트 상자의 크기를 직접 그려요. 끄면 새 상자는 입력하는 텍스트에 맞춰져요. 탭하면 어느 쪽이든 상자가 만들어져요.",
   "settings.customColors.name": "사용자 지정 색상",
