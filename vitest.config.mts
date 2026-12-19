@@ -93,6 +93,7 @@ export default defineConfig({
         "src/model/scribble-erase.ts",
         "src/ink/straighten.ts",
         "src/ink/level-line.ts",
+        "src/ink/arc-edit.ts",
         "src/ink/shape-points.ts",
         "src/ink/connector-edit.ts",
         "src/ink/shape-snap.ts",

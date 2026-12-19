@@ -857,6 +857,7 @@ import { type Span, toastSide } from "./toast-side";
 import { RulerOverlay } from "./ruler-overlay";
 import {
   type PointHandles,
+  evenPoint,
   levelAnchor,
   movePoint,
   pickPointHandle,
@@ -21330,9 +21331,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.showSnapMarker(null, null);
     const anchor = levelAnchor(drag.handles, drag.handle);
-    if (!anchor) return p;
-    const ox = anchor.x;
-    const oy = anchor.y;
+    if (!anchor) return evenPoint(drag.handles, drag.handle, p, this.atFitZoom(1)) ?? p;
+    const { x: ox, y: oy } = anchor;
     const turn = levelTurn(p.x - ox, p.y - oy, this.atFitZoom(LINE_LEVEL_RISE));
     if (turn === 0) return p;
     const c = Math.cos(turn);
