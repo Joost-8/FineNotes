@@ -78,6 +78,7 @@ import { mergeNotes, OwnTexts } from "../model/note-merge";
 import { type ReadLine, lineHits } from "../search/hit-strokes";
 import { findInNote, type NoteHit } from "../search/note-find";
 import { NoteFind } from "./note-find";
+import { onEnterKey } from "./enter-key";
 import { NoteList } from "./note-list";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { NoteExtras } from "./note-extras";
@@ -94,6 +95,8 @@ export interface TextNoteHost {
   highlighterAlpha(): number;
   /** The notebooks' Pen gestures (scribble to erase). */
   gestures?: () => PenGestures;
+  /** The notebooks' Make shapes is on. */
+  holdShapes?: () => boolean;
   /** Only a stylus writes: fingers never do. */
   onlyStylus(): boolean;
   /** Open Home, the notebook library. */
@@ -379,7 +382,7 @@ export class TextNoteView extends TextFileView {
   /** What the lasso's part of the palette was last built for (`pickKey`). */
   private pickShown = "";
   /** Each section's lines as the device read them for a search, while its ink is the same. */
-  private readonly foundLines = new WeakMap<readonly Stroke[], Promise<readonly ReadLine[]>>();
+  private readonly foundLines = new WeakMap<readonly Stroke[], readonly ReadLine[]>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -616,6 +619,7 @@ export class TextNoteView extends TextFileView {
       pressure: () => this.host.pressure(),
       highlighterAlpha: () => this.host.highlighterAlpha(),
       ...(this.host.gestures ? { gestures: this.host.gestures } : {}),
+      ...(this.host.holdShapes ? { holdShapes: this.host.holdShapes } : {}),
       dark: () => this.isDark(),
       fingerDraws: () => this.fingerDraws(),
       imageUrl: (path) => this.imageUrl(path),
@@ -921,11 +925,13 @@ export class TextNoteView extends TextFileView {
       this.find?.setQuery(field.value);
     });
     field.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        this.find?.step(event.shiftKey ? -1 : 1);
-        return;
-      }
+      if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.find?.step(-1);
+    });
+    onEnterKey(field, () => this.find?.step(1));
+    field.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
       this.setFind("");
@@ -938,6 +944,10 @@ export class TextNoteView extends TextFileView {
     this.find = new NoteFind(parent, {
       note: () => this.editor?.current() ?? null,
       topBlock: () => this.editor?.topBlock() ?? 0,
+      pen: () => {
+        if (this.editor?.isPenDown()) return "down";
+        return this.editor?.isDrawing() ? "drawing" : null;
+      },
       show: (hits, current, query, scroll) => {
         if (!this.editor) return;
         this.editor.keepsHits = query !== "";
@@ -1671,7 +1681,7 @@ export class TextNoteView extends TextFileView {
     this.pendingSearch = null;
     // The bar's search is on: it lights this note itself.
     if (this.find?.active) return;
-    const { hits } = findInNote(editor.current(), query);
+    const hits = findInNote(editor.current(), query);
     editor.showHits(hits, null, true);
     await this.lightInk(hits, query, () => true);
   }
@@ -1688,19 +1698,47 @@ export class TextNoteView extends TextFileView {
     for (const hit of hits) {
       const block = editor.current().blocks[hit.block];
       if (hit.kind !== "ink" || block?.type !== "ink") continue;
-      let reading = this.foundLines.get(block.strokes);
-      if (!reading) {
-        reading = host.read(block.strokes).then(({ lines }) => lines);
-        this.foundLines.set(block.strokes, reading);
-      }
-      try {
-        const lines = await reading;
-        if (this.editor !== editor || !still()) return;
-        if (editor.current().blocks[hit.block] !== block) continue;
-        editor.markInk(block.id, lineHits(query, lines, block.reading?.text ?? ""));
-      } catch {
-        // No model: the section's outline is the mark.
-      }
+      const lines = this.foundLines.get(block.strokes) ?? (await this.readForSearch(block, still));
+      if (this.editor !== editor || !still()) return;
+      // Not read (no model, or the pen is at work): the section's outline is the mark.
+      if (!lines || editor.current().blocks[hit.block] !== block) continue;
+      editor.markInk(block.id, lineHits(query, lines, block.reading?.text ?? ""));
+    }
+  }
+
+  /**
+   * Read one section for a search, under the same rules as every reading
+   * here (`readNextSection`): one at a time, marked in the guard, never
+   * under the pen and never a section that took the app down before.
+   */
+  private async readForSearch(
+    block: InkBlock,
+    still: () => boolean,
+  ): Promise<readonly ReadLine[] | null> {
+    const host = this.host.reading;
+    const path = this.file?.path;
+    if (!host || !path || !host.enabled() || host.guard.paused) return null;
+    while (this.readBusy) {
+      await new Promise((done) => this.contentEl.win.setTimeout(done, DEVICE_READ_NEXT_MS));
+      if (!still()) return null;
+    }
+    const hash = inkReadingHash(block.strokes);
+    if (this.editor?.isPenDown() || host.guard.skipped(path).has(hash)) return null;
+    const index = this.editor?.current().blocks.indexOf(block) ?? 0;
+    const mark = { path, key: hash, hash, page: index + 1 };
+    this.readBusy = true;
+    host.guard.begin(mark);
+    try {
+      const { lines } = await host.read(block.strokes);
+      this.foundLines.set(block.strokes, lines);
+      return lines;
+    } catch {
+      host.guard.fail(mark);
+      return null;
+    } finally {
+      host.guard.end();
+      this.readBusy = false;
+      this.scheduleReading(DEVICE_READ_IDLE_MS);
     }
   }
 

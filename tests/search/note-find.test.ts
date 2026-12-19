@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { blockText, type TextBlock, type TextNote } from "../../src/model/text-note";
 import { encodeNote, parseNoteFile } from "../../src/model/text-note-file";
-import { findInNote, firstFrom, replaceHits } from "../../src/search/note-find";
+import { canReplace, findInNote, firstFrom, replaceHits } from "../../src/search/note-find";
 import { notePageText } from "../../src/search/note-search";
 
 function read(text: string): TextNote {
@@ -34,8 +34,8 @@ function withInk(): TextNote {
 
 describe("finding in a note", () => {
   it("finds typed words, cells and handwriting in the order they are read", () => {
-    const { hits, exact } = findInNote(withInk(), "SET");
-    expect(exact).toBe(true);
+    const hits = findInNote(withInk(), "SET");
+    expect(hits.filter(canReplace)).toHaveLength(7);
     const kinds = ["text", "text", "text", "text", "ink", "cell", "cell", "text"];
     expect(hits.map((hit) => hit.kind)).toEqual(kinds);
     const blocks = hits.map((hit) => hit.block);
@@ -44,14 +44,23 @@ describe("finding in a note", () => {
 
   it("finds nothing for no words, and several words one by one when they are apart", () => {
     const note = read(TEXT);
-    expect(findInNote(note, "  ")).toEqual({ hits: [], exact: false });
-    expect(findInNote(note, "nowhere").hits).toEqual([]);
-    expect(findInNote(note, "another set")).toMatchObject({ exact: true, hits: [{ block: 1 }] });
-    expect(findInNote(note, "last another").exact).toBe(false);
+    expect(findInNote(note, "  ")).toEqual([]);
+    expect(findInNote(note, "nowhere")).toEqual([]);
+    expect(findInNote(note, "another set")).toMatchObject([{ block: 1, same: true }]);
+    const apart = findInNote(note, "last another");
+    expect(apart).toHaveLength(2);
+    expect(apart.some(canReplace)).toBe(false);
+  });
+
+  it("takes no phrase from the end of one line and the start of the next", () => {
+    const note = read("About a set\ntheory of it\n\n| Set | Size |\n| --- | --- |\n");
+    expect(findInNote(note, "set theory").length).toBeGreaterThan(0);
+    expect(findInNote(note, "set size").length).toBeGreaterThan(0);
+    expect(findInNote(note, "set size").some(canReplace)).toBe(false);
   });
 
   it("starts at what is on screen, else at the top", () => {
-    const { hits } = findInNote(read(TEXT), "set");
+    const hits = findInNote(read(TEXT), "set");
     expect(hits[firstFrom(hits, 1)].block).toBe(1);
     expect(firstFrom(hits, 99)).toBe(0);
   });
@@ -64,7 +73,7 @@ describe("finding in a note", () => {
 describe("replacing", () => {
   it("replaces every place and leaves the marks, the cells and the drawings", () => {
     const note = withInk();
-    const done = replaceHits(note, findInNote(note, "set").hits, "group");
+    const done = replaceHits(note, findInNote(note, "set"), "group");
     expect(done.count).toBe(7);
     expect(done.note.blocks[2]).toBe(note.blocks[2]);
     const words = { blocks: done.note.blocks.filter((b) => b.type !== "ink") };
@@ -75,8 +84,7 @@ describe("replacing", () => {
 
   it("replaces one and no other", () => {
     const note = read(TEXT);
-    const { hits } = findInNote(note, "set");
-    const done = replaceHits(note, hits.slice(2, 3), "");
+    const done = replaceHits(note, findInNote(note, "set").slice(2, 3), "");
     expect(blockText(done.note.blocks[1])).toBe("A set and another , set.");
     expect((done.note.blocks[1] as TextBlock).runs[1]).toEqual({ text: "another ", marks: 1 });
     expect(done.note.blocks[0]).toBe(note.blocks[0]);
@@ -84,7 +92,21 @@ describe("replacing", () => {
 
   it("keeps what words say outside the match, accents and all", () => {
     const note = read("Le café, un CAFE, des cafés");
-    const done = replaceHits(note, findInNote(note, "cafe").hits, "thé");
+    const done = replaceHits(note, findInNote(note, "cafe"), "thé");
     expect(blockText(done.note.blocks[0])).toBe("Le thé, un thé, des thés");
+  });
+
+  it("replaces only what was typed, not what a search finds near enough", () => {
+    const after = (line: string, query: string, text: string): string => {
+      const note = read(line);
+      return blockText(replaceHits(note, findInNote(note, query), text).note.blocks[0]);
+    };
+    const apart = "Something new. York is old.";
+    expect(after(apart, "new york", "Boston")).toBe(apart);
+    expect(after("In New  York now", "new york", "Boston")).toBe("In Boston now");
+    expect(after("that and have", "ha ha", "x")).toBe("that and have");
+    expect(after("he said ha ha!", "ha ha", "x")).toBe("he said x!");
+    expect(after("a cat, concatenate", "cat ", "dog")).toBe("a dog, concatenate");
+    expect(after("a cat, concatenate", "cat", "dog")).toBe("a dog, condogenate");
   });
 });

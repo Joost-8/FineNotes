@@ -151,12 +151,21 @@ export const PASTE_STEP = 16;
 
 /**
  * Copies to paste among `strokes`: where they were, or a step further for
- * every copy that already lies there, so that none hides another.
+ * every copy that already lies there, so that none hides another. With `top`
+ * (another drawing, or one that is shorter now) they start at that height.
  */
-export function pasted(strokes: Strokes, copies: Strokes, newId: () => string): Stroke[] {
-  const all = new Set(copies.map((s) => s.id));
-  const box = pickedBounds(copies, all);
-  if (!box) return [];
+export function pasted(
+  strokes: Strokes,
+  copied: Strokes,
+  newId: () => string,
+  top?: number,
+): Stroke[] {
+  const all = new Set(copied.map((s) => s.id));
+  const from = pickedBounds(copied, all);
+  if (!from) return [];
+  const copies =
+    top === undefined ? copied : moved(copied, all, moveWithin(from, 0, top - from.minY));
+  const box = pickedBounds(copies, all) ?? from;
   const taken = (at: Stroke): boolean =>
     strokes.some(
       (s) =>

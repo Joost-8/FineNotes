@@ -1658,6 +1658,7 @@ export const notebooks = {
   "notebooks.note.readFailed": "This handwriting could not be read on this device",
   "notebooks.note.find.count": "{at} of {count}",
   "notebooks.note.find.none": "Not in this note",
+  "notebooks.note.find.replaced": "{count} replaced",
   "notebooks.note.find.previous": "Previous",
   "notebooks.note.find.next": "Next",
   "notebooks.note.find.replaceWords": "Replace words",

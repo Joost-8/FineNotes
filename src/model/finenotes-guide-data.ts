@@ -3320,7 +3320,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "scribble, erase by scribbling, hold to snap, clean shape, pen gestures",
     what: "In a text note's drawing the pen does what it does in a notebook: scribble over writing to erase it (the line turns red when it will), and hold the pen still at the end of a shape to make it clean, then move the pen to size it. The first Undo after a scribble leaves the scribble as ink.",
     where:
-      "Any drawing in a text note. The switch is the notebooks': pen's options › Pen settings › Pen gestures.",
+      "Any drawing in a text note. The switches are the notebooks': in a notebook, pen's options › Pen settings › Pen gestures, where Scribble to erase and Make shapes can each be turned off for both.",
     settings: ["penGestures"],
   },
   {

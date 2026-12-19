@@ -76,6 +76,8 @@ export interface InkSectionHost {
   highlighterAlpha(): number;
   /** What the pen does besides writing: the notebooks' Pen gestures. */
   gestures(): PenGestures;
+  /** Holding the pen still makes a shape (the notebooks' Make shapes). */
+  holdShapes(): boolean;
   /** The note is shown dark: ink is drawn in its night colours. */
   dark(): boolean;
   /** The note is in drawing mode. */
@@ -200,6 +202,12 @@ export class InkSection {
     this.observer.observe(this.el);
   }
 
+  /** How far down the section what is on screen starts, section units. */
+  get viewTop(): number {
+    const pane = this.el.closest(".finenotes-note-scroll")?.getBoundingClientRect().top ?? 0;
+    return Math.max(0, pane - this.el.getBoundingClientRect().top) / this.scale;
+  }
+
   get id(): string {
     return this.block.id;
   }
@@ -214,6 +222,7 @@ export class InkSection {
     this.el.win.clearTimeout(this.holdTimer);
     this.el.win.cancelAnimationFrame(this.frame);
     if (this.pointer !== null) this.host.penDown(false);
+    this.pick.destroy();
     this.giveBack();
     this.el.remove();
   }
@@ -644,7 +653,7 @@ export class InkSection {
 
   /** "Nothing moved for a while" is a timer: a pen held still sends no events at all. */
   private trackHold(at: { x: number; y: number }): void {
-    if (this.pen?.tool !== "pen") return;
+    if (this.pen?.tool !== "pen" || !this.host.holdShapes()) return;
     const radius = HOLD_RADIUS_PX / this.scale;
     if (this.holdAt && Math.hypot(at.x - this.holdAt.x, at.y - this.holdAt.y) <= radius) return;
     this.holdAt = at;
@@ -838,6 +847,13 @@ export class InkSection {
     if (this.busy) return;
     event.preventDefault();
     event.stopPropagation();
+    // Under low ink the lasso's handles lie over this bar: they come first.
+    const lassoes = this.host.drawing() && this.host.pen().tool === "lasso";
+    const writes = event.pointerType !== "touch" || this.host.fingerDraws();
+    if (lassoes && writes && !this.host.writing() && this.pick.grabs(this.local(event))) {
+      this.start(event);
+      return;
+    }
     this.dragging = {
       pointer: event.pointerId,
       startY: event.clientY,

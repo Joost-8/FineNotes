@@ -134,6 +134,10 @@ const CURRENT_HIGHLIGHT = "finenotes-note-current";
 
 /** Handwriting copied with the lasso: one for every note in the app, so it goes between them. */
 let copiedInk: readonly Stroke[] = [];
+/** The section it was copied from. */
+let copiedFrom = "";
+/** Room over ink pasted into another drawing, section units. */
+const PASTE_ROOM = 24;
 
 /** A window with the CSS Custom Highlight API (Safari 17.2, Chrome 105); older ones light no text. */
 type HighlightWindow = Window & {
@@ -160,6 +164,8 @@ export interface NoteEditorHost {
   highlighterAlpha(): number;
   /** The notebooks' Pen gestures, by their switches; absent, as they come. */
   gestures?(): PenGestures;
+  /** The notebooks' Make shapes is on; absent, it is. */
+  holdShapes?(): boolean;
   dark(): boolean;
   fingerDraws(): boolean;
   /** A URL the picture at `path` can be shown from, or null when the vault has no such file. */
@@ -404,6 +410,7 @@ export class NoteEditor {
       pressure: () => host.pressure(),
       highlighterAlpha: () => host.highlighterAlpha(),
       gestures: () => host.gestures?.() ?? DEFAULT_PEN_GESTURES,
+      holdShapes: () => host.holdShapes?.() !== false,
       pickChanged: (id) => this.pickChanged(id),
       dark: () => host.dark(),
       fingerDraws: () => host.fingerDraws(),
@@ -411,7 +418,11 @@ export class NoteEditor {
       newStrokeId: () => this.newStrokeId(),
       penArrived: () => this.setDrawing(true, true),
       commit: (id, next, manual) => this.commitInk(id, next, manual === true),
-      touched: (id) => this.setActive(id),
+      touched: (id) => {
+        // The pen went elsewhere: what was picked in another section is let go.
+        if (this.pickedIn !== id) this.clearPick();
+        this.setActive(id);
+      },
       penDown: (down) => {
         this.penIsDown = down;
         if (down) this.maths?.penDown();
@@ -1826,6 +1837,7 @@ export class NoteEditor {
     const on = this.pickedSection();
     if (!on) return;
     copiedInk = on.block.strokes.filter((stroke) => on.ids.has(stroke.id));
+    copiedFrom = on.block.id;
     this.queueState();
   }
 
@@ -1839,7 +1851,10 @@ export class NoteEditor {
     const id = used ?? this.active;
     const block = this.note.blocks[indexOfBlock(this.note, id ?? "")];
     if (!id || block?.type !== "ink") return;
-    const copies = pasted(block.strokes, copiedInk, () => this.newStrokeId());
+    const ink = this.views.get(id)?.ink;
+    const there = copiedFrom === id && inkBottom(copiedInk) <= block.height;
+    const top = there ? undefined : (ink?.viewTop ?? 0) + PASTE_ROOM;
+    const copies = pasted(block.strokes, copiedInk, () => this.newStrokeId(), top);
     const strokes = [...block.strokes, ...copies];
     const height = grownHeight(block.height, inkBottom(copies));
     this.commitInk(id, { ...block, strokes, height }, false);
@@ -2417,6 +2432,11 @@ export class NoteEditor {
     if (!draws) return;
     event.preventDefault();
     if (!this.drawing) this.setDrawing(true, true);
+    if (this.host.pen().tool === "lasso") {
+      // Nothing to pick under the note: a tap there lets go.
+      this.clearPick();
+      return;
+    }
     this.sectionUnder(event.clientY)?.beginStroke(event);
   };
 

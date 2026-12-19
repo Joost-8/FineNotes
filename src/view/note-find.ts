@@ -8,13 +8,16 @@
 import { setIcon } from "obsidian";
 import { t, type TextKey } from "../i18n/translate";
 import type { TextNote } from "../model/text-note";
-import { findInNote, firstFrom, replaceHits, type Found, type NoteHit } from "../search/note-find";
+import { canReplace, findInNote, firstFrom, replaceHits, type NoteHit } from "../search/note-find";
+import { onEnterKey } from "./enter-key";
 import { winOf } from "./host-window";
 
 export interface NoteFindHost {
   note(): TextNote | null;
   /** The block at the top of what is on screen. */
   topBlock(): number;
+  /** The note is being drawn in, and whether the pen is down: a search waits for it to rest. */
+  pen(): "down" | "drawing" | null;
   /** Light these hits (none: put the light out), and show the one that is current. */
   show(hits: readonly NoteHit[], current: number, query: string, scroll: boolean): void;
   /** The note with words replaced: one step to undo. */
@@ -25,7 +28,8 @@ export interface NoteFindHost {
 
 /** Typing pauses this long before the note is searched again. */
 const PAUSE_MS = 160;
-const NOTHING: Found = { hits: [], exact: false };
+/** While drawing, longer: the next letter is on its way. */
+const PEN_PAUSE_MS = 1200;
 
 export class NoteFind {
   private readonly el: HTMLElement;
@@ -33,8 +37,9 @@ export class NoteFind {
   private readonly row: HTMLElement;
   private readonly field: HTMLInputElement;
   private readonly buttons: Record<"up" | "down" | "replace" | "one" | "all", HTMLButtonElement>;
+  /** The field's words as typed: a space at an end means the end of a word, when replacing. */
   private query = "";
-  private found: Found = NOTHING;
+  private hits: readonly NoteHit[] = [];
   private at = 0;
   private timer = 0;
 
@@ -68,11 +73,9 @@ export class NoteFind {
       one: this.button(this.row, null, "notebooks.note.find.replace", () => this.replace(false)),
       all: this.button(this.row, null, "notebooks.note.find.replaceAll", () => this.replace(true)),
     };
+    onEnterKey(this.field, () => this.replace(false));
     this.field.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.isComposing) {
-        event.preventDefault();
-        this.replace(false);
-      } else if (event.key === "Escape") {
+      if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
         this.openReplace(false);
@@ -92,7 +95,7 @@ export class NoteFind {
 
   /** What the search field holds now. */
   setQuery(query: string): void {
-    const next = query.trim();
+    const next = query.trim() === "" ? "" : query;
     if (next === this.query) return;
     const fresh = this.query === "";
     this.query = next;
@@ -100,7 +103,7 @@ export class NoteFind {
       winOf(this.el).clearTimeout(this.timer);
       this.openReplace(false);
       this.el.addClass("is-hidden");
-      this.found = NOTHING;
+      this.hits = [];
       this.host.show([], 0, "", false);
       return;
     }
@@ -109,12 +112,17 @@ export class NoteFind {
 
   /** Whether these are still what is lit: a reading made for them may come late. */
   shows(hits: readonly NoteHit[]): boolean {
-    return this.found.hits === hits;
+    return this.hits === hits;
   }
 
   /** The note changed (typed in, undone, read again): the places may have moved. */
   noteChanged(): void {
-    if (this.active) this.later(() => this.search("keep"));
+    if (!this.active) return;
+    const act = (): void => {
+      if (this.host.pen() === "down") this.later(act, PEN_PAUSE_MS);
+      else this.search("keep");
+    };
+    this.later(act, this.host.pen() ? PEN_PAUSE_MS : PAUSE_MS);
   }
 
   /** Another note is in the view: searched from its start. */
@@ -124,45 +132,46 @@ export class NoteFind {
 
   /** Show the next place, or the one before; round at the ends. */
   step(by: 1 | -1): void {
-    const { length } = this.found.hits;
+    const { length } = this.hits;
     if (length === 0) return;
     this.at = (this.at + by + length) % length;
     this.paint(true);
   }
 
-  private later(act: () => void): void {
+  private later(act: () => void, pause = PAUSE_MS): void {
     const win = winOf(this.el);
     win.clearTimeout(this.timer);
-    this.timer = win.setTimeout(act, PAUSE_MS);
+    this.timer = win.setTimeout(act, pause);
   }
 
   private search(start: "here" | "first" | "keep"): void {
     const note = this.host.note();
     if (!note) return;
-    const was = this.found.hits[this.at];
-    this.found = findInNote(note, this.query);
+    const was = this.hits[this.at];
+    this.hits = findInNote(note, this.query);
     const from = start === "keep" && was ? was.block : this.host.topBlock();
     // Kept, it stays the same one in the count: what changed was beside it.
-    if (start !== "keep" || this.at >= this.found.hits.length) {
-      this.at = firstFrom(this.found.hits, from);
-    }
+    if (start !== "keep" || this.at >= this.hits.length) this.at = firstFrom(this.hits, from);
     this.paint(start !== "keep");
   }
 
-  private paint(scroll: boolean): void {
-    const { hits, exact } = this.found;
+  /** `replaced`: how many Replace all just did, said in place of the count. */
+  private paint(scroll: boolean, replaced = 0): void {
+    const { hits } = this;
     this.el.removeClass("is-hidden");
     this.count.setText(
-      hits.length === 0
-        ? t("notebooks.note.find.none")
-        : t("notebooks.note.find.count", { at: this.at + 1, count: hits.length }),
+      replaced > 0
+        ? t("notebooks.note.find.replaced", { count: replaced })
+        : hits.length === 0
+          ? t("notebooks.note.find.none")
+          : t("notebooks.note.find.count", { at: this.at + 1, count: hits.length }),
     );
     const { up, down, replace, one, all } = this.buttons;
     up.disabled = down.disabled = hits.length < 2;
-    const words = exact && hits.some((hit) => hit.kind !== "ink");
-    replace.disabled = !words;
-    all.disabled = !words;
-    one.disabled = !words || hits[this.at]?.kind === "ink";
+    const none = !hits.some(canReplace);
+    replace.disabled = none;
+    all.disabled = none;
+    one.disabled = !canReplace(hits[this.at]);
     this.host.show(hits, this.at, this.query, scroll);
   }
 
@@ -177,20 +186,23 @@ export class NoteFind {
     const button = all ? this.buttons.all : this.buttons.one;
     if (!note || button.disabled) return;
     // Searched again first: a letter typed a moment ago has moved the places.
-    this.found = findInNote(note, this.query);
-    const { hits } = this.found;
+    const hits = findInNote(note, this.query);
+    this.hits = hits;
     this.at = Math.min(this.at, Math.max(0, hits.length - 1));
     const which = all ? hits : hits.slice(this.at, this.at + 1);
     const done = replaceHits(note, which, this.field.value);
-    if (done.count === 0) return;
+    if (done.count === 0) {
+      this.paint(false);
+      return;
+    }
     this.host.change(done.note);
     winOf(this.el).clearTimeout(this.timer);
-    this.found = findInNote(done.note, this.query);
+    this.hits = findInNote(done.note, this.query);
     // Past what was just written, which may hold the words again.
     const { value } = this.field;
-    const next = all ? 0 : this.found.hits.findIndex((hit) => isPast(hit, which[0], value.length));
+    const next = all ? 0 : this.hits.findIndex((hit) => isPast(hit, which[0], value.length));
     this.at = Math.max(0, next);
-    this.paint(!all);
+    this.paint(!all, all ? done.count : 0);
   }
 
   private button(

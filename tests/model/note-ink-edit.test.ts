@@ -96,6 +96,9 @@ describe("changing what is picked", () => {
     expect(once[0].pts[0]).toBe(100 + PASTE_STEP);
     expect(pasted([...all, ...once], [word], id)[0].pts[0]).toBe(100 + 2 * PASTE_STEP);
     expect(pasted(all, [], id)).toEqual([]);
+    // Into another drawing: at the height it is shown at, where it was across.
+    const far = moved([word], ids("word"), { x: 0, y: 3000 });
+    expect(pasted([], far, id, 24)[0].pts.slice(0, 2)).toEqual([100, 24]);
   });
 });
 

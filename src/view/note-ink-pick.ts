@@ -71,6 +71,16 @@ export class InkPick {
     return this.ids.size > 0;
   }
 
+  /** The section goes: the wet layer, which it only borrowed, is left as it was. */
+  destroy(): void {
+    this.shift("none");
+  }
+
+  /** A press here takes hold of one of the handles. */
+  grabs(at: Pt): boolean {
+    return this.handleAt(at, HANDLE_REACH / this.host.zoom()) !== null;
+  }
+
   get picked(): ReadonlySet<string> {
     return this.ids;
   }
