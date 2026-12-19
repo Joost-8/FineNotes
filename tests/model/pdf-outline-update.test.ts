@@ -207,6 +207,97 @@ describe("a PDF's changed outline", () => {
     });
   });
 
+  it("adds a new entry that only looks a little like one the user removed or renamed", () => {
+    const at = (title: string, depth: number, page: number): OutlineItem => ({
+      title,
+      depth,
+      page,
+    });
+    const removed = imported([at("Ch1", 1, 0), at("Ch2", 1, 1), at("References", 1, 2)], 8);
+    delete removed.pages[2].title;
+    update(removed, [at("Ch1", 1, 0), at("Ch2", 1, 1), at("Ch3", 1, 5)]);
+    expect(lines(removed)).toEqual(["1 - Ch1", "2 - Ch2", "6 - Ch3"]);
+
+    const renamed = imported([at("Ch1", 1, 0), at("Ex", 2, 1), at("Ch2", 1, 2)], 8);
+    renamed.pages[1].title = "My ex";
+    update(renamed, [at("Ch1", 1, 0), at("Ch2", 1, 2), at("Ch3", 1, 3), at("Ex", 2, 4)]);
+    expect(lines(renamed)).toEqual(["1 - Ch1", "2 -- My ex", "3 - Ch2", "4 - Ch3", "5 -- Ex"]);
+  });
+
+  it("reads as a fresh import where the user changed nothing", () => {
+    const page = 1;
+    const cases: [OutlineItem[], OutlineItem[]][] = [
+      // A part put above a chapter: the part is the page's title now.
+      [
+        [
+          { title: "Chapter 1", depth: 1, page, y: 0.05 },
+          { title: "S", depth: 2, page, y: 0.5 },
+        ],
+        [
+          { title: "Part I", depth: 1, page, y: 0.02 },
+          { title: "Chapter 1", depth: 2, page, y: 0.05 },
+          { title: "S", depth: 3, page, y: 0.5 },
+        ],
+      ],
+      // Two headings of one title.
+      [
+        [{ title: "Example", depth: 1, page, y: 0.3 }],
+        [
+          { title: "Example", depth: 1, page, y: 0.3 },
+          { title: "Example", depth: 1, page, y: 0.7 },
+        ],
+      ],
+      [
+        [
+          { title: "Example", depth: 1, page, y: 0.3 },
+          { title: "Example", depth: 1, page: 2, y: 0.3 },
+        ],
+        [
+          { title: "Example", depth: 1, page, y: 0.3 },
+          { title: "Example", depth: 1, page, y: 0.7 },
+        ],
+      ],
+    ];
+    for (const [was, is] of cases) {
+      const doc = imported(was);
+      update(doc, is);
+      expect(lines(doc)).toEqual(lines(imported(is)));
+    }
+  });
+
+  it("random outlines read as a fresh import of them, and settle", () => {
+    let seed = 7;
+    const rnd = (n: number): number => (seed = (seed * 48271) % 2147483647) % n;
+    const outline = (): OutlineItem[] =>
+      Array.from({ length: rnd(9) + 1 }, () => ({
+        title: "ABCDE"[rnd(5)],
+        depth: rnd(3) + 1,
+        page: rnd(4),
+        y: rnd(10) / 10,
+      })).sort((a, b) => a.page - b.page || a.y - b.y);
+    for (let i = 0; i < 1500; i++) {
+      const doc = imported(outline());
+      const is = outline();
+      update(doc, is);
+      // Two at one spot may come in either order.
+      expect(lines(doc).sort()).toEqual(lines(imported(is)).sort());
+      expect(updatedOutline(doc, PATH, is)).toEqual(NOTHING);
+    }
+  });
+
+  it("a title the user gave or took away leaves the PDF's headings the PDF's", () => {
+    const without = imported();
+    delete without.pages[1].title;
+    update(without, [V1[0], V1[1], V1[3]]);
+    expect(lines(without)).toEqual(["1 - Intro", "3 - Maps"]);
+
+    const low: OutlineItem = { title: "Low", depth: 1, page: 1, y: 0.5 };
+    const given = imported([low]);
+    given.pages[1].title = "Mine";
+    update(given, [{ ...low, page: 2 }]);
+    expect(lines(given)).toEqual(["2 - Mine", "3 - Low"]);
+  });
+
   it("compares the page that keeps the entries, not a copy of it dragged in front", () => {
     const doc = imported();
     const copy = { ...structuredClone(doc.pages[1]), id: "p9" };

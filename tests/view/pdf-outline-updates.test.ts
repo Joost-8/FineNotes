@@ -11,9 +11,18 @@ vi.mock("obsidian", () => ({
   },
   Platform: { isMobile: false },
 }));
-vi.stubGlobal("createFragment", () => null);
+/** The notice's Undo, as tapped. */
+let tapUndo = (): void => undefined;
+vi.stubGlobal("createFragment", (build: (fragment: unknown) => void) =>
+  build({
+    createSpan: () => undefined,
+    createEl: () => ({
+      addEventListener: (_: string, tap: () => void) => (tapUndo = tap),
+    }),
+  }),
+);
 vi.stubGlobal("window", globalThis);
-const { PdfOutlineUpdates } = await import("../../src/view/pdf-outline-updates");
+const { PdfOutlineUpdates, moveOutlineSeen } = await import("../../src/view/pdf-outline-updates");
 
 const PATH = "book.pdf";
 const V1: OutlineItem[] = [{ title: "Intro", depth: 1, page: 0 }];
@@ -32,9 +41,12 @@ function setup(kept = true) {
   const state = { doc: doc as InkDocument | null, items: V1, busy: false, notebook: "A" };
   const keep = vi.fn();
   const read = vi.fn(async () => state.items);
+  const undo = vi.fn((before: PageContents[]) =>
+    new SetPagesContents(before, "").apply(state.doc!),
+  );
   const apply = vi.fn((contents: PageContents[]) => {
     new SetPagesContents(contents, "").apply(doc);
-    return { undo: (before: PageContents[]) => new SetPagesContents(before, "").apply(doc) };
+    return { undo };
   });
   const app = {
     vault: { getFileByPath: (path: string) => (path === PATH ? file : null) },
@@ -52,7 +64,7 @@ function setup(kept = true) {
       apply,
     });
   const updates = reopened();
-  return { doc, file, state, read, keep, apply, updates, reopened };
+  return { app, doc, file, state, read, keep, apply, undo, updates, reopened };
 }
 
 describe("PdfOutlineUpdates", () => {
@@ -109,7 +121,7 @@ describe("PdfOutlineUpdates", () => {
 
   it("waits while the user is busy", async () => {
     vi.useFakeTimers();
-    const { file, state, read, apply, updates } = setup();
+    const { file, state, read, apply, updates, reopened } = setup();
     await updates.check();
     change(file);
     state.items = V2;
@@ -117,10 +129,38 @@ describe("PdfOutlineUpdates", () => {
     const done = updates.check();
     await vi.advanceTimersByTimeAsync(6000);
     expect(read).not.toHaveBeenCalled();
+    // The app closed while waiting: the change is still to come at the next start.
     state.busy = false;
+    await reopened().check();
+    expect(read).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(2000);
     await done;
     expect(apply).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a notebook that was renamed and a PDF that was moved", async () => {
+    const { app, file, state, read, updates } = setup();
+    await updates.check();
+    moveOutlineSeen(app, "A", "B");
+    moveOutlineSeen(app, "other.pdf", "moved.pdf");
+    state.notebook = "B";
+    change(file);
+    state.items = V2;
+    await updates.check();
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("Undo works on the notebook read again since, and does nothing twice", async () => {
+    const { doc, file, state, undo, updates } = setup();
+    await updates.check();
+    change(file);
+    state.items = V2;
+    await updates.check();
+    state.doc = structuredClone(doc);
+    tapUndo();
+    expect(state.doc.pages[0].title).toBe("Intro");
+    tapUndo();
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it("leaves a notebook that may not change, and looks again later", async () => {

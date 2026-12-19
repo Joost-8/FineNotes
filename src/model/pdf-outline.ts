@@ -89,6 +89,28 @@ export function pagesByPdfPage(pages: readonly Page[], path: string): Map<number
   return out;
 }
 
+/** New ids for headings in `doc`, one per call. */
+export function sectionIds(doc: InkDocument): () => string {
+  let next = maxSectionNumber(doc);
+  return () => mintedId(doc) ?? `c${++next}`;
+}
+
+/** The heading an entry at `at` (fractions of the PDF's page) makes on `page`. */
+export function outlineHeading(
+  page: Page,
+  title: string,
+  at: { x?: number; y?: number },
+  id: string,
+): PageSection {
+  const frame = pdfFrameOf(page.backdrop, page.geometry);
+  return {
+    id,
+    x: Math.round(frame.x + (fraction(at.x) ?? DEFAULT_LEFT) * frame.width),
+    y: Math.round(frame.y + (fraction(at.y) ?? 0) * frame.height),
+    title,
+  };
+}
+
 /**
  * The contents `items` give the notebook pages showing the PDF at `path`
  * (only those in `pages`, when given), each page's new contents whole, ready
@@ -112,7 +134,7 @@ export function outlineContents(
     }
   >();
   const levels = new Map<PageSection, ContentsLevel>();
-  let next = maxSectionNumber(doc);
+  const nextId = sectionIds(doc);
   for (const item of items.slice(0, MAX_OUTLINE_ITEMS)) {
     const page = byPdfPage.get(item.page);
     const entry = outlineEntry(item);
@@ -135,13 +157,7 @@ export function outlineContents(
       contents.titleLevel = level;
       continue;
     }
-    const frame = pdfFrameOf(page.backdrop, page.geometry);
-    const section: PageSection = {
-      id: mintedId(doc) ?? `c${++next}`,
-      x: Math.round(frame.x + (fraction(item.x) ?? DEFAULT_LEFT) * frame.width),
-      y: Math.round(frame.y + y * frame.height),
-      title,
-    };
+    const section = outlineHeading(page, title, item, nextId());
     levels.set(section, level);
     contents.sections.push(section);
   }

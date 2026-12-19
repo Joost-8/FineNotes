@@ -1,4 +1,5 @@
 import { NotebooksSidebar, VIEW_TYPE_NOTEBOOKS } from "./view/notebooks-sidebar";
+import { moveOutlineSeen } from "./view/pdf-outline-updates";
 import {
   DEFAULT_GALLERY_URL,
   type GalleryEntry,
@@ -955,6 +956,7 @@ export default class GoodObsidianPlugin extends Plugin {
         this.keepFolderNotebookPaired(file, oldPath);
         void this.followPagesFolder(file, oldPath);
         followNoteFiles(this.app, file, oldPath);
+        moveOutlineSeen(this.app, oldPath, file.path);
         this.libraryPathChanged(oldPath, file.path);
         this.calculatorFileMoved(oldPath, file.path);
         this.practiceNotebookMoved(oldPath, file.path);

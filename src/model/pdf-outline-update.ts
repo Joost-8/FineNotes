@@ -7,11 +7,11 @@
  * whole notebook: a page put in front moves every entry, and an "Exercises"
  * in each chapter must be matched with its own. Then:
  *
- * - An entry the PDF dropped, renamed or moved is dropped, renamed or moved
- *   in the contents, when it still reads as the PDF gave it (title, level).
- * - One the user renamed, moved to another level or removed stays as the
- *   user left it.
- * - One new in the PDF is added, as on an import.
+ * - A page whose entries changed gets them anew, as on an import, in place of
+ *   those that still read as the PDF gave them (title, level).
+ * - One the user renamed, moved to another level or removed stays as the user
+ *   left it, and what it has become in the PDF is not added beside it. Only a
+ *   sure match counts for that: a wrong one would lose a new entry for good.
  *
  * A notebook from before this kept nothing to compare with. Nothing in its
  * contents changes then: what the PDF has now is kept, to follow from there.
@@ -21,6 +21,7 @@
 
 import {
   type PageContents,
+  clampContentsLevel,
   normalizePageTitle,
   readContentsLevel,
   sectionDefaultLevel,
@@ -34,15 +35,15 @@ import {
   type Page,
   type PageSection,
   type PdfOutlineEntry,
-  pdfFrameOf,
 } from "./document";
 import {
   MAX_OUTLINE_ITEMS,
   OUTLINE_TOP,
   type OutlineItem,
-  outlineContents,
   outlineEntry,
+  outlineHeading,
   pagesByPdfPage,
+  sectionIds,
 } from "./pdf-outline";
 
 /** Two spots this near, as fractions of the page's height, are the same. */
@@ -78,16 +79,18 @@ interface Placed {
 /** Larger than this (old × new entries), they are not aligned, only looked up by title. */
 const MAX_ALIGN = 4_000_000;
 
+/** What an entry has become, and whether that is sure: its title in its old order, or its old page. */
+interface Match {
+  is: Placed;
+  sure: boolean;
+}
+
 /**
- * For each of `old`, the one of `now` it has become, or nothing; and those of
- * `now` that are new. First the longest run of titles in the same order
+ * For each of `old`, the one of `now` it has become, or nothing. First the longest run of titles in the same order
  * (an entry that did not move at all counting for more), then a title that
  * moved out of order, then a new title where the old one stood.
  */
-function matched(
-  old: readonly Placed[],
-  now: readonly Placed[],
-): { next: (Placed | undefined)[]; fresh: Placed[] } {
+function matched(old: readonly Placed[], now: readonly Placed[]): (Match | undefined)[] {
   const next = new Array<number>(old.length).fill(-1);
   const taken = new Set<number>();
   const take = (i: number, j: number): void => {
@@ -95,6 +98,7 @@ function matched(
     taken.add(j);
   };
   align(old, now, take);
+  const aligned = next.map((j) => j >= 0);
   old.forEach((was, i) => {
     if (next[i] >= 0) return;
     const j = now.findIndex((is, at) => !taken.has(at) && is.entry.title === was.entry.title);
@@ -124,10 +128,9 @@ function matched(
     }
     from = to;
   }
-  return {
-    next: next.map((j) => (j < 0 ? undefined : now[j])),
-    fresh: now.filter((_, j) => !taken.has(j)),
-  };
+  return next.map((j, i) =>
+    j < 0 ? undefined : { is: now[j], sure: aligned[i] || now[j].page === old[i].page },
+  );
 }
 
 function sameSpot(a: Placed, b: Placed): boolean {
@@ -176,16 +179,32 @@ function align(
   }
 }
 
-/** The entry of `draft` that still reads as the PDF gave it, not one of `claimed`. */
-function untouched(draft: Draft, entry: PdfOutlineEntry, claimed: Set<Held>): Held | undefined {
+/**
+ * The entry of `page` that still reads as the PDF gave it, not one of
+ * `claimed`. A heading without a level of its own takes it from the page's
+ * title: a title the user gave or took away does not make it the user's.
+ */
+function untouched(
+  page: Page,
+  draft: Draft,
+  entry: PdfOutlineEntry,
+  claimed: ReadonlySet<Held>,
+): Held | undefined {
   const isTitle = draft.title === entry.title && draft.titleLevel === entry.level;
-  if (isTitle && !claimed.has("title")) return "title";
-  return draft.sections.find(
-    (section) =>
-      !claimed.has(section) &&
-      section.title === entry.title &&
-      draft.levels.get(section) === entry.level,
-  );
+  if (isTitle && spot(entry) <= OUTLINE_TOP && !claimed.has("title")) return "title";
+  const title = page.pdfOutline?.find((each) => spot(each) <= OUTLINE_TOP);
+  const fallback = title ? clampContentsLevel(title.level + 1) : 1;
+  const { y } = outlineHeading(page, entry.title, entry, "");
+  const near = (section: PageSection): number => Math.abs(section.y - y);
+  return draft.sections
+    .filter(
+      (section) =>
+        !claimed.has(section) &&
+        section.title === entry.title &&
+        (draft.levels.get(section) === entry.level ||
+          (section.level === undefined && fallback === entry.level)),
+    )
+    .sort((a, b) => near(a) - near(b))[0];
 }
 
 function draftOf(page: Page): Draft {
@@ -255,114 +274,75 @@ export function updatedOutline(
   }
   if (keep.size === 0) return none;
 
-  const { next, fresh } = matched(
+  const next = matched(
     old,
     placed((page) => now.get(page) ?? []),
   );
   const drafts = new Map<Page, Draft>(order.map((page) => [page, draftOf(page)]));
-  const changed = new Set<Page>();
-  const claims = new Map<Page, Set<Held>>();
-  const claimsOn = (page: Page): Set<Held> => {
-    const on = claims.get(page) ?? new Set<Held>();
-    claims.set(page, on);
-    return on;
-  };
-  const stays = (was: Placed, is: Placed | undefined): boolean =>
-    is !== undefined && is.page === was.page && sameEntry(was.entry, is.entry);
-  // Those that stay first, so that a changed one of the same title does not take their place.
+  const claims = new Map<Page, Set<Held>>(order.map((page) => [page, new Set<Held>()]));
+  /** What an entry was, untouched; or that it is the user's now (`null`). */
+  const became = new Map<PdfOutlineEntry, { was: Placed; held: Held } | null>();
   old.forEach((was, i) => {
-    if (!stays(was, next[i])) return;
-    const held = untouched(drafts.get(was.page)!, was.entry, claimsOn(was.page));
-    if (held) claimsOn(was.page).add(held);
-  });
-  old.forEach((was, i) => {
-    const is = next[i];
-    if (stays(was, is)) return;
-    const draft = drafts.get(was.page)!;
-    const held = untouched(draft, was.entry, claimsOn(was.page));
-    if (!held) return;
-    claimsOn(was.page).add(held);
-    changed.add(was.page);
-    if (
-      is?.page === was.page &&
-      follow(was.page, draft, held, was.entry, is.entry, claimsOn(was.page))
-    )
-      return;
-    // Gone, on another page, or turned from a title into a heading: made anew there.
-    drop(draft, held);
-    if (is) fresh.push(is);
+    const claimed = claims.get(was.page)!;
+    const held = untouched(was.page, drafts.get(was.page)!, was.entry, claimed);
+    if (held) claimed.add(held);
+    const match = next[i];
+    if (match && held) became.set(match.is.entry, { was, held });
+    else if (match?.sure) became.set(match.is.entry, null);
   });
 
-  const shapes = new Map<Page, Page>();
-  for (const [page, draft] of drafts) {
-    const { title, titleLevel, sections } = draft;
-    shapes.set(page, { ...page, title, titleLevel, sections });
-  }
-  const additions: OutlineItem[] = [];
-  for (const { page, entry } of fresh) {
-    const draft = drafts.get(page)!;
-    const there = [draft.title, ...draft.sections.map((section) => section.title)];
-    if (there.includes(entry.title)) continue;
-    const { title, level, x, y } = entry;
-    additions.push({ title, depth: level, page: pdfPageOf(page), x, y });
-  }
-  additions.sort((a, b) => a.page - b.page || (a.y ?? 0) - (b.y ?? 0));
-  const added = new Map(
-    outlineContents(doc, path, additions, [...shapes.values()]).map((each) => [each.page, each]),
-  );
+  const nextId = sectionIds(doc);
   const contents: PageContents[] = [];
-  for (const [page, draft] of drafts) {
-    const shape = shapes.get(page)!;
-    const more = added.get(shape);
-    if (!changed.has(page) && !more) continue;
-    if (more) {
-      const titled: Page = { ...shape, title: more.title, titleLevel: more.titleLevel };
-      for (const section of more.sections ?? []) {
-        if (!draft.levels.has(section)) draft.levels.set(section, sectionLevelOf(titled, section));
+  for (const page of keep.keys()) {
+    const draft = drafts.get(page)!;
+    const before = reads(draft);
+    for (const held of claims.get(page)!) drop(draft, held);
+    const own = new Set([draft.title, ...draft.sections.map((section) => section.title)]);
+    for (const entry of now.get(page) ?? []) {
+      const from = became.get(entry);
+      // The user's own; or new, and the user has put it here already.
+      if (from === null || (!from && own.has(entry.title))) continue;
+      if (draft.title === undefined && spot(entry) <= OUTLINE_TOP) {
+        draft.title = entry.title;
+        draft.titleLevel = entry.level;
+        continue;
       }
-      draft.title = more.title;
-      draft.titleLevel = more.titleLevel ?? 1;
-      draft.sections = more.sections ?? [];
+      const section = headingFrom(page, entry, from, nextId);
+      draft.sections.push(section);
+      draft.levels.set(section, entry.level);
     }
-    contents.push(contentsOf(page, draft));
+    draft.sections = sortSections(draft.sections) ?? [];
+    if (reads(draft) !== before) contents.push(contentsOf(page, draft));
   }
   return { contents, keep };
 }
 
-function pdfPageOf(page: Page): number {
-  return page.backdrop.kind === "pdf" ? page.backdrop.page : -1;
+/** What a page's contents say and where, to see whether they changed. */
+function reads({ title, titleLevel, sections, levels }: Draft): string {
+  const headings = (sortSections(sections) ?? []).map((section) => {
+    const { id, x, y, title: name } = section;
+    return [id, x, y, name, levels.get(section)];
+  });
+  return JSON.stringify([title, title === undefined ? 0 : titleLevel, headings]);
+}
+
+/** The heading of `entry` on `page`; one that was there keeps its id, so links to it hold, and its spot unless the PDF moved it. */
+function headingFrom(
+  page: Page,
+  entry: PdfOutlineEntry,
+  from: { was: Placed; held: Held } | undefined,
+  nextId: () => string,
+): PageSection {
+  const held = from?.was.page === page && from.held !== "title" ? from.held : null;
+  const made = outlineHeading(page, entry.title, entry, held?.id ?? nextId());
+  if (!held || !from) return made;
+  const stayed = Math.abs(spot(from.was.entry) - spot(entry)) <= SAME_SPOT;
+  return { ...held, title: entry.title, y: stayed ? held.y : made.y };
 }
 
 function drop(draft: Draft, held: Held): void {
   if (held === "title") draft.title = undefined;
   else draft.sections = draft.sections.filter((section) => section !== held);
-}
-
-/** Make `held` what the PDF now says it is; false when it would turn from a title into a heading, or back. */
-function follow(
-  page: Page,
-  draft: Draft,
-  held: Held,
-  was: PdfOutlineEntry,
-  next: PdfOutlineEntry,
-  claimed: Set<Held>,
-): boolean {
-  if (held === "title") {
-    if (spot(next) > OUTLINE_TOP) return false;
-    draft.title = next.title;
-    draft.titleLevel = next.level;
-    return true;
-  }
-  if (draft.title === undefined && spot(next) <= OUTLINE_TOP) return false;
-  const moved: PageSection = { ...held, title: next.title };
-  if (Math.abs(spot(next) - spot(was)) > SAME_SPOT) {
-    const frame = pdfFrameOf(page.backdrop, page.geometry);
-    moved.y = Math.round(frame.y + spot(next) * frame.height);
-  }
-  draft.sections = draft.sections.map((section) => (section === held ? moved : section));
-  draft.levels.set(moved, next.level);
-  claimed.add(moved);
-  return true;
 }
 
 /** A draft as the page's new contents: a heading's level is stored only where it differs from its default. */

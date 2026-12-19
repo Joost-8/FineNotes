@@ -49,6 +49,20 @@ function readSeen(raw: unknown): Record<string, string> {
   );
 }
 
+/** A notebook or a PDF was renamed or moved: what was looked at goes along. */
+export function moveOutlineSeen(app: App, from: string, to: string): void {
+  const seen = Object.entries(readSeen(app.loadLocalStorage(OUTLINE_SEEN_KEY) as unknown));
+  if (!seen.some(([key]) => key.split("\n").includes(from))) return;
+  const moved = seen.map(([key, stamp]) => [
+    key
+      .split("\n")
+      .map((path) => (path === from ? to : path))
+      .join("\n"),
+    stamp,
+  ]);
+  app.saveLocalStorage(OUTLINE_SEEN_KEY, Object.fromEntries(moved));
+}
+
 function shown({ title, titleLevel, sections }: Page): Omit<PageContents, "page"> {
   return { title, titleLevel, sections };
 }
@@ -102,14 +116,17 @@ export class PdfOutlineUpdates {
       ({ backdrop, pdfOutline }) =>
         pdfOutline !== undefined && backdrop.kind === "pdf" && backdrop.path === path,
     );
-    this.remember(key, stamp);
-    if (seen === undefined && kept) return;
+    if (seen === undefined && kept) return this.remember(key, stamp);
     if (Platform.isMobile && stat.size > MAX_TABLET_BYTES) return;
-    if (!(await this.free(doc))) return this.remember(key, seen);
+    // Not noted while waiting: the app may be closed before the user is done.
+    if (!(await this.free(doc))) return;
+    this.remember(key, stamp);
     const items = await this.host.read(path).catch(() => null);
     if (!items) this.failed.add(`${key}\n${stamp}`);
+    this.remember(key, seen);
     // Not read, or another notebook by now: looked at again when it opens.
-    if (!items || !(await this.free(doc))) return this.remember(key, seen);
+    if (!items || !(await this.free(doc))) return;
+    this.remember(key, stamp);
     const { contents, keep } = updatedOutline(doc, path, items);
     if (keep.size === 0) return;
     for (const [page, entries] of keep) page.pdfOutline = entries;
@@ -117,8 +134,15 @@ export class PdfOutlineUpdates {
     const before = contents.map(({ page }) => contentsNow(page));
     const { undo } = this.host.apply(contents, t("view.contents.fromPdf"));
     const after = contents.map(({ page }) => JSON.stringify(shown(page)));
-    // A page the user has changed since keeps that.
-    this.say(() => undo(before.filter(({ page }, i) => JSON.stringify(shown(page)) === after[i])));
+    this.say(() => {
+      // By id: the notebook may have been read again since. A page the user has changed keeps that.
+      const pages = new Map(this.host.document()?.pages.map((page) => [page.id, page]));
+      const back = before.flatMap((each, i) => {
+        const page = pages.get(each.page.id);
+        return page && JSON.stringify(shown(page)) === after[i] ? [{ ...each, page }] : [];
+      });
+      if (back.length > 0) undo(back);
+    });
   }
 
   /** Wait until the user is not busy in `doc`; false when it closed meanwhile. */
