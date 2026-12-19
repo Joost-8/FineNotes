@@ -339,7 +339,8 @@ export interface GoodObsidianSettings {
   /**
    * The one folder for the page folders of notebooks without a folder of
    * their own (`view/pages-place`, discussion #524); "" keeps them in a
-   * Pages folder beside each notebook. Which a notebook uses is in its file.
+   * Pages folder beside each notebook. Read when a notebook is made, which
+   * then keeps its place in its own file.
    */
   pagesFolder: string;
   /** New tables get a header row. */

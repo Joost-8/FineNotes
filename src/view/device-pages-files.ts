@@ -55,13 +55,6 @@ export function devicePagesFolderFor(app: App, file: TFile): TFolder | null {
   return folder instanceof TFolder ? folder : null;
 }
 
-/** Whether a notebook other than those in `gone` is known to keep its pages under `id`. */
-export function pagesIdInUse(app: App, id: string, gone: ReadonlySet<string>): boolean {
-  return [...knownIds].some(
-    ([path, known]) => known.id === id && !gone.has(path) && app.vault.getFileByPath(path) !== null,
-  );
-}
-
 /**
  * A notebook kept as page files moved from `from` to `to` (closed, or open:
  * the view calls this too): its page folder follows, exactly, when it was

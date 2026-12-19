@@ -11,6 +11,7 @@ import { type App, TFile, TFolder, normalizePath } from "obsidian";
 import type { InkDocument } from "../model/document";
 import {
   isSharedPagesId,
+  notebookIdOf,
   type DevicePagesLoad,
   classifyFolderEntry,
   readDeviceFileName,
@@ -144,8 +145,9 @@ export class DevicePagesSession {
 
   /** The page folder's vault path: one in the vault's folder for pages may move meanwhile (#524). */
   get folder(): string {
-    return isSharedPagesId(this.notebook)
-      ? pagesFolderFor(this.app, this.path, this.notebook)
+    const id = notebookIdOf(this.payload);
+    return id !== null && isSharedPagesId(id)
+      ? pagesFolderFor(this.app, this.path, id)
       : this.folderThen;
   }
 
@@ -172,7 +174,7 @@ export class DevicePagesSession {
   readFiles(): Promise<Map<string, string>> {
     // In turn with every view's writes: a save is read once it is on disk, never half way.
     return siblingWrites.queue(this.notebook, async () => {
-      await gatherPages(this.app, this.path, this.notebook);
+      await gatherPages(this.app, this.path, notebookIdOf(this.payload) ?? "");
       const at = siblingWrites.count(this.notebook);
       const texts = await this.readTexts();
       readAt.set(texts, at);

@@ -1,11 +1,10 @@
 /**
  * Page folders in the vault's one folder for pages (discussion #524,
- * src/view/pages-place.ts, src/view/pages-move.ts): where they are made and
- * found, moving the ones that exist, and no page lost on the way.
+ * src/view/pages-place.ts): where they are made and found, on every device.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { notebookIdOf, notebookIdOfText, withSharedPages } from "../../src/model/device-pages";
-import { devicePagesNotebookText, pageFileName } from "../../src/model/device-pages-writer";
+import { notebookIdOf } from "../../src/model/device-pages";
+import { devicePagesNotebookText } from "../../src/model/device-pages-writer";
 import { type Stroke, blankPage, emptyDocument } from "../../src/model/document";
 import { parseInkFile } from "../../src/model/serialize";
 
@@ -14,7 +13,6 @@ vi.mock("obsidian", () => import("./fake-obsidian"));
 const { memoryVault } = await import("./memory-vault");
 const { foldersChanged, gatherPages, pagesFolderFor, pagesIdFor, setPagesRoot } =
   await import("../../src/view/pages-place");
-const { moveExistingPages } = await import("../../src/view/pages-move");
 const { DevicePagesSession } = await import("../../src/view/device-pages-session");
 const { editClosedNotebook, readClosedNotebook } =
   await import("../../src/view/notebook-transaction");
@@ -40,7 +38,7 @@ function setUp(device = "laptop-1") {
     loadLocalStorage: () => device,
     workspace: { getLeavesOfType: (): unknown[] => [] },
   });
-  const make = async (path: string, id = pagesIdFor(path)) => {
+  const make = async (path: string, id = pagesIdFor(app as never, path)) => {
     const doc = { ...emptyDocument(WIDTH), pages: [blankPage("p1")] };
     return app.vault.create(path, devicePagesNotebookText("# Note", doc, id));
   };
@@ -64,14 +62,17 @@ describe("where a notebook's pages go", () => {
     await v.draw(await v.make("A.notebook.md", "aa11"), "s1");
     setPagesRoot("Ink/Pages");
     await v.app.vault.createFolder("B");
-    await v.draw(await v.make("B/B.notebook.md", pagesIdFor("B/B.notebook.md", "bb22")), "s1");
+    await v.draw(
+      await v.make("B/B.notebook.md", pagesIdFor(v.app as never, "B/B.notebook.md", "bb22")),
+      "s1",
+    );
     expect(v.folders()).toEqual(["B", "B/Pages", "B/Pages/bb22", "Pages", "Pages/aa11"]);
   });
 
   it("is the one folder with it, which another device finds without the setting", async () => {
     const v = setUp();
     setPagesRoot("Ink/Pages");
-    const file = await v.make("A.notebook.md", pagesIdFor("A.notebook.md", "aa11"));
+    const file = await v.make("A.notebook.md", pagesIdFor(v.app as never, "A.notebook.md", "aa11"));
     await v.draw(file, "s1");
     expect(v.folders()).toEqual(["Ink", "Ink/Pages", "Ink/Pages/pages-aa11"]);
     setPagesRoot(undefined);
@@ -85,112 +86,46 @@ describe("where a notebook's pages go", () => {
     expect(v.folders()).toEqual(["Other", "Other/Pages", "Other/Pages/pages-aa11", "Uni"]);
   });
 
-  it("is refused by a FineNotes that does not know of it: the label names the feature", () => {
-    setPagesRoot("Ink");
-    const text = devicePagesNotebookText("", emptyDocument(), pagesIdFor("A.notebook.md", "aa11"));
-    expect(text).toMatch(/\nv\d+\+device-pages=aa11\+pages-folder:/);
-    expect(notebookIdOf(parseInkFile(text).payload ?? "")).toBe("pages-aa11");
-  });
-});
-
-describe("relabelling a notebook's file", () => {
-  it("changes its label alone, and twice is once", () => {
-    const text = devicePagesNotebookText("# Title\n\nWords", emptyDocument(), "aa11");
-    const shared = withSharedPages(text) ?? "";
-    expect(shared.replace("+pages-folder", "")).toBe(text);
-    expect(notebookIdOfText(shared)).toBe("pages-aa11");
-    expect(withSharedPages(shared)).toBe(shared);
-    expect(withSharedPages("# A note")).toBeNull();
-  });
-});
-
-describe("Move existing pages", () => {
-  const all = (v: ReturnType<typeof setUp>) =>
-    v.app.vault.getMarkdownFiles().filter((f) => isNotebook(f.path)) as never;
-
-  it("moves those beside their notebook, and from a folder set before", async () => {
+  it("is in the notebook's own label, which an older FineNotes refuses", () => {
     const v = setUp();
-    await v.draw(await v.make("A.notebook.md", "aa11"), "s1");
-    setPagesRoot("Old");
-    await v.draw(await v.make("B.notebook.md", pagesIdFor("B.notebook.md", "bb22")), "s2");
-    setPagesRoot("Ink");
-    expect(await moveExistingPages(v.app as never, all(v))).toEqual({
-      moved: 2,
-      open: 0,
-      failed: 0,
-    });
-    expect(v.folders()).toEqual(["Ink", "Ink/pages-aa11", "Ink/pages-bb22", "Old"]);
-    expect(await v.strokes("A.notebook.md")).toEqual(["s1"]);
-    expect(await v.strokes("B.notebook.md")).toEqual(["s2"]);
-    expect((await moveExistingPages(v.app as never, all(v))).moved).toBe(0);
+    setPagesRoot("Ink + PDFs/Día 1:2");
+    const id = pagesIdFor(v.app as never, "A.notebook.md", "aa11");
+    const text = devicePagesNotebookText("", emptyDocument(), id);
+    expect(text).toMatch(
+      /\nv\d+\+device-pages=aa11\+pages-folder=Ink%20%2B%20PDFs%2FD%C3%ADa%201%3A2:/,
+    );
+    expect(id).toBe("Ink + PDFs/Día 1:2/pages-aa11");
+    expect(notebookIdOf(parseInkFile(text).payload ?? "")).toBe(id);
+    expect(notebookIdOf("v2+device-pages=aa11+pages-folder=..%2FOut:x")).toBeNull();
+    expect(notebookIdOf("v2+device-pages=aa11+pages-folder:x")).toBeNull();
   });
 
-  it("leaves an open notebook, and one with a folder of its own", async () => {
+  it("stays the folder it was made in when the setting changes, or is another on a second device", async () => {
     const v = setUp();
-    await v.app.vault.createFolder("B");
-    await v.draw(await v.make("A.notebook.md", "aa11"), "s1");
-    await v.draw(await v.make("B/B.notebook.md", "bb22"), "s1");
-    v.app.workspace.getLeavesOfType = () => [{ view: { file: { path: "A.notebook.md" } } }];
     setPagesRoot("Ink");
-    expect(await moveExistingPages(v.app as never, all(v))).toEqual({
-      moved: 0,
-      open: 1,
-      failed: 0,
-    });
-    expect(v.folders()).toEqual(["B", "B/Pages", "B/Pages/bb22", "Pages", "Pages/aa11"]);
-  });
-
-  it("never joins a copy made by hand to the notebook it was copied from", async () => {
-    const v = setUp();
-    await v.app.vault.createFolder("Copy");
-    await v.draw(await v.make("A.notebook.md", "aa11"), "s1");
-    await v.draw(await v.make("Copy/A.notebook.md", "aa11"), "s2");
-    setPagesRoot("Ink");
-    expect((await moveExistingPages(v.app as never, all(v))).moved).toBe(1);
-    expect(await v.strokes("A.notebook.md")).toEqual(["s1"]);
-    expect(await v.strokes("Copy/A.notebook.md")).toEqual(["s2"]);
-  });
-});
-
-describe("two devices", () => {
-  it("what one wrote beside the notebook while the other moved it is joined in", async () => {
-    const v = setUp("laptop-1");
-    const file = await v.make("A.notebook.md", "aa11");
+    const file = await v.make("A.notebook.md", pagesIdFor(v.app as never, "A.notebook.md", "aa11"));
+    // The other device has the notebook before its pages, and another folder set.
+    setPagesRoot("Else");
     await v.draw(file, "s1");
-    const name = pageFileName("p1", "laptop-1");
-    const meta = v.files().find((path) => path.includes("_meta")) ?? "";
-    const before = v.text(`Pages/aa11/${name}`) ?? "";
-    const metaBefore = v.text(meta) ?? "";
-    await v.draw(file, "s2");
-    const after = v.text(`Pages/aa11/${name}`) ?? "";
-    const metaText = v.text(meta) ?? "";
-    // The other device moved the notebook as it was before the second stroke …
-    v.write(`Pages/aa11/${name}`, before);
-    v.write(meta, metaBefore);
-    setPagesRoot("Ink");
-    await moveExistingPages(v.app as never, [file] as never);
-    expect(await v.strokes("A.notebook.md")).toEqual(["s1"]);
-    // … and the sync brings the newer file back where it was.
-    await v.app.vault.createFolder("Pages");
-    await v.app.vault.createFolder("Pages/aa11");
-    const late = await v.app.vault.create(`Pages/aa11/${name}`, after);
-    const lateMeta = await v.app.vault.create(meta, metaText);
-    late.stat.mtime += 5000;
-    lateMeta.stat.mtime += 5000;
-    const ids = await v.strokes("A.notebook.md");
-    expect([...ids].sort()).toEqual(["s1", "s2"]);
     expect(v.folders()).toEqual(["Ink", "Ink/pages-aa11"]);
-    // Both copies are kept.
-    expect(v.files().filter((path) => path.includes("conflicted copy")).length).toBe(2);
   });
 
+  it("is spelled as the vault spells it", async () => {
+    const v = setUp();
+    await v.app.vault.createFolder("Ink");
+    setPagesRoot("ink/pages");
+    expect(pagesIdFor(v.app as never, "A.notebook.md", "aa11")).toBe("Ink/pages/pages-aa11");
+  });
+});
+
+describe("the folder moved by hand", () => {
   it("an open notebook follows its folder moved meanwhile", async () => {
     const v = setUp();
     setPagesRoot("Ink");
-    const file = await v.make("A.notebook.md", pagesIdFor("A.notebook.md", "aa11"));
+    const file = await v.make("A.notebook.md", pagesIdFor(v.app as never, "A.notebook.md", "aa11"));
     await v.draw(file, "s1");
     const payload = parseInkFile(v.text("A.notebook.md") ?? "").payload ?? "";
-    const folder = pagesFolderFor(v.app as never, "A.notebook.md", "pages-aa11");
+    const folder = pagesFolderFor(v.app as never, "A.notebook.md", "Ink/pages-aa11");
     const session = new DevicePagesSession(
       v.app as never,
       "A.notebook.md",
@@ -206,18 +141,19 @@ describe("two devices", () => {
     expect(await v.strokes("A.notebook.md")).toEqual(["s1", "s2"]);
   });
 
-  it("two folders for one notebook become one", async () => {
+  it("what another device still wrote to the old place is brought together", async () => {
     const v = setUp();
     setPagesRoot("Ink");
-    const file = await v.make("A.notebook.md", pagesIdFor("A.notebook.md", "aa11"));
+    const file = await v.make("A.notebook.md", pagesIdFor(v.app as never, "A.notebook.md", "aa11"));
     await v.draw(file, "s1");
-    await v.app.vault.createFolder("Else");
-    await v.app.vault.createFolder("Else/pages-aa11");
-    const [one] = v.files().filter((path) => path.startsWith("Ink/") && !path.includes("_meta"));
-    await v.app.vault.create("Else/pages-aa11/p1.tablet-2.md", v.text(one) ?? "");
-    await gatherPages(v.app as never, "A.notebook.md", "pages-aa11");
-    expect(v.folders()).toEqual(["Else", "Ink", "Ink/pages-aa11"]);
-    expect(v.files()).toContain("Ink/pages-aa11/p1.tablet-2.md");
+    await v.app.fileManager.renameFile(v.app.vault.getFolderByPath("Ink")!, "Moved");
+    await v.app.vault.createFolder("Ink");
+    await v.app.vault.createFolder("Ink/pages-aa11");
+    await v.app.vault.create("Ink/pages-aa11/p9.tablet-2.md", "");
+    await gatherPages(v.app as never, "A.notebook.md", "Ink/pages-aa11");
+    expect(v.folders()).toEqual(["Ink", "Ink/pages-aa11", "Moved"]);
+    expect(v.files().filter((path) => path.startsWith("Ink/")).length).toBe(3);
+    expect(await v.strokes("A.notebook.md").catch(() => "syncing")).not.toEqual([]);
   });
 });
 
@@ -225,13 +161,20 @@ describe("Home's Duplicate and Delete", () => {
   it("a copy has pages of its own; deleting a notebook takes its pages and no other's", async () => {
     const v = setUp();
     setPagesRoot("Ink");
-    await v.draw(await v.make("A.notebook.md", pagesIdFor("A.notebook.md", "aa11")), "s1");
+    await v.draw(
+      await v.make("A.notebook.md", pagesIdFor(v.app as never, "A.notebook.md", "aa11")),
+      "s1",
+    );
     const actions = new LibraryActions(v.app as never, isNotebook, async () => true);
     const copy = (await actions.duplicate("A.notebook.md")) ?? "";
     await v.draw(v.app.vault.getFileByPath(copy), "s2");
     expect(v.folders().filter((path) => path.startsWith("Ink/")).length).toBe(2);
     expect(await actions.trash([{ path: "A.notebook.md", folder: false }])).toBe(true);
     expect(v.folders()).not.toContain("Ink/pages-aa11");
+    expect(await v.strokes(copy)).toEqual(["s1", "s2"]);
+    // A copy made by hand reads the same pages: they stay until both are gone.
+    await v.app.vault.copy(v.app.vault.getFileByPath(copy) as never, "Hand.notebook.md");
+    await actions.trash([{ path: "Hand.notebook.md", folder: false }]);
     expect(await v.strokes(copy)).toEqual(["s1", "s2"]);
     // The folder for pages itself is no notebook's: deleting it from Home leaves the pages.
     await actions.trash([{ path: "Ink", folder: true }]);

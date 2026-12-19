@@ -422,7 +422,7 @@ export class ImportNotebookModal extends Modal {
       result.pageText,
     );
     // Made in one file per page per device (#274) from the start.
-    const content = devicePagesNotebookText(body, result.doc, pagesIdFor(notePath));
+    const content = devicePagesNotebookText(body, result.doc, pagesIdFor(this.app, notePath));
     return vault.create(notePath, content);
   }
 

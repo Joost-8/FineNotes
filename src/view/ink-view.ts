@@ -16,7 +16,7 @@
  * AI menu, pages, pictures, scans and export.
  */
 
-import { pagesFolderFor, pagesIdFor } from "./pages-place";
+import { pagesFolderFor } from "./pages-place";
 import { type GuideBinding, bindWritingGuides } from "./writing-guides";
 import { pageIdStep } from "./pending-page";
 import { closeInlineEditorsOf } from "./inline-editor-registry";
@@ -83,12 +83,13 @@ import {
   classifyFolderEntry,
   isDevicePagesPayload,
   notebookIdOf,
+  pagesIdParts,
 } from "../model/device-pages";
 import { directChildName } from "../model/empty-open";
 import { isPageProtectedBySync } from "../model/device-pages-hold";
 import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
 import { SyncController } from "./sync-controller";
-import { DevicePagesWriter, legacyPayload, withPagesId } from "../model/device-pages-writer";
+import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
 import {
   DevicePagesSession,
@@ -1600,10 +1601,7 @@ export class InkView extends TextFileView {
     if (this.devicePages || this.guard.locked || !path || path !== this.loadedPath) return;
     if (this.doc.practice) return;
     const move = this.pendingMove;
-    const planned = move ? plannedMove(move, path) : null;
-    // Where its page folder goes: beside it, or in the vault's folder for pages (#524).
-    const pagesId = pagesIdFor(path, planned?.id);
-    const moved = planned && { id: pagesId, payload: withPagesId(planned.payload, pagesId) };
+    const moved = move ? plannedMove(move, path) : null;
     let session: DevicePagesSession;
     if (move && moved) {
       session = new DevicePagesSession(
@@ -1617,7 +1615,7 @@ export class InkView extends TextFileView {
       );
       session.startWith(move.writer, this.doc);
     } else {
-      const id = pagesId;
+      const id = randomId();
       session = new DevicePagesSession(
         this.app,
         path,
@@ -1646,7 +1644,7 @@ export class InkView extends TextFileView {
       version: this.plugin.manifest.version,
       deviceId: s?.device ?? deviceIdOf(this.app),
       notebookPath: this.file?.path ?? "",
-      notebookId: s ? notebookIdOf(s.payload) : null,
+      notebookId: s ? pagesIdParts(notebookIdOf(s.payload) ?? "").id || null : null,
       format: s ? ("device-pages" as const) : ("single-file" as const),
       guardLocked: this.guard.locked,
       hold: s?.hold ?? null,

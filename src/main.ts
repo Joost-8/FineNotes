@@ -4124,7 +4124,7 @@ export default class GoodObsidianPlugin extends Plugin {
       // Made in one file per page per device (#274) from the start.
       const body = newNoteBody(heading, new Date().toISOString());
       const notePath = normalizePath(joinVaultPath(paths.folder, name));
-      const id = pagesIdFor(notePath);
+      const id = pagesIdFor(this.app, notePath);
       const file = await this.app.vault.create(notePath, devicePagesNotebookText(body, doc, id));
       // Saved once the notebook exists, so the vault's attachment setting can place the picture.
       const folder = paths.attachments?.images;

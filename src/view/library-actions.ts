@@ -13,8 +13,8 @@ import {
 } from "../model/device-pages";
 import { devicePagesNotebookText } from "../model/device-pages-writer";
 import { parseInkFile } from "../model/serialize";
-import { pagesFolderFor, pagesIdFor } from "./pages-place";
-import { pagesIdInUse, readDevicePagesFolder } from "./device-pages-files";
+import { gatherPages, pagesFolderFor, pagesIdFor } from "./pages-place";
+import { readDevicePagesFolder } from "./device-pages-files";
 import { t } from "../i18n/translate";
 import { parentPath } from "../model/folder-notebook";
 import { withoutCompanionKeys } from "../model/companion-pdf";
@@ -101,34 +101,50 @@ export class LibraryActions {
     const id =
       payload !== undefined && isDevicePagesPayload(payload) ? notebookIdOf(payload) : null;
     if (id === null || payload === undefined) return null;
+    await gatherPages(this.app, file.path, id);
     const doc = await readDevicePagesFolder(
       this.app,
       payload,
       pagesFolderFor(this.app, file.path, id),
     );
-    return doc ? devicePagesNotebookText(body, doc, pagesIdFor(to)) : null;
+    return doc ? devicePagesNotebookText(body, doc, pagesIdFor(this.app, to)) : null;
   }
 
-  /** The page folders of `going` in the vault's folder for pages (#524) no other notebook uses. */
+  /**
+   * The page folders of `going` in the vault's folder for pages (#524), but
+   * one that a copy made by hand, left here, also reads.
+   */
   private async sharedPagesOf(going: readonly string[]): Promise<string[]> {
+    const { vault } = this.app;
+    const idOf = async (path: string): Promise<string | null> => {
+      const file = vault.getFileByPath(path);
+      const id = file && notebookIdOfText(await vault.cachedRead(file));
+      return id && isSharedPagesId(id) ? id : null;
+    };
+    const ids = new Set((await Promise.all(going.map(idOf))).filter((id) => id !== null));
+    if (ids.size === 0) return [];
     const gone = new Set(going);
-    const folders = new Set<string>();
-    for (const path of going) {
-      const file = this.app.vault.getFileByPath(path);
-      const id = file && notebookIdOfText(await this.app.vault.cachedRead(file));
-      if (!id || !isSharedPagesId(id) || pagesIdInUse(this.app, id, gone)) continue;
-      folders.add(pagesFolderFor(this.app, path, id));
+    const left = this.files().filter((path) => this.isNotebook(path) && !gone.has(path));
+    for (const path of left) {
+      const id = await idOf(path);
+      if (id) ids.delete(id);
     }
-    return [...folders];
+    return [...ids]
+      .map((id) => pagesFolderFor(this.app, "", id))
+      .filter((folder) => vault.getAbstractFileByPath(folder) !== null);
   }
 
   /** Ask once, naming what goes and what stays, then put it in the trash. Whether anything went. */
   async trash(picked: readonly Picked[]): Promise<boolean> {
-    const plan = trashPlan(picked, this.files(), this.isNotebook);
-    if (plan.trash.length === 0) return false;
+    const files = this.files();
+    const first = trashPlan(picked, files, this.isNotebook);
+    if (first.trash.length === 0) return false;
+    // Pages in the folder for pages go with their notebook: not among what "stays".
+    const pages = await this.sharedPagesOf(first.notebooks);
+    const others = files.filter((path) => !pages.includes(parentPath(path)));
+    const plan = pages.length > 0 ? trashPlan(picked, others, this.isNotebook) : first;
     if (!(await this.ask(trashQuestion(plan)))) return false;
-    const pages = await this.sharedPagesOf(plan.notebooks);
-    for (const path of [...plan.trash, ...pages]) {
+    for (const path of [...pages, ...plan.trash]) {
       const item = this.app.vault.getAbstractFileByPath(path);
       if (item) await this.app.fileManager.trashFile(item);
     }

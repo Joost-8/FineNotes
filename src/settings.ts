@@ -14,8 +14,6 @@
  * What is stored, and how, lives in `settings-data.ts`.
  */
 
-import { cleanFolder } from "./model/attachment-folders";
-import { moveExistingPages } from "./view/pages-move";
 import { SHARING_BUILT } from "./view/sharing-load";
 import {
   deleteLearnedModel,
@@ -35,7 +33,7 @@ import {
 } from "./recognition/hwr/learned-model";
 import { PRACTICE_SETS } from "./recognition/practice";
 import { PLUGIN_PAGE_URL } from "./model/update-check";
-import { t, tn } from "./i18n/translate";
+import { t } from "./i18n/translate";
 import { INTERFACE_LANGUAGES, resolveLanguage } from "./i18n/languages";
 import { LANGUAGE_ALIASES, drawLanguageRow } from "./view/language-row";
 import { obsidianLanguage } from "./view/interface-language";
@@ -43,7 +41,6 @@ import { type ArtId, artStateOf, drawArt, paintArt } from "./view/settings-art";
 import {
   type App,
   Menu,
-  Notice,
   Platform,
   PluginSettingTab,
   type Setting,
@@ -1750,32 +1747,6 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     });
   }
 
-  /** Brings the pages of notebooks made before into the Folder for pages (#524), after asking. */
-  private drawMovePages(setting: Setting): void {
-    setting.addButton((button) =>
-      button.setButtonText(t("settings.movePages.button")).onClick(async () => {
-        const folder = cleanFolder(this.plugin.settings.pagesFolder);
-        if (folder === undefined) return;
-        const yes = await ConfirmModal.confirm(this.app, {
-          title: t("settings.movePages.title"),
-          message: t("settings.movePages.message", { folder }),
-          cta: t("settings.movePages.button"),
-        });
-        if (!yes) return;
-        button.setDisabled(true);
-        const files = this.app.vault.getMarkdownFiles().filter((f) => this.plugin.isInkFile(f));
-        const { moved, open, failed } = await moveExistingPages(this.app, files);
-        button.setDisabled(false);
-        const said = [
-          moved > 0 ? tn("settings.movePages.moved", moved) : "",
-          open > 0 ? t("settings.movePages.open", { count: open }) : "",
-          failed > 0 ? t("settings.movePages.failed", { count: failed }) : "",
-        ].filter(Boolean);
-        new Notice(said.join(" ") || t("settings.movePages.none"), 8000);
-      }),
-    );
-  }
-
   /** Every shortcut on this device back to FineNotes' own, after asking. */
   private drawResetShortcuts(setting: Setting): void {
     setting.addButton((button) =>
@@ -2065,33 +2036,21 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       [
         "saved",
         t("settings.files.savedHeading"),
-        [
-          ...folderRows().map(([key, name, desc, placeholder]) =>
-            this.tile(
-              {
-                ...controlRow(name, desc, { type: "text", key, placeholder }, [
-                  "folder",
-                  "attachments",
-                  "where files are saved",
-                  ...(key === "recordingsFolder" ? ["transcripts", "recording transcripts"] : []),
-                  ...(key === "pagesFolder" ? ["Pages", "ink files", "central folder"] : []),
-                ]),
-                visible: key !== "transcriptsFolder" || holds("transcriptsFolder"),
-              },
-              folderIcons[key] ?? "folder",
-            ),
-          ),
+        folderRows().map(([key, name, desc, placeholder]) =>
           this.tile(
-            drawnRow(
-              t("settings.movePages.name"),
-              t("settings.movePages.desc"),
-              (setting) => this.drawMovePages(setting),
-              ["pages folder", "folder"],
-              () => cleanFolder(this.plugin.settings.pagesFolder) !== undefined,
-            ),
-            "folder-input",
+            {
+              ...controlRow(name, desc, { type: "text", key, placeholder }, [
+                "folder",
+                "attachments",
+                "where files are saved",
+                ...(key === "recordingsFolder" ? ["transcripts", "recording transcripts"] : []),
+                ...(key === "pagesFolder" ? ["ink files", "central folder"] : []),
+              ]),
+              visible: key !== "transcriptsFolder" || holds("transcriptsFolder"),
+            },
+            folderIcons[key] ?? "folder",
           ),
-        ],
+        ),
       ],
       [
         "model",

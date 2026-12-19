@@ -95,7 +95,7 @@ async function notebookFor(
   const body = newNoteBody(base, new Date().toISOString());
   const file = await app.vault.create(
     available,
-    devicePagesNotebookText(body, doc, pagesIdFor(available)),
+    devicePagesNotebookText(body, doc, pagesIdFor(app, available)),
   );
   return { file, created: true };
 }

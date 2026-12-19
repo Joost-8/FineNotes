@@ -606,7 +606,6 @@ describe("the rows", () => {
         name,
         `text:${key}`,
       ]),
-      ["files", "For notebooks without their own folder", "Move existing pages", "render"],
       ["files", "Handwriting", "Handwriting model file", "text:hwrModelPath"],
       ["troubleshooting", "", "Input debug overlay", "toggle:debugHud"],
       ["troubleshooting", "", "Draw ahead of the pen", "toggle:predictInk"],

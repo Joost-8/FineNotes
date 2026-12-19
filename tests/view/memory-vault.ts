@@ -68,6 +68,9 @@ export function memoryVault(paths: string[]) {
         handlers.set(name, [...(handlers.get(name) ?? []), handler]);
         return { name };
       },
+      getRoot: () => ({
+        children: [...nodes.values()].filter((n) => !n.path.includes("/")),
+      }),
       getAllLoadedFiles: () => [...nodes.values()],
       getFiles: () => [...nodes.values()].filter((n): n is TFile => n instanceof TFile),
       getMarkdownFiles: () =>

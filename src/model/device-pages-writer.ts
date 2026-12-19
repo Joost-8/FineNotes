@@ -38,8 +38,7 @@ import {
   orderKeyAt,
 } from "./device-pages-union";
 import {
-  barePagesId,
-  isSharedPagesId,
+  pagesIdParts,
   metaFileText,
   pageFileText,
   payloadHash,
@@ -643,12 +642,11 @@ function withPagesIdOrNull(payload: string, id: string): string | null {
   const colon = text.indexOf(":");
   const features = payloadFeatures(text);
   if (colon < 0 || features === null) return null;
-  const where = isSharedPagesId(id) ? ["pages-folder"] : [];
-  const label = payloadLabel([...features, "device-pages", ...where], barePagesId(id));
-  return `${label}${text.slice(colon)}`;
+  const { id: bare, folder } = pagesIdParts(id);
+  return `${payloadLabel([...features, "device-pages"], bare, folder)}${text.slice(colon)}`;
 }
 
-export function withPagesId(payload: string, id: string): string {
+function withPagesId(payload: string, id: string): string {
   return withPagesIdOrNull(payload, id) ?? payload;
 }
 

@@ -76,7 +76,9 @@ import { SCHEMA_VERSION } from "../constants";
  * - `pages-folder`: its page folder is in the vault's one folder for pages
  *   (the Folder for pages setting, discussion #524), not beside the notebook;
  *   an older build would look beside it, show the notebook as it was when it
- *   was made, and write there.
+ *   was made, and write there. It carries that folder, `pages-folder=<path>`
+ *   (percent-encoded): the setting may not reach another device, and every
+ *   device has to look in, and write to, the same place.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -104,6 +106,8 @@ export interface PayloadLabel {
   features: FormatFeature[];
   /** The id `device-pages=<id>` names, the first one when it is there twice. */
   pagesId?: string;
+  /** The vault folder `pages-folder=<path>` names. */
+  pagesIn?: string;
 }
 
 /** What an id in a label may be made of: it names a folder. */
@@ -124,12 +128,36 @@ function ordered(features: Iterable<string>): FormatFeature[] {
 
 /**
  * The label, colon excluded, for a notebook that uses `features`; with
- * `pagesId`, `device-pages` carries it (`device-pages=<id>`).
+ * `pagesId`, `device-pages` carries it (`device-pages=<id>`), and with
+ * `pagesIn` the label names the folder its page folder is in.
  */
-export function payloadLabel(features: Iterable<string> = [], pagesId?: string): string {
-  return [`v${SCHEMA_VERSION}`, ...ordered(features)]
-    .map((name) => (name === "device-pages" && pagesId !== undefined ? `${name}=${pagesId}` : name))
+export function payloadLabel(
+  features: Iterable<string> = [],
+  pagesId?: string,
+  pagesIn?: string,
+): string {
+  const named = pagesIn === undefined ? features : [...features, "pages-folder"];
+  return [`v${SCHEMA_VERSION}`, ...ordered(named)]
+    .map((name) => {
+      if (name === "device-pages" && pagesId !== undefined) return `${name}=${pagesId}`;
+      if (name === "pages-folder" && pagesIn !== undefined) {
+        return `${name}=${encodeURIComponent(pagesIn)}`;
+      }
+      return name;
+    })
     .join("+");
+}
+
+/** The folder a label's `pages-folder` value names; `null` for anything but a plain vault path. */
+function folderOfValue(value: string): string | null {
+  try {
+    const folder = decodeURIComponent(value);
+    return folder && folder.split("/").every((part) => part !== "" && !part.startsWith("."))
+      ? folder
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -147,10 +175,18 @@ export function readPayloadLabel(label: string): PayloadLabel | LabelProblem {
   if (!Number.isFinite(version)) return { kind: "malformed" };
   const features: FormatFeature[] = [];
   let pagesId: string | undefined;
+  let pagesIn: string | undefined;
   for (const name of rest) {
     const eq = name.indexOf("=");
+    if (name.startsWith("pages-folder")) {
+      const folder = name.startsWith("pages-folder=") ? folderOfValue(name.slice(eq + 1)) : null;
+      if (folder === null) return { kind: "unknown-feature", feature: name };
+      pagesIn ??= folder;
+      if (!features.includes("pages-folder")) features.push("pages-folder");
+      continue;
+    }
     if (eq >= 0) {
-      // Only `device-pages` carries a value; an unsafe id is a label this build cannot read.
+      // Besides it, only `device-pages` carries a value; an unsafe id is a label this build cannot read.
       const id = name.slice(eq + 1);
       if (name.slice(0, eq) !== "device-pages" || !PAGES_ID.test(id)) {
         return { kind: "unknown-feature", feature: name };
@@ -162,7 +198,12 @@ export function readPayloadLabel(label: string): PayloadLabel | LabelProblem {
     if (!isFeature(name)) return { kind: "unknown-feature", feature: name };
     if (!features.includes(name)) features.push(name);
   }
-  return pagesId === undefined ? { version, features } : { version, features, pagesId };
+  return {
+    version,
+    features,
+    ...(pagesId === undefined ? {} : { pagesId }),
+    ...(pagesIn === undefined ? {} : { pagesIn }),
+  };
 }
 
 /** Whether {@link readPayloadLabel}'s answer is a problem. */
