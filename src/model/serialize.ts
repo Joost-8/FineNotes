@@ -53,6 +53,7 @@ import {
 import { SAVE_LEVEL, deflateToBase64, inflateFromBase64 } from "./compress";
 import { readDash, readFill, readHeads, readRadius } from "./shape-style";
 import { readPalette } from "./palette";
+import { readPdfOutlineEntries } from "./pdf-outline-update";
 import { readFurniture } from "./furniture";
 import { readTabColor } from "./page-tabs";
 import { readPaperExtras } from "./paper-extras";
@@ -92,6 +93,7 @@ import {
   type PageRegion,
   type BoardSpotMark,
   type PageSection,
+  type PdfOutlineEntry,
   type ContentsLevel,
   type InkLink,
   type InkTask,
@@ -228,6 +230,7 @@ interface StoredPage {
   title?: string;
   titleLevel?: ContentsLevel;
   sections?: PageSection[];
+  pdfOutline?: PdfOutlineEntry[];
   regions?: PageRegion[];
   spots?: BoardSpotMark[];
   chapters?: PageChapter[];
@@ -424,6 +427,7 @@ function storePage(page: Page): StoredPage {
         ? page.titleLevel
         : undefined,
     sections: page.sections && page.sections.length > 0 ? page.sections : undefined,
+    pdfOutline: page.pdfOutline,
     regions: page.regions && page.regions.length > 0 ? page.regions : undefined,
     spots: page.spots && page.spots.length > 0 ? page.spots : undefined,
     chapters: page.chapters && page.chapters.length > 0 ? page.chapters : undefined,
@@ -1319,6 +1323,7 @@ function normalizePage(
     ...(readTabColor(page.tab) ? { tab: readTabColor(page.tab) } : {}),
     ...titleOf(page.title, page.titleLevel),
     ...sectionsOf(page.sections, seenSections),
+    ...readPdfOutlineEntries(page.pdfOutline),
     ...regionsOf(page.regions, seenRegions),
     ...chaptersOf(page.chapters, seenSections),
     ...linksOf(page.links, strokes, seenLinks),

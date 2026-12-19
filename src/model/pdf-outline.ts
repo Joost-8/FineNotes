@@ -35,6 +35,7 @@ import {
   type InkDocument,
   type Page,
   type PageSection,
+  type PdfOutlineEntry,
   pdfFrameOf,
 } from "./document";
 
@@ -59,6 +60,35 @@ const DEFAULT_LEFT = 0.06;
 /** Most entries taken from one outline: a few long books list every index term. */
 export const MAX_OUTLINE_ITEMS = 2000;
 
+/** `item` as a page keeps it, its spot to a thousandth of the page; null with no title left once normalised. */
+export function outlineEntry(item: OutlineItem): PdfOutlineEntry | null {
+  const title = normalizePageTitle(item.title);
+  if (title === undefined) return null;
+  const spot = (value: number | undefined): number | undefined => {
+    const f = fraction(value);
+    return f === undefined ? undefined : Math.round(f * 1000) / 1000;
+  };
+  const x = spot(item.x);
+  const y = spot(item.y);
+  return {
+    title,
+    level: clampContentsLevel(Math.round(item.depth)),
+    ...(x === undefined ? {} : { x }),
+    ...(y === undefined ? {} : { y }),
+  };
+}
+
+/** The first of `pages` showing each page of the PDF at `path`, by PDF page. */
+export function pagesByPdfPage(pages: readonly Page[], path: string): Map<number, Page> {
+  const out = new Map<number, Page>();
+  for (const page of pages) {
+    const backdrop = page.backdrop;
+    if (backdrop.kind !== "pdf" || backdrop.path !== path || out.has(backdrop.page)) continue;
+    out.set(backdrop.page, page);
+  }
+  return out;
+}
+
 /**
  * The contents `items` give the notebook pages showing the PDF at `path`
  * (only those in `pages`, when given), each page's new contents whole, ready
@@ -71,32 +101,34 @@ export function outlineContents(
   items: readonly OutlineItem[],
   pages?: readonly Page[],
 ): PageContents[] {
-  const byPdfPage = new Map<number, Page>();
-  for (const page of pages ?? doc.pages) {
-    const backdrop = page.backdrop;
-    if (backdrop.kind !== "pdf" || backdrop.path !== path || byPdfPage.has(backdrop.page)) continue;
-    byPdfPage.set(backdrop.page, page);
-  }
+  const byPdfPage = pagesByPdfPage(pages ?? doc.pages, path);
   const out = new Map<
     Page,
-    { title?: string; titleLevel: ContentsLevel; sections: PageSection[] }
+    {
+      title?: string;
+      titleLevel: ContentsLevel;
+      sections: PageSection[];
+      pdfOutline: PdfOutlineEntry[];
+    }
   >();
   const levels = new Map<PageSection, ContentsLevel>();
   let next = maxSectionNumber(doc);
   for (const item of items.slice(0, MAX_OUTLINE_ITEMS)) {
     const page = byPdfPage.get(item.page);
-    const title = normalizePageTitle(item.title);
-    if (!page || title === undefined) continue;
+    const entry = outlineEntry(item);
+    if (!page || !entry) continue;
+    const { title, level } = entry;
     let contents = out.get(page);
     if (!contents) {
       contents = {
         title: page.title,
         titleLevel: page.titleLevel ?? 1,
         sections: [...(page.sections ?? [])],
+        pdfOutline: [],
       };
       out.set(page, contents);
     }
-    const level = clampContentsLevel(Math.round(item.depth));
+    contents.pdfOutline.push(entry);
     const y = fraction(item.y) ?? 0;
     if (contents.title === undefined && y <= OUTLINE_TOP) {
       contents.title = title;
@@ -128,6 +160,7 @@ export function outlineContents(
       title: contents.title,
       titleLevel: contents.titleLevel,
       sections,
+      pdfOutline: contents.pdfOutline,
     };
   });
 }

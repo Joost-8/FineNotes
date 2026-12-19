@@ -15,7 +15,14 @@
 import { mintedId } from "./dot-ids";
 import { t } from "../i18n/translate";
 import type { Command } from "./commands";
-import type { ContentsLevel, InkDocument, Page, PageChapter, PageSection } from "./document";
+import type {
+  ContentsLevel,
+  InkDocument,
+  Page,
+  PageChapter,
+  PageSection,
+  PdfOutlineEntry,
+} from "./document";
 
 /** Longest title kept, in UTF-16 units; longer ones are cut on save and load. */
 export const MAX_PAGE_TITLE_LENGTH = 80;
@@ -621,11 +628,15 @@ export interface PageContents {
   sections?: PageSection[];
   /** Its page-less chapters; absent leaves them as they are, `[]` takes them out. */
   chapters?: PageChapter[];
+  /** What the page's PDF gave it, to keep (`Page.pdfOutline`); absent leaves what it kept. */
+  pdfOutline?: PdfOutlineEntry[];
 }
 
 /**
  * Replace several pages' contents in one undo step: what a PDF's outline
- * adds when it is imported, and what the notice's Undo takes out again.
+ * adds when it is imported or changes, and what the notice's Undo takes out
+ * again. Undo leaves `pdfOutline` as it became: the PDF offered those entries
+ * and the user did without, so they do not come back with its next change.
  */
 export class SetPagesContents implements Command {
   private previous: Array<PageContents & { chapters: PageChapter[] | undefined }> | null = null;
@@ -658,7 +669,9 @@ export class SetPagesContents implements Command {
   }
 }
 
-function writeContents({ page, title, titleLevel, sections, chapters }: PageContents): void {
+function writeContents(contents: PageContents): void {
+  const { page, title, titleLevel, sections, chapters, pdfOutline } = contents;
+  if (pdfOutline !== undefined) page.pdfOutline = pdfOutline;
   setTitle(page, title);
   setTitleLevel(page, titleLevel);
   if (sections === undefined || sections.length === 0) delete page.sections;
