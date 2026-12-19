@@ -44,6 +44,7 @@ import {
   stripInkSuffix,
 } from "../model/new-notebook";
 import { devicePagesNotebookText } from "../model/device-pages-writer";
+import { pagesIdFor } from "./pages-place";
 import { downloadLabel, familiesIn } from "../model/font-catalogue";
 import { vaultFonts } from "./font-store";
 import { errorMessage } from "../util/errors";
@@ -421,7 +422,7 @@ export class ImportNotebookModal extends Modal {
       result.pageText,
     );
     // Made in one file per page per device (#274) from the start.
-    const content = devicePagesNotebookText(body, result.doc);
+    const content = devicePagesNotebookText(body, result.doc, pagesIdFor(notePath));
     return vault.create(notePath, content);
   }
 

@@ -1,3 +1,4 @@
+import { foldersChanged, pagesIdFor, setPagesRoot } from "./view/pages-place";
 import { NotebooksSidebar, VIEW_TYPE_NOTEBOOKS } from "./view/notebooks-sidebar";
 import { moveOutlineSeen } from "./view/pdf-outline-updates";
 import {
@@ -111,7 +112,7 @@ import { initToolbarLock } from "./view/toolbar-lock";
 import { parsePillRowOn } from "./view/pill-row-model";
 import { ShortcutStore } from "./view/shortcut-store";
 import { buildInkFile, parseInkFile } from "./model/serialize";
-import { devicePagesNotebookText, randomId } from "./model/device-pages-writer";
+import { devicePagesNotebookText } from "./model/device-pages-writer";
 import { notebookIdOfText } from "./model/device-pages";
 import { movePagesFolder } from "./view/device-pages-files";
 import {
@@ -949,8 +950,11 @@ export default class GoodObsidianPlugin extends Plugin {
         ...inlineEditorHost(this),
       }),
     );
+    this.registerEvent(this.app.vault.on("create", foldersChanged));
+    this.registerEvent(this.app.vault.on("delete", foldersChanged));
     this.registerEvent(
       this.app.vault.on("rename", (file, oldPath) => {
+        foldersChanged(file);
         // A companion PDF's own staging renames are not the user's moves.
         if (!this.companionPdfs.isInternal(oldPath)) this.fileMoves.renamed(file, oldPath);
         this.keepFolderNotebookPaired(file, oldPath);
@@ -1456,6 +1460,7 @@ export default class GoodObsidianPlugin extends Plugin {
     const saved = own ?? (await this.settingsFromPreviousId());
     this.firstInstall = saved === null;
     this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
+    setPagesRoot(this.settings.pagesFolder);
     this.settings.twoFingerTap = fingerTapActionOf(this.settings.twoFingerTap, "none");
     this.settings.twoFingerDoubleTap = storedDoubleTap({ ...saved });
     loadSnapSettings(this.settings, saved ?? {});
@@ -1850,6 +1855,7 @@ export default class GoodObsidianPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     this.applySimpleLook();
+    setPagesRoot(this.settings.pagesFolder);
     await this.saveData(this.settings);
     this.syncExplorerNotebookButton();
   }
@@ -4117,8 +4123,8 @@ export default class GoodObsidianPlugin extends Plugin {
       }
       // Made in one file per page per device (#274) from the start.
       const body = newNoteBody(heading, new Date().toISOString());
-      const id = randomId();
       const notePath = normalizePath(joinVaultPath(paths.folder, name));
+      const id = pagesIdFor(notePath);
       const file = await this.app.vault.create(notePath, devicePagesNotebookText(body, doc, id));
       // Saved once the notebook exists, so the vault's attachment setting can place the picture.
       const folder = paths.attachments?.images;

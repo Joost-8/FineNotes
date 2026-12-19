@@ -13,6 +13,7 @@ import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
 import { emptyDocument, type Page } from "../model/document";
 import { devicePagesNotebookText } from "../model/device-pages-writer";
+import { pagesIdFor } from "./pages-place";
 import {
   INLINE_SKETCH_PREFIX,
   createInlineSketchPage,
@@ -92,7 +93,10 @@ async function notebookFor(
   doc.pages = [initialPage];
   // Made as every new notebook is: one file per page per device (#274).
   const body = newNoteBody(base, new Date().toISOString());
-  const file = await app.vault.create(available, devicePagesNotebookText(body, doc));
+  const file = await app.vault.create(
+    available,
+    devicePagesNotebookText(body, doc, pagesIdFor(available)),
+  );
   return { file, created: true };
 }
 

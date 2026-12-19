@@ -73,6 +73,10 @@ import { SCHEMA_VERSION } from "../constants";
  * - `spots`: bookmarked places on a board (`Page.spots`, FineNotes#440,
  *   `model/board-spots`); an older build saving the notebook, or rewriting
  *   its own page file in the per-device layout, would drop them.
+ * - `pages-folder`: its page folder is in the vault's one folder for pages
+ *   (the Folder for pages setting, discussion #524), not beside the notebook;
+ *   an older build would look beside it, show the notebook as it was when it
+ *   was made, and write there.
  */
 export const FORMAT_FEATURES = [
   "sticky",
@@ -89,6 +93,7 @@ export const FORMAT_FEATURES = [
   "sheet-layout",
   "layers",
   "spots",
+  "pages-folder",
 ] as const;
 
 export type FormatFeature = (typeof FORMAT_FEATURES)[number];

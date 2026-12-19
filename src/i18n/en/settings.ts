@@ -248,6 +248,22 @@ export const settings = {
   "settings.folders.exports.name": "Folder for PDF exports",
   "settings.folders.exports.desc": "PDFs made with the share button.",
   "settings.folders.exports.placeholder": "Next to the notebook",
+  "settings.folders.pages.name": "Folder for pages",
+  "settings.folders.pages.desc":
+    "New notebooks' ink, in one place. FineNotes 3.1 cannot open them.",
+  "settings.folders.pages.placeholder": "Pages, next to the notebook",
+  "settings.movePages.name": "Move existing pages",
+  "settings.movePages.desc": "Notebooks you already have keep their pages next to them.",
+  "settings.movePages.button": "Move",
+  "settings.movePages.title": "Move the pages of existing notebooks?",
+  "settings.movePages.message":
+    "They go to “{folder}”. Update FineNotes on your other devices and let them sync first: version 3.1 and older cannot open a moved notebook.",
+  "settings.movePages.moved.one": "Moved the pages of {count} notebook.",
+  "settings.movePages.moved.other": "Moved the pages of {count} notebooks.",
+  "settings.movePages.none": "No pages to move.",
+  "settings.movePages.open":
+    "Left as they are because they are open: {count}. Close them and move again.",
+  "settings.movePages.failed": "Could not be moved: {count}.",
 
   // --- AI and handwriting ---
   "settings.ai.status": "{reader} · {service}",

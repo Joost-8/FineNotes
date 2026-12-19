@@ -336,6 +336,12 @@ export interface GoodObsidianSettings {
   transcriptsFolder: string;
   chatsFolder: string;
   exportsFolder: string;
+  /**
+   * The one folder for the page folders of notebooks without a folder of
+   * their own (`view/pages-place`, discussion #524); "" keeps them in a
+   * Pages folder beside each notebook. Which a notebook uses is in its file.
+   */
+  pagesFolder: string;
   /** New tables get a header row. */
   tableHeader?: boolean;
   /** Vault folder "Save as template" writes `.finetemplate` files to. */
@@ -728,6 +734,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   transcriptsFolder: "",
   chatsFolder: "",
   exportsFolder: "",
+  pagesFolder: "",
   templateFolder: DEFAULT_TEMPLATE_FOLDER,
   templateGalleryUrl: "",
   recentColors: [],

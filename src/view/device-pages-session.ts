@@ -10,6 +10,7 @@
 import { type App, TFile, TFolder, normalizePath } from "obsidian";
 import type { InkDocument } from "../model/document";
 import {
+  isSharedPagesId,
   type DevicePagesLoad,
   classifyFolderEntry,
   readDeviceFileName,
@@ -17,6 +18,7 @@ import {
   readMetaFile,
   readPageFile,
 } from "../model/device-pages";
+import { gatherPages, pagesFolderFor } from "./pages-place";
 import { type SyncHoldState, computeSyncHold } from "../model/device-pages-hold";
 import {
   type DeviceFileWrite,
@@ -117,15 +119,15 @@ export class DevicePagesSession {
     readonly path: string,
     /** The notebook file's payload: the legacy notebook. */
     readonly payload: string,
-    /** The page folder's vault path. */
-    readonly folder: string,
+    /** The page folder's vault path when the session began ({@link folder}). */
+    private readonly folderThen: string,
     readonly device: string,
     /** The session this one follows (the same notebook read again): its writes come first. */
     previous: DevicePagesSession | null = null,
     /** The clock the notebook's ids already come from (a notebook moving here), if any. */
     clock: DotClock | null = null,
   ) {
-    this.notebook = lastSegment(folder);
+    this.notebook = lastSegment(folderThen);
     this.clock = siblingWrites.clock(this.notebook, device, clock ?? undefined);
     this.seen = siblingWrites.count(this.notebook);
     if (!previous) return;
@@ -138,6 +140,13 @@ export class DevicePagesSession {
       // Another notebook's writes come first.
       void siblingWrites.queue(this.notebook, () => siblingWrites.settled(previous.notebook));
     }
+  }
+
+  /** The page folder's vault path: one in the vault's folder for pages may move meanwhile (#524). */
+  get folder(): string {
+    return isSharedPagesId(this.notebook)
+      ? pagesFolderFor(this.app, this.path, this.notebook)
+      : this.folderThen;
   }
 
   /** The writes and reads of this notebook's folder under way, by any of its views. */
@@ -163,6 +172,7 @@ export class DevicePagesSession {
   readFiles(): Promise<Map<string, string>> {
     // In turn with every view's writes: a save is read once it is on disk, never half way.
     return siblingWrites.queue(this.notebook, async () => {
+      await gatherPages(this.app, this.path, this.notebook);
       const at = siblingWrites.count(this.notebook);
       const texts = await this.readTexts();
       readAt.set(texts, at);

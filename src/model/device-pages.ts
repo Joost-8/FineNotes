@@ -43,7 +43,12 @@ import {
   joinDevicePages,
 } from "./device-pages-union";
 import { BLOCK_LABEL } from "../constants";
-import { isLabelProblem, needsNewerReader, readPayloadLabel } from "./format-features";
+import {
+  payloadLabel,
+  isLabelProblem,
+  needsNewerReader,
+  readPayloadLabel,
+} from "./format-features";
 import { isDeviceId, readVersionVector } from "./provenance";
 import { payloadFeatures, readLabelledJson, readStoredDocument } from "./serialize";
 
@@ -67,6 +72,32 @@ export function isNotebookId(id: unknown): id is string {
   return typeof id === "string" && NOTEBOOK_ID.test(id);
 }
 
+/**
+ * A notebook whose page folder is in the vault's one folder for pages
+ * (discussion #524) is known by `pages-<id>`, and that is its page folder's
+ * name: wherever it is, it is never mistaken for the `Pages/<id>` of a copy
+ * of the notebook made by hand. Its label keeps the bare id beside the
+ * `pages-folder` feature, so the edit two devices both make, applied twice by
+ * a sync's merge, still reads the same.
+ */
+const SHARED_PREFIX = "pages-";
+const SHARED_ID = /^pages-([A-Za-z0-9_-]{1,64})$/;
+
+/** Whether `id` (or a folder's name) is that of a page folder in the vault's folder for pages. */
+export function isSharedPagesId(id: string): boolean {
+  return SHARED_ID.test(id);
+}
+
+/** The id of notebook `id` with its page folder in the vault's folder for pages. */
+export function sharedPagesId(id: string): string {
+  return isSharedPagesId(id) ? id : `${SHARED_PREFIX}${id}`;
+}
+
+/** The bare id a label holds. */
+export function barePagesId(id: string): string {
+  return SHARED_ID.exec(id)?.[1] ?? id;
+}
+
 /** Whether a notebook payload is one kept as one file per page per device. */
 export function isDevicePagesPayload(payload: string): boolean {
   return payloadFeatures(payload)?.includes("device-pages") === true;
@@ -76,14 +107,16 @@ export function isDevicePagesPayload(payload: string): boolean {
 
 /**
  * The id of a notebook kept as page files, from its payload's label
- * (`device-pages=<id>`), or `null` when the label names none.
+ * (`device-pages=<id>`), or `null` when the label names none. With its page
+ * folder in the vault's folder for pages: `pages-<id>` ({@link sharedPagesId}).
  */
 export function notebookIdOf(payload: string): string | null {
   const text = payload.trim();
   const colon = text.indexOf(":");
   if (colon < 0) return null;
   const label = readPayloadLabel(text.slice(0, colon));
-  return isLabelProblem(label) ? null : (label.pagesId ?? null);
+  if (isLabelProblem(label) || label.pagesId === undefined) return null;
+  return label.features.includes("pages-folder") ? sharedPagesId(label.pagesId) : label.pagesId;
 }
 
 /** The block a notebook file keeps its payload in: where its label starts. */
@@ -94,13 +127,29 @@ const BLOCK_START = `%%${BLOCK_LABEL}`;
  * only its block's label: cheap enough for Home to ask of every notebook.
  */
 export function notebookIdOfText(text: string): string | null {
+  const label = labelIn(text);
+  return label && notebookIdOf(text.slice(label.start, label.end + 1));
+}
+
+/** Where the label is in a notebook file's text, its colon excluded. */
+function labelIn(text: string): { start: number; end: number } | null {
   const at = text.indexOf(BLOCK_START);
-  if (at < 0) return null;
-  const start = text.indexOf("\n", at);
-  if (start < 0) return null;
-  const colon = text.indexOf(":", start);
-  if (colon < 0 || colon - start > 400) return null;
-  return notebookIdOf(text.slice(start + 1, colon + 1));
+  const line = at < 0 ? -1 : text.indexOf("\n", at);
+  if (line < 0) return null;
+  const end = text.indexOf(":", line);
+  return end < 0 || end - line > 400 ? null : { start: line + 1, end };
+}
+
+/**
+ * The text of a notebook file kept as page files, its page folder now in the
+ * vault's folder for pages: only its label changes. `null` for any other file.
+ */
+export function withSharedPages(text: string): string | null {
+  const at = labelIn(text);
+  const label = at && readPayloadLabel(text.slice(at.start, at.end).trim());
+  if (!at || !label || isLabelProblem(label) || label.pagesId === undefined) return null;
+  const shared = payloadLabel([...label.features, "pages-folder"], label.pagesId);
+  return `${text.slice(0, at.start)}${shared}${text.slice(at.end)}`;
 }
 
 // --- Paths ---------------------------------------------------------------------
@@ -111,7 +160,10 @@ function folderOf(path: string): string {
   return slash < 0 ? "" : path.slice(0, slash);
 }
 
-/** The folder holding the page files of notebook `notebookId` at `notebookPath`. */
+/**
+ * The folder beside the notebook at `notebookPath` holding its page files. One
+ * in the vault's folder for pages is found by `view/pages-place`.
+ */
 export function devicePagesFolderOf(notebookPath: string, notebookId: string): string {
   const folder = folderOf(notebookPath);
   return folder ? `${folder}/${PAGES_FOLDER}/${notebookId}` : `${PAGES_FOLDER}/${notebookId}`;
@@ -490,14 +542,15 @@ export function notebookStat(notebook: FileStamp, pages: readonly FileStamp[]): 
 }
 
 /**
- * The page folder a vault path is a file of (`…/Pages/<id>`), or `null` when
- * it is not named as a file of the layout is.
+ * The page folder a vault path is a file of (`…/Pages/<id>`, or `…/pages-<id>`
+ * anywhere), or `null` when it is not named as a file of the layout is.
  */
 export function devicePagesFolderOfFile(path: string): string | null {
   const name = path.slice(path.lastIndexOf("/") + 1);
   if (!classifyFolderEntry(name)) return null;
   const folder = folderOf(path);
   const id = folder.slice(folder.lastIndexOf("/") + 1);
+  if (isSharedPagesId(id)) return folder;
   const pages = folderOf(folder);
   const pagesName = pages.slice(pages.lastIndexOf("/") + 1);
   return folder.includes("/") &&

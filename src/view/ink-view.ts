@@ -16,6 +16,7 @@
  * AI menu, pages, pictures, scans and export.
  */
 
+import { pagesFolderFor, pagesIdFor } from "./pages-place";
 import { type GuideBinding, bindWritingGuides } from "./writing-guides";
 import { pageIdStep } from "./pending-page";
 import { closeInlineEditorsOf } from "./inline-editor-registry";
@@ -80,7 +81,6 @@ import { DotClock, attachDotClock, dotClockOf, idsIn } from "../model/dot-ids";
 import {
   type DevicePagesLoad,
   classifyFolderEntry,
-  devicePagesFolderOf,
   isDevicePagesPayload,
   notebookIdOf,
 } from "../model/device-pages";
@@ -88,7 +88,7 @@ import { directChildName } from "../model/empty-open";
 import { isPageProtectedBySync } from "../model/device-pages-hold";
 import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
 import { SyncController } from "./sync-controller";
-import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
+import { DevicePagesWriter, legacyPayload, withPagesId } from "../model/device-pages-writer";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
 import {
   DevicePagesSession,
@@ -1272,7 +1272,7 @@ export class InkView extends TextFileView {
     const shown = this.devicePages;
     const id = shown ? notebookIdOf(shown.payload) : null;
     if (!shown || id === null) return;
-    const folder = devicePagesFolderOf(path, id);
+    const folder = pagesFolderFor(this.app, path, id);
     if (folder === shown.folder && path === shown.path) return;
     if (!this.guard.locked) await this.saveDevicePages(shown, true);
     await movePagesFolder(this.app, shown.path, path, id);
@@ -1495,7 +1495,7 @@ export class InkView extends TextFileView {
   private devicePagesFolder(payload: string): string | null {
     const id = notebookIdOf(payload);
     const path = this.file?.path;
-    return id !== null && path ? devicePagesFolderOf(path, id) : null;
+    return id !== null && path ? pagesFolderFor(this.app, path, id) : null;
   }
 
   private async readDevicePages(): Promise<void> {
@@ -1600,26 +1600,29 @@ export class InkView extends TextFileView {
     if (this.devicePages || this.guard.locked || !path || path !== this.loadedPath) return;
     if (this.doc.practice) return;
     const move = this.pendingMove;
-    const moved = move ? plannedMove(move, path) : null;
+    const planned = move ? plannedMove(move, path) : null;
+    // Where its page folder goes: beside it, or in the vault's folder for pages (#524).
+    const pagesId = pagesIdFor(path, planned?.id);
+    const moved = planned && { id: pagesId, payload: withPagesId(planned.payload, pagesId) };
     let session: DevicePagesSession;
     if (move && moved) {
       session = new DevicePagesSession(
         this.app,
         path,
         moved.payload,
-        devicePagesFolderOf(path, moved.id),
+        pagesFolderFor(this.app, path, moved.id),
         move.clock.device,
         null,
         move.clock,
       );
       session.startWith(move.writer, this.doc);
     } else {
-      const id = randomId();
+      const id = pagesId;
       session = new DevicePagesSession(
         this.app,
         path,
         legacyPayload(this.doc, id),
-        devicePagesFolderOf(path, id),
+        pagesFolderFor(this.app, path, id),
         deviceIdOf(this.app),
       );
       session.startFresh(this.doc, this.doc);
