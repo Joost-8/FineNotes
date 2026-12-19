@@ -966,7 +966,9 @@ export const notebooks = {
 
   // One-time hints after doing something the slow way (model/nudges.ts).
   "notebooks.nudge.undo": "Two-finger double tap undoes",
+  "notebooks.nudge.undoOnce": "Two-finger tap undoes",
   "notebooks.nudge.redoThree": "Three-finger double tap redoes",
+  "notebooks.nudge.redoThreeOnce": "Three-finger tap redoes",
   "notebooks.nudge.scribble": "Scribble over ink to erase it",
   "notebooks.nudge.circleLasso": "Circle ink and hold to select it",
   "notebooks.nudge.hold": "Draw and hold to make a shape",

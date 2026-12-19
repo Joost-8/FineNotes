@@ -25,6 +25,14 @@ export const INLINE_RESIZE_PAD = 12;
  */
 export const INLINE_MAX_HEIGHT = DEFAULT_PAGE_HEIGHT;
 
+/**
+ * The height a block opens at for writing: at least a new block's where it
+ * fits its ink, its own where it keeps its height (FineNotes#527).
+ */
+export function inlineOpeningHeight(height: number, fitsInk: boolean): number {
+  return fitsInk ? Math.max(height, INLINE_DEFAULT_HEIGHT) : height;
+}
+
 export function isInlineSketchId(id: string): boolean {
   return id.startsWith(INLINE_SKETCH_PREFIX);
 }

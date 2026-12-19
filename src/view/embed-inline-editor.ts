@@ -10,7 +10,12 @@
 import { type App, type TFile, Notice, Platform, Scope, setIcon } from "obsidian";
 import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
-import { attachmentDefaults, penPreferencesOf, shownPaperTheme } from "../settings-data";
+import {
+  highlighterTipOf,
+  attachmentDefaults,
+  penPreferencesOf,
+  shownPaperTheme,
+} from "../settings-data";
 import { PALETTE, SIZES, VIEW_TYPE_INK } from "../constants";
 import { pushRecentColor } from "../model/colors";
 import { InsertImage, SetBackdrop } from "../model/commands";
@@ -20,7 +25,7 @@ import { addSavedPen, samePen, savedPensOf } from "../model/saved-pens";
 import { DEFAULT_PAGE_GEOMETRY, type InkDocument, type Page } from "../model/document";
 import { dotClockOf } from "../model/dot-ids";
 import {
-  INLINE_DEFAULT_HEIGHT,
+  inlineOpeningHeight,
   finishInlineSketchPage,
   initialInlineManualHeight,
   inlineClampedResizeHeight,
@@ -68,7 +73,10 @@ import { penOfState, penTypeFor, Toolbar, type ToolbarState } from "./toolbar";
 import { syncToolState } from "../model/synced-pens";
 import {
   INLINE_BAR_ITEMS,
+  barItemOfTool,
   inlineLayoutFrom,
+  isInlineBarItem,
+  isItemOff,
   mergeInlineLayout,
   normalizeLayout,
   type BarItemId,
@@ -240,9 +248,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.basePage = structuredClone(target);
       if (isInlineSketchPage(clone)) {
         this.manualHeight = initialInlineManualHeight(clone);
-        if (clone.geometry.height < INLINE_DEFAULT_HEIGHT) {
-          clone.geometry = { ...clone.geometry, height: INLINE_DEFAULT_HEIGHT };
-        }
+        const height = inlineOpeningHeight(clone.geometry.height, this.growsAlone());
+        if (height !== clone.geometry.height) clone.geometry = { ...clone.geometry, height };
       }
       this.doc = editing.doc;
 
@@ -730,6 +737,18 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         palette,
       },
       {
+        // A key or a finger tap took the tool: the block's bar follows.
+        onToolChange: () => this.toolbar?.setState(this.toolState),
+        onPenShortcut: (tool) => {
+          if (!this.toolbar) return false;
+          this.toolbar.pressPenKey(tool);
+          return true;
+        },
+        toolOff: (tool) => {
+          const item = barItemOfTool(tool);
+          if (item === null) return false;
+          return !isInlineBarItem(item) || isItemOff(normalizeLayout(storedLayout()), item);
+        },
         onlyStylusMode: () => inlineSurfaceOnlyStylus(this.onlyStylus, this.inlineZoomPan),
         fingerDrawing: () => plugin.fingerDrawing,
         onPenReturned: () => {
@@ -737,12 +756,16 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           this.toolbar?.setFingerDrawing(false);
           this.syncFingerScroll();
         },
-        fingerTapUndo: () => plugin.settings.fingerTapUndo !== false,
+        fingerTaps: () => ({
+          once: plugin.settings.twoFingerTap,
+          twice: plugin.settings.twoFingerDoubleTap,
+        }),
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,
         straightenHighlighter: () => plugin.settings.straightHighlighter !== false,
         highlighterSnapsToText: () => plugin.settings.highlighterSnapText !== false,
+        highlighterTip: () => highlighterTipOf(plugin.settings.highlighterTip),
         onCopyImage: (image) => copyPictureToSystemClipboard(app, image),
         onPasteImage: (file, at) => void this.pastePicture(file, at),
         onHistoryChange: (undo, redo) => this.toolbar?.setHistoryState(undo, redo),
@@ -1014,9 +1037,14 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.req.slotEl.toggleClass("is-transparent", this.isTransparent());
   }
 
+  /** Whether the block sizes itself to its ink; off, only its bottom edge does (#527). */
+  private growsAlone(): boolean {
+    return this.req.plugin.settings.handwriteGrows !== false;
+  }
+
   private maybeGrowHeight(liveY?: number, buffer?: number): boolean {
     const page = this.doc?.pages[0];
-    if (!page) return false;
+    if (!page || !this.growsAlone()) return false;
     const nextH =
       liveY !== undefined ? inlineGrowHeightForPoint(page, liveY, buffer) : inlineGrowHeight(page);
     if (nextH > page.geometry.height) {
@@ -1226,7 +1254,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private flushSave(finishing = false): Promise<boolean> {
     if (!this.doc) return this.saves;
     const page = this.doc.pages[0];
-    const trim = finishing && isInlineSketchPage(page);
+    const trim = finishing && isInlineSketchPage(page) && this.growsAlone();
     if (!trim && this.revision === this.savedRevision) return this.saves;
     const manualHeight = this.manualHeight;
     const clock = dotClockOf(this.doc) ?? null;

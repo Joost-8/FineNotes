@@ -6,6 +6,15 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
+const saved = vi.hoisted(() => ({ doc: { pages: [] as unknown[] } }));
+vi.mock("../../src/view/notebook-transaction", () => ({
+  editClosedNotebook: vi.fn(
+    async (_app: unknown, _file: unknown, _width: unknown, edit: (doc: unknown) => void) =>
+      edit(saved.doc),
+  ),
+}));
+const { INLINE_DEFAULT_HEIGHT, inlineOpeningHeight } =
+  await import("../../src/model/inline-sketch");
 const { EmbedInlineEditor } = await import("../../src/view/embed-inline-editor");
 
 type Handler = (e: Partial<PointerEvent>) => void;
@@ -49,7 +58,11 @@ function setup(dpr: number) {
   editor.doc = { pages: [page] };
   editor.stageEl = stageEl;
   editor.surface = { refreshInlinePage: vi.fn() };
-  editor.req = { slotEl: { clientWidth: 600, setCssStyles: vi.fn(), toggleClass: vi.fn() } };
+  const settings = { handwriteGrows: true };
+  editor.req = {
+    plugin: { settings },
+    slotEl: { clientWidth: 600, setCssStyles: vi.fn(), toggleClass: vi.fn() },
+  };
   editor.closed = false;
   editor.revision = 0;
   editor.scheduleSave = scheduleSave;
@@ -64,7 +77,7 @@ function setup(dpr: number) {
     });
   const move = (y: number): void =>
     listeners.get("pointermove")?.({ pointerId: 1, clientY: y, preventDefault });
-  return { editor, faux, page, listeners, down, move, scheduleSave };
+  return { editor, faux, page, listeners, down, move, scheduleSave, settings };
 }
 
 describe("inline resize drag teardown", () => {
@@ -109,5 +122,50 @@ describe("inline resize drag teardown", () => {
     (editor as { resizeFinish: ((c: boolean) => void) | null }).resizeFinish?.(false);
     expect(page.geometry.height).toBe(300);
     expect(faux.width).toBe(0);
+  });
+});
+
+describe("a block near its foot", () => {
+  it("gets taller while you write, unless it keeps its height (#527)", () => {
+    const { editor, page, settings, down, move, listeners } = setup(2);
+    const grow = (y: number): boolean =>
+      (editor as { maybeGrowHeight(y: number, buffer: number): boolean }).maybeGrowHeight(y, 64);
+    settings.handwriteGrows = false;
+    expect(grow(290)).toBe(false);
+    expect(page.geometry.height).toBe(300);
+    // Its bottom edge still sizes it.
+    down();
+    move(220);
+    listeners.get("pointerup")?.({ pointerId: 1 });
+    expect(page.geometry.height).toBe(420);
+    settings.handwriteGrows = true;
+    expect(grow(410)).toBe(true);
+    expect(page.geometry.height).toBeGreaterThan(420);
+  });
+});
+
+describe("a block closed with Done", () => {
+  async function heightAfterDone(handwriteGrows: boolean): Promise<number> {
+    const { editor, page, settings } = setup(2);
+    settings.handwriteGrows = handwriteGrows;
+    page.id = "hw-1";
+    page.geometry.height = 900;
+    Object.assign(editor, { savedRevision: 0, saves: Promise.resolve(true), manualHeight: null });
+    editor.revision = 1;
+    saved.doc.pages = [];
+    const done = (editor as { flushSave(finishing: boolean): Promise<boolean> }).flushSave(true);
+    expect(await done).toBe(true);
+    return (saved.doc.pages[0] as typeof page).geometry.height;
+  }
+
+  it("is trimmed to its ink, unless it keeps its height (#527)", async () => {
+    expect(await heightAfterDone(true)).toBeLessThan(900);
+    expect(await heightAfterDone(false)).toBe(900);
+  });
+
+  it("opens again with room to write, unless it keeps its height", () => {
+    expect(inlineOpeningHeight(150, true)).toBe(INLINE_DEFAULT_HEIGHT);
+    expect(inlineOpeningHeight(150, false)).toBe(150);
+    expect(inlineOpeningHeight(600, true)).toBe(600);
   });
 });

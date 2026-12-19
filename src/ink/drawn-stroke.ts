@@ -4,7 +4,8 @@
  * widened the brush. PURE.
  *
  * A snapped shape passes its own fields (`shape`): it is clean geometry
- * drawn at one width, so it keeps no nib, tip or tilt.
+ * drawn at one width, so it keeps no nib or tilt, and only a straight line
+ * keeps the flat tip.
  */
 
 import type { Stroke } from "../model/document";
@@ -38,7 +39,8 @@ export function drawnStroke(
     ...(shape ?? {}),
     ...(samples ? { samples } : {}),
     ...(nib !== undefined && !shape ? { nib } : {}),
-    ...(tip !== undefined && !shape ? { tip } : {}),
+    // A straight line keeps the highlighter's tip: it is a highlight all the same (FineNotes#544).
+    ...(tip !== undefined && (!shape || shape.shape === "line") ? { tip } : {}),
     ...(tilted ? { tilt } : {}),
   };
 }

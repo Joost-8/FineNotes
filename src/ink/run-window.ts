@@ -31,10 +31,11 @@ export function markOf(runs: readonly InkRun[]): RunMark {
 
 /**
  * How far a run's ink reaches from its centreline: half its width. A chisel
- * tip is `width` tall and narrower across (`ink/chisel`), so that holds it.
+ * tip is `width` tall and narrower across (`ink/chisel`), so that holds it;
+ * a straight one turns with its line, so its corners reach a little further.
  */
 function reachOf(run: InkRun): number {
-  return run.width / 2;
+  return run.straight ? run.width * 0.6 : run.width / 2;
 }
 
 /**
