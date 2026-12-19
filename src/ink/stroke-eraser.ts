@@ -406,7 +406,7 @@ function pieceOf(stroke: Stroke, pts: number[], nextId: () => string): Stroke {
   // A piece of calligraphy keeps its flat nib. A shape is drawn at one width.
   if (stroke.nib !== undefined && stroke.shape === undefined) piece.nib = stroke.nib;
   // A piece of a chisel highlight keeps its flat tip.
-  if (stroke.tip !== undefined && stroke.shape === undefined) piece.tip = stroke.tip;
+  if (stroke.tip !== undefined) piece.tip = stroke.tip;
   return piece;
 }
 

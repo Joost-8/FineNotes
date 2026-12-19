@@ -10,7 +10,12 @@
 import { type App, type TFile, Notice, Platform, Scope, setIcon } from "obsidian";
 import type GoodObsidianPlugin from "../main";
 import { t } from "../i18n/translate";
-import { attachmentDefaults, penPreferencesOf, shownPaperTheme } from "../settings-data";
+import {
+  highlighterTipOf,
+  attachmentDefaults,
+  penPreferencesOf,
+  shownPaperTheme,
+} from "../settings-data";
 import { PALETTE, SIZES, VIEW_TYPE_INK } from "../constants";
 import { pushRecentColor } from "../model/colors";
 import { InsertImage, SetBackdrop } from "../model/commands";
@@ -743,6 +748,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         pencilTilt: () => plugin.settings.pencilTilt === true,
         straightenHighlighter: () => plugin.settings.straightHighlighter !== false,
         highlighterSnapsToText: () => plugin.settings.highlighterSnapText !== false,
+        highlighterTip: () => highlighterTipOf(plugin.settings.highlighterTip),
         onCopyImage: (image) => copyPictureToSystemClipboard(app, image),
         onPasteImage: (file, at) => void this.pastePicture(file, at),
         onHistoryChange: (undo, redo) => this.toolbar?.setHistoryState(undo, redo),
