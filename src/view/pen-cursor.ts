@@ -168,16 +168,20 @@ export interface CursorPlatform {
 }
 
 /**
- * Whether the page draws the cursor itself while a pen hovers. On Linux
- * computers a tablet pen hovering over Obsidian (Chromium on Wayland) shows
- * the system arrow whatever CSS `cursor` asks for, while a mouse shows the
- * ink dot. On the iPad an Apple Pencil that can hover (iPad Pro M2 and
- * later, Pencil 2 or Pro) shows nothing at all, though WebKit sends its
- * hover as pointer events (discussion #353). On Windows and macOS the CSS
- * cursor reaches the pen; on Android the system draws its own hover dot.
+ * Whether the page draws the cursor itself while a pen hovers: on the iPad,
+ * where an Apple Pencil that can hover (iPad Pro M2 and later, Pencil 2 or
+ * Pro) shows nothing at all, though WebKit sends its hover as pointer events
+ * (discussion #353). On Windows and macOS the CSS cursor reaches the pen; on
+ * Android the system draws its own hover dot.
+ *
+ * Not on Linux, where 3.0 and 3.1 did (#266: under Wayland a tablet pen
+ * shows the system arrow, not the ink dot). Drawing it there means asking
+ * the system for no cursor at all, and since then a tablet under Hyprland
+ * shows its strokes only after the lift (#427). Unproven, but writing comes
+ * before the cursor: Linux has the CSS cursor alone, as before 3.0.
  */
 export function drawsPenHoverCursor(platform: CursorPlatform): boolean {
-  return (platform.isLinux && !platform.isMobile) || platform.isIosApp === true;
+  return platform.isIosApp === true;
 }
 
 /**
