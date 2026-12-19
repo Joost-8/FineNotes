@@ -5,8 +5,10 @@ import {
   codeSpans,
   codeText,
   languageName,
+  leaveCode,
   setCodeLanguage,
   typedFence,
+  withLanguage,
   wordsOutsideCode,
 } from "../../src/model/note-code";
 import {
@@ -65,6 +67,30 @@ describe("a code block's language", () => {
     expect(codeText(note.blocks, 2)).toBe("c");
   });
 
+  it("leaves what follows it on the fence", () => {
+    expect(withLanguage("python {1,3}", "rust")).toBe("rust {1,3}");
+    expect(withLanguage(undefined, "rust")).toBe("rust");
+    expect(withLanguage('py title="x"', "")).toBe("");
+  });
+
+  it("ends at the closing fence, or at a second empty line", () => {
+    const at = (note: TextNote, block: number, offset = 0): ReturnType<typeof leaveCode> =>
+      leaveCode(note, { block, offset });
+    const typed = read("````python\nx = 1\n```\n````");
+    const left = at(typed, 1, 3);
+    expect(left && fresh(left.note)).toBe("```python\nx = 1\n```\n");
+    expect(left?.caret).toEqual({ block: 1, offset: 0 });
+    const empty = read("```\nx\n\n\n```");
+    expect(at(empty, 1)).toBeNull();
+    const out = at(empty, 2);
+    expect(out && fresh(out.note)).toBe("```\nx\n```\n");
+    expect(out?.caret).toEqual({ block: 1, offset: 0 });
+    // A line with code under it, or one that only holds code, goes on.
+    expect(at(read("```\nx\n\n\ny\n```"), 2)).toBeNull();
+    expect(at(read("```\nx\n```"), 0, 1)).toBeNull();
+    expect(at(read("words"), 0)).toBeNull();
+  });
+
   it("is typed as an opening fence", () => {
     expect(typedFence("```")).toBe("");
     expect(typedFence("```python")).toBe("python");
@@ -119,6 +145,13 @@ describe("code inside a line", () => {
     }
   });
 
+  it("keeps its own spaces when the line around it is written again", () => {
+    for (const span of ["` `", "`, `", "`git `", "`  a  `", "`` ` ``"]) {
+      const line = `Use ${span} as separator`;
+      expect(fresh(read(line)), line).toBe(line);
+    }
+  });
+
   it("keeps its stars and links as they are typed", () => {
     const block = read("see `[[a]] **b**` and [[c]]").blocks[0] as TextBlock;
     expect(blockText(block)).toBe("see [[a]] **b** and [[c]]");
@@ -170,7 +203,13 @@ describe("code inside a line", () => {
       const note: TextNote = { blocks: [textBlock("a", "body", runs)] };
       const back = read(fresh(note)).blocks[0] as TextBlock;
       // Markdown strips a line's own outer spaces; what is inside must all come back.
-      expect(blockText(back).trim(), JSON.stringify(runs)).toBe(blockText(note.blocks[0]).trim());
+      const what = JSON.stringify(runs);
+      expect(blockText(back).trim(), what).toBe(blockText(note.blocks[0]).trim());
+      // The code, too, letter for letter, unless a link before it would have swallowed its ticks.
+      const code = (block: TextBlock): string[] =>
+        block.runs.filter((run) => run.marks & CODE).map((run) => run.text);
+      if (code(back).length === 0 && /\[\[|\]/.test(what)) continue;
+      expect(code(back), what).toEqual(code(note.blocks[0] as TextBlock));
     }
   });
 });

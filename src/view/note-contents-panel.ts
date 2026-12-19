@@ -10,7 +10,8 @@ export interface ContentsHost {
   note(): TextNote;
   /** The block at the top of what is on screen. */
   reading(): number;
-  goTo(index: number): void;
+  /** Go to the heading with this block id: the note may have changed while the list was open. */
+  goTo(id: string): void;
   closed(): void;
 }
 
@@ -64,7 +65,7 @@ export class NoteContents {
       row.addEventListener("pointerdown", (event) => event.preventDefault());
       row.addEventListener("click", () => {
         this.close();
-        this.host.goTo(heading.index);
+        this.host.goTo(heading.id);
       });
       if (heading.index <= reading) now = row;
     });

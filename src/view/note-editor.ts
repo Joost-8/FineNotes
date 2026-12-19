@@ -96,6 +96,7 @@ import { NoteClipboard } from "./note-clipboard";
 import {
   codeText,
   languageName,
+  leaveCode,
   setCodeLanguage,
   typedFence,
   wordsOutsideCode,
@@ -188,7 +189,8 @@ export type EditorText =
   | "editGraph"
   | "toText"
   | "drawing"
-  | "plainCode";
+  | "plainCode"
+  | "copyFailed";
 
 /** What the bar shows about the place the caret is. */
 export interface NoteEditorState {
@@ -1086,6 +1088,11 @@ export class NoteEditor {
   }
 
   /** The theme or a pen setting changed. */
+  /** The pane moved: the colours of its code went with the move. */
+  refreshCode(): void {
+    this.code.paint();
+  }
+
   refreshInk(): void {
     for (const view of this.views.values()) view.ink?.redraw();
     for (const graph of this.graphs.values()) graph.redraw();
@@ -1398,6 +1405,12 @@ export class NoteEditor {
         const line = textBlock(here.id, "mono", [], { code: fence, opens: true });
         const at = { block: range.end.block, offset: 0 };
         this.apply(replaceBlock(this.note, at.block, line), at);
+        return;
+      }
+      // The closing fence, or a second empty line, and Return ends it.
+      const left = collapsed ? leaveCode(this.note, range.start) : null;
+      if (left) {
+        this.apply(left.note, left.caret);
         return;
       }
       let note = this.note;
@@ -1960,9 +1973,8 @@ export class NoteEditor {
     const block = this.note.blocks[index];
     if (block?.type !== "text") return;
     if (head.part === "copy") {
-      void copyCode(head.line, codeText(this.note.blocks, index)).catch((error: unknown) =>
-        console.error("FineNotes: the code was not copied", error),
-      );
+      const text = codeText(this.note.blocks, index);
+      void copyCode(head.line, text, this.host.text("copyFailed"));
       return;
     }
     languageMenu(event, block.code, this.host.text("plainCode"), (code) => {

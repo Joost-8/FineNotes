@@ -7,10 +7,10 @@
  *
  * Tab moves to the next cell (and adds a row after the last), Shift+Tab
  * back; Return goes to the cell below, adding a row at the foot;
- * Shift+Return starts a new line in the cell.
+ * Shift+Return, or the bar's button, starts a new line in the cell.
  */
 
-import { setIcon } from "obsidian";
+import { Platform, setIcon } from "obsidian";
 import {
   addColumn,
   addRow,
@@ -30,7 +30,8 @@ export interface TableViewHost {
   label(key: TableLabel): string;
 }
 
-export type TableLabel = "addRow" | "addColumn" | "deleteRow" | "deleteColumn" | "deleteTable";
+export type TableLabel =
+  "newLine" | "addRow" | "addColumn" | "deleteRow" | "deleteColumn" | "deleteTable";
 
 /**
  * A cell's text as the page holds it. A line break at the very end shows
@@ -55,6 +56,8 @@ export class NoteTableView {
   private readonly table: HTMLTableElement;
   /** The cell the caret was last in: the bar's row and column buttons act on it. */
   private focus: Cell = { row: 0, column: 0 };
+  /** A Shift key is held: the iPad's own keyboard says so of every capital it offers. */
+  private shiftHeld = false;
 
   constructor(
     block: TableBlock,
@@ -71,6 +74,9 @@ export class NoteTableView {
     this.build();
     this.table.addEventListener("input", this.onInput);
     this.table.addEventListener("keydown", this.onKeyDown);
+    this.table.addEventListener("keyup", (event) => {
+      if (event.key === "Shift") this.shiftHeld = false;
+    });
     this.table.addEventListener("focusin", this.onFocus);
     this.table.addEventListener("paste", this.onPaste);
     this.table.addEventListener("beforeinput", this.onBeforeInput);
@@ -161,6 +167,12 @@ export class NoteTableView {
         act();
       });
     };
+    button("corner-down-left", "newLine", () => {
+      const el = this.cellEl(this.focus);
+      if (!el) return;
+      if (this.el.doc.activeElement !== el) this.focusCell(this.focus);
+      this.put({ ...this.focus, el }, "\n");
+    });
     button("between-horizontal-end", "addRow", () => {
       this.change(addRow(this.block, this.focus.row + 1), {
         ...this.focus,
@@ -284,6 +296,7 @@ export class NoteTableView {
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const cell = this.cellOf(event.target);
     if (!cell) return;
+    if (event.key === "Shift") this.shiftHeld = true;
     const mod = event.ctrlKey || event.metaKey;
     if (mod) return; // undo and the marks are the page's
     event.stopPropagation();
@@ -310,7 +323,7 @@ export class NoteTableView {
     }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
-      if (event.shiftKey) {
+      if (event.shiftKey && (this.shiftHeld || !Platform.isIosApp)) {
         this.put(cell, "\n");
         return;
       }

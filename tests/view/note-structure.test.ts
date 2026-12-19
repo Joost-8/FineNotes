@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("obsidian", () => ({ Menu: class {}, loadPrism: () => Promise.resolve(null) }));
+vi.mock("obsidian", () => ({
+  Menu: class {},
+  Notice: class {},
+  loadPrism: () => Promise.resolve(null),
+}));
 
 import { FOLD_ORDER, foldCount } from "../../src/view/note-bar-fold";
 import { CODE_HIGHLIGHTS } from "../../src/view/note-code";

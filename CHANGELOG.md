@@ -10,9 +10,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
-- **More than one line in a table's cell.** Shift+Return starts a new line in a text note's table. The file keeps it as `<br>`, which Obsidian shows as a line break.
+- **More than one line in a table's cell.** Shift+Return, or the button over the table, starts a new line in a text note's cell. The file keeps it as `<br>`, which Obsidian shows as a line break.
 - **Heading 4, 5 and 6 in text notes.** The chevron beside Subheading in the Aa menu opens them, or type `#### ` at the start of a line.
-- **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
+- **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one, and three backticks again to end it. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
 - **Contents in text notes.** A text note with headings has a Contents button in its bar: it lists them, marks the one you are reading, and a tap goes there. Obsidian's Outline and links to a heading (`[[Note#Heading]]`) now go to the right place in a text note too, opening a folded heading on the way.
 - **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.

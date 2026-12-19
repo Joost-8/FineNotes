@@ -12,7 +12,7 @@
  * nothing that cannot be edited sits between the lines.
  */
 
-import { Menu, loadPrism } from "obsidian";
+import { Menu, Notice, loadPrism } from "obsidian";
 import {
   CODE_COLOURS,
   CODE_LANGUAGES,
@@ -21,11 +21,12 @@ import {
   codeSpans,
   codeText,
   languageName,
+  withLanguage,
   type CodeColour,
   type CodeToken,
 } from "../model/note-code";
 import type { NoteBlock, TextBlock } from "../model/text-note";
-import { winOf } from "./host-window";
+import { onWindowMoved, winOf } from "./host-window";
 
 interface Prism {
   languages: Record<string, unknown>;
@@ -46,6 +47,8 @@ const MAX_CODE = 20_000;
 interface Painted {
   key: string;
   ranges: Array<[CodeColour, Range]>;
+  /** The window's highlights they are in. */
+  registry: Map<string, Set<Range>> | null;
 }
 
 export class CodePaint {
@@ -53,11 +56,14 @@ export class CodePaint {
   private asked = false;
   private blocks: readonly NoteBlock[] = [];
   private readonly painted = new Map<string, Painted>();
+  private readonly stopMoves: () => void;
 
   constructor(
     private readonly root: HTMLElement,
     private readonly lineOf: (id: string) => HTMLElement | undefined,
-  ) {}
+  ) {
+    this.stopMoves = onWindowMoved(root, () => this.paint());
+  }
 
   /** Colour the note's code blocks as they are now; blocks that did not change are left alone. */
   follow(blocks: readonly NoteBlock[]): void {
@@ -66,7 +72,8 @@ export class CodePaint {
     this.paint();
   }
 
-  private paint(): void {
+  /** Colour again what lost its colours: a pane that is moved empties every range in it. */
+  paint(): void {
     const { blocks } = this;
     const seen = new Set<string>();
     for (let i = 0; i < blocks.length; i++) {
@@ -89,12 +96,14 @@ export class CodePaint {
       const grammar = this.prism.languages[language];
       if (!grammar || typeof grammar !== "object" || text.length > MAX_CODE) continue;
       const lines = blocks.slice(block.from, block.to + 1);
-      this.painted.set(first.id, { key, ranges: this.lay(lines, text, grammar) });
+      const ranges = this.lay(lines, text, grammar);
+      this.painted.set(first.id, { key, ranges, registry: this.highlights() });
     }
     for (const id of Array.from(this.painted.keys())) if (!seen.has(id)) this.clear(id);
   }
 
   destroy(): void {
+    this.stopMoves();
     for (const id of Array.from(this.painted.keys())) this.clear(id);
   }
 
@@ -142,8 +151,7 @@ export class CodePaint {
     const old = this.painted.get(id);
     if (!old) return;
     this.painted.delete(id);
-    const registry = this.highlights();
-    for (const [colour, range] of old.ranges) registry?.get(NAME + colour)?.delete(range);
+    for (const [colour, range] of old.ranges) old.registry?.get(NAME + colour)?.delete(range);
   }
 }
 
@@ -188,10 +196,16 @@ export function codeHeadAt(event: MouseEvent): { line: HTMLElement; part: "name"
   return { line, part: event.clientX > rect.right - COPY_WIDTH ? "copy" : "name" };
 }
 
-/** Copy a code block; its button shows a check for a moment. */
-export async function copyCode(line: HTMLElement, text: string): Promise<void> {
+/** Copy a code block; its button shows a check for a moment, or a notice says it failed. */
+export async function copyCode(line: HTMLElement, text: string, failed: string): Promise<void> {
   const win = winOf(line);
-  await win.navigator.clipboard.writeText(text);
+  try {
+    await win.navigator.clipboard.writeText(text);
+  } catch (error) {
+    console.error("FineNotes: the code was not copied", error);
+    new Notice(failed);
+    return;
+  }
   line.addClass("is-copied");
   win.setTimeout(() => line.removeClass("is-copied"), 1400);
 }
@@ -213,7 +227,9 @@ export function languageMenu(
       item
         .setTitle(name)
         .setChecked(codeLanguage(id) === current)
-        .onClick(() => pick(id)),
+        .onClick(() => {
+          if (codeLanguage(id) !== current) pick(withLanguage(now, id));
+        }),
     );
   }
   menu.showAtMouseEvent(event);
