@@ -752,6 +752,7 @@ import { CommandKeyWatch } from "../input/command-key";
 import { LASER_COLOR, LaserSession, type LaserPenSnapshot } from "../canvas/laser-trail";
 import { LaserPainter } from "../canvas/laser-paint";
 import { LASER_DEFAULT_WIDTH, type LaserLook, laserLook } from "../model/saved-laser";
+import { FrameWait, writesFrameless } from "../input/frameless";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
@@ -3103,6 +3104,8 @@ export class InkSurface {
   private pendingReturn: (ToolLift & { timer: number }) | null = null;
   /** The frame the stroke in progress is next drawn in (`scheduleWet`). */
   private wetFrame = 0;
+  private readonly wetWait = new FrameWait(writesFrameless(Platform));
+  private readonly zoomWait = new FrameWait(writesFrameless(Platform));
   /**
    * The stroke in progress, traced as it grows: the tracer settles each
    * point's geometry once, and each frame draws that plus the unsettled
@@ -3217,7 +3220,7 @@ export class InkSurface {
     );
     this.scrollEl = this.stageEl.createDiv({ cls: "goodobsidian-scroll" });
     if (drawsPenHoverCursor(Platform)) {
-      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl, !Platform.isIosApp);
+      this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
     }
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
@@ -3606,6 +3609,7 @@ export class InkSurface {
         hoverErase: () => this.hoverEraseWanted(),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
+        rawMoves: writesFrameless(Platform),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
         lastPenTouch: () => this.lastPen("lastPenTouch"),
       },
@@ -5962,7 +5966,7 @@ export class InkSurface {
     this.inkCursorKey = key;
     const down = cursorFor(tool, shown, width, { ...look, drawing: true });
     const air = { ...look, hovering: Platform.isIosApp };
-    this.penHover?.setImage(cursorFor(tool, shown, width, air), down);
+    this.penHover?.setImage(cursorFor(tool, shown, width, air));
     this.surfaceEl.setCssProps({
       "--goodobsidian-pen-cursor": cursorCss(cursorFor(tool, shown, width, look), "crosshair"),
       "--goodobsidian-pen-cursor-drawing": cursorCss(down, "crosshair"),
@@ -7032,7 +7036,14 @@ export class InkSurface {
    * the page's own frame is already coming and will paint it.
    */
   private requestZoomPaint(): void {
-    if (!this.zoomBox || this.frameReq || this.zoomPaintFrame) return;
+    if (!this.zoomBox) return;
+    if (this.frameReq || this.zoomPaintFrame) {
+      if (!this.zoomWait.late(now())) return;
+      this.zoomWait.drew(now());
+      this.paintZoomBox();
+      return;
+    }
+    this.zoomWait.asked(now());
     this.zoomPaintFrame = this.win.requestAnimationFrame(() => {
       this.zoomPaintFrame = 0;
       this.paintZoomBox();
@@ -10734,6 +10745,7 @@ export class InkSurface {
       this.zoomPointerCallbacks,
       {
         route: (event, press) => this.zoomBoxRoute(event, press),
+        rawMoves: writesFrameless(Platform),
         onlyStylus: () => this.callbacks.onlyStylusMode?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
@@ -12695,7 +12707,7 @@ export class InkSurface {
       this.hudFrames() +
       `
 ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this.prediction.hud()}`.trimEnd() +
-      `\n${this.heldInput?.line() ?? ""}`
+      `\n${this.heldInput?.line() ?? ""}${this.wetWait.hud()}`
     );
   }
 
@@ -12750,24 +12762,36 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * several times a frame; the outline is drawn once, with whatever arrived.
    */
   private scheduleWet(): void {
-    if (this.wetFrame !== 0 || !this.builder) return;
-    this.wetFrame = this.win.requestAnimationFrame((t) => {
-      if (!this.debug) {
-        this.drawWet();
-        return;
-      }
-      const started = now();
+    if (!this.builder) return;
+    if (this.wetFrame !== 0) {
+      if (!this.wetWait.late(now())) return;
+      // The frame is not coming: draw what there is now (#427).
+      this.win.cancelAnimationFrame(this.wetFrame);
+      this.wetWait.drew(now());
+      this.paintWet(null);
+      return;
+    }
+    this.wetWait.asked(now());
+    this.wetFrame = this.win.requestAnimationFrame((t) => this.paintWet(t));
+  }
+
+  /** Draw it, in the frame at `t` or without one, and time it for the HUD. */
+  private paintWet(t: number | null): void {
+    if (!this.debug) {
       this.drawWet();
-      const ended = now();
-      const ink = ended - started;
-      this.hudInkMs = this.hudInkMs ? this.hudInkMs * 0.8 + ink * 0.2 : ink;
-      const shown = this.inkLatency.painted(ended);
-      if (shown !== null) {
-        this.win.requestAnimationFrame(() => this.inkLatency.framed(shown, now()));
-      }
-      this.countFrame(t);
-      this.scheduleHud();
-    });
+      return;
+    }
+    const started = now();
+    this.drawWet();
+    const ended = now();
+    const ink = ended - started;
+    this.hudInkMs = this.hudInkMs ? this.hudInkMs * 0.8 + ink * 0.2 : ink;
+    const shown = this.inkLatency.painted(ended);
+    if (shown !== null) {
+      this.win.requestAnimationFrame(() => this.inkLatency.framed(shown, now()));
+    }
+    if (t !== null) this.countFrame(t);
+    this.scheduleHud();
   }
 
   private drawWet(): void {

@@ -265,6 +265,7 @@ export default defineConfig({
         "src/canvas/scan-filters.ts",
         "src/input/palm-rejection.ts",
         "src/input/finger-draw.ts",
+        "src/input/frameless.ts",
         "src/input/pen-rejoin.ts",
         "src/input/lasso-rejoin.ts",
         "src/input/sample-rate.ts",
