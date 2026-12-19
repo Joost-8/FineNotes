@@ -15,7 +15,7 @@
 
 import { type VersionVector, covers, readDot } from "./provenance";
 import { encodeNote } from "./text-note-file";
-import type { InkBlock, NoteBlock, TextNote } from "./text-note";
+import { isTypingLine, type InkBlock, type NoteBlock, type TextNote } from "./text-note";
 
 /** What a merge made: the note, and how many sections it kept from both sides. */
 export interface NoteMerge {
@@ -146,7 +146,9 @@ function both(
 }
 
 /** Merge `mine` and `theirs`, both changed from `base`. */
-export function mergeNotes(base: TextNote, mine: TextNote, theirs: TextNote): NoteMerge {
+export function mergeNotes(base: TextNote, shown: TextNote, theirs: TextNote): NoteMerge {
+  // The line the page adds to type on is in no file: it is nothing this device added.
+  const mine: TextNote = { blocks: shown.blocks.filter((block) => !isTypingLine(block)) };
   const b = base.blocks.map(blockKey);
   const m = mine.blocks.map(blockKey);
   const t = theirs.blocks.map(blockKey);

@@ -49,7 +49,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
-- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment.
+- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.

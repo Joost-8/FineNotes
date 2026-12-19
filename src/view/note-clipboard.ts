@@ -51,7 +51,7 @@ export class NoteClipboard {
 
   /** Pasted text as blocks: whole ones when it was copied from a note, else read as Markdown. */
   read(text: string): NoteBlock[] {
-    const own = last !== null && samePlain(last.plain, text) ? last.markdown : null;
+    const own = last?.plain && samePlain(last.plain, text) ? last.markdown : null;
     const plain = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
     if (own === null && !plain) return [];
     const { blocks } = decodeNote(own ?? plain, this.host.newId);

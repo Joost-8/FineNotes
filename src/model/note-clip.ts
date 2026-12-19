@@ -20,6 +20,7 @@ import {
   listMarkers,
   sliceRuns,
   textBlock,
+  type GraphBlock,
   type NoteBlock,
   type NoteRange,
   type TextBlock,
@@ -125,9 +126,21 @@ function plainOf(blocks: readonly NoteBlock[], drawing: string): string {
       case "table":
         lines.push(...block.rows.map((row) => row.join("\t")));
         break;
+      case "graph":
+        lines.push(graphWords(block) || drawing);
+        break;
+      case "raw":
+        lines.push(block.text);
+        break;
     }
   });
   return lines.join("\n");
+}
+
+/** What a graph plots, one function after another. */
+function graphWords(block: GraphBlock): string {
+  const lines: unknown = block.spec.expressions;
+  return Array.isArray(lines) ? lines.filter((l) => typeof l === "string" && l).join(", ") : "";
 }
 
 function plainLine(block: TextBlock, marker: string | null): string {
@@ -215,6 +228,8 @@ function htmlOf(blocks: readonly NoteBlock[], drawing: string): string {
       out += `<p>${escapeHtml(block.reading?.text || drawing).replace(/\n/g, "<br>")}</p>`;
     } else if (block.type === "image" || block.type === "audio") {
       out += `<p>${escapeHtml(`![[${block.path}]]`)}</p>`;
+    } else if (block.type === "graph" || block.type === "raw") {
+      out += `<p>${escapeHtml(plainOf([block], drawing)).replace(/\n/g, "<br>")}</p>`;
     }
   });
   closeTo(0);

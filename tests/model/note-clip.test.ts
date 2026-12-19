@@ -73,6 +73,17 @@ describe("copying from a note", () => {
     );
   });
 
+  it("never leaves a graph or an unread part out without a word", () => {
+    const graph = {
+      type: "graph",
+      id: "g",
+      spec: { expressions: ["x^2", "sin(x)"] },
+    } as unknown as NoteBlock;
+    const raw: NoteBlock = { type: "raw", id: "r", text: "%% kept %%" };
+    expect(clipOf([graph]).plain).toBe("x^2, sin(x)");
+    expect(clipOf([graph, raw]).html).toBe("<p>x^2, sin(x)</p><p>%% kept %%</p>");
+  });
+
   it("knows its own text back from the clipboard", () => {
     expect(samePlain("a\r\nb \n", "a\nb")).toBe(true);
     expect(samePlain("a\u00a0b", "a b")).toBe(true);

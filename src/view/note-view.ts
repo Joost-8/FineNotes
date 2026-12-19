@@ -1523,18 +1523,25 @@ export class TextNoteView extends TextFileView {
     const note = this.editor?.current();
     // An empty title leaves the name alone.
     const base = note ? titleFileName(noteTitle(note)) : "";
-    if (!base || !isNamedByTitle(file.name, this.namedBase, t("notebooks.note.untitled"))) {
-      return null;
-    }
+    const folder = folderOf(file);
+    const taken = (name: string): boolean =>
+      name !== file.name && this.app.vault.getAbstractFileByPath(`${folder}${name}`) !== null;
+    const untitled = t("notebooks.note.untitled");
+    if (!base || !isNamedByTitle(file.name, this.namedBase, untitled, taken)) return null;
     if (!hasDefaultName(file.name, base)) return base;
     this.namedBase = base;
     return null;
   }
 }
 
+/** The start of the paths beside `file`. */
+function folderOf(file: TFile): string {
+  return file.parent && !file.parent.isRoot() ? `${file.parent.path}/` : "";
+}
+
 /** Rename a text note to `base` (or `base 2`, … when that is taken), in its own folder. */
 async function renameNote(app: App, file: TFile, base: string): Promise<void> {
-  const folder = file.parent && !file.parent.isRoot() ? `${file.parent.path}/` : "";
+  const folder = folderOf(file);
   const name = freeNoteName(base, (candidate) => {
     const taken = app.vault.getAbstractFileByPath(`${folder}${candidate}`);
     return taken !== null && taken !== file;

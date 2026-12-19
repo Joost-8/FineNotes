@@ -118,8 +118,8 @@ function opaqueAt(text: string, at: number): number {
       found = match(COMMENT, text, at);
       break;
   }
-  // A mark or an escape inside (a link's bold words) is still one.
-  return /\*|~~|==|\\/.test(found) ? 0 : found.length;
+  // A mark or an escape inside (a link's bold or underlined words) is still one.
+  return /\*|~~|==|\\|<\/?(?:u>|mark[ >])/i.test(found) ? 0 : found.length;
 }
 
 // ---------------------------------------------------------------- writing
@@ -152,7 +152,7 @@ function escapeText(text: string, care: Care): string {
       out += "\\=";
     } else if (care > 0 && c === "_" && !(WORD.test(text[i - 1] ?? "") && WORD.test(next))) {
       out += "\\_";
-    } else if (care === 2 && (c === "_" || c === "$" || c === "`")) {
+    } else if (care === 2 && (c === "_" || c === "$" || c === "`" || c === "%")) {
       out += `\\${c}`;
     } else {
       out += c;

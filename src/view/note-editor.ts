@@ -53,6 +53,7 @@ import {
   canIndent,
   listMarkers,
   isCollapsed,
+  keepStarts,
   kindIn,
   marksBefore,
   moveBlock,
@@ -1076,7 +1077,7 @@ export class NoteEditor {
   private apply(next: TextNote, caret?: NotePoint | NoteRange | null, silent = false): void {
     if (next !== this.note) {
       if (!silent) this.record(this.note, this.lastSelection, false);
-      this.note = withTypingLine(next, this.newId);
+      this.note = withTypingLine(keepStarts(this.note, next), this.newId);
       this.render();
       this.host.changed();
     }

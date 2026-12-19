@@ -143,11 +143,19 @@ const DATE_NAME = /^\d{4}-\d{2}(?:-\d{2})?$/;
 /**
  * Whether a note's file is named after its title: it still has the name a
  * new note gets (`untitled`), or the one its title gave it (`named`). A name
- * somebody chose stays.
+ * somebody chose stays: "Week 3" is one under the title "Week", unless
+ * "Week" was taken (`taken`) and the number is ours.
  */
-export function isNamedByTitle(name: string, named: string, untitled: string): boolean {
+export function isNamedByTitle(
+  name: string,
+  named: string,
+  untitled: string,
+  taken: (name: string) => boolean,
+): boolean {
   if (!isTextNoteName(name) || DATE_NAME.test(stripTextNoteSuffix(name))) return false;
-  return hasDefaultName(name, untitled) || (named !== "" && hasDefaultName(name, named));
+  if (hasDefaultName(name, untitled)) return true;
+  if (named === "" || !hasDefaultName(name, named)) return false;
+  return stripTextNoteSuffix(name) === named || taken(`${named}${TEXT_NOTE_FILE_SUFFIX}`);
 }
 
 /** The first of `base`, `base 2`, `base 3`, … that `taken` does not refuse. */
@@ -781,7 +789,13 @@ function readItem(
 
 /** A file's frontmatter (its fences included, ending in a line break) and what follows. */
 export function splitNoteFile(text: string): { frontmatter: string; body: string } {
-  const normal = text.replace(/\r\n?/g, "\n");
+  const { frontmatter, body } = splitNormal(text.replace(/\r\n?/g, "\n"));
+  // The frontmatter keeps the file's line breaks, and so tells which ones it is written with.
+  const windows = /^---\r\n/.test(text);
+  return { frontmatter: windows ? frontmatter.replace(/\n/g, "\r\n") : frontmatter, body };
+}
+
+function splitNormal(normal: string): { frontmatter: string; body: string } {
   if (!normal.startsWith("---\n")) return { frontmatter: "", body: normal };
   const close = normal.indexOf("\n---\n", 3);
   if (close < 0) {
@@ -810,7 +824,8 @@ export function parseNoteFile(
 
 /** A text note's file: its frontmatter as it was, then the note. */
 export function buildNoteFile(frontmatter: string, note: TextNote): string {
-  return `${frontmatter}${encodeNote(note)}\n`;
+  const body = `${encodeNote(note)}\n`;
+  return frontmatter + (frontmatter.includes("\r\n") ? body.replace(/\n/g, "\r\n") : body);
 }
 
 /** The frontmatter a new text note starts with. */

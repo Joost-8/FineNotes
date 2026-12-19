@@ -15,6 +15,7 @@ import {
   listMarkers,
   removeBlock,
   replaceBlock,
+  keepStarts,
   splitBlock,
   textBlock,
   withTypingLine,
@@ -39,6 +40,21 @@ function typeAfter(note: TextNote, find: string, text: string): TextNote {
 function read(markdown: string): TextNote {
   return withTypingLine(decodeNote(markdown, ids()), newId);
 }
+
+describe("a list that starts at 3", () => {
+  const markers = (note: TextNote): unknown[] => listMarkers(note.blocks).filter(Boolean);
+
+  it("still starts there when its first items go", () => {
+    const note = read("3. a\n4. b\n5. c\n\ntext\n\n7. d\n8. e");
+    const one = keepStarts(note, removeBlock(note, 0));
+    expect(markers(one)).toEqual(["3.", "4.", "7.", "8."]);
+    const two = { blocks: note.blocks.slice(2) };
+    expect(markers(keepStarts(note, two))).toEqual(["3.", "7.", "8."]);
+    const asText = replaceBlock(note, 0, textBlock("b1", "body", [{ text: "a", marks: 0 }]));
+    expect(markers(keepStarts(note, asText))).toEqual(["3.", "4.", "7.", "8."]);
+    expect(keepStarts(note, note)).toBe(note);
+  });
+});
 
 /** What a note holds, without how its file wrote it. */
 function content(note: TextNote): unknown[] {

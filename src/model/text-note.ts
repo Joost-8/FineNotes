@@ -926,6 +926,35 @@ export class ListCounter {
   }
 }
 
+/**
+ * `after` with a list that began at 3 still beginning there when its first
+ * item went: the number sits on that item, and the next one takes it.
+ */
+export function keepStarts(before: TextNote, after: TextNote): TextNote {
+  if (!before.blocks.some((block) => block.type === "text" && block.start !== undefined)) {
+    return after;
+  }
+  const places = new Map(after.blocks.map((block, i) => [block.id, i]));
+  const alike = (a: TextBlock, b: NoteBlock | undefined): b is TextBlock =>
+    b?.type === "text" && b.kind === a.kind && (b.indent ?? 0) === (a.indent ?? 0);
+  let blocks: NoteBlock[] | null = null;
+  before.blocks.forEach((first, i) => {
+    if (first.type !== "text" || first.start === undefined) return;
+    const left = after.blocks[places.get(first.id) ?? -1];
+    if (alike(first, left)) return;
+    for (let j = i + 1; alike(first, before.blocks[j]); j++) {
+      const at = places.get(before.blocks[j].id);
+      const heir = at === undefined ? undefined : after.blocks[at];
+      if (at === undefined || !alike(first, heir)) continue;
+      if (heir.start !== undefined || alike(first, after.blocks[at - 1])) return;
+      blocks ??= after.blocks.slice();
+      blocks[at] = textBlock(heir.id, heir.kind, heir.runs, { ...heir, start: first.start });
+      return;
+    }
+  });
+  return blocks ? { blocks } : after;
+}
+
 /** The marker each counted list item shows (`3.`, `C.`, `c.`), by block; null for every other. */
 export function listMarkers(blocks: readonly NoteBlock[]): Array<string | null> {
   const counter = new ListCounter();
