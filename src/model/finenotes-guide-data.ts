@@ -2207,8 +2207,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "cornerPoints",
     area: "page",
     title: "Move a single corner; bend a curved shape",
-    words: "corner points, edit points, vertex, bend circle, reshape",
-    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it.',
+    words:
+      "corner points, edit points, vertex, bend circle, reshape, curve, parabola, symmetric graph",
+    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end and one in the middle that carry the whole curve and settle where both sides are the same (a symmetric graph); a small dot between them adds a bend.',
     where: "Select one shape › corner points button.",
     feature: "cornerPoints",
   },
