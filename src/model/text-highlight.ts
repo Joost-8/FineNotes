@@ -10,8 +10,9 @@
  * highlight be copied too.
  */
 
+import { CHISEL_ASPECT } from "../ink/chisel";
 import type { Command } from "./commands";
-import { POINT_STRIDE, type Page, type Stroke } from "./document";
+import { type InkTip, POINT_STRIDE, type Page, type Stroke } from "./document";
 import { addStrokesTimed } from "./recording-commands";
 import { t } from "../i18n/translate";
 
@@ -29,6 +30,12 @@ export const HIGHLIGHT_TEXT_LABEL = "Highlight text";
  */
 const END_INSET = 0.3;
 
+/**
+ * The same for the flat chisel tip (`ink/chisel.ts`): half its own width, so
+ * the square ends stand exactly where the text starts and ends (FineNotes#544).
+ */
+const CHISEL_INSET = CHISEL_ASPECT / 2;
+
 /** A highlighter stroke's pressure; the highlighter keeps one width, so it is never read. */
 const PRESSURE = 0.5;
 
@@ -38,11 +45,11 @@ function round2(value: number): number {
 }
 
 /** The stroke covering one line's rectangle (page px): its centreline and width. */
-export function highlightBand(rect: { x: number; y: number; w: number; h: number }): {
-  pts: number[];
-  size: number;
-} {
-  const inset = Math.min(rect.w / 2, rect.h * END_INSET);
+export function highlightBand(
+  rect: { x: number; y: number; w: number; h: number },
+  tip?: InkTip,
+): { pts: number[]; size: number } {
+  const inset = Math.min(rect.w / 2, rect.h * (tip === "chisel" ? CHISEL_INSET : END_INSET));
   const y = round2(rect.y + rect.h / 2);
   return {
     pts: [round2(rect.x + inset), y, PRESSURE, round2(rect.x + rect.w - inset), y, PRESSURE],
@@ -50,17 +57,20 @@ export function highlightBand(rect: { x: number; y: number; w: number; h: number
   };
 }
 
-/** The strokes of a text highlight, one per rectangle, with ids from `nextId`. */
+/** The strokes of a text highlight, one per rectangle, with ids from `nextId`, in the highlighter's `tip`. */
 export function textHighlightStrokes(
   rects: readonly { x: number; y: number; w: number; h: number }[],
   color: string,
   nextId: () => string,
+  tip?: InkTip,
 ): Stroke[] {
   return rects
     .filter((rect) => rect.w > 0 && rect.h > 0)
     .map((rect) => {
-      const { pts, size } = highlightBand(rect);
-      return { id: nextId(), color, size, tool: "highlighter", pts, shape: "line" };
+      const { pts, size } = highlightBand(rect, tip);
+      const stroke: Stroke = { id: nextId(), color, size, tool: "highlighter", pts, shape: "line" };
+      if (tip !== undefined) stroke.tip = tip;
+      return stroke;
     });
 }
 

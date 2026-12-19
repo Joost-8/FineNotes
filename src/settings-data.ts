@@ -36,6 +36,7 @@ import { NEATNESS_DEFAULT } from "./recognition/writer/neatness";
 import { DEFAULT_PEN_GESTURES, type PenGestures } from "./ink/pen-gestures";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { ExportFormat, ExportMargins } from "./export/export-choice";
+import type { FingerTapAction } from "./input/finger-tap-action";
 import type { StylusClickAction } from "./input/stylus-click";
 import { type SavedPen, defaultSavedPens } from "./model/saved-pens";
 import {
@@ -397,8 +398,10 @@ export interface GoodObsidianSettings {
   returnToPenAfterUse: boolean;
   /** A tool switch keeps the options pill open or closed as it was, for every tool, the pen included (#338). Off: each tool remembers its own, and the pen's start tucked. */
   keepOptionsAcrossTools: boolean;
-  /** Double-tap with two fingers to undo, with three to redo. */
-  fingerTapUndo: boolean;
+  /** What a tap with two fingers does (discussion #522). */
+  twoFingerTap: FingerTapAction;
+  /** What a double tap with two fingers does; three fingers redo. */
+  twoFingerDoubleTap: FingerTapAction;
   /** Read handwriting on this device: search, titles and links from ink. */
   handwritingOnDevice: boolean;
   /**
@@ -735,7 +738,8 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   returnToPenOnReselect: false,
   returnToPenAfterUse: false,
   keepOptionsAcrossTools: false,
-  fingerTapUndo: true,
+  twoFingerTap: "none",
+  twoFingerDoubleTap: "undo",
   handwritingOnDevice: true,
   replayInk: true,
   checkHandwrittenWords: false,

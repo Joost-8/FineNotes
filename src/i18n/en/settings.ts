@@ -57,8 +57,12 @@ export const settings = {
   "settings.keepOptionsAcrossTools.name": "Keep tool options open or closed",
   "settings.keepOptionsAcrossTools.line":
     "One open or closed state for every tool's options, the pen's too.",
-  "settings.fingerTapUndo.name": "Two-finger double-tap to undo",
-  "settings.fingerTapUndo.desc": "Three fingers redo.",
+  "settings.fingerTap.twiceName": "Two-finger double tap",
+  "settings.fingerTap.twiceLine": "Three fingers redo.",
+  "settings.fingerTap.onceName": "Two-finger tap",
+  "settings.fingerTap.onceLine": "With a tool chosen, the same tap again goes back.",
+  "settings.fingerTap.none": "Nothing",
+  "settings.fingerTap.last": "Last tool",
   "settings.textDragSize.name": "Drag to size text boxes",
   "settings.textDragSize.info":
     "With the Text tool, drag on the page to draw a new text box's size. Off, every new box fits its text as you type. A tap makes a box either way.",
