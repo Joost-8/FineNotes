@@ -4352,6 +4352,7 @@ export class InkSurface {
     this.renderer?.invalidateAll();
     this.layout();
     if (command.keepsReading) this.keepReading(place);
+    this.refreshTypedText();
     this.changed();
   }
 
@@ -23725,13 +23726,16 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * The box being typed in shows the text an undo or redo left in it (a
-   * Markdown paste taken back): the sync leaves a focused box's field alone.
+   * The box being typed in shows the text a step left in it (a Markdown paste
+   * taken back, a link that followed its page): the sync leaves a focused box's field alone.
    */
   private refreshTypedText(): void {
     const typing = this.editingTextView();
     const typed = typing ? this.liveTextBox(typing.pageId, typing.id) : undefined;
-    if (typing && typed && typing.input.value !== typed.text) typing.input.value = typed.text;
+    if (!typing || !typed || typing.input.value === typed.text) return;
+    const { selectionStart, selectionEnd } = typing.input;
+    typing.input.value = typed.text;
+    typing.input.setSelectionRange(selectionStart, selectionEnd);
   }
 
   /** Whether `command` is the newest step, so {@link undo} would take exactly it back. */

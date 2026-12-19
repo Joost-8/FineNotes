@@ -56,6 +56,10 @@ describe("links in text", () => {
     expect(movePageLinks("[Physics, page 3](Physics.notebook#page=3)", cover, own)).toBe(
       "[Physics, page 4](Physics.notebook#page=4)",
     );
+    const brackets = (path: string): boolean => path === "Lecture (1).notebook";
+    expect(movePageLinks("([x](Lecture%20(1).notebook#page=3))", cover, brackets)).toBe(
+      "([x](Lecture%20(1).notebook#page=4))",
+    );
     expect(movePageLinks("[x](<Physics.notebook#Page 3>)", cover, own)).toBe(
       "[x](<Physics.notebook#Page 4>)",
     );
@@ -125,30 +129,73 @@ describe("a notebook's own links", () => {
   });
 });
 
-describe("links in other notes", () => {
-  const pages = (...ids: string[]): Page[] => ids.map((id) => ({ ...blankPage(id), id }));
-
-  it("are offered what moved since they were last right", () => {
-    const order = new LinkedOrder();
-    order.reset(pages("a", "b"));
-    const now = pages("x", "a", "b");
-    expect(order.moves(now).size).toBe(2);
-    order.settle(now, true);
-    expect(order.moves(now).size).toBe(0);
-    // Taken up: an undo moves them back.
-    expect([...order.moves(pages("a", "b"))]).toEqual([
-      [2, 1],
-      [3, 2],
-    ]);
+describe("text typed after the pages moved", () => {
+  it("keeps its words when the move is undone", () => {
+    const { doc, history } = notebook();
+    const box = doc.pages[0].textBoxes[0];
+    history.push(doc, new AddPage(0, { ...blankPage("x"), id: "x" }));
+    box.text += " and more, [[#page=2]]";
+    history.undo(doc);
+    expect(box.text).toBe("[[#page=3]] and more, [[#page=1]]");
+    history.redo(doc);
+    expect(box.text).toBe("[[#page=4]] and more, [[#page=2]]");
   });
 
-  it("are right again when a change they did not follow is undone", () => {
+  it("a link to a removed page is as it was after the undo", () => {
+    const { doc, history, texts } = notebook();
+    history.push(doc, new RemovePage(1));
+    expect(texts()).toEqual(["[[#page=2]]"]);
+    history.undo(doc);
+    expect(texts()).toEqual(["[[#page=3]]", "#page=1"]);
+  });
+});
+
+describe("links in other notes", () => {
+  const pages = (...ids: string[]): Page[] => ids.map((id) => ({ ...blankPage(id), id }));
+  const link = (text: string) => ({ note: "Lecture.md", text: `[[Physics.notebook${text}]]`, own });
+  const texts = (moved: Map<{ text: string }, string>): string[] => [...moved.values()];
+
+  it("are offered their page's new number, and are right once updated", () => {
     const order = new LinkedOrder();
     order.reset(pages("a", "b"));
-    order.settle(pages("x", "a", "b"), false);
+    const first = [link("#page=1"), link("#page=2"), link("")];
+    const moved = order.look(pages("x", "a", "b"), first);
+    expect(texts(moved)).toEqual(["[[Physics.notebook#page=2]]", "[[Physics.notebook#page=3]]"]);
+    order.updated(moved.keys());
     expect(order.holds(pages("x", "a", "b"))).toBe(true);
-    // What was offered no longer holds, and nothing new is to be offered.
-    expect(order.holds(pages("a", "b"))).toBe(false);
-    expect(order.moves(pages("a", "b")).size).toBe(0);
+    // An undo of the pages moves them back.
+    const back = order.look(pages("a", "b"), [link("#page=2"), link("#page=3")]);
+    expect(texts(back)).toEqual(["[[Physics.notebook#page=1]]", "[[Physics.notebook#page=2]]"]);
+  });
+
+  it("still follow their page when pages move again before they are updated", () => {
+    const order = new LinkedOrder();
+    order.reset(pages("a", "b", "c"));
+    const links = [link("#page=3")];
+    order.look(pages("x", "a", "b", "c"), links);
+    const second = order.look(pages("y", "x", "a", "b", "c"), links);
+    expect(texts(second)).toEqual(["[[Physics.notebook#page=5]]"]);
+    const undone = order.look(pages("x", "a", "b", "c"), links);
+    expect(texts(undone)).toEqual(["[[Physics.notebook#page=4]]"]);
+    expect(order.look(pages("a", "b", "c"), links).size).toBe(0);
+  });
+
+  it("written meanwhile are right for the pages as they were then", () => {
+    const order = new LinkedOrder();
+    order.reset(pages("a", "b", "c"));
+    order.look(pages("x", "a", "b", "c"), [link("#page=3")]);
+    const both = order.look(pages("y", "x", "a", "b", "c"), [link("#page=3"), link("#page=2")]);
+    expect(texts(both)).toEqual(["[[Physics.notebook#page=5]]", "[[Physics.notebook#page=3]]"]);
+  });
+
+  it("keep waiting when the notebook is read again, not when another is shown", () => {
+    const order = new LinkedOrder();
+    order.reset(pages("a"));
+    const links = [link("#page=1")];
+    order.look(pages("x", "a"), links);
+    order.reset(pages("x", "a"), false);
+    expect(texts(order.look(pages("y", "x", "a"), links))).toEqual(["[[Physics.notebook#page=3]]"]);
+    order.reset(pages("a"));
+    expect(order.look(pages("a"), links).size).toBe(0);
   });
 });

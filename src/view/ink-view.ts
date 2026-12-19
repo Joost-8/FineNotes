@@ -2130,7 +2130,7 @@ export class InkView extends TextFileView {
 
   override async onClose(): Promise<void> {
     this.syncCtrl?.dispose();
-    this.linkUpdates.stop();
+    this.linkUpdates.lookNow();
     this.guides?.dispose();
     this.guides = null;
     // onUnloadFile is not reached when the tab closes: its companion is queued here.

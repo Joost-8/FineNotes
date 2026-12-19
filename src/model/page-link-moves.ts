@@ -51,8 +51,9 @@ function movedLabel(label: string, target: string, moves: PageMoves): string {
   );
 }
 
-// A wikilink, or a Markdown link with a plain or an <angled> target. One line each.
-const LINK_RE = /\[\[([^[\]\n]+?)\]\]|\[([^[\]\n]*)\]\((<[^<>\n]+>|[^()\s]+)\)/g;
+// A wikilink, or a Markdown link with a plain or an <angled> target (a plain one
+// may hold a pair of brackets, as `Lecture%20(1).notebook` does). One line each.
+const LINK_RE = /\[\[([^[\]\n]+?)\]\]|\[([^[\]\n]*)\]\((<[^<>\n]+>|(?:[^()\s]|\([^()\s]*\))+)\)/g;
 
 /** `text` with its links to moved pages of this notebook pointed at their new numbers. */
 export function movePageLinks(text: string, moves: PageMoves, own: OwnPath): string {
@@ -81,8 +82,9 @@ export function movePageLinks(text: string, moves: PageMoves, own: OwnPath): str
  */
 export class FollowPageLinks implements Command {
   readonly label = "";
-  private boxes: Array<[TextBoxElement, string]> = [];
-  private links: Array<[InkLink, string]> = [];
+  /** Every text and ink link that names a place, as it was and as {@link apply} left it. */
+  private boxes = new Map<TextBoxElement, { was: string; now: string }>();
+  private links = new Map<InkLink, { was: string; now: string }>();
 
   constructor(
     private readonly moves: PageMoves,
@@ -90,34 +92,45 @@ export class FollowPageLinks implements Command {
   ) {}
 
   apply(doc: InkDocument): void {
-    this.boxes = [];
-    this.links = [];
+    this.boxes.clear();
+    this.links.clear();
     for (const page of doc.pages) {
       for (const box of page.textBoxes) {
-        const text = movePageLinks(box.text, this.moves, this.own);
-        if (text === box.text) continue;
-        this.boxes.push([box, box.text]);
-        box.text = text;
+        if (!box.text.includes("#")) continue;
+        const now = movePageLinks(box.text, this.moves, this.own);
+        this.boxes.set(box, { was: box.text, now });
+        if (now !== box.text) box.text = now;
       }
       for (const link of page.links ?? []) {
-        const to = movedPageTarget(link.target, this.moves, this.own);
-        if (to === null) continue;
-        this.links.push([link, link.target]);
-        link.target = to;
+        const now = movedPageTarget(link.target, this.moves, this.own) ?? link.target;
+        this.links.set(link, { was: link.target, now });
+        if (now !== link.target) link.target = now;
       }
     }
   }
 
-  invert(): void {
-    for (const [box, text] of this.boxes) box.text = text;
-    for (const [link, target] of this.links) link.target = target;
-    this.boxes = [];
-    this.links = [];
-  }
-
-  /** Whether the notebook had any link to move. */
-  get changed(): boolean {
-    return this.boxes.length > 0 || this.links.length > 0;
+  /**
+   * Back to the numbers before. Typing in a text box is no step of its own,
+   * so a text changed since keeps its words, and only its links move back.
+   */
+  invert(doc: InkDocument): void {
+    const back = new Map([...this.moves].map(([from, to]) => [to, from]));
+    for (const page of doc.pages) {
+      for (const box of page.textBoxes) {
+        const known = this.boxes.get(box);
+        const text =
+          known && known.now === box.text ? known.was : movePageLinks(box.text, back, this.own);
+        if (text !== box.text) box.text = text;
+      }
+      for (const link of page.links ?? []) {
+        const known = this.links.get(link);
+        const target =
+          known && known.now === link.target
+            ? known.was
+            : (movedPageTarget(link.target, back, this.own) ?? link.target);
+        if (target !== link.target) link.target = target;
+      }
+    }
   }
 }
 
@@ -133,41 +146,58 @@ export function followPages(
   return moves.size > 0 ? new FollowPageLinks(moves, own) : null;
 }
 
+/** A link in another note, as written there, and which of its links are this notebook's. */
+export interface OutsideLink {
+  note: string;
+  text: string;
+  own: OwnPath;
+}
+
 /**
- * The page order links in other notes were written for, so they can be
- * offered an update once pages moved (`view/page-link-updates.ts`).
+ * Links in other notes and the pages they were written for
+ * (`view/page-link-updates.ts`). A link found to lead to a page that moved
+ * keeps the page order it was right for until it is updated, however many
+ * times pages move meanwhile; every other link is taken as right now.
  */
 export class LinkedOrder {
   private order: string[] = [];
-  /** The order before the last change that was not taken up: an undo goes back to it. */
-  private was: string[] | null = null;
+  /** The order each link not updated yet was right for, by note and text. */
+  private readonly waiting = new Map<string, string[]>();
 
-  /** Another notebook, or this one read again from disk: its links are as they are. */
-  reset(pages: readonly Page[]): void {
+  /** Another notebook (`other`), or this one read again: the pages as they are now. */
+  reset(pages: readonly Page[], other = true): void {
     this.order = idsOf(pages);
-    this.was = null;
+    if (other) this.waiting.clear();
   }
 
-  /** Whether the pages are in the order last settled. */
+  /** Whether the pages are in the order last looked at. */
   holds(pages: readonly Page[]): boolean {
     return pages.length === this.order.length && pages.every((p, i) => p.id === this.order[i]);
   }
 
-  /** What moved since the links were last right; none after an undo of a change not taken up. */
-  moves(pages: readonly Page[]): PageMoves {
+  /** Which of `links` (every link to this notebook) name a page that moved, and their new text. */
+  look(pages: readonly Page[], links: readonly OutsideLink[]): Map<OutsideLink, string> {
     const now = idsOf(pages);
-    const same = (ids: readonly string[]): boolean =>
-      ids.length === now.length && ids.every((id, i) => id === now[i]);
-    if (this.was && same(this.was)) {
-      this.order = now;
-      this.was = null;
+    const moved = new Map<OutsideLink, string>();
+    for (const link of links) {
+      const was = this.waiting.get(keyOf(link)) ?? this.order;
+      const text = movePageLinks(link.text, pageMoves(was, now), link.own);
+      if (text === link.text) continue;
+      moved.set(link, text);
     }
-    return pageMoves(this.order, now);
+    const kept = new Map(
+      [...moved.keys()].map((link) => [keyOf(link), this.waiting.get(keyOf(link)) ?? this.order]),
+    );
+    this.waiting.clear();
+    for (const [key, was] of kept) this.waiting.set(key, was);
+    this.order = now;
+    return moved;
   }
 
-  /** The links were looked at for `pages`; `taken`: they now match it. */
-  settle(pages: readonly Page[], taken: boolean): void {
-    this.was = taken ? null : (this.was ?? this.order);
-    this.order = idsOf(pages);
+  /** `links` were updated: right for the pages as last looked at. */
+  updated(links: Iterable<OutsideLink>): void {
+    for (const link of links) this.waiting.delete(keyOf(link));
   }
 }
+
+const keyOf = (link: OutsideLink): string => `${link.note}\n${link.text}`;

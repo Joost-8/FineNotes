@@ -286,8 +286,10 @@ export const view = {
   "view.link.pagesMoved.other": "{count} links in other notes now open the wrong page.",
   "view.link.updatePages": "Update",
   "view.link.pagesUpdated": "Links updated.",
-  "view.link.pagesNotUpdated.one": "{count} note could not be updated.",
-  "view.link.pagesNotUpdated.other": "{count} notes could not be updated.",
+  "view.link.pagesNotUpdated.one":
+    "Not every link could be updated: {count} note had just changed.",
+  "view.link.pagesNotUpdated.other":
+    "Not every link could be updated: {count} notes had just changed.",
   "view.pageCopied": "Page {page} copied.",
   "view.link.homeCopied":
     "Link copied. On an iPad, paste it into a Shortcuts shortcut's Open URLs, then add the shortcut to your Home Screen.",
