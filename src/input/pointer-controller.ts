@@ -47,6 +47,7 @@
 import { altitudeOf } from "../ink/tilt";
 import { endsFingerDrawing, fingerDrawRole, fingerWrites } from "./finger-draw";
 import { FingerGesture, type PinchInfo } from "./finger-gesture";
+import { RawStroke } from "./frameless";
 import { HoverWitness, isHovering, type HoverSummary } from "./air-button";
 import { HoverErase, type HoverStep, PenLog, type PenLogEvent } from "./hover-erase";
 import { MultiFingerTap, type TapReport } from "./multi-finger-tap";
@@ -230,6 +231,8 @@ export interface PointerControllerOptions {
   stylusSelectBridge?: () => boolean;
   /** The screen's device px per CSS px; absent, the element's window's `devicePixelRatio`. */
   pixelRatio?: () => number;
+  /** Take a pen's stroke from `pointerrawupdate`, which waits for no frame (`frameless.ts`). */
+  rawMoves?: boolean;
   /** Whether `onDebug` needs tilt/whole-pixel detail (only when the debug HUD is open). */
   debugDetail?: () => boolean;
   /** Which taps of this many fingers `onMultiTap` hears; double ones only by default (discussion #522). */
@@ -237,6 +240,9 @@ export interface PointerControllerOptions {
   /** When a pen last touched any surface the writing hand rests beside (the Zoom box's too). */
   lastPenTouch?: () => number | null;
 }
+
+/** Not in TypeScript's list of events. */
+const RAW = "pointerrawupdate";
 
 const PHASES = [
   "pointerdown",
@@ -267,6 +273,7 @@ export class PointerController {
   private penTouchedAt: number | null = null;
   /** The raw samples the open stroke's last move carried. */
   private lastMove: RawSample[] = [];
+  private readonly raw = new RawStroke();
   /** How often the pen is really sampled, learned from its strokes (`sample-rate.ts`). */
   private readonly penRate = new PenSampleRate();
   private readonly fingers: FingerGesture;
@@ -315,7 +322,15 @@ export class PointerController {
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),
-      pointermove: (event) => this.moved(event),
+      pointermove: (event) => {
+        const { pointerId } = event;
+        if (pointerId !== this.stroke || !this.raw.repeats(pointerId)) this.moved(event);
+        else {
+          event.preventDefault();
+          // Its samples came before; the browser's guesses come only with it.
+          this.predict(event);
+        }
+      },
       pointerup: (event) => this.released(event, false),
       pointercancel: (event) => this.released(event, true),
       pointerleave: (event) => this.left(event),
@@ -329,6 +344,7 @@ export class PointerController {
 
   attach(): void {
     for (const phase of PHASES) this.element.addEventListener(phase, this.handlers[phase]);
+    if (this.options.rawMoves) this.element.addEventListener(RAW, this.onRaw);
     if (this.options.stylusSelectBridge?.() !== false) this.selectBridge.attach();
   }
 
@@ -337,6 +353,7 @@ export class PointerController {
     this.taps.stop();
     this.selectBridge.detach();
     for (const phase of PHASES) this.element.removeEventListener(phase, this.handlers[phase]);
+    this.element.removeEventListener(RAW, this.onRaw);
   }
 
   /** Whether a finger gesture is in progress. */
@@ -881,6 +898,7 @@ export class PointerController {
       this.listener.onCancel();
     }
     this.stroke = event.pointerId;
+    this.raw.reset();
     this.lastMove = [];
     this.element.setPointerCapture(event.pointerId);
     event.preventDefault();
@@ -893,6 +911,20 @@ export class PointerController {
     this.debug("down", event, 0);
     this.listener.onStart(this.sample(event), this.pressOf(event));
   }
+
+  /**
+   * The move of a pen that writes, or whose press is held back, before its
+   * frame; hovering, and every other pointer, keep to `pointermove`.
+   */
+  private readonly onRaw = (event: Event): void => {
+    const move = event as PointerEvent;
+    const { pointerId, pointerType } = move;
+    if (pointerType !== "pen") return;
+    if (pointerId !== this.stroke && pointerId !== this.held?.pointerId) return;
+    this.moved(move);
+    // After the move: the one that turns a held press into a stroke begins it.
+    if (pointerId === this.stroke) this.raw.hear(pointerId);
+  };
 
   private moved(event: PointerEvent, taken = event.getCoalescedEvents?.() ?? []): void {
     this.notePenSeen(event);
@@ -938,7 +970,7 @@ export class PointerController {
       this.penRate.add(kept.map((item) => item.t));
     }
     this.debug("move", event, samples.length, taken);
-    if (event.pointerType === "pen") this.predict(event);
+    if (event.pointerType === "pen" && event.type !== RAW) this.predict(event);
     if (samples.length > 0) this.listener.onMove(samples);
   }
 

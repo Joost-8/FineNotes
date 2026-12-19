@@ -558,6 +558,7 @@ import {
 } from "../search/notebook-search";
 import { reuseSources } from "../search/reuse-sources";
 import * as pageActions from "./page-actions";
+import { PageLinkUpdates } from "./page-link-updates";
 import {
   type PdfExportSources,
   exportPagesToImages,
@@ -890,6 +891,13 @@ export class InkView extends TextFileView {
   /** The ⋯ panel, while open. */
   private morePanel: MorePanel | null = null;
   /** A board's layers: the Layers button, its panel, this device's view (FineNotes#440). */
+  /** Links to its pages in other notes, when pages move. */
+  private readonly linkUpdates = new PageLinkUpdates({
+    app: this.app,
+    file: () => this.file,
+    document: () => this.doc,
+    isInkFile: (file) => this.plugin.isInkFile(file),
+  });
   private readonly layersHost = new BoardLayersHost({
     surface: () => this.surface,
     path: () => this.file?.path ?? null,
@@ -1790,6 +1798,7 @@ export class InkView extends TextFileView {
     // A new document: back on its notes, every tab's session let go.
     this.dropPdfTabs();
     this.surface?.setDocument(this.doc);
+    this.linkUpdates.loaded();
     this.notesSession = this.surface?.activeSession ?? null;
     this.layersHost.sync();
     this.sidebar?.setDocument(this.doc);
@@ -2122,6 +2131,7 @@ export class InkView extends TextFileView {
 
   override async onClose(): Promise<void> {
     this.syncCtrl?.dispose();
+    this.linkUpdates.lookNow();
     this.guides?.dispose();
     this.guides = null;
     // onUnloadFile is not reached when the tab closes: its companion is queued here.
@@ -5505,6 +5515,7 @@ export class InkView extends TextFileView {
           if (this.onPdfTab) this.syncTabMarks();
           this.requestSaveOf(pages);
           this.relinkMovedFiles();
+          this.linkUpdates.changed();
           this.companion.changed();
           // An undo, redo or edit may take Ask AI's changes back, or touch them.
           this.notifyAskChanges();
@@ -5532,6 +5543,7 @@ export class InkView extends TextFileView {
           this.calcNotes.strokeDrawn(pageId);
           this.columnNotes.strokeDrawn(pageId);
         },
+        ownsLinkPath: (path) => this.ownsLinkPath(path),
         onHistoryStep: (command, redo) => {
           this.calcNotes.historyStep(command, redo);
           this.columnNotes.historyStep(command, redo);
@@ -8227,10 +8239,8 @@ export class InkView extends TextFileView {
     const from = this.file?.path ?? "";
     const surface = this.surface;
     if (surface) {
-      const index = pageInThisNotebook(
-        target,
-        surface.document.pages.length,
-        (path) => this.app.metadataCache.getFirstLinkpathDest(path, from)?.path === from,
+      const index = pageInThisNotebook(target, surface.document.pages.length, (path) =>
+        this.ownsLinkPath(path),
       );
       if (index !== null) {
         surface.goToPage(index, true);
@@ -8238,6 +8248,12 @@ export class InkView extends TextFileView {
       }
     }
     void this.app.workspace.openLinkText(target, from, true);
+  }
+
+  /** Whether a link's path, written in this notebook, leads to it ("": a link inside it). */
+  private ownsLinkPath(path: string): boolean {
+    const from = this.file?.path ?? "";
+    return path === "" || this.app.metadataCache.getFirstLinkpathDest(path, from)?.path === from;
   }
 
   /**

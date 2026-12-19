@@ -2831,7 +2831,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Page links (link to a page)",
     words:
       "link to page, page link, deep link, copy link, #page=3, jump to page from note, link to a page from a note, link from markdown, link a page",
-    what: "Copies a link like [[Physics.notebook#page=3|Physics, page 3]]; pasted in any note, it opens the notebook at that page. #Page 3 and #p3 work too.",
+    what: "Copies a link like [[Physics.notebook#page=3|Physics, page 3]]; pasted in any note, it opens the notebook at that page. #Page 3 and #p3 work too. When pages are added, removed or moved, links inside the notebook follow; for links in other notes a notice offers Update.",
     where:
       'More (⋯) › Copy link to page; page sidebar › ⌄ › Copy link to page; command palette "Copy link to current page"',
     commands: ["copy-page-link"],
