@@ -152,9 +152,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Highlighter tip (round / chisel)
 
 - **Id:** `highlighterTip`
-- **What:** Round or flat chisel tip for new highlighter strokes; each stroke keeps the tip it was drawn with.
+- **What:** Round or flat chisel tip for new highlights, with square ends, on text and straight lines too; each stroke keeps the tip it was drawn with.
 - **Where:** Toolbar › Pen (Highlighter in hand) › ⌄ › Tip
-- **Words:** chisel tip, round tip, flat highlighter, highlighter shape
+- **Words:** chisel tip, round tip, flat highlighter, highlighter shape, square ends, rounded ends
 - **Settings:** `highlighterTip`
 - **Tip:** `chisel`
 

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { CHISEL_ASPECT, chiselPolygons } from "../../src/ink/chisel";
+import { CHISEL_ASPECT, chiselPolygons, flatBands } from "../../src/ink/chisel";
 import { InkTracer, inkRuns, penOptions, traceRun } from "../../src/ink/freehand";
 import { eraseCircleFromStroke } from "../../src/ink/stroke-eraser";
 import { type Stroke, blankPage, emptyDocument } from "../../src/model/document";
@@ -163,5 +163,32 @@ describe("a chisel highlight's tip", () => {
     const pieces = eraseCircleFromStroke(stroke, 85, 50, 6, () => "p") ?? [];
     expect(pieces.length).toBe(2);
     expect(pieces.every((piece) => piece.tip === "chisel")).toBe(true);
+  });
+});
+
+describe("a straight highlight (#544)", () => {
+  const box = (polygon: readonly number[]): number[] => {
+    const xs = polygon.filter((_, i) => i % 2 === 0);
+    const ys = polygon.filter((_, i) => i % 2 === 1);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)].map(
+      (v) => Math.round(v * 100) / 100,
+    );
+  };
+
+  it("is the tip's own band on a level line, and keeps its size when the page is turned", () => {
+    expect(box(flatBands([10, 50, 190, 50], 20)[0])).toEqual(
+      box(chiselPolygons([10, 50, 190, 50], 20)[0]),
+    );
+    expect(box(flatBands([50, 10, 50, 190], 20)[0])).toEqual([40, 5, 60, 195]);
+    // Drawn from right to left it is the same band.
+    expect(box(flatBands([190, 50, 10, 50], 20)[0])).toEqual([5, 40, 195, 60]);
+  });
+
+  it("is what a stored line draws, and a freehand stroke keeps the upright tip", () => {
+    const pen = penOptions(20, false, undefined, "chisel");
+    const pts = [50, 10, 0.5, 50, 190, 0.5];
+    const [line] = inkRuns(pts, pen, true);
+    expect(line.straight).toBe(true);
+    expect(inkRuns(pts, pen).some((run) => run.straight)).toBe(false);
   });
 });

@@ -464,6 +464,7 @@ import {
   POINT_STRIDE,
   type ConnectorSide,
   type ShapeConnector,
+  type InkTip,
   type Stroke,
   type GraphElement,
   type TableElement,
@@ -9463,6 +9464,11 @@ export class InkSurface {
     return { pen: this.unitScale, eraser: this.unitScale };
   }
 
+  /** The highlighter's flat tip, when it is the one chosen; a round one is not stored. */
+  private highlightTip(): InkTip | undefined {
+    return this.callbacks.highlighterTip?.() === "chisel" ? "chisel" : undefined;
+  }
+
   /**
    * How the stroke being drawn looks, and so what it is stored as: only the
    * highlighter lays down highlighter ink; every other tool that draws
@@ -9474,10 +9480,7 @@ export class InkSurface {
     // A calligraphy pen's flat nib, for the pen only (never a shape or the highlighter).
     const nib = this.toolState.tool === "pen" ? penTypeFor(this.toolState).nib : undefined;
     // The highlighter's flat chisel tip, when it is the one chosen.
-    const tip =
-      this.toolState.tool === "highlighter" && this.callbacks.highlighterTip?.() === "chisel"
-        ? "chisel"
-        : undefined;
+    const tip = this.toolState.tool === "highlighter" ? this.highlightTip() : undefined;
     return {
       color: this.strokeColor(),
       size: this.strokeSize(),
@@ -9518,6 +9521,8 @@ export class InkSurface {
     });
     this.renderer?.renderWet(pageIndex, shape.pts, {
       ...style,
+      // As it will be stored (`drawnStroke`): only a straight line keeps a flat tip.
+      tip: kind === "line" ? style.tip : undefined,
       shape: true,
       decor: decorOf(shape),
     });
@@ -13718,6 +13723,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       mark.selection.rects,
       this.strokeColor(),
       () => `draft${++n}`,
+      this.highlightTip(),
     );
     this.renderer?.renderWetStrokes(box.index, strokes);
     this.requestZoomPaint();
@@ -13740,8 +13746,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.requestZoomPaint();
     const page = this.pageAt(box.index);
     if (!mark || !page) return;
-    const strokes = textHighlightStrokes(mark.selection.rects, this.strokeColor(), () =>
-      this.strokeIds.next(),
+    const strokes = textHighlightStrokes(
+      mark.selection.rects,
+      this.strokeColor(),
+      () => this.strokeIds.next(),
+      this.highlightTip(),
     );
     if (strokes.length === 0) return;
     const command = highlightText(page, strokes, this.penDownAt);
@@ -17190,7 +17199,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!box || !page) return;
     const state = this.toolState;
     const color = highlighterColor(state.penType, state.color, state.penInks ?? {});
-    const strokes = textHighlightStrokes(pick.rects, color, () => this.strokeIds.next());
+    const tip = this.highlightTip();
+    const strokes = textHighlightStrokes(pick.rects, color, () => this.strokeIds.next(), tip);
     if (strokes.length === 0) return;
     const command = highlightText(page, strokes, this.clock());
     this.history.push(this.doc, command);
