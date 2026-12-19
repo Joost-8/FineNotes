@@ -555,6 +555,12 @@ describe("the rows", () => {
       ],
       ["notes", "Ink inside Markdown notes", "Where Handwrite here saves", "render"],
       ["notes", "Ink inside Markdown notes", "Notebook for every sketch", "render"],
+      [
+        "notes",
+        "Ink inside Markdown notes",
+        "Handwriting blocks fit their ink",
+        "toggle:handwriteGrows",
+      ],
       ["notes", "Ink inside Markdown notes", "How to embed a notebook", "render"],
       ...SHORTCUT_ROWS.map(([heading, name, what]) => ["shortcuts", heading, name, what]),
       ...READING_ROWS.map(([name, what]) => ["reading", "Your handwriting", name, what]),
@@ -2311,6 +2317,7 @@ describe("Embeds in notes (PR #312)", () => {
     expect(notes).toEqual([
       "Where Handwrite here saves",
       "Notebook for every sketch",
+      "Handwriting blocks fit their ink",
       "How to embed a notebook",
     ]);
     const row = renderRow(named(rows(tab), "Where Handwrite here saves"));

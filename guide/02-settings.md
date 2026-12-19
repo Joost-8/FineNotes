@@ -186,6 +186,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Words:** file explorer, right click, context menu, new notebook in folder, library button, notebook folders
 - **Settings:** `showNewNotebookInContextMenu`, `showNewNotebookInExplorer`, `folderNotebooks`
 
+### Handwriting blocks fit their ink
+
+- **Id:** `settingHandwriteGrows`
+- **What:** On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it.
+- **Where:** Settings › Embeds in notes › Handwriting blocks fit their ink
+- **Words:** handwrite here, block height, auto resize, resize, grow, taller, embed size, sketch
+- **Seen as:** the block grows by itself, the text under the block moves while I write, the block jumps
+- **Settings:** `handwriteGrows`
+
 ### Changing keyboard shortcuts
 
 - **Id:** `settingShortcuts`

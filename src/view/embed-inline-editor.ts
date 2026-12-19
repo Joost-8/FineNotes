@@ -25,7 +25,7 @@ import { addSavedPen, samePen, savedPensOf } from "../model/saved-pens";
 import { DEFAULT_PAGE_GEOMETRY, type InkDocument, type Page } from "../model/document";
 import { dotClockOf } from "../model/dot-ids";
 import {
-  INLINE_DEFAULT_HEIGHT,
+  inlineOpeningHeight,
   finishInlineSketchPage,
   initialInlineManualHeight,
   inlineClampedResizeHeight,
@@ -248,9 +248,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       this.basePage = structuredClone(target);
       if (isInlineSketchPage(clone)) {
         this.manualHeight = initialInlineManualHeight(clone);
-        if (clone.geometry.height < INLINE_DEFAULT_HEIGHT) {
-          clone.geometry = { ...clone.geometry, height: INLINE_DEFAULT_HEIGHT };
-        }
+        const height = inlineOpeningHeight(clone.geometry.height, this.growsAlone());
+        if (height !== clone.geometry.height) clone.geometry = { ...clone.geometry, height };
       }
       this.doc = editing.doc;
 
@@ -1038,9 +1037,14 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.req.slotEl.toggleClass("is-transparent", this.isTransparent());
   }
 
+  /** Whether the block sizes itself to its ink; off, only its bottom edge does (#527). */
+  private growsAlone(): boolean {
+    return this.req.plugin.settings.handwriteGrows !== false;
+  }
+
   private maybeGrowHeight(liveY?: number, buffer?: number): boolean {
     const page = this.doc?.pages[0];
-    if (!page) return false;
+    if (!page || !this.growsAlone()) return false;
     const nextH =
       liveY !== undefined ? inlineGrowHeightForPoint(page, liveY, buffer) : inlineGrowHeight(page);
     if (nextH > page.geometry.height) {
@@ -1250,7 +1254,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private flushSave(finishing = false): Promise<boolean> {
     if (!this.doc) return this.saves;
     const page = this.doc.pages[0];
-    const trim = finishing && isInlineSketchPage(page);
+    const trim = finishing && isInlineSketchPage(page) && this.growsAlone();
     if (!trim && this.revision === this.savedRevision) return this.saves;
     const manualHeight = this.manualHeight;
     const clock = dotClockOf(this.doc) ?? null;
