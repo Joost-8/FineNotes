@@ -358,6 +358,22 @@ export type TextExtra = { indent?: number; checked?: boolean } & Partial<
   Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart">
 >;
 
+/** Whether line `index` is the first or the last of its code block. */
+export function codeEdges(
+  blocks: readonly NoteBlock[],
+  index: number,
+): { start: boolean; end: boolean } {
+  const code = (block: NoteBlock | undefined): block is TextBlock =>
+    block?.type === "text" && block.kind === "mono";
+  const block = blocks[index];
+  if (!code(block)) return { start: false, end: false };
+  const next = blocks[index + 1];
+  return {
+    start: block.opens === true || !code(blocks[index - 1]),
+    end: !code(next) || next.opens === true,
+  };
+}
+
 /** What `block` carries, for a block like it at another depth: its own whitespace no longer fits. */
 function atDepth(block: TextBlock, indent: number): TextExtra {
   const { form, ...rest } = block;

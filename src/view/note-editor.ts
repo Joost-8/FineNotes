@@ -51,6 +51,7 @@ import {
   foldPlan,
   headingRank,
   canIndent,
+  codeEdges,
   listMarkers,
   isCollapsed,
   keepStarts,
@@ -85,7 +86,9 @@ import {
   type TextRun,
 } from "../model/text-note";
 import { offsetOf, positionAt, readRuns } from "./note-dom";
+import { NoteChanges, bothLines } from "./note-changes";
 import { NoteClipboard } from "./note-clipboard";
+import { NearSections } from "./note-near";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
@@ -309,6 +312,15 @@ export class NoteEditor {
   /** What a search found is lit, until the next touch or key. */
   private lit = false;
   private readonly clipboard: NoteClipboard;
+  /** The lines the browser changed since the page was last read. */
+  private readonly changes: NoteChanges;
+  /** Lines typed in whose links are still to be drawn (null: any). */
+  private undecorated: ReadonlySet<Node> | null = new Set();
+  /** The handwriting sections close enough to the screen to hold a canvas. */
+  private readonly near: NearSections;
+  private readonly wetLayer: HTMLCanvasElement;
+  /** The line that shows the title's placeholder. */
+  private firstLine: HTMLElement | null = null;
 
   constructor(
     parent: HTMLElement,
@@ -331,7 +343,15 @@ export class NoteEditor {
     this.tail = this.column.createDiv({ cls: "finenotes-note-tail" });
     this.dropBar = this.column.createDiv({ cls: "finenotes-note-drop" });
 
+    this.changes = new NoteChanges(this.root);
+    this.near = new NearSections(this.el);
+    this.wetLayer = createEl("canvas", { cls: "finenotes-note-ink-layer is-wet" });
+    this.wetLayer.width = 0;
+    this.wetLayer.height = 0;
+
     this.inkHost = {
+      wetLayer: () => this.wetLayer,
+      writing: () => this.isPenDown(),
       pen: () => host.pen(),
       eraserSize: () => host.eraserSize(),
       pressure: () => host.pressure(),
@@ -409,6 +429,10 @@ export class NoteEditor {
     this.el.doc.removeEventListener("selectionchange", this.onSelectionChange);
     this.endDrag(false);
     this.maths?.dispose();
+    this.changes.stop();
+    this.near.stop();
+    this.wetLayer.width = 0;
+    this.wetLayer.height = 0;
     this.el.win.cancelAnimationFrame(this.stateFrame);
     for (const view of this.views.values()) view.ink?.destroy();
     this.views.clear();
@@ -422,7 +446,7 @@ export class NoteEditor {
   load(note: TextNote): void {
     this.endDrag(false);
     // A file read again numbers its blocks from one again: nothing drawn is carried over.
-    for (const view of this.views.values()) view.ink?.destroy();
+    for (const view of this.views.values()) this.dropInk(view);
     this.views.clear();
     this.root.empty();
     this.note = withTypingLine(note, this.newId);
@@ -433,6 +457,13 @@ export class NoteEditor {
     this.lastSelection = null;
     this.render();
     this.queueState();
+  }
+
+  /** A section leaves the page: its canvas is given back. */
+  private dropInk(view: BlockView): void {
+    if (!view.ink) return;
+    this.near.remove(view.ink);
+    view.ink.destroy();
   }
 
   current(): TextNote {
@@ -446,6 +477,7 @@ export class NoteEditor {
     if (!el) return;
     const top = el.getBoundingClientRect().top - this.el.getBoundingClientRect().top;
     this.el.scrollTo({ top: Math.max(0, this.el.scrollTop + top - 16) });
+    this.near.soon();
   }
 
   /** The small line over the title: when the note was last changed. */
@@ -517,7 +549,7 @@ export class NoteEditor {
     }
     for (const [id, view] of this.views) {
       if (seen.has(id)) continue;
-      view.ink?.destroy();
+      this.dropInk(view);
       this.views.delete(id);
     }
     this.markFirst();
@@ -525,6 +557,7 @@ export class NoteEditor {
     this.markFolds();
     this.markAnswers();
     this.sweepGraphs();
+    this.changes.forget();
     if (this.selected && !seen.has(this.selected)) this.selected = null;
     if (this.active && !seen.has(this.active)) this.active = null;
   }
@@ -569,6 +602,7 @@ export class NoteEditor {
   /** Show a fold's chevron on headings that hold something, and hide what folded ones hold. */
   private markFolds(): void {
     const plan = foldPlan(this.note.blocks, this.folded);
+    this.near.soon();
     this.note.blocks.forEach((block, i) => {
       const el = this.views.get(block.id)?.el;
       const step = plan[i];
@@ -595,10 +629,15 @@ export class NoteEditor {
 
   /** Counted list items show their number or letter, as the file writes it. */
   private markLists(): void {
-    const markers = listMarkers(this.note.blocks);
-    this.note.blocks.forEach((block, i) => {
+    const { blocks } = this.note;
+    const markers = listMarkers(blocks);
+    blocks.forEach((block, i) => {
       const el = this.views.get(block.id)?.el;
       if (!el) return;
+      // A class, not a neighbour selector: those restyle every line of the note at each Enter.
+      const edges = codeEdges(blocks, i);
+      el.toggleClass("is-code-start", edges.start);
+      el.toggleClass("is-code-end", edges.end);
       const marker = markers[i];
       if (marker === null) {
         if (el.dataset.marker !== undefined) delete el.dataset.marker;
@@ -611,12 +650,11 @@ export class NoteEditor {
   /** The first line shows the title's placeholder while it is empty. */
   private markFirst(): void {
     const first = this.note.blocks[0];
-    for (const view of this.views.values()) {
-      if (view.block.type !== "text") continue;
-      const isFirst = view.block === first;
-      if (isFirst) view.el.dataset.placeholder = this.host.text("title");
-      else delete view.el.dataset.placeholder;
-    }
+    const line = first?.type === "text" ? (this.views.get(first.id)?.el ?? null) : null;
+    if (line === this.firstLine) return;
+    if (this.firstLine) delete this.firstLine.dataset.placeholder;
+    this.firstLine = line;
+    if (line) line.dataset.placeholder = this.host.text("title");
   }
 
   private createView(block: NoteBlock): BlockView {
@@ -624,6 +662,8 @@ export class NoteEditor {
       const ink = new InkSection(block, this.inkHost);
       ink.el.toggleClass("is-empty", block.strokes.length === 0);
       this.addIslandBar(ink.el, block.id, true);
+      this.near.add(ink);
+      this.near.soon();
       return { el: ink.el, block, ink };
     }
     if (block.type === "image") {
@@ -631,7 +671,7 @@ export class NoteEditor {
         cls: "finenotes-note-image",
         attr: { contenteditable: "false", "data-fn-id": block.id, "data-fn-island": "image" },
       });
-      el.createEl("img", { attr: { draggable: "false", alt: "" } });
+      el.createEl("img", { attr: { draggable: "false", alt: "", decoding: "async" } });
       el.createDiv({ cls: "finenotes-note-handle" });
       this.addIslandBar(el, block.id);
       const view = { el, block };
@@ -729,19 +769,22 @@ export class NoteEditor {
     }
   }
 
-  /** Lines whose links changed as they were typed: drawn again, the caret kept. */
-  private redecorate(): void {
+  /** Lines (all, or those given) whose links changed as they were typed: drawn again, the caret kept. */
+  private redecorate(lines: ReadonlySet<Node> | null): void {
     const range = this.selection();
     let drawn = false;
     for (const view of this.views.values()) {
       const block = view.block;
+      if (lines && !lines.has(view.el)) continue;
       if (block.type !== "text" || block.kind === "mono") continue;
       const key = marksKey(findMarks(blockText(block)));
       if ((view.el.dataset.marks ?? "") === key) continue;
       this.drawLine(view.el, block, true);
       drawn = true;
     }
-    if (drawn && range) this.select(range);
+    if (!drawn) return;
+    this.changes.forget();
+    if (range) this.select(range);
   }
 
   // -------------------------------------------------------------- [[ suggestions
@@ -757,12 +800,13 @@ export class NoteEditor {
   /** After typing: offer the vault's notes while a `[[` is open before the caret. */
   private updateSuggest(): void {
     const range = this.selection();
-    const names = this.host.linkNames?.();
     const block = range ? this.note.blocks[range.start.block] : undefined;
     const open =
       range && isCollapsed(range) && block?.type === "text" && block.kind !== "mono"
         ? openLinkAt(blockText(block), range.start.offset)
         : null;
+    // The vault's names are only asked for while a link is being typed.
+    const names = open ? this.host.linkNames?.() : undefined;
     if (!range || !open || !names) {
       this.closeSuggest();
       return;
@@ -986,7 +1030,12 @@ export class NoteEditor {
     }
     let el: Node = node;
     while (el.parentNode && el.parentNode !== this.root) el = el.parentNode;
-    const index = Array.prototype.indexOf.call(this.root.childNodes, el);
+    const id = el.instanceOf(HTMLElement) ? (el.dataset.fnId ?? "") : "";
+    const drawn = this.views.get(id)?.el === el;
+    // A line the browser made has no id of ours: it is found by its place.
+    const index = drawn
+      ? indexOfBlock(this.note, id)
+      : Array.prototype.indexOf.call(this.root.childNodes, el);
     const block = this.note.blocks[index];
     if (!block) return null;
     if (block.type !== "text") return { block: index, offset: 0 };
@@ -1004,8 +1053,8 @@ export class NoteEditor {
 
   private domPoint(point: NotePoint): { node: Node; offset: number } {
     const at = clampPoint(this.note, point);
-    const el = this.root.childNodes[at.block];
     const block = this.note.blocks[at.block];
+    const el = block ? this.views.get(block.id)?.el : undefined;
     if (!el || !block || block.type !== "text") return { node: this.root, offset: at.block };
     return positionAt(el, at.offset);
   }
@@ -1032,8 +1081,8 @@ export class NoteEditor {
 
   private caretTo(point: NotePoint): void {
     this.select({ start: point, end: point });
-    const el = this.root.childNodes[clampPoint(this.note, point).block];
-    if (el?.instanceOf(HTMLElement)) el.scrollIntoView({ block: "nearest" });
+    const id = this.note.blocks[clampPoint(this.note, point).block]?.id ?? "";
+    this.views.get(id)?.el.scrollIntoView({ block: "nearest" });
   }
 
   private readonly onSelectionChange = (): void => {
@@ -1113,7 +1162,8 @@ export class NoteEditor {
    * Whatever it left that the editor did not draw (a paragraph it made, a
    * stray text node) becomes a proper line. True when the note changed.
    */
-  private syncFromDom(): boolean {
+  private syncFromDom(lines: ReadonlySet<Node> | null): boolean {
+    if (lines) return this.syncLines(lines);
     const before = this.selection();
     const blocks: NoteBlock[] = [];
     const seen = new Set<string>();
@@ -1163,24 +1213,56 @@ export class NoteEditor {
       next.blocks.some((block, i) => block !== this.note.blocks[i]);
     this.note = next;
     if (stray || next.blocks.length !== blocks.length) {
-      this.root.empty();
       for (const view of this.views.values()) {
-        if (!seen.has(view.block.id)) view.ink?.destroy();
+        if (!seen.has(view.block.id)) this.dropInk(view);
       }
       for (const id of Array.from(this.views.keys())) if (!seen.has(id)) this.views.delete(id);
+      // Only what is not ours goes: taking every line out costs a long note half a second.
+      const ours = new Set<Node>(Array.from(this.views.values(), (view) => view.el));
+      for (const child of Array.from(this.root.childNodes)) if (!ours.has(child)) child.remove();
       this.render();
       if (before) this.select(before);
     } else {
       for (const [id, view] of this.views) {
         if (seen.has(id)) continue;
-        view.ink?.destroy();
+        this.dropInk(view);
         this.views.delete(id);
       }
       this.markFirst();
+      this.markLists();
       this.markAnswers();
       this.sweepGraphs();
     }
     return changed;
+  }
+
+  /** Read back only these lines: all that a key inside a paragraph changes. */
+  private syncLines(lines: ReadonlySet<Node>): boolean {
+    let blocks: NoteBlock[] | null = null;
+    let sums = false;
+    for (const line of lines) {
+      const el = line as HTMLElement;
+      const view = this.views.get(el.dataset?.fnId ?? "");
+      // Not a line of ours: read the whole page.
+      if (!view || view.el !== el) return this.syncFromDom(null);
+      const old = view.block;
+      if (old.type !== "text") continue;
+      const runs = readRuns(el);
+      if (sameRuns(old.runs, runs)) continue;
+      const block = textBlock(old.id, old.kind, runs, old);
+      const index = this.note.blocks.indexOf(old);
+      if (index < 0) return this.syncFromDom(null);
+      blocks ??= this.note.blocks.slice();
+      blocks[index] = block;
+      view.block = block;
+      el.toggleClass("is-blank", runs.length === 0);
+      // Answers and graphs come only from lines with an "=".
+      sums ||= blockText(old).includes("=") || blockText(block).includes("=");
+    }
+    if (!blocks) return false;
+    this.note = { blocks };
+    if (sums) this.markAnswers();
+    return true;
   }
 
   // -------------------------------------------------------------- typing
@@ -1298,12 +1380,16 @@ export class NoteEditor {
   private readonly onInput = (event: Event): void => {
     if (this.inCell(event.target)) return;
     const before = this.note;
-    if (this.syncFromDom()) {
+    const lines = this.changes.take();
+    this.undecorated = bothLines(this.undecorated, lines);
+    if (this.syncFromDom(lines)) {
       this.record(before, this.selectionBefore, true);
       this.host.changed();
     }
+    // A composing keyboard's words wait: drawing the line again would end the composition.
     if (!(event as InputEvent).isComposing) {
-      this.redecorate();
+      this.redecorate(this.undecorated);
+      this.undecorated = new Set();
       this.updateSuggest();
     }
     this.queueState();
@@ -1633,6 +1719,7 @@ export class NoteEditor {
     const first = Math.min(hits.text[0]?.block ?? Infinity, hits.ink[0] ?? Infinity);
     const block = Number.isFinite(first) ? this.note.blocks[first] : undefined;
     if (block) this.views.get(block.id)?.el.scrollIntoView({ block: "center" });
+    this.near.soon();
   }
 
   /** Light the words a search found in a section, each its strokes. */
