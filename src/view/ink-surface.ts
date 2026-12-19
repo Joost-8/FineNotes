@@ -857,6 +857,7 @@ import { type Span, toastSide } from "./toast-side";
 import { RulerOverlay } from "./ruler-overlay";
 import {
   type PointHandles,
+  evenPoint,
   levelAnchor,
   movePoint,
   pickPointHandle,
@@ -16855,6 +16856,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         checked: this.shapePointsOn,
         run: () => {
           this.shapePointsOn = !this.shapePointsOn;
+          // Off, any shape but a connector shows its resize frame: a bend undone has none.
+          if (!lone.handles.connector) this.selectionCorners = true;
           this.syncSelectionOverlay();
         },
       });
@@ -21192,9 +21195,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }));
     el.removeClass("is-hidden");
     // A connector being bent shows the handles its draft has (a new bend
-    // point, runs that came or went), the one under the pen marked.
+    // point, runs that came or went), the one under the pen marked; a curve
+    // carried by a ring, its dots on it. One bent by a dot keeps the others.
     const shown =
-      drag?.draft && drag.handles.connector
+      drag?.draft &&
+      (drag.handles.connector || (drag.handles.arc && drag.draft.kind === drag.stroke.shape))
         ? (pointHandles(
             drag.draft.kind,
             drag.draft.pts,
@@ -21330,9 +21335,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     this.showSnapMarker(null, null);
     const anchor = levelAnchor(drag.handles, drag.handle);
-    if (!anchor) return p;
-    const ox = anchor.x;
-    const oy = anchor.y;
+    if (!anchor) return evenPoint(drag.handles, drag.handle, p, this.atFitZoom(1)) ?? p;
+    const { x: ox, y: oy } = anchor;
     const turn = levelTurn(p.x - ox, p.y - oy, this.atFitZoom(LINE_LEVEL_RISE));
     if (turn === 0) return p;
     const c = Math.cos(turn);
@@ -21384,6 +21388,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       after = strokeBounds(stroke);
       // The lasso's loop no longer goes round the shape it was drawn round.
       this.selectionOutline = null;
+      // A curve bent by a dot is a connector now: its handles are all its chrome.
+      if (drag.handles.arc && stroke.shape === "path") this.selectionCorners = false;
     }
     const box = this.boxForPage(pageId);
     if (box) {

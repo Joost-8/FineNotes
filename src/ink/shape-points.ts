@@ -11,7 +11,8 @@
  * hearts, arcs, sectors, segments) have no corners, so their handles are
  * spaced evenly along the outline and a drag bends it: the point follows the
  * pen and its neighbours follow it, less and less (a smooth falloff), so the
- * outline stays one smooth curve and keeps its kind. A whole arrow is the one
+ * outline stays one smooth curve and keeps its kind. An `arc` has three,
+ * which carry the whole curve (`ink/arc-edit`, FineNotes#556). A whole arrow is the one
  * layout recognised, and only after checking it: its tail and tip are handles
  * and the head follows the shaft.
  *
@@ -25,6 +26,7 @@
  */
 
 import { POINT_STRIDE, type ShapeKind } from "../model/document";
+import { ARC_LOOKS, arcHandlesAt, dragArc, evenSpot } from "./arc-edit";
 import {
   type ConnectorHandles,
   type HandleLook,
@@ -75,18 +77,20 @@ export interface PointHandles {
    * handles bend it or slide its runs instead of moving one point each.
    */
   connector?: ConnectorHandles;
+  /** An arc: its three rings carry all of it, its dots add a bend (`ink/arc-edit`). */
+  arc?: boolean;
   /** How each handle is drawn; absent, every one is a ring. */
   looks?: HandleLook[];
 }
 
-/** Handles along a closed curve, and along an open one (ends included). */
+/** Handles along a closed curve, and along an open one `ink/arc-edit` does not take (ends included). */
 const CURVE_HANDLES_CLOSED = 8;
 const CURVE_HANDLES_OPEN = 5;
 /** Fewer samples than this is not a curve worth bending. */
 const MIN_CURVE_SAMPLES = 8;
 
 /** Evenly spaced handles along a curved shape's outline, or null when it has too few samples. */
-function curveHandles(pts: readonly number[]): PointHandles | null {
+function curveHandles(kind: ShapeKind, pts: readonly number[]): PointHandles | null {
   const count = Math.floor(pts.length / POINT_STRIDE);
   if (count < MIN_CURVE_SAMPLES) return null;
   for (let i = 0; i < count; i++) {
@@ -95,6 +99,17 @@ function curveHandles(pts: readonly number[]): PointHandles | null {
   const x = (i: number): number => pts[i * POINT_STRIDE];
   const y = (i: number): number => pts[i * POINT_STRIDE + 1];
   const closed = Math.hypot(x(0) - x(count - 1), y(0) - y(count - 1)) < 1e-6;
+  // An arc only: a piece of a circle or a cloud keeps its outline, bent where it is dragged.
+  const open = closed || kind !== "arc" ? null : arcHandlesAt(pts);
+  if (open) {
+    return {
+      at: open,
+      points: ARC_LOOKS.map(() => []),
+      arrow: false,
+      arc: true,
+      looks: [...ARC_LOOKS],
+    };
+  }
   const n = closed ? count - 1 : count;
   // Handles on fixed samples (evenly by index), so after a bend each one is
   // still on the sample it moved: re-spacing them along the new outline made
@@ -168,7 +183,7 @@ export function pointHandles(
   elbow = false,
 ): PointHandles | null {
   if (kind === undefined) return null;
-  if (CURVED.has(kind)) return curveHandles(pts);
+  if (CURVED.has(kind)) return curveHandles(kind, pts);
   const connector = connectorHandles(kind, pts, elbow);
   if (connector) {
     return {
@@ -226,6 +241,10 @@ export function movePoint(
 ): { pts: number[]; kind: ShapeKind } | null {
   const moving = handles.points[handle];
   if (!moving || !Number.isFinite(to.x + to.y)) return null;
+  if (handles.arc) {
+    const next = dragArc(pts, handles.at, handle, to);
+    return next && { pts: next.pts, kind: next.bent ? "path" : kind };
+  }
   if (handles.curve) {
     const bent = bendCurve(pts, handles, handle, to);
     return bent ? { pts: bent, kind } : null;
@@ -332,6 +351,7 @@ export function levelAnchor(handles: PointHandles, handle: number): Pt | null {
     if (!isEndHandle(connector, handle)) return null;
     return { ...connector.knots[handle === 0 ? 1 : 0] };
   }
+  if (handles.arc) return null;
   const { at, points, arrow } = handles;
   const line = arrow || (points.length === 2 && points.every((list) => list.length === 1));
   if (!line || handle < 0 || handle > 1) return null;
@@ -341,9 +361,16 @@ export function levelAnchor(handles: PointHandles, handle: number): Pt | null {
 
 /**
  * Whether a drag of handle `handle` snaps onto other shapes' points: a
- * corner or an end does; a bend point, a half-way dot or an elbow's run
+ * corner or an end does, and an arc's middle; a bend point, a
+ * half-way dot or an elbow's run
  * does not (it would jump to a point it has no business on).
  */
 export function snapsToShapes(handles: PointHandles, handle: number): boolean {
+  if (handles.arc) return handles.looks?.[handle] === "ring";
   return handles.connector ? isEndHandle(handles.connector, handle) : true;
+}
+
+/** Where an arc's ring dragged to `p` makes it the same on both sides, when that is near (`unit`: a screen px in page px); else null. */
+export function evenPoint(handles: PointHandles, handle: number, p: Pt, unit: number): Pt | null {
+  return handles.arc ? evenSpot(handles.at, handle, p, unit) : null;
 }
