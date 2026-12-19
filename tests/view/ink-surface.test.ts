@@ -1147,6 +1147,11 @@ function hud(debug = true): Hud {
     },
     doc,
     pageIndex: 1,
+    surfaceEl: {
+      ownerDocument: { defaultView: {} },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    },
     trackPointer: () => {},
     scheduleHud: () => {},
     hudGeometry: () => "GEOMETRY",
