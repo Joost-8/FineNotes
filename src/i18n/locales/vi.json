@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "Tất cả các trang",
   "notebooks.pdfImport.selectedPages": "Các trang đã chọn",
   "notebooks.pdfImport.range": "Khoảng trang",
-  "notebooks.pdfImport.rangeInfo": "Ví dụ: 1-3, 5. Các trang được nhập theo thứ tự đã nhập.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Nhập",
   "notebooks.pdfImport.stopped": "Đã dừng nhập PDF: sổ tay không còn khả dụng để chỉnh sửa.",
   "notebooks.pdfImport.failed": "FineNotes: không nhập được PDF — {reason}",

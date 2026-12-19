@@ -2984,8 +2984,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Import a PDF into a notebook",
     words:
-      "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages",
-    what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or a page range ("1-3, 5", in the order typed). Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
+      "import PDF, add PDF, insert PDF, annotate PDF, slides, lecture slides, worksheet, textbook, PDF pages, choose pages, select pages, page range, some pages",
+    what: 'Adds a PDF\'s pages after the current page, each with the PDF page as its paper; a dialog picks All pages or Selected pages: tap the pages among their thumbnails, or type a range ("1-3, 5"); they go in the order tapped or typed. Several PDFs chosen at once go in whole, in order, as one undo step. The original PDF is kept; an outline becomes contents entries (with Undo).',
     where:
       'Toolbar › PDF ("Insert PDF") › From files / From vault; Toolbar › Add page (+) › From a PDF or picture… (before, after or at the end); file explorer right-click a PDF › Import PDF into notebook (with a notebook open); command palette "Import PDF…", "Import PDF from vault…"',
     settings: ["imagesFolder"],

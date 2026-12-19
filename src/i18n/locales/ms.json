@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "Semua halaman",
   "notebooks.pdfImport.selectedPages": "Halaman terpilih",
   "notebooks.pdfImport.range": "Julat halaman",
-  "notebooks.pdfImport.rangeInfo": "Contohnya: 1-3, 5. Halaman diimport mengikut susunan yang dimasukkan.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Import",
   "notebooks.pdfImport.stopped": "Import PDF dihentikan: buku nota tidak lagi tersedia untuk disunting.",
   "notebooks.pdfImport.failed": "FineNotes: tidak dapat mengimport PDF — {reason}",

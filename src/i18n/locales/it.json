@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Tutte le pagine",
   "notebooks.pdfImport.selectedPages": "Pagine selezionate",
   "notebooks.pdfImport.range": "Intervallo di pagine",
-  "notebooks.pdfImport.rangeInfo": "Ad esempio: 1-3, 5. Le pagine vengono importate nell'ordine in cui le scrivi.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importa",
   "notebooks.pdfImport.stopped": "Importazione del PDF interrotta: il quaderno non è più disponibile per la modifica.",
   "notebooks.pdfImport.failed": "FineNotes: impossibile importare il PDF — {reason}",

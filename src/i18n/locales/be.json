@@ -1433,8 +1433,6 @@
   "notebooks.pdfImport.allPages": "Усе старонкі",
   "notebooks.pdfImport.selectedPages": "Выбраныя старонкі",
   "notebooks.pdfImport.range": "Дыяпазон старонак",
-  "notebooks.pdfImport.rangeInfo": "Напрыклад: 1-3, 5. Старонкі імпартуюцца ў парадку ўводу.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Імпартаваць",
   "notebooks.pdfImport.stopped": "Імпарт PDF спынены: сшытак больш недаступны для рэдагавання.",
   "notebooks.pdfImport.failed": "FineNotes: не ўдалося імпартаваць PDF — {reason}",

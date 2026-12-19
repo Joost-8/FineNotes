@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Alle pagina's",
   "notebooks.pdfImport.selectedPages": "Geselecteerde pagina's",
   "notebooks.pdfImport.range": "Paginabereik",
-  "notebooks.pdfImport.rangeInfo": "Bijvoorbeeld: 1-3, 5. Pagina's worden geïmporteerd in de volgorde waarin je ze invoert.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importeren",
   "notebooks.pdfImport.stopped": "PDF-import gestopt: het notitieboek is niet meer beschikbaar om te bewerken.",
   "notebooks.pdfImport.failed": "FineNotes: de PDF kon niet worden geïmporteerd — {reason}",

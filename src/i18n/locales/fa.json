@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "همهٔ صفحه‌ها",
   "notebooks.pdfImport.selectedPages": "صفحه‌های انتخاب‌شده",
   "notebooks.pdfImport.range": "بازهٔ صفحه‌ها",
-  "notebooks.pdfImport.rangeInfo": "برای نمونه: 1-3, 5. صفحه‌ها به ترتیبی که وارد می‌کنید وارد می‌شوند.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "وارد کردن",
   "notebooks.pdfImport.stopped": "وارد کردن PDF متوقف شد: دفترچه دیگر برای ویرایش در دسترس نیست.",
   "notebooks.pdfImport.failed": "FineNotes: PDF وارد نشد — {reason}",

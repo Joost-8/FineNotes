@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "Semua halaman",
   "notebooks.pdfImport.selectedPages": "Halaman terpilih",
   "notebooks.pdfImport.range": "Rentang halaman",
-  "notebooks.pdfImport.rangeInfo": "Contoh: 1-3, 5. Halaman diimpor sesuai urutan yang dimasukkan.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Impor",
   "notebooks.pdfImport.stopped": "Impor PDF dihentikan: buku catatan tidak lagi tersedia untuk diedit.",
   "notebooks.pdfImport.failed": "FineNotes: tidak dapat mengimpor PDF — {reason}",

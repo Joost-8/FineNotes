@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "ሁሉም ገጾች",
   "notebooks.pdfImport.selectedPages": "የተመረጡ ገጾች",
   "notebooks.pdfImport.range": "የገጽ ክልል",
-  "notebooks.pdfImport.rangeInfo": "ለምሳሌ፦ 1-3, 5። ገጾች በገቡበት ቅደም ተከተል ይመጣሉ።",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "አስመጣ",
   "notebooks.pdfImport.stopped": "የPDF ማስመጣት ቆሟል፦ ደብተሩ ከአሁን በኋላ ለአርትዖት አይገኝም።",
   "notebooks.pdfImport.failed": "FineNotes፦ PDF ማስመጣት አልተቻለም — {reason}",

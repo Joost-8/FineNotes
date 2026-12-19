@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Toutes les pages",
   "notebooks.pdfImport.selectedPages": "Pages choisies",
   "notebooks.pdfImport.range": "Plage de pages",
-  "notebooks.pdfImport.rangeInfo": "Par exemple : 1-3, 5. Les pages sont importées dans l'ordre saisi.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importer",
   "notebooks.pdfImport.stopped": "Importation du PDF arrêtée : le carnet n'est plus disponible pour modification.",
   "notebooks.pdfImport.failed": "FineNotes : impossible d'importer le PDF — {reason}",

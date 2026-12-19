@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "所有頁面",
   "notebooks.pdfImport.selectedPages": "指定頁面",
   "notebooks.pdfImport.range": "頁面範圍",
-  "notebooks.pdfImport.rangeInfo": "例如：1-3, 5。頁面會依你輸入的順序匯入。",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "匯入",
   "notebooks.pdfImport.stopped": "PDF 匯入已停止：此筆記本已無法編輯。",
   "notebooks.pdfImport.failed": "FineNotes：無法匯入 PDF：{reason}",

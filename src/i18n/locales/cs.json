@@ -1433,8 +1433,6 @@
   "notebooks.pdfImport.allPages": "Všechny stránky",
   "notebooks.pdfImport.selectedPages": "Vybrané stránky",
   "notebooks.pdfImport.range": "Rozsah stránek",
-  "notebooks.pdfImport.rangeInfo": "Například: 1-3, 5. Stránky se importují v zadaném pořadí.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importovat",
   "notebooks.pdfImport.stopped": "Import PDF zastaven: sešit už není k úpravám dostupný.",
   "notebooks.pdfImport.failed": "FineNotes: PDF se nepodařilo importovat – {reason}",

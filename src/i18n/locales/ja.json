@@ -1232,8 +1232,6 @@
   "notebooks.pdfImport.allPages": "すべてのページ",
   "notebooks.pdfImport.selectedPages": "選択したページ",
   "notebooks.pdfImport.range": "ページ範囲",
-  "notebooks.pdfImport.rangeInfo": "例: 1-3, 5。ページは入力した順に読み込まれます。",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "読み込む",
   "notebooks.pdfImport.stopped": "PDFの読み込みを停止しました: このノートブックはもう編集できません。",
   "notebooks.pdfImport.failed": "FineNotes: PDFを読み込めませんでした — {reason}",

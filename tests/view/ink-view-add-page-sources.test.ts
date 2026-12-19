@@ -31,6 +31,7 @@ vi.mock("../../src/view/image-import", async (actual) => ({
 }));
 
 vi.mock("../../src/view/pdf-pages", () => ({
+  PdfPreviews: class {},
   measurePdfPages: vi.fn(async () => [
     { width: 595, height: 842 },
     { width: 595, height: 842 },

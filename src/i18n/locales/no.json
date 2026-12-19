@@ -1299,8 +1299,6 @@
   "notebooks.pdfImport.allPages": "Alle sider",
   "notebooks.pdfImport.selectedPages": "Valgte sider",
   "notebooks.pdfImport.range": "Sideintervall",
-  "notebooks.pdfImport.rangeInfo": "For eksempel: 1-3, 5. Sidene importeres i rekkefølgen de er skrevet inn.",
-  "notebooks.pdfImport.rangePlaceholder": "1-3, 5",
   "notebooks.pdfImport.import": "Importer",
   "notebooks.pdfImport.stopped": "PDF-importen stoppet: notatboken er ikke lenger tilgjengelig for redigering.",
   "notebooks.pdfImport.failed": "FineNotes: kunne ikke importere PDF — {reason}",
