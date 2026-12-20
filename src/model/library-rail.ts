@@ -10,6 +10,7 @@
  */
 
 import { type LibraryEntry, browse } from "./library";
+import { parentPath } from "./folder-notebook";
 
 export interface RailFolder {
   path: string;
@@ -34,6 +35,16 @@ export function railFolders(
   open: string,
   extra: readonly string[] = [],
 ): RailFolder[] {
+  const parents = new Set<string>();
+  const addParents = (path: string): void => {
+    for (let parent = parentPath(path); parent !== ""; parent = parentPath(parent)) {
+      if (parents.has(parent)) break;
+      parents.add(parent);
+    }
+  };
+  for (const entry of entries) addParents(entry.folder);
+  for (const path of extra) addParents(path);
+
   const rows: RailFolder[] = [];
   const onPath = (path: string): boolean => open === path || open.startsWith(`${path}/`);
   const walk = (folder: string, depth: number): void => {
@@ -49,15 +60,13 @@ export function railFolders(
       a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }),
     );
     for (const [path, count] of sorted) {
-      const inside =
-        browse(entries, path).folders.length > 0 || extra.some((e) => e.startsWith(`${path}/`));
       rows.push({
         path,
         name: path.slice(prefix.length),
         count,
         depth,
         current: path === open,
-        hasChildren: inside,
+        hasChildren: parents.has(path),
       });
       if (onPath(path)) walk(path, depth + 1);
     }

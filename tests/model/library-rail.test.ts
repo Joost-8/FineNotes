@@ -50,6 +50,22 @@ describe("railFolders", () => {
     );
   });
 
+  it("marks folded ancestors of items and empty folders, but not similar names", () => {
+    const entries = [at("Work/Week/Notes.notebook.md"), at("Work/Week 2/Day/AM/A.notebook.md")];
+    const rows = railFolders(entries, "Work", ["Work/Plans/Next/Ideas", "Work/Week"]);
+    expect(rows.map((r) => [r.path, r.hasChildren])).toEqual([
+      ["Work", true],
+      ["Work/Plans", true],
+      ["Work/Week", false],
+      ["Work/Week 2", true],
+    ]);
+  });
+
+  it("uses the displayed folder when a notebook has moved up the rail", () => {
+    const entry = { ...at("Work/Day/A.notebook.md"), folder: "Work" };
+    expect(railFolders([entry], "Work")).toMatchObject([{ path: "Work", hasChildren: false }]);
+  });
+
   it("sorts names naturally", () => {
     const rows = railFolders([at("W10/a.notebook.md"), at("W2/a.notebook.md")], "");
     expect(rows.map((r) => r.name)).toEqual(["W2", "W10"]);
