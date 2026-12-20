@@ -46,8 +46,13 @@ export function copyPictureToSystemClipboard(app: App, image: ImageElement): voi
  */
 export async function writePngToClipboard(png: Promise<Blob>): Promise<boolean> {
   const version = sharedClipboard.version;
-  const written = await writePng(png);
-  if (written && sharedClipboard.version === version) sharedClipboard.noteSystemCopy();
+  const written = await writePng(
+    png.then((blob) => {
+      if (sharedClipboard.version !== version) throw new Error("Screenshot copy was superseded");
+      return blob;
+    }),
+  );
+  if (written && sharedClipboard.version === version) sharedClipboard.clear();
   return written;
 }
 

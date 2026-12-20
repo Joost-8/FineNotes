@@ -129,7 +129,7 @@ export class InkClipboard {
   }
 
   /**
-   * FineNotes copied text or a screenshot to the system clipboard since the
+   * FineNotes copied text to the system clipboard since the
    * last selection copy: the system clipboard is now the fresher of the two,
    * just as after {@link noteWindowLeft}.
    */

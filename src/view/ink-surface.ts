@@ -17807,7 +17807,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * A paste event reached the host. The plugin's clipboard is pasted — unless
    * the system clipboard holds a picture or text and is likely the fresher of
    * the two (the plugin's is empty, the app was left since it was filled, or
-   * FineNotes copied text or a screenshot since); then a picture goes to the host's
+   * FineNotes copied text since); then a picture goes to the host's
    * `onPasteImage`, and text becomes a text box on the page in view. Text
    * fields keep their own pastes. Returns whether the paste was taken.
    */
