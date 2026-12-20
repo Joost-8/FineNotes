@@ -2327,7 +2327,7 @@
   "surface.textAlign.justify": "Sorkizárt",
   "surface.command.tickTask": "Feladat kipipálása",
   "surface.command.untickTask": "Pipa eltávolítása",
-  "surface.floatingWindow.minimise": "Kicsinyítés",
+  "surface.floatingWindow.minimise": "Minimalizálás",
   "surface.floatingWindow.resize": "Átméretezés",
   "surface.pullAdd.release": "Engedd el az oldal hozzáadásához",
   "surface.pullAdd.pull": "Húzd az oldal hozzáadásához",

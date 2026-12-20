@@ -2400,7 +2400,7 @@
   "surface.command.removeSpace": "Boşluğu kaldır",
   "surface.command.mirrorOverJoin": "Birleşim yerinden yansıt",
   "surface.command.pickUpOverJoin": "Birleşim yerinden devam ettir",
-  "surface.selectionBar.segment.flip": "Çevir",
+  "surface.selectionBar.segment.flip": "Ters çevir",
   "surface.textHint.dismiss": "Bu ipucunu kapat",
   "surface.offPage.message": "Bu çizginin bir kısmı sayfanın dışında",
   "surface.selectionBar.title": "Seçim",
