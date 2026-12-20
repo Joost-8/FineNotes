@@ -5,6 +5,7 @@
  * `Recordings/`…) shown as the notebook, in the folder above.
  */
 
+import { byName } from "./natural-sort";
 import { baseName, isFolderNotebook, parentPath } from "./folder-notebook";
 import { stripInkSuffix } from "./new-notebook";
 
@@ -22,9 +23,6 @@ export interface TreeFolder {
   /** Notebooks in it and below it. */
   count: number;
 }
-
-const byName = (a: string, b: string): number =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
 /** The tree of the notebooks at `paths` (vault paths of ink files). */
 export function notebookTree(paths: readonly string[]): TreeFolder {

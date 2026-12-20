@@ -9,6 +9,7 @@
  * Pure: the view lists the vault's files and does the moving.
  */
 
+import { byName } from "./natural-sort";
 import { baseName, isFolderNotebook, parentPath } from "./folder-notebook";
 import { t, tn } from "../i18n/translate";
 import { freeName } from "./library-style";
@@ -222,7 +223,7 @@ export function trashPlan(
 export function trashQuestion(plan: TrashPlan): { title: string; message: string } {
   const names = [...plan.notebooks, ...plan.files]
     .map((p) => stripInkSuffix(baseName(p)))
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }))
+    .sort(byName)
     .map((name) => `"${name}"`);
   const count = names.length;
   const shown =
