@@ -80,6 +80,12 @@ describe("the catalogue", () => {
 });
 
 describe("the pictures", () => {
+  it("reuses each picture after other tips have been shown", () => {
+    const pictures = SCENE_IDS.map(tipScene);
+    expect(new Set(pictures).size).toBe(SCENE_IDS.length);
+    SCENE_IDS.forEach((id, i) => expect(tipScene(id)).toBe(pictures[i]));
+  });
+
   it.each(SCENE_IDS)("%s: tracks ascend, stay in the loop, and rest inside it", (id) => {
     const scene = tipScene(id);
     expect(scene.rest).toBeGreaterThan(0);

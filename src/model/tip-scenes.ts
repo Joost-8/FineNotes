@@ -905,16 +905,17 @@ const WOBBLY_RING =
 
 const FOUND: Motion = { opacity: shownFrom(0.48) };
 
+// prettier-ignore
 const SCENES = {
-  hold: {
+  hold: () => ({
     rest: 0.75,
     shapes: [
       ink(WOBBLY_RING, { draw: drawnBetween(0.03, 0.34), opacity: shownUntil(0.52) }, [0.03, 0.34]),
       holdRing(118, 58, 0.36, 0.54),
       ink(ellipsePath(162, 92, 64, 56), { opacity: shownFrom(0.53) }),
     ],
-  },
-  scribble: {
+  }),
+  scribble: () => ({
     rest: 0.4,
     shapes: [
       ...ruledPaper(),
@@ -928,8 +929,8 @@ const SCENES = {
         motion: { draw: drawnBetween(0.16, 0.46), opacity: shownUntil(0.5) },
       },
     ],
-  },
-  circleLasso: {
+  }),
+  circleLasso: () => ({
     rest: 0.76,
     shapes: [
       ...ruledPaper(),
@@ -955,8 +956,8 @@ const SCENES = {
       },
       holdRing(76, 70, 0.31, 0.46),
     ],
-  },
-  holdResize: {
+  }),
+  holdResize: () => ({
     rest: 0.76,
     shapes: [
       ink(
@@ -987,8 +988,8 @@ const SCENES = {
         },
       },
     ],
-  },
-  arrow: {
+  }),
+  arrow: () => ({
     rest: 0.78,
     shapes: [
       ink(
@@ -999,8 +1000,8 @@ const SCENES = {
       holdRing(240, 58, 0.4, 0.58),
       ink("M46 136L266 48M266 48L238 48M266 48L252 74", { opacity: shownFrom(0.58) }),
     ],
-  },
-  coverTape: {
+  }),
+  coverTape: () => ({
     rest: 0.32,
     shapes: [
       ...ruledPaper(),
@@ -1031,8 +1032,8 @@ const SCENES = {
       },
       taps(218, 68, [0.42, 0.72]),
     ],
-  },
-  hear: {
+  }),
+  hear: () => ({
     rest: 0.55,
     shapes: [
       ...ruledPaper(),
@@ -1084,8 +1085,8 @@ const SCENES = {
         },
       })),
     ],
-  },
-  snap: {
+  }),
+  snap: () => ({
     rest: 0.76,
     shapes: [
       ...printed(PRINT),
@@ -1109,8 +1110,8 @@ const SCENES = {
         motion: { draw: drawnBetween(0.06, 0.38), opacity: shownUntil(0.46) },
       },
     ],
-  },
-  holdWord: {
+  }),
+  holdWord: () => ({
     rest: 0.72,
     shapes: [
       ...printed(PRINT),
@@ -1154,8 +1155,8 @@ const SCENES = {
         motion: { opacity: shownFrom(0.47) },
       },
     ],
-  },
-  calc: {
+  }),
+  calc: () => ({
     rest: 0.78,
     shapes: [
       ...ruledPaper(),
@@ -1217,8 +1218,8 @@ const SCENES = {
         motion: { opacity: shownFrom(0.6) },
       },
     ],
-  },
-  searchInk: {
+  }),
+  searchInk: () => ({
     rest: 0.76,
     shapes: [
       ...searchPill(0.1, 0.38),
@@ -1234,8 +1235,8 @@ const SCENES = {
       ink(scrawl(216, 104, 60, 16, 13)),
       ink(scrawl(44, 136, 170, 17, 13)),
     ],
-  },
-  homeSearch: {
+  }),
+  homeSearch: () => ({
     rest: 0.76,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1249,8 +1250,8 @@ const SCENES = {
       ink(scrawl(210, 96, 50, 10, 7)),
       ink(scrawl(210, 116, 44, 12, 7)),
     ],
-  },
-  inkLink: {
+  }),
+  inkLink: () => ({
     rest: 0.74,
     shapes: [
       ...ruledPaper(),
@@ -1274,8 +1275,8 @@ const SCENES = {
         ],
       },
     ],
-  },
-  undo: {
+  }),
+  undo: () => ({
     rest: 0.24,
     shapes: [
       ...ruledPaper(),
@@ -1284,8 +1285,8 @@ const SCENES = {
       taps(136, 138, [0.26, 0.38]),
       taps(192, 144, [0.26, 0.38]),
     ],
-  },
-  pullPage: {
+  }),
+  pullPage: () => ({
     rest: 0.76,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1318,8 +1319,8 @@ const SCENES = {
       },
       taps(160, 150, [0.12]),
     ],
-  },
-  tapColour: {
+  }),
+  tapColour: () => ({
     rest: 0.5,
     shapes: [
       { kind: "rect", x: 90, y: 12, w: 140, h: 40, r: 20, tone: "desk", fill: true },
@@ -1357,8 +1358,8 @@ const SCENES = {
       },
       taps(112, 130, [0.58]),
     ],
-  },
-  zoomBox: {
+  }),
+  zoomBox: () => ({
     rest: 0.62,
     shapes: [
       { kind: "rect", x: 24, y: 104, w: 272, h: 64, r: 10, tone: "desk", fill: true },
@@ -1371,8 +1372,8 @@ const SCENES = {
         [0.08, 0.72],
       ),
     ],
-  },
-  eraseLine: {
+  }),
+  eraseLine: () => ({
     rest: 0.44,
     shapes: [
       ...ruledPaper(),
@@ -1404,8 +1405,8 @@ const SCENES = {
         },
       },
     ],
-  },
-  typedEquation: {
+  }),
+  typedEquation: () => ({
     rest: 0.76,
     shapes: [
       {
@@ -1427,8 +1428,8 @@ const SCENES = {
         ],
       },
     ],
-  },
-  typeInShape: {
+  }),
+  typeInShape: () => ({
     rest: 0.76,
     shapes: [
       { kind: "circle", cx: 160, cy: 90, r: 66, tone: "ink", width: 2.6 },
@@ -1461,8 +1462,8 @@ const SCENES = {
         motion: { opacity: shownFrom(0.38 + i * 0.1) },
       })),
     ],
-  },
-  turnKnob: {
+  }),
+  turnKnob: () => ({
     rest: 0.78,
     shapes: [
       ...ruledPaper(),
@@ -1477,8 +1478,8 @@ const SCENES = {
         ],
       },
     ],
-  },
-  pinchSelection: {
+  }),
+  pinchSelection: () => ({
     rest: 0.7,
     shapes: [
       ...ruledPaper(),
@@ -1528,8 +1529,8 @@ const SCENES = {
         },
       },
     ],
-  },
-  pasteHere: {
+  }),
+  pasteHere: () => ({
     rest: 0.8,
     shapes: [
       ...ruledPaper(),
@@ -1567,8 +1568,8 @@ const SCENES = {
       taps(160, 57, [0.5]),
       ink(scrawl(100, 106, 124, 33, 14), { opacity: shownFrom(0.58) }),
     ],
-  },
-  turnIntoText: {
+  }),
+  turnIntoText: () => ({
     rest: 0.8,
     shapes: [
       ...ruledPaper(),
@@ -1591,8 +1592,8 @@ const SCENES = {
       typed("Cells split into two halves.", 66, 62, 186, "ink", { opacity: shownFrom(0.52) }),
       typed("Every cell makes more.", 66, 94, 150, "ink", { opacity: shownFrom(0.62) }),
     ],
-  },
-  correctWord: {
+  }),
+  correctWord: () => ({
     rest: 0.5,
     shapes: [
       ...ruledPaper(),
@@ -1629,8 +1630,8 @@ const SCENES = {
       },
       taps(150, 138, [0.58]),
     ],
-  },
-  ribbon: {
+  }),
+  ribbon: () => ({
     rest: 0.72,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1645,8 +1646,8 @@ const SCENES = {
       },
       taps(166, 62, [0.3]),
     ],
-  },
-  reorder: {
+  }),
+  reorder: () => ({
     rest: 0.76,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1674,8 +1675,8 @@ const SCENES = {
       },
       holdRing(160, 90, 0.08, 0.24),
     ],
-  },
-  scan: {
+  }),
+  scan: () => ({
     rest: 0.76,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1712,8 +1713,8 @@ const SCENES = {
         ],
       },
     ],
-  },
-  importBooks: {
+  }),
+  importBooks: () => ({
     rest: 0.8,
     shapes: [
       { kind: "rect", x: 0, y: 0, w: 320, h: 180, tone: "desk", fill: true },
@@ -1736,8 +1737,8 @@ const SCENES = {
         motion: { y: movedTo(0, at, at + 0.2, -96), opacity: shownFrom(at) },
       })),
     ],
-  },
-  textTurns: {
+  }),
+  textTurns: () => ({
     rest: 0.76,
     shapes: [
       {
@@ -1752,8 +1753,8 @@ const SCENES = {
         ],
       },
     ],
-  },
-  lineSpacing: {
+  }),
+  lineSpacing: () => ({
     rest: 0.76,
     shapes: [0, 1, 2, 3].map((i): SceneShape => ({
       kind: "path",
@@ -1762,8 +1763,8 @@ const SCENES = {
       width: 1.5,
       motion: { y: movedTo(i * 12, 0.2, 0.6) },
     })),
-  },
-  penOrder: sc(
+  }),
+  penOrder: () => sc(
     0.76,
     box(68, 40, 184, 104, "desk", 22),
     holdRing(160, 90, 0.08, 0.26),
@@ -1771,7 +1772,7 @@ const SCENES = {
     penStick(210, "blue", { x: movedTo(-50, 0.42, 0.68) }),
     penStick(160, "red", { x: movedTo(50, 0.32, 0.7), scale: LIFT }),
   ),
-  pillDock: sc(
+  pillDock: () => sc(
     0.76,
     desk(),
     box(60, 16, 200, 150, "page", 3),
@@ -1782,7 +1783,7 @@ const SCENES = {
       [0, 1, 2].map((i) => dot(122 + i * 38, 40, 7, "page")),
     ),
   ),
-  colourOff: sc(
+  colourOff: () => sc(
     0.72,
     box(70, 56, 180, 56, "desk", 28),
     swatch(110, 84, "ink"),
@@ -1795,7 +1796,7 @@ const SCENES = {
       opacity: shownUntil(0.6),
     }),
   ),
-  customizeBar: sc(
+  customizeBar: () => sc(
     0.76,
     desk(),
     box(44, 58, 232, 44, "page", 22),
@@ -1803,7 +1804,7 @@ const SCENES = {
     box(154, 69, 22, 22, "accent", 5, { x: movedTo(88, 0.32, 0.72), scale: LIFT }),
     holdRing(165, 80, 0.08, 0.26),
   ),
-  savedPens: sc(
+  savedPens: () => sc(
     0.8,
     icon("star", 160, 44, "accent", 34, {
       scale: [
@@ -1823,14 +1824,14 @@ const SCENES = {
       }),
     ),
   ),
-  toolbarEdge: sc(
+  toolbarEdge: () => sc(
     0.76,
     desk(),
     box(70, 20, 180, 150, "page", 3),
     group({ y: movedTo(118, 0.28, 0.68) }, toolbarRow(12)),
     holdRing(160, 30, 0.06, 0.24),
   ),
-  dockOptions: sc(
+  dockOptions: () => sc(
     0.76,
     desk(),
     box(60, 62, 200, 108, "page", 3),
@@ -1841,14 +1842,14 @@ const SCENES = {
       [0, 1, 2, 3].map((i) => dot(114 + i * 31, 127, 6, "page")),
     ),
   ),
-  redoThree: sc(
+  redoThree: () => sc(
     0.8,
     ruledPaper(),
     word(44, 106, 130, 44, 13),
     ink("M190 98C208 70 220 122 234 92C244 70 258 112 276 86", { opacity: shownFrom(0.46) }),
     [120, 164, 206].map((x, i) => taps(x, 138 + (i % 2) * 8, [0.24, 0.36])),
   ),
-  fillScreen: sc(
+  fillScreen: () => sc(
     0.5,
     desk(),
     group(
@@ -1868,7 +1869,7 @@ const SCENES = {
     ),
     taps(160, 96, [0.16, 0.26, 0.76]),
   ),
-  fingerHoldMenu: sc(
+  fingerHoldMenu: () => sc(
     0.6,
     ruledPaper(),
     holdRing(160, 118, 0.08, 0.3),
@@ -1884,7 +1885,7 @@ const SCENES = {
     }),
     popover(100, 18, 120, 3, 0.32, 0.92),
   ),
-  drawFinger: sc(0.5, ruledPaper(), {
+  drawFinger: () => sc(0.5, ruledPaper(), {
     kind: "path",
     d: "M60 110C90 50 130 140 170 80C200 44 240 110 268 72",
     tone: "ink",
@@ -1893,7 +1894,7 @@ const SCENES = {
     rider: "finger",
     motion: { draw: drawnBetween(0.08, 0.78), opacity: shownFrom(0.08) },
   }),
-  stylusOnly: sc(
+  stylusOnly: () => sc(
     0.7,
     ruledPaper(),
     {
@@ -1917,14 +1918,14 @@ const SCENES = {
     },
     written(scrawl(44, 106, 150, 45, 13), 0.1, 0.8),
   ),
-  fingerPick: sc(
+  fingerPick: () => sc(
     0.76,
     ruledPaper(),
     frame(100, 56, 120, 70, "ink", 3),
     taps(160, 92, [0.3]),
     group({ opacity: shownFrom(0.38) }, selection(94, 50, 132, 82)),
   ),
-  copyStyle: sc(
+  copyStyle: () => sc(
     0.76,
     ruledPaper(),
     { kind: "path", d: scrawl(40, 74, 110, 46, 12), tone: "blue", width: 4.5 },
@@ -1938,14 +1939,14 @@ const SCENES = {
       motion: { draw: drawnBetween(0.28, 0.68), opacity: shownFrom(0.28) },
     },
   ),
-  dragToPage: sc(
+  dragToPage: () => sc(
     0.76,
     desk(),
     box(20, 22, 130, 136, "page", 3),
     box(170, 22, 130, 136, "page", 3),
     group({ x: movedTo(150, 0.26, 0.72) }, word(40, 92, 90, 48, 12), selection(32, 66, 106, 38)),
   ),
-  oneItem: sc(
+  oneItem: () => sc(
     0.78,
     ruledPaper(),
     group(
@@ -1966,7 +1967,7 @@ const SCENES = {
       },
     },
   ),
-  saveSticker: sc(
+  saveSticker: () => sc(
     0.82,
     ruledPaper(),
     icon("star", 110, 90, "red", 62),
@@ -1978,7 +1979,7 @@ const SCENES = {
       icon("star", 111, 91, "red", 50),
     ),
   ),
-  screenshotLasso: sc(
+  screenshotLasso: () => sc(
     0.78,
     printed(PRINT),
     frame(60, 58, 150, 62, "accent", 3, { opacity: shownFrom(0.08) }, true),
@@ -2001,7 +2002,7 @@ const SCENES = {
       ),
     ),
   ),
-  lassoFilter: sc(
+  lassoFilter: () => sc(
     0.76,
     ruledPaper(),
     box(190, 54, 86, 66, "blue", 4),
@@ -2015,7 +2016,7 @@ const SCENES = {
       opacity: shownUntil(0.42),
     }),
   ),
-  lockPicture: sc(
+  lockPicture: () => sc(
     0.76,
     desk(),
     box(70, 24, 180, 132, "page", 3),
@@ -2030,7 +2031,7 @@ const SCENES = {
       scale: movedTo(1, 0.34, 0.46, 1.5),
     }),
   ),
-  pictureFront: sc(
+  pictureFront: () => sc(
     0.76,
     ruledPaper(),
     word(60, 106, 200, 51, 14),
@@ -2045,7 +2046,7 @@ const SCENES = {
       ],
     }),
   ),
-  insertSpace: sc(
+  insertSpace: () => sc(
     0.76,
     ruledPaper(),
     word(60, 74, 200, 52, 12),
@@ -2058,13 +2059,13 @@ const SCENES = {
     },
     group({ y: movedTo(32, 0.24, 0.68) }, word(60, 106, 180, 53, 12), word(60, 138, 210, 54, 12)),
   ),
-  zoomAdvance: sc(
+  zoomAdvance: () => sc(
     0.5,
     ruledPaper().slice(0, 2),
     frame(36, 36, 70, 42, "accent", 3, { x: movedTo(170, 0.12, 0.88) }, true),
     written(scrawl(42, 72, 230, 55, 11), 0.1, 0.88),
   ),
-  zoomFrame: sc(
+  zoomFrame: () => sc(
     0.7,
     ruledPaper(),
     group(
@@ -2089,7 +2090,7 @@ const SCENES = {
       selection(50, 56, 100, 46),
     ),
   ),
-  eyedropper: sc(
+  eyedropper: () => sc(
     0.8,
     box(186, 40, 96, 96, "accent", 48),
     box(26, 74, 92, 40, "desk", 20),
@@ -2110,7 +2111,7 @@ const SCENES = {
     },
     holdRing(232, 88, 0.48, 0.62),
   ),
-  eraseHighlightOnly: sc(
+  eraseHighlightOnly: () => sc(
     0.76,
     ruledPaper(),
     box(60, 76, 200, 32, "mark", 2, { opacity: shownUntil(0.56) }),
@@ -2133,13 +2134,13 @@ const SCENES = {
       },
     },
   ),
-  hideOptions: sc(
+  hideOptions: () => sc(
     0.7,
     ruledPaper(),
     box(92, 16, 136, 34, "accent", 17, { y: movedTo(-60, 0.16, 0.34) }),
     written(scrawl(44, 106, 220, 57, 13), 0.16, 0.84),
   ),
-  backToPen: sc(
+  backToPen: () => sc(
     0.82,
     ruledPaper().slice(1),
     icon("eraser", 160, 42, "ink", 40, { opacity: shownUntil(0.5) }),
@@ -2163,13 +2164,13 @@ const SCENES = {
       },
     },
   ),
-  chisel: sc(
+  chisel: () => sc(
     0.76,
     word(60, 96, 200, 59, 14),
     box(50, 72, 220, 30, "mark", 15, { opacity: shownUntil(0.48) }),
     box(50, 72, 220, 30, "mark", 0, { opacity: shownFrom(0.5) }),
   ),
-  stabilization: sc(
+  stabilization: () => sc(
     0.8,
     line(humps(40, 92, 240, 60, 3), "red", 2.4, {
       draw: drawnBetween(0.04, 0.4),
@@ -2180,7 +2181,7 @@ const SCENES = {
       opacity: shownFrom(0.52),
     }),
   ),
-  rulerUse: sc(
+  rulerUse: () => sc(
     0.8,
     group(
       { rotate: movedTo(-16, 0.1, 0.34) },
@@ -2198,7 +2199,7 @@ const SCENES = {
       motion: { draw: drawnBetween(0.42, 0.82), opacity: shownFrom(0.42) },
     },
   ),
-  rulerKinds: sc(
+  rulerKinds: () => sc(
     0.5,
     box(40, 70, 240, 40, "soft", 4, { opacity: between(0, 0.3) }),
     {
@@ -2216,7 +2217,7 @@ const SCENES = {
       motion: { opacity: shownFrom(0.66) },
     },
   ),
-  checklist: sc(
+  checklist: () => sc(
     0.8,
     [0, 1, 2].map((i) =>
       typed(
@@ -2236,7 +2237,7 @@ const SCENES = {
     taps(86, 62, [0.52]),
     icon("check", 86, 62, "accent", 22, { opacity: shownFrom(0.58) }),
   ),
-  widthMm: sc(
+  widthMm: () => sc(
     0.5,
     [0, 1, 2].map((i) =>
       box(50, 86 - i * 6, 220, 8 + i * 12, "ink", 4 + i * 6, {
@@ -2244,7 +2245,7 @@ const SCENES = {
       }),
     ),
   ),
-  linkedShapes: sc(
+  linkedShapes: () => sc(
     0.8,
     frame(40, 62, 84, 56, "ink", 3),
     dot(124, 90, 6, "accent", { opacity: between(0.08, 0.5) }),
@@ -2266,7 +2267,7 @@ const SCENES = {
     },
     frame(198, 62, 84, 56, "ink", 3, { opacity: shownFrom(0.52) }),
   ),
-  cornerPoints: sc(
+  cornerPoints: () => sc(
     0.78,
     line("M90 50H220V130H90Z", "ink", 2.6, { opacity: shownUntil(0.5) }),
     line("M90 50H250L262 150L90 130Z", "ink", 2.6, { opacity: shownFrom(0.52) }),
@@ -2293,7 +2294,7 @@ const SCENES = {
       motion: { x: movedTo(30, 0.2, 0.5) },
     },
   ),
-  bendCurves: sc(
+  bendCurves: () => sc(
     0.78,
     ink(ellipsePath(160, 92, 64, 56), { opacity: shownUntil(0.5) }),
     ink(
@@ -2302,7 +2303,7 @@ const SCENES = {
     ),
     dot(224, 92, 7, "accent", { x: movedTo(46, 0.2, 0.5), y: movedTo(-20, 0.2, 0.5) }),
   ),
-  fillTool: sc(
+  fillTool: () => sc(
     0.5,
     {
       kind: "path",
@@ -2321,7 +2322,7 @@ const SCENES = {
     ink(ellipsePath(160, 90, 72, 60)),
     taps(160, 92, [0.18, 0.56]),
   ),
-  scribbleFill: sc(
+  scribbleFill: () => sc(
     0.8,
     {
       kind: "path",
@@ -2340,13 +2341,13 @@ const SCENES = {
       motion: { draw: drawnBetween(0.08, 0.46), opacity: shownUntil(0.52) },
     },
   ),
-  arcsHearts: sc(
+  arcsHearts: () => sc(
     0.78,
     ink(WOBBLY_HEART, { draw: drawnBetween(0.04, 0.36), opacity: shownUntil(0.54) }, [0.04, 0.36]),
     holdRing(158, 146, 0.38, 0.54),
     ink(HEART, { opacity: shownFrom(0.54) }),
   ),
-  curvedElbow: sc(
+  curvedElbow: () => sc(
     0.9,
     // A curve drawn by hand becomes a clean curved arrow on lifting.
     ink(
@@ -2371,7 +2372,7 @@ const SCENES = {
     line("M42 108V160H200V106", "ink", 2.4, { opacity: shownFrom(0.78) }),
     line("M200 106L189 122M200 106L211 122", "ink", 2.4, { opacity: shownFrom(0.78) }),
   ),
-  lineUpMoves: sc(
+  lineUpMoves: () => sc(
     0.78,
     line("M60 8V172", "red", 1.2, { opacity: between(0.5, 0.74) }),
     line("M8 62H312", "red", 1.2, { opacity: between(0.5, 0.74) }),
@@ -2382,7 +2383,7 @@ const SCENES = {
       frame(180, 62, 76, 76, "accent", 3),
     ),
   ),
-  lockFit: sc(
+  lockFit: () => sc(
     0.8,
     desk(),
     box(0, 0, 320, 180, "page", 0),
@@ -2401,7 +2402,7 @@ const SCENES = {
       scale: movedTo(1, 0.58, 0.7, 1.4),
     }),
   ),
-  pathArrow: sc(
+  pathArrow: () => sc(
     0.78,
     ink(
       "M50 40C60 80 52 110 60 132C110 138 170 130 226 134L262 134",
@@ -2411,7 +2412,7 @@ const SCENES = {
     holdRing(262, 134, 0.4, 0.56),
     ink("M56 40V134H262M262 134L240 122M262 134L240 146", { opacity: shownFrom(0.56) }),
   ),
-  shapeSnap: sc(
+  shapeSnap: () => sc(
     0.76,
     frame(190, 42, 92, 80, "ink", 0),
     {
@@ -2424,7 +2425,7 @@ const SCENES = {
     },
     holdRing(190, 42, 0.5, 0.7),
   ),
-  tableTab: sc(
+  tableTab: () => sc(
     0.8,
     tableGrid(76, 40, 3, 2),
     box(78, 42, 52, 24, "accent", 2, {
@@ -2457,13 +2458,13 @@ const SCENES = {
       line("M132 96V124M188 96V124", "ink", 1.2),
     ),
   ),
-  tableResize: sc(
+  tableResize: () => sc(
     0.76,
     frame(60, 44, 200, 90, "ink", 0),
     line("M60 74H260M60 104H260M200 44V134", "ink", 1.2),
     line("M120 44V134", "accent", 3, { x: movedTo(40, 0.22, 0.68) }),
   ),
-  tapeEye: sc(
+  tapeEye: () => sc(
     0.5,
     ruledPaper(),
     [66, 98, 130].map((y, i) =>
@@ -2482,7 +2483,7 @@ const SCENES = {
     icon("eye", 160, 28, "accent", 32),
     taps(160, 28, [0.32, 0.68]),
   ),
-  tapeMagnet: sc(
+  tapeMagnet: () => sc(
     0.78,
     printed(PRINT),
     line("M36 44L290 136", "blue", 18, {
@@ -2496,7 +2497,7 @@ const SCENES = {
       [32, 124, 262],
     ].map(([x, y, w], i) => box(x, y, w, 16, "blue", 2, { opacity: shownFrom(0.48 + i * 0.05) })),
   ),
-  tapeExport: sc(
+  tapeExport: () => sc(
     0.8,
     desk(),
     box(40, 24, 104, 132, "page", 3),
@@ -2512,7 +2513,7 @@ const SCENES = {
       word(198, 124, 74, 4, 9),
     ),
   ),
-  askSelection: sc(
+  askSelection: () => sc(
     0.78,
     ruledPaper(),
     ink(handwrite("krebs cycle", 86, 126, 112, 14)),
@@ -2527,7 +2528,7 @@ const SCENES = {
       scale: movedTo(1, 0.44, 0.58, 0.6),
     }),
   ),
-  laser: sc(0.6, printed(PRINT), {
+  laser: () => sc(0.6, printed(PRINT), {
     kind: "path",
     d: "M50 150C120 60 180 150 280 50",
     tone: "red",
@@ -2546,7 +2547,7 @@ const SCENES = {
       ],
     },
   }),
-  copyHighlighted: sc(
+  copyHighlighted: () => sc(
     0.78,
     printed(PRINT),
     box(32, 62, 262, 20, "mark", 2),
@@ -2561,7 +2562,7 @@ const SCENES = {
     ),
     frame(232, 124, 54, 44, "accent", 6),
   ),
-  pasteTranscript: sc(
+  pasteTranscript: () => sc(
     0.82,
     Array.from({ length: 11 }, (_, i): SceneShape =>
       box(66 + i * 18, 72 - (i % 3) * 10, 8, 36 + (i % 3) * 20, "accent", 4, {
@@ -2573,7 +2574,7 @@ const SCENES = {
       motion: { opacity: shownFrom(0.48 + i * 0.07) },
     })),
   ),
-  homePreview: sc(
+  homePreview: () => sc(
     0.72,
     desk(),
     box(30, 30, 76, 110, "blue", 5),
@@ -2587,7 +2588,7 @@ const SCENES = {
       word(222, 128, 50, 4, 7),
     ),
   ),
-  homeDrag: sc(
+  homeDrag: () => sc(
     0.56,
     desk(),
     box(46, 40, 74, 100, "green", 5, {
@@ -2606,7 +2607,7 @@ const SCENES = {
       ],
     }),
   ),
-  folderColour: sc(
+  folderColour: () => sc(
     0.8,
     desk(),
     icon("folder", 160, 90, "soft", 104, { opacity: shownUntil(0.5) }),
@@ -2619,7 +2620,7 @@ const SCENES = {
     },
     icon("star", 164, 106, "page", 26, { opacity: shownFrom(0.62) }),
   ),
-  foldNote: sc(
+  foldNote: () => sc(
     0.5,
     ruledPaper(),
     group(
@@ -2639,7 +2640,7 @@ const SCENES = {
     ),
     taps(160, 92, [0.14, 0.62]),
   ),
-  pageTab: sc(
+  pageTab: () => sc(
     0.76,
     desk(),
     box(80, 16, 150, 150, "page", 3),
@@ -2649,7 +2650,7 @@ const SCENES = {
     word(96, 92, 90, 69, 11, { opacity: shownFrom(0.66) }),
     word(96, 124, 104, 70, 11, { opacity: shownFrom(0.66) }),
   ),
-  contentsHeading: sc(
+  contentsHeading: () => sc(
     0.8,
     ruledPaper(),
     word(30, 74, 130, 71, 15),
@@ -2662,7 +2663,7 @@ const SCENES = {
     }),
     typed("Genetics", 208, 81, 60, "print"),
   ),
-  inkTask: sc(
+  inkTask: () => sc(
     0.82,
     ruledPaper(),
     word(90, 106, 170, 72, 13),
@@ -2673,7 +2674,7 @@ const SCENES = {
     taps(64, 96, [0.56]),
     icon("check", 64, 96, "accent", 24, { opacity: shownFrom(0.62) }),
   ),
-  linkTo: sc(
+  linkTo: () => sc(
     0.82,
     ruledPaper(),
     word(70, 106, 180, 73, 13),
@@ -2687,7 +2688,7 @@ const SCENES = {
       word(104, 58, 104, 74, 9),
     ),
   ),
-  embedPages: sc(
+  embedPages: () => sc(
     0.8,
     textBars(40, 24, 2, 230),
     group(
@@ -2698,7 +2699,7 @@ const SCENES = {
       word(104, 132, 90, 76, 10),
     ),
   ),
-  copyPageLink: sc(
+  copyPageLink: () => sc(
     0.76,
     desk(),
     box(30, 26, 100, 130, "page", 3),
@@ -2707,7 +2708,7 @@ const SCENES = {
     textBars(202, 48, 2, 76),
     icon("link", 80, 110, "accent", 34, { x: movedTo(160, 0.22, 0.66), y: movedTo(0, 0.22, 0.66) }),
   ),
-  pdfLinks: sc(
+  pdfLinks: () => sc(
     0.76,
     printed(PRINT.slice(0, 2)),
     printed(PRINT.slice(2)).map((s) => ({ ...s, motion: { opacity: shownUntil(0.4) } })),
@@ -2715,7 +2716,7 @@ const SCENES = {
     taps(274, 108, [0.3]),
     group({ opacity: shownFrom(0.42) }, tableGrid(40, 92, 3, 2, 60, 30)),
   ),
-  learnWriting: sc(
+  learnWriting: () => sc(
     0.8,
     ruledPaper().slice(0, 2),
     line(scrawl(50, 74, 220, 78, 13), "soft", 2.2),
@@ -2739,7 +2740,7 @@ const SCENES = {
       ],
     }),
   ),
-  margins: sc(
+  margins: () => sc(
     0.8,
     desk(),
     group(
@@ -2754,7 +2755,7 @@ const SCENES = {
     box(182, 26, 92, 128, "page", 3, { opacity: shownFrom(0.34) }),
     written(scrawl(192, 90, 72, 79, 11), 0.5, 0.82),
   ),
-  joinedPages: sc(
+  joinedPages: () => sc(
     0.8,
     desk(),
     box(30, 30, 126, 120, "page", 0, { x: movedTo(4, 0.14, 0.38) }),
@@ -2768,7 +2769,7 @@ const SCENES = {
       motion: { draw: drawnBetween(0.44, 0.82), opacity: shownFrom(0.44) },
     },
   ),
-  pageGrid: sc(
+  pageGrid: () => sc(
     0.8,
     desk(),
     Array.from({ length: 8 }, (_, i): SceneShape =>
@@ -2783,7 +2784,7 @@ const SCENES = {
       taps(65 + (i % 4) * 62, 52 + Math.floor(i / 4) * 78, [0.28 + n * 0.14]),
     ),
   ),
-  moveToNotebook: sc(
+  moveToNotebook: () => sc(
     0.5,
     desk(),
     box(226, 44, 66, 92, "green", 5),
@@ -2794,7 +2795,7 @@ const SCENES = {
       opacity: shownUntil(0.68),
     }),
   ),
-  saveTemplate: sc(
+  saveTemplate: () => sc(
     0.8,
     desk(),
     [0, 1, 2].map((i) => box(214 + i * 8, 62 - i * 6, 58, 76, "page", 3)),
@@ -2809,7 +2810,7 @@ const SCENES = {
       [60, 90, 120].map((y) => line(`M58 ${y}H154`, "rule", 1.5)),
     ),
   ),
-  designPaper: sc(
+  designPaper: () => sc(
     0.82,
     desk(),
     box(90, 12, 140, 156, "page", 3),
@@ -2828,13 +2829,13 @@ const SCENES = {
     ),
     line("M120 12V168", "red", 1.2, { opacity: shownFrom(0.52) }),
   ),
-  newBoard: sc(
+  newBoard: () => sc(
     0.8,
     desk(),
     group({ scale: movedTo(1.6, 0.4, 0.78, 1) }, box(110, 50, 100, 80, "page", 3)),
     written(scrawl(122, 96, 80, 80, 10), 0.08, 0.4),
   ),
-  boardsInFile: sc(
+  boardsInFile: () => sc(
     0.5,
     desk(),
     box(8, 8, 64, 164, "page", 8),
@@ -2873,7 +2874,7 @@ const SCENES = {
     // Board 3: new and empty, then written on.
     written(scrawl(110, 70, 140, 24, 14), 0.76, 0.94),
   ),
-  boardLayers: sc(
+  boardLayers: () => sc(
     0.6,
     desk(),
     box(12, 12, 200, 156, "page", 6),
@@ -2905,7 +2906,7 @@ const SCENES = {
     icon("eye", 282, 100, "soft", 14),
     taps(289, 43, [0.46]),
   ),
-  frameEmbed: sc(
+  frameEmbed: () => sc(
     0.9,
     desk(),
     box(8, 8, 148, 164, "page", 8),
@@ -2940,7 +2941,7 @@ const SCENES = {
       ink(scrawl(213, 113, 52, 5, 13)),
     ),
   ),
-  markdownText: sc(
+  markdownText: () => sc(
     0.9,
     box(0, 0, 320, 180, "page", 0),
     frame(36, 22, 248, 138, "accent", 6, { opacity: shownUntil(0.56) }),
@@ -2969,7 +2970,7 @@ const SCENES = {
     taps(58, 100, [0.76]),
     icon("check", 58, 100, "accent", 14, { opacity: shownFrom(0.78) }),
   ),
-  penOnBar: sc(
+  penOnBar: () => sc(
     0.62,
     desk(),
     box(24, 12, 272, 36, "page", 18),
@@ -3017,7 +3018,7 @@ const SCENES = {
     ),
     taps(270, 118, [0.72]),
   ),
-  onlineTranscribe: sc(
+  onlineTranscribe: () => sc(
     0.9,
     desk(),
     // Settings: Transcribe recordings with › Groq.
@@ -3048,7 +3049,7 @@ const SCENES = {
       ];
     }),
   ),
-  tryGesture: sc(
+  tryGesture: () => sc(
     0.86,
     desk(),
     // The tip, and its Try it.
@@ -3088,7 +3089,7 @@ const SCENES = {
     dot(268, 40, 15, "accent", { opacity: shownFrom(0.7), scale: movedTo(1, 0.7, 0.78, 0.5) }),
     icon("check", 268, 40, "page", 16, { opacity: shownFrom(0.7) }),
   ),
-  dockColours: sc(
+  dockColours: () => sc(
     0.8,
     desk(),
     box(24, 12, 272, 36, "page", 18),
@@ -3121,7 +3122,7 @@ const SCENES = {
     ),
     word(40, 138, 180, 34, 13),
   ),
-  widthPresets: sc(
+  widthPresets: () => sc(
     0.86,
     desk(),
     box(40, 20, 240, 140, "page", 12),
@@ -3139,14 +3140,14 @@ const SCENES = {
     dot(140, 112, 9, "accent", { x: movedTo(60, 0.26, 0.56) }),
     icon("rotateCcw", 256, 140, "print", 14),
   ),
-  plainExport: sc(
+  plainExport: () => sc(
     0.8,
     box(0, 0, 320, 180, "page", 0),
     ruledPaper().map((s) => ({ ...s, motion: { opacity: shownUntil(0.5) } })),
     word(50, 74, 200, 81, 13),
     word(50, 106, 170, 82, 13),
   ),
-  pictureExport: sc(
+  pictureExport: () => sc(
     0.8,
     desk(),
     [-18, 0, 18].map((deg, i) =>
@@ -3157,7 +3158,7 @@ const SCENES = {
       ),
     ),
   ),
-  pageNumbers: sc(
+  pageNumbers: () => sc(
     0.8,
     desk(),
     [0, 1, 2].map((i) => box(40 + i * 86, 22, 70, 136, "page", 3)),
@@ -3174,7 +3175,7 @@ const SCENES = {
       box(50 + i * 86, 32, 50, 6, "accent", 3, { opacity: shownFrom(0.26 + i * 0.12) }),
     ),
   ),
-  darkDesk: sc(
+  darkDesk: () => sc(
     0.8,
     desk(),
     box(70, 12, 180, 156, "page", 3),
@@ -3183,7 +3184,7 @@ const SCENES = {
     line(scrawl(86, 84, 150, 84, 12), "page", 2.6, { opacity: shownFrom(0.42) }),
     line(scrawl(86, 118, 130, 85, 12), "page", 2.6, { opacity: shownFrom(0.42) }),
   ),
-  readOnly: sc(0.7, ruledPaper(), word(44, 106, 230, 86, 13), icon("lock", 160, 54, "accent", 46), {
+  readOnly: () => sc(0.7, ruledPaper(), word(44, 106, 230, 86, 13), icon("lock", 160, 54, "accent", 46), {
     kind: "path",
     d: "M90 150L132 112",
     tone: "ink",
@@ -3196,7 +3197,7 @@ const SCENES = {
       ],
     },
   }),
-  dropPdf: sc(
+  dropPdf: () => sc(
     0.8,
     desk(),
     box(60, 86, 200, 84, "page", 3),
@@ -3208,7 +3209,7 @@ const SCENES = {
       ),
     ),
   ),
-  graphPin: sc(
+  graphPin: () => sc(
     0.78,
     line(AXES, "soft", 1.5),
     line(CURVE, "blue", 2.8),
@@ -3221,7 +3222,7 @@ const SCENES = {
       { kind: "text", x: 202, y: 109, text: "1.2", size: 15, tone: "ink" },
     ),
   ),
-  graphFit: sc(
+  graphFit: () => sc(
     0.78,
     line(AXES, "soft", 1.5),
     group(
@@ -3255,7 +3256,7 @@ const SCENES = {
     ),
     taps(160, 90, [0.16, 0.26]),
   ),
-  sumGlow: sc(
+  sumGlow: () => sc(
     0.8,
     ruledPaper(),
     { kind: "text", x: 34, y: 106, text: "3 × 4 =", size: 34, tone: "ink" },
@@ -3299,7 +3300,7 @@ const SCENES = {
       motion: { opacity: shownFrom(0.78) },
     },
   ),
-  solveLetter: sc(
+  solveLetter: () => sc(
     0.82,
     ruledPaper(),
     { kind: "text", x: 44, y: 76, text: "2x + 3 = 7", size: 30, tone: "ink" },
@@ -3343,7 +3344,7 @@ const SCENES = {
       motion: { opacity: shownFrom(0.7) },
     },
   ),
-  insertGraph: sc(
+  insertGraph: () => sc(
     0.82,
     ruledPaper(),
     word(30, 62, 110, 41, 12),
@@ -3369,7 +3370,7 @@ const SCENES = {
       line("M200 46C216 112 266 112 282 46", "blue", 2.6),
     ),
   ),
-  looks: sc(
+  looks: () => sc(
     0.5,
     desk(),
     // One tool bar, three looks.
@@ -3423,7 +3424,7 @@ const SCENES = {
     taps(161, 131, [0.31]),
     taps(237, 131, [0.63]),
   ),
-  lassoTray: sc(
+  lassoTray: () => sc(
     0.8,
     ruledPaper(),
     word(40, 132, 96, 23, 13),
@@ -3456,7 +3457,7 @@ const SCENES = {
     ),
     taps(199, 58, [0.72]),
   ),
-  graphPopOut: sc(
+  graphPopOut: () => sc(
     0.8,
     ruledPaper(),
     word(40, 106, 120, 87, 13),
@@ -3468,7 +3469,7 @@ const SCENES = {
       line("M168 142C200 134 226 110 256 84", "blue", 2.4),
     ),
   ),
-  basicCalc: sc(
+  basicCalc: () => sc(
     0.5,
     Array.from({ length: 24 }, (_, i): SceneShape =>
       box(60 + (i % 6) * 34, 18 + Math.floor(i / 6) * 37, 28, 28, "desk", 5, {
@@ -3481,7 +3482,7 @@ const SCENES = {
       }),
     ),
   ),
-  spaceDrag: sc(
+  spaceDrag: () => sc(
     0.76,
     desk(),
     group(
@@ -3491,7 +3492,7 @@ const SCENES = {
     ),
     keyCap(90, 134, 140, "Space"),
   ),
-  altZoom: sc(
+  altZoom: () => sc(
     0.76,
     desk(),
     group(
@@ -3501,7 +3502,7 @@ const SCENES = {
     ),
     keyCap(132, 136, 56, "Alt"),
   ),
-  shiftErase: sc(
+  shiftErase: () => sc(
     0.76,
     ruledPaper().slice(0, 2),
     word(70, 74, 180, 90, 13, { opacity: shownUntil(0.56) }),
@@ -3520,7 +3521,7 @@ const SCENES = {
     },
     keyCap(126, 118, 68, "Shift"),
   ),
-  shortcutSheet: sc(
+  shortcutSheet: () => sc(
     0.8,
     Array.from({ length: 12 }, (_, i): SceneShape =>
       box(66 + (i % 4) * 50, 22 + Math.floor(i / 4) * 40, 40, 30, "desk", 6, {
@@ -3531,7 +3532,7 @@ const SCENES = {
     taps(160, 154, [0.2]),
   ),
   // --- 3.0.0 ---------------------------------------------------------------
-  textNote: sc(
+  textNote: () => sc(
     0.9,
     desk(),
     box(40, 8, 240, 164, "page", 8),
@@ -3545,7 +3546,7 @@ const SCENES = {
     written(handwrite("nucleus", 176, 92, 66, 11), 0.56, 0.72),
     typed("It holds the DNA.", 56, 134, 104, "print", { opacity: shownFrom(0.78) }),
   ),
-  handwriteHere: sc(
+  handwriteHere: () => sc(
     0.88,
     desk(),
     box(30, 8, 260, 164, "page", 8),
@@ -3566,7 +3567,7 @@ const SCENES = {
     ink(ellipsePath(214, 102, 30, 22), { opacity: shownFrom(0.82) }),
     typed("Next: meiosis", 46, 152, 84, "print"),
   ),
-  beautify: sc(
+  beautify: () => sc(
     0.86,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3621,7 +3622,7 @@ const SCENES = {
     written(handwrite("cells divide by mitosis", 40, 94, 200, 12), 0.68, 0.8, false),
     written(handwrite("gene expression", 40, 130, 140, 12), 0.78, 0.9, false),
   ),
-  writeInHand: sc(
+  writeInHand: () => sc(
     0.9,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3645,7 +3646,7 @@ const SCENES = {
     written(handwrite("ribosomes build proteins", 40, 68, 220, 12), 0.52, 0.72, false),
     written(handwrite("from amino acids", 40, 102, 140, 12), 0.72, 0.88, false),
   ),
-  pdfTabs: sc(
+  pdfTabs: () => sc(
     0.7,
     desk(),
     box(8, 8, 304, 28, "page", 8),
@@ -3679,7 +3680,7 @@ const SCENES = {
     ),
     written(handwrite("anaphase", 180, 160, 80, 10), 0.6, 0.82),
   ),
-  translate: sc(
+  translate: () => sc(
     0.85,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3702,7 +3703,7 @@ const SCENES = {
     typed("The cell is the basic", 74, 116, 130, "ink", { opacity: shownFrom(0.52) }),
     typed("unit of life.", 74, 134, 76, "ink", { opacity: shownFrom(0.6) }),
   ),
-  writingGuides: sc(
+  writingGuides: () => sc(
     0.7,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3721,7 +3722,7 @@ const SCENES = {
     written(handwrite("cellular respiration", 44, 82, 180, 12), 0.54, 0.72),
     written(handwrite("chloroplast", 44, 114, 110, 12), 0.78, 0.92),
   ),
-  holdToolbar: sc(
+  holdToolbar: () => sc(
     0.4,
     desk(),
     // The bar along the top, until it is held by its empty space and moved.
@@ -3764,7 +3765,7 @@ const SCENES = {
       word(72, 96, 120, 62, 12),
     ),
   ),
-  eraseKinds: sc(
+  eraseKinds: () => sc(
     0.82,
     desk(),
     box(20, 12, 180, 156, "page", 8),
@@ -3792,7 +3793,7 @@ const SCENES = {
       motion: { draw: drawnBetween(0.36, 0.66), opacity: between(0.36, 0.68) },
     },
   ),
-  stickerFavorites: sc(
+  stickerFavorites: () => sc(
     0.8,
     desk(),
     box(30, 12, 260, 156, "page", 10),
@@ -3822,7 +3823,7 @@ const SCENES = {
       icon("star", 88, 64, "accent", 11),
     ),
   ),
-  grape3: sc(
+  grape3: () => sc(
     0.84,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3835,7 +3836,7 @@ const SCENES = {
     typed("∑x  √  π", 40, 120, 110, "ink", { opacity: shownFrom(0.7) }),
     icon("check", 262, 120, "accent", 16, { opacity: shownFrom(0.72) }),
   ),
-  spelling: sc(
+  spelling: () => sc(
     0.84,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -3860,7 +3861,7 @@ const SCENES = {
     ),
     taps(157, 117, [0.6]),
   ),
-  companionPdf: sc(
+  companionPdf: () => sc(
     0.86,
     desk(),
     // The notebook, written on; its PDF beside it follows.
@@ -3879,7 +3880,7 @@ const SCENES = {
     icon("check", 240, 144, "accent", 16, { opacity: shownFrom(0.64) }),
     icon("rotateCcw", 240, 144, "soft", 16, { opacity: between(0.44, 0.6) }),
   ),
-  copyOut: sc(
+  copyOut: () => sc(
     0.86,
     desk(),
     // The notebook, its ink lassoed and copied; another app beside it takes it as a picture.
@@ -3904,7 +3905,7 @@ const SCENES = {
       word(188, 134, 90, 102, 12),
     ),
   ),
-  penCursor: sc(
+  penCursor: () => sc(
     0.36,
     ruledPaper(),
     // The Pencil hovers: a dot follows under its tip, then it writes where the dot was.
@@ -3919,7 +3920,7 @@ const SCENES = {
     ),
     written(handwrite("cells", 176, 106, 54, 13), 0.52, 0.8),
   ),
-  savedLaser: sc(
+  savedLaser: () => sc(
     0.7,
     desk(),
     box(60, 12, 200, 36, "page", 18),
@@ -3944,7 +3945,7 @@ const SCENES = {
       motion: { draw: drawnBetween(0.2, 0.62), opacity: between(0.2, 0.7) },
     },
   ),
-  lockToolbar: sc(
+  lockToolbar: () => sc(
     0.8,
     desk(),
     toolbarRow(14),
@@ -3984,7 +3985,7 @@ const SCENES = {
     holdRing(160, 32, 0.56, 0.74),
     icon("lock", 160, 32, "accent", 14, { opacity: between(0.66, 0.9) }),
   ),
-  keepOptions: sc(
+  keepOptions: () => sc(
     0.8,
     desk(),
     box(70, 12, 180, 36, "page", 18),
@@ -4017,7 +4018,7 @@ const SCENES = {
     box(24, 108, 272, 62, "page", 8),
     word(40, 142, 160, 105, 12),
   ),
-  columnSums: sc(
+  columnSums: () => sc(
     0.86,
     ruledPaper(),
     { kind: "text", x: 70, y: 56, text: "12", size: 26, face: "print", tone: "ink" },
@@ -4049,7 +4050,7 @@ const SCENES = {
       motion: { opacity: shownFrom(0.76) },
     },
   ),
-  rememberedWords: sc(
+  rememberedWords: () => sc(
     0.86,
     desk(),
     box(20, 12, 280, 156, "page", 8),
@@ -4077,7 +4078,7 @@ const SCENES = {
     icon("check", 210, 98, "accent", 18, { opacity: shownFrom(0.84) }),
   ),
   // 3.1.0.
-  arrangePage: sc(
+  arrangePage: () => sc(
     0.74,
     desk(),
     // A pill on the sheet's edge sets a margin: the sheet narrows.
@@ -4089,7 +4090,7 @@ const SCENES = {
     group({ x: movedTo(28, 0.48, 0.7) }, box(70, 44, 100, 74, "soft", 2), word(82, 86, 64, 121, 9)),
     line("M148 14V166", "red", 1, { opacity: between(0.68, 0.92) }),
   ),
-  roomBelow: sc(
+  roomBelow: () => sc(
     0.8,
     desk(),
     box(70, 8, 180, 100, "page", 3),
@@ -4101,7 +4102,7 @@ const SCENES = {
     group({ opacity: shownFrom(0.3) }, line("M82 128H238M82 144H238M82 160H238", "rule", 1)),
     written(handwrite("check this", 86, 138, 90, 11), 0.5, 0.82),
   ),
-  pageMenu: sc(
+  pageMenu: () => sc(
     0.8,
     desk(),
     group(
@@ -4122,7 +4123,7 @@ const SCENES = {
     taps(170, 46, [0.3]),
     taps(170, 94, [0.74]),
   ),
-  textHeight: sc(
+  textHeight: () => sc(
     0.6,
     box(0, 0, 320, 180, "page", 0),
     frame(70, 60, 180, 34, "accent", 3, { opacity: shownUntil(0.46) }),
@@ -4134,7 +4135,7 @@ const SCENES = {
     group({ y: movedTo(36, 0.2, 0.46) }, box(148, 91, 24, 7, "accent", 3)),
     taps(160, 95, [0.16]),
   ),
-  exportClean: sc(
+  exportClean: () => sc(
     0.8,
     desk(),
     box(30, 14, 260, 152, "page", 10),
@@ -4153,7 +4154,7 @@ const SCENES = {
     box(180, 138, 80, 20, "accent", 6),
     typed("Export", 202, 141, 36, "page"),
   ),
-  pdfPassword: sc(
+  pdfPassword: () => sc(
     0.5,
     desk(),
     group(
@@ -4176,7 +4177,7 @@ const SCENES = {
     ),
     icon("lock", 214, 24, "accent", 14, { opacity: shownFrom(0.7) }),
   ),
-  dictionary: sc(
+  dictionary: () => sc(
     0.9,
     desk(),
     box(40, 16, 240, 148, "page", 10),
@@ -4191,7 +4192,7 @@ const SCENES = {
       typed("noun: a family line", 58, 140, 120, "print"),
     ),
   ),
-  hiddenPens: sc(
+  hiddenPens: () => sc(
     0.9,
     desk(),
     box(40, 30, 240, 44, "page", 22),
@@ -4220,7 +4221,7 @@ const SCENES = {
       icon("pen", 126, 132, "accent", 18),
     ),
   ),
-  moreToolsMenu: sc(
+  moreToolsMenu: () => sc(
     0.5,
     desk(),
     box(24, 10, 150, 100, "page", 10),
@@ -4245,7 +4246,7 @@ const SCENES = {
     ),
     frame(24, 10, 150, 100, "accent", 10, { opacity: between(0.78, 0.92) }, true),
   ),
-  rulerDial: sc(
+  rulerDial: () => sc(
     0.74,
     ruledPaper(),
     group(
@@ -4277,12 +4278,14 @@ const SCENES = {
       dot(40, 92, 5, "accent"),
     ),
   ),
-} satisfies Record<string, TipScene>;
+} satisfies Record<string, () => TipScene>;
 
 export type SceneId = keyof typeof SCENES;
 
+const sceneCache: Partial<Record<SceneId, TipScene>> = {};
+
 export function tipScene(id: SceneId): TipScene {
-  return SCENES[id];
+  return (sceneCache[id] ??= SCENES[id]());
 }
 
 export const SCENE_IDS = Object.keys(SCENES) as SceneId[];
