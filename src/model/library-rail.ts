@@ -10,7 +10,6 @@
  */
 
 import { type LibraryEntry, browse } from "./library";
-import { parentPath } from "./folder-notebook";
 
 export interface RailFolder {
   path: string;
@@ -21,8 +20,6 @@ export interface RailFolder {
   depth: number;
   /** It is the folder open now. */
   current: boolean;
-  /** It holds subfolders, shown or not. */
-  hasChildren: boolean;
 }
 
 /**
@@ -35,16 +32,6 @@ export function railFolders(
   open: string,
   extra: readonly string[] = [],
 ): RailFolder[] {
-  const parents = new Set<string>();
-  const addParents = (path: string): void => {
-    for (let parent = parentPath(path); parent !== ""; parent = parentPath(parent)) {
-      if (parents.has(parent)) break;
-      parents.add(parent);
-    }
-  };
-  for (const entry of entries) addParents(entry.folder);
-  for (const path of extra) addParents(path);
-
   const rows: RailFolder[] = [];
   const onPath = (path: string): boolean => open === path || open.startsWith(`${path}/`);
   const walk = (folder: string, depth: number): void => {
@@ -66,7 +53,6 @@ export function railFolders(
         count,
         depth,
         current: path === open,
-        hasChildren: parents.has(path),
       });
       if (onPath(path)) walk(path, depth + 1);
     }

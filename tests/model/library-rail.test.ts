@@ -16,9 +16,9 @@ const vault = [
 describe("railFolders", () => {
   it("lists only the root's folders when nothing is open, with recursive counts", () => {
     const rows = railFolders(vault, "");
-    expect(rows.map((r) => [r.path, r.count, r.depth, r.hasChildren])).toEqual([
-      ["Personal", 2, 0, false],
-      ["University", 4, 0, true],
+    expect(rows.map((r) => [r.path, r.count, r.depth])).toEqual([
+      ["Personal", 2, 0],
+      ["University", 4, 0],
     ]);
     expect(rows.some((r) => r.current)).toBe(false);
   });
@@ -50,20 +50,20 @@ describe("railFolders", () => {
     );
   });
 
-  it("marks folded ancestors of items and empty folders, but not similar names", () => {
+  it("counts nested items separately for similarly named folders", () => {
     const entries = [at("Work/Week/Notes.notebook.md"), at("Work/Week 2/Day/AM/A.notebook.md")];
     const rows = railFolders(entries, "Work", ["Work/Plans/Next/Ideas", "Work/Week"]);
-    expect(rows.map((r) => [r.path, r.hasChildren])).toEqual([
-      ["Work", true],
-      ["Work/Plans", true],
-      ["Work/Week", false],
-      ["Work/Week 2", true],
+    expect(rows.map((r) => [r.path, r.count])).toEqual([
+      ["Work", 2],
+      ["Work/Plans", 0],
+      ["Work/Week", 1],
+      ["Work/Week 2", 1],
     ]);
   });
 
   it("uses the displayed folder when a notebook has moved up the rail", () => {
     const entry = { ...at("Work/Day/A.notebook.md"), folder: "Work" };
-    expect(railFolders([entry], "Work")).toMatchObject([{ path: "Work", hasChildren: false }]);
+    expect(railFolders([entry], "Work")).toMatchObject([{ path: "Work", count: 1, current: true }]);
   });
 
   it("sorts names naturally", () => {
