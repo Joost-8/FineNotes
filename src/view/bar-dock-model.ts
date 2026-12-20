@@ -241,7 +241,14 @@ export function uprightButtonSize(room: number, need: number, fixed: number): nu
  * page area, host px): down when it would rise past the top, up when it would
  * hang past the bottom. A popover taller than the room keeps its top inside.
  */
-export function sideLift(centre: number, height: number, top: number, bottom: number): number {
+export function sideLift(
+  centre: number,
+  height: number,
+  top: number,
+  bottom: number,
+  preferredStart = top,
+): number {
+  top = Math.max(top, Math.min(preferredStart, bottom - height));
   const from = centre - height / 2;
   if (from < top) return top - from;
   if (from + height > bottom) return Math.max(top - from, bottom - (from + height));

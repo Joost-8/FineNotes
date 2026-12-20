@@ -139,9 +139,10 @@ describe("recent templates", () => {
     ).toEqual([{ kind: "dotted", paperColor: "#fbf8ed" }, { kind: "squared" }]);
   });
 
-  it("the popover leads with the current template and skips its duplicate", () => {
+  it("the popover leads with the current template, skips its duplicate, and pads up to three", () => {
     const cards = popoverTemplates({ kind: "cornell" }, [{ kind: "cornell" }, { kind: "todos" }]);
-    expect(cards.map((c) => c.label)).toEqual(["Current template", "Todos"]);
+    expect(cards.map((c) => c.label)).toEqual(["Current template", "Todos", "Blank"]);
+    expect(cards.filter((c) => c.suggested).map((c) => c.label)).toEqual(["Blank"]);
   });
 
   it("a PDF page's current template is plain paper", () => {

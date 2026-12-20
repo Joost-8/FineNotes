@@ -313,7 +313,7 @@ export class NoteSettingsModal extends Modal {
     if (info.cover) swatch.setCssStyles({ backgroundColor: info.cover });
     else swatch.addClass("is-plain");
     const paint = this.host.paintCover;
-    if (info.cover && paint) {
+    if (paint) {
       const canvas = swatch.createEl("canvas", { cls: "goodobsidian-ns-cover-page" });
       void paint(canvas, COVER_WIDTH)
         .then((painted) => swatch.toggleClass("is-painted", painted))

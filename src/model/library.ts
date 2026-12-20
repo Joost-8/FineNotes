@@ -409,6 +409,19 @@ export function crumbs(folder: string): LibraryFolder[] {
   }));
 }
 
+/**
+ * Folder trail shown under a notebook's title: omits a trailing folder that
+ * has the same name as the notebook itself (a notebook in its own folder), so
+ * Continue and preview cards never repeat the title directly beneath it.
+ */
+export function folderSubtitle(folder: string, title: string): string {
+  const parts = crumbs(folder).map((c) => c.name);
+  const last = parts[parts.length - 1];
+  const own = title.trim().toLowerCase();
+  if (last && own !== "" && last.trim().toLowerCase() === own) parts.pop();
+  return parts.join(" › ");
+}
+
 export type LibrarySort = "edited" | "created" | "name" | "pages";
 
 /** A sorted copy: newest first, A to Z, or most pages first. Ties fall back to the name. */

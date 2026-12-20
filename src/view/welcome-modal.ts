@@ -29,6 +29,7 @@ export class WelcomeModal extends Modal {
 
   override onOpen(): void {
     this.modalEl.addClass("goodobsidian-dialog", "goodobsidian-welcome");
+    this.containerEl.addClass("goodobsidian-dialog-container");
     this.titleEl.setText(WELCOME_TITLE);
     const el = this.contentEl;
     el.createEl("p", { cls: "goodobsidian-welcome-intro", text: t("notebooks.welcome.intro") });

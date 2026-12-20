@@ -19,6 +19,7 @@ import {
   fileIcon,
   fileKind,
   folderOf,
+  folderSubtitle,
   HOME_PREVIEW_PAGES,
   hoistSingles,
   homePreviewPages,
@@ -286,6 +287,13 @@ describe("crumbs and folderOf", () => {
   it("names the folder of a path", () => {
     expect(folderOf("a/b/c.md")).toBe("a/b");
     expect(folderOf("c.md")).toBe("");
+  });
+  it("omits a notebook's own folder from the subtitle beneath its title", () => {
+    expect(folderSubtitle("Untitled notebook", "Untitled notebook")).toBe("");
+    expect(folderSubtitle("Course/Lecture 1", "Lecture 1")).toBe("Course");
+    expect(folderSubtitle("Course/lecture 1", "Lecture 1")).toBe("Course");
+    expect(folderSubtitle("Course/Notes", "Lecture 1")).toBe("Course › Notes");
+    expect(folderSubtitle("", "Untitled notebook")).toBe("");
   });
 });
 

@@ -323,6 +323,9 @@ describe("an upright bar too tall for its room", () => {
 describe("a popover beside an upright pill", () => {
   it("hangs centred on its button when there is room", () => {
     expect(sideLift(300, 200, 8, 700)).toBe(0);
+    expect(sideLift(100, 180, 8, 400, 60)).toBe(50);
+    expect(sideLift(100, 330, 8, 367, 60)).toBe(102);
+    expect(sideLift(100, 400, 8, 367, 60)).toBe(108);
   });
 
   it("comes down to the page area's top rather than leave the view (Joost's iPad)", () => {

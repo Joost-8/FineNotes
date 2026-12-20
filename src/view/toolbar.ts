@@ -1199,6 +1199,7 @@ const PILL_MORPH_MS = 300;
 
 /** How wide the colour row's faded ends are, CSS px (styles.css); a chosen colour is kept clear of them. */
 const COLOR_ROW_FADE_PX = 14;
+const ROW_ARROW_PX = 24;
 
 /** A mouse wheel turned over `row`, a sideways row, scrolls it sideways. */
 function wheelScrollsSideways(row: HTMLElement): void {
@@ -3403,7 +3404,7 @@ export class Toolbar {
     const colorRow = this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-colors");
     if (colorRow) this.colorRowScroll = colorRow.scrollLeft;
     this.optionsEl.empty();
-    this.optionsEl.removeClass("has-one-width");
+    this.optionsEl.removeClass("has-one-width", "has-pen-types");
     this.colorSwatches.clear();
     this.widthButtons.clear();
     this.widthButtonSizes.clear();
@@ -3486,6 +3487,7 @@ export class Toolbar {
     const oneWidth =
       penWidthsShown({ upright, roomy, edge }) === "one" && (upright || this.penRowShown());
     this.optionsEl.toggleClass("has-one-width", oneWidth && !folded);
+    this.optionsEl.toggleClass("has-pen-types", this.penRowShown());
     this.buildPenRow(upright);
     // The rest of the old pen menu: the laser pointer, the pen's settings and
     // the pen gestures. A practice sheet has none of them.
@@ -3493,7 +3495,7 @@ export class Toolbar {
       this.chevron(t("toolbar.penOptions"), (button) => this.openPenMenu(button));
     }
 
-    this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
+    this.optionsEl.createDiv({ cls: "goodobsidian-sep goodobsidian-pen-break" });
 
     if (oneWidth) {
       const width = this.state.size;
@@ -3870,25 +3872,15 @@ export class Toolbar {
         dir < 0 ? t("toolbar.row.showEarlier") : t("toolbar.row.showMore"),
       );
       button.addEventListener("click", () => {
-        if (upright) {
-          const top = pageScroll(
-            row.scrollTop,
-            row.clientHeight,
-            row.scrollHeight,
-            dir,
-            COLOR_ROW_FADE_PX,
-          );
-          row.scrollTo({ top, behavior: "smooth" });
-        } else {
-          const left = pageScroll(
-            row.scrollLeft,
-            row.clientWidth,
-            row.scrollWidth,
-            dir,
-            COLOR_ROW_FADE_PX,
-          );
-          row.scrollTo({ left, behavior: "smooth" });
-        }
+        const position = pageScroll(
+          upright ? row.scrollTop : row.scrollLeft,
+          upright ? row.clientHeight : row.clientWidth,
+          upright ? row.scrollHeight : row.scrollWidth,
+          dir,
+          ROW_ARROW_PX,
+        );
+        const target = upright ? { top: position } : { left: position };
+        row.scrollTo({ ...target, behavior: "smooth" });
       });
       return button;
     };
@@ -3898,18 +3890,11 @@ export class Toolbar {
     return (ends) => {
       start.toggleClass("is-hidden", !ends.start);
       end.toggleClass("is-hidden", !ends.end);
-      // The row's own box in the pill, which both share as offset parent.
-      const x = row.offsetLeft;
-      const y = row.offsetTop;
-      const w = row.offsetWidth;
-      const h = row.offsetHeight;
-      if (upright) {
-        start.setCssStyles({ left: `${x + w / 2}px`, top: `${y}px` });
-        end.setCssStyles({ left: `${x + w / 2}px`, top: `${y + h}px` });
-      } else {
-        start.setCssStyles({ left: `${x}px`, top: `${y + h / 2}px` });
-        end.setCssStyles({ left: `${x + w}px`, top: `${y + h / 2}px` });
-      }
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = row;
+      const left = upright ? x + w / 2 : x;
+      const top = upright ? y : y + h / 2;
+      start.setCssStyles({ left: `${left}px`, top: `${top}px` });
+      end.setCssStyles({ left: `${upright ? left : x + w}px`, top: `${upright ? y + h : top}px` });
     };
   }
 
@@ -6835,6 +6820,7 @@ export class Toolbar {
       this.popoverCleanup = null;
       body.empty();
       this.popover?.toggleClass("is-pen-gestures", page !== "menu");
+      this.popover?.toggleClass("is-pen-settings", page === "settings");
       const go =
         (to: typeof page): (() => void) =>
         () => {
@@ -7588,7 +7574,13 @@ export class Toolbar {
     const room = Math.max(0, hostBox.width - 2 * EDGE_INSET);
     popover.setCssProps({ "--gob-popover-room": `${Math.round(room)}px` });
     const centre = anchorBox.left - hostBox.left + anchorBox.width / 2;
-    const shift = sideLift(centre, popover.offsetWidth, EDGE_INSET, hostBox.width - EDGE_INSET);
+    const pill = this.optionsEl;
+    const left =
+      pill.contains(anchor) && !pill.hasClass("is-upright")
+        ? pill.getBoundingClientRect().left - hostBox.left
+        : EDGE_INSET;
+    const right = hostBox.width - EDGE_INSET;
+    const shift = sideLift(centre, popover.offsetWidth, EDGE_INSET, right, left);
     // A popover with an arrow keeps it pointing at the anchor.
     popover.setCssProps({ "--gob-popover-arrow": `${Math.round(-shift)}px` });
     popover.setCssStyles({ left: `${Math.round(centre + shift)}px` });

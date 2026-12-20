@@ -15,7 +15,9 @@
 export const COMMON_COLORS: readonly string[] = [
   // Neutrals
   "#000000",
+  "#1a1a1a",
   "#495057",
+  "#6c757d",
   "#868e96",
   "#ced4da",
   "#ffffff",
