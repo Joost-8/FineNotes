@@ -80,10 +80,11 @@ export function paintTemplatePreview(
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.setTransform(k, 0, 0, k, 0, 0);
-  // Rules are 1 page px; at this scale that is a tenth of a CSS pixel and
-  // would vanish. Draw them about half a CSS pixel wide instead.
+  // Rules are 1 page px; at thumbnail scale boost width and contrast so
+  // dotted, ruled, squared and cornell patterns read clearly at a glance.
   const cssScale = cssWidth / geometry.width;
-  drawSynthetic(ctx, backdrop, geometry, LIGHT_PAPER, Math.max(1, 0.5 / cssScale));
+  const previewTheme = { ...LIGHT_PAPER, rule: "rgba(56, 78, 112, 0.38)" };
+  drawSynthetic(ctx, backdrop, geometry, previewTheme, Math.max(1, 0.9 / cssScale));
 }
 
 // --- Anchored popovers ------------------------------------------------------
@@ -659,7 +660,7 @@ export class MyTemplatesSection {
       entries.find((entry) => entry.path === initial.path && entry.page === initial.page);
     if (found) this.options.onChoose(found);
     const details = this.el.createEl("details", { cls: "goodobsidian-templates-section" });
-    details.open = true;
+    details.open = entries.length > 0;
     const summary = details.createEl("summary");
     setIcon(summary.createSpan({ cls: "goodobsidian-templates-chevron" }), "chevron-down");
     summary.createSpan({ text: t("notebooks.picker.mine") });

@@ -769,6 +769,12 @@ export function parseRecent(raw: unknown): SyntheticBackdrop[] {
  * templates as it is, any other PDF page as plain paper. So is a cover,
  * which is not paper at all (hosts pass {@link paperTemplateFor} instead).
  */
+const QUICK_DEFAULTS: readonly SyntheticBackdrop[] = [
+  { kind: "blank" },
+  { kind: "lined" },
+  { kind: "dotted" },
+];
+
 export function popoverTemplates(
   current: Backdrop,
   recent: readonly SyntheticBackdrop[],
@@ -778,12 +784,19 @@ export function popoverTemplates(
     current.kind !== "pdf" && isCoverRuling(current.kind)
       ? { kind: "blank" }
       : repeatedPaper(current, templateNames);
-  return [
+  const cards: Array<{ label: string; backdrop: Backdrop }> = [
     { label: t("notebooks.template.current"), backdrop: first },
-    ...recent
-      .filter((r) => first.kind === "pdf" || !sameTemplate(r, first))
-      .map((backdrop) => ({ label: templateName(backdrop.kind), backdrop })),
-  ].slice(0, MAX_RECENT);
+  ];
+  const seen = (b: SyntheticBackdrop): boolean =>
+    cards.some((c) => c.backdrop.kind !== "pdf" && sameTemplate(b, c.backdrop));
+  for (const backdrop of recent) {
+    if (!seen(backdrop)) cards.push({ label: templateName(backdrop.kind), backdrop });
+  }
+  for (const backdrop of QUICK_DEFAULTS) {
+    if (cards.length >= 3) break;
+    if (!seen(backdrop)) cards.push({ label: templateName(backdrop.kind), backdrop });
+  }
+  return cards.slice(0, MAX_RECENT);
 }
 
 /** Subtitle under a template card: its paper colour. */

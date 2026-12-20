@@ -247,6 +247,17 @@ export function shownColor(color: string, night: boolean): string {
 }
 
 /**
+ * Whether a page's surface is dark enough that chrome overlaid on its corner
+ * (such as the sidebar bookmark outline) should switch to a light stroke.
+ */
+export function isDarkPageSurface(backdrop: Backdrop, theme: PaperTheme): boolean {
+  const look = pageLook(backdrop, theme);
+  if (look.night) return true;
+  if (look.paper === "transparent") return false;
+  return relativeLuminance(look.paper) < 0.35;
+}
+
+/**
  * The paper rulings of contracts/api.md §1, taken from GoodNotes' own template
  * picker. Re-exported from the model so callers of this module keep working;
  * the model is the single definition.

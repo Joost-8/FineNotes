@@ -35,6 +35,7 @@
  */
 
 import { setIcon } from "obsidian";
+import { applySwatchRim } from "./color-picker";
 import { t } from "../i18n/translate";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
@@ -178,6 +179,11 @@ export class MorePanel {
     this.el.dataset.ignoreSwipe = "true";
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-labelledby", this.titleId);
+    this.el.createDiv({
+      cls: "goodobsidian-more-title",
+      text: t("common.more"),
+      attr: { id: this.titleId },
+    });
     this.body = this.el.createDiv({ cls: "goodobsidian-more-body" });
     this.keyboard = new DialogKeyboard(this.body);
     this.render();
@@ -203,11 +209,6 @@ export class MorePanel {
 
   private render(): void {
     const { page, actions } = this;
-    this.body.createDiv({
-      cls: "goodobsidian-more-title",
-      text: t("common.more"),
-      attr: { id: this.titleId },
-    });
 
     // The tool bar never scrolls: what did not fit on it is first here.
     const folded = page.folded ?? [];
@@ -374,11 +375,14 @@ export class MorePanel {
     if (present) {
       this.row(view, { icon: "presentation", text: t("view.morePanel.present"), run: present });
     }
-    this.row(view, {
+    const darkBtn = this.row(view, {
       icon: page.darkPages ? "sun" : "moon",
       text: page.darkPages ? t("view.morePanel.lightPages") : t("view.morePanel.darkPages"),
+      cls: "is-switch",
       run: () => actions.toggleDarkPages(),
     });
+    darkBtn.setAttribute("role", "switch");
+    darkBtn.setAttribute("aria-checked", String(page.darkPages));
     if (page.darkPages) this.darkPdfRow(view);
     this.deskRow(view);
     this.fingerDrawRow(view);
@@ -546,13 +550,13 @@ export class MorePanel {
         setIcon(button, "contrast");
       } else {
         // Custom wears a rainbow ring: a colour to pick, not one more grey.
+        const discColor =
+          choice === "light" ? LIGHT_DESK_DISC : choice === "dark" ? DARK_DESK_DISC : desk.color;
         const disc = button.createSpan({
           cls: `goodobsidian-more-desk-disc${choice === "custom" ? " is-custom" : ""}`,
         });
-        disc.setCssProps({
-          "--gob-desk-disc":
-            choice === "light" ? LIGHT_DESK_DISC : choice === "dark" ? DARK_DESK_DISC : desk.color,
-        });
+        disc.setCssProps({ "--gob-desk-disc": discColor });
+        if (choice !== "custom") applySwatchRim(button, discColor, row);
       }
       if (choice === "custom") {
         const input = button.createEl("input", {
@@ -669,7 +673,11 @@ export class MorePanel {
    */
   private place(): void {
     const r = this.anchor.getBoundingClientRect();
-    const width = Math.min(PANEL_WIDTH, winOf(this.el).innerWidth - 16);
+    const win = winOf(this.el);
+    const desktop =
+      !docOf(this.el).body.hasClass("is-mobile") &&
+      (win.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false);
+    const width = Math.min(PANEL_WIDTH, win.innerWidth - 16);
     const { side, box } = menuAnchor(this.anchor);
     if (side !== "down") {
       const room = { width: winOf(this.el).innerWidth, height: winOf(this.el).innerHeight };
@@ -686,7 +694,7 @@ export class MorePanel {
       left: `${left}px`,
       top: `${top}px`,
       width: `${width}px`,
-      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - menuDrop(this.el) - 8)}px`,
+      maxHeight: `${Math.max(160, win.innerHeight - top - menuDrop(this.el) - (desktop ? 56 : 8))}px`,
     });
   }
 

@@ -1300,9 +1300,11 @@ export function shownPaperTheme(
   obsidianDark: boolean,
 ): PaperTheme {
   const dark = pagesAreDark(settings.pageAppearance, obsidianDark);
-  // "With the pages" sets them apart: dark pages lie on the grey desk light
-  // ones do, not on their own nearly black one (Joost, 2026-10-31).
-  const desk = deskColorOf(settings) ?? (dark ? LIGHT_PAPER.desk : null);
+  // In light Obsidian, light pages on "With the pages" sit on the soft light
+  // desk so white paper and dark covers alike avoid a pitch-black frame. Dark
+  // pages, dark Obsidian and explicit Desk choices keep theirs.
+  const desk =
+    deskColorOf(settings) ?? (dark ? LIGHT_PAPER.desk : obsidianDark ? null : LIGHT_DESK);
   return withDesk(paperTheme(dark, settings.invertPdfPages === false), desk);
 }
 

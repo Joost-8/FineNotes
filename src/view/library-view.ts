@@ -122,6 +122,7 @@ import {
   extensionLabel,
   fileEntry,
   fileIcon,
+  folderSubtitle,
   hoistSingles,
   folderOf,
   notePreviewText,
@@ -244,7 +245,7 @@ const ALL_FOLDED_KEY = "finenotes-library-all-folded";
 const TOP_FOLDED_KEY = "finenotes-library-top-folded";
 
 /** How many notebooks the Continue strip shows. */
-const CONTINUE_COUNT = 3;
+const CONTINUE_COUNT = 4;
 /** How many notebooks the Recent row shows, after the Continue card's. */
 const RECENT_COUNT = 6;
 
@@ -2079,18 +2080,14 @@ export class LibraryView extends ItemView {
     info.createDiv({
       cls: "goodobsidian-library-when",
       text: [
-        entry.folder === ""
-          ? ""
-          : crumbs(entry.folder)
-              .map((c) => c.name)
-              .join(" › "),
+        folderSubtitle(entry.folder, entry.title),
         progress ? t("notebooks.home.pageOf", { page: progress.page, total: progress.of }) : "",
         whenText(entry.edited, Date.now()),
       ]
         .filter(Boolean)
         .join(" · "),
     });
-    if (progress) {
+    if (progress && progress.of > 1) {
       const track = info.createDiv({ cls: "goodobsidian-library-progress" });
       track.createDiv().style.width = `${Math.round(progress.ratio * 100)}%`;
     }
@@ -2112,6 +2109,7 @@ export class LibraryView extends ItemView {
     // Shown 220 px high, so at most ~300 px wide (a landscape page): drawn that wide.
     if (file) this.pagePicture(sheet, file, index, 300);
     if (more.length > 0) {
+      hero.addClass("has-more");
       const side = hero.createDiv({ cls: "goodobsidian-library-hero-more" });
       for (const next of more) this.card(side, next, left[next.path]?.index);
     }
@@ -2210,12 +2208,9 @@ export class LibraryView extends ItemView {
     shown.addClass("is-in-preview");
     const info = top.createDiv({ cls: "goodobsidian-library-preview-info" });
     info.createDiv({ cls: "goodobsidian-library-hero-name", text: entry.title });
+    const place = folderSubtitle(entry.folder, entry.title);
     const facts = [
-      entry.folder === ""
-        ? t("notebooks.home.title")
-        : crumbs(entry.folder)
-            .map((c) => c.name)
-            .join(" › "),
+      place === "" ? t("notebooks.home.title") : place,
       entry.pages > 0 ? tn("notebooks.home.pageCount", entry.pages) : "",
       whenText(entry.edited, Date.now()),
     ].filter(Boolean);

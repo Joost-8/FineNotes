@@ -84,7 +84,7 @@ import type { BackdropPainter, ImagePainter } from "../canvas/renderer";
 import { renderPageThumbnail } from "../canvas/renderer";
 import { orderVisibleThumbnails } from "../canvas/thumbnail-raster";
 import { type PageTexts, furnitureText } from "../model/furniture";
-import type { PaperTheme } from "../canvas/backdrop";
+import { LIGHT_PAPER, type PaperTheme, isDarkPageSurface } from "../canvas/backdrop";
 import { type InkDocument, type Page, isCoverRuling } from "../model/document";
 import { boardDrawing, boardThumbBox, isBoardPage } from "../model/board";
 import { withShownLayers } from "../model/layers";
@@ -1219,11 +1219,16 @@ export class PageSidebar {
     const filtered = filter !== "all";
     this.filterLabel.setText(filterInfo(filter).label);
     this.filterChip.toggleClass("is-filtered", filtered);
+    const paper = this.render.paper ?? LIGHT_PAPER;
     let shown = 0;
     this.thumbs.forEach((view, index) => {
       const page = pages[index];
       const marked = page?.bookmarked === true;
       view.ribbon.toggleClass("is-outline", !marked);
+      view.ribbon.toggleClass(
+        "is-on-dark",
+        page !== undefined && isDarkPageSurface(page.backdrop, paper),
+      );
       view.ribbon.setAttribute(
         "title",
         marked ? t("view.sidebar.removeBookmark") : t("view.sidebar.bookmarkPage"),
@@ -1242,6 +1247,15 @@ export class PageSidebar {
   /** Paper theme or ink options changed: repaint every thumbnail. */
   setRenderOptions(render: PageSidebarRenderOptions): void {
     this.render = render;
+    const pages = this.doc?.pages ?? [];
+    const paper = render.paper ?? LIGHT_PAPER;
+    this.thumbs.forEach((view, index) => {
+      const page = pages[index];
+      view.ribbon.toggleClass(
+        "is-on-dark",
+        page !== undefined && isDarkPageSurface(page.backdrop, paper),
+      );
+    });
     this.invalidate();
   }
 

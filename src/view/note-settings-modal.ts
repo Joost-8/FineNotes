@@ -313,7 +313,7 @@ export class NoteSettingsModal extends Modal {
     if (info.cover) swatch.setCssStyles({ backgroundColor: info.cover });
     else swatch.addClass("is-plain");
     const paint = this.host.paintCover;
-    if (info.cover && paint) {
+    if (paint) {
       const canvas = swatch.createEl("canvas", { cls: "goodobsidian-ns-cover-page" });
       void paint(canvas, COVER_WIDTH)
         .then((painted) => swatch.toggleClass("is-painted", painted))
@@ -335,9 +335,9 @@ export class NoteSettingsModal extends Modal {
       },
     });
     field.value = info.name;
-    // As wide as the name, so the pencil sits right after it.
+    // As wide as the name, so the pencil sits snugly right after it.
     const fit = (): void => {
-      field.size = Math.max(4, Array.from(field.value).length + 1);
+      field.size = Math.max(4, Array.from(field.value).length - 2);
     };
     fit();
     field.addEventListener("input", fit);
@@ -354,6 +354,14 @@ export class NoteSettingsModal extends Modal {
     });
     onEnterKey(field, () => field.blur());
     this.keyboard.watch(field, card);
+    // Avoid Obsidian's post-open auto-focus putting a purple ring on the rename field until clicked.
+    this.modalEl.tabIndex = -1;
+    requestAnimationFrame(() => {
+      if (this.modalEl.isConnected && field.ownerDocument.activeElement === field) {
+        field.blur();
+        this.modalEl.focus({ preventScroll: true });
+      }
+    });
 
     const facts: string[] = [];
     if (!this.host.single) facts.push(tn("notebooks.noteSettings.pages", info.pages));

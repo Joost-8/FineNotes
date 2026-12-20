@@ -24,6 +24,7 @@ import {
   drawSyntheticRules,
   fillPaper,
   inkShade,
+  isDarkPageSurface,
   pageLook,
   paperTheme,
   resolveSpacing,
@@ -894,5 +895,19 @@ describe("swatchesNight", () => {
   it("follows the theme before a page is shown", () => {
     expect(swatchesNight(undefined, DARK_PAPER)).toBe(true);
     expect(swatchesNight(undefined, LIGHT_PAPER)).toBe(false);
+  });
+});
+
+describe("isDarkPageSurface", () => {
+  it("flags dark covers and dark paper, and leaves light paper and pale covers clear", () => {
+    expect(isDarkPageSurface({ kind: "blank" }, LIGHT_PAPER)).toBe(false);
+    expect(isDarkPageSurface({ kind: "blank", paperColor: "#fbf8ed" }, LIGHT_PAPER)).toBe(false);
+    expect(isDarkPageSurface({ kind: "cover-gradient", paperColor: "#1f3a5f" }, LIGHT_PAPER)).toBe(
+      true,
+    );
+    expect(isDarkPageSurface({ kind: "cover-gradient", paperColor: "#e8e0cf" }, LIGHT_PAPER)).toBe(
+      false,
+    );
+    expect(isDarkPageSurface({ kind: "blank" }, DARK_PAPER)).toBe(true);
   });
 });

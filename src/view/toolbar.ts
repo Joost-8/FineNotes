@@ -3403,7 +3403,7 @@ export class Toolbar {
     const colorRow = this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-colors");
     if (colorRow) this.colorRowScroll = colorRow.scrollLeft;
     this.optionsEl.empty();
-    this.optionsEl.removeClass("has-one-width");
+    this.optionsEl.removeClass("has-one-width", "has-pen-types");
     this.colorSwatches.clear();
     this.widthButtons.clear();
     this.widthButtonSizes.clear();
@@ -3486,6 +3486,7 @@ export class Toolbar {
     const oneWidth =
       penWidthsShown({ upright, roomy, edge }) === "one" && (upright || this.penRowShown());
     this.optionsEl.toggleClass("has-one-width", oneWidth && !folded);
+    this.optionsEl.toggleClass("has-pen-types", this.penRowShown());
     this.buildPenRow(upright);
     // The rest of the old pen menu: the laser pointer, the pen's settings and
     // the pen gestures. A practice sheet has none of them.
@@ -3493,7 +3494,7 @@ export class Toolbar {
       this.chevron(t("toolbar.penOptions"), (button) => this.openPenMenu(button));
     }
 
-    this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
+    this.optionsEl.createDiv({ cls: "goodobsidian-sep goodobsidian-pen-break" });
 
     if (oneWidth) {
       const width = this.state.size;
@@ -3894,22 +3895,11 @@ export class Toolbar {
     };
     const start = make(-1);
     const end = make(1);
-    row.after(start, end);
+    row.before(start);
+    row.after(end);
     return (ends) => {
       start.toggleClass("is-hidden", !ends.start);
       end.toggleClass("is-hidden", !ends.end);
-      // The row's own box in the pill, which both share as offset parent.
-      const x = row.offsetLeft;
-      const y = row.offsetTop;
-      const w = row.offsetWidth;
-      const h = row.offsetHeight;
-      if (upright) {
-        start.setCssStyles({ left: `${x + w / 2}px`, top: `${y}px` });
-        end.setCssStyles({ left: `${x + w / 2}px`, top: `${y + h}px` });
-      } else {
-        start.setCssStyles({ left: `${x}px`, top: `${y + h / 2}px` });
-        end.setCssStyles({ left: `${x + w}px`, top: `${y + h / 2}px` });
-      }
     };
   }
 
@@ -4158,10 +4148,12 @@ export class Toolbar {
     this.colorRowWatch?.disconnect();
     this.colorRowWatch = null;
     if (typeof ResizeObserver !== "undefined") {
-      let width = row.clientWidth;
+      let width = this.optionsEl.clientWidth;
       this.colorRowWatch = sizeObserver(row, () => {
-        if (row.clientWidth === width) return;
-        width = row.clientWidth;
+        // Paging changes the space taken by the arrows. Only a resized pill
+        // should bring the selected colour back into view.
+        if (this.optionsEl.clientWidth === width) return fade();
+        width = this.optionsEl.clientWidth;
         showChosen();
       });
       this.colorRowWatch.observe(row);
@@ -7588,7 +7580,11 @@ export class Toolbar {
     const room = Math.max(0, hostBox.width - 2 * EDGE_INSET);
     popover.setCssProps({ "--gob-popover-room": `${Math.round(room)}px` });
     const centre = anchorBox.left - hostBox.left + anchorBox.width / 2;
-    const shift = sideLift(centre, popover.offsetWidth, EDGE_INSET, hostBox.width - EDGE_INSET);
+    const minLeft =
+      !this.optionsEl.hasClass("is-upright") && this.optionsEl.contains(anchor)
+        ? Math.max(EDGE_INSET, this.optionsEl.getBoundingClientRect().left - hostBox.left)
+        : EDGE_INSET;
+    const shift = sideLift(centre, popover.offsetWidth, minLeft, hostBox.width - EDGE_INSET);
     // A popover with an arrow keeps it pointing at the anchor.
     popover.setCssProps({ "--gob-popover-arrow": `${Math.round(-shift)}px` });
     popover.setCssStyles({ left: `${Math.round(centre + shift)}px` });

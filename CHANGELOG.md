@@ -22,6 +22,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A closer fit with Obsidian**: the desktop More menu is more compact, Home keeps its rounded cards, shows longer notebook names and fits the page preview beside the notebook in smaller windows, and Welcome and New notebook use matching controls. Light mode now puts white pages on a pale grey desk by default. Bookmarks are easier to see on dark covers.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
 - **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
@@ -47,6 +48,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Narrow pen colour palette**: mouse scroll arrows now sit beside the colour row instead of over its swatches, keeping all five default colours reachable at narrow desktop widths. In narrow windows, floating pen options wrap so the colours stay in view.
+- After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.

@@ -12,6 +12,7 @@
  */
 
 import { setIcon } from "obsidian";
+import { applySwatchRim } from "./color-picker";
 import {
   type CoverRuling,
   type PageGeometry,
@@ -178,6 +179,7 @@ export class CoverPicker {
       swatch.createSpan({ cls: "goodobsidian-cover-swatch-dot" }).setCssStyles({
         background: color.color,
       });
+      applySwatchRim(swatch, color.color, this.colorRow);
       swatch.setAttribute("aria-label", color.label);
       swatch.setAttribute("title", color.label);
       swatch.addEventListener("click", () => {

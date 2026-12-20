@@ -9,7 +9,11 @@
  * here can tell the bubble from a refusal, so both end the same way.
  */
 
+import { InkClipboard } from "../model/clipboard";
 import { cleanPastedText, clipboardHidSomething, pickClipboardType } from "./paste-choice";
+
+/** Editable selection shared by all notebooks in this window. */
+export const clipboard = new InkClipboard();
 
 /** What the system clipboard held, as the press menu pastes it. */
 export type SystemPaste =
@@ -24,6 +28,7 @@ export type SystemPaste =
 
 /** Told each time FineNotes writes text to the system clipboard. */
 const textWritten = new Set<() => void>();
+onSystemTextWritten(() => clipboard.noteSystemCopy());
 
 /** Call `listener` whenever {@link writeSystemText} succeeds; returns the unsubscribe. */
 export function onSystemTextWritten(listener: () => void): () => void {

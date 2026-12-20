@@ -6226,11 +6226,11 @@ export class InkView extends TextFileView {
       setReadOnly: (on) => apply(new SetReadOnly(on)),
       info: () => this.notebookInfo(),
       rename: (name) => this.renameNotebook(name),
-      // The first page as the sidebar shows it: the cover with its title.
+      // The first page as the sidebar shows it: cover or first page preview.
       paintCover: async (canvas, cssWidth) => {
         const doc = this.surface?.document ?? this.doc;
         const page = doc.pages[0];
-        if (!page || !coverColorOfDocument(doc)) return false;
+        if (!page) return false;
         await paintPagePreview(
           canvas,
           page,

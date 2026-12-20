@@ -107,24 +107,39 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
       swatch(row, hex, shown(hex), sameColor(hex, options.current), tap, () => options.onPick(hex));
     }
   }
-  const grid = body.createDiv({ cls: "goodobsidian-color-grid" });
-  presets.push(grid);
+  // Row 1: 7 neutrals ordered dark-to-light, followed by 3 full rows of 7 chromatic hues.
+  const neutrals = body.createDiv({ cls: "goodobsidian-color-grid" });
+  presets.push(neutrals);
   if (options.allowNone) {
-    const none = swatch(grid, null, null, options.current === null, tap, () =>
+    const none = swatch(neutrals, null, null, options.current === null, tap, () =>
       options.onPick(null),
     );
     none.addClass("is-none");
     none.setAttribute("aria-label", t("toolbar.color.none"));
     none.setAttribute("title", t("toolbar.color.none"));
   }
-  for (const color of [...COMMON_COLORS, ...(options.extra ?? [])]) {
+  const neutralRow = options.allowNone
+    ? ["#000000", "#1a1a1a", "#495057", "#868e96", "#ced4da", "#ffffff"]
+    : ["#000000", "#1a1a1a", "#495057", "#6c757d", "#868e96", "#ced4da", "#ffffff"];
+  for (const color of neutralRow) {
+    const hex = parseHexColor(color);
+    if (!hex || offered.includes(hex)) continue;
+    offered.push(hex);
+    swatch(neutrals, hex, shown(hex), sameColor(hex, options.current), tap, () => options.onPick(hex));
+  }
+  const grid = body.createDiv({ cls: "goodobsidian-color-grid" });
+  presets.push(grid);
+  for (const color of COMMON_COLORS.slice(5)) {
     const hex = parseHexColor(color);
     if (!hex || offered.includes(hex)) continue;
     offered.push(hex);
     swatch(grid, hex, shown(hex), sameColor(hex, options.current), tap, () => options.onPick(hex));
   }
 
-  const recent = options.recent.filter((c) => !offered.includes(c));
+  const extras = (options.extra ?? []).flatMap((c) => parseHexColor(c) ?? []);
+  const recent = [...extras, ...options.recent].filter(
+    (c, i, all) => !offered.includes(c) && all.indexOf(c) === i,
+  );
   if (recent.length > 0) {
     presets.push(
       body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.color.recent") }),
@@ -344,6 +359,10 @@ function swatch(
   }
   button.toggleClass("is-active", active);
   button.setAttribute("aria-pressed", String(active));
+  if (active && color) {
+    disc.setCssStyles({ color: contrastMark(shown ?? color) });
+    setIcon(disc, "check");
+  }
   applySwatchRim(button, shown, parent);
   tap(button, onPick);
   return button;

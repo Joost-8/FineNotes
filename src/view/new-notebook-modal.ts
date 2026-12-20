@@ -165,7 +165,7 @@ export class NewNotebookModal extends Modal {
 
   override onOpen(): void {
     this.modalEl.addClass("goodobsidian-newnb-modal", "goodobsidian-dialog");
-    this.containerEl.addClass("goodobsidian-newnb-container");
+    this.containerEl.addClass("goodobsidian-newnb-container", "goodobsidian-dialog-container");
     // Our own ✕ in the header is the way out. The stylesheet hides Obsidian's
     // ✕ too, but on the iPad it still showed, on top of the header: remove it
     // outright, and again whenever it comes back, in case Obsidian adds it
@@ -195,9 +195,15 @@ export class NewNotebookModal extends Modal {
     // WebKit scrolled the window to "reveal" the title and left it scrolled
     // after the dialog closed: the new notebook opened pushed off the screen.
     if (this.titleInput && !Platform.isMobile) {
-      this.openScroll = captureScroll(this.titleInput);
+      const input = this.titleInput;
+      this.openScroll = captureScroll(input);
       this.pendingScroll = this.openScroll;
-      this.titleInput.focus({ preventScroll: true });
+      input.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        if (input.isConnected && input.ownerDocument.activeElement === this.boardToggle) {
+          input.focus({ preventScroll: true });
+        }
+      });
     }
   }
 
@@ -246,16 +252,10 @@ export class NewNotebookModal extends Modal {
   // --- Sections ---------------------------------------------------------------
 
   /**
-   * Create on the left, the title in the middle; on the right "New board"
-   * (the ∞), a symbol with its name, and a round ✕ that closes. Pages are
-   * joined in the notebook's own settings (the gear), not here.
+   * Title on the left, mode toggle ("New board"), primary Create action and
+   * quiet close icon grouped on the right. Sticky so Create never scrolls away.
    */
   private buildHeader(header: HTMLElement): void {
-    const create = header.createEl("button", {
-      cls: "mod-cta",
-      text: t("notebooks.newNotebook.create"),
-    });
-    create.addEventListener("click", () => this.create());
     this.heading = header.createDiv({
       cls: "goodobsidian-newnb-heading",
       text: t("notebooks.newNotebook.heading"),
@@ -272,6 +272,11 @@ export class NewNotebookModal extends Modal {
       this.syncKind();
     });
     this.boardToggle = board;
+    const create = end.createEl("button", {
+      cls: "mod-cta",
+      text: t("notebooks.newNotebook.create"),
+    });
+    create.addEventListener("click", () => this.create());
     const close = end.createEl("button", {
       cls: "goodobsidian-newnb-close clickable-icon",
       attr: { type: "button", "aria-label": t("common.close") },

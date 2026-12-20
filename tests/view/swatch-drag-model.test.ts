@@ -89,4 +89,24 @@ describe("pageScroll", () => {
   it("stays put in a row with nothing hidden", () => {
     expect(pageScroll(0, 200, 180, 1, 14)).toBe(0);
   });
+
+  it("reaches every 36 px swatch in a narrow 5-colour row when arrows sit beside it", () => {
+    const swatch = 36;
+    const total = swatch * 6; // 5 swatches + add button
+    for (const startWidth of [84, 108, 144, 180]) {
+      const seen = new Set<number>();
+      let scroll = 0;
+      for (let step = 0; step < 6; step++) {
+        const ends = hiddenEnds(scroll, step === 0 ? startWidth : startWidth - 24, total);
+        const width = startWidth - (ends.start ? 24 : 0) + (ends.end ? 0 : 24);
+        for (let i = 0; i < 5; i++) {
+          const center = i * swatch + swatch / 2;
+          if (center > scroll && center < scroll + width) seen.add(i);
+        }
+        if (!ends.end) break;
+        scroll = pageScroll(scroll, width, total, 1, 14);
+      }
+      expect([...seen].sort()).toEqual([0, 1, 2, 3, 4]);
+    }
+  });
 });

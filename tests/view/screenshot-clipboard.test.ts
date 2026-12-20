@@ -5,6 +5,9 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { clipboard } from "../../src/view/system-clipboard";
+import { inkFirst } from "../../src/view/paste-choice";
+
 vi.mock("obsidian", () => import("./fake-obsidian"));
 vi.mock("../../src/view/image-import", () => ({
   decodeToCanvas: vi.fn(),
@@ -20,6 +23,39 @@ class FakeClipboardItem {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("writePngToClipboard", () => {
+  it.each(["success", "failure", "newer ink"])(
+    "copies a screenshot after ink: %s",
+    async (outcome) => {
+      vi.stubGlobal("ClipboardItem", FakeClipboardItem);
+      vi.stubGlobal("navigator", {
+        clipboard: {
+          write: async () => {
+            if (outcome === "failure") throw new Error("refused");
+          },
+        },
+      });
+      function copyInk(): void {
+        clipboard.put(
+          {
+            strokes: [{ id: "s1", tool: "pen", color: "#000000", size: 1, pts: [0, 0, 0.5] }],
+            images: [],
+            textBoxes: [],
+          },
+          { minX: 0, minY: 0, maxX: 1, maxY: 1 },
+        );
+        clipboard.noteOwnPng("ink", clipboard.version);
+      }
+      copyInk();
+      const result = writePngToClipboard(
+        Promise.resolve(new Blob(["page"], { type: "image/png" })),
+      );
+      if (outcome === "newer ink") copyInk();
+      expect(await result).toBe(outcome !== "failure");
+      expect(inkFirst(clipboard.canPaste(), clipboard.leftSinceCopy)).toBe(outcome !== "success");
+      expect(clipboard.ownPngFingerprint).toBe(outcome === "success" ? null : "ink");
+    },
+  );
+
   it("hands the clipboard an image/png item holding the promise, and reports success", async () => {
     const write = vi.fn(async () => undefined);
     vi.stubGlobal("navigator", { clipboard: { write } });
