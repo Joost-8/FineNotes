@@ -590,7 +590,7 @@ import {
   SetImageOpacity,
   canReorderImage,
 } from "../model/image-commands";
-import { InkClipboard, pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
+import { pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
 import {
   type NoteFrame,
   MoveNoteInk,
@@ -785,7 +785,7 @@ import { cleanPastedText, imageFileOf, inkFirst, pastedTextOrigin } from "./past
 import {
   canReadSystemClipboard,
   clearSystemClipboard,
-  onSystemTextWritten,
+  clipboard,
   writeSelectionText,
   readSystemClipboard,
   writeSystemText,
@@ -1784,14 +1784,6 @@ const EMPTY_LASSO_FADE_MS = 300;
 const EMPTY_LASSO_PILL_OFFSET_PX = 12;
 /** How far in from a locked picture's top-right corner its lock badge sits, screen px. */
 const LOCK_BADGE_INSET_PX = 18;
-
-/**
- * The plugin's clipboard (Cut, Copy, Paste): one for every notebook open in
- * this Obsidian window, so ink copied in one note pastes into another.
- */
-const clipboard = new InkClipboard();
-// Text FineNotes copies (Copy text, a page link) is newer than any ink held.
-onSystemTextWritten(() => clipboard.noteSystemCopy());
 
 /**
  * A move, resize, stretch or rotate of the selected image, from pointerdown
@@ -17815,7 +17807,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * A paste event reached the host. The plugin's clipboard is pasted — unless
    * the system clipboard holds a picture or text and is likely the fresher of
    * the two (the plugin's is empty, the app was left since it was filled, or
-   * FineNotes copied text since); then a picture goes to the host's
+   * FineNotes copied text or a screenshot since); then a picture goes to the host's
    * `onPasteImage`, and text becomes a text box on the page in view. Text
    * fields keep their own pastes. Returns whether the paste was taken.
    */
