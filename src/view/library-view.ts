@@ -245,7 +245,7 @@ const ALL_FOLDED_KEY = "finenotes-library-all-folded";
 const TOP_FOLDED_KEY = "finenotes-library-top-folded";
 
 /** How many notebooks the Continue strip shows. */
-const CONTINUE_COUNT = 4;
+const CONTINUE_COUNT = 3;
 /** How many notebooks the Recent row shows, after the Continue card's. */
 const RECENT_COUNT = 6;
 
@@ -2080,14 +2080,18 @@ export class LibraryView extends ItemView {
     info.createDiv({
       cls: "goodobsidian-library-when",
       text: [
-        folderSubtitle(entry.folder, entry.title),
+        entry.folder === ""
+          ? ""
+          : crumbs(entry.folder)
+              .map((c) => c.name)
+              .join(" › "),
         progress ? t("notebooks.home.pageOf", { page: progress.page, total: progress.of }) : "",
         whenText(entry.edited, Date.now()),
       ]
         .filter(Boolean)
         .join(" · "),
     });
-    if (progress && progress.of > 1) {
+    if (progress) {
       const track = info.createDiv({ cls: "goodobsidian-library-progress" });
       track.createDiv().style.width = `${Math.round(progress.ratio * 100)}%`;
     }
@@ -2109,7 +2113,6 @@ export class LibraryView extends ItemView {
     // Shown 220 px high, so at most ~300 px wide (a landscape page): drawn that wide.
     if (file) this.pagePicture(sheet, file, index, 300);
     if (more.length > 0) {
-      hero.addClass("has-more");
       const side = hero.createDiv({ cls: "goodobsidian-library-hero-more" });
       for (const next of more) this.card(side, next, left[next.path]?.index);
     }

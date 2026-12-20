@@ -515,7 +515,6 @@ body:not(.is-mobile) .goodobsidian-view {
 
 .theme-dark .goodobsidian-options {
   border-color: rgba(255, 255, 255, 0.12);
-  background: var(--background-secondary);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
 }
 
@@ -17753,8 +17752,8 @@ body:not(.is-phone) .modal.goodobsidian-move-modal {
   box-sizing: border-box;
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
-  background: var(--background-secondary);
-  color: var(--text-muted);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
   font-size: 9px;
   font-weight: 600;
   line-height: 12px;
@@ -17765,10 +17764,9 @@ body:not(.is-phone) .modal.goodobsidian-move-modal {
 }
 .goodobsidian-toolbar button[data-folded-count].has-mark::before {
   width: auto;
-  border-color: transparent;
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-  box-shadow: 0 0 0 1.5px var(--gob-bar-bg);
+  box-shadow:
+    0 0 0 2px var(--background-primary),
+    0 0 0 3.5px var(--interactive-accent);
 }
 
 .goodobsidian-more .goodobsidian-more-row.has-mark .goodobsidian-more-label::after,
@@ -20589,6 +20587,11 @@ button.goodobsidian-library-star:active {
   border-radius: 2px;
   background: var(--interactive-accent);
 }
+.goodobsidian-library-empty button.mod-cta {
+  border-radius: var(--gob-radius-pill);
+  padding-inline: 16px;
+  box-shadow: none;
+}
 .goodobsidian-library-empty {
   display: flex;
   flex-direction: column;
@@ -21020,22 +21023,15 @@ button.goodobsidian-library-rail-row.is-drop {
 }
 .goodobsidian-library-hero {
   display: grid;
-  grid-template-columns: 132px auto minmax(180px, 1fr);
-  grid-template-areas: "cover page info";
-  gap: 18px;
-  align-items: center;
   max-width: 1040px;
   margin-inline: auto;
+  grid-template-columns: 140px minmax(200px, 1fr) minmax(0, 300px) auto;
+  grid-template-areas: "cover info page more";
+  gap: 20px;
+  align-items: end;
   padding: 16px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-l, 12px);
+  border-radius: 16px;
   background: var(--background-secondary);
-}
-.goodobsidian-library-hero.has-more {
-  grid-template-columns: 124px auto minmax(150px, 1fr);
-  grid-template-areas:
-    "cover page info"
-    "more more more";
 }
 .goodobsidian-library-hero > .goodobsidian-library-card {
   grid-area: cover;
@@ -21057,15 +21053,6 @@ button.goodobsidian-library-rail-row.is-drop {
   overflow: hidden;
   white-space: normal;
 }
-.goodobsidian-library-hero-info .goodobsidian-library-progress {
-  max-width: 360px;
-}
-.goodobsidian-library-empty button.mod-cta,
-.goodobsidian-library-hero-info button.mod-cta {
-  border-radius: var(--gob-radius-pill);
-  padding-inline: 16px;
-  box-shadow: none;
-}
 .goodobsidian-library-hero-info button.mod-cta {
   align-self: flex-start;
   margin-top: 10px;
@@ -21084,49 +21071,17 @@ button.goodobsidian-library-rail-row.is-drop {
 /* The whole page at a fixed height, as wide as its shape makes it: never a cropped band. */
 .goodobsidian-library-hero-page {
   grid-area: page;
-  justify-self: end;
-  height: 176px;
-  min-width: 112px;
-  max-width: 240px;
+  justify-self: start;
+  height: 220px;
+  min-width: 120px;
+  max-width: 100%;
   overflow: hidden;
-  border: 1px solid var(--background-modifier-border);
   border-radius: 6px;
   background: #fff;
   box-shadow:
     0 0 0 0.5px rgba(0, 0, 0, 0.12),
     0 6px 14px -4px rgba(0, 0, 0, 0.28);
   cursor: pointer;
-}
-
-.theme-light .goodobsidian-library-cover.is-note button.goodobsidian-library-star {
-  background: rgba(0, 0, 0, 0.06);
-  border-color: var(--background-modifier-border);
-  color: var(--text-muted);
-}
-.theme-light .goodobsidian-library-cover:not(.is-folder) {
-  box-shadow:
-    0 2px 6px rgba(0, 0, 0, 0.08),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
-}
-.theme-light .goodobsidian-library-hero-page {
-  border-color: rgba(0, 0, 0, 0.16);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-.theme-dark .goodobsidian-library-hero-page {
-  filter: brightness(0.9);
-  border-color: rgba(255, 255, 255, 0.16);
-}
-
-.theme-dark .goodobsidian-library-cover:not(.is-folder) {
-  box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 6px 14px -4px rgba(0, 0, 0, 0.45);
-}
-
-.goodobsidian-library-card
-  .goodobsidian-library-cover:not(.is-pdf)
-  .goodobsidian-library-cover-title {
-  display: none;
 }
 .goodobsidian-library-page-canvas {
   display: block;
@@ -21139,33 +21094,66 @@ button.goodobsidian-library-rail-row.is-drop {
 }
 .goodobsidian-library-hero-more {
   grid-area: more;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  display: flex;
   gap: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--background-modifier-border);
+  align-self: end;
+  padding-left: 18px;
+  border-left: 1px solid var(--background-modifier-border);
 }
-/* Compact pane: pair the cover and page preview above the full-width title and Continue button. */
-@container gob-body (max-width: 480px) {
+.goodobsidian-library-hero-more > .goodobsidian-library-card {
+  width: 92px;
+}
+/* Not wide enough for four: the next reads go below, in a row. */
+@container gob-body (max-width: 1000px) {
   .goodobsidian-library-hero {
-    grid-template-columns: 104px minmax(0, 1fr);
+    grid-template-columns: 130px minmax(200px, 1fr) minmax(0, 280px);
     grid-template-areas:
-      "cover page"
-      "info info";
-    align-items: end;
-    gap: 14px;
+      "cover info page"
+      "more more more";
   }
-  .goodobsidian-library-hero.has-more {
+  .goodobsidian-library-hero-more {
+    padding: 14px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+}
+/* Narrow: the page under the cover and its name. */
+@container gob-body (max-width: 640px) {
+  .goodobsidian-library-hero {
+    grid-template-columns: 110px minmax(0, 1fr);
     grid-template-areas:
-      "cover page"
-      "info info"
+      "cover info"
+      "page page"
       "more more";
   }
   .goodobsidian-library-hero-page {
-    justify-self: start;
-    height: 140px;
-    min-width: 90px;
+    height: 200px;
   }
+}
+
+.theme-light .goodobsidian-library-cover.is-note button.goodobsidian-library-star {
+  background: rgba(0, 0, 0, 0.06);
+  border-color: var(--background-modifier-border);
+  color: var(--text-muted);
+}
+.theme-light .goodobsidian-library-cover:not(.is-folder) {
+  box-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.08),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.theme-dark .goodobsidian-library-cover:not(.is-folder) {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 6px 14px -4px rgba(0, 0, 0, 0.45);
+}
+
+.goodobsidian-library-card
+  .goodobsidian-library-cover:not(.is-pdf)
+  .goodobsidian-library-cover-title {
+  display: none;
+}
+
+@container gob-body (max-width: 480px) {
   .goodobsidian-library-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -21657,7 +21645,7 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
   padding: 12px 14px;
   margin-bottom: 8px;
   border-radius: 14px;
-  background: var(--background-secondary);
+  background: hsla(var(--interactive-accent-hsl), 0.12);
 }
 .goodobsidian-welcome-words {
   flex: 1;
