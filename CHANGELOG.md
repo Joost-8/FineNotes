@@ -47,6 +47,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
