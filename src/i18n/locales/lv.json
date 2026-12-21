@@ -1747,7 +1747,6 @@
   "settings.startWith.name": "Sākt ar",
   "settings.startWith.tool": "Rīks",
   "settings.startWith.size": "Svītras izmērs",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Teksta lodziņi, krāsas, laso",
   "settings.writing.more.desktop": "Teksta lodziņi, krāsas, laso, kursors",
   "settings.tool.pen": "Pildspalva",

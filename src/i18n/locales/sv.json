@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Starta med",
   "settings.startWith.tool": "Verktyg",
   "settings.startWith.size": "Strecktjocklek",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Textrutor, färger, lasso",
   "settings.writing.more.desktop": "Textrutor, färger, lasso, markör",
   "settings.tool.pen": "Penna",

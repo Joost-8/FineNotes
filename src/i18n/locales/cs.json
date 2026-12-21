@@ -1952,7 +1952,6 @@
   "settings.startWith.name": "Začít s",
   "settings.startWith.tool": "Nástroj",
   "settings.startWith.size": "Tloušťka tahu",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Textová pole, barvy, laso",
   "settings.writing.more.desktop": "Textová pole, barvy, laso, kurzor",
   "settings.tool.pen": "Pero",

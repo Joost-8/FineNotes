@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Beginnen met",
   "settings.startWith.tool": "Gereedschap",
   "settings.startWith.size": "Lijndikte",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Tekstvakken, kleuren, lasso",
   "settings.writing.more.desktop": "Tekstvakken, kleuren, lasso, cursor",
   "settings.tool.pen": "Pen",

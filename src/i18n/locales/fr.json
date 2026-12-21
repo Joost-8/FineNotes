@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Démarrer avec",
   "settings.startWith.tool": "Outil",
   "settings.startWith.size": "Taille du trait",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Zones de texte, couleurs, lasso",
   "settings.writing.more.desktop": "Zones de texte, couleurs, lasso, curseur",
   "settings.tool.pen": "Stylo",

@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "시작 설정",
   "settings.startWith.tool": "도구",
   "settings.startWith.size": "획 굵기",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "텍스트 상자, 색상, 올가미",
   "settings.writing.more.desktop": "텍스트 상자, 색상, 올가미, 커서",
   "settings.tool.pen": "펜",

@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "Bắt đầu với",
   "settings.startWith.tool": "Công cụ",
   "settings.startWith.size": "Cỡ nét",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Khung văn bản, màu, lasso",
   "settings.writing.more.desktop": "Khung văn bản, màu, lasso, con trỏ",
   "settings.tool.pen": "Bút",

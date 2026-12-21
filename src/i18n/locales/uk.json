@@ -1814,7 +1814,6 @@
   "settings.startWith.name": "Починати з",
   "settings.startWith.tool": "Інструмент",
   "settings.startWith.size": "Товщина штриха",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Текстові поля, кольори, ласо",
   "settings.writing.more.desktop": "Текстові поля, кольори, ласо, курсор",
   "settings.tool.pen": "Ручка",

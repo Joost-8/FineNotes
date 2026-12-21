@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Aloita työkalulla",
   "settings.startWith.tool": "Työkalu",
   "settings.startWith.size": "Viivan koko",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Tekstiruudut, värit, lasso",
   "settings.writing.more.desktop": "Tekstiruudut, värit, lasso, osoitin",
   "settings.tool.pen": "Kynä",

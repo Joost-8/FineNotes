@@ -71,7 +71,11 @@ const HIGHLIGHTER_INK_SCALE: WidthScale = {
   top: { number: TOP_PEN_NUMBER, width: MAX_PEN_WIDTH * HIGHLIGHTER_INK },
 };
 
-/** The scale for strokes on the page: the highlighter's while all of them are its ink. */
+/**
+ * The scale for strokes on the page: the highlighter's while all of them are
+ * its ink. A shape a brush or calligraphy pen snapped keeps no trace of its
+ * pen, so it reads as broad as it is on the pens' scale.
+ */
 export function inkScaleOf(strokes: ReadonlyArray<{ tool: string }>): WidthScale {
   const marker = strokes.length > 0 && strokes.every((s) => s.tool === "highlighter");
   return marker ? HIGHLIGHTER_INK_SCALE : PEN_SCALE;

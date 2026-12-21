@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Comença amb",
   "settings.startWith.tool": "Eina",
   "settings.startWith.size": "Mida del traç",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Quadres de text, colors, llaç",
   "settings.writing.more.desktop": "Quadres de text, colors, llaç, cursor",
   "settings.tool.pen": "Bolígraf",

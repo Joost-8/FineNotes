@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "启动时使用",
   "settings.startWith.tool": "工具",
   "settings.startWith.size": "笔画粗细",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "文本框、颜色、套索",
   "settings.writing.more.desktop": "文本框、颜色、套索、光标",
   "settings.tool.pen": "笔",

@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "เริ่มด้วย",
   "settings.startWith.tool": "เครื่องมือ",
   "settings.startWith.size": "ขนาดเส้น",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "กล่องข้อความ สี แลสโซ",
   "settings.writing.more.desktop": "กล่องข้อความ สี แลสโซ เคอร์เซอร์",
   "settings.tool.pen": "ปากกา",

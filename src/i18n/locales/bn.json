@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "শুরুতে",
   "settings.startWith.tool": "টুল",
   "settings.startWith.size": "স্ট্রোকের আকার",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "টেক্সট বক্স, রং, ল্যাসো",
   "settings.writing.more.desktop": "টেক্সট বক্স, রং, ল্যাসো, কার্সার",
   "settings.tool.pen": "কলম",

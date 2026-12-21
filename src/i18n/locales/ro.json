@@ -1865,7 +1865,6 @@
   "settings.startWith.name": "Începe cu",
   "settings.startWith.tool": "Instrument",
   "settings.startWith.size": "Grosimea liniei",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Casete de text, culori, lasou",
   "settings.writing.more.desktop": "Casete de text, culori, lasou, cursor",
   "settings.tool.pen": "Stilou",

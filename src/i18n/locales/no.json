@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Start med",
   "settings.startWith.tool": "Verktøy",
   "settings.startWith.size": "Strektykkelse",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Tekstbokser, farger, lasso",
   "settings.writing.more.desktop": "Tekstbokser, farger, lasso, peker",
   "settings.tool.pen": "Penn",

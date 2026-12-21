@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "شروع با",
   "settings.startWith.tool": "ابزار",
   "settings.startWith.size": "ضخامت خط",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "کادرهای متن، رنگ‌ها، لاسو",
   "settings.writing.more.desktop": "کادرهای متن، رنگ‌ها، لاسو، نشانگر",
   "settings.tool.pen": "قلم",

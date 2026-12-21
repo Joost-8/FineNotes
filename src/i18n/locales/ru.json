@@ -1952,7 +1952,6 @@
   "settings.startWith.name": "Начинать с",
   "settings.startWith.tool": "Инструмент",
   "settings.startWith.size": "Толщина штриха",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Текстовые поля, цвета, лассо",
   "settings.writing.more.desktop": "Текстовые поля, цвета, лассо, курсор",
   "settings.tool.pen": "Ручка",

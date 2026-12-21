@@ -876,9 +876,9 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
       case "writing":
         return [
           {
-            text: t("settings.writing.status", {
-              tool: toolNames()[settings.defaultTool] ?? toolNames().pen,
-              width: penWidthNumber(settings.defaultTool, settings.defaultSize),
+            text: t("toolbar.savedPen.label", {
+              name: toolNames()[settings.defaultTool] ?? toolNames().pen,
+              number: penWidthNumber(settings.defaultTool, settings.defaultSize),
             }),
           },
           { color: settings.defaultColor },

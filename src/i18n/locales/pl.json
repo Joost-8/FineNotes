@@ -1952,7 +1952,6 @@
   "settings.startWith.name": "Zacznij od",
   "settings.startWith.tool": "Narzędzie",
   "settings.startWith.size": "Grubość linii",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Pola tekstowe, kolory, lasso",
   "settings.writing.more.desktop": "Pola tekstowe, kolory, lasso, kursor",
   "settings.tool.pen": "Pióro",

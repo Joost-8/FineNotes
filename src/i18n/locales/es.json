@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Empezar con",
   "settings.startWith.tool": "Herramienta",
   "settings.startWith.size": "Grosor del trazo",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Cuadros de texto, colores, lazo",
   "settings.writing.more.desktop": "Cuadros de texto, colores, lazo, cursor",
   "settings.tool.pen": "Pluma",

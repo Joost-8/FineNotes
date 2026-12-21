@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "開始時の設定",
   "settings.startWith.tool": "ツール",
   "settings.startWith.size": "線の太さ",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "テキストボックス、色、投げ縄",
   "settings.writing.more.desktop": "テキストボックス、色、投げ縄、カーソル",
   "settings.tool.pen": "ペン",

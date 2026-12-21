@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "Mulai dengan",
   "settings.startWith.tool": "Alat",
   "settings.startWith.size": "Ukuran goresan",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Kotak teks, warna, lasso",
   "settings.writing.more.desktop": "Kotak teks, warna, lasso, kursor",
   "settings.tool.pen": "Pena",

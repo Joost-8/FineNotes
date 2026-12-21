@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Kezdés ezzel",
   "settings.startWith.tool": "Eszköz",
   "settings.startWith.size": "Vonalvastagság",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Szövegdobozok, színek, lasszó",
   "settings.writing.more.desktop": "Szövegdobozok, színek, lasszó, kurzor",
   "settings.tool.pen": "Toll",

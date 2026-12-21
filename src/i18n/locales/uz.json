@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Boshlash",
   "settings.startWith.tool": "Asbob",
   "settings.startWith.size": "Chiziq qalinligi",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Matn qutilari, ranglar, lasso",
   "settings.writing.more.desktop": "Matn qutilari, ranglar, lasso, kursor",
   "settings.tool.pen": "Ruchka",

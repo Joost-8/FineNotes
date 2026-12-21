@@ -2126,7 +2126,6 @@
   "settings.startWith.name": "البدء بـ",
   "settings.startWith.tool": "الأداة",
   "settings.startWith.size": "سماكة الخط",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "مربعات النص، الألوان، التحديد الحر",
   "settings.writing.more.desktop": "مربعات النص، الألوان، التحديد الحر، المؤشر",
   "settings.tool.pen": "القلم",

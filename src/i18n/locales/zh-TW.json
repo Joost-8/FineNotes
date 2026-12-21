@@ -1691,7 +1691,6 @@
   "settings.startWith.name": "起始設定",
   "settings.startWith.tool": "工具",
   "settings.startWith.size": "筆畫粗細",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "文字方塊、顏色、套索",
   "settings.writing.more.desktop": "文字方塊、顏色、套索、游標",
   "settings.tool.pen": "筆",

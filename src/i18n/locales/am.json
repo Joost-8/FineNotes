@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "በዚህ ጀምር",
   "settings.startWith.tool": "መሣሪያ",
   "settings.startWith.size": "የመስመር መጠን",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "የጽሑፍ ሳጥኖች፣ ቀለማት፣ ላሶ",
   "settings.writing.more.desktop": "የጽሑፍ ሳጥኖች፣ ቀለማት፣ ላሶ፣ ጠቋሚ",
   "settings.tool.pen": "ብዕር",

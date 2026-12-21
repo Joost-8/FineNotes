@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "सुरु गर्ने औजार",
   "settings.startWith.tool": "औजार",
   "settings.startWith.size": "रेखाको आकार",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "टेक्स्ट बक्स, रङ, ल्यासो",
   "settings.writing.more.desktop": "टेक्स्ट बक्स, रङ, ल्यासो, कर्सर",
   "settings.tool.pen": "कलम",

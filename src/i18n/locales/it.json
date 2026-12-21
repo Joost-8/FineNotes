@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Inizia con",
   "settings.startWith.tool": "Strumento",
   "settings.startWith.size": "Spessore del tratto",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Caselle di testo, colori, lazo",
   "settings.writing.more.desktop": "Caselle di testo, colori, lazo, cursore",
   "settings.tool.pen": "Penna",

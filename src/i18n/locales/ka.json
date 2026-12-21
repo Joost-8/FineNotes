@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "დაწყება ამით",
   "settings.startWith.tool": "ხელსაწყო",
   "settings.startWith.size": "ხაზის ზომა",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "ტექსტის ველები, ფერები, ლასო",
   "settings.writing.more.desktop": "ტექსტის ველები, ფერები, ლასო, კურსორი",
   "settings.tool.pen": "კალამი",

@@ -2039,7 +2039,6 @@
   "settings.startWith.name": "Tosaigh le",
   "settings.startWith.tool": "Uirlis",
   "settings.startWith.size": "Méid na stríce",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Boscaí téacs, dathanna, lasó",
   "settings.writing.more.desktop": "Boscaí téacs, dathanna, lasó, cúrsóir",
   "settings.tool.pen": "Peann",

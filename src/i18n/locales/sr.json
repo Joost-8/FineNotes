@@ -1865,7 +1865,6 @@
   "settings.startWith.name": "Почни са",
   "settings.startWith.tool": "Алатка",
   "settings.startWith.size": "Дебљина потеза",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Оквири за текст, боје, ласо",
   "settings.writing.more.desktop": "Оквири за текст, боје, ласо, курсор",
   "settings.tool.pen": "Перо",

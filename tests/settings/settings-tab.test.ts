@@ -1873,7 +1873,7 @@ describe("the section list", () => {
     const { items } = list(tab);
     expect(states(items)).toEqual([
       "English",
-      "Highlighter · 6",
+      "Highlighter, width\u00a06",
       "Light · 900 px",
       "Notebook per note",
       "",
@@ -1890,7 +1890,7 @@ describe("the section list", () => {
       ["goodobsidian-status-part", "is-ready"],
     ]);
     await tab.setControlValue("defaultSize", "8");
-    expect(states(items)[1]).toBe("Highlighter · 8");
+    expect(states(items)[1]).toBe("Highlighter, width\u00a08");
     plugin.shortcuts.set("edit.undo", { type: "key", key: "u", mods: [] }, "press");
     expect(states(list(makeTab(plugin).tab).items)[4]).toBe("1 changed");
   });

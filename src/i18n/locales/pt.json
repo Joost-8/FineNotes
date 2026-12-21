@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Começar com",
   "settings.startWith.tool": "Ferramenta",
   "settings.startWith.size": "Espessura do traço",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Caixas de texto, cores, laço",
   "settings.writing.more.desktop": "Caixas de texto, cores, laço, cursor",
   "settings.tool.pen": "Caneta",

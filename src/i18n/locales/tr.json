@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Şununla başla",
   "settings.startWith.tool": "Araç",
   "settings.startWith.size": "Çizgi boyutu",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Metin kutuları, renkler, kement",
   "settings.writing.more.desktop": "Metin kutuları, renkler, kement, imleç",
   "settings.tool.pen": "Kalem",

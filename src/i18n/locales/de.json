@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Starten mit",
   "settings.startWith.tool": "Werkzeug",
   "settings.startWith.size": "Strichstärke",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Textfelder, Farben, Lasso",
   "settings.writing.more.desktop": "Textfelder, Farben, Lasso, Cursor",
   "settings.tool.pen": "Stift",

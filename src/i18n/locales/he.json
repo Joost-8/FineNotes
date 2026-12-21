@@ -1865,7 +1865,6 @@
   "settings.startWith.name": "להתחיל עם",
   "settings.startWith.tool": "כלי",
   "settings.startWith.size": "עובי קו",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "תיבות טקסט, צבעים, לאסו",
   "settings.writing.more.desktop": "תיבות טקסט, צבעים, לאסו, סמן",
   "settings.tool.pen": "עט",

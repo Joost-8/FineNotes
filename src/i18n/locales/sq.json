@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Nis me",
   "settings.startWith.tool": "Vegla",
   "settings.startWith.size": "Trashësia e vijës",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Kuti teksti, ngjyra, lasso",
   "settings.writing.more.desktop": "Kuti teksti, ngjyra, lasso, kursori",
   "settings.tool.pen": "Stilolaps",

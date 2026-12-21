@@ -1778,7 +1778,6 @@
   "settings.startWith.name": "Start med",
   "settings.startWith.tool": "Værktøj",
   "settings.startWith.size": "Stregtykkelse",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Tekstbokse, farver, lasso",
   "settings.writing.more.desktop": "Tekstbokse, farver, lasso, markør",
   "settings.tool.pen": "Pen",

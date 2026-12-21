@@ -1952,7 +1952,6 @@
   "settings.startWith.name": "Začať s",
   "settings.startWith.tool": "Nástroj",
   "settings.startWith.size": "Hrúbka ťahu",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Textové polia, farby, laso",
   "settings.writing.more.desktop": "Textové polia, farby, laso, kurzor",
   "settings.tool.pen": "Pero",
