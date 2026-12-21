@@ -20325,10 +20325,10 @@ button.goodobsidian-library-star {
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 0;
   border-radius: 50%;
   box-shadow: none;
-  background: rgba(0, 0, 0, 0.44);
+  background: rgba(0, 0, 0, 0.24);
   color: rgba(255, 255, 255, 0.92);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
@@ -21131,11 +21131,6 @@ button.goodobsidian-library-rail-row.is-drop {
   }
 }
 
-.theme-light .goodobsidian-library-cover.is-note button.goodobsidian-library-star {
-  background: rgba(0, 0, 0, 0.06);
-  border-color: var(--background-modifier-border);
-  color: var(--text-muted);
-}
 .theme-light .goodobsidian-library-cover:not(.is-folder) {
   box-shadow:
     0 2px 6px rgba(0, 0, 0, 0.08),
