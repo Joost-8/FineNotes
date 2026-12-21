@@ -22,7 +22,7 @@
  * methods.
  */
 
-import { Keymap, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
+import { Keymap, Platform, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
 import {
   NOTEBOOK_ICON,
   type FolderEntry,
@@ -286,8 +286,12 @@ function entriesOf(folder: TFolder): FolderEntry[] {
   return folder.children.map((child) => ({ name: child.name, folder: child instanceof TFolder }));
 }
 
-/** A click a finger or a pen made, as against a mouse's. */
+/**
+ * A click a finger or a pen made, as against a mouse's. WebKit can call a tap's
+ * click a mouse's, so on a phone or tablet every click counts as a tap.
+ */
 function fromTablet(event: MouseEvent): boolean {
+  if (Platform.isMobile) return true;
   const type = (event as Partial<PointerEvent>).pointerType;
   return type === "touch" || type === "pen";
 }

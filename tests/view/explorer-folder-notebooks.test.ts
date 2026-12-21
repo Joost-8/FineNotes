@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TFile as RealTFile } from "obsidian";
 vi.mock("obsidian", () => import("./fake-obsidian"));
-const { TFile, TFolder } = await import("./fake-obsidian");
+const { Platform, TFile, TFolder } = await import("./fake-obsidian");
 const { ExplorerFolderNotebooks, notebookOf } =
   await import("../../src/view/explorer-folder-notebooks");
 
@@ -293,6 +293,15 @@ describe("ExplorerFolderNotebooks", () => {
     it("opens the open one again for a finger or a pen, so the drawer closes", () => {
       for (const pointerType of ["touch", "pen"]) {
         expect(tap({ pointerType }, true)).toEqual({ opened: [false], focused: 0 });
+      }
+    });
+
+    it("does so on a tablet whose click says it was a mouse's", () => {
+      Platform.isMobile = true;
+      try {
+        expect(tap({ pointerType: "mouse" }, true)).toEqual({ opened: [false], focused: 0 });
+      } finally {
+        Platform.isMobile = false;
       }
     });
 

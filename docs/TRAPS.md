@@ -22,7 +22,7 @@ of the code read [ARCHITECTURE.md](ARCHITECTURE.md); for what a screen may look 
   restyled each other. `npm run check:css-classes` (`scripts/checks/css-classes.mjs`) catches it.
 - **The file explorer's `onFileOpen` is an event callback, not a method to wrap.** Obsidian
   registers it once, so replacing the property later never intercepts anything; listen on the
-  workspace instead (`src/view/explorer-folder-notebooks.ts`). `revealActiveFile` only scrolls, and
+  workspace instead (`src/view/explorer-folder-notebooks.ts`). `revealActiveFile` only opens the parents and scrolls, and
   auto-reveal calls it on every sort; `revealInFolder` also takes the focus, so never send the first
   through the second. The rows of a closed folder and those scrolled away are out of the document:
   undo a change to them through `view.fileItems`, not a query. A folder row that should look like a
