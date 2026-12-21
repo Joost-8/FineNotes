@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "የብሩሽ ብዕር",
   "toolbar.pen.calligraphy": "የጥበበ-ጽሑፍ ብዕር",
   "toolbar.pen.highlighter": "ማድመቂያ",
-  "toolbar.savedPen.label": "{name}፣ {number}",
+  "toolbar.savedPen.label": "{name}፣ ውፍረት {number}",
   "toolbar.color.thisNotebook": "ይህ ደብተር",
   "toolbar.color.none": "ምንም",
   "toolbar.color.recent": "የቅርብ ጊዜ",

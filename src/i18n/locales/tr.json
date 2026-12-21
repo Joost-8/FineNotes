@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Fırça kalem",
   "toolbar.pen.calligraphy": "Kaligrafi kalemi",
   "toolbar.pen.highlighter": "Fosforlu kalem",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, kalınlık {number}",
   "toolbar.color.thisNotebook": "Bu defter",
   "toolbar.color.none": "Yok",
   "toolbar.color.recent": "Son kullanılanlar",

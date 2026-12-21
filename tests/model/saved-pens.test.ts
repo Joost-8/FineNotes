@@ -142,11 +142,11 @@ describe("editing the list", () => {
 
 describe("a pen named by its width", () => {
   it("shows the number of its own type, whatever the ink multiplies it by", () => {
-    expect(savedPenLabel(blue)).toBe("Ball pen, 4");
-    expect(savedPenLabel(red)).toBe("Fountain pen, 6");
-    expect(savedPenLabel({ ...red, type: "brush" })).toBe("Brush pen, 6");
-    expect(savedPenLabel(marker)).toBe("Highlighter, 6");
-    expect(savedPenLabel({ ...blue, size: 2.2 })).toBe("Ball pen, 4.4");
+    expect(savedPenLabel(blue)).toBe("Ball pen, width\u00a04");
+    expect(savedPenLabel(red)).toBe("Fountain pen, width\u00a06");
+    expect(savedPenLabel({ ...red, type: "brush" })).toBe("Brush pen, width\u00a06");
+    expect(savedPenLabel(marker)).toBe("Highlighter, width\u00a06");
+    expect(savedPenLabel({ ...blue, size: 2.2 })).toBe("Ball pen, width\u00a04.4");
   });
 
   it("takes a tool too, and never shows a highlighter thinner than it draws", () => {

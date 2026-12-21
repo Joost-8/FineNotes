@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "قلم‌مو",
   "toolbar.pen.calligraphy": "قلم خوشنویسی",
   "toolbar.pen.highlighter": "هایلایتر",
-  "toolbar.savedPen.label": "{name}، {number}",
+  "toolbar.savedPen.label": "{name}، ضخامت {number}",
   "toolbar.color.thisNotebook": "این دفترچه",
   "toolbar.color.none": "هیچ",
   "toolbar.color.recent": "اخیر",

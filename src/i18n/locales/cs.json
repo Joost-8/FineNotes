@@ -2773,7 +2773,7 @@
   "toolbar.pen.brush": "Štětec",
   "toolbar.pen.calligraphy": "Kaligrafické pero",
   "toolbar.pen.highlighter": "Zvýrazňovač",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, tloušťka {number}",
   "toolbar.color.thisNotebook": "Tento sešit",
   "toolbar.color.none": "Žádná",
   "toolbar.color.recent": "Nedávné",

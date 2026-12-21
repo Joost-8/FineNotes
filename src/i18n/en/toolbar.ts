@@ -80,7 +80,7 @@ export const toolbar = {
   "toolbar.pen.brush": "Brush pen",
   "toolbar.pen.calligraphy": "Calligraphy pen",
   "toolbar.pen.highlighter": "Highlighter",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, width\u00a0{number}",
   "toolbar.color.thisNotebook": "This notebook",
   "toolbar.color.none": "None",
   "toolbar.color.recent": "Recent",

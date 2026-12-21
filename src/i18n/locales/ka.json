@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "ფუნჯის კალამი",
   "toolbar.pen.calligraphy": "კალიგრაფიული კალამი",
   "toolbar.pen.highlighter": "მარკერი",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, სისქე {number}",
   "toolbar.color.thisNotebook": "ეს რვეული",
   "toolbar.color.none": "არცერთი",
   "toolbar.color.recent": "ბოლოს გამოყენებული",

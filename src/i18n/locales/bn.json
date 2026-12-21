@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "ব্রাশ কলম",
   "toolbar.pen.calligraphy": "ক্যালিগ্রাফি কলম",
   "toolbar.pen.highlighter": "হাইলাইটার",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, প্রস্থ {number}",
   "toolbar.color.thisNotebook": "এই নোটবুক",
   "toolbar.color.none": "কিছু না",
   "toolbar.color.recent": "সাম্প্রতিক",

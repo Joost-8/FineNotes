@@ -2498,7 +2498,7 @@
   "toolbar.pen.brush": "Pen berus",
   "toolbar.pen.calligraphy": "Pen kaligrafi",
   "toolbar.pen.highlighter": "Penyerlah",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, lebar {number}",
   "toolbar.color.thisNotebook": "Buku nota ini",
   "toolbar.color.none": "Tiada",
   "toolbar.color.recent": "Terkini",

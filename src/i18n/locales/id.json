@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "Pena kuas",
   "toolbar.pen.calligraphy": "Pena kaligrafi",
   "toolbar.pen.highlighter": "Penyorot",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, lebar {number}",
   "toolbar.color.thisNotebook": "Buku catatan ini",
   "toolbar.color.none": "Tidak ada",
   "toolbar.color.recent": "Terbaru",

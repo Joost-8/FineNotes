@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "ब्रस पेन",
   "toolbar.pen.calligraphy": "क्यालिग्राफी पेन",
   "toolbar.pen.highlighter": "हाइलाइटर",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, मोटाइ {number}",
   "toolbar.color.thisNotebook": "यो नोटबुक",
   "toolbar.color.none": "कुनै पनि होइन",
   "toolbar.color.recent": "हालैका",

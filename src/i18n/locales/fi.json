@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Sivellinkynä",
   "toolbar.pen.calligraphy": "Kalligrafiakynä",
   "toolbar.pen.highlighter": "Korostuskynä",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, leveys {number}",
   "toolbar.color.thisNotebook": "Tämä muistikirja",
   "toolbar.color.none": "Ei mitään",
   "toolbar.color.recent": "Viimeisimmät",

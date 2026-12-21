@@ -2957,7 +2957,7 @@
   "toolbar.pen.brush": "قلم فرشاة",
   "toolbar.pen.calligraphy": "قلم خط",
   "toolbar.pen.highlighter": "قلم التمييز",
-  "toolbar.savedPen.label": "{name}، {number}",
+  "toolbar.savedPen.label": "{name}، السماكة {number}",
   "toolbar.color.thisNotebook": "هذا الدفتر",
   "toolbar.color.none": "بلا",
   "toolbar.color.recent": "الأخيرة",

@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "ប៊ិចជក់",
   "toolbar.pen.calligraphy": "ប៊ិចអក្សរផ្ចង់",
   "toolbar.pen.highlighter": "ប៊ិចបន្លិច",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, ទំហំ {number}",
   "toolbar.color.thisNotebook": "សៀវភៅកត់ត្រានេះ",
   "toolbar.color.none": "គ្មាន",
   "toolbar.color.recent": "ថ្មីៗ",

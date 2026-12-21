@@ -2635,7 +2635,7 @@
   "toolbar.pen.brush": "Пензель",
   "toolbar.pen.calligraphy": "Каліграфічна ручка",
   "toolbar.pen.highlighter": "Маркер",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, товщина {number}",
   "toolbar.color.thisNotebook": "Цей блокнот",
   "toolbar.color.none": "Немає",
   "toolbar.color.recent": "Нещодавні",

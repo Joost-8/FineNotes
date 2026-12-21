@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Penselpenna",
   "toolbar.pen.calligraphy": "Kalligrafipenna",
   "toolbar.pen.highlighter": "Överstrykningspenna",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, tjocklek {number}",
   "toolbar.color.thisNotebook": "Den här anteckningsboken",
   "toolbar.color.none": "Ingen",
   "toolbar.color.recent": "Senaste",

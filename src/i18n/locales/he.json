@@ -2681,7 +2681,7 @@
   "toolbar.pen.brush": "עט מכחול",
   "toolbar.pen.calligraphy": "עט קליגרפיה",
   "toolbar.pen.highlighter": "מרקר",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, עובי {number}",
   "toolbar.color.thisNotebook": "המחברת הזו",
   "toolbar.color.none": "ללא",
   "toolbar.color.recent": "אחרונים",

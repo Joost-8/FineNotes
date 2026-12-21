@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Moʻyqalam",
   "toolbar.pen.calligraphy": "Xattotlik ruchkasi",
   "toolbar.pen.highlighter": "Marker",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, qalinlik {number}",
   "toolbar.color.thisNotebook": "Shu daftar",
   "toolbar.color.none": "Yoʻq",
   "toolbar.color.recent": "Oxirgilari",

@@ -2773,7 +2773,7 @@
   "toolbar.pen.brush": "Пяро-пэндзаль",
   "toolbar.pen.calligraphy": "Каліграфічнае пяро",
   "toolbar.pen.highlighter": "Маркер",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, таўшчыня {number}",
   "toolbar.color.thisNotebook": "Гэты сшытак",
   "toolbar.color.none": "Няма",
   "toolbar.color.recent": "Нядаўнія",

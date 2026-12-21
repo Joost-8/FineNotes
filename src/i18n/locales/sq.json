@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Stilolaps me furçë",
   "toolbar.pen.calligraphy": "Stilolaps kaligrafik",
   "toolbar.pen.highlighter": "Theksues",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, trashësia {number}",
   "toolbar.color.thisNotebook": "Kjo fletore",
   "toolbar.color.none": "Asnjë",
   "toolbar.color.recent": "Së fundmi",

@@ -2773,7 +2773,7 @@
   "toolbar.pen.brush": "Pędzel",
   "toolbar.pen.calligraphy": "Pióro kaligraficzne",
   "toolbar.pen.highlighter": "Zakreślacz",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, grubość {number}",
   "toolbar.color.thisNotebook": "Ten notatnik",
   "toolbar.color.none": "Brak",
   "toolbar.color.recent": "Ostatnie",

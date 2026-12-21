@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Pinzell",
   "toolbar.pen.calligraphy": "Bolígraf de cal·ligrafia",
   "toolbar.pen.highlighter": "Ressaltador",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, gruix {number}",
   "toolbar.color.thisNotebook": "Aquest quadern",
   "toolbar.color.none": "Cap",
   "toolbar.color.recent": "Recents",

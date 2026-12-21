@@ -2773,7 +2773,7 @@
   "toolbar.pen.brush": "Кисть",
   "toolbar.pen.calligraphy": "Каллиграфическая ручка",
   "toolbar.pen.highlighter": "Маркер",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, толщина {number}",
   "toolbar.color.thisNotebook": "Этот блокнот",
   "toolbar.color.none": "Нет",
   "toolbar.color.recent": "Недавние",

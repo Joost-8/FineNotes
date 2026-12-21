@@ -2681,7 +2681,7 @@
   "toolbar.pen.brush": "Pensulă",
   "toolbar.pen.calligraphy": "Stilou caligrafic",
   "toolbar.pen.highlighter": "Evidențiator",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, grosime {number}",
   "toolbar.color.thisNotebook": "Acest caiet",
   "toolbar.color.none": "Niciuna",
   "toolbar.color.recent": "Recente",

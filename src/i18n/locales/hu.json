@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Ecsettoll",
   "toolbar.pen.calligraphy": "Kalligrafikus toll",
   "toolbar.pen.highlighter": "Szövegkiemelő",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, vastagság: {number}",
   "toolbar.color.thisNotebook": "Ez a jegyzetfüzet",
   "toolbar.color.none": "Nincs",
   "toolbar.color.recent": "Legutóbbiak",

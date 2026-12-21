@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "붓펜",
   "toolbar.pen.calligraphy": "캘리그라피 펜",
   "toolbar.pen.highlighter": "형광펜",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, 굵기 {number}",
   "toolbar.color.thisNotebook": "이 노트북",
   "toolbar.color.none": "없음",
   "toolbar.color.recent": "최근",

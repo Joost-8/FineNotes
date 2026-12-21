@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "ปากกาพู่กัน",
   "toolbar.pen.calligraphy": "ปากกาคัดลายมือ",
   "toolbar.pen.highlighter": "ปากกาไฮไลต์",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, ความกว้างเส้น {number}",
   "toolbar.color.thisNotebook": "สมุดบันทึกนี้",
   "toolbar.color.none": "ไม่มี",
   "toolbar.color.recent": "ล่าสุด",

@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "毛筆",
   "toolbar.pen.calligraphy": "書法筆",
   "toolbar.pen.highlighter": "螢光筆",
-  "toolbar.savedPen.label": "{name}，{number}",
+  "toolbar.savedPen.label": "{name}，粗細 {number}",
   "toolbar.color.thisNotebook": "此筆記本",
   "toolbar.color.none": "無",
   "toolbar.color.recent": "最近使用",

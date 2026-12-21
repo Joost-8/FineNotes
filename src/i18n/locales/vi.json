@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "Bút lông",
   "toolbar.pen.calligraphy": "Bút thư pháp",
   "toolbar.pen.highlighter": "Bút dạ quang",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, độ rộng {number}",
   "toolbar.color.thisNotebook": "Sổ tay này",
   "toolbar.color.none": "Không",
   "toolbar.color.recent": "Gần đây",

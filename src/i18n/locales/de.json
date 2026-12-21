@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Pinselstift",
   "toolbar.pen.calligraphy": "Kalligrafiestift",
   "toolbar.pen.highlighter": "Textmarker",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, Breite {number}",
   "toolbar.color.thisNotebook": "Dieses Notizbuch",
   "toolbar.color.none": "Keine",
   "toolbar.color.recent": "Zuletzt",

@@ -2681,7 +2681,7 @@
   "toolbar.pen.brush": "Четкица",
   "toolbar.pen.calligraphy": "Калиграфско перо",
   "toolbar.pen.highlighter": "Маркер",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, ширина {number}",
   "toolbar.color.thisNotebook": "Ова бележница",
   "toolbar.color.none": "Ништа",
   "toolbar.color.recent": "Недавно",

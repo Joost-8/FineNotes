@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Penselpen",
   "toolbar.pen.calligraphy": "Kalligrafipen",
   "toolbar.pen.highlighter": "Highlighter",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, bredde {number}",
   "toolbar.color.thisNotebook": "Denne notesbog",
   "toolbar.color.none": "Ingen",
   "toolbar.color.recent": "Seneste",

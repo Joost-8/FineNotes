@@ -2865,7 +2865,7 @@
   "toolbar.pen.brush": "Peann scuaibe",
   "toolbar.pen.calligraphy": "Peann cailigrafaíochta",
   "toolbar.pen.highlighter": "Aibhsitheoir",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, leithead {number}",
   "toolbar.color.thisNotebook": "An leabhar nótaí seo",
   "toolbar.color.none": "Aon cheann",
   "toolbar.color.recent": "Le déanaí",

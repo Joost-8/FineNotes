@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Pennello",
   "toolbar.pen.calligraphy": "Penna per calligrafia",
   "toolbar.pen.highlighter": "Evidenziatore",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, spessore {number}",
   "toolbar.color.thisNotebook": "Questo quaderno",
   "toolbar.color.none": "Nessuno",
   "toolbar.color.recent": "Recenti",

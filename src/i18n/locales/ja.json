@@ -2497,7 +2497,7 @@
   "toolbar.pen.brush": "筆ペン",
   "toolbar.pen.calligraphy": "カリグラフィーペン",
   "toolbar.pen.highlighter": "蛍光ペン",
-  "toolbar.savedPen.label": "{name}、{number}",
+  "toolbar.savedPen.label": "{name}、太さ {number}",
   "toolbar.color.thisNotebook": "このノートブック",
   "toolbar.color.none": "なし",
   "toolbar.color.recent": "最近使った色",

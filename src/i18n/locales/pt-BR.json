@@ -2589,7 +2589,7 @@
   "toolbar.pen.brush": "Pincel",
   "toolbar.pen.calligraphy": "Caneta de caligrafia",
   "toolbar.pen.highlighter": "Marca-texto",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, espessura {number}",
   "toolbar.color.thisNotebook": "Este caderno",
   "toolbar.color.none": "Nenhuma",
   "toolbar.color.recent": "Recentes",

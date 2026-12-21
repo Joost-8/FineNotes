@@ -2563,7 +2563,7 @@
   "toolbar.pen.brush": "Otas pildspalva",
   "toolbar.pen.calligraphy": "Kaligrāfijas pildspalva",
   "toolbar.pen.highlighter": "Marķieris",
-  "toolbar.savedPen.label": "{name}, {number}",
+  "toolbar.savedPen.label": "{name}, platums {number}",
   "toolbar.color.thisNotebook": "Šī klade",
   "toolbar.color.none": "Nav",
   "toolbar.color.recent": "Nesen lietotās",

@@ -251,7 +251,7 @@ export function penWidthNumber(tool: string, size: number): string {
   return widthNumber(scaleFor(tool), chosenWidth(size, floor));
 }
 
-/** What a pen is called in a list, by its width's number: "Highlighter, 6". */
+/** What a pen is called in a list, by its width's number: "Highlighter, width 6". */
 export function savedPenLabel(pen: SavedPen): string {
   if (pen.type === LASER_PEN) return savedLaserLabel(pen);
   return t("toolbar.savedPen.label", {
