@@ -1661,7 +1661,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Draw a shape and hold to make it clean (hold to snap)",
     words:
       "snap, shape, clean shape, straight line, perfect circle, draw and hold, auto shape, make shapes, tidy shape, square, triangle, star, heart, arc, pie, cloud, polygon, straight lines, draw a straight line, perfect shapes",
-    what: "Draw a shape in one stroke and keep the pen still at the end: the wobbly stroke is replaced by a clean line, circle, ellipse, rectangle, triangle, diamond, polygon, star, heart, arc, pie slice (sector), cloud, arrow or bent path. If the recogniser is not confident nothing happens and the ink stays as drawn.",
+    what: "Draw a shape in one stroke and keep the pen still at the end: the wobbly stroke is replaced by a clean line, circle, ellipse, rectangle, triangle, diamond, polygon, star, heart, arc, U or parabola, pie slice (sector), cloud, arrow or bent path. If the recogniser is not confident nothing happens and the ink stays as drawn.",
     where:
       'With the Pen or Highlighter (or the Shapes tool), draw the shape and keep the Pencil still for a moment. Switch: pen\'s options › Pen settings › Pen gestures › "Make shapes" ("When I hold the pen still" / "When I lift the pen, too"), plus "How curved a stroke may be and still snap".',
     notes: "(any pen, mouse or Pencil; not a finger unless Draw with finger is on)",
@@ -2219,7 +2219,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Move a single corner; bend a curved shape",
     words:
       "corner points, edit points, vertex, bend circle, reshape, curve, parabola, symmetric graph",
-    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end and one in the middle that carry the whole curve and settle where both sides are the same (a symmetric graph); a small dot between them adds a bend.',
+    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end that bends its own side, and one in the middle that carries both; they settle where both sides are the same (a symmetric graph). A small dot between them makes both sides fuller or flatter together.',
     where: "Select one shape › corner points button.",
     feature: "cornerPoints",
   },
