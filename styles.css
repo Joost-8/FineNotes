@@ -27770,6 +27770,12 @@ button.clickable-icon.finenotes-note-island-button.is-edit {
   background-color: #ffa62b;
 }
 
+.finenotes-note-image.is-search-hit {
+  outline: 2px solid var(--text-highlight-bg);
+  outline-offset: 4px;
+}
+
+.finenotes-note-image.is-search-hit.is-current-hit,
 .finenotes-note-ink.is-search-hit.is-current-hit,
 .finenotes-note-ink.is-current-hit {
   outline: 2px solid #ffa62b;

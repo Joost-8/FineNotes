@@ -48,6 +48,7 @@ import {
   backspaceAtStart,
   blockLength,
   blockText,
+  captioned,
   clampInkHeight,
   clampPoint,
   closeCode,
@@ -386,6 +387,10 @@ export class NoteEditor {
   private readonly openMarks = new OpenMarks();
   /** The link or formula the last press landed on, while it did not show its source. */
   private pressed: HTMLElement | null = null;
+  /** The selection at that press; null when the text had no caret. */
+  private pressedFrom: NoteRange | null = null;
+  /** Where the caret was put after a link just made: it shows its words, until the caret moves. */
+  private quietAt: NotePoint | null = null;
   /** The mouse is down on it: it stays closed, or its line would shift under the click. */
   private holdsMark = false;
   /** Lines were just moved: the click that ends the drag is not a tap. */
@@ -962,7 +967,13 @@ export class NoteEditor {
   /** Show the source of the link or formula the caret is in, and close the one it left. */
   private followMarks(): void {
     if (this.holdsMark) return;
-    const range = this.drawing ? null : this.selection();
+    let range = this.drawing ? null : this.selection();
+    const quiet = this.quietAt;
+    if (range && quiet) {
+      const { block, offset } = range.start;
+      if (isCollapsed(range) && block === quiet.block && offset === quiet.offset) range = null;
+      else this.quietAt = null;
+    }
     const block = range && isCollapsed(range) ? this.note.blocks[range.start.block] : undefined;
     const line = block ? this.views.get(block.id)?.el : undefined;
     if (!range || block?.type !== "text" || !line) this.openMarks.at(null, null, 0);
@@ -1095,6 +1106,12 @@ export class NoteEditor {
     const target = el.dataset.fnTarget ?? "";
     if (kind === "link" || kind === "url") {
       event.preventDefault();
+      // The mouse put the caret in the link: it goes back to where it was.
+      if (this.pressedFrom) this.select(this.pressedFrom);
+      else {
+        this.root.win.getSelection()?.removeAllRanges();
+        this.root.blur();
+      }
       this.host.openLink?.(target, kind);
       return true;
     }
@@ -1129,13 +1146,15 @@ export class NoteEditor {
     return range ? linkPlace(this.note, range) : null;
   }
 
-  /** Link the words at `place` to `to` ("" takes the link off); false when it leads nowhere. */
-  setLink(place: LinkPlace, to: string): boolean {
+  /** What links the words at `place` to `to` ("" takes the link off); null when it leads nowhere. */
+  linkTo(place: LinkPlace, to: string): (() => void) | null {
     const names = new Set(this.host.linkNames?.() ?? []);
     const edit = withLink(this.note, place, to, (name) => names.has(name), this.newId);
-    if (!edit) return false;
-    this.apply(edit.note, edit.caret);
-    return true;
+    if (!edit) return null;
+    return () => {
+      this.quietAt = edit.caret;
+      this.apply(edit.note, edit.caret);
+    };
   }
 
   private drawImage(view: BlockView, block: ImageBlock): void {
@@ -1945,7 +1964,10 @@ export class NoteEditor {
     const address = onlyAddress(text);
     const range = address ? this.selection() : null;
     const place = range && !isCollapsed(range) ? linkPlace(this.note, range) : null;
-    if (address && place && place.shown.to > place.shown.from && this.setLink(place, address)) {
+    const words = place !== null && place.shown.to > place.shown.from;
+    const link = address && words ? this.linkTo(place, address) : null;
+    if (link) {
+      link();
       return;
     }
     this.insertBlocks(this.clipboard.read(text));
@@ -2000,10 +2022,8 @@ export class NoteEditor {
     const index = indexOfBlock(this.note, id);
     const block = this.note.blocks[index];
     if (block?.type !== "image" || (block.caption ?? "") === text) return;
-    const { caption: _old, ...rest } = block;
     this.record(this.note, this.lastSelection, true);
-    const next: ImageBlock = text ? { ...rest, caption: text } : rest;
-    this.note = replaceBlock(this.note, index, next);
+    this.note = replaceBlock(this.note, index, captioned(block, text));
     this.render();
     this.host.changed();
     this.queueState();
@@ -2195,9 +2215,10 @@ export class NoteEditor {
     const now: Range[] = [];
     hits.forEach((hit, i) => {
       const view = this.views.get(this.note.blocks[hit.block]?.id ?? "");
-      if (hit.kind === "ink") {
+      if (hit.kind === "ink" || hit.kind === "caption") {
+        // Two places in one caption are one outline, and either makes it the current one.
         view?.el.addClass("is-search-hit");
-        view?.el.toggleClass("is-current-hit", i === current);
+        if (i === current) view?.el.addClass("is-current-hit");
         return;
       }
       const range = this.rangeOf(hit, view);
@@ -2220,7 +2241,7 @@ export class NoteEditor {
 
   /** The characters of a hit, on the page; null where the page has not drawn them. */
   private rangeOf(
-    hit: Exclude<NoteHit, { kind: "ink" }>,
+    hit: Exclude<NoteHit, { kind: "ink" | "caption" }>,
     view: BlockView | undefined,
   ): Range | null {
     if (hit.kind === "cell") {
@@ -2288,6 +2309,8 @@ export class NoteEditor {
     this.lastDownType = event.pointerType;
     this.dragged = false;
     this.pressed = this.drawing ? null : closedMarkAt(this.root, event.target);
+    const typing = this.root.doc.activeElement === this.root;
+    this.pressedFrom = typing ? this.lastSelection : null;
     const view = this.islandAt(event.target);
     if (!view) {
       if (this.selected) this.selectIsland(null);

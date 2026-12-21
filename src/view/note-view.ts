@@ -634,7 +634,7 @@ export class TextNoteView extends TextFileView {
     new NoteLinkModal(this.app, {
       to: place.target,
       names: this.linkNames(),
-      done: (to) => (to === "" && place.target === "") || editor.setLink(place, to),
+      link: (to) => (to === "" && place.target === "" ? () => {} : editor.linkTo(place, to)),
     }).open();
   }
 

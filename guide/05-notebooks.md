@@ -762,6 +762,34 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Where:** In the note's bar: Contents. Headings: Aa, with the chevron beside Subheading for Heading 4 to 6, or type one to six # and a space at the start of a line. The chevron beside a heading folds what is under it.
 - **Words:** table of contents, outline, heading, subheading, jump to heading, fold, collapse, h4, h5, h6
 
+### Links in a text note
+
+- **Id:** `noteLinks`
+- **What:** A link shows only its words; a tap opens the note or the website. With the caret in it, a link shows the address too, so it can be changed by typing.
+- **Where:** Select the words, then Aa › Link, or Mod+K, and type an address or a note's name. An address pasted over selected words links them. The same button on a link changes it, or takes it off when the field is left empty.
+- **Words:** link, hyperlink, url, web address, link to a note, wikilink, ctrl k, cmd k
+
+### Formulas in a text note
+
+- **Id:** `noteFormulas`
+- **What:** A formula shows as it is meant to look, in the line or on a line of its own. A tap on it opens the equation editor.
+- **Where:** Attach (the paperclip) › Equation, or type LaTeX between dollar signs: one on each side in a line, two on each side for a line of its own.
+- **Words:** formula, equation, latex, math, maths, dollar signs, mathjax
+
+### Callouts, dividers and moving lines in a text note
+
+- **Id:** `noteCallouts`
+- **What:** A callout is a tinted box with an icon for a tip, a warning or a question; a divider is a line across the note. List items and headings can be dragged to another place, with everything under them.
+- **Where:** Aa › Callout, and Aa › Divider beside it; or type three dashes and Return for a divider. Tap a callout's icon to change its kind. Drag a list item by its bullet, number or box, and a heading by its chevron; Alt+Up and Alt+Down move the line the caret is in.
+- **Words:** callout, tip box, warning, admonition, divider, horizontal line, move line, reorder list, drag heading
+
+### Captions and the word count in a text note
+
+- **Id:** `noteCaptions`
+- **What:** A picture can have a line of text under it, and the note can say how many words it holds: typed ones, those in tables and captions, and handwriting once it has been read.
+- **Where:** Tap a picture, then the caption button; leave it empty to take it off. Tap the date over the note for the word count, and again to hide it.
+- **Words:** caption, picture text, figure, word count, how many words, count words
+
 ### Code in a text note
 
 - **Id:** `noteCode`
