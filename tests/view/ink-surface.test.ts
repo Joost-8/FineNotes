@@ -1631,8 +1631,47 @@ describe("selecting by line", () => {
   });
 });
 
+describe("a pen press in a protected notebook", () => {
+  /** What a press with `tool` comes to: the gestures that began. */
+  function press(tool: string, locked: boolean) {
+    const began: string[] = [];
+    const down = () => void began.push(tool);
+    const surface = surfaceWith({
+      toolState: { tool },
+      pressTool: null,
+      callbacks: { isLocked: () => locked },
+      doc: documentOf(page("p1", [])),
+      pageLayout: { boxes: [{ index: 0, x: 0, y: 0, width: 800, height: 1000 }] },
+      clock: () => 0,
+      cropping: null,
+      heldText: null,
+      cellEdit: null,
+      flushPendingLasso: () => {},
+      dropEmptyLasso: () => {},
+      settlePendingReturn: () => {},
+      dismissUsedSelection: () => false,
+      deselectImage: () => {},
+      clearSelection: () => {},
+      editingTextView: () => null,
+      gestureOf: () => ({ down }),
+    });
+    run(surface, "penDown", { x: 100, y: 100, pressure: 0.5, tiltX: 0, tiltY: 0 });
+    return began;
+  }
+
+  it("still selects with the lasso, so that a link can be copied", () => {
+    expect(press("select", true)).toEqual(["select"]);
+  });
+
+  it("draws and erases nothing", () => {
+    expect(press("pen", true)).toEqual([]);
+    expect(press("eraser", true)).toEqual([]);
+    expect(press("pen", false)).toEqual(["pen"]);
+  });
+});
+
 describe("insert space from the margin", () => {
-  async function marginDrag(dy: number, inkAbove = false) {
+  async function marginDrag(dy: number, inkAbove = false, locked = false) {
     const { writingLines } = await import("../../src/canvas/backdrop");
     const p = page("p1", [
       ...(inkAbove ? [line("above", 100, 160, 75)] : []),
@@ -1648,6 +1687,7 @@ describe("insert space from the margin", () => {
       pressTimer: 0,
       renderer: null,
       activePage: null,
+      callbacks: { isLocked: () => locked },
       pageAt: () => p,
       textBoxFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
       flashReadout: (t: string) => flashes.push(t),
@@ -1690,6 +1730,11 @@ describe("insert space from the margin", () => {
     expect(flashes.at(-1)).toBe("No empty lines to remove here");
   });
 
+  it("moves nothing in a protected notebook, where the lasso only selects", async () => {
+    const { applied } = await marginDrag(78, false, true);
+    expect(applied).toHaveLength(0);
+  });
+
   it("a drag that ends where it began does nothing", async () => {
     const { applied } = await marginDrag(5);
     expect(applied).toHaveLength(0);
@@ -1703,6 +1748,7 @@ describe("insert space on a board (discussion #276)", () => {
     dy: number,
     moved = Math.hypot(dx, dy),
     on: { board: boolean; height: number } = { board: true, height: 5600 },
+    locked = false,
   ) {
     const p = page("p1", [line("above", 100, 300, 900), line("below", 100, 300, 1200)]);
     p.backdrop = { kind: "dotted" };
@@ -1717,6 +1763,7 @@ describe("insert space on a board (discussion #276)", () => {
       pressTimer: 0,
       renderer: null,
       activePage: null,
+      callbacks: { isLocked: () => locked },
       pageAt: () => p,
       textBoxFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
       flashReadout: (t: string) => flashes.push(t),
@@ -1750,6 +1797,10 @@ describe("insert space on a board (discussion #276)", () => {
     expect(applied).toHaveLength(1);
     expect(p.strokes.map((s) => s.pts[1])).toEqual([900, 1320]);
     expect(flashes.at(-1)).toBe("Insert space");
+  });
+
+  it("moves nothing on a protected board", () => {
+    expect(boardDrag(0, 130, undefined, undefined, true).applied).toHaveLength(0);
   });
 
   it("a drag right pushes what starts right of the pen to the right", () => {
@@ -2031,6 +2082,24 @@ describe("handwritten links", () => {
     return { p, doc, surface, asked, opened, applied, offered, actions };
   }
 
+  it("copies a link to what is selected, on a protected notebook too", () => {
+    const l = linked();
+    const copied: unknown[] = [];
+    const bounds = { minX: 1, minY: 2, maxX: 3, maxY: 4 };
+    const elements = { strokes: l.p.strokes };
+    const spot = { elements, bounds: () => bounds };
+    l.surface.callbacks = { isLocked: () => true, onCopyLink: (s: unknown) => copied.push(s) };
+    const add = () =>
+      run<Array<{ id: string; run: () => void }>>(l.surface, "linkable", [], "p1", spot);
+    expect(add().map((a) => a.id)).toEqual(["copy-link"]);
+    add()[0].run();
+    expect(copied).toEqual([{ index: 0, bounds, elements, text: undefined }]);
+    expect(l.applied).toEqual([]);
+    // A PDF's own tab has no page a link could name.
+    Object.defineProperty(l.surface, "fixedPages", { value: true });
+    expect(add()).toEqual([]);
+  });
+
   it("offers Link to… for unlinked ink", () => {
     const l = linked();
     const acts = l.actions(["rest"]);
@@ -2049,6 +2118,16 @@ describe("handwritten links", () => {
     expect(l.opened).toEqual(["Signals#FIR"]);
     acts[2].run?.();
     expect(l.p.links).toBeUndefined();
+  });
+
+  it("removes no link in a protected notebook", () => {
+    const l = linked();
+    l.surface.callbacks = { ...(l.surface.callbacks as State), isLocked: () => true };
+    l.actions(["fir"])
+      .find((a) => a.id === "unlink")
+      ?.run?.();
+    expect(l.applied).toEqual([]);
+    expect(l.p.links).toBeDefined();
   });
 
   it("offers nothing without a host to ask, or without ink", () => {

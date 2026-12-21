@@ -718,6 +718,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Reach:** The command "FineNotes: Copy link to current page".
 - **In the guide:** `moreCopyLink`, `pageLink`
 
+### Link to one spot
+
+- **Id:** `spotLink`
+- **What:** Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.
+- **In the guide:** `spotLink`
+
 ### Link any ink
 
 - **Id:** `linkTo`

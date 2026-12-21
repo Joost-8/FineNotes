@@ -241,6 +241,7 @@ import {
   currentPageIndex,
   currentPageIndexInRow,
   layoutPages,
+  nearestRowBox,
   pageSnapIndex,
   pullAddProgress,
   columnScrollRangeX,
@@ -835,6 +836,9 @@ import { REST_MS, ViewRest } from "./view-rest";
 import { IdSequence, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
 import { INLINE_GROW_REACH_PX, inGrowBand } from "./inline-surface-model";
 import { flashPageRing } from "./page-flash";
+import { type SpotSource, withCopyLink } from "./copy-link-action";
+import { boundsContain, boundsUnion, padBounds, rectsBounds } from "../canvas/bounds";
+import { type SpotRect, spotScroll } from "../model/spot-link";
 import { newSession, type SurfaceSession, type SurfaceSessionOptions } from "./surface-session";
 import { SnippetDrag, bindSnippetGrip } from "./snippet-drag";
 import { SlideDots } from "./slide-dots";
@@ -1156,9 +1160,9 @@ export interface InkSurfaceCallbacks {
   onPenShape?: () => void;
   /**
    * Asked before every edit: true refuses it, for a note that must not be
-   * written (the host says why).
+   * written (the host says why, unless asked quietly: a selection only looks).
    */
-  isLocked?: () => boolean;
+  isLocked?: (quiet?: boolean) => boolean;
   /** A press was refused: the board's active layer is locked (the Layers button says so). */
   onLayerLocked?: () => void;
   /** Drawing on a hidden active layer brought it back into view. */
@@ -1374,6 +1378,8 @@ export interface InkSurfaceCallbacks {
    * (page px, the selection's), pre-filled from its ink.
    */
   onAddRegion?: (index: number, bounds: Bounds, strokeIds: string[]) => void;
+  /** Copy link on a selection: the host copies a link to that spot (discussion #571). */
+  onCopyLink?: (spot: SpotSource) => void;
   /** A region's name was tapped on its frame (shown with the lasso): `anchor` is the name. */
   onTapRegion?: (shown: ShownRegion, anchor: HTMLElement) => void;
   /**
@@ -4324,6 +4330,11 @@ export class InkSurface {
     return this.strokeIds.next();
   }
 
+  /** `applyCommand` for a step a menu asks for: not in a protected notebook, which says so. */
+  private applyEdit(command: Command): void {
+    if (!this.callbacks.isLocked?.()) this.applyCommand(command);
+  }
+
   applyCommand(command: Command, focusPage?: Page): void {
     this.endExplore(true);
     this.dropSelection();
@@ -5041,6 +5052,23 @@ export class InkSurface {
       y: rect.y + rect.h / 2,
       zoom: Number.isFinite(fit) && fit > 0 ? Math.min(1, fit) : 1,
     });
+  }
+
+  /** Where a link to a spot leads (`model/spot-link`): its middle in the pane's, ringed a moment. */
+  showSpot(index: number, rect: SpotRect): void {
+    this.goToPage(index);
+    const box = this.pageLayout.boxes[index];
+    if (this.board) this.showRegion(index, rect);
+    else if (box) {
+      const row = this.direction === "horizontal";
+      const view = { scale: this.scale, w: this.cssW, h: this.cssH, row };
+      const at = spotScroll(box, rect, view, this.scroller.position);
+      this.scroller.setPosition(at.x, at.y);
+      this.syncViewport();
+      this.requestFrame();
+    }
+    // Once the page is there to see.
+    this.win.setTimeout(() => this.flashPage(index, rect), 120);
   }
 
   /** Put the middle of a board's drawing (or of its page) in the middle of the pane. */
@@ -6818,13 +6846,14 @@ export class InkSurface {
     this.requestFrame();
   }
 
-  /** Briefly pulses an accent outline around `pageIndex` (or its drawn ink) after jumping from an embed. */
-  flashPage(pageIndex: number): void {
+  /** Briefly pulses an accent outline around `spot` of `pageIndex`, else round its drawn ink. */
+  flashPage(pageIndex: number, spot?: SpotRect): void {
     this.syncViewport();
     const box = this.pageLayout.boxes[pageIndex];
     const page = this.doc.pages[pageIndex];
     if (!box || !page) return;
-    flashPageRing(this.paperEl, this.win, box, page, this.scale);
+    const drawn = spot ? rectsBounds([spot]) : drawnBounds(page);
+    flashPageRing(this.paperEl, this.win, box, drawn, this.scale);
   }
 
   /** The setting "Lock fit to width", read at each layout (`ScrollExtent.holdX`). */
@@ -10109,7 +10138,8 @@ export class InkSurface {
     this.dropEmptyLasso();
     this.penAt = sample;
     this.settlePendingReturn(sample);
-    if (this.callbacks.isLocked?.()) return this.flushPendingLasso();
+    // The lasso still selects in a protected notebook, to copy or link; every edit asks again.
+    if (this.gestureTool() !== "select" && this.callbacks.isLocked?.()) return;
     if (this.dismissUsedSelection()) return;
     // Whatever this gesture commits is timestamped with its pen-down.
     this.penDownAt = this.clock();
@@ -14579,12 +14609,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (mode === "lines" && page) {
       // What by line does here: `byLineStart` (canvas/lasso.ts).
       const free = this.insertsFreeSpace(page);
+      // A protected notebook takes no space: there the drag selects.
+      const locked = this.callbacks.isLocked?.(true) === true;
       lines = free ? [] : writingLines(page.backdrop, page.geometry);
       const target = free ? null : spaceTargetAt(lines, page.geometry.width, local.x, local.y);
       const start = byLineStart({
         onText: this.pressSelectsText(box, local),
-        freeSpace: free,
-        inMargin: target !== null,
+        freeSpace: free && !locked,
+        inMargin: target !== null && !locked,
         onLine: lineAt(lines, local.x, local.y) !== null,
       });
       if (start === "text") {
@@ -15147,13 +15179,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         count === 0
           ? null
           : planInsertSpace(this.doc, lasso.box.index, target, count, this.spaceLayout());
-      if (plan?.command) this.applyCommand(plan.command);
+      if (plan?.command && !this.callbacks.isLocked?.()) this.applyCommand(plan.command);
       return;
     }
     // A board's insert that never moved was a tap: it selects, as any lasso's tap does.
     if (lasso.boardSpace?.axis) {
       const plan = this.planBoardSpaceFor(lasso, lasso.boardSpace.axis);
-      if (plan?.command) this.applyCommand(plan.command);
+      if (plan?.command && !this.callbacks.isLocked?.()) this.applyCommand(plan.command);
       return;
     }
     const loop = this.lassoLoop(lasso);
@@ -15501,7 +15533,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // With the pages joined a loop may reach over the join: what it encloses
     // on the page beside this one comes onto this page (nothing moves on
     // screen), as part of whatever the selection does next.
-    if (this.joined && !this.board) {
+    if (this.joined && !this.board && !this.callbacks.isLocked?.(true)) {
       for (const other of this.eraseTargets(box)) {
         if (other === box) continue;
         const otherPage = this.pageAt(other.index);
@@ -15622,7 +15654,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       }));
       const hit = topImageAt(frames, p, tolerance);
       const view = hit ? this.textBoxInputs.get(`${page.id}:${hit.textBox.id}`) : undefined;
-      if (hit && view && !this.callbacks.isLocked?.()) {
+      if (hit && view && !this.callbacks.isLocked?.(true)) {
         // GoodNotes: the lasso edits text. A tap selects the box with its
         // text options beside it; a second tap types, the lasso in hand.
         this.holdTextBox(view, null, true);
@@ -16252,21 +16284,26 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       bounds = this.groupChromeBounds(group);
       // Clear of the corner handles on the frame, as of a picture's.
       clearAbove = clearBelow = this.framePad + IMAGE_CHROME_CLEAR_PX;
-      this.actionBar.setActions(this.groupActions(group));
+      const own = { elements: group, bounds: () => this.groupBounds(group) };
+      this.actionBar.setActions(this.linkable(this.groupActions(group), group.pageId, own));
     } else if (image) {
       // The picture and its rotate knob, wherever a turn has put the knob.
       bounds = this.imageChromeBounds(image.image);
       clearAbove = clearBelow = IMAGE_CHROME_CLEAR_PX;
-      this.actionBar.setActions(this.imageActions(image));
+      const own = { elements: { images: [image.image] }, bounds: () => imageBounds(image.image) };
+      this.actionBar.setActions(this.linkable(this.imageActions(image), image.pageId, own));
     } else if (connector) {
       bounds = connectorBounds(connector.routed);
       clearAbove = clearBelow = SELECTION_PAD_PX;
-      this.actionBar.setActions(this.connectorActions(connector.pageId, connector.routed));
+      const actions = this.connectorActions(connector.pageId, connector.routed);
+      this.actionBar.setActions(this.linkable(actions, connector.pageId, { bounds: () => bounds }));
     } else if (press?.text) {
       // Right above the selected text, clear of the handles' knobs.
       bounds = pickBounds(press.text.pick);
       clearAbove = clearBelow = TEXT_KNOB_CLEAR_PX;
-      this.actionBar.setActions(this.textPressActions(press));
+      const { pick } = press.text;
+      const own = { text: joinRunOnLines(pick.text), bounds: () => pickBounds(pick) };
+      this.actionBar.setActions(this.linkable(this.textPressActions(press), press.pageId, own));
     } else if (press) {
       bounds = { minX: press.at.x, minY: press.at.y, maxX: press.at.x, maxY: press.at.y };
       // Clear of the pen tip or the fingertip resting on that spot.
@@ -16741,7 +16778,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       loneBox &&
       boxText &&
       toHand &&
-      !this.callbacks.isLocked?.() &&
+      !this.callbacks.isLocked?.(true) &&
       this.callbacks.canWriteInHand?.(loneBox)
     ) {
       actions.push({
@@ -16904,7 +16941,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         sel.equations,
       ].flatMap((list) => (list ?? []).map((element) => element.id));
       const move = (target: string): void =>
-        this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
+        this.applyEdit(new MoveToLayer(sel.pageId, ids, target));
       actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));
     }
     // Turn into › stands with Ask AI and Correct, what the ink can be asked
@@ -16973,11 +17010,32 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         group: "link",
         run: () => {
           const commands = held.map((task) => new SetTask(page, task.id, null));
-          this.applyCommand(new CompositeCommand(t("surface.command.removeTask"), commands));
+          this.applyEdit(new CompositeCommand(t("surface.command.removeTask"), commands));
         },
       });
     }
     return actions;
+  }
+
+  /** `actions` with Copy link low in the "…" menu; not on a PDF's tab, whose pages no link names. */
+  private linkable(
+    actions: SelectionAction[],
+    pageId: string,
+    spot: Pick<SpotSource, "elements" | "text"> & { bounds: () => Bounds | null },
+  ): SelectionAction[] {
+    const copy = this.callbacks.onCopyLink;
+    if (!copy || this.fixedPages) return actions;
+    return withCopyLink(actions, t("surface.selectionBar.copyLink"), () => {
+      const index = this.doc.pages.findIndex((page) => page.id === pageId);
+      const bounds = spot.bounds();
+      const strokes = spot.elements?.strokes ?? [];
+      // Highlighter alone: the PDF text under it.
+      const marked = strokes.length > 0 && strokes.every(isHighlight);
+      const text = spot.text ?? ((marked && this.highlightedText(index, strokes)) || undefined);
+      if (index >= 0 && bounds) copy({ index, bounds, elements: spot.elements, text });
+      // As the text's Copy lets go of it.
+      if (spot.text !== undefined) this.clearSelection();
+    });
   }
 
   /**
@@ -17024,7 +17082,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => {
           const commands = linkStrokes(this.doc, page, ids, null);
           if (commands.length > 0)
-            this.applyCommand(new CompositeCommand(t("surface.command.removeLink"), commands));
+            this.applyEdit(new CompositeCommand(t("surface.command.removeLink"), commands));
         },
       });
     }
@@ -17200,11 +17258,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
           context: index >= 0 ? this.pageWords(index) : undefined,
           at,
           onInsert:
-            index >= 0 && below && !this.callbacks.isLocked?.()
+            index >= 0 && below && !this.callbacks.isLocked?.(true)
               ? (out) => this.addPastedText(index, below, out)
               : undefined,
           onReplace:
-            textBox && !this.callbacks.isLocked?.()
+            textBox && !this.callbacks.isLocked?.(true)
               ? (out) => this.replaceTextBoxText(pageId, textBox.id, out)
               : undefined,
         });
@@ -17237,7 +17295,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private highlightPick(pageId: string, pick: TextPick): void {
     const box = this.boxForPage(pageId);
     const page = box ? this.pageAt(box.index) : undefined;
-    if (!box || !page) return;
+    if (!box || !page || this.callbacks.isLocked?.()) return;
     const state = this.toolState;
     const color = highlighterColor(state.penType, state.color, state.penInks ?? {});
     const tip = this.highlightTip();
@@ -23135,7 +23193,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!box || !page) return;
     const targetEl = event.currentTarget as HTMLElement;
     const run = Number(targetEl.dataset.run);
-    if (!Number.isInteger(run) || run < 0) return;
+    if (!Number.isInteger(run) || run < 0 || this.callbacks.isLocked?.()) return;
     event.stopPropagation();
     event.preventDefault();
     try {
@@ -23995,6 +24053,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * iPadOS raises the keyboard only for a focus made during a user gesture.
    */
   private startCellEdit(pageId: string, table: TableElement, cell: CellRef): void {
+    if (this.callbacks.isLocked?.()) return;
     const previous = this.cellEdit;
     if (previous) this.commitCellEdit();
     else {
@@ -24989,19 +25048,6 @@ function selectablesOf(page: Page): ElementLists {
 }
 
 /** How many elements a selection holds. */
-/** The page-space bounds of a text pick's line boxes, or null for none. */
-function rectsBounds(
-  rects: readonly { x: number; y: number; w: number; h: number }[],
-): Bounds | null {
-  if (rects.length === 0) return null;
-  return {
-    minX: Math.min(...rects.map((r) => r.x)),
-    minY: Math.min(...rects.map((r) => r.y)),
-    maxX: Math.max(...rects.map((r) => r.x + r.w)),
-    maxY: Math.max(...rects.map((r) => r.y + r.h)),
-  };
-}
-
 function selectedCount(sel: ElementLists): number {
   return (
     sel.strokes.length +
@@ -25136,53 +25182,7 @@ function frameAt<T extends { x: number; y: number; w: number; h: number }>(
 
 /** The topmost graph whose frame holds `p` (page px), or null. */
 function graphAt(page: Page, p: Pt): GraphElement | null {
-  const graphs = page.graphs ?? [];
-  for (let i = graphs.length - 1; i >= 0; i--) {
-    const g = graphs[i];
-    if (p.x >= g.x && p.x <= g.x + g.w && p.y >= g.y && p.y <= g.y + g.h) return g;
-  }
-  return null;
-}
-
-/** The index of the row box nearest layout x `x` (inside one, or the closer edge). */
-function nearestRowBox(boxes: readonly PageBox[], x: number): number {
-  let best = -1;
-  let bestAway = Infinity;
-  for (let i = 0; i < boxes.length; i++) {
-    const box = boxes[i];
-    if (box.parked) continue;
-    const away = x < box.x ? box.x - x : x > box.x + box.width ? x - box.x - box.width : 0;
-    if (away < bestAway) {
-      bestAway = away;
-      best = i;
-    }
-  }
-  return best;
-}
-
-/** Whether `outer` holds all of `inner`. */
-function boundsContain(outer: Bounds, inner: Bounds): boolean {
-  return (
-    outer.minX <= inner.minX &&
-    outer.minY <= inner.minY &&
-    outer.maxX >= inner.maxX &&
-    outer.maxY >= inner.maxY
-  );
-}
-
-/** The smallest box holding both. */
-function boundsUnion(a: Bounds, b: Bounds): Bounds {
-  return {
-    minX: Math.min(a.minX, b.minX),
-    minY: Math.min(a.minY, b.minY),
-    maxX: Math.max(a.maxX, b.maxX),
-    maxY: Math.max(a.maxY, b.maxY),
-  };
-}
-
-/** `b` grown by `by` page px on every side. */
-function padBounds(b: Bounds, by: number): Bounds {
-  return { minX: b.minX - by, minY: b.minY - by, maxX: b.maxX + by, maxY: b.maxY + by };
+  return frameAt(page.graphs ?? [], p);
 }
 
 /**

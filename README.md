@@ -420,7 +420,8 @@ PDF display uses one cached image per page, drawn at the exact resolution of the
 - **Search this notebook** finds typed text and transcribed handwriting.
   Handwriting that has not been transcribed cannot be found.
 - **Links:** `[[Biology.notebook#Page 3]]` (or `#page=3`) opens a notebook at
-  page 3. **Copy link to page** makes one for you.
+  page 3. **Copy link to page** makes one for you. **Copy link** in a
+  selection's **⋯** menu makes one to that exact spot.
 - **Export as PDF:** all pages, **This page**, or **Choose pages** (tap them in
   the order you want, or type `1-3, 5`), then **Export**. The PDF goes into
   the **PDF exports** folder, or else next to the notebook. Then **Open** or

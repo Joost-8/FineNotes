@@ -362,6 +362,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Words:** link, hyperlink, link to note, link heading, url, web link on ink
 - **Tip:** `linkTo`
 
+### Copy a link to one spot
+
+- **Id:** `spotLink`
+- **What:** Copy link on a selection copies a link to exactly that place. Works for handwriting, shapes, pictures, text boxes and selected PDF text, also in a read-only notebook. Pasted into any note or page, it opens the notebook with the spot in the middle and a ring round it for a moment. If you drag what you linked somewhere else, also to another page, the link still finds it.
+- **Where:** Select with the lasso, then the selection's "…" › "Copy link", low in the menu.
+- **Notes:** The link reads as what you selected: typed or PDF text as it is, handwriting as read on the device, else the notebook and page number.
+- **Words:** link to a spot, link to a selection, deep link, link to a word, link to a drawing, link to pdf text, copy link, block link, reference a part of a page, backlink to handwriting
+- **Tip:** `spotLink`
+
 ### Handwritten [[links]]
 
 - **Id:** `inkLink`
