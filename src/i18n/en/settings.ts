@@ -37,7 +37,6 @@ export const settings = {
   "settings.startWith.name": "Start with",
   "settings.startWith.tool": "Tool",
   "settings.startWith.size": "Stroke size",
-  "settings.writing.status": "{tool} · {width}",
   "settings.writing.more.mobile": "Text boxes, colors, lasso",
   "settings.writing.more.desktop": "Text boxes, colors, lasso, cursor",
   "settings.tool.pen": "Pen",

@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **A link to one spot on a page** (discussion #571): select handwriting, a shape, a picture, a text box or PDF text and choose ⋯ › Copy link. Pasted into a note, the link opens the notebook with that spot in the middle and a ring round it, and still finds what you linked after you drag it elsewhere. It works in read-only notebooks too.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **One folder for all pages** (discussion #524): Settings › Files and folders › Folder for pages keeps the handwriting of notebooks without their own folder in one place, instead of a Pages folder next to each. It counts for notebooks made from then on; older ones keep their place. FineNotes 3.1 and older cannot open such a notebook, so update your other devices first.
 - **Links to a page follow it** (discussion #530): when pages are added, removed or moved, links like `[[#page=3]]` in the notebook change with them, also after Add cover. Links in your other notes are never changed by themselves: a notice counts the ones that now open the wrong page, and its Update button changes them.
@@ -23,9 +24,11 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
+- **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
 - Undo and redo are faster when writing with the pen in long notebooks.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
-- **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.
+- **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. A ring on an end bends its own side only, the one in the middle carries both, and they settle where both sides are the same, for symmetric graphs. A small dot makes both sides fuller or flatter together.
+- **A U or a parabola snaps too** (#556): draw one and hold, and it becomes a clean curve in the shape you drew, with both sides the same when they nearly were. Before, only curves close to part of a circle did.
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
 - **Pen strokes on Linux no longer wait for the screen** (#427, not yet confirmed on such a machine): with a pen tablet under Wayland, whole words could show only after the pen lifted. FineNotes no longer hides the system's pointer under the pen there, as before 3.0, so the pen may show an arrow in place of the ink dot. It also takes the pen's movements as they come, and draws the ink at once when the screen's next frame is late.
 - **Simple look**: Home skips repeated scans of the library when listing folders in the sidebar.
@@ -55,9 +58,11 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
+- **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
 - **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.
+- **Notebooks with a folder of their own are sorted among the files** (#580): the file explorer lists them by the sort order you chose, name or date, instead of up with the folders. Other folders stay on top. It belongs to the setting Show notebook folders as notebooks.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.

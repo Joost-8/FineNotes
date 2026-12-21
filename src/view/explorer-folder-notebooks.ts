@@ -5,14 +5,15 @@
  * badge where a file shows its extension. A tap on the folder's name opens the
  * notebook (its arrow still opens the folder, and is hidden while the folder
  * holds nothing else), "Reveal active file" lands on the folder, and the row
- * is marked active while its notebook is open. The folders inside one get an
- * icon for what they hold.
+ * is marked active while its notebook is open. It is listed among the files, in
+ * the explorer's own sort order (`model/explorer-order.ts`). The folders inside
+ * one get an icon for what they hold.
  *
  * Read from Obsidian 1.14's `app.js`, none of it public API:
  * - the explorer view sorts each folder through
  *   `view.getSortedFolderItems(folder)` and lays out the list it returns, each
  *   item holding its `TAbstractFile` as `file` and its row as `selfEl`;
- *   `view.requestSort()` sorts again;
+ *   `view.requestSort()` sorts again; `view.sortOrder` names the order;
  * - a row's click handler does nothing for a click whose default is
  *   prevented, so a capture listener above it can take the click.
  * Each explorer is checked for `getSortedFolderItems` and `requestSort` before
@@ -23,6 +24,7 @@
  */
 
 import { Keymap, Platform, TFile, TFolder, setIcon, type WorkspaceLeaf } from "obsidian";
+import { type ExplorerRow, explorerOrder } from "../model/explorer-order";
 import {
   NOTEBOOK_ICON,
   type FolderEntry,
@@ -49,6 +51,7 @@ interface ExplorerView {
   };
   getSortedFolderItems?: (folder: unknown) => unknown;
   requestSort?: () => void;
+  sortOrder?: unknown;
   revealActiveFile?: () => void;
   revealInFolder?: (target: unknown) => void;
 }
@@ -102,7 +105,9 @@ export class ExplorerFolderNotebooks {
       if (typeof original !== "function" || typeof view.requestSort !== "function") continue;
       view.getSortedFolderItems = function (this: unknown, folder: unknown): unknown {
         const items: unknown = original.call(this, folder);
-        return Array.isArray(items) ? arrange(folder, items as ExplorerItem[]) : items;
+        return Array.isArray(items)
+          ? arrange(folder, items as ExplorerItem[], view.sortOrder)
+          : items;
       };
       const originalRevealInFolder = view.revealInFolder;
       const revealFolder = (folder: TFolder, self: unknown): void => {
@@ -311,8 +316,11 @@ export function notebookOf(folder: TFolder | null): TFile | null {
   return note instanceof TFile ? note : null;
 }
 
-/** One folder's sorted items, without its own notebook, each row given its icon. */
-function arrange(folder: unknown, items: ExplorerItem[]): ExplorerItem[] {
+/**
+ * One folder's sorted items, without its own notebook, each row given its icon
+ * and the notebook folders in it sorted among the files.
+ */
+function arrange(folder: unknown, items: ExplorerItem[], sortOrder: unknown): ExplorerItem[] {
   const parent = folder instanceof TFolder ? folder : null;
   const own = notebookOf(parent);
   const inNotebook = own !== null;
@@ -322,7 +330,19 @@ function arrange(folder: unknown, items: ExplorerItem[]): ExplorerItem[] {
     decorate(item, inNotebook);
     out.push(item);
   }
-  return out;
+  const order = explorerOrder(out.map(explorerRow), sortOrder);
+  return order ? order.map((i) => out[i]) : out;
+}
+
+/** An item as the sort sees it: a notebook's folder with its notebook file's times. */
+function explorerRow({ file }: ExplorerItem): ExplorerRow {
+  if (file instanceof TFolder) {
+    const note = notebookOf(file);
+    if (!note) return { kind: "folder", name: file.name };
+    return { kind: "notebook", name: file.name, mtime: note.stat.mtime, ctime: note.stat.ctime };
+  }
+  if (!(file instanceof TFile)) return { kind: "file", name: "" };
+  return { kind: "file", name: file.basename, mtime: file.stat.mtime, ctime: file.stat.ctime };
 }
 
 function decorate(item: ExplorerItem, inNotebook: boolean): void {
