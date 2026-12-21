@@ -2871,7 +2871,7 @@ describe("the eraser and the lasso over a join", () => {
 
 describe("resumeLifted", () => {
   /** A page with one stroke just committed, lifted at (40, 10) a moment ago. */
-  function lifted(liftedMsAgo = 10, style: Partial<Stroke> = {}) {
+  function lifted(liftedMsAgo = 10, style: Partial<Stroke> = {}, liftT = performance.now()) {
     const w = ink(documentOf(page("p1", [line("s1", 10, 110, 100)])));
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
     builder.add({ x: 10, y: 10, pressure: 0 });
@@ -2880,7 +2880,7 @@ describe("resumeLifted", () => {
     const command = run(w.surface, "commitStroke", boxOf(w.doc, 0), w.doc.pages[0], stroke);
     Object.assign(w.surface, {
       lastLift: {
-        t: performance.now() - liftedMsAgo,
+        t: liftT,
         boxIndex: 0,
         pageId: "p1",
         x: 40,
@@ -2890,6 +2890,8 @@ describe("resumeLifted", () => {
         command,
         penDownAt: 1234,
       },
+      // The landing's own time stamp.
+      penT: liftT + liftedMsAgo,
       penDownAt: 9999,
       circleLoop: null,
       offPageCommand: null,
@@ -2921,6 +2923,102 @@ describe("resumeLifted", () => {
     const { w, resume } = lifted(200);
     expect(resume(40, 10)).toBeNull();
     expect(ids(w.doc.pages[0])).toEqual(["s1", "s2"]);
+  });
+
+  // FineNotes#275: a stall hands over a lift and the next landing back to back.
+  it("goes by the pen's times, not by when the page handled the events", () => {
+    // Up for 100 ms, both events handled just now: a stroke of its own.
+    const quick = lifted(100, {}, performance.now() - 100);
+    expect(quick.resume(41, 11)).toBeNull();
+    expect(ids(quick.w.doc.pages[0])).toEqual(["s1", "s2"]);
+    // A 10 ms flicker the page came to 400 ms later is still a flicker.
+    const flicker = lifted(10, {}, performance.now() - 400);
+    expect(flicker.resume(41, 11)).toBe(flicker.builder);
+  });
+
+  it("takes the pen's time from every press, move and lift", () => {
+    const s = surfaceWith({
+      callbacks: {},
+      prediction: { clear: () => undefined },
+      pressOverrideOf: () => null,
+      toolState: { tool: "pen" },
+      markDrawing: () => undefined,
+      penDown: () => undefined,
+      penLifted: () => undefined,
+      penCancelled: () => undefined,
+      pressEnded: () => undefined,
+      zoomMarquee: null,
+      zoomDrag: null,
+      activePage: null,
+      penAt: null,
+    });
+    run(s, "penStart", { x: 0, y: 0, t: 100 }, {});
+    expect(s.penT).toBe(100);
+    run(s, "penMove", [
+      { x: 1, y: 0, t: 104 },
+      { x: 2, y: 0, t: 108 },
+    ]);
+    expect(s.penT).toBe(108);
+    run(s, "penEnd", { x: 2, y: 0, t: 112 });
+    expect(s.penT).toBe(112);
+    // WebKit may stamp a cancel with when it made the event, not the pen's
+    // time: the pen was last heard at its last sample.
+    run(s, "penCancel");
+    expect(s.penT).toBe(112);
+  });
+
+  /** Marks of 10 px, `up` ms and 5 px apart, whose events are all handled at once. */
+  function handledTogether(marks: number, up: number) {
+    const w = ink(documentOf(page("p1", [])));
+    const box = boxOf(w.doc, 0);
+    Object.assign(w.surface, {
+      prediction: { clear: () => undefined },
+      pressOverrideOf: () => null,
+      toolState: { tool: "pen", penGestures: { scribbleErase: false, scribbleFill: false } },
+      markDrawing: () => undefined,
+      pressEnded: () => undefined,
+      zoomMarquee: null,
+      zoomDrag: null,
+      holdAnchor: null,
+      snap: null,
+      debug: false,
+      diagSums: { rejoins: 0 },
+      circleLoop: null,
+      offPageCommand: null,
+      userZoom: 1,
+      atFitZoom: (v: number) => v,
+      currentStyle: () => ({ color: "#000000", size: 2, tool: "pen" }),
+      snapMode: () => "off",
+      penTapsTape: () => false,
+      recordDiagnostic: () => undefined,
+      highlightLine: () => null,
+      notePracticeInput: () => undefined,
+      noteCircleLoop: () => undefined,
+      noteOffPage: () => undefined,
+      strokeHome: (b: unknown, p: unknown) => ({ box: b, page: p }),
+      endWetStroke: () => w.surface.builder,
+      penDown: (sample: { x: number; y: number }) => {
+        const builder =
+          run<StrokeBuilder | null>(w.surface, "resumeLifted", box, sample) ??
+          new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
+        builder.add({ ...sample, pressure: 0 });
+        w.surface.builder = builder;
+      },
+      penLifted: (sample: unknown) => run(w.surface, "finishStroke", box, sample),
+    });
+    // Long before the page came to them.
+    let t = performance.now() - 5000;
+    for (let i = 0; i < marks; i++) {
+      run(w.surface, "penStart", { x: 10 + i * 15, y: 10, pressure: 0, t }, {});
+      run(w.surface, "penEnd", { x: 20 + i * 15, y: 10, pressure: 0, t: t + 60 });
+      t += 60 + up;
+    }
+    return w.doc.pages[0].strokes;
+  }
+
+  it("keeps marks written during a stall apart, and still joins a flicker", () => {
+    expect(handledTogether(4, 100)).toHaveLength(4);
+    expect(handledTogether(4, 10)).toHaveLength(1);
   });
 
   it("leaves a stroke alone when the pen lands away from where it lifted", () => {

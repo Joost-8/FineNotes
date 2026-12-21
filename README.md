@@ -83,7 +83,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Writing**
 
-- Pen and highlighter in any colour, with widths in millimetres. Ink is laid
+- Pen and highlighter in any colour, with widths from 1 to 10. Ink is laid
   down as the pen moves and never redrawn, as in Goodnotes; pens can respond
   to pressure (an advanced setting).
 - An eraser that rubs out only what it passes over, or one that removes whole
@@ -310,7 +310,7 @@ bar moves by holding it and dragging it to an edge.
   **Pen settings** and **Pen gestures**. With **Pressure-sensitive pens** on
   (Settings, advanced), the Fountain and Brush pens get wider the harder you
   press.
-- **Width:** three widths, and a ⌄ for a slider in millimetres.
+- **Width:** three widths, and a ⌄ for a slider from 1 to 10.
 - **Colour:** three quick colours. Tap the colour in use again to change it,
   or tap **+** for more. **Custom colour…** mixes any colour: pick the shade
   in the square and the hue on the slider, then tap the round swatch.

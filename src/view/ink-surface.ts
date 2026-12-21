@@ -64,7 +64,7 @@ import {
   SIZES,
   SNAP_CLOSE_TOLERANCE,
 } from "../constants";
-import { widthStops } from "../model/pen-widths";
+import { PEN_SCALE, inkScaleOf, stepsWith, widthNumber } from "../model/width-scale";
 import { type DeviceTraits, NORMAL_TRAITS } from "../devices/profile";
 import { densifiesStroke } from "../input/sample-rate";
 import {
@@ -369,7 +369,7 @@ import { ROW_TURN_FIT_MS, rowTurnFit } from "../canvas/row-turn-fit";
 import { KineticScroller, easeOutCubic, softZoom } from "../canvas/scroll-physics";
 import { pairsAsDoubleTap, type PlainTap } from "../input/multi-finger-tap";
 import { scrollThumb } from "../canvas/scroll-thumb";
-import { WRITING_SCALE, formatMm, zoomPercent } from "../model/units";
+import { WRITING_SCALE, zoomPercent } from "../model/units";
 import {
   GrowBoard,
   boardGrowth,
@@ -3093,6 +3093,8 @@ export class InkSurface {
   } | null = null;
   /** Where the pen was last seen (layout space), for a cancel, which has no position. */
   private penAt: Pt | null = null;
+  /** The pen's own time at its last event: `now()` runs late when the page was busy (`input/pen-rejoin.ts`). */
+  private penT = Number.NaN;
   /**
    * An eraser stroke or shape that lifted with "Return after one use" on:
    * the switch waits out the rejoin window (`input/pen-rejoin.ts`), since a
@@ -5398,7 +5400,7 @@ export class InkSurface {
       this.pendingReturn = null;
       this.completeToolUse("gesture");
     }, REJOIN_MS);
-    this.pendingReturn = { t: now(), x: at?.x ?? NaN, y: at?.y ?? NaN, timer };
+    this.pendingReturn = { t: this.penT, x: at?.x ?? NaN, y: at?.y ?? NaN, timer };
   }
 
   /** A pen-down at `at` (layout space): the waiting return is cancelled or made now. */
@@ -5406,7 +5408,7 @@ export class InkSurface {
     const pending = this.pendingReturn;
     if (!pending) return;
     this.cancelPendingReturn();
-    if (continuesUse(pending, now(), at.x, at.y, this.atFitZoom(REJOIN_PX))) return;
+    if (continuesUse(pending, this.penT, at.x, at.y, this.atFitZoom(REJOIN_PX))) return;
     this.completeToolUse("gesture");
   }
 
@@ -9682,6 +9684,7 @@ export class InkSurface {
    */
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
+    this.penT = sample.t ?? now();
     this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
@@ -9698,6 +9701,7 @@ export class InkSurface {
 
   private penMove(coalesced: PointerSample[]): void {
     this.penAt = coalesced[coalesced.length - 1] ?? this.penAt;
+    this.penT = coalesced[coalesced.length - 1]?.t ?? now();
     if (this.zoomMarquee) {
       this.moveZoomMarquee(this.penAt);
       return;
@@ -9711,6 +9715,7 @@ export class InkSurface {
   }
 
   private penEnd(sample: PointerSample): void {
+    this.penT = sample.t ?? now();
     try {
       this.penLifted(sample);
     } finally {
@@ -12245,7 +12250,7 @@ export class InkSurface {
       return null;
     }
     const distance = Math.hypot(at.x - lift.x, at.y - lift.y);
-    if (!rejoinsStroke(now() - lift.t, distance, this.atFitZoom(REJOIN_PX))) return null;
+    if (!rejoinsStroke(this.penT - lift.t, distance, this.atFitZoom(REJOIN_PX))) return null;
     const mirrors = this.strokeMirrors(page.id, stroke.id);
     if (!this.history.withdraw(this.doc, lift.command)) return null;
     this.strokeIndex.remove(stroke.id, page.id);
@@ -13135,7 +13140,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const end = builder.length - 1;
       const raw = builder.view;
       this.lastLift = {
-        t: now(),
+        t: this.penT,
         boxIndex: box.index,
         pageId: page.id,
         x: raw[end * 3],
@@ -19342,7 +19347,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       );
     }
     const first = strokes[0]?.size ?? SIZES[0];
-    const stops = widthStops(SIZES, true);
+    const scale = inkScaleOf(strokes);
     return [
       {
         id: "line",
@@ -19354,8 +19359,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         line: {
           styles,
           width: strokes.every((stroke) => stroke.size === first) ? first : null,
-          stops: stops.includes(first) ? stops : [...stops, first].sort((a, b) => a - b),
-          label: (width) => formatMm(width),
+          stops: stepsWith(scale, first),
+          label: (width) => widthNumber(scale, width),
           setWidth: (width) => this.rewidthSelection(width),
           rows: out,
         },
@@ -21283,11 +21288,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }));
     el.removeClass("is-hidden");
     // A connector being bent shows the handles its draft has (a new bend
-    // point, runs that came or went), the one under the pen marked; a curve
-    // carried by a ring, its dots on it. One bent by a dot keeps the others.
+    // point, runs that came or went), the one under the pen marked; a
+    // three-point curve, its dots on it.
     const shown =
-      drag?.draft &&
-      (drag.handles.connector || (drag.handles.arc && drag.draft.kind === drag.stroke.shape))
+      drag?.draft && (drag.handles.connector || drag.handles.arc)
         ? (pointHandles(
             drag.draft.kind,
             drag.draft.pts,
@@ -21476,8 +21480,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       after = strokeBounds(stroke);
       // The lasso's loop no longer goes round the shape it was drawn round.
       this.selectionOutline = null;
-      // A curve bent by a dot is a connector now: its handles are all its chrome.
-      if (drag.handles.arc && stroke.shape === "path") this.selectionCorners = false;
     }
     const box = this.boxForPage(pageId);
     if (box) {
@@ -23341,7 +23343,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const flip = filled ? "open" : "filled";
     const start = heads.start;
     const end = heads.end;
-    const stops = widthStops(SIZES, true);
     return [
       {
         id: "colour",
@@ -23384,8 +23385,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
             }),
           ],
           width,
-          stops: stops.includes(width) ? stops : [...stops, width].sort((a, b) => a - b),
-          label: (w) => formatMm(w),
+          stops: stepsWith(PEN_SCALE, width),
+          label: (w) => widthNumber(PEN_SCALE, w),
           setWidth: (w) => this.restyleConnector({ width: w }),
           rows: [
             style(

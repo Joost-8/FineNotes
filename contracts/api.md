@@ -387,7 +387,7 @@ The renderer depends on these layouts; they are contract, not implementation.
 | `triangle`, `diamond`, `polygon` | n+1 points, closed: the vertices, first repeated last                   |
 | `roundrect`                      | 37 points, closed: four 8-segment quarter-arcs (Shape tool only)        |
 | `heart`                          | 73 points, closed: the classic heart curve in 72 steps                  |
-| `arc`                            | open: ≥ 3 points, one at least every 5.625° of turn, ends exact         |
+| `arc`                            | open: ≥ 3 points; part of a circle (one every ≤ 5.625°), or a bow (97)  |
 | `sector`                         | closed: the centre, the arc as `arc` lays it out, the centre            |
 | `segment`                        | closed: the arc as `arc` lays it out, then its first point again        |
 | `angle`                          | 3 points: `[end, corner, end]`, the legs exactly square                 |
@@ -399,7 +399,10 @@ heart begins at its cusp and goes clockwise. An `arc` or a `sector` whose
 turn is within 15° of a quarter-turn multiple is made exactly that, its
 ends put on an axis when within 8° of one (a slice's angle also snaps to a
 multiple of 15° within 4°). An `arc` takes no fill. Older versions read
-these three kinds as freehand ink.
+these three kinds as freehand ink. Held, a U or a parabola is an `arc` too
+(2026-12-21, #556, `src/ink/bow-fit.ts`): 97 points along the parabola or
+cubic nearest the ink, the 49th at its bottom, made even and level when
+nearly so.
 
 A `segment` (2026-10-31) is a dome: an arc closed by a straight chord that
 need not pass through its centre. On a lift it is taken only when it turns
@@ -525,9 +528,11 @@ repeated first point) are one handle. Curved kinds (`circle`, `ellipse`,
 their handles are spaced evenly along the outline (eight on a closed one,
 five on an open one) and a drag bends it, the points near the handle
 following it with a smooth falloff, the kind kept (pieces included). An `arc`
-(#556, `src/ink/arc-edit.ts`) has a ring on each end and in the middle, which
-carry the whole curve (an affine map, the kind kept), and a dot on each side,
-which makes it a `path` through the five points. Anything
+(#556, `src/ink/arc-edit.ts`) has a ring on each end, which bends its own
+side only, one in the middle, which carries both, and a dot on each side,
+which moves both sides as mirror images; the kind is kept. With the middle as
+far from both ends, the curve is made its own mirror image (a dragged end's
+side takes after the other, which stays). Anything
 else with more than 12 vertices gets none. A whole arrow (its six-point layout, checked) has two, its
 tail and tip, and its head follows the shaft. Dragging a corner of a whole
 `rect` or `diamond` makes it a `polygon`; every other kind keeps its kind.

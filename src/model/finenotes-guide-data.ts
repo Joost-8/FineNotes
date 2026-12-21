@@ -359,7 +359,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "FineNotes in Obsidian's file list",
     words:
       "file explorer, right click, context menu, new notebook in folder, library button, notebook folders",
-    what: "New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files). All on by default.",
+    what: "New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files; it is sorted among the files). All on by default.",
     where: "Settings › Pages › In Obsidian's file list",
     settings: ["showNewNotebookInContextMenu", "showNewNotebookInExplorer", "folderNotebooks"],
   },
@@ -648,9 +648,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "penWidthPopover",
     area: "toolbar",
-    title: "Width popover (exact width in mm, slider, reset)",
-    words: "exact width, millimetres, mm, more widths, width slider, reset widths, custom width",
-    what: 'The ⌄ after the widths opens "Stroke width": a slider with a live preview on the page\'s own paper, a field to type the width in mm, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use.',
+    title: "Width popover (ten widths on a slider, typed width, reset)",
+    words:
+      "exact width, millimetres, mm, width number, 1 to 10, more widths, width slider, reset widths, custom width",
+    what: 'The ⌄ after the widths opens "Stroke width": a slider over ten widths, 1 (thinnest) to 10 (thickest), with a live preview on the page\'s own paper, the number as a field, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use. Typing 4.5 gives a width between two numbers, and up to 13 a broader one.',
     where: 'Toolbar › Pen › pen options pill › ⌄ after widths ("More widths") › Stroke width',
     settings: ["widthPresets"],
     feature: "widthMm",
@@ -909,7 +910,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Eraser size",
     words: "eraser size, big eraser, small eraser, eraser width",
-    what: "Three size presets drawn as eraser footprints; the ⌄ opens a slider with preview and a reset to default sizes. A preset keeps the size the slider gave it.",
+    what: "Three size presets drawn as eraser footprints; the ⌄ opens a slider from 1 (smallest) to 10 (largest) with preview and a reset to default sizes. A preset keeps the size the slider gave it.",
     where: "Toolbar › Eraser › pill › size buttons / ⌄ (Eraser size)",
     seen: "eraser size does not stay, eraser size resets, custom eraser size lost",
     settings: ["eraserSize", "eraserPresets"],
@@ -1660,7 +1661,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Draw a shape and hold to make it clean (hold to snap)",
     words:
       "snap, shape, clean shape, straight line, perfect circle, draw and hold, auto shape, make shapes, tidy shape, square, triangle, star, heart, arc, pie, cloud, polygon, straight lines, draw a straight line, perfect shapes",
-    what: "Draw a shape in one stroke and keep the pen still at the end: the wobbly stroke is replaced by a clean line, circle, ellipse, rectangle, triangle, diamond, polygon, star, heart, arc, pie slice (sector), cloud, arrow or bent path. If the recogniser is not confident nothing happens and the ink stays as drawn.",
+    what: "Draw a shape in one stroke and keep the pen still at the end: the wobbly stroke is replaced by a clean line, circle, ellipse, rectangle, triangle, diamond, polygon, star, heart, arc, U or parabola, pie slice (sector), cloud, arrow or bent path. If the recogniser is not confident nothing happens and the ink stays as drawn.",
     where:
       'With the Pen or Highlighter (or the Shapes tool), draw the shape and keep the Pencil still for a moment. Switch: pen\'s options › Pen settings › Pen gestures › "Make shapes" ("When I hold the pen still" / "When I lift the pen, too"), plus "How curved a stroke may be and still snap".',
     notes: "(any pen, mouse or Pencil; not a finger unless Draw with finger is on)",
@@ -2230,7 +2231,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Move a single corner; bend a curved shape",
     words:
       "corner points, edit points, vertex, bend circle, reshape, curve, parabola, symmetric graph",
-    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end and one in the middle that carry the whole curve and settle where both sides are the same (a symmetric graph); a small dot between them adds a bend.',
+    what: 'For one shape, "Edit corner points" puts a ring on each corner to drag; on a circle or heart it puts handles round it to bend it. A curve has a ring on each end that bends its own side, and one in the middle that carries both; they settle where both sides are the same (a symmetric graph). A small dot between them makes both sides fuller or flatter together.',
     where: "Select one shape › corner points button.",
     feature: "cornerPoints",
   },
@@ -2626,7 +2627,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "File explorer extras",
     words:
       "file explorer, right-click new notebook, library button, folder notebooks, notebook icon, context menu",
-    what: "Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files).",
+    what: "Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files), sorted among the files.",
     where:
       'Settings › Pages › In Obsidian\'s file list › "New notebook in the right-click menu", "Library button in the file explorer", "Show notebook folders as notebooks"',
     settings: ["showNewNotebookInContextMenu", "showNewNotebookInExplorer", "folderNotebooks"],
