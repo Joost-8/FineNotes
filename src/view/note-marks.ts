@@ -68,7 +68,8 @@ export function appendMarked(
       dress(el);
       continue;
     }
-    const el = holder.createSpan({ cls: "finenotes-note-link", attr });
+    const cls = mark.kind === "escape" ? "finenotes-note-escape" : "finenotes-note-link";
+    const el = holder.createSpan({ cls, attr });
     const shown = mark.shown ?? mark;
     const start = Math.min(to, Math.max(from, shown.from - at));
     const end = Math.min(to, Math.max(start, shown.to - at));
@@ -122,5 +123,5 @@ export function closedMarkAt(root: HTMLElement, target: EventTarget | null): HTM
   const node = target as Node | null;
   const el = node?.instanceOf(Element) ? node.closest("[data-fn-target]") : null;
   if (!el?.instanceOf(HTMLElement) || !root.contains(el) || el.hasClass("is-open")) return null;
-  return el;
+  return el.dataset.fnKind === "escape" ? null : el;
 }

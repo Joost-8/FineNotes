@@ -68,6 +68,7 @@ import {
   MAX_INDENT,
   ORDERED_KINDS,
   blockText,
+  captionText,
   clampInkHeight,
   emptyNote,
   isList,
@@ -215,17 +216,9 @@ function readImage(line: string): { path: string; width?: number; caption?: stri
   };
 }
 
-/** A caption as the file can hold it: one line, without the brackets that end the embed. */
-function cleanCaption(text: string): string {
-  return text
-    .replace(/\s+/g, " ")
-    .replace(/\]|\[\[/g, "")
-    .trim();
-}
-
 /** A picture's line. A caption that ends like a size needs one after it, or it would be read as one. */
 function imageLine(block: ImageBlock): string {
-  const caption = cleanCaption(block.caption ?? "");
+  const caption = captionText(block.caption ?? "");
   const sized = /(?:^|\|)\s*\d+(?:x\d+)?$/.test(caption);
   const width = block.width ?? (sized ? INK_WIDTH : undefined);
   const parts = [block.path, caption, width === undefined ? "" : String(Math.round(width))];
@@ -432,6 +425,12 @@ function written(blocks: readonly NoteBlock[]): readonly NoteBlock[] {
   return last > 0 && isTypingLine(blocks[last]) ? blocks.slice(0, last) : blocks;
 }
 
+/** A callout right under a quote: without a line between, it would be more of that quote. */
+function opensUnderQuote(above: NoteBlock, block: NoteBlock): boolean {
+  const opens = block.type === "text" && block.callout !== undefined;
+  return opens && above.type === "text" && above.kind === "quote";
+}
+
 /** The empty lines between a block and the one above it: as the file had them, where that still reads right. */
 function gapBefore(
   above: NoteBlock | undefined,
@@ -443,8 +442,11 @@ function gapBefore(
   const group = endsGroup(above);
   const kept = source !== null && source.afterGroup === group;
   // The file's last empty line is a paragraph, also right under a list.
-  if (kept && last && source.gap.length === 0) return [];
-  const needed = (group && isEmptyLine(block)) || (block.type === "table" && isEmptyLine(above));
+  if (kept && last && source.gap.length === 0 && !opensUnderQuote(above, block)) return [];
+  const needed =
+    (group && isEmptyLine(block)) ||
+    (block.type === "table" && isEmptyLine(above)) ||
+    opensUnderQuote(above, block);
   if (kept && (source.gap.length > 0 || !needed)) return source.gap;
   const apart = block.type === "text" && group ? block.apart : undefined;
   return needed || (apart ?? separates(above, block)) ? [""] : [];
@@ -926,7 +928,10 @@ export function parseNoteFile(
 
 /** A text note's file: its frontmatter as it was, then the note. */
 export function buildNoteFile(frontmatter: string, note: TextNote): string {
-  const body = `${encodeNote(note)}\n`;
+  const text = `${encodeNote(note)}\n`;
+  // Without frontmatter, a divider on the first line and another one under it would be read as that.
+  const fenced = frontmatter === "" && splitNoteFile(text).frontmatter !== "";
+  const body = fenced ? text.replace(/^---/, "***") : text;
   return frontmatter + (frontmatter.includes("\r\n") ? body.replace(/\n/g, "\r\n") : body);
 }
 

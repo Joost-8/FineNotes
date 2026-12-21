@@ -18,6 +18,7 @@
 
 import type { GraphSpecData, Stroke } from "./document";
 import { strokeBounds } from "./document";
+import { shownText } from "./note-links";
 
 /** A run's marks, as bits. */
 export const BOLD = 1;
@@ -200,9 +201,14 @@ export interface ImageBlock {
   readonly caption?: string;
 }
 
-/** A picture with this caption, as one line; "" takes it off. */
+/** A caption as the file can hold it: one line, and round brackets for the square ones that end the embed. */
+export function captionText(words: string): string {
+  return words.replace(/\s+/g, " ").replace(/\[/g, "(").replace(/\]/g, ")").trim();
+}
+
+/** A picture with this caption; "" takes it off. */
 export function captioned(block: ImageBlock, words: string): ImageBlock {
-  const caption = words.replace(/\s+/g, " ").trim();
+  const caption = captionText(words);
   const { caption: _old, ...rest } = block;
   return caption ? { ...rest, caption } : rest;
 }
@@ -472,21 +478,6 @@ export function insertBlock(note: TextNote, index: number, block: NoteBlock): Te
 export function removeBlock(note: TextNote, index: number): TextNote {
   if (!note.blocks[index]) return note;
   return replaced(note, index, 1);
-}
-
-/**
- * Move the block at `from` so it sits before what is now at `to`
- * (`to === blocks.length` puts it last).
- */
-export function moveBlock(note: TextNote, from: number, to: number): TextNote {
-  const block = note.blocks[from];
-  if (!block) return note;
-  const target = Math.max(0, Math.min(note.blocks.length, to));
-  if (target === from || target === from + 1) return note;
-  const next = note.blocks.slice();
-  next.splice(from, 1);
-  next.splice(target > from ? target - 1 : target, 0, block);
-  return { blocks: next };
 }
 
 export function indexOfBlock(note: TextNote, id: string): number {
@@ -950,6 +941,32 @@ export function typedRule(note: TextNote, index: number, newId: IdSource): NoteE
   };
 }
 
+/** Return after a `$$` that closes a formula begun on a line above: the lines as that one formula. */
+export function typedFormula(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const bodyText = (i: number): string | null => {
+    const block = note.blocks[i];
+    return block?.type === "text" && block.kind === "body" ? blockText(block).trim() : null;
+  };
+  if (bodyText(index) !== "$$") return null;
+  const lines: string[] = [];
+  for (let i = index - 1; i >= 0; i--) {
+    const text = bodyText(i);
+    if (text === null) return null;
+    if (text !== "$$") {
+      if (text.includes("$")) return null;
+      if (text) lines.unshift(text);
+      continue;
+    }
+    if (lines.length === 0) return null;
+    const line = textBlock(note.blocks[i].id, "body", [
+      { text: `$$${lines.join(" ")}$$`, marks: 0 },
+    ]);
+    const next = replaced(note, i, index - i + 1, line, textBlock(newId()));
+    return { note: next, caret: { block: i + 1, offset: 0 } };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- folding
 
 /** A heading's rank (1 the highest), or 0 for anything that is not a heading. */
@@ -1145,7 +1162,7 @@ export function imageWidthFor(share: number): number | undefined {
 /** A note's title: its first line of text with anything in it. */
 export function noteTitle(note: TextNote): string {
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (text) return text;
   }
   return "";
@@ -1156,7 +1173,7 @@ export function notePreview(note: TextNote, count = 3): string[] {
   const lines: string[] = [];
   let seenTitle = false;
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (!text) continue;
     if (!seenTitle) {
       seenTitle = true;

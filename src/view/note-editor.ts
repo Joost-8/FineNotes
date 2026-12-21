@@ -83,6 +83,7 @@ import {
   textBlock,
   toggleChecked,
   toggleMark,
+  typedFormula,
   typedRule,
   grownHeight,
   inkBottom,
@@ -172,6 +173,8 @@ export interface NoteEditorHost {
   tableLabel(key: TableLabel): string;
   /** The names a `[[` link can point at: the vault's notes and notebooks. */
   linkNames?(): string[];
+  /** Whether a link's target is something in the vault: a note, a file, a heading of either. */
+  isNote?(target: string): boolean;
   /** Open what a link points at: `link` a note, `url` a web address. */
   openLink?(target: string, kind: "link" | "url"): void;
   /** Edit a formula (`""` for a new one); `done` gets the edited one. */
@@ -383,8 +386,8 @@ export class NoteEditor {
   private pressed: HTMLElement | null = null;
   /** The selection at that press; null when the text had no caret. */
   private pressedFrom: NoteRange | null = null;
-  /** Where the caret was put after a link just made: it shows its words, until the caret moves. */
-  private quietAt: NotePoint | null = null;
+  /** A keyboard is composing a word: the page is not drawn under it, and no mark opens or closes. */
+  private composing = false;
   /** The mouse is down on it: it stays closed, or its line would shift under the click. */
   private holdsMark = false;
   /** Lines were just moved: the click that ends the drag is not a tap. */
@@ -465,6 +468,11 @@ export class NoteEditor {
 
     this.root.addEventListener("beforeinput", this.onBeforeInput);
     this.root.addEventListener("input", this.onInput);
+    this.root.addEventListener("compositionstart", () => {
+      this.composing = true;
+    });
+    this.root.addEventListener("compositionend", this.onComposed);
+    this.root.addEventListener("blur", this.onComposed);
     this.clipboard = new NoteClipboard({
       note: () => this.note,
       range: () => this.clipRange(),
@@ -957,14 +965,9 @@ export class NoteEditor {
 
   /** Show the source of the link or formula the caret is in, and close the one it left. */
   private followMarks(): void {
-    if (this.holdsMark) return;
-    let range = this.drawing ? null : this.selection();
-    const quiet = this.quietAt;
-    if (range && quiet) {
-      const { block, offset } = range.start;
-      if (isCollapsed(range) && block === quiet.block && offset === quiet.offset) range = null;
-      else this.quietAt = null;
-    }
+    // Closed while a word is composed in it, a mark would hide that word.
+    if (this.holdsMark || this.composing) return;
+    const range = this.drawing ? null : this.selection();
     const block = range && isCollapsed(range) ? this.note.blocks[range.start.block] : undefined;
     const line = block ? this.views.get(block.id)?.el : undefined;
     if (!range || block?.type !== "text" || !line) this.openMarks.at(null, null, 0);
@@ -1128,7 +1131,7 @@ export class NoteEditor {
     const block = this.blockAt(range);
     const inText = range !== null && block?.type === "text" && blockLength(block) > 0;
     const text = formulaText(tex, !inText);
-    this.insertBlocks([textBlock(this.newId(), "body", [{ text, marks: 0 }])]);
+    this.insertBlocks([textBlock(this.newId(), "body", [{ text, marks: 0 }])], true);
   }
 
   /** What the link button works on: the link at the caret, the selected words, or the caret. */
@@ -1139,12 +1142,12 @@ export class NoteEditor {
 
   /** What links the words at `place` to `to` ("" takes the link off); null when it leads nowhere. */
   linkTo(place: LinkPlace, to: string): (() => void) | null {
-    const names = new Set(this.host.linkNames?.() ?? []);
-    const edit = withLink(this.note, place, to, (name) => names.has(name), this.newId);
+    const isNote = (name: string): boolean => this.host.isNote?.(name) ?? false;
+    const edit = withLink(this.note, place, to, isNote, this.newId);
     if (!edit) return null;
     return () => {
-      this.quietAt = edit.caret;
-      this.apply(edit.note, edit.caret);
+      if (edit.note === this.note) this.caretTo(edit.caret);
+      else this.apply(edit.note, edit.caret);
     };
   }
 
@@ -1596,7 +1599,8 @@ export class NoteEditor {
       // "---" and Return draws a line.
       const rule =
         collapsed && here && range.end.offset === blockLength(here)
-          ? typedRule(this.note, range.end.block, this.newId)
+          ? (typedRule(this.note, range.end.block, this.newId) ??
+            typedFormula(this.note, range.end.block, this.newId))
           : null;
       if (rule) {
         this.apply(rule.note, rule.caret);
@@ -1710,6 +1714,16 @@ export class NoteEditor {
     this.queueState();
   };
 
+  /** The composed word is there: what waited for it is drawn now. */
+  private readonly onComposed = (): void => {
+    if (!this.composing) return;
+    this.composing = false;
+    this.redecorate(this.undecorated);
+    this.undecorated = new Set();
+    this.followMarks();
+    this.updateSuggest();
+  };
+
   private backspace(index: number): void {
     const result = backspaceAtStart(this.note, index);
     if (result.kind === "edited") this.apply(result.note, result.caret);
@@ -1793,9 +1807,11 @@ export class NoteEditor {
   private moveBy(direction: -1 | 1): void {
     const id = this.selected;
     const range = id ? this.clipRange() : this.selection();
-    const moved = range ? moveLines(this.note, range, direction) : null;
+    const moved = range ? moveLines(this.note, range, direction, this.folded) : null;
     if (!moved) return;
     this.apply(moved.note, id ? null : moved.range);
+    // Moved into a folded section, it would be gone from the page.
+    this.unfoldOver(moved.range.start.block);
     const shown = id ?? this.note.blocks[moved.range.start.block]?.id ?? "";
     this.views.get(shown)?.el.scrollIntoView({ block: "nearest" });
   }
@@ -1848,7 +1864,7 @@ export class NoteEditor {
 
   /** Draw a line across the note at the caret. */
   insertRule(): void {
-    if (!this.drawing) this.insertBlocks([{ type: "rule", id: this.newId() }]);
+    if (!this.drawing) this.insertBlocks([{ type: "rule", id: this.newId() }], true);
   }
 
   indent(delta: number): void {
@@ -1859,12 +1875,14 @@ export class NoteEditor {
 
   // -------------------------------------------------------------- paste and pictures
 
-  private insertBlocks(blocks: readonly NoteBlock[]): void {
+  /** Blocks put in at the caret: in place of the selected words, or `after` them. */
+  private insertBlocks(blocks: readonly NoteBlock[], after = false): void {
     if (blocks.length === 0) return;
     const last = this.note.blocks.length - 1;
     const end = { block: last, offset: blockLength(this.note.blocks[last]) };
     const section = this.selected ? this.clipRange() : null;
-    const range = section ?? this.workingRange() ?? { start: end, end };
+    let range = section ?? this.workingRange() ?? { start: end, end };
+    if (after && !section) range = { start: range.end, end: range.end };
     this.selectIsland(null);
     let note = this.note;
     let at = range.start;

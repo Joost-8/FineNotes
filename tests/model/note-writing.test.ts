@@ -61,7 +61,10 @@ describe("links and formulas in a line", () => {
       "$$$$",
       "xhttps://a.b",
     ]) {
-      expect(findMarks(text), text).toEqual([]);
+      expect(
+        findMarks(text).filter((m) => m.kind !== "escape"),
+        text,
+      ).toEqual([]);
     }
   });
 
@@ -228,7 +231,7 @@ describe("captions", () => {
         const line = encodeNote({ blocks: [image({ caption, ...(width ? { width } : {}) })] });
         const back = read(line).blocks[0] as ImageBlock;
         expect(back.type, line).toBe("image");
-        expect(back.caption, line).toBe(caption.replace("]]", ""));
+        expect(back.caption, line).toBe(caption.replace("]]", "))"));
         if (width) expect(back.width).toBe(width);
       }
     }

@@ -38,7 +38,7 @@ export function linkPlace(note: TextNote, range: NoteRange): LinkPlace | null {
   if (block?.type !== "text" || block.kind === "mono") return null;
   const from = range.start.offset;
   const to = range.end.offset;
-  const marks = findMarks(wordsOutsideCode(block));
+  const marks = findMarks(wordsOutsideCode(block)).filter((mark) => mark.kind !== "escape");
   const text = runsText(block.runs);
   const base = { id: block.id, text };
   const inside = marks.find((mark) => from >= mark.from && to <= mark.to);
@@ -76,11 +76,15 @@ export function withLink(
   const { shown } = place;
   const words = place.text.slice(shown.from, shown.to);
   let around = { before: "", after: "" };
+  // Nothing changed, or a bare address, which is its own words: it stays as it is.
+  if (to.trim() === place.target || (to.trim() === "" && words === "")) {
+    return { note, caret: { block, offset: place.to } };
+  }
   if (to.trim() !== "") {
     const link = linkAround(words, to, isNote);
     if (!link) return null;
     around = link;
-  } else if (place.target === "") return null;
+  }
   // From the end back, so that the offsets in front stay right.
   const marks = marksBefore(line.runs, words === "" ? place.from : shown.from + 1) & ~CODE;
   const swap = (now: TextNote, from: number, end: number, text: string): TextNote => {
@@ -90,8 +94,10 @@ export function withLink(
   };
   let next = swap(note, shown.to, place.to, around.after);
   next = swap(next, place.from, shown.from, around.before);
-  const length = around.before.length + words.length + around.after.length;
-  return { note: next, caret: { block, offset: place.from + length } };
+  const end = place.from + around.before.length + words.length + around.after.length;
+  // Past the space after it: right against a link, the caret shows its source.
+  const past = /\s/.test(place.text[place.to] ?? "") ? 1 : 0;
+  return { note: next, caret: { block, offset: end + past } };
 }
 
 /** The formula that starts `from` characters into line `id`, saying `tex`; null when it has gone. */

@@ -33,7 +33,6 @@ import {
   isBlankNote,
   kindIn,
   marksBefore,
-  moveBlock,
   normalizeRuns,
   notePreview,
   noteTitle,
@@ -412,17 +411,6 @@ describe("styles", () => {
 });
 
 describe("blocks", () => {
-  it("moves a block before another", () => {
-    const start = note(t("a", "a"), t("b", "b"), t("c", "c"));
-    const order = (n: TextNote) => n.blocks.map((b) => b.id).join("");
-    expect(order(moveBlock(start, 0, 3))).toBe("bca");
-    expect(order(moveBlock(start, 2, 0))).toBe("cab");
-    expect(order(moveBlock(start, 0, 2))).toBe("bac");
-    expect(moveBlock(start, 1, 1)).toBe(start);
-    expect(moveBlock(start, 1, 2)).toBe(start);
-    expect(moveBlock(start, 7, 0)).toBe(start);
-  });
-
   it("inserts, replaces, removes and finds", () => {
     const start = note(t("a", "a"));
     const two = insertBlock(start, 99, t("b", "b"));
