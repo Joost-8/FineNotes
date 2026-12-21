@@ -42,6 +42,7 @@ import {
   sectorPoints,
   starPoints,
 } from "./shape-geometry";
+import { fitBow } from "./bow-fit";
 import { levelLine } from "./level-line";
 
 export type { ShapeKind };
@@ -2404,13 +2405,17 @@ const ARC_MIN_SWEEP_DEG = 40;
 const ARC_MAX_SWEEP_DEG = 300;
 /** Arc: RMS radial deviation over the radius at zero confidence. */
 const ARC_MAX_ERR = 0.3;
-/** Arc: a sharper turn than this across {@link ARC_TURN_WINDOW} of the path is a corner (a U, a V). */
+/** Arc: a sharper turn than this across {@link ARC_TURN_WINDOW} of the path is no circle's (a V; a U is `ink/bow-fit`'s). */
 const ARC_MAX_TURN_DEG = 45;
 const ARC_TURN_WINDOW = 0.06;
 /** Arc: the angle about the centre may run back on itself at most this much in all. */
 const ARC_MAX_BACKTRACK = 0.12;
 /** Arc and sector: within this of a quarter-turn multiple, the turn is made exactly that. */
 const ARC_SNAP_DEG = 15;
+/** Bow (a U, a parabola): RMS distance from the ink over the box's diagonal at zero confidence. */
+const BOW_MAX_ERR = 0.1;
+/** Bow: taken over a sure circle when its distance from the ink is under this share of the circle's. */
+const BOW_MUCH_NEARER = 0.4;
 /** Sector: within this of a multiple of 15°, the angle is made exactly that. */
 const SECTOR_FINE_SNAP_DEG = 4;
 /** Arc and sector: an end within this of an axis (after the turn is snapped) is put on it. */
@@ -2598,7 +2603,7 @@ function arcCandidate(
   const deg = Math.abs(sweep) / DEG;
   if (deg < ARC_MIN_SWEEP_DEG || deg > ARC_MAX_SWEEP_DEG) return null;
   if (back > ARC_MAX_BACKTRACK) return null;
-  // No corner along the way: a U or a V is not a bow.
+  // No corner along the way: a U or a V is not part of a circle.
   const window = ARC_TURN_WINDOW * pathLength(points);
   for (let i = 0; i < points.length; i++) {
     const turn = openSharpnessAt(points, i, window);
@@ -2612,6 +2617,30 @@ function arcCandidate(
   const from = snapped === sweep ? start : placeArc(start, sweep, snapped);
   const ring = arcPoints(fit.cx, fit.cy, fit.r, from, snapped);
   return { kind: "arc", pts: flatten(ring, pressure), confidence };
+}
+
+/**
+ * An open curve: part of a circle, or a bow that is not (a U, a parabola:
+ * `ink/bow-fit`, FineNotes#556). The circle keeps what it takes surely,
+ * unless the bow is far nearer the ink.
+ */
+function openCurveCandidate(
+  points: readonly Pt[],
+  pressure: number,
+  diag: number,
+  curvatureThreshold = 0.5,
+): ShapeResult | null {
+  const circle = arcCandidate(points, pressure, diag, curvatureThreshold);
+  if (diag < ARC_MIN_DIAG || points.length < 5) return circle;
+  const bow = fitBow(points, diag);
+  if (!bow) return circle;
+  if (circle && circle.confidence >= SNAP_MIN_CONFIDENCE) {
+    const fit = fitArcCircle(points);
+    if (fit && bow.rms > BOW_MUCH_NEARER * fit.err * fit.r) return circle;
+  }
+  const tolerance = BOW_MAX_ERR * curvatureToleranceMultiplier(curvatureThreshold);
+  const confidence = clamp01(1 - bow.rms / diag / tolerance);
+  return { kind: "arc", pts: flatten(bow.points, pressure), confidence };
 }
 
 /** Indices of a closed loop's corners, in loop order: sharp turns, one per corner. */
@@ -4136,7 +4165,12 @@ export function explainShape(pts: number[], opts?: RecognizeOptions): ShapeExpla
                 ? lineCandidate(cleaned, pressure, curvatureThreshold)
                 : null,
               arcs && cleaned.length >= MIN_POINTS
-                ? arcCandidate(cleaned, pressure, diagonalOf(boundsOf(cleaned)), curvatureThreshold)
+                ? openCurveCandidate(
+                    cleaned,
+                    pressure,
+                    diagonalOf(boundsOf(cleaned)),
+                    curvatureThreshold,
+                  )
                 : null,
               cleaned.length >= MIN_POINTS
                 ? angleCandidate(

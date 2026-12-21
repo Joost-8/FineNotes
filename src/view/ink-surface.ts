@@ -21225,11 +21225,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }));
     el.removeClass("is-hidden");
     // A connector being bent shows the handles its draft has (a new bend
-    // point, runs that came or went), the one under the pen marked; a curve
-    // carried by a ring, its dots on it. One bent by a dot keeps the others.
+    // point, runs that came or went), the one under the pen marked; a
+    // three-point curve, its dots on it.
     const shown =
-      drag?.draft &&
-      (drag.handles.connector || (drag.handles.arc && drag.draft.kind === drag.stroke.shape))
+      drag?.draft && (drag.handles.connector || drag.handles.arc)
         ? (pointHandles(
             drag.draft.kind,
             drag.draft.pts,
@@ -21418,8 +21417,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       after = strokeBounds(stroke);
       // The lasso's loop no longer goes round the shape it was drawn round.
       this.selectionOutline = null;
-      // A curve bent by a dot is a connector now: its handles are all its chrome.
-      if (drag.handles.arc && stroke.shape === "path") this.selectionCorners = false;
     }
     const box = this.boxForPage(pageId);
     if (box) {
