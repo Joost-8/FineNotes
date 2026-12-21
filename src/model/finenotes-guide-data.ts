@@ -648,9 +648,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "penWidthPopover",
     area: "toolbar",
-    title: "Width popover (exact width in mm, slider, reset)",
-    words: "exact width, millimetres, mm, more widths, width slider, reset widths, custom width",
-    what: 'The ⌄ after the widths opens "Stroke width": a slider with a live preview on the page\'s own paper, a field to type the width in mm, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use.',
+    title: "Width popover (ten widths on a slider, typed width, reset)",
+    words:
+      "exact width, millimetres, mm, width number, 1 to 10, more widths, width slider, reset widths, custom width",
+    what: 'The ⌄ after the widths opens "Stroke width": a slider over ten widths, 1 (thinnest) to 10 (thickest), with a live preview on the page\'s own paper, the number as a field, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use. Typing 4.5 gives a width between two numbers, and up to 13 a broader one.',
     where: 'Toolbar › Pen › pen options pill › ⌄ after widths ("More widths") › Stroke width',
     settings: ["widthPresets"],
     feature: "widthMm",
@@ -909,7 +910,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Eraser size",
     words: "eraser size, big eraser, small eraser, eraser width",
-    what: "Three size presets drawn as eraser footprints; the ⌄ opens a slider with preview and a reset to default sizes. A preset keeps the size the slider gave it.",
+    what: "Three size presets drawn as eraser footprints; the ⌄ opens a slider from 1 (smallest) to 10 (largest) with preview and a reset to default sizes. A preset keeps the size the slider gave it.",
     where: "Toolbar › Eraser › pill › size buttons / ⌄ (Eraser size)",
     seen: "eraser size does not stay, eraser size resets, custom eraser size lost",
     settings: ["eraserSize", "eraserPresets"],

@@ -40,6 +40,7 @@ import { obsidianLanguage } from "./view/interface-language";
 import { type ArtId, artStateOf, drawArt, paintArt } from "./view/settings-art";
 import {
   type App,
+  type DropdownComponent,
   Menu,
   Platform,
   PluginSettingTab,
@@ -50,7 +51,9 @@ import {
   type SettingDefinitionItem,
   setIcon,
 } from "obsidian";
-import { ICON_NEW_NOTEBOOK, SIZES } from "./constants";
+import { ICON_NEW_NOTEBOOK } from "./constants";
+import { chosenWidth } from "./model/pen-widths";
+import { scaleFor, stepsWith } from "./model/width-scale";
 import {
   SIMPLE_PARTS,
   SIMPLE_PART_ICONS,
@@ -151,7 +154,7 @@ import {
   MAX_SAVED_PENS,
   type SavedPen,
   defaultSavedPens,
-  defaultWidthText,
+  penWidthNumber,
   newPenDraft,
   putSavedPen,
   removeSavedPen,
@@ -875,7 +878,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
           {
             text: t("settings.writing.status", {
               tool: toolNames()[settings.defaultTool] ?? toolNames().pen,
-              width: defaultWidthText(settings.defaultTool, settings.defaultSize),
+              width: penWidthNumber(settings.defaultTool, settings.defaultSize),
             }),
           },
           { color: settings.defaultColor },
@@ -1385,28 +1388,32 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
   /** "Start with": the tool, the width and the colour a note opens with, side by side. */
   private drawStartWith(setting: Setting): void {
     const settings = this.plugin.settings;
-    // The widths read as the ink they lay down with the tool chosen beside them.
-    let sizes: HTMLSelectElement | null = null;
-    const nameSizes = (tool: string): void => {
-      for (const option of Array.from(sizes?.options ?? [])) {
-        option.text = defaultWidthText(tool, Number(option.value));
+    // The widths are the steps of the tool chosen beside them, and the one kept if it is between two.
+    let sizes: DropdownComponent | null = null;
+    const listSizes = (tool: string): void => {
+      if (!sizes) return;
+      const scale = scaleFor(tool);
+      // A highlighter opens no thinner than its first step, whatever the pen's width is.
+      const kept = chosenWidth(Number(shownValue(settings, "defaultSize")), scale.steps[0]);
+      sizes.selectEl.empty();
+      for (const size of stepsWith(scale, kept)) {
+        sizes.addOption(String(size), penWidthNumber(tool, size));
       }
+      sizes.setValue(String(kept));
     };
     setting.addDropdown((d) => {
       for (const [id, name] of Object.entries(toolNames())) d.addOption(id, name);
       d.selectEl.setAttribute("aria-label", t("settings.startWith.tool"));
       d.setValue(String(shownValue(settings, "defaultTool")));
       d.onChange((value) => {
-        nameSizes(value);
+        listSizes(value);
         void this.setControlValue("defaultTool", value);
       });
     });
     setting.addDropdown((d) => {
-      sizes = d.selectEl;
-      for (const size of SIZES) d.addOption(String(size), String(size));
-      nameSizes(String(shownValue(settings, "defaultTool")));
+      sizes = d;
+      listSizes(String(shownValue(settings, "defaultTool")));
       d.selectEl.setAttribute("aria-label", t("settings.startWith.size"));
-      d.setValue(String(shownValue(settings, "defaultSize")));
       d.onChange((value) => void this.setControlValue("defaultSize", value));
     });
     setting.addColorPicker((c) => {

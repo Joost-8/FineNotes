@@ -23,6 +23,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
+- **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
 - Undo and redo are faster when writing with the pen in long notebooks.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
 - **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.

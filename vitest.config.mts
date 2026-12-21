@@ -11,6 +11,7 @@ export default defineConfig({
       // Pure modules plus the notebook input adapters covered by lifecycle tests.
       include: [
         "src/changelog.ts",
+        "src/model/width-scale.ts",
         "src/model/layers.ts",
         "src/model/layer-commands.ts",
         "src/model/layer-view.ts",

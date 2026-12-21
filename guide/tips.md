@@ -287,7 +287,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Exact pen width
 
 - **Id:** `widthMm`
-- **What:** The chevron after the pen widths takes a typed width in millimetres.
+- **What:** The chevron after the pen widths has ten to slide through. Type a number such as 4.5 for one in between.
 - **In the guide:** `penWidthPopover`
 
 ### Each width keeps its own
