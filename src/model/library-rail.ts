@@ -21,8 +21,6 @@ export interface RailFolder {
   depth: number;
   /** It is the folder open now. */
   current: boolean;
-  /** It holds subfolders, shown or not. */
-  hasChildren: boolean;
 }
 
 /**
@@ -48,15 +46,12 @@ export function railFolders(
     }
     const sorted = [...names].sort(([a], [b]) => byName(a, b));
     for (const [path, count] of sorted) {
-      const inside =
-        browse(entries, path).folders.length > 0 || extra.some((e) => e.startsWith(`${path}/`));
       rows.push({
         path,
         name: path.slice(prefix.length),
         count,
         depth,
         current: path === open,
-        hasChildren: inside,
       });
       if (onPath(path)) walk(path, depth + 1);
     }
