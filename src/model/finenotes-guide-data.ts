@@ -359,7 +359,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "FineNotes in Obsidian's file list",
     words:
       "file explorer, right click, context menu, new notebook in folder, library button, notebook folders",
-    what: "New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files). All on by default.",
+    what: "New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files; it is sorted among the files). All on by default.",
     where: "Settings › Pages › In Obsidian's file list",
     settings: ["showNewNotebookInContextMenu", "showNewNotebookInExplorer", "folderNotebooks"],
   },
@@ -2614,7 +2614,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "File explorer extras",
     words:
       "file explorer, right-click new notebook, library button, folder notebooks, notebook icon, context menu",
-    what: "Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files).",
+    what: "Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files), sorted among the files.",
     where:
       'Settings › Pages › In Obsidian\'s file list › "New notebook in the right-click menu", "Library button in the file explorer", "Show notebook folders as notebooks"',
     settings: ["showNewNotebookInContextMenu", "showNewNotebookInExplorer", "folderNotebooks"],
