@@ -53,6 +53,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
