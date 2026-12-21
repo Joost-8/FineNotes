@@ -33,6 +33,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Faster sorting in large vaults**: Home, the Notebooks sidebar and the vault file pickers sort names more quickly, in the same order as before.
 - **The lasso picks up folded sticky notes** (#533): circle a folded note, alone or with other things, to move, copy, recolour or delete it without opening it first. A tap still opens it.
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
