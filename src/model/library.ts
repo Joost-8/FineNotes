@@ -9,6 +9,7 @@
  * No DOM, no Obsidian.
  */
 
+import { byName } from "./natural-sort";
 import { isTextNoteName, stripTextNoteSuffix } from "./text-note-file";
 import { type InkDocument, type PageGeometry, type PdfBackdrop, isCoverRuling } from "./document";
 import { coverPictureOf } from "./cover-picture";
@@ -366,9 +367,7 @@ export function browse(entries: readonly LibraryEntry[], folder: string): Listin
       count,
       notebooks: books.get(name) ?? 0,
     }))
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }),
-    );
+    .sort((a, b) => byName(a.name, b.name));
   return { folders, notebooks };
 }
 
@@ -417,8 +416,7 @@ export function sortEntries(
   by: LibrarySort,
   reverse = false,
 ): LibraryEntry[] {
-  const name = (a: LibraryEntry, b: LibraryEntry): number =>
-    a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" });
+  const name = (a: LibraryEntry, b: LibraryEntry): number => byName(a.title, b.title);
   const order: Record<LibrarySort, (a: LibraryEntry, b: LibraryEntry) => number> = {
     edited: (a, b) => b.edited - a.edited || name(a, b),
     created: (a, b) => (b.created ?? b.edited) - (a.created ?? a.edited) || name(a, b),

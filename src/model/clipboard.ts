@@ -1,7 +1,7 @@
 /**
  * The in-plugin clipboard (0.5): Cut, Copy and Paste of strokes, pictures and
  * text boxes, shared by every notebook open in this Obsidian window. Pure —
- * the one instance lives in the view layer (`ink-surface.ts`), and nothing
+ * the one instance lives in the view layer (`system-clipboard.ts`), and nothing
  * here touches the system clipboard, which cannot carry ink anyway.
  *
  * What is held is a **deep copy** taken at the moment of copying, so editing
@@ -129,8 +129,8 @@ export class InkClipboard {
   }
 
   /**
-   * FineNotes itself put text on the system clipboard (Copy text, Copy link
-   * to page) since the last copy: that text is now the fresher of the two,
+   * FineNotes copied text to the system clipboard since the
+   * last selection copy: the system clipboard is now the fresher of the two,
    * just as after {@link noteWindowLeft}.
    */
   noteSystemCopy(): void {
