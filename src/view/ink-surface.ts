@@ -10330,13 +10330,15 @@ export class InkSurface {
 
   /**
    * A pen's press, move or lift anywhere in the view. Those on the page reach
-   * the pointer input already; the rest (the tool bar, an open popover) are
+   * the pointer input already, unless a control over it stops them
+   * (`penOverPage`); the rest (the tool bar, an open popover) are
    * passed on, so the side button's click is heard there too, and a pen
    * pressed there is not taken for it.
    */
   penInView(event: PointerEvent): void {
-    if (isNode(event.target) && this.scrollEl.contains(event.target)) return;
-    this.pointerInput?.penElsewhere(event);
+    const onPage = isNode(event.target) && this.scrollEl.contains(event.target);
+    if (onPage) this.pointerInput?.penOverPage(event);
+    else this.pointerInput?.penElsewhere(event);
   }
 
   /** The barrel button clicked in the air (`stylus-click.ts`): the host's pen menu. */

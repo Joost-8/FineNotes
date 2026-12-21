@@ -55,6 +55,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
+- **Tapping a selection's menu with a pen tablet no longer opens the pen menu** (#567): with a pen that reports no pressure, the pen menu came up over the selection's own menu and kept coming back.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
 - **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
