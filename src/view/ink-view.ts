@@ -204,12 +204,9 @@ import { pdfPasswords } from "./pdf-password";
 import { VaultPaperLibrary, templateNamesIn } from "./paper-library-host";
 import { paintedTextHeight, renderPageThumbnail } from "../canvas/renderer";
 import {
-  PAPER_COPY_PREFIX,
   type PaperEntry,
-  existingCopy,
   paperBackdrop,
   paperGeometry,
-  paperName,
 } from "../model/paper-library";
 import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
@@ -607,6 +604,7 @@ import {
   pushRecentColor,
   recentColorsOf,
 } from "../model/colors";
+import { copyPaperFor } from "./paper-copy";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
@@ -9552,34 +9550,13 @@ export class InkView extends TextFileView {
     }
     let path: string;
     try {
-      const name = paperName(entry.path);
-      const shown = [
-        ...new Set(
-          surface.document.pages.flatMap((p) =>
-            p.backdrop.kind === "pdf" ? [p.backdrop.path] : [],
-          ),
-        ),
-      ].map((shownPath) => ({
-        path: shownPath,
-        size: this.app.vault.getFileByPath(shownPath)?.stat.size ?? -1,
-      }));
-      path =
-        existingCopy(shown, name, source.stat.size) ??
-        (
-          await saveImageAttachment(
-            this.app,
-            {
-              bytes: await this.app.vault.readBinary(source),
-              mime: "application/pdf",
-              ext: "pdf",
-              width: 0,
-              height: 0,
-            },
-            `${PAPER_COPY_PREFIX}${name}`,
-            note.path,
-            this.attachmentFolder("images"),
-          )
-        ).path;
+      path = await copyPaperFor(
+        this.app,
+        source,
+        surface.document.pages,
+        note.path,
+        this.attachmentFolder("images"),
+      );
     } catch (error) {
       new Notice(t("view.template.useFailed", { message: errorMessage(error) }), 8000);
       return;

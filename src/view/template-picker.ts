@@ -875,6 +875,12 @@ export interface TemplatePickerOptions {
   allowTransparent?: boolean;
   /** Hide paper size and portrait/landscape controls (used by inline handwriting blocks). */
   hideSizeControls?: boolean;
+  /** The paper of My templates chosen as the picker opens, while it is still there. */
+  initialPaper?: { path: string; page: number };
+  /** The picker closed without Apply. */
+  onCancel?: () => void;
+  /** The picker closed, applied or not: what drew its previews can go. */
+  onClosed?: () => void;
   onApply: (choice: TemplateChoice) => void;
 }
 
@@ -895,6 +901,7 @@ export class TemplatePickerModal extends Modal {
   /** The paper from My templates chosen, if one is (it wins over the ruling). */
   private paper: PaperEntry | null = null;
   private papers: MyTemplatesSection | null = null;
+  private applied = false;
 
   constructor(
     app: App,
@@ -961,6 +968,7 @@ export class TemplatePickerModal extends Modal {
     if (this.options.papers) {
       this.papers = new MyTemplatesSection(createDiv(), {
         host: this.options.papers,
+        ...(this.options.initialPaper ? { initial: this.options.initialPaper } : {}),
         onChoose: (entry) => this.choosePaper(entry),
         onActivate: (entry) => {
           this.choosePaper(entry);
@@ -992,6 +1000,8 @@ export class TemplatePickerModal extends Modal {
     this.papers = null;
     this.styleEl = null;
     this.contentEl.empty();
+    this.options.onClosed?.();
+    if (!this.applied) this.options.onCancel?.();
   }
 
   /** The geometry previews are drawn at, and the one Apply will use. */
@@ -1187,6 +1197,7 @@ export class TemplatePickerModal extends Modal {
   }
 
   private apply(): void {
+    this.applied = true;
     const paper = this.paper;
     // A designed paper is an ordinary backdrop at its own size: no file to copy.
     if (paper?.design) {
