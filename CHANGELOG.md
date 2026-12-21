@@ -10,6 +10,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Arrows and lines hold on to shapes in text notes.** Draw one to a box and hold: its end lands on the box's edge, and it follows when you move or size the box with the lasso. Pull the end away to let go.
+- **Split a drawing in a text note.** Tap a drawing, then the split button: a line shows where it will part, drag it where you want it, and the tick splits it, with a line to type on in between.
 - **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
 - **Links in text notes show their words**, not their address. Aa › Link, or Ctrl+K or Cmd+K, links the selected words to a note or a website; an address pasted over words links them too. A tap opens a link, and the caret beside it shows what it holds.
 - **Callouts and dividers in text notes.** A callout is a tinted box with an icon, for a tip or a warning: Aa has a button for it, and a tap on its icon changes the kind. Type three dashes and Return for a line across the note. Both are Obsidian's own, so they look right there too.

@@ -59,6 +59,8 @@ export default defineConfig({
         "src/model/sticker-shelf.ts",
         "src/model/note-merge.ts",
         "src/model/note-inline.ts",
+        "src/model/note-ink-join.ts",
+        "src/model/note-ink-split.ts",
         "src/model/note-callout.ts",
         "src/model/note-links.ts",
         "src/model/note-link-edit.ts",
