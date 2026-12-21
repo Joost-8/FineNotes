@@ -532,6 +532,8 @@ import { SetScrollDirection, scrollDirectionOf } from "../model/scroll-direction
 import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
+import { findSpot, spotInThisNotebook } from "../model/spot-link";
+import { copySpotLink, showFoundSpot } from "./spot-links";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
 import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
@@ -5652,6 +5654,10 @@ export class InkView extends TextFileView {
         },
         onAddSection: (index, at, strokeIds) => this.addSection(index, at, strokeIds),
         onAddRegion: (index, bounds, strokeIds) => this.addRegion(index, bounds, strokeIds),
+        onCopyLink: (spot) =>
+          copySpotLink(this.app, this.file, this.surface?.document, spot, (page, ids) =>
+            this.readSelection(page, ids),
+          ),
         onTapRegion: (shown, anchor) => this.regionMenu(shown, anchor),
         onLinkStrokes: (index, strokeIds, current) => this.linkInk(index, strokeIds, current),
         onMakeTask: (index, strokeIds) => this.makeInkTask(index, strokeIds),
@@ -6682,9 +6688,12 @@ export class InkView extends TextFileView {
     const highlight = this.pendingHighlightPage;
     this.pendingHighlightPage = false;
     let index: number | null = byId.kind === "found" ? byId.index : null;
+    // A link to a spot (discussion #571): what it names, wherever that is now.
+    const spot = byId.kind === "none" && subpath !== null ? findSpot(pages, subpath) : null;
     // A block's page gone from the notebook: no page by position instead.
     if (byId.kind === "none" && subpath !== null) index = pageFromSubpath(subpath, pages.length);
     else if (byId.kind === "none" && back !== null) index = back < pages.length ? back : null;
+    if (spot) index = spot.index;
     // `#Krebs cycle`: a named region, centred (discussion #167). A page comes first.
     const name = subpath !== null && index === null ? regionSubpathName(subpath) : null;
     const region = name !== null ? findRegion(pages, name) : null;
@@ -6707,7 +6716,8 @@ export class InkView extends TextFileView {
         index ??= lastPageIndex(this.loadLastPages(), path, pages);
       }
     }
-    if (region) surface.showRegion(region.index, region.region);
+    if (spot) showFoundSpot(surface, spot);
+    else if (region) surface.showRegion(region.index, region.region);
     else if (index !== null) {
       surface.goToPage(index);
       if (highlight) {
@@ -8239,9 +8249,10 @@ export class InkView extends TextFileView {
     const from = this.file?.path ?? "";
     const surface = this.surface;
     if (surface) {
-      const index = pageInThisNotebook(target, surface.document.pages.length, (path) =>
-        this.ownsLinkPath(path),
-      );
+      const own = (path: string): boolean => this.ownsLinkPath(path);
+      const spot = spotInThisNotebook(target, surface.document.pages, own);
+      if (spot) return showFoundSpot(surface, spot);
+      const index = pageInThisNotebook(target, surface.document.pages.length, own);
       if (index !== null) {
         surface.goToPage(index, true);
         return;
@@ -8318,7 +8329,7 @@ export class InkView extends TextFileView {
         surface.applyCommand(new SetRegion(page, id, { name, ...rect }));
         this.requestSave();
         if (read) this.recordEdits(page, read.words, title);
-        this.copyRegionLink(name);
+        pageActions.copyRegionLink(this.app, this.file, name);
       },
       "region",
     );
@@ -8340,7 +8351,7 @@ export class InkView extends TextFileView {
       item
         .setTitle(t("view.region.copyLink"))
         .setIcon("link")
-        .onClick(() => this.copyRegionLink(region.name)),
+        .onClick(() => pageActions.copyRegionLink(this.app, this.file, region.name)),
     );
     if (!this.isProtected()) {
       menu.addItem((item) =>
@@ -8386,17 +8397,6 @@ export class InkView extends TextFileView {
       },
       "region",
     ).open();
-  }
-
-  /** Copy the embed that shows frame `name` of this notebook in a note, in the vault's link style. */
-  private copyRegionLink(name: string): void {
-    const file = this.file;
-    if (!file) return;
-    const link = this.app.fileManager.generateMarkdownLink(file, "", `#${name}`);
-    void writeSystemText(link.startsWith("!") ? link : `!${link}`).then(
-      () => new Notice(t("view.region.linkCopied")),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
   }
 
   /**

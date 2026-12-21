@@ -1225,6 +1225,9 @@ export const notebooks = {
   "notebooks.tips.linkTo.title": "Link any ink",
   "notebooks.tips.linkTo.body":
     "Lasso some ink and choose Link to… to make it open a note, a heading or a web address.",
+  "notebooks.tips.spotLink.title": "Link to one spot",
+  "notebooks.tips.spotLink.body":
+    "Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.",
   "notebooks.tips.homePreview.title": "Peek at a notebook",
   "notebooks.tips.homePreview.body":
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",

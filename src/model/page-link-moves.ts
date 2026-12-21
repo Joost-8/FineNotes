@@ -10,6 +10,7 @@
 
 import type { Command } from "./commands";
 import type { InkDocument, InkLink, Page, TextBoxElement } from "./document";
+import { SPOT_TAIL } from "./spot-link";
 import { isExternalTarget } from "./text-links";
 
 /** Where each page that moved went, by number: 1-based, as links count. */
@@ -30,7 +31,10 @@ export function pageMoves(before: readonly string[], after: readonly string[]): 
 }
 
 /** A page subpath in every form `pageFromSubpath` reads; `%20` as a Markdown link writes a space. */
-const SUBPATH_RE = /^(#(?:\s|%20)*(?:page(?:\s|%20)*=?(?:\s|%20)*|p))(\d+)((?:\s|%20)*)$/i;
+const SUBPATH_RE = new RegExp(
+  `^(#(?:\\s|%20)*(?:page(?:\\s|%20)*=?(?:\\s|%20)*|p))(\\d+)((?:\\s|%20)*${SPOT_TAIL})$`,
+  "i",
+);
 
 /** The number a link's page has now, given the one it names; `undefined`: leave the link. */
 type Renumber = (page: number) => number | undefined;
@@ -51,13 +55,16 @@ export function movedPageTarget(target: string, moves: PageMoves, own: OwnPath):
   return renumberTarget(target, (page) => moves.get(page), own);
 }
 
-const numberAtEnd = (text: string): string | undefined => /(\d+)(?:\s|%20)*$/.exec(text)?.[1];
+const pageNumber = (target: string): string | undefined =>
+  SUBPATH_RE.exec(target.slice(target.indexOf("#")))?.[2];
 
 /** Shown text that ends in the page's number, as "Copy link to page" writes it, with the new one. */
 function movedLabel(label: string, from: string, to: string): string {
-  const was = numberAtEnd(from);
-  return label.replace(/(\bpage )(\d+)$/i, (whole, word: string, number: string) =>
-    number === was ? `${word}${numberAtEnd(to) ?? number}` : whole,
+  const was = pageNumber(from);
+  // A spot's words are its own, unless it had none to read and got the page's.
+  const page = from.includes("&") ? /(, page )(\d+)$/ : /(\bpage )(\d+)$/i;
+  return label.replace(page, (whole, word: string, number: string) =>
+    number === was ? `${word}${pageNumber(to) ?? number}` : whole,
   );
 }
 
