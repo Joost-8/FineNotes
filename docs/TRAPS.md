@@ -20,6 +20,13 @@ of the code read [ARCHITECTURE.md](ARCHITECTURE.md); for what a screen may look 
   and a fixed-size mark inside a button needs `flex: none` or it is squeezed.
 - **A new class name must not already exist.** Two features once both defined the same name and
   restyled each other. `npm run check:css-classes` (`scripts/checks/css-classes.mjs`) catches it.
+- **The file explorer's `onFileOpen` is an event callback, not a method to wrap.** Obsidian
+  registers it once, so replacing the property later never intercepts anything; listen on the
+  workspace instead (`src/view/explorer-folder-notebooks.ts`). Its rows also live in a virtualised
+  scroller: `revealInFolder`'s `scrollIntoView` can rebuild a row's `selfEl`, dropping classes added
+  at sort time — re-apply them on the frame after the reveal. A folder row that should look like a
+  file swaps `nav-folder-title` for `nav-file-title` (and `-content` inside); every theme rule for
+  file rows then applies natively.
 - **Opt out of Obsidian's mobile swipes with `data-ignore-swipe="true"`.** Its one swipe recogniser
   listens on the bubbling path of the workspace, so stopping propagation on the page is not enough.
   `InkSurface` sets `dataset.ignoreSwipe = "true"` on the element that catches the page's gestures;
