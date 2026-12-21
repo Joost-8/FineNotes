@@ -41,6 +41,7 @@ extracted from the matching section of this file by `release.yml`.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
 - **Snap to Text excludes adjacent punctuation when highlighting words** (#537): snapping onto a word now leaves out surrounding commas, periods, quotes, and parentheses by default (while keeping contractions and decimals like `don't` and `3.14`), and still includes punctuation when you drag across it.
 - **Clean the e-ink screen in your language**: the command's name is translated into all 42 languages FineNotes speaks.
+- **What is new speaks your language**: the texts added since 3.1.0 (finger taps, links to moved pages, Add cover, the pages folder) are translated into all 42 languages.
 - **Pages on e-ink have a crisp edge**: the desk is one of the screen's own greys, and each page has a thin line round it instead of a soft shadow, which an e-ink screen showed as a speckled grey.
 - **Smoother trackpad zoom**: pictures and selection handles settle into place when you finish zooming, saving work while the page changes size.
 - **A scribble about to erase shows in grey on e-ink**, or in black for a light pen, instead of red: a black-and-white screen showed the red as a grey close to many pens' own.
