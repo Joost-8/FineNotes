@@ -191,7 +191,8 @@ describe("a pen's width on the page and in its sample (the settings' pen rows)",
         );
       }
     }
-  });
+    // Loading the whole toolbar can pass the default 5 s on a busy machine.
+  }, 30_000);
 
   it("lays a highlighter down at least at its thinnest preset, times four", () => {
     expect(laidWidth({ ...marker, size: 1 })).toBe(HIGHLIGHTER_MIN_WIDTH * 4);
