@@ -1568,7 +1568,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "moreDarkPages",
     area: "toolbar",
-    title: "Dark pages / Light pages, Dark PDF pages",
+    title: "Dark pages, Dark PDF pages",
     words: "dark mode, night mode, dark pages, dark paper, invert pdf",
     what: 'Quick switch for dark or light pages. While dark, "Dark PDF pages" decides whether PDF pages turn dark too.',
     where: "Toolbar › ⋯ › Dark pages (› Dark PDF pages)",
@@ -2901,7 +2901,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "dark mode, night mode, dark pages, invert, black paper, desk colour, background colour",
     what: 'Dark pages turns paper dark and ink light, for the view only (exports keep true colours). While dark, "Dark PDF pages" decides whether PDFs invert too. Desk sets the colour around the pages: with the pages, light, dark or a colour of your own.',
     where:
-      "More (⋯) › Dark pages / Light pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)",
+      "More (⋯) › Dark pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)",
     settings: ["pageAppearance", "invertPdfPages", "desk", "deskColor"],
     feature: "darkDesk",
   },

@@ -704,8 +704,8 @@ body:not(.is-mobile) .goodobsidian-view {
   flex: 0 0 auto;
   width: 1px;
   height: calc(var(--icon-size) + 2 * var(--size-2-2));
-  margin: 0 6px;
-  background: var(--gob-line);
+  margin: 0 3px;
+  background: var(--background-modifier-border-hover);
 }
 
 /* A pen type: the tip is tinted with the live ink colour, and the active one
@@ -718,8 +718,8 @@ body:not(.is-mobile) .goodobsidian-view {
 }
 
 .goodobsidian-options .goodobsidian-pentype.is-active {
-  background: var(--gob-accent-tint);
-  color: var(--text-normal);
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
 }
 
 /* In the row, each pen is its own button, a little larger than the pill's
@@ -736,6 +736,8 @@ body:not(.is-mobile) .goodobsidian-view {
 
 .goodobsidian-pen-types button.goodobsidian-pentype.is-active {
   border-color: var(--interactive-accent);
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
 }
 
 .goodobsidian-pen-types button.goodobsidian-pentype svg,
@@ -845,13 +847,32 @@ body:not(.is-mobile) .goodobsidian-view {
   color: var(--text-normal);
 }
 
-/* Stroke widths and eraser sizes: the chosen one per version token. */
+/* Stroke widths and eraser sizes: the chosen one in the accent, as the pens. */
 
 .goodobsidian-options .goodobsidian-width.is-active,
 .goodobsidian-options .goodobsidian-erasersize.is-active {
-  background: var(--gob-size-active-bg);
-  box-shadow: var(--gob-size-active-ring);
-  color: var(--gob-size-active-fg);
+  background: var(--gob-active-bg);
+  box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  color: var(--gob-active-fg);
+}
+
+/* Hovered too: on the iPad a tapped button keeps :hover, and the grey well
+   would sit under the active colour. */
+.goodobsidian-options
+  button:is(.goodobsidian-width, .goodobsidian-erasersize, .goodobsidian-shape).is-active:not(
+    :disabled
+  ) {
+  background: var(--gob-active-bg);
+}
+
+.theme-dark .goodobsidian-options .goodobsidian-width:not(.is-active) svg {
+  color: #f4f4f6;
+  filter: drop-shadow(0 0 0.4px rgba(255, 255, 255, 0.55));
+}
+
+.theme-dark .goodobsidian-options .goodobsidian-chevron {
+  color: var(--text-muted);
+  opacity: 0.9;
 }
 
 .goodobsidian-options .goodobsidian-chevron {
@@ -985,14 +1006,10 @@ body:not(.is-mobile) .goodobsidian-view {
   height: 22px;
 }
 
-/* The active shape (and auto-shape) as the chosen stroke width: a neutral
-   well ringed in the accent. A well alone is not enough: Obsidian's
-   `--background-modifier-active-hover` was near-invisible on the dark mobile
-   pill (an iPad recording showed no visible selection at all). */
 .goodobsidian-options .goodobsidian-shape.is-active {
-  background: var(--gob-size-active-bg);
-  box-shadow: var(--gob-size-active-ring);
-  color: var(--text-normal);
+  background: var(--gob-active-bg);
+  box-shadow: inset 0 0 0 1px hsla(var(--interactive-accent-hsl), 0.45);
+  color: var(--gob-active-fg);
 }
 
 /* The eraser's footprint on the page while erasing, so its size is legible. */
@@ -5644,6 +5661,10 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold, 600);
   text-align: center;
+}
+
+.goodobsidian-addpage-title.is-start {
+  text-align: start;
 }
 
 /* The Margin popover (`margin-popover.ts`): the add-page sheet's look, tighter. */
@@ -11899,8 +11920,8 @@ input[type="range"].goodobsidian-player-scrubber {
 .goodobsidian-more-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 14px 6px;
+  gap: 8px;
+  padding: 2px 10px 10px 14px;
   touch-action: pan-y;
 }
 
@@ -11969,6 +11990,7 @@ input[type="range"].goodobsidian-player-scrubber {
 .goodobsidian-more-thumb {
   width: 34px;
   height: auto;
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--gob-radius-s);
   background: var(--gob-paper);
   box-shadow: var(--gob-ring-hairline);
@@ -11998,7 +12020,9 @@ input[type="range"].goodobsidian-player-scrubber {
   cursor: pointer;
 }
 
-.goodobsidian-more .goodobsidian-more-row.clickable-icon {
+.goodobsidian-more .goodobsidian-more-row.clickable-icon,
+.goodobsidian-more .goodobsidian-more-row.is-goto,
+.goodobsidian-more .goodobsidian-more-row.is-bar-dock {
   font-size: var(--font-ui-medium);
 }
 
@@ -12011,10 +12035,16 @@ input[type="range"].goodobsidian-player-scrubber {
   border: none;
 }
 
-.goodobsidian-more .goodobsidian-more-row + .goodobsidian-more-row,
-.goodobsidian-more .goodobsidian-more-pagehead + .goodobsidian-more-row {
+.goodobsidian-more .goodobsidian-more-row + .goodobsidian-more-row {
   background-image: linear-gradient(var(--gob-line), var(--gob-line));
   background-size: calc(100% - 44px) 1px;
+  background-position: right top;
+  background-repeat: no-repeat;
+}
+
+.goodobsidian-more .goodobsidian-more-pagehead + .goodobsidian-more-row {
+  background-image: linear-gradient(var(--gob-line), var(--gob-line));
+  background-size: 100% 1px;
   background-position: right top;
   background-repeat: no-repeat;
 }
@@ -12042,13 +12072,14 @@ input[type="range"].goodobsidian-player-scrubber {
   width: 34px;
   height: 34px;
   padding: 0;
-  border-radius: var(--gob-tool-radius);
+  border-radius: 50%;
   color: var(--gob-icon);
 }
 
 .goodobsidian-more .goodobsidian-more-docks button.goodobsidian-more-dock.is-active {
-  background: var(--gob-active-bg);
-  color: var(--gob-active-fg);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
 }
 
 .goodobsidian-more .goodobsidian-more-docks .svg-icon {
@@ -12956,7 +12987,8 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
 
 .goodobsidian-color-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--gob-touch-compact));
+  grid-template-columns: repeat(7, minmax(var(--gob-touch-compact), 1fr));
+  justify-items: center;
   gap: 2px;
 }
 
@@ -12973,16 +13005,30 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
 }
 
 .goodobsidian-color-disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  /* Ringed, so white shows on a white popover. */
-  box-shadow: var(--gob-ring-disc);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.goodobsidian-color-disc .svg-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
 }
 
 .goodobsidian-color-swatch.is-active .goodobsidian-color-disc {
   box-shadow:
+    inset 0 0 0 1.25px rgba(0, 0, 0, 0.2),
+    0 0 0 2px var(--gob-pop-bg),
+    0 0 0 4px var(--interactive-accent);
+}
+.theme-dark .goodobsidian-color-swatch.is-active .goodobsidian-color-disc {
+  box-shadow:
+    inset 0 0 0 1.25px rgba(255, 255, 255, 0.45),
     0 0 0 2px var(--gob-pop-bg),
     0 0 0 4px var(--interactive-accent);
 }
@@ -13037,22 +13083,26 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
   );
 }
 
-/* Under the swatches: "Custom colour…", and the eyedropper beside it. */
 .goodobsidian-color-picker-foot {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .goodobsidian-color-custom-toggle.clickable-icon {
   flex: 1 1 auto;
-  justify-content: center;
-  width: 100%;
+  justify-content: flex-start;
+  width: auto;
+  min-height: var(--gob-touch-compact);
+  padding: 0 6px;
   font-size: var(--font-ui-small);
-  color: var(--text-accent);
+  color: var(--text-normal);
 }
 
-/* The eyedropper: a plain icon, as the other picker chrome; it picks from the page. */
 button.goodobsidian-color-eyedropper.clickable-icon {
   display: inline-flex;
   flex: 0 0 auto;
@@ -13062,7 +13112,7 @@ button.goodobsidian-color-eyedropper.clickable-icon {
   height: var(--gob-touch);
   padding: 0;
   border-radius: var(--gob-radius-m);
-  color: var(--text-accent);
+  color: var(--text-muted);
 }
 
 button.goodobsidian-color-eyedropper .svg-icon {
@@ -13334,6 +13384,84 @@ button.goodobsidian-color-delete.clickable-icon {
     #000 calc(100% - 14px),
     var(--gob-fade-end) 100%
   );
+}
+
+/* Two rows of pen options in a narrow pane (`penOptionsWrap`): the pens on top,
+   the widths and colours below. It follows the pane, not the window. */
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 2px;
+  padding: 4px 10px;
+  border-radius: 18px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar) > * {
+  order: 3;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-types,
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-types
+  + .goodobsidian-chevron {
+  order: 0;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-autoshape,
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-saved-pens {
+  order: 1;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-sep {
+  display: none;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-sep.goodobsidian-pen-break {
+  order: 2;
+  display: block;
+  flex-basis: 100%;
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--gob-line);
+  opacity: 0.65;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width {
+  min-width: var(--gob-touch-compact);
+  padding: 0 2px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width
+  + .goodobsidian-chevron {
+  position: relative;
+  margin-right: 8px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width
+  + .goodobsidian-chevron::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--gob-line);
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-colors {
+  flex: 1 1 54px;
+  min-width: 54px;
+  margin-left: 2px;
 }
 
 .goodobsidian-pen-colors::-webkit-scrollbar {
@@ -18333,15 +18461,24 @@ body:has(.workspace-leaf.mod-active .goodobsidian-bar-at-bottom) .goodobsidian-d
   );
 }
 
-/* The ⋯ panel's Dark PDF pages switch (a check while on) and Desk choices (discs). */
-.goodobsidian-more .goodobsidian-more-check {
-  display: inline-flex;
+/* Switch rows in ⋯: native Obsidian toggle pill so ON/OFF state is always clear. */
+.goodobsidian-more .goodobsidian-more-row.is-switch::after {
+  content: "";
+  flex: none;
   margin-left: auto;
-  color: var(--interactive-accent);
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle 6px at 9px 50%, #fff 98%, transparent) no-repeat,
+    var(--background-modifier-border-hover);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  transition: background-color 0.15s ease;
 }
-
-.goodobsidian-more .goodobsidian-more-check.is-hidden {
-  display: none;
+.goodobsidian-more .goodobsidian-more-row.is-switch[aria-checked="true"]::after {
+  background:
+    radial-gradient(circle 6px at 21px 50%, #fff 98%, transparent) no-repeat,
+    var(--interactive-accent);
 }
 
 .goodobsidian-more .goodobsidian-more-docks button.goodobsidian-more-dock {
@@ -18353,7 +18490,14 @@ body:has(.workspace-leaf.mod-active .goodobsidian-bar-at-bottom) .goodobsidian-d
   height: 18px;
   border-radius: 50%;
   background-color: var(--gob-desk-disc);
-  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  box-shadow: inset 0 0 0 1px
+    var(--background-modifier-border-hover, var(--background-modifier-border));
+}
+.goodobsidian-more-dock.is-rim-light .goodobsidian-more-desk-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.42);
+}
+.goodobsidian-more-dock.is-rim-dark .goodobsidian-more-desk-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.28);
 }
 
 .goodobsidian-more-desk-disc.is-custom {
@@ -21142,15 +21286,20 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
 /* The Welcome. */
 .modal.goodobsidian-welcome {
   width: min(500px, 94vw);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--background-modifier-border);
 }
 .goodobsidian-welcome-intro {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
 }
 .goodobsidian-welcome-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 12px 0;
   border-top: 1px solid var(--background-modifier-border);
   animation: goodobsidian-rise 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
@@ -21165,10 +21314,10 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
   animation-delay: 180ms;
 }
 .goodobsidian-welcome-row.is-lead {
-  padding: 12px;
-  margin-bottom: 6px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: hsla(var(--interactive-accent-hsl), 0.12);
 }
 .goodobsidian-welcome-words {
@@ -21176,24 +21325,31 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
   min-width: 0;
 }
 .goodobsidian-welcome-name {
+  margin-bottom: 2px;
   font-weight: var(--font-semibold);
 }
 .goodobsidian-welcome-desc {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+  line-height: 1.4;
 }
 button.goodobsidian-welcome-button.clickable-icon {
   flex: none;
+  min-width: 118px;
   width: auto;
+  min-height: var(--input-height, 32px);
   height: auto;
-  padding: 7px 14px;
+  padding: 6px 14px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 9px;
+  border-radius: var(--gob-radius-pill);
+  background-color: var(--background-secondary);
   color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, 500);
   white-space: normal;
 }
 .goodobsidian-dialog button.goodobsidian-welcome-button.mod-cta.clickable-icon {
-  padding: 7px 14px;
+  padding: 6px 14px;
   border-color: transparent;
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
@@ -21206,7 +21362,7 @@ button.goodobsidian-welcome-button.clickable-icon {
   padding: 3px;
   gap: 2px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--radius-s);
   background: var(--background-primary);
   box-shadow: 0 0 0 1px var(--background-modifier-border);
 }
@@ -21214,7 +21370,7 @@ button.goodobsidian-welcome-button.clickable-icon {
 .goodobsidian-welcome-window-side {
   flex: none;
   border-radius: 2px;
-  background: hsla(var(--interactive-accent-hsl), 0.4);
+  background: var(--background-modifier-border-hover);
   transition:
     width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
     margin 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -24857,9 +25013,13 @@ button.goodobsidian-feature-hide.clickable-icon svg {
 .goodobsidian-addpage-boardhead {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 10px;
-  color: var(--text-normal);
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
 }
 
 .goodobsidian-addpage-boards {

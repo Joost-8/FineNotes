@@ -825,7 +825,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Notes:** (uses browser full screen where available; iPad hides chrome instead)
 - **Words:** present, presentation, slideshow, slides, projector
 
-### Dark pages / Light pages, Dark PDF pages
+### Dark pages, Dark PDF pages
 
 - **Id:** `moreDarkPages`
 - **What:** Quick switch for dark or light pages. While dark, "Dark PDF pages" decides whether PDF pages turn dark too.

@@ -22,6 +22,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Pen options fit a narrow window**: the bar wraps onto a second row, so the widths and colours stay in reach.
+- **Clearer menus**: the colour picker ticks the chosen colour and has two more greys, ⋯ shows a switch for what is on or off, Add page suggests other papers when you have few recent ones, and the Welcome is easier to read.
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
 - Undo and redo are faster when writing with the pen in long notebooks.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
