@@ -448,6 +448,13 @@ export default class GoodObsidianPlugin extends Plugin {
 
   private readonly explorerFolderNotebooks = new ExplorerFolderNotebooks({
     folder: (path) => this.app.vault.getFolderByPath(path),
+    activeFile: () => this.app.workspace.getActiveFile(),
+    onFileOpen: (handler) => {
+      const ref = this.app.workspace.on("file-open", handler);
+      this.registerEvent(ref);
+      return () => this.app.workspace.offref(ref);
+    },
+    activateLeaf: (leaf) => this.app.workspace.setActiveLeaf(leaf, { focus: true }),
     open: (file, newTab) => {
       const tab = this.app.workspace.getLeaf(newTab);
       void tab.setViewState({ type: VIEW_TYPE_INK, active: true, state: { file: file.path } });
