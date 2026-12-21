@@ -123,6 +123,10 @@ function plainOf(blocks: readonly NoteBlock[], drawing: string): string {
       case "image":
       case "audio":
         lines.push(`![[${block.path}]]`);
+        if (block.type === "image" && block.caption) lines.push(block.caption);
+        break;
+      case "rule":
+        lines.push("---");
         break;
       case "table":
         lines.push(...block.rows.map((row) => row.join("\t").replace(/\n/g, " ")));
@@ -231,6 +235,9 @@ function htmlOf(blocks: readonly NoteBlock[], drawing: string): string {
       out += `<p>${escapeHtml(block.reading?.text || drawing).replace(/\n/g, "<br>")}</p>`;
     } else if (block.type === "image" || block.type === "audio") {
       out += `<p>${escapeHtml(`![[${block.path}]]`)}</p>`;
+      if (block.type === "image" && block.caption) out += `<p>${escapeHtml(block.caption)}</p>`;
+    } else if (block.type === "rule") {
+      out += "<hr>";
     } else if (block.type === "graph" || block.type === "raw") {
       out += `<p>${escapeHtml(plainOf([block], drawing)).replace(/\n/g, "<br>")}</p>`;
     }

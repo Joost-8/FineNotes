@@ -59,6 +59,7 @@ import {
   type BlockSource,
   type ItemSource,
 } from "./note-source";
+import { calloutOpener, readCallout } from "./note-callout";
 import { decodeDocument, encodeDocument } from "./serialize";
 import {
   INK_MIN_HEIGHT,
@@ -76,6 +77,7 @@ import {
   type ListForm,
   textBlock,
   type IdSource,
+  type ImageBlock,
   type InkBlock,
   type NoteBlock,
   type TextBlock,
@@ -194,7 +196,41 @@ const QUOTE = /^>(?: ?(.*))$/;
 /** A fence of backticks (whose language holds none) or of tildes. */
 const FENCE = /^(?:(`{3,})([^`]*)|(~{3,})(.*))$/;
 const EMBED =
-  /^!\[\[([^\]|\n]+?\.(?:png|jpe?g|gif|webp|svg|bmp|avif|heic))(?:\|(\d{1,5}))?\]\]\s*$/i;
+  /^!\[\[([^\]|\n]+?\.(?:png|jpe?g|gif|webp|svg|bmp|avif|heic))(?:\|([^\]\n]*))?\]\]\s*$/i;
+
+/** A picture on a line of its own (`![[a.png|A caption|300]]`); null for any other line. */
+function readImage(line: string): { path: string; width?: number; caption?: string } | null {
+  const embed = EMBED.exec(line);
+  if (!embed) return null;
+  const parts = embed[2] === undefined ? [] : embed[2].split("|");
+  const last = parts[parts.length - 1] ?? "";
+  // A size in both directions is Obsidian's, not one this note can show.
+  if (/^\d+x\d+$/.test(last.trim())) return null;
+  const width = /^\d{1,5}$/.test(last) ? Number(parts.pop()) : 0;
+  const caption = parts.join("|").trim();
+  return {
+    path: embed[1].trim(),
+    ...(width > 0 ? { width } : {}),
+    ...(caption ? { caption } : {}),
+  };
+}
+
+/** A caption as the file can hold it: one line, without the brackets that end the embed. */
+function cleanCaption(text: string): string {
+  return text
+    .replace(/\s+/g, " ")
+    .replace(/\]|\[\[/g, "")
+    .trim();
+}
+
+/** A picture's line. A caption that ends like a size needs one after it, or it would be read as one. */
+function imageLine(block: ImageBlock): string {
+  const caption = cleanCaption(block.caption ?? "");
+  const sized = /(?:^|\|)\s*\d+(?:x\d+)?$/.test(caption);
+  const width = block.width ?? (sized ? INK_WIDTH : undefined);
+  const parts = [block.path, caption, width === undefined ? "" : String(Math.round(width))];
+  return `![[${parts.filter(Boolean).join("|")}]]`;
+}
 const RULE = /^([-*_])(?:[ \t]*\1){2,}[ \t]*$/;
 
 /** Body text that would read as something else gets a backslash where the marker is. */
@@ -209,7 +245,7 @@ function guardLine(line: string, lists: ListReader, next: string | undefined): s
     FENCE.test(line) ||
     line.startsWith(INK_OPEN) ||
     line.startsWith(GRAPH_OPEN) ||
-    EMBED.test(line)
+    readImage(line)
   ) {
     return `\\${line}`;
   }
@@ -315,6 +351,9 @@ function separates(above: NoteBlock, below: NoteBlock): boolean {
   if (below.type === "table") return above.type === "text";
   // Body text or a picture right under a list or quote would be read into it.
   if (!endsGroup(above)) return false;
+  // A callout right under a quote would be a line of that quote.
+  if (below.type === "text" && below.callout)
+    return above.type === "text" && above.kind === "quote";
   return (
     (below.type === "text" && below.kind === "body") ||
     below.type === "image" ||
@@ -341,7 +380,8 @@ export function encodeNote(note: TextNote, options: EncodeOptions = {}): string 
   for (let i = 0; i < blocks.length; i++) {
     const block = blocks[i];
     const source = options.fresh ? null : sourceAt(blocks, i);
-    lines.push(...gapBefore(above, block, source, i === blocks.length - 1));
+    const gap = gapBefore(above, block, source, i === blocks.length - 1);
+    lines.push(...gap);
     const from = lines.length;
     let count = 1;
     if (source) {
@@ -356,6 +396,7 @@ export function encodeNote(note: TextNote, options: EncodeOptions = {}): string 
     } else {
       lines.push(...blockLines(block, lists, nextLine(blocks, i + 1)));
     }
+    if (count === 1) lines[from] = guardUnder(lines[from], block, above, gap.length > 0);
     if (options.starts) {
       // A fence's own lines count one each, under the line that opens it.
       const inner = block.type === "text" && block.kind === "mono" ? 1 : 0;
@@ -365,6 +406,24 @@ export function encodeNote(note: TextNote, options: EncodeOptions = {}): string 
     above = blocks[i];
   }
   return lines.join("\n");
+}
+
+/** A line whose meaning hangs on the one above it, written so that it still says what it says here. */
+function guardUnder(
+  line: string,
+  block: NoteBlock,
+  above: NoteBlock | undefined,
+  apart: boolean,
+): string {
+  // Dashes divide, except right under a line of text.
+  if (block.type === "rule") return isRule(line, above, apart) ? line : "***";
+  if (block.type !== "text") return line;
+  if (block.kind === "body") return isRule(line, above, apart) ? `\\${line}` : line;
+  if (block.kind !== "quote" || block.callout) return line;
+  // "[!tip]" on a quote's first line would open a callout.
+  const goesOn = above?.type === "text" && above.kind === "quote" && !apart;
+  const text = readIndent(QUOTE.exec(line)?.[1] ?? "").rest;
+  return !goesOn && readCallout(text) ? line.replace("[!", "[\\!") : line;
 }
 
 /** A note's blocks without the empty line the page adds under a last picture or table to type on. */
@@ -417,7 +476,8 @@ function keptLines(
     const { number, tail } = source.item;
     return [itemLine(block, lists, source.item.lead, number === "" ? "" : null, tail)];
   }
-  if (block.type === "text" && block.kind === "body") {
+  // A formula over several lines is one paragraph: written as it was.
+  if (block.type === "text" && block.kind === "body" && source.lines.length === 1) {
     const line = guardKept(source.lines[0], lists, next);
     lists.end();
     return [line];
@@ -483,10 +543,11 @@ function plainLines(block: NoteBlock, lists: ListReader, next: string | undefine
   switch (block.type) {
     case "ink":
       return inkLines(block);
-    case "image": {
-      const width = block.width !== undefined ? `|${Math.round(block.width)}` : "";
-      return [`![[${block.path}${width}]]`];
-    }
+    case "image":
+      return [imageLine(block)];
+    // Never "---": right under a line of text that makes the text a heading.
+    case "rule":
+      return ["***"];
     case "raw":
       return [block.text];
     case "table":
@@ -500,7 +561,10 @@ function plainLines(block: NoteBlock, lists: ListReader, next: string | undefine
   const mark = block.level ? "#".repeat(block.level) : HEADING_MARK[block.kind];
   if (mark) return [text ? `${mark} ${text}` : mark];
   const lead = indentLead(block.indent);
-  if (block.kind === "quote") return [text || lead ? `> ${lead}${text}` : ">"];
+  if (block.kind === "quote") {
+    if (block.callout) return [`> ${lead}${calloutOpener(block.callout)}${text ? ` ${text}` : ""}`];
+    return [text || lead ? `> ${lead}${text}` : ">"];
+  }
   return [lead + guardLine(text, lists, next)];
 }
 
@@ -603,7 +667,7 @@ export function decodeNote(body: string, newId: IdSource, options: DecodeOptions
       gap.push("");
       continue;
     }
-    const read = readAt(lines, i, lists, newId, options, above);
+    const read = readAt(lines, i, lists, newId, options, above, gap.length > 0);
     if (!read.item) lists.end();
     const group = endsGroup(above);
     const first = read.blocks[0];
@@ -634,6 +698,7 @@ function readAt(
   newId: IdSource,
   options: DecodeOptions,
   above: NoteBlock | undefined,
+  apart: boolean,
 ): Read {
   const line = lines[i];
   const one = (block: NoteBlock): Read => ({ end: i, blocks: [block] });
@@ -659,19 +724,19 @@ function readAt(
   }
   const fence = FENCE.exec(line);
   if (fence) return readFence(lines, i, newId, above, fence[1] ?? fence[3], fence[2] ?? fence[4]);
-  const embed = EMBED.exec(line);
-  if (embed) {
-    const width = embed[2] ? Number(embed[2]) : undefined;
-    return one({
-      type: "image",
-      id: newId(),
-      path: embed[1].trim(),
-      ...(width !== undefined && width > 0 ? { width } : {}),
-    });
-  }
+  const image = readImage(line);
+  if (image) return one({ type: "image", id: newId(), ...image });
   const audio = readAudioEmbed(line);
   if (audio) return one({ type: "audio", id: newId(), ...audio });
   if (line === "") return one(textBlock(newId()));
+  if (isRule(line, above, apart)) return one({ type: "rule", id: newId() });
+  if (line === "$$") {
+    const formula = readFormula(lines, i);
+    if (formula) {
+      const runs = [{ text: formula.text, marks: 0 }];
+      return { end: formula.end, blocks: [textBlock(newId(), "body", runs)] };
+    }
+  }
   const heading = HEADING.exec(line);
   if (heading) {
     const level = heading[1].length;
@@ -682,12 +747,41 @@ function readAt(
   const quote = QUOTE.exec(line);
   if (quote) {
     const { indent, rest } = readIndent(quote[1] ?? "");
-    return one(textBlock(newId(), "quote", decodeInline(rest), { indent }));
+    // Only a quote's first line names a callout.
+    const goesOn = above?.type === "text" && above.kind === "quote" && !apart;
+    const opens = goesOn ? null : readCallout(rest);
+    const extra = { indent, ...(opens ? { callout: opens.callout } : {}) };
+    return one(textBlock(newId(), "quote", decodeInline(opens?.rest ?? rest), extra));
   }
   const item = readItem(line, lines[i + 1], lists, newId);
   if (item) return { end: i, ...item };
   const { indent, rest } = readIndent(line);
   return one(textBlock(newId(), "body", decodeInline(rest), { indent }));
+}
+
+/** Whether a line divides: dashes right under a line of text are that text's underline instead. */
+function isRule(line: string, above: NoteBlock | undefined, apart: boolean): boolean {
+  if (!RULE.test(line)) return false;
+  if (!line.startsWith("-") || apart) return true;
+  return !(above?.type === "text" && above.kind === "body" && blockText(above) !== "");
+}
+
+/** A formula with its `$$` on lines of their own, as one line of text; null when it is not one. */
+function readFormula(lines: readonly string[], i: number): { end: number; text: string } | null {
+  for (let end = i + 1; end < lines.length; end++) {
+    const line = lines[end];
+    if (line.trimEnd() === "$$") {
+      const tex = lines
+        .slice(i + 1, end)
+        .map((part) => part.trim())
+        .join(" ")
+        .trim();
+      return tex ? { end, text: `$$${tex}$$` } : null;
+    }
+    // A comment ends with its line, so its lines cannot be joined; another "$$" is another formula.
+    if (/(?:^|[^\\])%/.test(line) || line.includes("$$")) return null;
+  }
+  return null;
 }
 
 /** A section kept as an Obsidian comment, to the line that closes it; one that cannot be read stays as it is. */

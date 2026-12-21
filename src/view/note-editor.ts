@@ -20,6 +20,17 @@
  */
 
 import { Menu, setIcon } from "obsidian";
+import { onEquationTypesetter, wantTypesetting } from "../canvas/equation-paint";
+import { calloutLook, setCalloutType, toggleCallout, typedCallout } from "../model/note-callout";
+import type { CalloutLook } from "../model/note-callout";
+import {
+  formulaText,
+  linkPlace,
+  withFormula,
+  withLink,
+  type LinkPlace,
+} from "../model/note-link-edit";
+import { groupAt, headingGroup, moveGroup, moveLines } from "../model/note-move";
 import { decodeNote } from "../model/text-note-file";
 import { relinkNotePaths } from "../model/note-files";
 import {
@@ -60,7 +71,6 @@ import {
   kindIn,
   levelIn,
   marksBefore,
-  moveBlock,
   orderedRange,
   removeBlock,
   replaceBlock,
@@ -72,6 +82,7 @@ import {
   textBlock,
   toggleChecked,
   toggleMark,
+  typedRule,
   grownHeight,
   inkBottom,
   trimmedHeight,
@@ -95,14 +106,7 @@ import {
 import { offsetOf, positionAt, readRuns } from "./note-dom";
 import { NoteChanges, bothLines } from "./note-changes";
 import { NoteClipboard } from "./note-clipboard";
-import {
-  codeText,
-  languageName,
-  leaveCode,
-  setCodeLanguage,
-  typedFence,
-  wordsOutsideCode,
-} from "../model/note-code";
+import { codeText, languageName, leaveCode, setCodeLanguage, typedFence } from "../model/note-code";
 import { hasContents } from "../model/note-contents";
 import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
@@ -111,7 +115,18 @@ import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit"
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
-import { findMarks, marksKey, openLinkAt, rankNames, type TextMark } from "../model/note-links";
+import { marksKey, onlyAddress, openLinkAt, rankNames } from "../model/note-links";
+import { calloutMenu, markCallouts } from "./note-callout";
+import { NoteCaption } from "./note-caption";
+import {
+  OpenMarks,
+  appendMarked,
+  closedMarkAt,
+  dressFormulas,
+  isFormulaLine,
+  marksIntact,
+  marksOfLine,
+} from "./note-marks";
 import type { GraphSpecData, Stroke } from "../model/document";
 import { makeGraph } from "../model/graph-element";
 import type { GraphBlock } from "../model/text-note";
@@ -156,8 +171,12 @@ export interface NoteEditorHost {
   tableLabel(key: TableLabel): string;
   /** The names a `[[` link can point at: the vault's notes and notebooks. */
   linkNames?(): string[];
-  /** Open what a link points at. */
-  openLink?(target: string): void;
+  /** Open what a link points at: `link` a note, `url` a web address. */
+  openLink?(target: string, kind: "link" | "url"): void;
+  /** Edit a formula (`""` for a new one); `done` gets the edited one. */
+  editFormula?(tex: string, done: (tex: string) => void): void;
+  /** A callout's kind by name. */
+  calloutName(look: CalloutLook): string;
   /** The folded headings changed (by their text): keep them for the next time the note opens. */
   foldsChanged?(titles: string[]): void;
   pressure(): boolean;
@@ -205,13 +224,18 @@ export type EditorText =
   | "toText"
   | "drawing"
   | "plainCode"
-  | "copyFailed";
+  | "copyFailed"
+  | "caption";
 
 /** What the bar shows about the place the caret is. */
 export interface NoteEditorState {
   kind: TextKind | null;
   /** A subheading's level below the usual three. */
   level: HeadingLevel | undefined;
+  /** The caret is in a callout. */
+  callout: boolean;
+  /** The caret is in a link. */
+  link: boolean;
   /** The note has headings to list. */
   contents: boolean;
   marks: Marks;
@@ -231,6 +255,7 @@ interface BlockView {
   block: NoteBlock;
   ink?: InkSection;
   table?: NoteTableView;
+  caption?: NoteCaption;
 }
 
 interface Snapshot {
@@ -241,7 +266,8 @@ interface Snapshot {
 }
 
 interface Drag {
-  id: string;
+  /** Everything that moves, in order: a section, or a line with what belongs to it. */
+  ids: readonly string[];
   pointer: number;
   touch: boolean;
   startX: number;
@@ -276,29 +302,6 @@ function sameRuns(a: readonly TextRun[], b: readonly TextRun[]): boolean {
     if (a[i].text !== b[i].text || a[i].marks !== b[i].marks) return false;
   }
   return true;
-}
-
-/** `text` (which starts `at` characters into its line) appended, its links as spans. */
-function appendMarked(
-  holder: HTMLElement,
-  text: string,
-  at: number,
-  marks: readonly TextMark[],
-): void {
-  let i = 0;
-  for (const mark of marks) {
-    const from = Math.max(0, mark.from - at);
-    const to = Math.min(text.length, mark.to - at);
-    if (to <= from || to <= i) continue;
-    if (from > i) holder.appendText(text.slice(i, from));
-    holder.createSpan({
-      cls: "finenotes-note-link",
-      text: text.slice(Math.max(i, from), to),
-      attr: { "data-fn-kind": mark.kind, "data-fn-target": mark.target },
-    });
-    i = to;
-  }
-  if (i < text.length) holder.appendText(text.slice(i));
 }
 
 function kindOf(raw: string | undefined): TextKind {
@@ -373,6 +376,15 @@ export class NoteEditor {
   private readonly code: CodePaint;
   /** The line that shows the title's placeholder. */
   private firstLine: HTMLElement | null = null;
+  /** The link or formula that shows its source. */
+  private readonly openMarks = new OpenMarks();
+  /** The link or formula the last press landed on, while it did not show its source. */
+  private pressed: HTMLElement | null = null;
+  /** The mouse is down on it: it stays closed, or its line would shift under the click. */
+  private holdsMark = false;
+  /** Lines were just moved: the click that ends the drag is not a tap. */
+  private dragged = false;
+  private readonly stopTypesetWatch: () => void;
 
   constructor(
     parent: HTMLElement,
@@ -398,6 +410,7 @@ export class NoteEditor {
     this.changes = new NoteChanges(this.root);
     this.near = new NearSections(this.el);
     this.code = new CodePaint(this.root, (id) => this.views.get(id)?.el);
+    this.stopTypesetWatch = onEquationTypesetter(() => dressFormulas(this.root));
     this.wetLayer = createEl("canvas", { cls: "finenotes-note-ink-layer is-wet" });
     this.wetLayer.width = 0;
     this.wetLayer.height = 0;
@@ -489,6 +502,7 @@ export class NoteEditor {
 
   destroy(): void {
     this.clearHits();
+    this.stopTypesetWatch();
     this.el.doc.removeEventListener("selectionchange", this.onSelectionChange);
     this.endDrag(false);
     this.maths?.dispose();
@@ -573,9 +587,16 @@ export class NoteEditor {
     return found;
   }
 
-  /** The small line over the title: when the note was last changed. */
+  /** The small line over the title: when the note was last changed, and its words if asked for. */
   setDate(text: string): void {
-    this.dateEl.setText(text);
+    if (this.dateEl.textContent !== text) this.dateEl.setText(text);
+  }
+
+  /** Make the date a button. */
+  onDateTap(label: string, tap: () => void): void {
+    this.dateEl.setAttribute("role", "button");
+    this.dateEl.setAttribute("aria-label", label);
+    this.dateEl.addEventListener("click", tap);
   }
 
   state(): NoteEditorState {
@@ -595,6 +616,8 @@ export class NoteEditor {
     return {
       kind,
       level: range ? levelIn(this.note, range) : undefined,
+      callout: this.views.get(this.blockAt(range)?.id ?? "")?.el.dataset.callout !== undefined,
+      link: range !== null && (linkPlace(this.note, range)?.target ?? "") !== "",
       contents: hasContents(this.note),
       marks,
       drawing: this.drawing,
@@ -604,6 +627,10 @@ export class NoteEditor {
       picked: this.pickedSection()?.look ?? null,
       canPasteInk: copiedInk.length > 0,
     };
+  }
+
+  private blockAt(range: NoteRange | null): NoteBlock | undefined {
+    return range ? this.note.blocks[range.start.block] : undefined;
   }
 
   /** New ids never repeat one the file brought: they carry this session's stamp. */
@@ -727,6 +754,11 @@ export class NoteEditor {
   /** Counted list items show their number or letter, as the file writes it. */
   private markLists(): void {
     const { blocks } = this.note;
+    markCallouts(
+      blocks,
+      (id) => this.views.get(id)?.el,
+      (look) => this.host.calloutName(look),
+    );
     const markers = listMarkers(blocks);
     blocks.forEach((block, i) => {
       const el = this.views.get(block.id)?.el;
@@ -772,12 +804,28 @@ export class NoteEditor {
         cls: "finenotes-note-image",
         attr: { contenteditable: "false", "data-fn-id": block.id, "data-fn-island": "image" },
       });
-      el.createEl("img", { attr: { draggable: "false", alt: "", decoding: "async" } });
-      el.createDiv({ cls: "finenotes-note-handle" });
+      const frame = el.createDiv({ cls: "finenotes-note-picture" });
+      frame.createEl("img", { attr: { draggable: "false", alt: "", decoding: "async" } });
+      frame.createDiv({ cls: "finenotes-note-handle" });
       this.addIslandBar(el, block.id);
-      const view = { el, block };
+      const caption = new NoteCaption(el, {
+        placeholder: this.host.text("caption"),
+        typed: (text) => this.commitCaption(block.id, text),
+        leave: () => this.leaveIsland(indexOfBlock(this.note, block.id), 1),
+      });
+      // Typing in the caption, the picture itself is not what the keys are for.
+      el.addEventListener("focusin", () => this.selectIsland(null));
+      const view: BlockView = { el, block, caption };
       this.drawImage(view, block);
       return view;
+    }
+    if (block.type === "rule") {
+      const el = createDiv({
+        cls: "finenotes-note-rule",
+        attr: { contenteditable: "false", "data-fn-id": block.id, "data-fn-island": "rule" },
+      });
+      this.addIslandBar(el, block.id);
+      return { el, block };
     }
     if (block.type === "table") {
       const table = new NoteTableView(block, {
@@ -842,12 +890,14 @@ export class NoteEditor {
     if (block.checked) el.dataset.checked = "true";
     else delete el.dataset.checked;
     el.toggleClass("is-blank", block.runs.length === 0);
-    const marks = block.kind === "mono" ? [] : findMarks(wordsOutsideCode(block));
+    const marks = marksOfLine(block);
     const key = marksKey(marks);
+    el.toggleClass("is-formula-line", isFormulaLine(block, marks));
     if (
       !fresh &&
       (el.dataset.marks ?? "") === key &&
       sameRuns(readRuns(el), block.runs) &&
+      marksIntact(el, blockText(block), marks) &&
       (block.runs.length > 0 || el.firstChild)
     ) {
       return;
@@ -878,18 +928,36 @@ export class NoteEditor {
   private redecorate(lines: ReadonlySet<Node> | null): void {
     const range = this.selection();
     let drawn = false;
+    let formula = false;
     for (const view of this.views.values()) {
       const block = view.block;
       if (lines && !lines.has(view.el)) continue;
       if (block.type !== "text" || block.kind === "mono") continue;
-      const key = marksKey(findMarks(wordsOutsideCode(block)));
-      if ((view.el.dataset.marks ?? "") === key) continue;
+      const marks = marksOfLine(block);
+      const old = view.el.dataset.marks ?? "";
+      // A key can land inside a link's element without changing the link.
+      if (old === marksKey(marks) && marksIntact(view.el, blockText(block), marks)) continue;
       this.drawLine(view.el, block, true);
       drawn = true;
+      const has = marks.some((mark) => mark.kind === "formula");
+      formula ||= has && !/(?:^|,)f/.test(old);
     }
     if (!drawn) return;
     this.changes.forget();
     if (range) this.select(range);
+    this.followMarks();
+    // The first formula typed is when its better print may be offered.
+    if (formula) wantTypesetting();
+  }
+
+  /** Show the source of the link or formula the caret is in, and close the one it left. */
+  private followMarks(): void {
+    if (this.holdsMark) return;
+    const range = this.drawing ? null : this.selection();
+    const block = range && isCollapsed(range) ? this.note.blocks[range.start.block] : undefined;
+    const line = block ? this.views.get(block.id)?.el : undefined;
+    if (!range || block?.type !== "text" || !line) this.openMarks.at(null, null, 0);
+    else this.openMarks.at(line, block, range.start.offset);
   }
 
   // -------------------------------------------------------------- [[ suggestions
@@ -1003,12 +1071,62 @@ export class NoteEditor {
     return true;
   }
 
-  /** A link under a tap: open it (Obsidian's live preview does the same). */
-  private markAt(event: MouseEvent): { kind: string; target: string } | null {
-    const node = event.target as Node | null;
-    const el = node?.instanceOf(Element) ? node.closest("[data-fn-target]") : null;
-    if (!el?.instanceOf(HTMLElement) || !this.root.contains(el)) return null;
-    return { kind: el.dataset.fnKind ?? "", target: el.dataset.fnTarget ?? "" };
+  /**
+   * A tap on a link opens it, on a formula its editor. One that shows its
+   * source is being edited: a tap there is the caret's.
+   */
+  private tapMark(event: MouseEvent): boolean {
+    const el = this.pressed;
+    this.pressed = null;
+    if (!el?.isConnected || !el.contains(event.target as Node)) return false;
+    const now = this.selection();
+    // Words were selected with the mouse, across the link.
+    if (this.lastDownType === "mouse" && now && !isCollapsed(now)) return false;
+    const kind = el.dataset.fnKind;
+    const target = el.dataset.fnTarget ?? "";
+    if (kind === "link" || kind === "url") {
+      event.preventDefault();
+      this.host.openLink?.(target, kind);
+      return true;
+    }
+    const line = el.closest<HTMLElement>(".finenotes-note-line");
+    const block = this.note.blocks[indexOfBlock(this.note, line?.dataset.fnId ?? "")];
+    if (!line || block?.type !== "text" || !this.host.editFormula) return false;
+    const from = offsetOf(line, el, 0);
+    const mark = marksOfLine(block).find((m) => m.from === from && m.kind === "formula");
+    if (!mark) return false;
+    event.preventDefault();
+    this.root.blur();
+    this.host.editFormula(mark.target, (tex) => {
+      const edit = withFormula(this.note, block.id, mark, tex, this.newId);
+      if (edit) this.apply(edit.note);
+    });
+    return true;
+  }
+
+  /** Put a formula in: on a line of its own in an empty one, else in the text. */
+  insertFormula(tex: string): void {
+    if (this.drawing) this.setDrawing(false);
+    const range = this.workingRange();
+    const block = this.blockAt(range);
+    const inText = range !== null && block?.type === "text" && blockLength(block) > 0;
+    const text = formulaText(tex, !inText);
+    this.insertBlocks([textBlock(this.newId(), "body", [{ text, marks: 0 }])]);
+  }
+
+  /** What the link button works on: the link at the caret, the selected words, or the caret. */
+  linkHere(): LinkPlace | null {
+    const range = this.drawing ? null : this.workingRange();
+    return range ? linkPlace(this.note, range) : null;
+  }
+
+  /** Link the words at `place` to `to` ("" takes the link off); false when it leads nowhere. */
+  setLink(place: LinkPlace, to: string): boolean {
+    const names = new Set(this.host.linkNames?.() ?? []);
+    const edit = withLink(this.note, place, to, (name) => names.has(name), this.newId);
+    if (!edit) return false;
+    this.apply(edit.note, edit.caret);
+    return true;
   }
 
   private drawImage(view: BlockView, block: ImageBlock): void {
@@ -1016,6 +1134,7 @@ export class NoteEditor {
     const url = this.host.imageUrl(block.path);
     view.el.toggleClass("is-missing", url === null);
     view.el.setCssProps({ "--fn-share": String(imageShare(block)) });
+    view.caption?.show(block.caption ?? "");
     if (img) {
       if (url === null) {
         img.removeAttribute("src");
@@ -1060,6 +1179,22 @@ export class NoteEditor {
         event.preventDefault();
         event.stopPropagation();
         void this.turnIntoText(id);
+      });
+    }
+    if (el.dataset.fnIsland === "image") {
+      const caption = bar.createEl("button", {
+        cls: "clickable-icon finenotes-note-island-button",
+        attr: { "aria-label": this.host.text("caption"), type: "button" },
+      });
+      setIcon(caption, "captions");
+      caption.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      caption.addEventListener("pointerup", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.views.get(id)?.caption?.focus();
       });
     }
     const button = bar.createEl("button", {
@@ -1200,6 +1335,7 @@ export class NoteEditor {
       const at = this.selection();
       if (!at || at.start.block !== this.suggest.block) this.closeSuggest();
     }
+    this.followMarks();
     const range = this.selection();
     if (!range) return;
     this.lastSelection = range;
@@ -1244,6 +1380,7 @@ export class NoteEditor {
       if ("block" in caret) this.caretTo(caret);
       else this.select(caret);
     }
+    this.followMarks();
     this.queueState();
   }
 
@@ -1437,6 +1574,15 @@ export class NoteEditor {
         this.apply(replaceBlock(this.note, at.block, line), at);
         return;
       }
+      // "---" and Return draws a line.
+      const rule =
+        collapsed && here && range.end.offset === blockLength(here)
+          ? typedRule(this.note, range.end.block, this.newId)
+          : null;
+      if (rule) {
+        this.apply(rule.note, rule.caret);
+        return;
+      }
       // The closing fence, or a second empty line, and Return ends it.
       const left = collapsed ? leaveCode(this.note, range.start) : null;
       if (left) {
@@ -1487,6 +1633,13 @@ export class NoteEditor {
     const block = this.note.blocks[range.start.block];
     if (!collapsed || type !== "insertText" || block.type !== "text") return;
     if (data === " ") {
+      // "[!tip] " makes the line a callout, as it does in Obsidian.
+      const callout = typedCallout(this.note, range.start.block, range.start.offset);
+      if (callout) {
+        event.preventDefault();
+        this.apply(callout, { block: range.start.block, offset: 0 });
+        return;
+      }
       // "- " at the start of a line makes it a bullet, as Markdown users expect.
       const typed = blockText(block).slice(0, range.start.offset);
       const kind = typed.length <= 6 ? shortcutKind(block.kind, typed) : null;
@@ -1559,6 +1712,12 @@ export class NoteEditor {
       return;
     }
     if (this.inCell(event.target)) return;
+    if (event.altKey && !mod && !event.shiftKey && (key === "ArrowUp" || key === "ArrowDown")) {
+      if (this.drawing) return;
+      handled();
+      this.moveBy(key === "ArrowUp" ? -1 : 1);
+      return;
+    }
     if (this.selected) {
       const index = indexOfBlock(this.note, this.selected);
       if (key === "Backspace" || key === "Delete") {
@@ -1611,6 +1770,17 @@ export class NoteEditor {
     }
   };
 
+  /** Alt and an arrow: the lines of the selection, or the selected section, a step up or down. */
+  private moveBy(direction: -1 | 1): void {
+    const id = this.selected;
+    const range = id ? this.clipRange() : this.selection();
+    const moved = range ? moveLines(this.note, range, direction) : null;
+    if (!moved) return;
+    this.apply(moved.note, id ? null : moved.range);
+    const shown = id ?? this.note.blocks[moved.range.start.block]?.id ?? "";
+    this.views.get(shown)?.el.scrollIntoView({ block: "nearest" });
+  }
+
   /** From a selected section to the text beside it. */
   private leaveIsland(index: number, direction: -1 | 1): void {
     for (let i = index + direction; i >= 0 && i < this.note.blocks.length; i += direction) {
@@ -1648,6 +1818,18 @@ export class NoteEditor {
     const range = this.workingRange();
     if (!range || this.drawing) return;
     this.apply(setKind(this.note, range, kind, level), range);
+  }
+
+  /** The callout button: the lines of the selection in one, or out of it. */
+  toggleCallout(): void {
+    const range = this.workingRange();
+    if (!range || this.drawing) return;
+    this.apply(toggleCallout(this.note, range), range);
+  }
+
+  /** Draw a line across the note at the caret. */
+  insertRule(): void {
+    if (!this.drawing) this.insertBlocks([{ type: "rule", id: this.newId() }]);
   }
 
   indent(delta: number): void {
@@ -1705,7 +1887,15 @@ export class NoteEditor {
       void this.insertImages(files);
       return;
     }
-    this.insertBlocks(this.clipboard.read(data.getData("text/plain")));
+    const text = data.getData("text/plain");
+    // An address pasted over words makes them a link to it.
+    const address = onlyAddress(text);
+    const range = address ? this.selection() : null;
+    const place = range && !isCollapsed(range) ? linkPlace(this.note, range) : null;
+    if (address && place && place.shown.to > place.shown.from && this.setLink(place, address)) {
+      return;
+    }
+    this.insertBlocks(this.clipboard.read(text));
   };
 
   private readonly onDragOver = (event: DragEvent): void => {
@@ -1751,6 +1941,20 @@ export class NoteEditor {
     this.apply(next, !this.drawing && block?.type === "text" ? { block: at, offset: 0 } : null);
   }
 
+  /** A picture's caption was typed in; "" takes it off. */
+  private commitCaption(id: string, text: string): void {
+    const index = indexOfBlock(this.note, id);
+    const block = this.note.blocks[index];
+    if (block?.type !== "image" || (block.caption ?? "") === text) return;
+    const { caption: _old, ...rest } = block;
+    this.record(this.note, this.lastSelection, true);
+    const next: ImageBlock = text ? { ...rest, caption: text } : rest;
+    this.note = replaceBlock(this.note, index, next);
+    this.render();
+    this.host.changed();
+    this.queueState();
+  }
+
   /** A table's cells or shape changed; typing in a cell groups with the typing around it. */
   private commitTable(id: string, next: TableBlock, typing: boolean): void {
     const index = indexOfBlock(this.note, id);
@@ -1770,11 +1974,11 @@ export class NoteEditor {
     this.views.get(table.id)?.table?.focusCell({ row: 0, column: 0 });
   }
 
-  /** Whether an event happened inside a table's cell: the table handles it. */
+  /** Whether an event happened in a field of a section's own (a table's cell, a caption). */
   private inCell(target: EventTarget | null): boolean {
     const node = target as Node | null;
     const el = node?.instanceOf(Element) ? node : node?.parentElement;
-    return el?.closest(".finenotes-note-table [data-row]") != null;
+    return el?.closest(".finenotes-note-table [data-row], .finenotes-note-caption") != null;
   }
 
   private commitInk(id: string, next: InkBlock, manual: boolean): void {
@@ -1943,7 +2147,11 @@ export class NoteEditor {
         return;
       }
       const range = this.rangeOf(hit, view);
-      if (range) (i === current ? now : ranges).push(range);
+      if (!range) return;
+      (i === current ? now : ranges).push(range);
+      // Found in what a link or a formula hides: it shows its source while it is lit.
+      const inside = range.startContainer.parentElement?.closest(".finenotes-note-syntax");
+      inside?.parentElement?.addClass("is-found");
     });
     const win = this.root.win as HighlightWindow;
     const registry = win.CSS?.highlights;
@@ -2012,6 +2220,7 @@ export class NoteEditor {
       view.el.removeClasses(["is-search-hit", "is-current-hit"]);
       view.ink?.setHits(null);
     }
+    this.root.querySelectorAll(".is-found").forEach((el) => el.removeClass("is-found"));
   }
 
   private islandAt(target: EventTarget | null): BlockView | null {
@@ -2023,11 +2232,20 @@ export class NoteEditor {
 
   private readonly onRootDown = (event: PointerEvent): void => {
     this.lastDownType = event.pointerType;
+    this.dragged = false;
+    this.pressed = this.drawing ? null : closedMarkAt(this.root, event.target);
     const view = this.islandAt(event.target);
     if (!view) {
       if (this.selected) this.selectIsland(null);
       // A tap on the text with a finger or the mouse ends drawing: typing is what was meant.
-      if (this.drawing && event.pointerType !== "pen") this.setDrawing(false);
+      if (this.drawing) {
+        if (event.pointerType !== "pen") this.setDrawing(false);
+        return;
+      }
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (this.pressed && event.pointerType === "mouse") this.holdMark();
+      const grip = this.gripAt(event);
+      if (grip) this.beginDrag(grip, event);
       return;
     }
     if (this.drawing) return;
@@ -2047,16 +2265,47 @@ export class NoteEditor {
     }
     if (event.pointerType !== "touch") event.preventDefault();
     this.selectIsland(view.block.id);
-    this.beginDrag(view, event);
+    this.beginDrag([view.block.id], event);
   };
+
+  /** Until the mouse is let go, the link under it keeps its words. */
+  private holdMark(): void {
+    this.holdsMark = true;
+    const { win, doc } = this.el;
+    const done = (): void => {
+      doc.removeEventListener("pointerup", done);
+      doc.removeEventListener("pointercancel", done);
+      // After the click this ends in.
+      win.setTimeout(() => {
+        this.holdsMark = false;
+        if (this.root.isConnected) this.followMarks();
+      }, 0);
+    };
+    doc.addEventListener("pointerup", done);
+    doc.addEventListener("pointercancel", done);
+  }
+
+  /** What a press on a list item's marker or a heading's chevron can drag, by id; else null. */
+  private gripAt(event: MouseEvent): string[] | null {
+    const { blocks } = this.note;
+    const heading = this.foldAt(event);
+    const id = heading ?? this.markerAt(event)?.dataset.fnId ?? "";
+    const index = indexOfBlock(this.note, id);
+    if (index < 0) return null;
+    const { from, to } = heading ? headingGroup(blocks, index) : groupAt(blocks, index);
+    return blocks.slice(from, to + 1).map((block) => block.id);
+  }
 
   /** A press on a checklist item's box, or on a section, must not move the caret. */
   private readonly onRootMouseDown = (event: MouseEvent): void => {
     if (this.inCell(event.target)) return;
     if (
-      this.checkAt(event) !== null ||
+      this.markerAt(event) !== null ||
       this.foldAt(event) ||
       codeHeadAt(event) ||
+      this.calloutAt(event) ||
+      // A finger on a link opens it: no caret, no keyboard.
+      (this.pressed !== null && this.lastDownType !== "mouse") ||
       this.islandAt(event.target)
     ) {
       event.preventDefault();
@@ -2065,6 +2314,11 @@ export class NoteEditor {
 
   private readonly onRootClick = (event: MouseEvent): void => {
     if (this.drawing) return;
+    if (this.dragged) {
+      this.dragged = false;
+      event.preventDefault();
+      return;
+    }
     const fold = this.foldAt(event);
     if (fold) {
       event.preventDefault();
@@ -2077,21 +2331,50 @@ export class NoteEditor {
       this.tapCode(event, head);
       return;
     }
-    const mark = this.markAt(event);
-    const tapped = this.selection();
-    if (mark && (!tapped || isCollapsed(tapped))) {
+    const callout = this.calloutAt(event);
+    if (callout) {
       event.preventDefault();
-      this.host.openLink?.(mark.target);
+      this.tapCallout(event, callout);
       return;
     }
+    if (this.tapMark(event)) return;
     if (this.takeAnswer(event)) return;
-    const index = this.checkAt(event);
-    if (index === null) return;
+    const marker = this.markerAt(event);
+    const index = indexOfBlock(this.note, marker?.dataset.fnId ?? "");
+    if (!marker || index < 0) return;
     event.preventDefault();
+    if (marker.dataset.kind !== "check") {
+      this.caretTo({ block: index, offset: 0 });
+      return;
+    }
     const range = this.lastSelection;
     this.apply(toggleChecked(this.note, index));
     if (range && this.root.doc.activeElement === this.root) this.select(range);
   };
+
+  /** The callout whose icon is under the pointer: its first line. */
+  private calloutAt(event: MouseEvent): HTMLElement | null {
+    const node = event.target as Node | null;
+    const line = node?.instanceOf(Element) ? node.closest(".finenotes-note-line") : null;
+    if (!line?.instanceOf(HTMLElement) || !line.hasClass("is-callout-start")) return null;
+    return this.inGutter(line, event) ? line : null;
+  }
+
+  /** A tap on a callout's icon: choose what kind it is. */
+  private tapCallout(event: MouseEvent, line: HTMLElement): void {
+    const id = line.dataset.fnId ?? "";
+    const block = this.note.blocks[indexOfBlock(this.note, id)];
+    if (block?.type !== "text" || !block.callout) return;
+    calloutMenu(
+      event,
+      calloutLook(block.callout.type),
+      (look) => this.host.calloutName(look),
+      (look) => {
+        const at = indexOfBlock(this.note, id);
+        if (at >= 0) this.apply(setCalloutType(this.note, at, look));
+      },
+    );
+  }
 
   /** A tap on a code block's head: copy it, or choose its language. */
   private tapCode(event: MouseEvent, head: { line: HTMLElement; part: "name" | "copy" }): void {
@@ -2110,20 +2393,21 @@ export class NoteEditor {
     });
   }
 
-  /** The checklist item whose box is under the pointer, by index; else null. */
-  private checkAt(event: MouseEvent): number | null {
-    const win = this.root.win;
+  /** The list item whose bullet, number or box is under the pointer; else null. */
+  private markerAt(event: MouseEvent): HTMLElement | null {
     const node = event.target as Node | null;
     const line = node?.instanceOf(Element) ? node.closest(".finenotes-note-line") : null;
-    if (!line?.instanceOf(HTMLElement) || line.dataset.kind !== "check") return null;
+    if (!line?.instanceOf(HTMLElement) || !canIndent(kindOf(line.dataset.kind))) return null;
+    return this.inGutter(line, event) ? line : null;
+  }
+
+  /** Whether the pointer is in the room a line keeps before its text. */
+  private inGutter(line: HTMLElement, event: MouseEvent): boolean {
     const rect = line.getBoundingClientRect();
-    const style = win.getComputedStyle(line);
+    const style = this.root.win.getComputedStyle(line);
     const rtl = style.direction === "rtl";
     const gutter = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
-    const inBox = rtl ? event.clientX > rect.right - gutter : event.clientX < rect.left + gutter;
-    if (!inBox) return null;
-    const index = indexOfBlock(this.note, line.dataset.fnId ?? "");
-    return index >= 0 ? index : null;
+    return rtl ? event.clientX > rect.right - gutter : event.clientX < rect.left + gutter;
   }
 
   private resizeImage(view: BlockView, down: PointerEvent): void {
@@ -2163,13 +2447,13 @@ export class NoteEditor {
     handle.addEventListener("pointercancel", up);
   }
 
-  // -------------------------------------------------------------- moving a section
+  // -------------------------------------------------------------- moving sections and lines
 
-  private beginDrag(view: BlockView, event: PointerEvent): void {
+  private beginDrag(ids: readonly string[], event: PointerEvent): void {
     this.endDrag(false);
     const touch = event.pointerType === "touch";
     const drag: Drag = {
-      id: view.block.id,
+      ids,
       pointer: event.pointerId,
       touch,
       startX: event.clientX,
@@ -2189,12 +2473,17 @@ export class NoteEditor {
     doc.addEventListener("pointercancel", this.onDragEnd);
   }
 
+  /** The elements of what is dragged. */
+  private draggedEls(drag: Drag): HTMLElement[] {
+    return drag.ids.flatMap((id) => this.views.get(id)?.el ?? []);
+  }
+
   private lift(): void {
     const drag = this.drag;
-    const view = drag ? this.views.get(drag.id) : undefined;
-    if (!drag || !view || drag.lifted) return;
+    const els = drag ? this.draggedEls(drag) : [];
+    if (!drag || els.length === 0 || drag.lifted) return;
     drag.lifted = true;
-    view.el.addClass("is-lifted");
+    for (const el of els) el.addClass("is-lifted");
     this.el.addClass("is-moving");
     this.placeDrag();
     const tick = (): void => {
@@ -2216,30 +2505,36 @@ export class NoteEditor {
   /** Move the lifted section with the pointer and show where it would land. */
   private placeDrag(): void {
     const drag = this.drag;
-    const view = drag ? this.views.get(drag.id) : undefined;
-    if (!drag || !view) return;
+    const els = drag ? this.draggedEls(drag) : [];
+    if (!drag || els.length === 0) return;
     const dy = drag.lastY - drag.startY + (this.el.scrollTop - drag.startScroll);
-    view.el.setCssProps({ "--fn-lift": `${dy}px` });
+    for (const el of els) el.setCssProps({ "--fn-lift": `${dy}px` });
     const children = Array.from(this.root.children) as HTMLElement[];
-    const from = children.indexOf(view.el);
+    const from = children.indexOf(els[0]);
+    const to = from + els.length - 1;
     let target = children.length;
     for (let i = 0; i < children.length; i++) {
-      if (i === from) continue;
+      // What moves, and what a folded heading hides, is no place to land.
+      if ((i >= from && i <= to) || children[i].hasClass("is-folded-away")) continue;
       const rect = children[i].getBoundingClientRect();
       if (drag.lastY < rect.top + rect.height / 2) {
         target = i;
         break;
       }
     }
+    // A line does not go over the title.
+    const first = this.note.blocks[0];
+    if (target === 0 && first?.type === "text" && first.kind === "title") target = 1;
     drag.target = target;
-    const idle = target === from || target === from + 1;
+    const idle = target >= from && target <= to + 1;
     this.dropBar.toggleClass("is-shown", !idle);
     if (idle) return;
     const columnTop = this.column.getBoundingClientRect().top;
+    const shown = children.filter((el) => !el.hasClass("is-folded-away") && !els.includes(el));
     const y =
       target < children.length
         ? children[target].getBoundingClientRect().top
-        : children[children.length - 1].getBoundingClientRect().bottom;
+        : shown[shown.length - 1].getBoundingClientRect().bottom;
     this.dropBar.setCssProps({ "--fn-drop": `${y - columnTop}px` });
   }
 
@@ -2275,14 +2570,20 @@ export class NoteEditor {
     doc.removeEventListener("pointermove", this.onDragMove);
     doc.removeEventListener("pointerup", this.onDragEnd);
     doc.removeEventListener("pointercancel", this.onDragEnd);
-    const view = this.views.get(drag.id);
-    view?.el.removeClass("is-lifted");
-    view?.el.setCssProps({ "--fn-lift": "0px" });
+    for (const el of this.draggedEls(drag)) {
+      el.removeClass("is-lifted");
+      el.setCssProps({ "--fn-lift": "0px" });
+    }
     this.el.removeClass("is-moving");
     this.dropBar.removeClass("is-shown");
-    if (!drop || !drag.lifted || drag.target < 0) return;
-    const from = indexOfBlock(this.note, drag.id);
-    if (from >= 0) this.apply(moveBlock(this.note, from, drag.target));
+    if (!drag.lifted) return;
+    this.dragged = true;
+    if (!drop || drag.target < 0) return;
+    const from = indexOfBlock(this.note, drag.ids[0]);
+    const to = indexOfBlock(this.note, drag.ids[drag.ids.length - 1]);
+    // Lines came or went under the drag (a sync): nothing is moved by guess.
+    if (from < 0 || to - from !== drag.ids.length - 1) return;
+    this.apply(moveGroup(this.note, { from, to }, drag.target));
   }
 
   /** A lifted section holds the page still under the finger that moves it. */

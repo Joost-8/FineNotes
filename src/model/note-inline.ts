@@ -9,6 +9,7 @@
  * back the same: "2 * 3" is written "2 * 3".
  */
 
+import { formulaEnd } from "./note-links";
 import {
   ANY_HIGHLIGHT,
   BOLD,
@@ -74,20 +75,7 @@ function codeSpan(text: string, at: number): number {
 
 /** The length of the formula starting at `at`, by Obsidian's rules, or 0. */
 function formula(text: string, at: number): number {
-  if (text[at + 1] === "$") {
-    const close = text.indexOf("$$", at + 2);
-    return close > at + 2 ? close + 2 - at : 0;
-  }
-  if (/\s/.test(text[at + 1] ?? " ")) return 0;
-  for (let i = at + 1; i < text.length; i++) {
-    if (text[i] === "\\") i++;
-    else if (text[i] === "$") {
-      return i > at + 1 && !/\s/.test(text[i - 1]) && !/\d/.test(text[i + 1] ?? "")
-        ? i + 1 - at
-        : 0;
-    }
-  }
-  return 0;
+  return Math.max(0, formulaEnd(text, at) - at);
 }
 
 /** How many characters from `at` on are copied as they stand: 0 for ordinary text. */

@@ -23,7 +23,7 @@ import {
 } from "obsidian";
 import { nightColor } from "../canvas/night";
 import { VIEW_TYPE_NOTE } from "../constants";
-import { t, type TextKey } from "../i18n/translate";
+import { t, tn, type TextKey } from "../i18n/translate";
 import {
   TEXT_NOTE_FILE_SUFFIX,
   buildNoteFile,
@@ -50,6 +50,11 @@ import {
   type Marks,
   type TextKind,
 } from "../model/text-note";
+import type { CalloutLook } from "../model/note-callout";
+import { mayOpen } from "../model/note-links";
+import { noteWords } from "../model/note-words";
+import { EquationEditor } from "./equation-editor";
+import { NoteLinkModal } from "./note-link-modal";
 import { pickImageFile, prepareImageBytes, saveImageAttachment } from "./image-import";
 import { NoteEditor, type EditorText, type NoteEditorState } from "./note-editor";
 import { blockAtLine, blockOfSubpath } from "../model/note-contents";
@@ -272,7 +277,24 @@ const EDITOR_TEXTS: Readonly<Record<EditorText, TextKey>> = {
   drawing: "notebooks.handwrite.blockName",
   plainCode: "notebooks.note.plainCode",
   copyFailed: "notebooks.note.codeNotCopied",
+  caption: "notebooks.note.caption",
 };
+
+const CALLOUT_NAMES: Readonly<Record<CalloutLook, TextKey>> = {
+  note: "notebooks.note.callout.note",
+  tip: "notebooks.note.callout.tip",
+  info: "notebooks.note.callout.info",
+  question: "notebooks.note.callout.question",
+  success: "notebooks.note.callout.success",
+  warning: "notebooks.note.callout.warning",
+  danger: "notebooks.note.callout.danger",
+  example: "notebooks.note.callout.example",
+};
+
+/** The date over the title also says how many words the note has: kept on this device. */
+const WORDS_KEY = "finenotes-note-words";
+/** How long after the last key they are counted again. */
+const WORDS_IDLE_MS = 500;
 
 /** The lists in the Aa menu: an icon, or the marker itself where no icon says it. */
 const LIST_BUTTONS: ReadonlyArray<[TextKind, string | null, string, TextKey]> = [
@@ -331,6 +353,8 @@ export class TextNoteView extends TextFileView {
    */
   isPlaintext = false;
   private editor: NoteEditor | null = null;
+  private equation: EquationEditor | null = null;
+  private wordsTimer = 0;
   private frontmatter = "";
   /**
    * The text on disk as this view last knew it (read or written): the base a
@@ -416,6 +440,11 @@ export class TextNoteView extends TextFileView {
     mark(["Mod"], "i", ITALIC);
     mark(["Mod"], "u", UNDERLINE);
     mark(["Mod", "Shift"], "x", STRIKE);
+    this.scope.register(["Mod"], "k", () => {
+      if (!this.editor || this.editor.isDrawing()) return true;
+      this.editLink();
+      return false;
+    });
     this.scope.register(["Mod", "Shift"], "h", () => {
       if (!this.editor || this.editor.isDrawing()) return true;
       this.editor.toggleMark(this.tint);
@@ -582,7 +611,57 @@ export class TextNoteView extends TextFileView {
       dateStyle: "long",
       timeStyle: "short",
     }).format(new Date(time));
-    this.editor.setDate(text);
+    const counts = this.app.loadLocalStorage(WORDS_KEY) === "1";
+    const words = counts ? tn("notebooks.note.words", noteWords(this.editor.current())) : "";
+    this.editor.setDate(words ? `${text} · ${words}` : text);
+  }
+
+  /** The date's tap: the note's words after it, or not. */
+  private toggleWords(): void {
+    const on = this.app.loadLocalStorage(WORDS_KEY) === "1";
+    this.app.saveLocalStorage(WORDS_KEY, on ? null : "1");
+    this.showDate();
+  }
+
+  /** The link button: where the selected words, or the link at the caret, should go. */
+  private editLink(): void {
+    const editor = this.editor;
+    const place = editor?.linkHere();
+    if (!editor || !place) return;
+    this.closeStyles();
+    new NoteLinkModal(this.app, {
+      to: place.target,
+      names: this.linkNames(),
+      done: (to) => (to === "" && place.target === "") || editor.setLink(place, to),
+    }).open();
+  }
+
+  private linkNames(): string[] {
+    return this.app.vault.getMarkdownFiles().map((file) => file.basename);
+  }
+
+  private openLink(target: string, kind: "link" | "url"): void {
+    if (kind === "link") void this.app.workspace.openLinkText(target, this.file?.path ?? "");
+    else if (mayOpen(target)) this.contentEl.win.open(target, "_blank", "noopener");
+    else new Notice(t("notebooks.note.linkBlocked"));
+  }
+
+  /** The equation window over the note: a new formula ("") or one to edit. */
+  private editFormula(tex: string, done: (tex: string) => void): void {
+    this.equation?.close();
+    this.equation = new EquationEditor({
+      container: this.contentEl,
+      tex,
+      color: "#000000",
+      size: 20,
+      done: (next) => {
+        this.equation = null;
+        done(next);
+      },
+      cancel: () => {
+        this.equation = null;
+      },
+    });
   }
 
   // -------------------------------------------------------------- building
@@ -606,8 +685,10 @@ export class TextNoteView extends TextFileView {
       eraserSize: () => this.choices.eraser.size,
       paperName: (paper) => t(PAPER_NAMES[paper]),
       tableLabel: (key) => t(TABLE_LABELS[key]),
-      linkNames: () => this.app.vault.getMarkdownFiles().map((file) => file.basename),
-      openLink: (target) => void this.app.workspace.openLinkText(target, this.file?.path ?? ""),
+      linkNames: () => this.linkNames(),
+      openLink: (target, kind) => this.openLink(target, kind),
+      editFormula: (tex, done) => this.editFormula(tex, done),
+      calloutName: (look) => t(CALLOUT_NAMES[look]),
       foldsChanged: (titles) => {
         const path = this.file?.path;
         if (!path) return;
@@ -627,6 +708,9 @@ export class TextNoteView extends TextFileView {
       changed: () => {
         this.lastEdit = Date.now();
         this.requestSave();
+        const { win } = this.contentEl;
+        win.clearTimeout(this.wordsTimer);
+        this.wordsTimer = win.setTimeout(() => this.showDate(), WORDS_IDLE_MS);
         this.find?.noteChanged();
         this.queueRename();
         this.scheduleReading(DEVICE_READ_IDLE_MS);
@@ -642,6 +726,7 @@ export class TextNoteView extends TextFileView {
         : {}),
       text: (key) => t(EDITOR_TEXTS[key]),
     });
+    this.editor.onDateTap(t("notebooks.note.wordCount"), () => this.toggleWords());
     this.list = new NoteList(content, {
       app: this.app,
       file: () => this.file,
@@ -854,7 +939,12 @@ export class TextNoteView extends TextFileView {
     this.button(insert, "picture", "paperclip", "notebooks.note.attach", () => {
       this.closeStyles();
       const anchor = this.fold?.anchor("picture");
-      if (anchor) this.extras?.attachMenu(anchor, () => this.pickPicture());
+      if (!anchor) return;
+      this.extras?.attachMenu(
+        anchor,
+        () => this.pickPicture(),
+        () => this.editFormula("", (tex) => this.editor?.insertFormula(tex)),
+      );
     });
     if (this.host.loadCalculator) {
       this.button(insert, "calculator", "calculator", "calculator.calculator", () =>
@@ -1038,7 +1128,10 @@ export class TextNoteView extends TextFileView {
     this.contentEl.dataset.dock = this.choices.dock;
     if (state.drawing) this.closeStyles();
     const kinds: TextKind[] = [...KIND_ROWS.map(([k]) => k), ...LIST_BUTTONS.map(([k]) => k)];
-    for (const kind of [...kinds, "check" as const, "quote" as const]) {
+    set("kind:quote", state.kind === "quote" && !state.callout);
+    set("kind:callout", state.callout);
+    set("mark:link", state.link);
+    for (const kind of [...kinds, "check" as const]) {
       set(`kind:${kind}`, state.kind === kind && !(kind === "subheading" && state.level));
     }
     for (const [level] of LEVEL_ROWS) set(`kind:h${level}`, state.level === level);
@@ -1132,6 +1225,7 @@ export class TextNoteView extends TextFileView {
     for (const [mark, icon, label] of MARK_BUTTONS) {
       this.button(marks, `mark:${mark}`, icon, label, () => this.editor?.toggleMark(mark));
     }
+    this.button(marks, "mark:link", "link", "notebooks.note.link", () => this.editLink());
     // The highlight, in the colour last picked; the dot beside it picks another (as Apple Notes).
     const tint = first.createDiv({ cls: "finenotes-note-styles-group" });
     this.button(tint, "highlight", "highlighter", "notebooks.note.highlight", () =>
@@ -1187,6 +1281,12 @@ export class TextNoteView extends TextFileView {
     const quote = second.createDiv({ cls: "finenotes-note-styles-group" });
     this.button(quote, "kind:quote", "text-quote", "notebooks.note.quote", () =>
       this.editor?.setKind("quote"),
+    );
+    this.button(quote, "kind:callout", "message-square-warning", "notebooks.note.callout", () =>
+      this.editor?.toggleCallout(),
+    );
+    this.button(quote, "kind:rule", "minus", "notebooks.note.divider", () =>
+      this.editor?.insertRule(),
     );
   }
 

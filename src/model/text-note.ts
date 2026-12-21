@@ -126,6 +126,14 @@ export interface TextBlock {
    * empty lines between its items).
    */
   readonly apart?: boolean;
+  /** A quote line that opens a callout: its text is the callout's title (`note-callout.ts`). */
+  readonly callout?: Callout;
+}
+
+/** A callout's type as the file names it, and whether Obsidian shows it folded (`-`) or foldable (`+`). */
+export interface Callout {
+  readonly type: string;
+  readonly fold?: "+" | "-";
 }
 
 export type HeadingLevel = 4 | 5 | 6;
@@ -188,6 +196,14 @@ export interface ImageBlock {
   readonly path: string;
   /** Its width in px of a {@link INK_WIDTH}-wide column; absent fills the column. */
   readonly width?: number;
+  /** The line under it. */
+  readonly caption?: string;
+}
+
+/** A line across the column that divides what is above it from what is under it. */
+export interface RuleBlock {
+  readonly type: "rule";
+  readonly id: string;
 }
 
 export type ColumnAlign = "left" | "center" | "right" | null;
@@ -231,7 +247,7 @@ export interface AudioBlock {
 }
 
 export type NoteBlock =
-  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock;
+  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock | RuleBlock;
 
 export interface TextNote {
   readonly blocks: readonly NoteBlock[];
@@ -351,13 +367,14 @@ export function textBlock(
     ...(kind === "subheading" && extra.level ? { level: extra.level } : {}),
     ...(kind === "mono" && extra.code ? { code: extra.code } : {}),
     ...(kind === "mono" && extra.opens ? { opens: true as const } : {}),
+    ...(kind === "quote" && extra.callout ? { callout: extra.callout } : {}),
     ...(extra.apart !== undefined ? { apart: extra.apart } : {}),
   };
 }
 
 /** What a text block carries besides its kind and text; {@link textBlock} keeps what fits the kind. */
 export type TextExtra = { indent?: number; checked?: boolean } & Partial<
-  Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart">
+  Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart" | "callout">
 >;
 
 /** Whether line `index` is the first or the last of its code block. */
@@ -529,7 +546,8 @@ export function splitBlock(note: TextNote, at: NotePoint, newId: IdSource): Note
     };
   }
   const length = blockLength(block);
-  if (length === 0 && (isList(block.kind) || block.kind === "quote")) {
+  // A callout without a title goes on to what it says.
+  if (length === 0 && !block.callout && (isList(block.kind) || block.kind === "quote")) {
     const stepped =
       (block.indent ?? 0) > 0
         ? textBlock(block.id, block.kind, [], atDepth(block, (block.indent ?? 0) - 1))
@@ -907,6 +925,21 @@ export function closeCode(note: TextNote, at: NotePoint): NoteEdit | null {
   return {
     note: replaceBlock(note, at.block, textBlock(block.id, block.kind, runs, block)),
     caret: { block: at.block, offset: at.offset - 1 },
+  };
+}
+
+/** Three dashes (or stars) and Return make a divider; the iPad joins dashes as they are typed. */
+const TYPED_RULE = /^(?:-{3,}|[–—]-+|[–—]{2,}|\*{3,}|_{3,})$/;
+
+/** The line at `index` as a divider with a new line under it, when that is what was typed; else null. */
+export function typedRule(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const block = note.blocks[index];
+  if (block?.type !== "text" || block.kind !== "body" || !TYPED_RULE.test(blockText(block))) {
+    return null;
+  }
+  return {
+    note: replaced(note, index, 1, { type: "rule", id: newId() }, textBlock(block.id)),
+    caret: { block: index + 1, offset: 0 },
   };
 }
 
