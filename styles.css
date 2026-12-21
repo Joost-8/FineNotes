@@ -995,9 +995,22 @@ body:not(.is-mobile) .goodobsidian-view {
   color: var(--text-normal);
 }
 
-/* The eraser's footprint on the page while erasing, so its size is legible. */
+/* The eraser's footprint on the page while erasing, so its size is legible.
+   A box of whole px on a layer of its own, moved by its transform, with the
+   ring and its halo inside (`eraser-ring.ts`): a halo reaching out of the box
+   is the likely cause of the lines left behind on an iPad (FineNotes#570). */
 .goodobsidian-eraser-cursor {
   position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.goodobsidian-eraser-cursor::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
   /* A dark ring in a white halo (as the pen crosshair), so it reads on
      white, dark and coloured paper alike. */
   border: 1.5px solid rgba(0, 0, 0, 0.8);
@@ -1007,11 +1020,10 @@ body:not(.is-mobile) .goodobsidian-view {
   border-radius: 50%;
   /* An outline only: the page's lines show through, to judge the size by. */
   background: none;
-  pointer-events: none;
-  transform: translate(-50%, -50%);
 }
 
-.goodobsidian-eraser-cursor.is-hidden {
+.goodobsidian-eraser-cursor.is-hidden,
+.goodobsidian-scroll:is(.is-hand, .is-hand-tool, .is-zoom-tool) .goodobsidian-eraser-cursor {
   display: none;
 }
 
@@ -3141,10 +3153,6 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
   cursor: grabbing;
 }
 
-.goodobsidian-scroll.is-hand .goodobsidian-eraser-cursor {
-  display: none;
-}
-
 /* The hand tool: the same grab as space, but chosen. */
 .goodobsidian-scroll.is-hand-tool,
 .goodobsidian-scroll.is-hand-tool * {
@@ -3154,10 +3162,6 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
 .goodobsidian-scroll.is-hand-tool.is-hand-dragging,
 .goodobsidian-scroll.is-hand-tool.is-hand-dragging * {
   cursor: grabbing;
-}
-
-.goodobsidian-scroll.is-hand-tool .goodobsidian-eraser-cursor {
-  display: none;
 }
 
 /* The Fill tool: a tap fills where it lands. */
@@ -3170,10 +3174,6 @@ body.goodobsidian-eink.goodobsidian-eink.goodobsidian-eink [class*="finenotes-"]
 .goodobsidian-scroll.is-zoom-tool,
 .goodobsidian-scroll.is-zoom-tool * {
   cursor: zoom-in;
-}
-
-.goodobsidian-scroll.is-zoom-tool .goodobsidian-eraser-cursor {
-  display: none;
 }
 
 /* A pen, the highlighter or the laser in hand on a computer: a small
