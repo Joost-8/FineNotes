@@ -25966,10 +25966,10 @@ button.clickable-icon.finenotes-note-button:disabled {
 /* When the note was last changed: a small strip, centred over the title, as in Apple Notes. */
 .finenotes-note-date {
   width: fit-content;
-  min-height: 16px;
-  margin: 2px auto 14px;
+  margin: 0 auto 12px;
   padding: 2px 10px;
   font-size: 12px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: center;
@@ -26441,7 +26441,15 @@ button.clickable-icon.finenotes-note-button:disabled {
 }
 
 .finenotes-note-date[role="button"] {
+  position: relative;
   cursor: pointer;
+}
+
+/* The pill is slim; a finger gets a little room above and below it. */
+.finenotes-note-date[role="button"]::after {
+  position: absolute;
+  inset: -8px 0;
+  content: "";
 }
 
 /* Where a link goes: the notes that match, under the field. */
