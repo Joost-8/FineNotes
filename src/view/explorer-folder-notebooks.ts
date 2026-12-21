@@ -40,6 +40,8 @@ interface ExplorerItem {
 interface ExplorerView {
   containerEl?: HTMLElement;
   fileItems?: Record<string, ExplorerItem>;
+  /** The active file's item, which `revealActiveFile` scrolls to. */
+  activeDom?: ExplorerItem | null;
   leaf?: WorkspaceLeaf;
   tree?: {
     setFocusedItem?: (item: unknown, scroll?: boolean) => void;
@@ -108,9 +110,8 @@ export class ExplorerFolderNotebooks {
         // setFocusedItem leaves a focus ring on the row; files never get one.
         view.fileItems?.[folder.path]?.selfEl?.removeClass("has-focus");
         // revealInFolder flashes the row for ~750ms; a notebook folder is not
-        // a search hit, so the flash is dropped before it can paint. The
-        // scroll can also rebuild the row's element, so the active mark and
-        // notebook classes are re-applied once it has settled.
+        // a search hit, so the flash is dropped before it can paint, and the
+        // active mark is put back once the scroll has settled.
         const clear = () => {
           view.fileItems?.[folder.path]?.selfEl?.removeClass("is-flashing");
           this.markActiveFolder(host.activeFile());
@@ -139,19 +140,29 @@ export class ExplorerFolderNotebooks {
       }
       const originalRevealActive = view.revealActiveFile;
       if (typeof originalRevealActive === "function") {
-        view.revealActiveFile = function (this: unknown): void {
+        // Auto-reveal calls this on every file opened and every sort, so it
+        // may only scroll: `revealInFolder` would take the focus from the
+        // notebook and leave the folder as what Delete deletes.
+        view.revealActiveFile = function (this: ExplorerView): void {
           const file = host.activeFile();
           const folder = file ? notebookParent(file) : null;
-          if (folder && typeof originalRevealInFolder === "function") {
-            revealFolder(folder, this);
-            return;
+          const row = folder ? this.fileItems?.[folder.path] : undefined;
+          if (!row) return originalRevealActive.call(this);
+          const active = this.activeDom;
+          this.activeDom = row;
+          try {
+            originalRevealActive.call(this);
+          } finally {
+            this.activeDom = active;
           }
-          return originalRevealActive.call(this);
         };
       }
       const click = (event: MouseEvent) => {
         const target = event.target;
         if (
+          event.button !== 2 &&
+          !event.shiftKey &&
+          !event.altKey &&
           isElement(target) &&
           target.closest(`.nav-file-title:not(.${NOTEBOOK_ROW_CLASS})`) &&
           this.markedRows.has(view)
@@ -195,8 +206,8 @@ export class ExplorerFolderNotebooks {
       const item = view.fileItems?.[folder.path];
       const row = item?.selfEl;
       if (item && row) {
-        // The scroller can rebuild selfEl; make sure the fresh row still
-        // carries the notebook classes before it is marked active.
+        // A row not sorted yet (its folder never opened) has no notebook
+        // classes; give it them before it is marked active.
         const parent = folder.parent;
         if (typeof row.toggleClass === "function") {
           decorate(item, parent instanceof TFolder && notebookOf(parent) !== null);
@@ -221,16 +232,9 @@ export class ExplorerFolderNotebooks {
       // The wrapper is an own property; the original lives on the prototype.
       delete view.getSortedFolderItems;
       delete view[WRAPPED];
-      view.containerEl?.querySelectorAll(`.${ICON_CLASS}`).forEach((el) => el.remove());
-      view.containerEl?.querySelectorAll(`.${TAG_CLASS}`).forEach((el) => el.remove());
-      view.containerEl?.querySelectorAll(`.${NOTEBOOK_ROW_CLASS}`).forEach((el) => {
-        el.removeClass(NOTEBOOK_ROW_CLASS, ALONE_CLASS);
-        el.toggleClass("nav-file-title", false);
-        el.toggleClass("nav-folder-title", true);
-        const inner = el.querySelector(":scope > .tree-item-inner");
-        inner?.classList.toggle("nav-file-title-content", false);
-        inner?.classList.toggle("nav-folder-title-content", true);
-      });
+      // From the items, not the page: the rows of a closed folder and those
+      // scrolled away are out of the document, and come back as they were.
+      for (const item of Object.values(view.fileItems ?? {})) undecorate(item.selfEl);
       sortAgain(view);
     }
     this.wrapped.clear();
@@ -253,9 +257,11 @@ export class ExplorerFolderNotebooks {
     if (!note) return;
     event.preventDefault();
     const item = view.fileItems?.[path];
-    if (this.host.activeFile()?.path === note.path) {
+    const newTab = event.button === 1 || Keymap.isModEvent(event) !== false;
+    if (!newTab && !fromTablet(event) && this.host.activeFile()?.path === note.path) {
       // Its notebook is already open: like Obsidian's second click on an
-      // active file, only the roving focus moves here for the focus ring.
+      // active file, only the roving focus moves here for the focus ring. A
+      // finger or pen opens it again, which closes the drawer over it.
       if (item) view.tree?.setFocusedItem?.(item, false);
       if (view.leaf) this.host.activateLeaf?.(view.leaf);
       return;
@@ -272,12 +278,18 @@ export class ExplorerFolderNotebooks {
     });
     row.addClass("is-active");
     this.markedRows.set(view, row);
-    this.host.open(note, event.button === 1 || Keymap.isModEvent(event) !== false);
+    this.host.open(note, newTab);
   }
 }
 
 function entriesOf(folder: TFolder): FolderEntry[] {
   return folder.children.map((child) => ({ name: child.name, folder: child instanceof TFolder }));
+}
+
+/** A click a finger or a pen made, as against a mouse's. */
+function fromTablet(event: MouseEvent): boolean {
+  const type = (event as Partial<PointerEvent>).pointerType;
+  return type === "touch" || type === "pen";
 }
 
 /** The folder a file is the hidden notebook of, or `null`. */
@@ -370,4 +382,19 @@ function sortAgain(view: ExplorerView): void {
   } catch {
     // An explorer half torn down: it sorts itself when it is built again.
   }
+}
+
+/** Give `row` back as Obsidian made it: no icon, no badge, a folder's classes. */
+function undecorate(row: HTMLElement | undefined): void {
+  if (typeof row?.hasClass !== "function") return;
+  row
+    .querySelectorAll(`:scope > .${ICON_CLASS}, :scope > .${TAG_CLASS}`)
+    .forEach((el) => el.remove());
+  if (!row.hasClass(NOTEBOOK_ROW_CLASS)) return;
+  row.removeClass(NOTEBOOK_ROW_CLASS, ALONE_CLASS);
+  row.toggleClass("nav-file-title", false);
+  row.toggleClass("nav-folder-title", true);
+  const inner = row.querySelector(":scope > .tree-item-inner");
+  inner?.classList.toggle("nav-file-title-content", false);
+  inner?.classList.toggle("nav-folder-title-content", true);
 }
