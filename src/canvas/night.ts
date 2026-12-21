@@ -6,48 +6,45 @@
  * contracts/design-brief.md); this module only decides what is *painted*,
  * at render time, and export, printing and the colour picker never see it.
  *
- * The mapping inverts lightness and keeps hue, in OKLCH, so that what was
- * dark on white paper is light on dark paper and keeps its colour: black ink
- * is shown near-white, dark blue light blue, and a saturated red stays red.
- * Lightness is mapped onto the band between {@link NIGHT_PAPER_L} (white
- * paper) and {@link NIGHT_INK_L} (black ink), so the dark paper is not pure
- * black and the ink not pure white, which is easier on the eyes at night.
- * The map is a curve ({@link NIGHT_GAMMA}), not a straight line: a straight
- * inversion leaves the bright colours of the palette (a bright red, a green,
- * an orange: lightness 0.6–0.75 on white) in the dull middle of the night
- * band, and they read as dark red and olive. The curve lifts them, while
- * still mapping white to the paper and black to the ink and keeping every
- * colour's order: lighter by day is darker at night, without exception.
- * Black starts at {@link INK_BLACK_L}, the default pen's soft black
- * (`#1a1a1a`): ink that dark is shown at the full night ink, not a grey.
- * So ink that matched its paper still matches it, which is the answer to
- * white ink: on white paper it is a correction ink, the colour of the
- * paper, and at night it is shown the colour of the dark paper.
+ * The mapping inverts **HSL lightness** and leaves hue and saturation
+ * untouched:
  *
- * A page whose paper is already dark (a navy cover, a black page) is left
- * exactly as it is, ink and all: it is a night page already, and inverting
- * it would turn its light writing dark on dark ({@link paperFlips}).
+ *     L' = NIGHT_PAPER_L + (NIGHT_INK_L - NIGHT_PAPER_L) · (1 − L)
  *
- * PURE: no DOM, no Obsidian. The one canvas routine, {@link invertPdfArea},
- * only issues draw calls on a context it is handed.
+ * White paper (L = 1) becomes the night paper, black ink (L = 0) becomes
+ * white, and a saturated colour (near L = 0.5) stays close to what it was:
+ * brightness reverses, colour does not. Inverting HSL lightness is the RGB
+ * complement with a hue turn, scaled into the night band. It is an affine
+ * map of the pixel's channels, always in gamut, so no colour is crushed
+ * toward grey — unlike inverting luma (blend-mode `difference`/`hue`, where
+ * a saturated red at luma 0.35 becomes a pale pink at 0.65 that the gamut
+ * cannot hold at full chroma) or OKLCH lightness (where bright inks leave
+ * the gamut and lose chroma as they are clipped). Hue and HSL saturation
+ * are kept exactly, and a highlighter still reads as a highlighter over the
+ * ink under it ({@link nightHighlighter}).
+ *
+ * The affine form is exact and quick to apply to a pixel: with
+ * `C = max − min` and `Cmax(L) = 1 − |2L − 1|`, keeping hue and saturation
+ * gives `C' = C · Cmax(L') / Cmax(L)`, so each channel is
+ * `c' = L' + k · (c − L)` with one shared `k`. Because `C' ≤ Cmax(L')`, a
+ * colour in gamut maps to a colour in gamut without clipping.
+ *
+ * Lighter by day is darker at night, without exception: the map is strictly
+ * decreasing in HSL lightness. A page whose paper is already dark (a navy
+ * cover, a black page) is left exactly as it is, ink and all: it is a night
+ * page already, and inverting it would turn its light writing dark on dark
+ * ({@link paperFlips}).
+ *
+ * PURE: no DOM, no Obsidian. The canvas helpers ({@link invertPdfArea} and
+ * {@link createNightInverter}) only operate on contexts they are handed.
  */
 
-/** OKLab lightness white paper is shown at: a dark grey, not black. */
-export const NIGHT_PAPER_L = 0.22;
-/** OKLab lightness black ink is shown at: a soft white. */
-export const NIGHT_INK_L = 0.93;
-/**
- * The curve of the lightness map: darkness by day `1 − L` is raised to this
- * power before it is spread over the night band. Under 1, the middle tones
- * come out lighter than a straight inversion would put them.
- */
-export const NIGHT_GAMMA = 0.6;
-/**
- * OKLab lightness of the darkest ink that is told apart: the default pen,
- * `#1a1a1a`, is 0.218. Anything as dark counts as black and is shown at
- * {@link NIGHT_INK_L}.
- */
-export const INK_BLACK_L = 0.22;
+/** HSL lightness white paper is shown at: `#141414`, a dark grey, not black. */
+export const NIGHT_PAPER_L = 0.0782;
+/** HSL lightness black ink is shown at: white. */
+export const NIGHT_INK_L = 1;
+/** Rise of the lightness map per unit drop of true lightness. */
+export const NIGHT_SLOPE = NIGHT_INK_L - NIGHT_PAPER_L;
 
 /** Highlighter ink is multiplied into light paper, and screened onto dark. */
 export const DAY_HIGHLIGHTER_BLEND = "multiply";
@@ -129,7 +126,7 @@ function cssOf({ r, g, b, a }: Rgba): string {
   return `rgba(${byte(r)}, ${byte(g)}, ${byte(b)}, ${Math.round(a * 1000) / 1000})`;
 }
 
-// --- OKLab ---------------------------------------------------------------------
+// --- OKLab (highlighter only) --------------------------------------------------
 
 function toLinear(v: number): number {
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -198,15 +195,17 @@ export function oklchOf(color: string): Oklch | null {
   return rgba ? toOklch(rgba) : null;
 }
 
-/** OKLab lightness of a colour, 0–1; `null` when it is not one {@link parseCssColor} reads. */
+/** HSL lightness of a colour, 0–1; `null` when it is not one {@link parseCssColor} reads. */
 export function lightnessOf(color: string): number | null {
-  return oklchOf(color)?.l ?? null;
+  const rgba = parseCssColor(color);
+  if (!rgba) return null;
+  return (Math.max(rgba.r, rgba.g, rgba.b) + Math.min(rgba.r, rgba.g, rgba.b)) / 2;
 }
 
-/** The lightness `l` (0–1) is shown at on a night page. */
+/** The HSL lightness `l` (0–1) is shown at on a night page. */
 export function nightLightness(l: number): number {
-  const t = Math.max(0, Math.min(1, (l - INK_BLACK_L) / (1 - INK_BLACK_L)));
-  return NIGHT_PAPER_L + (NIGHT_INK_L - NIGHT_PAPER_L) * (1 - t) ** NIGHT_GAMMA;
+  const trueL = Math.max(0, Math.min(1, l));
+  return NIGHT_PAPER_L + NIGHT_SLOPE * (1 - trueL);
 }
 
 /**
@@ -250,17 +249,25 @@ export function paperFlips(paper: string): boolean {
 }
 
 /**
- * A stored colour as a night page shows it: lightness inverted onto the
- * night band, hue kept, alpha kept. A colour it cannot read is returned as
- * it is. Used for ink, text, text box fills, rulings, printed text, and the
- * paper itself.
+ * A stored colour as a night page shows it: HSL lightness inverted onto the
+ * night band, hue and saturation kept, alpha kept. A colour it cannot read
+ * is returned as it is. Used for ink, text, text box fills, rulings, printed
+ * text, and the paper itself.
  */
 export function nightColor(color: string): string {
   return memo(shown, color, (c) => {
     const rgba = parseCssColor(c);
     if (!rgba) return c;
-    const lch = toOklch(rgba);
-    return cssOf(fromOklch({ ...lch, l: nightLightness(lch.l) }, rgba.a));
+    const { r, g, b, a } = rgba;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const l = (max + min) / 2;
+    const nightL = nightLightness(l);
+    if (max === min) return cssOf({ r: nightL, g: nightL, b: nightL, a });
+    const span = 1 - Math.abs(2 * l - 1);
+    const k = span > 0 ? (1 - Math.abs(2 * nightL - 1)) / span : 0;
+    const channel = (v: number): number => Math.max(0, Math.min(1, nightL + k * (v - l)));
+    return cssOf({ r: channel(r), g: channel(g), b: channel(b), a });
   });
 }
 
@@ -287,24 +294,14 @@ export function nightHighlighter(color: string): string {
 }
 
 /**
- * How far a ruling stands out from the paper at night, as a share of what
- * {@link nightColor} gives it. The curve that lifts bright inks lifts the
- * pale rules as much, and at full strength they read heavier than by day
- * (2.5:1 against the paper, not 1.5:1); damped, they sit back as by day.
- */
-const NIGHT_RULE_STRENGTH = 0.55;
-
-/**
  * A ruling's colour (a page's lines, grid, dots) on a night page: as
- * {@link nightColor}, then drawn back toward the paper so the lines are as
- * quiet as they are by day.
+ * {@link nightColor} shows it. The HSL lightness map already keeps a pale
+ * rule about as quiet against the night paper as it is by day (a #ccd5e0
+ * rule is 1.55:1 at night against 1.48:1 by day), so rulings need no extra
+ * damping.
  */
 export function nightRule(color: string): string {
-  const rgba = parseCssColor(color);
-  if (!rgba) return color;
-  const lch = toOklch(rgba);
-  const l = NIGHT_PAPER_L + (nightLightness(lch.l) - NIGHT_PAPER_L) * NIGHT_RULE_STRENGTH;
-  return cssOf(fromOklch({ ...lch, l }, rgba.a));
+  return nightColor(color);
 }
 
 /** The paper a white page is shown on at night: `nightColor("#ffffff")`. */
@@ -313,17 +310,6 @@ export const NIGHT_PAPER = nightColor("#ffffff");
 export const NIGHT_INK = nightColor("#000000");
 
 // --- PDF pages ----------------------------------------------------------------
-
-/** One `drawImage` that painted a PDF page or a piece of one, to be drawn again. */
-export interface PdfDraw {
-  source: CanvasImageSource;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  /** The part that was drawn (page px); drawn again only there. */
-  region?: DrawRegion;
-}
 
 /** A rectangle in page px, as `Bounds`. */
 export interface DrawRegion {
@@ -377,48 +363,328 @@ export function drawWithin(
   );
 }
 
-/** A grey's sRGB channel, 0–1. */
-function greyChannel(color: string): number {
-  return parseCssColor(color)?.r ?? 0;
+/**
+ * Turn every non-transparent pixel in `data` into its night form using the
+ * HSL-lightness map, alpha untouched, with no per-pixel allocation. Fallback
+ * when WebGL is unavailable; self-contained for the PDF worker.
+ */
+export function invertPdfPixels(data: Uint8ClampedArray, paperL: number, slope: number): void {
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+    const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+    const sum = max + min;
+    const l = sum / 510;
+    const nightL = paperL + slope * (1 - l);
+    const span = 1 - Math.abs(2 * l - 1);
+    const q = span > 0 ? (1 - Math.abs(2 * nightL - 1)) / span / 510 : 0;
+    data[i] = Math.round((nightL + q * (2 * r - sum)) * 255);
+    data[i + 1] = Math.round((nightL + q * (2 * g - sum)) * 255);
+    data[i + 2] = Math.round((nightL + q * (2 * b - sum)) * 255);
+  }
+}
+
+export interface NightInverter {
+  /**
+   * Apply the exact HSL-lightness night map to `source` on the GPU and copy
+   * the result into `target`. Returns `false` if WebGL is unavailable, lost,
+   * or fails, so the caller can fall back to the CPU table.
+   */
+  invert(
+    source: HTMLCanvasElement | OffscreenCanvas,
+    target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+    width: number,
+    height: number,
+  ): boolean;
+  /** Release the shared WebGL surface and context. */
+  dispose(): void;
 }
 
 /**
- * Turn the PDF page just painted into the area `width` x `height` (white
- * paper, then `draws`) into its night form, in place, with composite
- * operations, so the raster cache keeps one true copy of every page:
+ * Reusable single-context WebGL inverter applying the HSL-lightness map in
+ * one fragment pass. Self-contained so the PDF worker can serialize it.
+ */
+export function createNightInverter(
+  makeCanvas: (width: number, height: number) => HTMLCanvasElement | OffscreenCanvas,
+  paperL: number,
+  slope: number,
+): NightInverter {
+  let glCanvas: HTMLCanvasElement | OffscreenCanvas | null = null;
+  let gl: WebGLRenderingContext | null = null;
+  let tex: WebGLTexture | null = null;
+  let failed = false;
+  let texW = 0;
+  let texH = 0;
+  let canvasW = 0;
+  let canvasH = 0;
+  let emptyPixel: Uint8Array | null = null;
+
+  const init = (): WebGLRenderingContext | null => {
+    if (failed) return null;
+    if (gl && !gl.isContextLost()) return gl;
+    try {
+      glCanvas ??= makeCanvas(1, 1);
+      const attrs: WebGLContextAttributes = {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+      };
+      const ctx = glCanvas.getContext("webgl2", attrs) ?? glCanvas.getContext("webgl", attrs);
+      if (!ctx || !("createShader" in ctx)) {
+        failed = true;
+        return null;
+      }
+      const vs = ctx.createShader(ctx.VERTEX_SHADER);
+      const fs = ctx.createShader(ctx.FRAGMENT_SHADER);
+      if (!vs || !fs) {
+        failed = true;
+        return null;
+      }
+      ctx.shaderSource(
+        vs,
+        "attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*0.5+0.5,0.5-a.y*0.5);gl_Position=vec4(a,0.0,1.0);}",
+      );
+      ctx.compileShader(vs);
+      ctx.shaderSource(
+        fs,
+        `#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nuniform sampler2D u;varying vec2 v;void main(){vec4 c=texture2D(u,v);if(c.a==0.0){gl_FragColor=c;return;}float mx=max(c.r,max(c.g,c.b));float mn=min(c.r,min(c.g,c.b));float l=0.5*(mx+mn);float nl=${paperL.toFixed(6)}+${slope.toFixed(6)}*(1.0-l);float sp=1.0-abs(2.0*l-1.0);float k=sp>0.0?(1.0-abs(2.0*nl-1.0))/sp:0.0;gl_FragColor=vec4(clamp(nl+k*(c.rgb-l),0.0,1.0),c.a);}`,
+      );
+      ctx.compileShader(fs);
+      const prog = ctx.createProgram();
+      if (
+        !prog ||
+        !ctx.getShaderParameter(vs, ctx.COMPILE_STATUS) ||
+        !ctx.getShaderParameter(fs, ctx.COMPILE_STATUS)
+      ) {
+        failed = true;
+        return null;
+      }
+      ctx.attachShader(prog, vs);
+      ctx.attachShader(prog, fs);
+      ctx.linkProgram(prog);
+      if (!ctx.getProgramParameter(prog, ctx.LINK_STATUS)) {
+        failed = true;
+        return null;
+      }
+      ctx.useProgram(prog);
+      const buf = ctx.createBuffer();
+      ctx.bindBuffer(ctx.ARRAY_BUFFER, buf);
+      ctx.bufferData(
+        ctx.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+        ctx.STATIC_DRAW,
+      );
+      const loc = ctx.getAttribLocation(prog, "a");
+      ctx.enableVertexAttribArray(loc);
+      ctx.vertexAttribPointer(loc, 2, ctx.FLOAT, false, 0, 0);
+      tex = ctx.createTexture();
+      ctx.bindTexture(ctx.TEXTURE_2D, tex);
+      ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_S, ctx.CLAMP_TO_EDGE);
+      ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_WRAP_T, ctx.CLAMP_TO_EDGE);
+      ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MIN_FILTER, ctx.NEAREST);
+      ctx.texParameteri(ctx.TEXTURE_2D, ctx.TEXTURE_MAG_FILTER, ctx.NEAREST);
+      emptyPixel = new Uint8Array(4);
+      texW = texH = 0;
+      canvasW = glCanvas.width;
+      canvasH = glCanvas.height;
+      gl = ctx;
+      return ctx;
+    } catch {
+      failed = true;
+      return null;
+    }
+  };
+
+  return {
+    invert(source, target, width, height) {
+      if (!(width > 0) || !(height > 0)) return true;
+      const ctx = init();
+      if (!ctx || !glCanvas || !tex) return false;
+      try {
+        if (canvasW !== width || canvasH !== height) {
+          glCanvas.width = width;
+          glCanvas.height = height;
+          canvasW = width;
+          canvasH = height;
+          ctx.viewport(0, 0, width, height);
+        }
+        ctx.bindTexture(ctx.TEXTURE_2D, tex);
+        if (texW === width && texH === height) {
+          ctx.texSubImage2D(ctx.TEXTURE_2D, 0, 0, 0, ctx.RGBA, ctx.UNSIGNED_BYTE, source);
+        } else {
+          ctx.texImage2D(ctx.TEXTURE_2D, 0, ctx.RGBA, ctx.RGBA, ctx.UNSIGNED_BYTE, source);
+          texW = width;
+          texH = height;
+        }
+        ctx.drawArrays(ctx.TRIANGLE_STRIP, 0, 4);
+        target.save();
+        target.setTransform(1, 0, 0, 1, 0, 0);
+        target.globalCompositeOperation = "copy";
+        target.drawImage(glCanvas, 0, 0);
+        target.restore();
+        return true;
+      } catch {
+        texW = texH = 0;
+        return false;
+      }
+    },
+    dispose() {
+      try {
+        if (gl && tex && emptyPixel) {
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, emptyPixel);
+        }
+        const ext = gl?.getExtension("WEBGL_lose_context") as { loseContext?: () => void } | null;
+        ext?.loseContext?.();
+      } catch {
+        // Ignore teardown errors on already-lost contexts.
+      }
+      if (glCanvas) glCanvas.width = glCanvas.height = 0;
+      glCanvas = null;
+      gl = null;
+      tex = null;
+      texW = texH = canvasW = canvasH = 0;
+      emptyPixel = null;
+    },
+  };
+}
+
+/** Turn one RGB pixel of `data` at `i` into its night form, alpha untouched. */
+function invertPixel(data: Uint8ClampedArray, i: number): void {
+  const r = data[i];
+  const g = data[i + 1];
+  const b = data[i + 2];
+  const max = r > g ? (r > b ? r : b) : g > b ? g : b;
+  const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+  const sum = max + min;
+  const l = sum / 510;
+  const nightL = NIGHT_PAPER_L + NIGHT_SLOPE * (1 - l);
+  const span = 1 - Math.abs(2 * l - 1);
+  const q = span > 0 ? (1 - Math.abs(2 * nightL - 1)) / span / 510 : 0;
+  data[i] = Math.round((nightL + q * (2 * r - sum)) * 255);
+  data[i + 1] = Math.round((nightL + q * (2 * g - sum)) * 255);
+  data[i + 2] = Math.round((nightL + q * (2 * b - sum)) * 255);
+}
+
+/**
+ * Rows read, mapped and written at a time. A whole 2048 px preview is a 16 MB
+ * `ImageData` on top of the canvas; on iPad that footprint was enough to
+ * crash Obsidian when previews for several notebooks loaded. Tiles are 512 px
+ * tall, so they still read and write in one go; a 2048 px preview reads at
+ * most 4 MB at a time. The map's output is the same either way.
+ */
+const INVERT_BAND_ROWS = 512;
+
+/**
+ * Turn the PDF pixels just painted in `region` (page px, default the whole
+ * page `width` x `height`) into their night form in place using the same
+ * HSL-lightness map as {@link nightColor}.
  *
- * 1. `difference` with white inverts every channel: black text turns white,
- *    white paper black, and every hue turns to its opposite.
- * 2. `hue` draws the page again on top, taking back each pixel's own hue
- *    while keeping the inverted lightness: red stays red.
- * 3. `multiply` then `screen` with greys squeeze black up to the night
- *    paper and white down to the night ink, as {@link nightColor} does.
+ * Used for un-inverted entries, missing-source labels and the main-thread
+ * fallback when WebGL is unavailable. The context may carry a transform and
+ * crop (scale, margin, rotation), so the page region is mapped to device
+ * pixels and only those pixels are read and written in bands of at most
+ * {@link INVERT_BAND_ROWS} rows.
  *
- * The caller has clipped to the page; the area must hold nothing but the
- * PDF yet (no ink, no pictures), since everything in it is inverted.
+ * `region` must hold nothing but the PDF yet (no ink, no pictures), and must
+ * be no more than this pass painted: `putImageData` ignores the clip and the
+ * transform, so a wider `region` would map already-inverted pixels a second
+ * time.
  */
 export function invertPdfArea(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  draws: readonly PdfDraw[],
+  region?: DrawRegion,
 ): void {
-  const floor = greyChannel(NIGHT_PAPER);
-  const top = greyChannel(NIGHT_INK);
-  // screen(x · m, f) = f + x · m · (1 − f): 0 → f, 1 → top.
-  const m = (top - floor) / (1 - floor);
-  ctx.save();
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = "difference";
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, width, height);
-  ctx.globalCompositeOperation = "hue";
-  for (const d of draws) drawWithin(ctx, d.source, d, d.region);
-  ctx.globalCompositeOperation = "multiply";
-  ctx.fillStyle = cssOf({ r: m, g: m, b: m, a: 1 });
-  ctx.fillRect(0, 0, width, height);
-  ctx.globalCompositeOperation = "screen";
-  ctx.fillStyle = cssOf({ r: floor, g: floor, b: floor, a: 1 });
-  ctx.fillRect(0, 0, width, height);
-  ctx.restore();
+  if (!(width > 0) || !(height > 0)) return;
+  const x0 = Math.max(0, region?.minX ?? 0);
+  const y0 = Math.max(0, region?.minY ?? 0);
+  const x1 = Math.min(width, region?.maxX ?? width);
+  const y1 = Math.min(height, region?.maxY ?? height);
+  if (!(x1 > x0) || !(y1 > y0)) return;
+  if (typeof ctx.getImageData !== "function" || typeof ctx.putImageData !== "function") return;
+  const m =
+    typeof ctx.getTransform === "function"
+      ? ctx.getTransform()
+      : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  const det = m.a * m.d - m.b * m.c;
+  if (!(Math.abs(det) > 1e-12)) return;
+  const canvas = ctx.canvas as { width?: unknown; height?: unknown } | undefined;
+  const maxW = typeof canvas?.width === "number" ? canvas.width : Infinity;
+  const maxH = typeof canvas?.height === "number" ? canvas.height : Infinity;
+  const axisAligned = m.b === 0 && m.c === 0;
+  let left: number;
+  let top: number;
+  let right: number;
+  let bottom: number;
+  if (axisAligned) {
+    const ax0 = m.a * x0 + m.e;
+    const ax1 = m.a * x1 + m.e;
+    const ay0 = m.d * y0 + m.f;
+    const ay1 = m.d * y1 + m.f;
+    // Device pixel i covers [i, i + 1): keep pixel centres in the region.
+    left = Math.max(0, Math.ceil(Math.min(ax0, ax1) - 0.5));
+    right = Math.min(maxW, Math.ceil(Math.max(ax0, ax1) - 0.5));
+    top = Math.max(0, Math.ceil(Math.min(ay0, ay1) - 0.5));
+    bottom = Math.min(maxH, Math.ceil(Math.max(ay0, ay1) - 0.5));
+  } else {
+    const corners = [
+      [x0, y0],
+      [x0, y1],
+      [x1, y0],
+      [x1, y1],
+    ] as const;
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const [px, py] of corners) {
+      const dx = m.a * px + m.c * py + m.e;
+      const dy = m.b * px + m.d * py + m.f;
+      minX = Math.min(minX, dx);
+      maxX = Math.max(maxX, dx);
+      minY = Math.min(minY, dy);
+      maxY = Math.max(maxY, dy);
+    }
+    if (![minX, minY, maxX, maxY].every(Number.isFinite)) return;
+    left = Math.max(0, Math.floor(minX));
+    right = Math.min(maxW, Math.ceil(maxX));
+    top = Math.max(0, Math.floor(minY));
+    bottom = Math.min(maxH, Math.ceil(maxY));
+  }
+  const w = right - left;
+  const h = bottom - top;
+  if (!(w > 0) || !(h > 0) || !Number.isFinite(w) || !Number.isFinite(h)) return;
+  try {
+    for (let bandTop = top; bandTop < bottom; bandTop += INVERT_BAND_ROWS) {
+      const rows = Math.min(INVERT_BAND_ROWS, bottom - bandTop);
+      const image = ctx.getImageData(left, bandTop, w, rows);
+      const data = image.data;
+      if (axisAligned) {
+        invertPdfPixels(data, NIGHT_PAPER_L, NIGHT_SLOPE);
+      } else {
+        for (let row = 0; row < rows; row++) {
+          const Y = bandTop + row + 0.5 - m.f;
+          for (let col = 0; col < w; col++) {
+            const X = left + col + 0.5 - m.e;
+            const px = (m.d * X - m.c * Y) / det;
+            const py = (m.a * Y - m.b * X) / det;
+            if (px < x0 || px >= x1 || py < y0 || py >= y1) continue;
+            const i = (row * w + col) * 4;
+            if (data[i + 3] !== 0) invertPixel(data, i);
+          }
+        }
+      }
+      ctx.putImageData(image, left, bandTop);
+    }
+  } catch {
+    // Safari can refuse a read under memory pressure; the pixels painted so
+    // far stay as they are rather than the frame throwing.
+  }
 }

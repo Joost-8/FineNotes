@@ -216,6 +216,45 @@ describe("the renderer switching theme", () => {
     expect(styles(log.lines, "strokeStyle")).toContain(nightColor(INK));
   });
 
+  it("passes the active paper theme to painter.prepare so dark PDFs are requested dark", () => {
+    const { renderer, doc } = setUp();
+    const seen: Array<typeof LIGHT_PAPER | undefined> = [];
+    renderer.setPainter({
+      ...painters().backdrop,
+      prepare: (_visible, _scale, _transient, _moving, _near, paper) => {
+        seen.push(paper);
+      },
+    });
+    renderer.paper = DARK_PAPER;
+    renderer.renderDocument(doc, false);
+    expect(seen).toEqual([DARK_PAPER]);
+  });
+
+  it("keeps dark PDF, light PDF and notebook tiles GPU-drawn without willReadFrequently", () => {
+    const { renderer, doc } = setUp();
+    const pdf = {
+      ...blankPage("a", { width: 400, height: 500 }),
+      backdrop: { kind: "pdf", path: "slides.pdf", page: 0 },
+    } as Page;
+    const contexts = (shown: Page, paper: typeof LIGHT_PAPER): string[] => {
+      doc.pages[0] = shown;
+      renderer.paper = paper;
+      renderer.invalidateAll();
+      log.lines.length = 0;
+      renderer.renderDocument(doc, false);
+      return log.lines.filter((line) => line.includes(".getContext 2d"));
+    };
+    expect(contexts(pdf, DARK_PAPER).some((line) => line.includes("willReadFrequently"))).toBe(
+      false,
+    );
+    expect(contexts(pdf, LIGHT_PAPER).some((line) => line.includes("willReadFrequently"))).toBe(
+      false,
+    );
+    expect(
+      contexts(page("a"), DARK_PAPER).some((line) => line.includes("willReadFrequently")),
+    ).toBe(false);
+  });
+
   it("shows the stroke being written in its night colour on a night page", () => {
     const { renderer, doc } = setUp();
     renderer.paper = DARK_PAPER;

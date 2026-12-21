@@ -13,10 +13,16 @@
  * `draw-log.ts` records every draw, and every canvas made.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentLayout } from "../../src/canvas/page-layout";
 import { type BackdropPainter, Renderer } from "../../src/canvas/renderer";
-import { type InkDocument, type Page, blankPage, emptyDocument } from "../../src/model/document";
+import {
+  type Bounds,
+  type InkDocument,
+  type Page,
+  blankPage,
+  emptyDocument,
+} from "../../src/model/document";
 import { DrawLog, LoggedPath2D } from "./draw-log";
 
 const globals = globalThis as unknown as Record<string, unknown>;
@@ -36,6 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   delete globals.Path2D;
   delete globals.createEl;
+  vi.restoreAllMocks();
 });
 
 const TOP = "#c92a2a";
@@ -190,6 +197,188 @@ describe("a sharper backdrop is painted when a frame has the time", () => {
   });
 });
 
+describe("a frame with time for only one tile", () => {
+  interface Cached {
+    label: string;
+    pageId: string;
+    x: number;
+    y: number;
+  }
+
+  function cached(renderer: Renderer): Cached[] {
+    const tiles = (
+      renderer as unknown as {
+        tiles: {
+          values(): IterableIterator<{
+            pageId: string;
+            canvas: object;
+            rect: { x: number; y: number };
+          }>;
+        };
+      }
+    ).tiles;
+    return [...tiles.values()].map((tile) => ({
+      label: log.nameOf(tile.canvas),
+      pageId: tile.pageId,
+      x: tile.rect.x,
+      y: tile.rect.y,
+    }));
+  }
+
+  /** A clock that ticks 8 ms on every read: the budget's 10 ms runs out after one repair. */
+  function oneRepair(run: () => void): void {
+    let t = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      const value = t;
+      t += 8;
+      return value;
+    });
+    run();
+  }
+
+  function setup(pages: Page[], layout: DocumentLayout): { renderer: Renderer; doc: InkDocument } {
+    const doc = emptyDocument(500);
+    doc.pages = pages;
+    const renderer = new Renderer(log.canvas("bd"), log.canvas("dry"), log.canvas("wet"), false);
+    renderer.resize(500, layout.height, 1);
+    renderer.setLayout(layout);
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 500 }, 0);
+    renderer.setPainter({
+      paint: () => undefined,
+      prepare: () => undefined,
+    });
+    renderer.renderDocument(doc, false);
+    return { renderer, doc };
+  }
+
+  it("repairs the page the view is moving towards before the one it is leaving", () => {
+    const pages = ["a", "b"].map((id) => blankPage(id, { width: 500, height: 500 }));
+    const layout: DocumentLayout = {
+      boxes: pages.map((page, index) => ({
+        index,
+        id: page.id,
+        x: 0,
+        y: index * 500,
+        width: 500,
+        height: 500,
+      })),
+      width: 500,
+      height: 1000,
+      direction: "vertical",
+      fitWidth: 500,
+    };
+    const { renderer, doc } = setup(pages, layout);
+    const tile = (id: string): string => cached(renderer).find((t) => t.pageId === id)!.label;
+    const top = tile("a");
+    const bottom = tile("b");
+    const clear = (label: string): boolean =>
+      log.lines.some((line) => line.startsWith(`${label} clearRect `));
+    // Down: the page entering from below is repaired first.
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 500 }, 0);
+    renderer.refreshPage(0);
+    renderer.refreshPage(1);
+    log.lines.length = 0;
+    renderer.setViewport({ scrollY: 100, scale: 1, width: 500 }, 0);
+    oneRepair(() => renderer.renderDocument(doc, false, undefined, null, undefined, 10));
+    expect(clear(bottom)).toBe(true);
+    expect(clear(top)).toBe(false);
+    // Up: the page entering from above is repaired first.
+    renderer.refreshPage(0);
+    renderer.refreshPage(1);
+    log.lines.length = 0;
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 500 }, 0);
+    oneRepair(() => renderer.renderDocument(doc, false, undefined, null, undefined, 10));
+    expect(clear(top)).toBe(true);
+    expect(clear(bottom)).toBe(false);
+  });
+
+  it("repairs the lower tiles of a page first while scrolling down", () => {
+    const page = blankPage("tall", { width: 500, height: 1600 });
+    const layout: DocumentLayout = {
+      boxes: [{ index: 0, id: page.id, x: 0, y: 0, width: 500, height: 1600 }],
+      width: 500,
+      height: 1600,
+      direction: "vertical",
+      fitWidth: 500,
+    };
+    const { renderer, doc } = setup([page], layout);
+    const tiles = cached(renderer);
+    const bottom = tiles.reduce((a, b) => (b.y > a.y ? b : a)).label;
+    const leaving = tiles.find((t) => t.y === 512)!.label;
+    renderer.refreshPage(0);
+    log.lines.length = 0;
+    renderer.setViewport({ scrollY: 700, scale: 1, width: 500 }, 0);
+    oneRepair(() => renderer.renderDocument(doc, false, undefined, null, undefined, 10));
+    expect(log.lines.some((line) => line.startsWith(`${bottom} clearRect `))).toBe(true);
+    expect(log.lines.some((line) => line.startsWith(`${leaving} clearRect `))).toBe(false);
+  });
+
+  it("repairs a tile on screen before one below the view in the overscan", () => {
+    const page = blankPage("tall", { width: 500, height: 2000 });
+    const layout: DocumentLayout = {
+      boxes: [{ index: 0, id: page.id, x: 0, y: 0, width: 500, height: 2000 }],
+      width: 500,
+      height: 2000,
+      direction: "vertical",
+      fitWidth: 500,
+    };
+    const doc = emptyDocument(500);
+    doc.pages = [page];
+    const renderer = new Renderer(log.canvas("bd"), log.canvas("dry"), log.canvas("wet"), false);
+    renderer.useOverscan(true);
+    renderer.resize(500, 450, 1);
+    renderer.setLayout(layout);
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 500 }, 0);
+    renderer.setPainter({ paint: () => undefined, prepare: () => undefined });
+    renderer.renderDocument(doc, false);
+    const tiles = cached(renderer);
+    const onScreen = tiles.find((t) => t.y === 0)!.label;
+    const below = tiles.find((t) => t.y === 512)!.label;
+    renderer.refreshPage(0);
+    log.lines.length = 0;
+    renderer.setViewport({ scrollY: 20, scale: 1, width: 500 }, 0);
+    oneRepair(() => renderer.renderDocument(doc, false, undefined, null, undefined, 10));
+    expect(log.lines.some((line) => line.startsWith(`${onScreen} clearRect `))).toBe(true);
+    expect(log.lines.some((line) => line.startsWith(`${below} clearRect `))).toBe(false);
+  });
+
+  it("finishes a row's right-hand tiles while moving down, instead of starting a new row each frame", () => {
+    const page = blankPage("wide", { width: 1200, height: 4000 });
+    const layout: DocumentLayout = {
+      boxes: [{ index: 0, id: page.id, x: 0, y: 0, width: 1200, height: 4000 }],
+      width: 1200,
+      height: 4000,
+      direction: "vertical",
+      fitWidth: 1200,
+    };
+    const doc = emptyDocument(1200);
+    doc.pages = [page];
+    const renderer = new Renderer(log.canvas("bd"), log.canvas("dry"), log.canvas("wet"), false);
+    renderer.resize(1200, 600, 1);
+    renderer.setLayout(layout);
+    renderer.setViewport({ scrollY: 0, scale: 1, width: 1200 }, 0);
+    renderer.setPainter({ paint: () => undefined, prepare: () => undefined });
+    let t = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => {
+      const value = t;
+      t += 8;
+      return value;
+    });
+    // Each frame enters from below with time for one tile: a motion sort that
+    // starts the new bottom row's left tile every frame never reaches the
+    // right-hand column of the row already begun.
+    for (let frame = 0; frame < 5; frame++) {
+      t = 0;
+      renderer.setViewport({ scrollY: 250 * (frame + 1), scale: 1, width: 1200 }, 0);
+      renderer.renderDocument(doc, false, undefined, null, undefined, 10);
+    }
+    const made = cached(renderer).map((tile) => `${tile.x},${tile.y}`);
+    expect(made).toContain("0,1024");
+    expect(made).toContain("512,1024");
+    expect(made).toContain("1024,1024");
+  });
+});
+
 describe("every page's look changes (writing guides)", () => {
   it("what is on screen is painted again in place in the next frame, whatever the budget", () => {
     const { renderer, doc } = setUp();
@@ -243,5 +432,35 @@ describe("a PDF raster that lands", () => {
     renderer.invalidateBackdrop(0, { minX: 200, minY: 200, maxX: 300, maxY: 300 });
     renderer.renderDocument(doc, false);
     expect(log.lines.join("\n")).toContain("clearRect 198,198 302,198 302,302 198,302");
+  });
+});
+
+describe("a whole-page preview's repair", () => {
+  it("asks the backdrop for its stale area alone, which is what dark pages invert", () => {
+    const { renderer, doc } = setUp();
+    const regions: Array<Bounds | undefined> = [];
+    renderer.setPainter({
+      paint: (_ctx, _backdrop, _geometry, _weight, target) => {
+        regions.push(target?.region);
+      },
+    });
+    // Zoomed out with no tiles at the new level: the whole-page stand-in is drawn.
+    renderer.setViewport({ scrollY: 0, scale: 0.5, width: 900 }, 0);
+    renderer.renderDocument(doc, false);
+    const area = { minX: 100, minY: 100, maxX: 300, maxY: 200 };
+    renderer.invalidateArea(0, area);
+    regions.length = 0;
+    renderer.renderDocument(doc, false);
+    // The preview is repaired first, and the painter is told the stale rectangle
+    // (out to the preview's device px), never the whole page: every pixel of the
+    // region it is given is mapped to night, so the rest would be mapped twice
+    // and come out light again.
+    expect(regions[0]).toBeDefined();
+    expect(regions[0]!.minX).toBeLessThanOrEqual(area.minX);
+    expect(regions[0]!.minY).toBeLessThanOrEqual(area.minY);
+    expect(regions[0]!.maxX).toBeGreaterThanOrEqual(area.maxX);
+    expect(regions[0]!.maxY).toBeGreaterThanOrEqual(area.maxY);
+    expect(regions[0]!.maxX - regions[0]!.minX).toBeLessThan(300);
+    expect(regions[0]!.maxY - regions[0]!.minY).toBeLessThan(200);
   });
 });

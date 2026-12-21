@@ -20,6 +20,13 @@
  */
 
 import { type App, type TFile, loadPdfJs } from "obsidian";
+import {
+  NIGHT_PAPER_L,
+  NIGHT_SLOPE,
+  type NightInverter,
+  createNightInverter,
+  invertPdfArea,
+} from "../canvas/night";
 import { ByteLru, quantiseLevel } from "../canvas/tile-grid";
 import {
   type PdfRenderArea,
@@ -130,6 +137,8 @@ export interface PdfRaster {
   canvas: HTMLCanvasElement | ImageBitmap;
   /** Page-space destination of a PDF patch; absent on legacy whole-page rasters. */
   box?: { x: number; y: number; w: number; h: number };
+  /** `true` when the raster's pixels were already mapped for dark pages. */
+  night?: boolean;
 }
 
 /** A backdrop that could not be resolved. Cached so a missing file is not
@@ -214,9 +223,11 @@ export function rasterKey(
   page: number,
   dprScale: number,
   area?: PdfRenderArea,
+  night = false,
 ): string {
   const base = `${path}:${page}:${area ? quantiseLevel(dprScale) : dprScale}`;
-  return area ? `${base}:${pdfAreaKey(area)}` : base;
+  const keyed = area ? `${base}:${pdfAreaKey(area)}` : base;
+  return night ? `${keyed}:night` : keyed;
 }
 
 /**
@@ -239,6 +250,7 @@ interface Cached {
   /** `quantiseLevel` of the scale it was asked for, as in its key. */
   level: number;
   area?: PdfRenderArea;
+  night?: boolean;
 }
 
 /** What is on screen of one PDF page at a detail level (see `setVisibleRegions`). */
@@ -248,13 +260,14 @@ export interface PdfShownArea {
   dprScale: number;
   geometry: PageGeometry;
   region: Bounds;
+  night?: boolean;
 }
 
 function sameDetail(
-  item: { path: string; page: number; area?: PdfRenderArea },
+  item: { path: string; page: number; area?: PdfRenderArea; night?: boolean },
   level: number,
   itemLevel: number,
-  shown: { path: string; page: number; geometry: PageGeometry; frame?: PdfFrame },
+  shown: { path: string; page: number; geometry: PageGeometry; frame?: PdfFrame; night?: boolean },
 ): boolean {
   const region = item.area?.region;
   return (
@@ -262,6 +275,7 @@ function sameDetail(
     item.path === shown.path &&
     item.page === shown.page &&
     itemLevel === level &&
+    (item.night === true) === (shown.night === true) &&
     item.area?.geometry.width === shown.geometry.width &&
     item.area?.geometry.height === shown.geometry.height &&
     sameFrame(item.area?.frame, shown.frame)
@@ -279,6 +293,7 @@ export interface PdfRasterRequest {
   page: number;
   dprScale: number;
   area?: PdfRenderArea;
+  night?: boolean;
 }
 interface RasterWork extends PdfRasterRequest {
   key: string;
@@ -329,7 +344,14 @@ export class PdfBackdropCache {
   /** Requests made while held, started on {@link setHeld}(false). */
   private readonly deferred = new Map<
     string,
-    { path: string; page: number; dprScale: number; area?: PdfRenderArea; thumbnail?: boolean }
+    {
+      path: string;
+      page: number;
+      dprScale: number;
+      area?: PdfRenderArea;
+      thumbnail?: boolean;
+      night?: boolean;
+    }
   >();
   private held = false;
   /**
@@ -351,6 +373,7 @@ export class PdfBackdropCache {
    */
   private readonly paused: Array<() => void> = [];
   private lib: Promise<PdfJsLike> | null = null;
+  private nightInverter: NightInverter | null = null;
   private destroyed = false;
 
   /** `budget`: by default {@link PDF_BUDGET_LOW} on a {@link lowMemoryDevice}, else {@link PDF_BUDGET}. */
@@ -407,8 +430,14 @@ export class PdfBackdropCache {
   }
 
   /** Synchronous lookup. `null` means "not rasterised yet" — never blocks. */
-  peek(path: string, page: number, dprScale: number, area?: PdfRenderArea): PdfEntry | null {
-    const hit = this.entries.get(rasterKey(path, page, dprScale, area));
+  peek(
+    path: string,
+    page: number,
+    dprScale: number,
+    area?: PdfRenderArea,
+    night = false,
+  ): PdfEntry | null {
+    const hit = this.entries.get(rasterKey(path, page, dprScale, area, night));
     if (!hit) return null;
     hit.lastUsed = now();
     return hit.entry;
@@ -422,8 +451,14 @@ export class PdfBackdropCache {
    * an image that is already held never lands, so nothing else repaints
    * them (FineNotes#468). An image not held yet repaints them when it lands.
    */
-  redrawFrom(path: string, page: number, dprScale: number, area?: PdfRenderArea): void {
-    if (!this.entries.get(rasterKey(path, page, dprScale, area))?.entry.ok) return;
+  redrawFrom(
+    path: string,
+    page: number,
+    dprScale: number,
+    area?: PdfRenderArea,
+    night = false,
+  ): void {
+    if (!this.entries.get(rasterKey(path, page, dprScale, area, night))?.entry.ok) return;
     queueMicrotask(() => {
       if (!this.destroyed) this.onReady?.(path, page);
     });
@@ -442,15 +477,23 @@ export class PdfBackdropCache {
     dprScale: number,
     area?: PdfRenderArea,
     aboveOnly = false,
+    night = false,
   ): PdfEntry | null {
     // rasterKey around its scale.
     const prefix = `${path}:${page}:`;
-    const suffix = area ? `:${pdfAreaKey(area)}` : "";
+    const suffix = `${area ? `:${pdfAreaKey(area)}` : ""}${night ? ":night" : ""}`;
     let above: { scale: number; cached: Cached } | null = null;
     let below: { scale: number; cached: Cached } | null = null;
     for (const cached of this.entries.values()) {
       const { key } = cached;
-      if (!cached.entry.ok || !key.startsWith(prefix) || !key.endsWith(suffix)) continue;
+      if (
+        !cached.entry.ok ||
+        (cached.night === true) !== night ||
+        !key.startsWith(prefix) ||
+        !key.endsWith(suffix)
+      ) {
+        continue;
+      }
       const middle = key.slice(prefix.length, key.length - suffix.length);
       // Another area's key has more after the scale, and is no number.
       if (!/^\d+(\.\d+)?$/.test(middle)) continue;
@@ -468,7 +511,7 @@ export class PdfBackdropCache {
     // already-cached thumbnail) as an instant stand-in until the full-res page
     // image lands, avoiding a blank white flash after jumping from the sidebar.
     if (!aboveOnly && area && !area.region && !area.frame) {
-      return this.peekNearest(path, page, dprScale, undefined, false);
+      return this.peekNearest(path, page, dprScale, undefined, false, night);
     }
     return null;
   }
@@ -484,6 +527,7 @@ export class PdfBackdropCache {
     dprScale: number,
     area?: PdfRenderArea,
     thumbnail = false,
+    night = false,
   ): void {
     if (this.destroyed) return;
     // A zoom may reveal a page with no image at all, the one beside the page
@@ -493,9 +537,9 @@ export class PdfBackdropCache {
       this.holds.size === 1 &&
       this.holds.has("zoom") &&
       !area?.region &&
-      this.peekNearest(path, page, dprScale, area) === null;
+      this.peekNearest(path, page, dprScale, area, false, night) === null;
     if (this.held && !nothingToShow) {
-      const key = rasterKey(path, page, dprScale, area);
+      const key = rasterKey(path, page, dprScale, area, night);
       if (!this.entries.has(key) && !this.inflight.has(key)) {
         const queued = this.deferred.get(key);
         if (queued) {
@@ -507,12 +551,13 @@ export class PdfBackdropCache {
             dprScale,
             area,
             ...(thumbnail ? { thumbnail: true } : {}),
+            ...(night ? { night: true } : {}),
           });
         }
       }
       return;
     }
-    void this.resolve(path, page, dprScale, area, !nothingToShow, thumbnail);
+    void this.resolve(path, page, dprScale, area, !nothingToShow, thumbnail, night);
   }
 
   /**
@@ -529,7 +574,9 @@ export class PdfBackdropCache {
   ): void {
     if (this.destroyed) return;
     const wanted = new Set(
-      requests.map(({ path, page, dprScale, area }) => rasterKey(path, page, dprScale, area)),
+      requests.map(({ path, page, dprScale, area, night }) =>
+        rasterKey(path, page, dprScale, area, night === true),
+      ),
     );
     // What is still asked for is in use, drawn this frame or not: the image
     // of a page ahead is not drawn until it arrives, nor a tile once the ink
@@ -577,14 +624,25 @@ export class PdfBackdropCache {
     // Submit the latest visible regions before starting anything queued by a
     // cancelled job, in the order asked (nearest the middle of the view first).
     for (const request of requests)
-      this.request(request.path, request.page, request.dprScale, request.area);
+      this.request(
+        request.path,
+        request.page,
+        request.dprScale,
+        request.area,
+        false,
+        request.night === true,
+      );
     // From `ahead` on, the requests are for what may come on screen next
     // (tiles just off it, the next pages): the sidebar's thumbnails, asked for
     // separately and on screen now, go before them, in the order they were
     // asked (the sort is stable). Behind them, they waited seconds on the iPad.
     const rank = new Map(
       requests.map(
-        (r, i) => [rasterKey(r.path, r.page, r.dprScale, r.area), i < ahead ? i : i + 1] as const,
+        (r, i) =>
+          [
+            rasterKey(r.path, r.page, r.dprScale, r.area, r.night === true),
+            i < ahead ? i : i + 1,
+          ] as const,
       ),
     );
     this.queue.sort((a, b) => (rank.get(a.key) ?? ahead) - (rank.get(b.key) ?? ahead));
@@ -627,6 +685,7 @@ export class PdfBackdropCache {
     dprScale: number,
     geometry: PageGeometry,
     frame?: PdfFrame,
+    night = false,
   ): Array<PdfRaster & { box: NonNullable<PdfRaster["box"]> }> {
     const level = quantiseLevel(dprScale);
     const found = [...this.entries.values()]
@@ -634,7 +693,7 @@ export class PdfBackdropCache {
         (cached) =>
           cached.entry.ok &&
           cached.entry.box !== undefined &&
-          sameDetail(cached, level, cached.level, { path, page, geometry, frame }),
+          sameDetail(cached, level, cached.level, { path, page, geometry, frame, night }),
       )
       .sort((a, b) => a.lastUsed - b.lastUsed);
     const t = now();
@@ -652,11 +711,14 @@ export class PdfBackdropCache {
     geometry: PageGeometry,
     region: Bounds,
     frame?: PdfFrame,
+    night = false,
   ): boolean {
     const level = quantiseLevel(dprScale);
-    const shown = { path, page, geometry, frame };
-    const covers = (item: { path: string; page: number; area?: PdfRenderArea }, at: number) =>
-      sameDetail(item, level, at, shown) && boundsCover(item.area?.region as Bounds, region);
+    const shown = { path, page, geometry, frame, night };
+    const covers = (
+      item: { path: string; page: number; area?: PdfRenderArea; night?: boolean },
+      at: number,
+    ) => sameDetail(item, level, at, shown) && boundsCover(item.area?.region as Bounds, region);
     for (const cached of this.entries.values()) {
       if (cached.entry.ok && covers(cached, cached.level)) return true;
     }
@@ -722,8 +784,8 @@ export class PdfBackdropCache {
     for (const next of this.paused.splice(0)) next();
     const waiting = [...this.deferred.values()];
     this.deferred.clear();
-    for (const { path, page, dprScale, area, thumbnail } of waiting)
-      void this.resolve(path, page, dprScale, area, true, thumbnail === true);
+    for (const { path, page, dprScale, area, thumbnail, night } of waiting)
+      void this.resolve(path, page, dprScale, area, true, thumbnail === true, night === true);
     this.drain();
   }
 
@@ -735,8 +797,9 @@ export class PdfBackdropCache {
     area?: PdfRenderArea,
     background = false,
     thumbnail = false,
+    night = false,
   ): Promise<PdfEntry> {
-    const key = rasterKey(path, page, dprScale, area);
+    const key = rasterKey(path, page, dprScale, area, night);
     const cached = this.entries.peek(key);
     if (cached) return Promise.resolve(cached.entry);
     if (this.destroyed) return Promise.resolve({ ok: false, reason: t("surface.pdf.cacheClosed") });
@@ -765,6 +828,7 @@ export class PdfBackdropCache {
       cancelled: false,
       background,
       ...(thumbnail ? { thumbnail: true } : {}),
+      ...(night ? { night: true } : {}),
       finish,
     };
     this.inflight.set(key, result);
@@ -862,7 +926,16 @@ export class PdfBackdropCache {
           const refused = !entry.ok && entry.retry === true;
           if (job.cancelled || this.destroyed) releasePdfEntry(entry);
           else if (refused) this.inflight.delete(job.key);
-          else this.store(job.key, entry, job.path, job.page, job.area, job.dprScale);
+          else
+            this.store(
+              job.key,
+              entry,
+              job.path,
+              job.page,
+              job.area,
+              job.dprScale,
+              job.night === true,
+            );
           if (this.work.get(job.key) === job) this.work.delete(job.key);
           job.finish(entry);
           if (refused && !job.cancelled && !this.destroyed) this.refusedCanvas(job);
@@ -882,7 +955,15 @@ export class PdfBackdropCache {
     this.lowMemory();
     const count = (this.refused.get(job.key) ?? 0) + 1;
     this.refused.set(job.key, count);
-    const again = () => this.request(job.path, job.page, job.dprScale, job.area);
+    const again = () =>
+      this.request(
+        job.path,
+        job.page,
+        job.dprScale,
+        job.area,
+        job.thumbnail === true,
+        job.night === true,
+      );
     if (count === 1) {
       again();
       return;
@@ -915,6 +996,8 @@ export class PdfBackdropCache {
       void promise.then((doc) => doc?.destroy()).catch(() => undefined);
     }
     this.documents.clear();
+    this.nightInverter?.dispose();
+    this.nightInverter = null;
   }
 
   /**
@@ -996,6 +1079,7 @@ export class PdfBackdropCache {
     page: number,
     area: PdfRenderArea | undefined,
     dprScale: number,
+    night = false,
   ): void {
     this.inflight.delete(key);
     if (this.destroyed) {
@@ -1014,6 +1098,7 @@ export class PdfBackdropCache {
       page,
       level: quantiseLevel(dprScale),
       ...(area ? { area } : {}),
+      ...(night ? { night: true } : {}),
     };
     this.entries.set(key, cached, bytesOf(entry));
     this.trim();
@@ -1094,9 +1179,11 @@ export class PdfBackdropCache {
     const plan = area ? planPdfRaster(base, quantiseLevel(dprScale), area) : null;
     const cap = MAX_RASTER_EDGE / Math.max(1, base.width, base.height);
     const scale = plan?.sourceScale ?? Math.min(Math.max(0.05, dprScale), cap);
+    const night = job?.night === true;
     const render = worker.render(path, page, {
       ...(this.bare.has(path) ? { annotations: false as const } : {}),
       ...(job?.thumbnail || !area ? { warm: false } : {}),
+      ...(night ? { night: true } : {}),
       sourceScale: scale,
       width: plan?.width ?? Math.max(1, Math.round(base.width * scale)),
       height: plan?.height ?? Math.max(1, Math.round(base.height * scale)),
@@ -1104,7 +1191,12 @@ export class PdfBackdropCache {
     });
     if (job) job.cancelRender = render.cancel;
     const canvas = await render.promise;
-    return { ok: true, canvas, ...(plan ? { box: plan.box } : {}) };
+    return {
+      ok: true,
+      canvas,
+      ...(plan ? { box: plan.box } : {}),
+      ...(night ? { night: true } : {}),
+    };
   }
 
   /** `path` opened in the worker (once): its page count, or `null` if the file is missing. */
@@ -1207,6 +1299,7 @@ export class PdfBackdropCache {
     // plugin-review lint requires it. The global form returns a *detached*
     // element, which is what an offscreen raster target must be — Node's
     // createEl would append the canvas into the DOM.
+    const night = job?.night === true;
     const canvas = createEl("canvas");
     canvas.width = plan?.width ?? Math.max(1, Math.round(viewport.width));
     canvas.height = plan?.height ?? Math.max(1, Math.round(viewport.height));
@@ -1218,6 +1311,10 @@ export class PdfBackdropCache {
     }
 
     try {
+      if (night) {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
       const render = pdfPage.render({
         canvasContext: ctx,
         viewport,
@@ -1230,7 +1327,27 @@ export class PdfBackdropCache {
         else next();
       };
       await render.promise;
-      return { ok: true, canvas, ...(plan ? { box: plan.box } : {}) };
+      if (night && !job?.cancelled) {
+        this.nightInverter ??= createNightInverter(
+          (w, h) => {
+            const c = createEl("canvas");
+            c.width = w;
+            c.height = h;
+            return c;
+          },
+          NIGHT_PAPER_L,
+          NIGHT_SLOPE,
+        );
+        if (!this.nightInverter.invert(canvas, ctx, canvas.width, canvas.height)) {
+          invertPdfArea(ctx, canvas.width, canvas.height);
+        }
+      }
+      return {
+        ok: true,
+        canvas,
+        ...(plan ? { box: plan.box } : {}),
+        ...(night ? { night: true } : {}),
+      };
     } catch (error) {
       canvas.width = canvas.height = 0;
       throw error;

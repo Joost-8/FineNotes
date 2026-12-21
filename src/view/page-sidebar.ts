@@ -1950,6 +1950,7 @@ export class PageSidebar {
         page.backdrop,
         page.geometry,
         (width / page.geometry.width) * dpr,
+        this.render.paper,
       ) !== false;
     const hasUncachedInViewport = ordered.some(
       ({ view, page, inViewport }) =>

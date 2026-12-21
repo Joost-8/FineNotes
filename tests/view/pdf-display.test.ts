@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { type PdfBackdropCache } from "../../src/view/pdf-backdrop";
+import { DARK_PAPER } from "../../src/canvas/backdrop";
+import { NIGHT_PAPER } from "../../src/canvas/night";
 import { type PdfRenderArea, wholePageScale } from "../../src/canvas/pdf-raster";
 import { blankPage } from "../../src/model/document";
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -30,6 +32,143 @@ function context() {
   } as unknown as CanvasRenderingContext2D;
 }
 describe("PDF backdrop display", () => {
+  it("fills a dark PDF page with night paper before its raster arrives", () => {
+    const cache = { peek: vi.fn(() => null), peekNearest: vi.fn(() => null), request: vi.fn() };
+    const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
+    const ctx = {
+      ...context(),
+      getImageData: vi.fn(),
+      putImageData: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    const region = { minX: 0, minY: 0, maxX: 64, maxY: 64 };
+    painter.paint(ctx, backdrop, geometry, 1, {
+      deviceScale: 1,
+      region,
+      paper: DARK_PAPER,
+    });
+    expect(ctx.getImageData).not.toHaveBeenCalled();
+    expect(ctx.putImageData).not.toHaveBeenCalled();
+    expect(ctx.fillStyle).toBe(NIGHT_PAPER);
+    expect(cache.request).toHaveBeenCalled();
+  });
+  it("maps a dark PDF page's raster pixels when a raster is drawn", () => {
+    const entry = {
+      ok: true,
+      canvas: { width: 512, height: 512 },
+      box: { x: 0, y: 0, w: 1200, h: 1600 },
+    };
+    const cache = { peek: vi.fn(() => entry), request: vi.fn() };
+    const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
+    const image = { data: new Uint8ClampedArray(64 * 64 * 4), width: 64, height: 64 };
+    const ctx = {
+      ...context(),
+      getImageData: vi.fn(() => image),
+      putImageData: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    const region = { minX: 0, minY: 0, maxX: 64, maxY: 64 };
+    painter.paint(ctx, backdrop, geometry, 1, {
+      deviceScale: 1,
+      region,
+      paper: DARK_PAPER,
+    });
+    expect(ctx.drawImage).toHaveBeenCalled();
+    expect(ctx.getImageData).toHaveBeenCalledWith(0, 0, 64, 64);
+    expect(ctx.putImageData).toHaveBeenCalledWith(image, 0, 0);
+  });
+  it("draws a pre-inverted dark PDF raster directly on night paper without reading pixels back", () => {
+    const entry = {
+      ok: true,
+      night: true,
+      canvas: { width: 512, height: 512 },
+      box: { x: 0, y: 0, w: 1200, h: 1600 },
+    };
+    const nightPatch = {
+      ok: true,
+      night: true,
+      canvas: { width: 256, height: 256 },
+      box: { x: 0, y: 0, w: 64, h: 64 },
+    };
+    const cache = {
+      setVisibleRegions: vi.fn(),
+      memoryBudget,
+      detailCovers: vi.fn(() => false),
+      detailPatches: vi.fn(() => [nightPatch]),
+      peek: vi.fn(() => entry),
+      peekNearest: vi.fn(() => null),
+      request: vi.fn(),
+    };
+    const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
+    painter.theme = DARK_PAPER;
+    const region = { minX: 0, minY: 0, maxX: 64, maxY: 64 };
+    painter.prepare([{ backdrop, geometry, region }], 8, false);
+    const [requests] = cache.setVisibleRegions.mock.calls[0];
+    expect(requests[0].night).toBe(true);
+    const ctx = {
+      ...context(),
+      getImageData: vi.fn(),
+      putImageData: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+    painter.paint(ctx, backdrop, geometry, 1, {
+      deviceScale: 8,
+      region,
+      paper: DARK_PAPER,
+    });
+    expect(ctx.fillStyle).toBe(NIGHT_PAPER);
+    expect(ctx.drawImage).toHaveBeenCalledTimes(2);
+    expect(ctx.getImageData).not.toHaveBeenCalled();
+    expect(ctx.putImageData).not.toHaveBeenCalled();
+    expect(cache.detailPatches).toHaveBeenCalledWith(
+      backdrop.path,
+      backdrop.page,
+      8,
+      geometry,
+      undefined,
+      true,
+    );
+  });
+  it("requests and checks dark PDF rasters when prepare/isCached receive DARK_PAPER even if painter.theme is light", () => {
+    const cache = {
+      setVisibleRegions: vi.fn(),
+      memoryBudget,
+      detailCovers: vi.fn(() => false),
+      peek: vi.fn(() => null),
+      peekNearest: vi.fn(() => null),
+    };
+    const painter = new VaultBackdropRenderer(cache as unknown as PdfBackdropCache);
+    // painter.theme intentionally stays at its default LIGHT_PAPER, matching InkSurface.
+    const region = { minX: 0, minY: 0, maxX: 64, maxY: 64 };
+    const next = { backdrop: { ...backdrop, page: 3 }, geometry };
+    painter.prepare([{ backdrop, geometry, region }], 8, false, false, [next], DARK_PAPER);
+    const [requests, shown] = cache.setVisibleRegions.mock.calls[0];
+    expect(requests.every((r: { night?: boolean }) => r.night === true)).toBe(true);
+    expect(shown[0].night).toBe(true);
+    expect(cache.peekNearest).toHaveBeenCalledWith(
+      backdrop.path,
+      backdrop.page,
+      expect.any(Number),
+      { geometry },
+      false,
+      true,
+    );
+    expect(cache.detailCovers).toHaveBeenCalledWith(
+      backdrop.path,
+      backdrop.page,
+      8,
+      geometry,
+      expect.any(Object),
+      undefined,
+      true,
+    );
+    cache.peek.mockClear();
+    painter.isCached(backdrop, geometry, 1, DARK_PAPER);
+    expect(cache.peek).toHaveBeenCalledWith(
+      backdrop.path,
+      backdrop.page,
+      expect.any(Number),
+      { geometry },
+      true,
+    );
+  });
   it("asks for the visible area plus its margin where the page image falls short, and draws cached patches over the page", () => {
     const canvas = { width: 512, height: 512 };
     const base = { width: 600, height: 800 };

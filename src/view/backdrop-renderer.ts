@@ -22,7 +22,7 @@ import {
   pageLook,
 } from "../canvas/backdrop";
 import { t } from "../i18n/translate";
-import { type PdfDraw, drawWithin, invertPdfArea } from "../canvas/night";
+import { NIGHT_PAPER, drawWithin, invertPdfArea } from "../canvas/night";
 import type { BackdropPainter } from "../canvas/renderer";
 import {
   type PdfRenderArea,
@@ -190,7 +190,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   }
 
   /** Whether `backdrop` at `geometry` already has a ready raster cached for immediate painting. */
-  isCached(backdrop: Backdrop, geometry: PageGeometry, targetScale?: number): boolean {
+  isCached(
+    backdrop: Backdrop,
+    geometry: PageGeometry,
+    targetScale?: number,
+    paper?: PaperTheme,
+  ): boolean {
     if (backdrop.kind !== "pdf" || !this.pdf) return true;
     const at = sourceOf(backdrop, geometry);
     const scale =
@@ -198,11 +203,18 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         ? pageRasterScale(at.geometry, this.level)
         : thumbnailPdfScale(this.configuredScale, targetScale, quantiseScale);
     const area = areaFor(at.backdrop, at.geometry);
-    if (this.pdf.peek(at.backdrop.path, at.backdrop.page, scale, area)) return true;
-    if (
-      this.level === null &&
-      this.pdf.peekNearest(at.backdrop.path, at.backdrop.page, scale, area, true)
-    ) {
+    const night = pageLook(at.backdrop, paper ?? this.theme).night;
+    const hit = night
+      ? this.pdf.peek(at.backdrop.path, at.backdrop.page, scale, area, true)
+      : this.pdf.peek(at.backdrop.path, at.backdrop.page, scale, area);
+    if (hit) return true;
+    const nearest =
+      this.level === null
+        ? night
+          ? this.pdf.peekNearest(at.backdrop.path, at.backdrop.page, scale, area, true, true)
+          : this.pdf.peekNearest(at.backdrop.path, at.backdrop.page, scale, area, true)
+        : null;
+    if (nearest) {
       return true;
     }
     return false;
@@ -241,9 +253,11 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     transient: boolean,
     moving = false,
     near: Array<{ backdrop: Backdrop; geometry: PageGeometry }> = [],
+    paper?: PaperTheme,
   ): void {
     if (!transient || this.level === null) this.level = deviceScale;
     if (transient || !this.pdf) return;
+    const theme = paper ?? this.theme;
     const tiles = this.pdf.usesWorker;
     const urgentPages: PdfRasterRequest[] = [];
     const upgradePages: PdfRasterRequest[] = [];
@@ -281,13 +295,16 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         if (whole > SIDE_SCALE) left.set(pageKey(backdrop), { backdrop, whole, geometry });
       }
       if (side || this.strips.has(pageKey(backdrop))) strips.add(pageKey(backdrop));
-      const image = this.pageImage(backdrop, geometry, deviceScale, side);
+      const night = pageLook(backdrop, theme).night;
+      const image = this.pageImage(backdrop, geometry, deviceScale, side, night);
       // A page with no cached raster at all must render first so there is never
       // blank paper; a page that already has a stand-in can let zoomed-in detail
       // sharpen ahead of upgrading its blurry background image.
       const hasStandIn =
         typeof this.pdf.peekNearest === "function" &&
-        this.pdf.peekNearest(image.path, image.page, image.dprScale, image.area) !== null;
+        (night
+          ? this.pdf.peekNearest(image.path, image.page, image.dprScale, image.area, false, true)
+          : this.pdf.peekNearest(image.path, image.page, image.dprScale, image.area)) !== null;
       (hasStandIn ? upgradePages : urgentPages).push(image);
       // Only the margin of a page is in view: no detail of its PDF is wanted.
       if (region.maxX <= region.minX || region.maxY <= region.minY) continue;
@@ -297,12 +314,31 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         const strip = deviceScale > SIDE_SCALE && tiles ? shownRegion(geometry, region) : null;
         if (!strip) continue;
         const { path, page } = backdrop;
-        shown.push({ path, page, dprScale: deviceScale, geometry, region: strip });
+        shown.push({
+          path,
+          page,
+          dprScale: deviceScale,
+          geometry,
+          region: strip,
+          ...(night ? { night: true } : {}),
+        });
         if (moving) continue;
         const framed = backdrop.frame ? [backdrop.frame] : [];
-        if (this.pdf.detailCovers(path, page, deviceScale, geometry, strip, ...framed)) continue;
+        if (
+          night
+            ? this.pdf.detailCovers(path, page, deviceScale, geometry, strip, backdrop.frame, true)
+            : this.pdf.detailCovers(path, page, deviceScale, geometry, strip, ...framed)
+        ) {
+          continue;
+        }
         const area = { ...areaFor(backdrop, geometry), region: strip };
-        stripTiles.push({ path, page, dprScale: deviceScale, area });
+        stripTiles.push({
+          path,
+          page,
+          dprScale: deviceScale,
+          area,
+          ...(night ? { night: true } : {}),
+        });
         continue;
       }
       const view = visiblePdfArea(geometry, region, deviceScale)?.region;
@@ -314,15 +350,29 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       // in one atomic pass as soon as the view rests.
       if (moving) continue;
       const { path, page } = backdrop;
-      shown.push({ path, page, dprScale: deviceScale, geometry, region: view });
+      shown.push({
+        path,
+        page,
+        dprScale: deviceScale,
+        geometry,
+        region: view,
+        ...(night ? { night: true } : {}),
+      });
       // Render the entire visible viewport in a single worker pass (with a small
       // pan margin) instead of 6-12 tiled operator-list replays: 5-10x faster
       // zoom sharpening with one atomic swap and less memory.
       const framed = backdrop.frame ? [backdrop.frame] : [];
-      if (this.pdf.detailCovers(path, page, deviceScale, geometry, view, ...framed)) continue;
+      if (
+        night
+          ? this.pdf.detailCovers(path, page, deviceScale, geometry, view, backdrop.frame, true)
+          : this.pdf.detailCovers(path, page, deviceScale, geometry, view, ...framed)
+      ) {
+        continue;
+      }
       const margin = tiles ? WORKER_DETAIL_MARGIN : undefined;
       const area = detailPdfArea(geometry, region, deviceScale, backdrop.frame, margin);
-      if (area) detail.push({ path, page, dprScale: deviceScale, area });
+      if (area)
+        detail.push({ path, page, dprScale: deviceScale, area, ...(night ? { night: true } : {}) });
     }
     // No longer a side page anywhere in view: the tiles painted from its
     // reduced image are painted again from its own (FineNotes#468: the part
@@ -331,12 +381,18 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     // duplicate is still a side page, and asking for it would never settle.
     for (const [key, { backdrop, whole, geometry }] of left) {
       const { path, page } = backdrop;
-      if (!sides.has(key)) this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry));
+      if (!sides.has(key)) {
+        if (pageLook(backdrop, theme).night) {
+          this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry), true);
+        } else {
+          this.pdf.redrawFrom(path, page, whole, areaFor(backdrop, geometry));
+        }
+      }
     }
     this.sides = sides;
     this.strips = strips;
     const pages = [...urgentPages, ...upgradePages];
-    const coming = this.nearImages(near, deviceScale);
+    const coming = this.nearImages(near, deviceScale, theme);
     const rest = [...pages, ...coming, ...detail];
     // The strips only where they fit beside all of it: past the budget each
     // would push out another, and all would be drawn again every frame.
@@ -356,6 +412,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     geometry: PageGeometry,
     level: number,
     side = false,
+    night = false,
   ): PdfRasterRequest {
     // Before it is drawn, so it is drawn as it will be painted.
     if (backdrop.annotations === false) this.pdf?.skipAnnotations(backdrop.path);
@@ -365,6 +422,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       page: backdrop.page,
       dprScale: side ? Math.min(whole, SIDE_SCALE) : whole,
       area: areaFor(backdrop, geometry),
+      ...(night ? { night: true } : {}),
     };
   }
 
@@ -380,6 +438,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   private nearImages(
     near: Array<{ backdrop: Backdrop; geometry: PageGeometry }>,
     level: number,
+    theme: PaperTheme,
   ): PdfRasterRequest[] {
     const room = (this.pdf?.memoryBudget.soft ?? 0) * NEAR_SHARE;
     const out: PdfRasterRequest[] = [];
@@ -391,7 +450,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       // Always the next one, however large.
       if (out.length > 0 && bytes + cost > room) break;
       bytes += cost;
-      out.push(this.pageImage(backdrop, geometry, level));
+      out.push(this.pageImage(backdrop, geometry, level, false, pageLook(backdrop, theme).night));
     }
     return out;
   }
@@ -399,12 +458,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   /**
    * Synchronous paint for the scroll path. Never blocks.
    *
-   * With dark pages a PDF page is painted as it is, then inverted in place
-   * (`invertPdfArea`), unless the theme keeps PDFs. So the raster cache
-   * only ever holds the true page, whatever the setting: switching it
-   * re-uses every raster, and no light raster can be shown for a dark one
-   * or the other way round. The tiles holding the result are the
-   * renderer's, which empties them when the theme changes.
+   * With dark pages, PDF rasters and detail patches are cached under `:night`
+   * after applying the HSL-lightness map in the PDF worker (WebGL, with a CPU
+   * formula fallback when WebGL is unavailable), unless the theme keeps PDFs.
+   * Light pages and exports read the untouched light rasters. Before a raster
+   * arrives, the tile fills directly with night paper. `invertPdfArea` covers
+   * un-inverted entries and missing-source labels.
    */
   paint(
     ctx: CanvasRenderingContext2D,
@@ -416,6 +475,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       region?: Bounds;
       paper?: PaperTheme;
       phase?: { x: number; y: number };
+      detail?: boolean;
     },
   ): void {
     const theme = target?.paper ?? this.theme;
@@ -449,10 +509,10 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const paper = theme.night ? LIGHT_PAPER : theme;
     if (!this.pdf) {
       drawMissingSource(ctx, geometry, paper, missingLabel(backdrop.path));
-      if (invert) invertPdfArea(ctx, geometry.width, geometry.height, []);
+      if (invert) invertPdfArea(ctx, geometry.width, geometry.height, target?.region);
       return;
     }
-    const draws: PdfDraw[] = [];
+    let drawn = false;
     // A raster's box is rounded up to whole px, so it can reach past the
     // page's right and bottom edge; the inversion stops at the edge, and the
     // overspill stayed light as a white line round a dark thumbnail.
@@ -472,27 +532,46 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const entry =
       exact && exact.path === backdrop.path && exact.page === backdrop.page
         ? exact.entry
-        : this.pdf.peek(backdrop.path, backdrop.page, scale, area);
+        : invert
+          ? this.pdf.peek(backdrop.path, backdrop.page, scale, area, true)
+          : this.pdf.peek(backdrop.path, backdrop.page, scale, area);
     // Only for a painter with no view of its own (thumbnails): the view's
     // painter asks for its exact level, which keeps detail tiles in step.
     const sharper =
       entry || this.level !== null
         ? null
-        : this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, true);
-    if (entry) this.paintEntry(ctx, entry, geometry, paper, draws, backdrop.frame, target?.region);
-    else if (sharper) {
-      // A thumbnail of a page the view already drew sharper: drawn from that,
-      // never rendered again for itself.
-      this.paintEntry(ctx, sharper, geometry, paper, draws, backdrop.frame, target?.region);
+        : invert
+          ? this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, true, true)
+          : this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, true);
+    const base = entry ?? sharper;
+    let needsInvert = false;
+    const drawBase = (chosen: PdfEntry): void => {
+      const preInverted = invert && chosen.ok && chosen.night === true;
+      drawn = this.paintEntry(
+        ctx,
+        chosen,
+        geometry,
+        paper,
+        backdrop.frame,
+        target?.region,
+        preInverted ? NIGHT_PAPER : undefined,
+      );
+      needsInvert = invert && drawn && !preInverted;
+    };
+    if (base) {
+      drawBase(base);
     } else {
       // Not rasterised at this scale yet: the page at another scale if one is
       // cached (a zoom just changed it), else plain paper; repaint when the
       // bitmap arrives.
-      const stand = this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area);
-      if (stand)
-        this.paintEntry(ctx, stand, geometry, paper, draws, backdrop.frame, target?.region);
-      else fillPaper(ctx, geometry, paper);
-      if (this.level === null) this.pdf.request(backdrop.path, backdrop.page, scale, area, true);
+      const stand = invert
+        ? this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, false, true)
+        : this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area);
+      if (stand) drawBase(stand);
+      else fillPaper(ctx, geometry, paper, invert ? NIGHT_PAPER : undefined);
+      const isThumb = this.level === null;
+      if (invert) this.pdf.request(backdrop.path, backdrop.page, scale, area, isThumb, true);
+      else if (isThumb) this.pdf.request(backdrop.path, backdrop.page, scale, area, true);
       else this.pdf.request(backdrop.path, backdrop.page, scale, area);
     }
     // Previews/exports never pick up viewport detail. Where the page image
@@ -503,30 +582,38 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const region = target?.region;
     const strip =
       this.strips.has(pageKey(backdrop)) && (!entry || this.sides.has(pageKey(backdrop)));
-    if (region && this.level !== null && (strip || needsDetail(geometry, this.level))) {
-      for (const patch of this.pdf.detailPatches(
-        backdrop.path,
-        backdrop.page,
-        this.level,
-        geometry,
-        ...(backdrop.frame ? [backdrop.frame] : []),
-      )) {
+    if (
+      region &&
+      target?.detail !== false &&
+      this.level !== null &&
+      (strip || needsDetail(geometry, this.level))
+    ) {
+      const patches = invert
+        ? this.pdf.detailPatches(
+            backdrop.path,
+            backdrop.page,
+            this.level,
+            geometry,
+            backdrop.frame,
+            !drawn || !needsInvert,
+          )
+        : this.pdf.detailPatches(
+            backdrop.path,
+            backdrop.page,
+            this.level,
+            geometry,
+            ...(backdrop.frame ? [backdrop.frame] : []),
+          );
+      for (const patch of patches) {
         const { box, canvas } = patch;
         const bounds = { minX: box.x, minY: box.y, maxX: box.x + box.w, maxY: box.y + box.h };
         if (!canvas.width || !canvas.height || !boundsMeet(bounds, region)) continue;
         drawWithin(ctx, canvas, box, region);
-        draws.push({
-          source: canvas,
-          x: box.x,
-          y: box.y,
-          w: box.w,
-          h: box.h,
-          ...(region ? { region } : {}),
-        });
+        drawn = true;
       }
     }
     ctx.restore();
-    if (invert) invertPdfArea(ctx, geometry.width, geometry.height, draws);
+    if (needsInvert) invertPdfArea(ctx, geometry.width, geometry.height, target?.region);
   }
 
   /**
@@ -604,28 +691,28 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     ctx.save();
     if (frame) ctx.translate(frame.x, frame.y);
     if (at.turn !== 0) ctx.transform(...turnMatrix(at.turn, at.geometry.width, at.geometry.height));
-    this.paintEntry(ctx, entry, at.geometry, this.theme, []);
+    this.paintEntry(ctx, entry, at.geometry, this.theme);
     ctx.restore();
   }
 
-  /** Paint a rasterised page on `paper`; each `drawImage` it makes is added to `draws`. */
+  /** Paint a rasterised page on `paper`; whether any PDF pixels (or its label) went down. */
   private paintEntry(
     ctx: CanvasRenderingContext2D,
     entry: PdfEntry,
     geometry: PageGeometry,
     paper: PaperTheme,
-    draws: PdfDraw[] = [],
     frame?: PdfFrame,
     region?: Bounds,
-  ): void {
+    paperColor?: string,
+  ): boolean {
     if (!entry.ok) {
       // The page still exists and the ink is still drawn over it.
       drawMissingSource(ctx, geometry, paper, entry.reason);
-      return;
+      return true;
     }
-    fillPaper(ctx, geometry, paper);
+    fillPaper(ctx, geometry, paper, paperColor);
     const { canvas } = entry;
-    if (canvas.width === 0 || canvas.height === 0) return;
+    if (canvas.width === 0 || canvas.height === 0) return false;
     let box = entry.box;
     if (!box) {
       // Contain: a PDF page whose aspect differs from the notebook's page size is
@@ -642,7 +729,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     } else {
       drawWithin(ctx, canvas, box, region);
     }
-    draws.push({ source: canvas, ...box, ...(region ? { region } : {}) });
+    return true;
   }
 
   /**

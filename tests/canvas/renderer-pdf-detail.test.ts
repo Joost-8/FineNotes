@@ -46,6 +46,7 @@ describe("renderer visible PDF request boundary", () => {
       false,
       // The only page is on screen: none near it.
       [],
+      LIGHT_PAPER,
     );
     expect(rasterTile.mock.calls.length).toBeGreaterThan(1);
     prepare.mockClear();

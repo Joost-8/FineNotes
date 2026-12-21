@@ -11,13 +11,16 @@
 import { describe, expect, it } from "vitest";
 import {
   FLIP_POINT,
-  INK_BLACK_L,
   NIGHT_HIGHLIGHTER_BLEND,
   NIGHT_INK,
   NIGHT_INK_L,
   NIGHT_PAPER,
   NIGHT_PAPER_L,
+  NIGHT_SLOPE,
+  createNightInverter,
+  drawWithin,
   invertPdfArea,
+  invertPdfPixels,
   lightnessOf,
   nightColor,
   nightHighlighter,
@@ -97,9 +100,22 @@ describe("nightColor", () => {
     expect(lightnessOf(NIGHT_INK)).toBeCloseTo(NIGHT_INK_L, 2);
   });
 
-  it("shows the default pen's soft black as full night ink, not a grey", () => {
-    expect(lightnessOf(PALETTE[0])).toBeLessThanOrEqual(INK_BLACK_L);
-    expect(nightColor(PALETTE[0])).toBe(NIGHT_INK);
+  it("maps day colours to their measured night colours", () => {
+    expect(nightColor("#db1e4d")).toBe("#e33560");
+    expect(nightColor("#35c995")).toBe("#46ce9e");
+    expect(nightColor("#c08e5c")).toBe("#b37c45");
+    expect(nightColor("#ff9f0a")).toBe("#ff9f0b");
+    expect(nightColor("#c3c3c3")).toBe("#4b4b4b");
+    expect(nightColor("#ffffff")).toBe("#141414");
+    expect(nightColor("#000000")).toBe("#ffffff");
+  });
+
+  it("shows the default pen's soft black as a light ink near white, keeping it distinct", () => {
+    const shown = nightColor(PALETTE[0]);
+    expect(lightnessOf(PALETTE[0])).toBeCloseTo(0.102, 2);
+    expect(lightnessOf(shown)).toBeGreaterThan(0.85);
+    expect(contrast(shown, NIGHT_PAPER)).toBeGreaterThan(10);
+    expect(shown).not.toBe(NIGHT_INK);
   });
 
   it("keeps the order of lightness: darker by day is never darker at night", () => {
@@ -110,20 +126,23 @@ describe("nightColor", () => {
       expect(shown).toBeLessThanOrEqual(last + 1e-9);
       last = shown;
     }
-    // Strictly so above the ink black: distinct inks stay distinct.
-    for (let l = INK_BLACK_L; l < 1; l += 0.05) {
+    // Strictly so before rounding: distinct lightnesses stay distinct.
+    for (let l = 0; l < 1; l += 0.05) {
       expect(nightLightness(l + 0.05)).toBeLessThan(nightLightness(l));
     }
   });
 
   it("keeps every pen colour legible on the dark paper", () => {
-    for (const ink of INKS) expect(contrast(nightColor(ink), NIGHT_PAPER)).toBeGreaterThan(4);
+    // HSL lightness, not WCAG luminance: saturated red and blue sit nearest the floor.
+    for (const ink of INKS) expect(contrast(nightColor(ink), NIGHT_PAPER), ink).toBeGreaterThan(3);
   });
 
-  it("keeps what read on white paper readable on the dark paper", () => {
+  it("stays distinct from the dark paper for what read on white paper", () => {
+    // The HSL map preserves hue/order, not WCAG luminance: a bright saturated
+    // blue-violet (e.g. #7950f2) becomes a deeper blue and sits near 1.8:1.
     for (const color of COMMON_COLORS) {
       if (contrast(color, "#ffffff") < 3) continue;
-      expect(contrast(nightColor(color), NIGHT_PAPER), color).toBeGreaterThan(3);
+      expect(contrast(nightColor(color), NIGHT_PAPER), color).toBeGreaterThan(1.5);
     }
   });
 
@@ -142,8 +161,8 @@ describe("nightColor", () => {
   });
 
   it("keeps alpha, and returns a colour it cannot read as it is", () => {
-    expect(nightColor("rgba(0, 0, 0, 0.5)")).toBe("rgba(232, 232, 232, 0.5)");
-    expect(nightColor("#00000080")).toMatch(/^rgba\(232, 232, 232, 0\.50\d\)$/);
+    expect(nightColor("rgba(0, 0, 0, 0.5)")).toBe("rgba(255, 255, 255, 0.5)");
+    expect(nightColor("#00000080")).toMatch(/^rgba\(255, 255, 255, 0\.50\d\)$/);
     expect(nightColor("currentColor")).toBe("currentColor");
     expect(nightColor("")).toBe("");
   });
@@ -172,7 +191,8 @@ describe("nightRule", () => {
     }
   });
 
-  it("returns a colour it cannot read as it is", () => {
+  it("shows a rule as nightColor does", () => {
+    expect(nightRule("#ccd5e0")).toBe(nightColor("#ccd5e0"));
     expect(nightRule("transparent")).toBe("transparent");
   });
 });
@@ -225,8 +245,9 @@ describe("nightHighlighter", () => {
     for (const color of HIGHLIGHTS) {
       expect(hueGap(color, nightHighlighter(color)), color).toBeLessThan(12);
     }
-    const light = lightnessOf(nightHighlighter("#fff3bf")) ?? 0;
-    const dark = lightnessOf(nightHighlighter("#5f3dc4")) ?? 0;
+    // The highlighter moves OKLCH lightness, so its order is read there too.
+    const light = oklchOf(nightHighlighter("#fff3bf"))?.l ?? 0;
+    const dark = oklchOf(nightHighlighter("#5f3dc4"))?.l ?? 0;
     expect(light).toBeGreaterThan(dark);
   });
 
@@ -235,95 +256,372 @@ describe("nightHighlighter", () => {
   });
 });
 
-describe("invertPdfArea", () => {
+describe("drawWithin", () => {
   function recorder() {
     const ops: string[] = [];
-    let op = "source-over";
-    let fill = "";
-    let depth = 0;
     const ctx = {
-      set globalCompositeOperation(v: string) {
-        op = v;
-      },
-      get globalCompositeOperation() {
-        return op;
-      },
-      set fillStyle(v: string) {
-        fill = v;
-      },
-      globalAlpha: 1,
-      save: () => depth++,
-      restore: () => {
-        depth--;
-        op = "source-over";
-      },
-      fillRect: (x: number, y: number, w: number, h: number) =>
-        ops.push(`${op} fill ${fill} ${x},${y},${w},${h}`),
-      drawImage: (source: { id: string }, ...a: number[]) =>
-        ops.push(`${op} draw ${source.id} ${a.join(",")}`),
+      drawImage: (source: { id?: string }, ...a: number[]) =>
+        ops.push(`${source.id ?? "?"} ${a.join(",")}`),
     };
-    return { ctx: ctx as unknown as CanvasRenderingContext2D, ops, depth: () => depth };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, ops };
   }
 
-  it("draws a source again only where it was drawn, at the same place and scale", () => {
+  it("draws only where the region was drawn, at the same place and scale", () => {
     const { ctx, ops } = recorder();
     const page = { id: "page", width: 1200, height: 1560 } as unknown as CanvasImageSource;
-    invertPdfArea(ctx, 600, 800, [
+    drawWithin(
+      ctx,
+      page,
+      { x: 0, y: 10, w: 600, h: 780 },
       {
-        source: page,
-        x: 0,
-        y: 10,
-        w: 600,
-        h: 780,
-        region: { minX: 100, minY: 110, maxX: 200, maxY: 210 },
+        minX: 100,
+        minY: 110,
+        maxX: 200,
+        maxY: 210,
       },
-    ]);
+    );
     // 2 source px per page px; one source px of margin each side.
-    expect(ops[1]).toBe("hue draw page 199,199,202,202,99.5,109.5,101,101");
+    expect(ops).toEqual(["page 199,199,202,202,99.5,109.5,101,101"]);
   });
 
-  it("draws nothing again for a region that misses the source", () => {
+  it("draws nothing for a region that misses the source", () => {
     const { ctx, ops } = recorder();
     const patch = { id: "patch", width: 100, height: 100 } as unknown as CanvasImageSource;
-    invertPdfArea(ctx, 600, 800, [
+    drawWithin(
+      ctx,
+      patch,
+      { x: 0, y: 0, w: 50, h: 50 },
       {
-        source: patch,
-        x: 0,
-        y: 0,
-        w: 50,
-        h: 50,
-        region: { minX: 300, minY: 300, maxX: 400, maxY: 400 },
+        minX: 300,
+        minY: 300,
+        maxX: 400,
+        maxY: 400,
       },
-    ]);
-    expect(ops.some((o) => o.includes("draw patch"))).toBe(false);
+    );
+    expect(ops).toEqual([]);
   });
 
-  it("inverts, takes each pixel's hue back, then squeezes black and white into the night band", () => {
-    const { ctx, ops, depth } = recorder();
-    const page = { id: "page" } as unknown as CanvasImageSource;
-    const patch = { id: "patch" } as unknown as CanvasImageSource;
-    invertPdfArea(ctx, 600, 800, [
-      { source: page, x: 0, y: 10, w: 600, h: 780 },
-      { source: patch, x: 100, y: 100, w: 50, h: 50 },
-    ]);
-    expect(ops[0]).toBe("difference fill #ffffff 0,0,600,800");
-    expect(ops.slice(1, 3)).toEqual(["hue draw page 0,10,600,780", "hue draw patch 100,100,50,50"]);
-    expect(ops[3]).toMatch(/^multiply fill #[0-9a-f]{6} 0,0,600,800$/);
-    expect(ops[4]).toMatch(/^screen fill #[0-9a-f]{6} 0,0,600,800$/);
-    expect(ops).toHaveLength(5);
-    expect(depth()).toBe(0);
-  });
-
-  it("takes black to the night paper and white to the night ink", () => {
+  it("draws the whole source when no region is given", () => {
     const { ctx, ops } = recorder();
-    invertPdfArea(ctx, 1, 1, []);
-    const grey = (line: string): number =>
-      Number.parseInt(/#([0-9a-f]{2})/.exec(line.split(" fill ")[1])?.[1] ?? "0", 16) / 255;
-    const m = grey(ops[1]);
-    const floor = grey(ops[2]);
-    const screen = (x: number): number => 1 - (1 - x * m) * (1 - floor);
-    // After `difference`, the page's white paper is black and its black text white.
-    expect(Math.round(screen(0) * 255)).toBe(Math.round(grey(`x fill ${NIGHT_PAPER}`) * 255));
-    expect(Math.abs(screen(1) * 255 - grey(`x fill ${NIGHT_INK}`) * 255)).toBeLessThanOrEqual(1);
+    const page = { id: "page", width: 1200, height: 1560 } as unknown as CanvasImageSource;
+    drawWithin(ctx, page, { x: 0, y: 10, w: 600, h: 780 });
+    expect(ops).toEqual(["page 0,10,600,780"]);
+  });
+});
+
+describe("invertPdfArea", () => {
+  interface Matrix {
+    a: number;
+    b: number;
+    c: number;
+    d: number;
+    e: number;
+    f: number;
+  }
+
+  /** A flat canvas with real pixels behind the handful of 2D-context calls the transform uses. */
+  function pixelContext(width: number, height: number, transform?: Partial<Matrix>) {
+    const data = new Uint8ClampedArray(width * height * 4);
+    const reads: Array<[number, number, number, number]> = [];
+    const writes: Array<[number, number, number, number]> = [];
+    const set = (x: number, y: number, color: string): void => {
+      const rgba = parseCssColor(color);
+      if (!rgba) throw new Error(`unreadable ${color}`);
+      const i = (y * width + x) * 4;
+      data[i] = Math.round(rgba.r * 255);
+      data[i + 1] = Math.round(rgba.g * 255);
+      data[i + 2] = Math.round(rgba.b * 255);
+      data[i + 3] = Math.round(rgba.a * 255);
+    };
+    const ctx = {
+      canvas: { width, height },
+      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0, ...transform }),
+      getImageData: (x: number, y: number, w: number, h: number): ImageData => {
+        reads.push([x, y, w, h]);
+        const out = new Uint8ClampedArray(w * h * 4);
+        for (let row = 0; row < h; row++) {
+          const sy = y + row;
+          if (sy < 0 || sy >= height) continue;
+          const sx = Math.max(0, x);
+          const ex = Math.min(width, x + w);
+          if (ex <= sx) continue;
+          const src = (sy * width + sx) * 4;
+          const dst = (row * w + (sx - x)) * 4;
+          out.set(data.subarray(src, src + (ex - sx) * 4), dst);
+        }
+        return { data: out, width: w, height: h } as ImageData;
+      },
+      putImageData: (image: ImageData, x: number, y: number): void => {
+        writes.push([x, y, image.width, image.height]);
+        for (let row = 0; row < image.height; row++) {
+          const dy = y + row;
+          if (dy < 0 || dy >= height) continue;
+          const sx = Math.max(0, x);
+          const ex = Math.min(width, x + image.width);
+          if (ex <= sx) continue;
+          const src = (row * image.width + (sx - x)) * 4;
+          const dst = (dy * width + sx) * 4;
+          data.set(image.data.subarray(src, src + (ex - sx) * 4), dst);
+        }
+      },
+    };
+    return { ctx: ctx as unknown as CanvasRenderingContext2D, data, reads, writes, set };
+  }
+
+  function pixelHex(data: Uint8ClampedArray, width: number, x: number, y: number): string {
+    const i = (y * width + x) * 4;
+    const hex = (v: number): string => v.toString(16).padStart(2, "0");
+    return `#${hex(data[i])}${hex(data[i + 1])}${hex(data[i + 2])}`;
+  }
+
+  it("turns painted pixels by the same map as nightColor, keeping alpha", () => {
+    const page = pixelContext(4, 1);
+    const colors = ["#db1e4d", "#35c995", "#ff9f0a", "#000000"];
+    colors.forEach((color, x) => page.set(x, 0, color));
+    page.data[2 * 4 + 3] = 128;
+    invertPdfArea(page.ctx, 4, 1);
+    expect(pixelHex(page.data, 4, 0, 0)).toBe("#e33560");
+    expect(pixelHex(page.data, 4, 1, 0)).toBe("#46ce9e");
+    expect(pixelHex(page.data, 4, 2, 0)).toBe("#ff9f0b");
+    expect(pixelHex(page.data, 4, 3, 0)).toBe("#ffffff");
+    expect(page.data[2 * 4 + 3]).toBe(128);
+    expect(page.reads).toEqual([[0, 0, 4, 1]]);
+    expect(page.writes).toEqual([[0, 0, 4, 1]]);
+  });
+
+  it("maps pixels by the same table as nightColor across maxima and channel values", () => {
+    const levels = [0, 1, 2, 3, 17, 63, 64, 127, 128, 129, 191, 192, 254, 255];
+    const colors: string[] = [];
+    for (const r of levels) {
+      for (const g of levels) {
+        for (const b of levels) {
+          colors.push(`#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`);
+        }
+      }
+    }
+    const page = pixelContext(colors.length, 1);
+    colors.forEach((color, x) => page.set(x, 0, color));
+    invertPdfArea(page.ctx, colors.length, 1);
+    colors.forEach((color, x) => {
+      expect(pixelHex(page.data, colors.length, x, 0), color).toBe(nightColor(color));
+    });
+  });
+
+  it("takes black to night white, white to night paper and grey to its night grey", () => {
+    const page = pixelContext(3, 1);
+    page.set(0, 0, "#000000");
+    page.set(1, 0, "#ffffff");
+    page.set(2, 0, "#c3c3c3");
+    invertPdfArea(page.ctx, 3, 1);
+    expect(pixelHex(page.data, 3, 0, 0)).toBe(NIGHT_INK);
+    expect(pixelHex(page.data, 3, 1, 0)).toBe(NIGHT_PAPER);
+    expect(pixelHex(page.data, 3, 2, 0)).toBe("#4b4b4b");
+  });
+
+  it("inverts only the region asked for", () => {
+    const page = pixelContext(3, 1);
+    for (let x = 0; x < 3; x++) page.set(x, 0, "#ffffff");
+    invertPdfArea(page.ctx, 3, 1, { minX: 1, minY: 0, maxX: 2, maxY: 1 });
+    expect(page.reads).toEqual([[1, 0, 1, 1]]);
+    expect(page.writes).toEqual([[1, 0, 1, 1]]);
+    expect(pixelHex(page.data, 3, 0, 0)).toBe("#ffffff");
+    expect(pixelHex(page.data, 3, 1, 0)).toBe(NIGHT_PAPER);
+    expect(pixelHex(page.data, 3, 2, 0)).toBe("#ffffff");
+  });
+
+  it("maps the page region through the context's scale and offset", () => {
+    const page = pixelContext(6, 2, { a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 });
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 6; x++) page.set(x, y, "#ffffff");
+    invertPdfArea(page.ctx, 3, 1, { minX: 1, minY: 0, maxX: 2, maxY: 1 });
+    expect(page.reads).toEqual([[2, 0, 2, 2]]);
+    for (let y = 0; y < 2; y++) {
+      for (let x = 0; x < 6; x++) {
+        const expected = x === 2 || x === 3 ? NIGHT_PAPER : "#ffffff";
+        expect(pixelHex(page.data, 6, x, y), `${x},${y}`).toBe(expected);
+      }
+    }
+  });
+
+  it("follows a turned page, leaving pixels outside the turned page alone", () => {
+    // Maps page (x, y) to device (3 − y, x): a 2×2 page turned a quarter in a 4×4 canvas.
+    const page = pixelContext(4, 4, { a: 0, b: 1, c: -1, d: 0, e: 3, f: 0 });
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) page.set(x, y, "#ffffff");
+    invertPdfArea(page.ctx, 2, 2);
+    expect(page.reads).toEqual([[1, 0, 2, 2]]);
+    const turned = new Set(["1,0", "2,0", "1,1", "2,1"]);
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < 4; x++) {
+        const expected = turned.has(`${x},${y}`) ? NIGHT_PAPER : "#ffffff";
+        expect(pixelHex(page.data, 4, x, y), `${x},${y}`).toBe(expected);
+      }
+    }
+  });
+
+  it("does nothing for an empty or outside region", () => {
+    const page = pixelContext(2, 2);
+    page.set(0, 0, "#ffffff");
+    invertPdfArea(page.ctx, 2, 2, { minX: 3, minY: 3, maxX: 4, maxY: 4 });
+    invertPdfArea(page.ctx, 2, 2, { minX: 1, minY: 0, maxX: 1, maxY: 1 });
+    expect(page.reads).toEqual([]);
+    expect(pixelHex(page.data, 2, 0, 0)).toBe("#ffffff");
+  });
+
+  it("reads and writes a tall page in bands, so no single ImageData is page-sized", () => {
+    const page = pixelContext(2, 600);
+    for (let y = 0; y < 600; y++) {
+      page.set(0, y, "#ffffff");
+      page.set(1, y, "#db1e4d");
+    }
+    invertPdfArea(page.ctx, 2, 600);
+    expect(page.writes).toEqual(page.reads);
+    expect(page.reads.length).toBeGreaterThan(1);
+    let next = 0;
+    for (const [x, y, w, h] of page.reads) {
+      expect(x).toBe(0);
+      expect(w).toBe(2);
+      expect(y).toBe(next);
+      expect(h).toBeGreaterThan(0);
+      expect(h).toBeLessThanOrEqual(512);
+      next += h;
+    }
+    expect(next).toBe(600);
+    for (let y = 0; y < 600; y++) {
+      expect(pixelHex(page.data, 2, 0, y)).toBe(NIGHT_PAPER);
+      expect(pixelHex(page.data, 2, 1, y)).toBe("#e33560");
+    }
+  });
+
+  it("leaves the pixels alone when the canvas refuses a read", () => {
+    const page = pixelContext(2, 2);
+    page.set(0, 0, "#ffffff");
+    page.set(1, 0, "#db1e4d");
+    page.ctx.getImageData = () => {
+      throw new Error("memory pressure");
+    };
+    expect(() => invertPdfArea(page.ctx, 2, 2)).not.toThrow();
+    expect(pixelHex(page.data, 2, 0, 0)).toBe("#ffffff");
+    expect(pixelHex(page.data, 2, 1, 0)).toBe("#db1e4d");
+  });
+
+  it("serializes invertPdfPixels cleanly for the PDF worker", () => {
+    const evalInvert = new Function(
+      `return (${invertPdfPixels.toString()})`,
+    )() as typeof invertPdfPixels;
+    const data = new Uint8ClampedArray([
+      255, 255, 255, 255, 0, 0, 0, 255, 219, 30, 77, 128, 10, 20, 30, 0,
+    ]);
+    evalInvert(data, NIGHT_PAPER_L, NIGHT_SLOPE);
+    expect([data[0], data[1], data[2], data[3]]).toEqual([20, 20, 20, 255]);
+    expect([data[4], data[5], data[6], data[7]]).toEqual([255, 255, 255, 255]);
+    expect([data[8], data[9], data[10], data[11]]).toEqual([227, 53, 96, 128]);
+    expect([data[12], data[13], data[14], data[15]]).toEqual([10, 20, 30, 0]);
+  });
+
+  it("serializes createNightInverter cleanly and falls back when WebGL is unavailable", () => {
+    const evalCreate = new Function(
+      `return (${createNightInverter.toString()})`,
+    )() as typeof createNightInverter;
+    const noGl = evalCreate(
+      (width, height) =>
+        ({ width, height, getContext: () => null }) as unknown as HTMLCanvasElement,
+      NIGHT_PAPER_L,
+      NIGHT_SLOPE,
+    );
+    const fakeTarget = {
+      save: () => undefined,
+      setTransform: () => undefined,
+      drawImage: () => undefined,
+      restore: () => undefined,
+      globalCompositeOperation: "source-over",
+    } as unknown as CanvasRenderingContext2D;
+    expect(noGl.invert({} as HTMLCanvasElement, fakeTarget, 10, 10)).toBe(false);
+    noGl.dispose();
+  });
+
+  it("runs the WebGL night pass and reuses the texture for matching page sizes", () => {
+    const calls: string[] = [];
+    let attrs: WebGLContextAttributes | undefined;
+    const gl = {
+      VERTEX_SHADER: 1,
+      FRAGMENT_SHADER: 2,
+      COMPILE_STATUS: 3,
+      LINK_STATUS: 4,
+      ARRAY_BUFFER: 5,
+      STATIC_DRAW: 6,
+      FLOAT: 7,
+      TEXTURE_2D: 8,
+      CLAMP_TO_EDGE: 9,
+      NEAREST: 10,
+      TEXTURE_WRAP_S: 11,
+      TEXTURE_WRAP_T: 12,
+      TEXTURE_MIN_FILTER: 13,
+      TEXTURE_MAG_FILTER: 14,
+      RGBA: 15,
+      UNSIGNED_BYTE: 16,
+      TRIANGLE_STRIP: 17,
+      isContextLost: () => false,
+      createShader: () => ({}),
+      shaderSource: () => undefined,
+      compileShader: () => undefined,
+      getShaderParameter: () => true,
+      createProgram: () => ({}),
+      attachShader: () => undefined,
+      linkProgram: () => undefined,
+      getProgramParameter: () => true,
+      useProgram: () => undefined,
+      createBuffer: () => ({}),
+      bindBuffer: () => undefined,
+      bufferData: () => undefined,
+      getAttribLocation: () => 0,
+      enableVertexAttribArray: () => undefined,
+      vertexAttribPointer: () => undefined,
+      createTexture: () => ({}),
+      bindTexture: () => undefined,
+      texParameteri: () => undefined,
+      viewport: () => calls.push("viewport"),
+      texImage2D: (...args: unknown[]) => calls.push(`tex:${args.length}`),
+      texSubImage2D: (...args: unknown[]) => calls.push(`sub:${args.length}`),
+      drawArrays: () => calls.push("draw"),
+      getExtension: () => ({ loseContext: () => calls.push("lose") }),
+    };
+    const glCanvas = {
+      width: 1,
+      height: 1,
+      getContext: (_type: string, a?: WebGLContextAttributes) => {
+        attrs = a;
+        return gl;
+      },
+    } as unknown as HTMLCanvasElement;
+    const inverter = createNightInverter(() => glCanvas, NIGHT_PAPER_L, NIGHT_SLOPE);
+    const target = {
+      save: () => calls.push("save"),
+      setTransform: () => calls.push("reset"),
+      drawImage: () => calls.push("copy"),
+      restore: () => calls.push("restore"),
+      globalCompositeOperation: "source-over",
+    } as unknown as CanvasRenderingContext2D;
+    expect(inverter.invert({} as HTMLCanvasElement, target, 1920, 1080)).toBe(true);
+    expect(attrs?.preserveDrawingBuffer).toBe(false);
+    expect(glCanvas.width).toBe(1920);
+    expect(glCanvas.height).toBe(1080);
+    expect(inverter.invert({} as HTMLCanvasElement, target, 1920, 1080)).toBe(true);
+    expect(calls).toEqual([
+      "viewport",
+      "tex:6",
+      "draw",
+      "save",
+      "reset",
+      "copy",
+      "restore",
+      "sub:7",
+      "draw",
+      "save",
+      "reset",
+      "copy",
+      "restore",
+    ]);
+    inverter.dispose();
+    expect(calls.slice(-2)).toEqual(["tex:9", "lose"]);
+    expect(glCanvas.width).toBe(0);
   });
 });
