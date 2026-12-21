@@ -17,7 +17,16 @@
  */
 
 import { SpatialIndex } from "../canvas/spatial-index";
-import type { Bounds, Page, Stroke } from "../model/document";
+import type { Command } from "../model/commands";
+import {
+  type Bounds,
+  type InkDocument,
+  type Page,
+  type Stroke,
+  strokeCount,
+  pageById,
+} from "../model/document";
+import { AddStrokeToPage } from "../model/page-commands";
 
 interface Placed {
   stroke: Stroke;
@@ -35,6 +44,22 @@ export class StrokeIndex {
    * whenever a stroke is added.
    */
   skip: ((stroke: Stroke, pageId: string) => boolean) | null = null;
+
+  afterHistory(doc: InkDocument, command: Command): void {
+    if (command instanceof AddStrokeToPage && !doc.joined && !doc.endless) {
+      const { pageId, stroke } = command;
+      const page = pageById(doc, pageId);
+      const plain =
+        stroke.tool === "pen" && !stroke.shape && !stroke.onSticky && !stroke.join && !stroke.layer;
+      const independent =
+        page && !page.tasks?.length && !page.links?.length && !page.connectors?.length;
+      if (plain && independent && !doc.pages.some((p) => p.board || p.layers)) {
+        this.refreshPages(doc.pages, [pageId]);
+        if (this.placed.size === strokeCount(doc)) return;
+      }
+    }
+    this.rebuild(doc.pages);
+  }
 
   /** Drop everything known and read `pages` afresh. */
   rebuild(pages: readonly Page[]): void {

@@ -33,7 +33,7 @@ export class AddStrokeToPage implements Command {
   readonly label = t("surface.command.addStroke");
   constructor(
     readonly pageId: string,
-    private readonly stroke: Stroke,
+    readonly stroke: Stroke,
   ) {}
 
   apply(doc: InkDocument): void {

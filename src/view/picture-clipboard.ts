@@ -9,6 +9,7 @@
  * clipboard has the picture either way.
  */
 
+import { clipboard as sharedClipboard } from "./system-clipboard";
 import type { App } from "obsidian";
 import type { InkClipboard } from "../model/clipboard";
 import type { ImageElement } from "../model/document";
@@ -44,6 +45,18 @@ export function copyPictureToSystemClipboard(app: App, image: ImageElement): voi
  * the promise of the pixels, not after awaiting them.
  */
 export async function writePngToClipboard(png: Promise<Blob>): Promise<boolean> {
+  const version = sharedClipboard.version;
+  const written = await writePng(
+    png.then((blob) => {
+      if (sharedClipboard.version !== version) throw new Error("Screenshot copy was superseded");
+      return blob;
+    }),
+  );
+  if (written && sharedClipboard.version === version) sharedClipboard.clear();
+  return written;
+}
+
+async function writePng(png: Promise<Blob>): Promise<boolean> {
   const clip = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
   png.catch(() => undefined);
   if (!clip || typeof clip.write !== "function" || typeof ClipboardItem === "undefined") {
@@ -93,7 +106,7 @@ export function copySelectionPngToSystemClipboard(
     if (clipboard.version !== version) throw new Error("Selection copy was superseded");
     return blob;
   });
-  void writePngToClipboard(png).then((written) => {
+  void writePng(png).then((written) => {
     if (written && fingerprint) clipboard.noteOwnPng(fingerprint, version);
   });
 }

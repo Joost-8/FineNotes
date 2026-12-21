@@ -34,6 +34,7 @@
  * No DOM, no Obsidian, no network.
  */
 
+import { strFromU8 } from "fflate";
 import { t } from "../i18n/translate";
 import {
   type LlmVendor,
@@ -254,12 +255,7 @@ export interface AudioHttpRequest {
 
 /** Base64 of raw bytes, chunked so a 20 MB recording does not overflow the call stack. */
 export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  const CHUNK = 0x8000;
-  for (let i = 0; i < bytes.length; i += CHUNK) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-  }
-  return btoa(binary);
+  return btoa(strFromU8(bytes, true));
 }
 
 /** Build the transcription request. Throws with a user-facing reason when it cannot be sent. */
