@@ -278,6 +278,8 @@ const EDITOR_TEXTS: Readonly<Record<EditorText, TextKey>> = {
   plainCode: "notebooks.note.plainCode",
   copyFailed: "notebooks.note.codeNotCopied",
   caption: "notebooks.note.caption",
+  split: "notebooks.note.split",
+  splitHere: "notebooks.note.splitHere",
 };
 
 const CALLOUT_NAMES: Readonly<Record<CalloutLook, TextKey>> = {
