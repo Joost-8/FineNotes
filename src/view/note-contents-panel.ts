@@ -3,6 +3,7 @@
  * read marked. A tap goes there and closes it.
  */
 
+import { shownText } from "../model/note-links";
 import { headingDepths, noteHeadings } from "../model/note-contents";
 import type { TextNote } from "../model/text-note";
 
@@ -59,7 +60,7 @@ export class NoteContents {
     headings.forEach((heading, i) => {
       const row = panel.createEl("button", {
         cls: "clickable-icon finenotes-note-contents-row",
-        text: heading.text,
+        text: shownText(heading.text),
         attr: { type: "button", role: "menuitem", "data-depth": String(Math.min(depths[i], 5)) },
       });
       row.addEventListener("pointerdown", (event) => event.preventDefault());

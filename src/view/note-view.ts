@@ -634,12 +634,21 @@ export class TextNoteView extends TextFileView {
     new NoteLinkModal(this.app, {
       to: place.target,
       names: this.linkNames(),
-      link: (to) => (to === "" && place.target === "" ? () => {} : editor.linkTo(place, to)),
+      link: (to) => editor.linkTo(place, to),
     }).open();
   }
 
   private linkNames(): string[] {
     return this.app.vault.getMarkdownFiles().map((file) => file.basename);
+  }
+
+  /** Whether a link's target is in the vault: by name, by path, or a heading (`#…`) of this note. */
+  private isNote(target: string): boolean {
+    if (/[[\]|\n]/.test(target)) return false;
+    const [path] = target.split("#");
+    if (path === "") return target.length > 1;
+    const from = this.file?.path ?? "";
+    return this.app.metadataCache.getFirstLinkpathDest(path, from) !== null;
   }
 
   private openLink(target: string, kind: "link" | "url"): void {
@@ -688,6 +697,7 @@ export class TextNoteView extends TextFileView {
       paperName: (paper) => t(PAPER_NAMES[paper]),
       tableLabel: (key) => t(TABLE_LABELS[key]),
       linkNames: () => this.linkNames(),
+      isNote: (target) => this.isNote(target),
       openLink: (target, kind) => this.openLink(target, kind),
       editFormula: (tex, done) => this.editFormula(tex, done),
       calloutName: (look) => t(CALLOUT_NAMES[look]),

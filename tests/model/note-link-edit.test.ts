@@ -37,6 +37,31 @@ describe("linking words", () => {
     expect(linked("go [[Other|it]] now", 6, 6, "")).toBe("go it now");
   });
 
+  it("leaves a link alone that nothing was changed about", () => {
+    for (const link of [
+      "[[Other#Results|see]]",
+      "[[Other#Results]]",
+      "[[report.pdf|the report]]",
+      "[text](folder/Note.md#h)",
+      "[[Not yet^b1|x]]",
+    ]) {
+      const from = note(`a ${link} b`);
+      const place = linkPlace(from, range(5));
+      if (!place) throw new Error("no place");
+      expect(withLink(from, place, place.target, isNote, id)?.note).toBe(from);
+    }
+    const bare = note("go https://a.org/x now");
+    const place = linkPlace(bare, range(6));
+    expect(place && withLink(bare, place, "", isNote, id)?.note).toBe(bare);
+  });
+
+  it("puts the caret past the space after it, where it can be seen", () => {
+    const from = note("go to it now");
+    const place = linkPlace(from, range(6, 8));
+    const edit = place && withLink(from, place, "Other", isNote, id);
+    expect(edit?.caret.offset).toBe("go to [[Other|it]] ".length);
+  });
+
   it("says no to what leads nowhere, to half a link and to code", () => {
     expect(linked("go to it now", 6, 8, "no such note")).toBeNull();
     expect(linked("go to it now", 6, 8, "javascript:alert(1)")).toBeNull();

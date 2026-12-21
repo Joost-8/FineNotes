@@ -67,18 +67,22 @@ export function moveGroup(note: TextNote, group: Group, target: number): TextNot
 
 /**
  * What a range touches moved over the group above or below it; the range
- * goes along. Null at the note's edge, and nothing goes above the title.
+ * goes along. Null at the note's edge, and nothing goes above the title. A
+ * heading in `folded` takes what it hides with it.
  */
 export function moveLines(
   note: TextNote,
   range: NoteRange,
   direction: -1 | 1,
+  folded: ReadonlySet<string> = new Set(),
 ): { note: TextNote; range: NoteRange } | null {
   const { blocks } = note;
-  const group = groupAt(blocks, range.start.block);
+  const whole = (index: number): Group =>
+    folded.has(blocks[index].id) ? headingGroup(blocks, index) : groupAt(blocks, index);
+  const group = whole(range.start.block);
   const { from } = group;
   let { to } = group;
-  while (to < range.end.block) to = groupAt(blocks, to + 1).to;
+  while (to < range.end.block) to = whole(to + 1).to;
   const first = blocks[0]?.type === "text" && blocks[0].kind === "title" ? 1 : 0;
   if (from < first) return null;
   let target: number;

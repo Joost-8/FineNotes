@@ -85,6 +85,9 @@ function opaqueAt(text: string, at: number): number {
       return codeSpan(text, at);
     case "$":
       return formula(text, at);
+    case "\\":
+      // An escaped dollar keeps its backslash in the text (`note-links.ts` hides it).
+      return text[at + 1] === "$" ? 2 : 0;
   }
   let found = "";
   switch (text[at]) {
@@ -125,7 +128,7 @@ function escapeText(text: string, care: Care): string {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     const next = text[i + 1] ?? "";
-    const opaque = care < 2 ? opaqueAt(text, i) : 0;
+    const opaque = care < 2 || (c === "\\" && next === "$") ? opaqueAt(text, i) : 0;
     if (opaque > 0) {
       out += text.slice(i, i + opaque);
       i += opaque - 1;
@@ -231,7 +234,11 @@ export function encodeInline(runs: readonly TextRun[]): string {
     if (same(decodeInline(text), tight)) return text;
   }
   const text = write(tight, 2);
-  if (!tight.some((run) => run.marks & CODE) || same(decodeInline(text), tight)) return text;
+  if (!tight.some((run) => run.marks & CODE)) return text;
+  // The dollars it escapes are read back with their backslash.
+  const dollars = (all: readonly TextRun[]): TextRun[] =>
+    all.map((run) => ({ ...run, text: run.text.replace(/\\\$/g, "$") }));
+  if (same(dollars(decodeInline(text)), dollars(tight))) return text;
   // Code that Markdown would read into a link before it ("[[a" and code "]]"): its words come first.
   return encodeInline(normalizeRuns(tight.map((run) => ({ ...run, marks: run.marks & ~CODE }))));
 }

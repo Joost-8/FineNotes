@@ -11,12 +11,12 @@
  */
 
 export interface TextMark {
-  /** `link` points into the vault, `url` anywhere else; `formula` is LaTeX. */
-  readonly kind: "link" | "url" | "formula";
+  /** `link` points into the vault, `url` anywhere else; `formula` is LaTeX; `escape` a `\$` that is money. */
+  readonly kind: "link" | "url" | "formula" | "escape";
   /** Character offsets in the line, end exclusive. */
   readonly from: number;
   readonly to: number;
-  /** A link's target without its `|text` or `#heading`, an address, or a formula's LaTeX. */
+  /** A link's target, its `#heading` with it, without the `|text`; an address; or a formula's LaTeX. */
   readonly target: string;
   /** What shows of a link; the rest of it is hidden while the caret is elsewhere. */
   readonly shown?: { readonly from: number; readonly to: number };
@@ -63,7 +63,7 @@ function markAt(text: string, from: number): TextMark | null {
       const wiki = at(WIKI, text, from);
       if (wiki) {
         const to = from + wiki[0].length;
-        const target = wiki[1].split("#")[0].trim() || wiki[1].trim();
+        const target = wiki[1].trim();
         const words = wiki[2] ? from + 2 + wiki[1].length + 1 : from + 2;
         const end = wiki[2] ? to - 2 : from + 2 + wiki[1].length;
         return { kind: "link", from, to, target, shown: { from: words, to: end } };
@@ -85,6 +85,17 @@ function markAt(text: string, from: number): TextMark | null {
       const address = found ? trimAddress(found[0]) : "";
       if (!/^https?:\/\/[^\s/]/.test(address)) return null;
       return { kind: "url", from, to: from + address.length, target: address };
+    }
+    case "\\": {
+      // Kept in the text, or a price written with it would turn into a formula.
+      if (text[from + 1] !== "$") return null;
+      return {
+        kind: "escape",
+        from,
+        to: from + 2,
+        target: "$",
+        shown: { from: from + 1, to: from + 2 },
+      };
     }
     case "$": {
       const to = formulaEnd(text, from);
@@ -112,12 +123,11 @@ export function findMarks(text: string): TextMark[] {
   const out: TextMark[] = [];
   if (!/[[$]|https?:/.test(text)) return out;
   for (let i = 0; i < text.length; i++) {
-    if (text[i] === "\\") {
-      i++;
+    const mark = markAt(text, i);
+    if (!mark) {
+      if (text[i] === "\\") i++;
       continue;
     }
-    const mark = markAt(text, i);
-    if (!mark) continue;
     out.push(mark);
     i = mark.to - 1;
   }
