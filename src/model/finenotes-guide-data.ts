@@ -2067,7 +2067,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Copy a link to one spot",
     words:
       "link to a spot, link to a selection, deep link, link to a word, link to a drawing, link to pdf text, copy link, block link, reference a part of a page, backlink to handwriting",
-    what: "Copy link on a selection copies a link to exactly that place. Works for handwriting, shapes, pictures, text boxes and selected PDF text, also in a read-only notebook. Pasted into any note or page, it opens the notebook with the spot in the middle and a ring round it for a moment. If what you linked is moved, also to another page, the link still finds it.",
+    what: "Copy link on a selection copies a link to exactly that place. Works for handwriting, shapes, pictures, text boxes and selected PDF text, also in a read-only notebook. Pasted into any note or page, it opens the notebook with the spot in the middle and a ring round it for a moment. If you drag what you linked somewhere else, also to another page, the link still finds it.",
     where: 'Select with the lasso, then the selection\'s "…" › "Copy link", low in the menu.',
     notes:
       "The link reads as what you selected: typed or PDF text as it is, handwriting as read on the device, else the notebook and page number.",
