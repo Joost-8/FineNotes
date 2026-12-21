@@ -5,6 +5,10 @@
  */
 
 import { describe, expect, it, vi } from "vitest";
+import { emptyDocument } from "../../src/model/document";
+import { History } from "../../src/model/history";
+import { AddStrokeToPage } from "../../src/model/page-commands";
+import { StrokeIndex } from "../../src/view/stroke-index";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface } = await import("../../src/view/ink-surface");
 
@@ -22,7 +26,7 @@ function surface(undone: { label: string } | null, redone: { label: string } | n
       canRedo: () => redone !== null,
     },
     callbacks: {},
-    strokeIndex: { rebuild: vi.fn() },
+    strokeIndex: new StrokeIndex(),
     renderer: null,
     endCrop: vi.fn(),
     cancelImageDrag: vi.fn(),
@@ -40,6 +44,29 @@ function surface(undone: { label: string } | null, redone: { label: string } | n
 }
 
 describe("the undo notice", () => {
+  it("updates pen hits and invalidates the renderer before each redraw", () => {
+    const s = surface(null, null);
+    const doc = emptyDocument();
+    const history = new History();
+    const page = doc.pages[0];
+    const stroke = { id: "s", tool: "pen" as const, color: "#000", size: 3, pts: [10, 10, 1] };
+    history.push(doc, new AddStrokeToPage(page.id, stroke));
+    const strokeIndex = new StrokeIndex();
+    strokeIndex.rebuild(doc.pages);
+    const invalidateAll = vi.fn();
+    const renderAll = vi.fn(() => strokeIndex.near(page.id, 10, 10, 1).has(stroke.id));
+    Object.assign(s, { doc, history, strokeIndex, renderer: { invalidateAll }, renderAll });
+    run(s, "undo");
+    run(s, "redo");
+    expect(renderAll.mock.results.map((result) => result.value)).toEqual([false, true]);
+    expect(invalidateAll).toHaveBeenCalledTimes(2);
+    for (const i of [0, 1]) {
+      expect(invalidateAll.mock.invocationCallOrder[i]).toBeLessThan(
+        renderAll.mock.invocationCallOrder[i],
+      );
+    }
+  });
+
   it("names the step undone and the step redone", () => {
     const s = surface({ label: "Change shape style" }, { label: "Add page" });
     run(s, "undo");
