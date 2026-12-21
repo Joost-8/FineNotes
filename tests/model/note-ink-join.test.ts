@@ -3,7 +3,7 @@ import { arrowPoints, presetGeometry } from "../../src/ink/shape-geometry";
 import type { Stroke } from "../../src/model/document";
 import { moved, scaled } from "../../src/model/note-ink-edit";
 import { followed, joinsTo, landed } from "../../src/model/note-ink-join";
-import { splitInk, splitPlace } from "../../src/model/note-ink-split";
+import { splitInk, splitPlace, splitsAt } from "../../src/model/note-ink-split";
 import { inkBottom, type InkBlock, type TextNote } from "../../src/model/text-note";
 
 const base = { color: "#000", size: 3, tool: "pen" as const };
@@ -89,6 +89,12 @@ describe("splitting a drawing", () => {
   it("is offered in the widest gap", () => {
     expect(splitPlace([pen("a", 10), pen("b", 30), pen("c", 200)])).toBe(120);
     expect(splitPlace([pen("a", 10)])).toBeNull();
+    // Side by side, or crossing at one middle: no line parts them.
+    expect(splitPlace([pen("a", 10), pen("b", 10)])).toBeNull();
+    const words = [pen("a", 10, 60), pen("b", 30, 60)];
+    const between = splitPlace(words) ?? 0;
+    expect(splitsAt(words, between)).toBe(true);
+    expect(splitsAt(words, 5)).toBe(false);
     // One tall stroke beside the lines: no gap, but a place all the same.
     const tall = splitPlace([pen("t", 0, 200), pen("a", 10), pen("b", 180)]);
     expect(tall).toBeGreaterThan(15);

@@ -26967,7 +26967,7 @@ button.clickable-icon.finenotes-note-island-button {
   backdrop-filter: blur(14px) saturate(1.6);
 }
 
-/* One stroke cannot be split. */
+/* Strokes at one height cannot be split. */
 .finenotes-note-ink.is-whole .finenotes-note-island-button.is-split {
   display: none;
 }
@@ -27011,6 +27011,10 @@ button.clickable-icon.finenotes-note-island-button.finenotes-note-split-tick {
   height: 40px;
   color: var(--text-on-accent);
   background: var(--fn-note-accent);
+}
+
+button.clickable-icon.finenotes-note-split-tick:disabled {
+  opacity: 0.45;
 }
 
 /* A section lifted to move it, and the line that shows where it will land. */

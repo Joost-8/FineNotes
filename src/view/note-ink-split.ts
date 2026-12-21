@@ -14,6 +14,8 @@ export interface InkSplitOptions {
   y: number;
   /** The tick's name. */
   label: string;
+  /** Whether there is ink on both sides of the line: else the tick is dimmed. */
+  parts(y: number): boolean;
   done(y: number): void;
 }
 
@@ -22,16 +24,17 @@ const EDGE = 8;
 
 export class InkSplit {
   private readonly el: HTMLElement;
+  private readonly tick: HTMLButtonElement;
   private y: number;
 
   constructor(private readonly options: InkSplitOptions) {
     this.y = options.y;
     this.el = options.parent.createDiv({ cls: "finenotes-note-split" });
     this.el.createDiv({ cls: "finenotes-note-split-grip" });
-    const tick = this.el.createEl("button", {
+    const tick = (this.tick = this.el.createEl("button", {
       cls: "clickable-icon finenotes-note-island-button finenotes-note-split-tick",
       attr: { type: "button", "aria-label": options.label },
-    });
+    }));
     setIcon(tick, "check");
     // On pointerup: a Pencil's tap on a drawing makes no click.
     tick.addEventListener("pointerdown", (event) => {
@@ -56,6 +59,7 @@ export class InkSplit {
 
   private place(): void {
     this.el.setCssProps({ "--fn-split": `${(this.y / this.options.height) * 100}%` });
+    this.tick.disabled = !this.options.parts(this.y);
   }
 
   private readonly onDown = (down: PointerEvent): void => {

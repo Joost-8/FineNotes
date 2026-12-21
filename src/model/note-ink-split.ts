@@ -32,10 +32,17 @@ function spans(strokes: readonly Stroke[]): Span[] {
 
 const middle = (span: Span): number => (span.top + span.bottom) / 2;
 
+/** Whether a line at `y` has ink on both of its sides. */
+export function splitsAt(strokes: readonly Stroke[], y: number): boolean {
+  const all = spans(strokes);
+  const above = all.filter((span) => middle(span) < y).length;
+  return above > 0 && above < all.length;
+}
+
 /**
  * Where a split is offered: in the widest empty band across the drawing;
- * with none, where the fewest strokes are crossed. Null when there are not
- * two strokes to part.
+ * with none, where the fewest strokes are crossed. Null when no line parts
+ * its strokes: there is one, or they all lie at one height.
  */
 export function splitPlace(strokes: readonly Stroke[]): number | null {
   const all = spans(strokes).sort((a, b) => a.top - b.top);
@@ -47,21 +54,23 @@ export function splitPlace(strokes: readonly Stroke[]): number | null {
     if (gap > 0 && gap > (best?.gap ?? 0)) best = { at: bottom + gap / 2, gap };
     bottom = Math.max(bottom, span.bottom);
   }
-  if (best) return Math.round(best.at);
+  if (best) return best.at;
   const { top } = all[0];
   const mid = (top + bottom) / 2;
+  // Between the middles of two strokes: anywhere else parts nothing more.
+  const middles = all.map(middle).sort((a, b) => a - b);
   let place: number | null = null;
   let least = Infinity;
-  for (let y = top + 1; y < bottom; y += 4) {
-    const above = all.filter((s) => middle(s) < y).length;
-    if (above === 0 || above === all.length) continue;
+  middles.slice(1).forEach((below, i) => {
+    if (below - middles[i] < 2) return;
+    const y = (middles[i] + below) / 2;
     const crossed = all.filter((s) => s.top < y && s.bottom > y).length;
     const cost = crossed + Math.abs(y - mid) / (bottom - top);
     if (cost < least) {
       least = cost;
-      place = Math.round(y);
+      place = y;
     }
-  }
+  });
   return place;
 }
 

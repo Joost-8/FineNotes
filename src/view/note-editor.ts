@@ -114,7 +114,7 @@ import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
 import { DEFAULT_PEN_GESTURES, type PenGestures } from "../ink/pen-gestures";
 import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit";
-import { splitInk, splitPlace } from "../model/note-ink-split";
+import { splitInk, splitPlace, splitsAt } from "../model/note-ink-split";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { InkSplit } from "./note-ink-split";
 import { NoteTableView, type TableLabel } from "./note-table-view";
@@ -813,7 +813,6 @@ export class NoteEditor {
     if (block.type === "ink") {
       const ink = new InkSection(block, this.inkHost);
       ink.el.toggleClass("is-empty", block.strokes.length === 0);
-      ink.el.toggleClass("is-whole", block.strokes.length < 2);
       this.addIslandBar(ink.el, block.id, true);
       this.near.add(ink);
       this.near.soon();
@@ -886,8 +885,10 @@ export class NoteEditor {
     view.block = block;
     if (block.type === "ink" && view.ink) {
       view.ink.setBlock(block);
-      view.el.toggleClass("is-whole", block.strokes.length < 2);
-      if (this.selected === block.id) this.endSplit();
+      if (this.selected === block.id) {
+        this.endSplit();
+        this.markWhole(block);
+      }
     } else if (block.type === "table" && view.table) {
       view.table.setBlock(block);
     } else if (block.type === "image") {
@@ -1274,14 +1275,19 @@ export class NoteEditor {
       height: block.height,
       y,
       label: this.host.text("splitHere"),
+      parts: (at) => splitsAt(block.strokes, at),
       done: (at) => {
         const edit = splitInk(this.note, indexOfBlock(this.note, id), at, this.newId);
-        // All of the ink is on one side: the line stays, to be moved.
         if (!edit) return;
         this.selectIsland(null);
         this.apply(edit.note, edit.caret);
       },
     });
+  }
+
+  /** A drawing no line can part has no split button. */
+  private markWhole(block: InkBlock): void {
+    this.views.get(block.id)?.el.toggleClass("is-whole", splitPlace(block.strokes) === null);
   }
 
   private endSplit(): void {
@@ -2011,7 +2017,9 @@ export class NoteEditor {
     if (this.selected) this.views.get(this.selected)?.el.removeClass("is-selected");
     this.selected = id;
     if (id) {
-      this.views.get(id)?.el.addClass("is-selected");
+      const view = this.views.get(id);
+      view?.el.addClass("is-selected");
+      if (view?.block.type === "ink") this.markWhole(view.block);
       this.root.win.getSelection()?.removeAllRanges();
       // The pane takes the keys (Backspace, the arrows) without raising a keyboard.
       this.el.focus({ preventScroll: true });
