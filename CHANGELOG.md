@@ -54,6 +54,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **The eraser leaves no thin lines behind** (#570): on an iPad, zoomed in with a large eraser, its ring could leave a trail of short horizontal lines on the page until you stopped erasing.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
 - **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.

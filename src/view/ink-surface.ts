@@ -854,6 +854,7 @@ import {
   cursorToolOf,
   drawsPenHoverCursor,
 } from "./pen-cursor";
+import { eraserRingBox } from "./eraser-ring";
 import { PenHoverCursor } from "./pen-hover-cursor";
 import { type Span, toastSide } from "./toast-side";
 import { RulerOverlay } from "./ruler-overlay";
@@ -13890,14 +13891,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Show the eraser's footprint centred on a page-local point. */
   private showEraserCursor(box: PageBox, sample: { x: number; y: number }): void {
-    const scale = this.unitScale;
-    const diameter = Math.max(4, Math.round(this.eraserSize() * scale));
+    const [x, y] = [box.x + sample.x, box.y + sample.y];
+    const at = eraserRingBox(x, y, this.eraserSize(), this.unitScale);
     this.eraserCursorEl.removeClass("is-hidden");
     this.eraserCursorEl.setCssStyles({
-      left: `${Math.round((box.x + sample.x) * scale)}px`,
-      top: `${Math.round((box.y + sample.y) * scale)}px`,
-      width: `${diameter}px`,
-      height: `${diameter}px`,
+      transform: `translate(${at.x}px, ${at.y}px)`,
+      width: `${at.side}px`,
+      height: `${at.side}px`,
     });
   }
 

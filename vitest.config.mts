@@ -204,6 +204,7 @@ export default defineConfig({
         "src/view/screenshot-parts.ts",
         "src/view/row-drag-model.ts",
         "src/view/enter-key.ts",
+        "src/view/eraser-ring.ts",
         "src/view/host-window.ts",
         "src/view/swatch-drag-model.ts",
         "src/view/pill-dock-model.ts",
