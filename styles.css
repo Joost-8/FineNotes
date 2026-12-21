@@ -14434,8 +14434,11 @@ button.goodobsidian-learn-button.is-learning {
 
 /* A notebook's own folder with nothing in it but the notebook (a new board):
    no arrow to an empty list. Hidden, not removed, so the rows stay aligned,
-   and a tap where it was opens the notebook. */
-.nav-folder-title.goodobsidian-folder-notebook.is-notebook-alone > .collapse-icon {
+   and a tap where it was opens the notebook. The row carries
+   nav-file-title instead of nav-folder-title, so file styling — weight,
+   colour, hover, active, focus ring — is the theme's own and needs no
+   overrides here. */
+.goodobsidian-folder-notebook.is-notebook-alone > .collapse-icon {
   visibility: hidden;
 }
 

@@ -624,9 +624,16 @@ describe("dark pages", () => {
       LIGHT_PAPER.paper,
       undefined,
     ]);
-    // The same object for the same choice, and the theme itself for its own desk.
+    // The same object for the same choice; light Obsidian softens auto light pages to the light desk.
     expect(shownPaperTheme(light, false)).toBe(theme);
-    expect(shownPaperTheme({ ...light, desk: "auto" }, false)).toBe(LIGHT_PAPER);
+    const autoLight = shownPaperTheme({ ...light, desk: "auto" }, false);
+    expect([autoLight.desk, autoLight.paper, autoLight.night]).toEqual([
+      LIGHT_DESK,
+      LIGHT_PAPER.paper,
+      undefined,
+    ]);
+    expect(shownPaperTheme({ ...light, desk: "auto" }, false)).toBe(autoLight);
+    expect(shownPaperTheme({ ...light, desk: "auto" }, true)).toBe(LIGHT_PAPER);
     const dark = shownPaperTheme(
       { pageAppearance: "dark", invertPdfPages: false, desk: "custom", deskColor: "#204060" },
       false,
