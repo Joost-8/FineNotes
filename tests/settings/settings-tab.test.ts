@@ -78,7 +78,7 @@ const { ExtensionHost } = await import("../../src/api/extension-host");
 const { SHORTCUT_ACTIONS } = await import("../../src/model/shortcut-bindings");
 const { t, useLanguage } = await import("../../src/i18n/translate");
 const { ShortcutsModal } = await import("../../src/ui/shortcuts-modal");
-const { SIZES } = await import("../../src/constants");
+const { PEN_SCALE } = await import("../../src/model/width-scale");
 const { DEFAULT_MODELS, LLM_PROVIDER_ID, VENDOR_LABELS, VENDORS } =
   await import("../../src/recognition/llm-request");
 const { DEFAULT_IMAGE_MODELS, imageUnsupportedReason } =
@@ -706,8 +706,8 @@ describe("the rows", () => {
       eraser: "Eraser",
       select: "Select",
     });
-    expect(Object.entries(start.dropdowns[1].options)).toEqual(
-      SIZES.map((s) => [String(s), String(s)]),
+    expect(start.dropdowns[1].options).toEqual(
+      Object.fromEntries(PEN_SCALE.steps.map((s, i) => [String(s), String(i + 1)])),
     );
     expect(start.colors).toHaveLength(1);
     // Your model is offered once there is one (the learned-model tests below).
@@ -1873,7 +1873,7 @@ describe("the section list", () => {
     const { items } = list(tab);
     expect(states(items)).toEqual([
       "English",
-      "Highlighter · 4.1 mm",
+      "Highlighter, width\u00a06",
       "Light · 900 px",
       "Notebook per note",
       "",
@@ -1890,7 +1890,7 @@ describe("the section list", () => {
       ["goodobsidian-status-part", "is-ready"],
     ]);
     await tab.setControlValue("defaultSize", "8");
-    expect(states(items)[1]).toBe("Highlighter · 6.6 mm");
+    expect(states(items)[1]).toBe("Highlighter, width\u00a08");
     plugin.shortcuts.set("edit.undo", { type: "key", key: "u", mods: [] }, "press");
     expect(states(list(makeTab(plugin).tab).items)[4]).toBe("1 changed");
   });

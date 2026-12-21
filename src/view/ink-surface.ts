@@ -64,7 +64,7 @@ import {
   SIZES,
   SNAP_CLOSE_TOLERANCE,
 } from "../constants";
-import { widthStops } from "../model/pen-widths";
+import { PEN_SCALE, inkScaleOf, stepsWith, widthNumber } from "../model/width-scale";
 import { type DeviceTraits, NORMAL_TRAITS } from "../devices/profile";
 import { densifiesStroke } from "../input/sample-rate";
 import {
@@ -368,7 +368,7 @@ import { ROW_TURN_FIT_MS, rowTurnFit } from "../canvas/row-turn-fit";
 import { KineticScroller, easeOutCubic, softZoom } from "../canvas/scroll-physics";
 import { pairsAsDoubleTap, type PlainTap } from "../input/multi-finger-tap";
 import { scrollThumb } from "../canvas/scroll-thumb";
-import { WRITING_SCALE, formatMm, zoomPercent } from "../model/units";
+import { WRITING_SCALE, zoomPercent } from "../model/units";
 import {
   GrowBoard,
   boardGrowth,
@@ -19284,7 +19284,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       );
     }
     const first = strokes[0]?.size ?? SIZES[0];
-    const stops = widthStops(SIZES, true);
+    const scale = inkScaleOf(strokes);
     return [
       {
         id: "line",
@@ -19296,8 +19296,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         line: {
           styles,
           width: strokes.every((stroke) => stroke.size === first) ? first : null,
-          stops: stops.includes(first) ? stops : [...stops, first].sort((a, b) => a - b),
-          label: (width) => formatMm(width),
+          stops: stepsWith(scale, first),
+          label: (width) => widthNumber(scale, width),
           setWidth: (width) => this.rewidthSelection(width),
           rows: out,
         },
@@ -23283,7 +23283,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const flip = filled ? "open" : "filled";
     const start = heads.start;
     const end = heads.end;
-    const stops = widthStops(SIZES, true);
     return [
       {
         id: "colour",
@@ -23326,8 +23325,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
             }),
           ],
           width,
-          stops: stops.includes(width) ? stops : [...stops, width].sort((a, b) => a - b),
-          label: (w) => formatMm(w),
+          stops: stepsWith(PEN_SCALE, width),
+          label: (w) => widthNumber(PEN_SCALE, w),
           setWidth: (w) => this.restyleConnector({ width: w }),
           rows: [
             style(
