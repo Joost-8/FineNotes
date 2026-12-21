@@ -5,13 +5,13 @@
  */
 
 import { setCell } from "../model/note-table";
-import { blockText, sliceRuns, textBlock, type TextNote } from "../model/text-note";
+import { blockText, captioned, sliceRuns, textBlock, type TextNote } from "../model/text-note";
 import { noteHits, noteHoldsPhrase } from "./note-search";
 import { isAsTyped, matchText, queryTerms } from "./notebook-search";
 
 /** `same`: what stands there is what was typed, not one word of several, so it can be replaced. */
 export type NoteHit =
-  | { kind: "text"; block: number; start: number; end: number; same: boolean }
+  | { kind: "text" | "caption"; block: number; start: number; end: number; same: boolean }
   | {
       kind: "cell";
       block: number;
@@ -36,6 +36,12 @@ export function findInNote(note: TextNote, query: string): NoteHit[] {
     hits.push({ kind: "text", ...hit, same });
   }
   note.blocks.forEach((block, index) => {
+    if (block.type === "image" && block.caption) {
+      for (const span of matchText(block.caption, query, phrase)) {
+        const same = isAsTyped(block.caption, span, query);
+        hits.push({ kind: "caption", block: index, ...span, same });
+      }
+    }
     if (block.type !== "table") return;
     block.rows.forEach((cells, row) =>
       cells.forEach((cell, column) => {
@@ -81,6 +87,11 @@ export function replaceHits(
         ...sliceRuns(block.runs, hit.end),
       ];
       blocks[hit.block] = textBlock(block.id, block.kind, runs, block);
+      count++;
+    } else if (hit.kind === "caption" && block?.type === "image" && block.caption) {
+      const { caption } = block;
+      const words = caption.slice(0, hit.start) + text + caption.slice(hit.end);
+      blocks[hit.block] = captioned(block, words);
       count++;
     } else if (hit.kind === "cell" && block?.type === "table") {
       const cell = block.rows[hit.row]?.[hit.column];

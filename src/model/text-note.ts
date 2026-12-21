@@ -200,6 +200,13 @@ export interface ImageBlock {
   readonly caption?: string;
 }
 
+/** A picture with this caption, as one line; "" takes it off. */
+export function captioned(block: ImageBlock, words: string): ImageBlock {
+  const caption = words.replace(/\s+/g, " ").trim();
+  const { caption: _old, ...rest } = block;
+  return caption ? { ...rest, caption } : rest;
+}
+
 /** A line across the column that divides what is above it from what is under it. */
 export interface RuleBlock {
   readonly type: "rule";

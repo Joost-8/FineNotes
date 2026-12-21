@@ -70,6 +70,18 @@ describe("finding in a note", () => {
   });
 });
 
+describe("a picture's caption", () => {
+  it("is found and replaced like the text", () => {
+    const note = read("a set\n\n![[a.png|The set here|300]]");
+    const hits = findInNote(note, "set");
+    expect(hits.map((hit) => hit.kind)).toEqual(["text", "caption"]);
+    const done = replaceHits(note, hits, "bag");
+    expect(done.count).toBe(2);
+    expect(encodeNote(done.note)).toContain("![[a.png|The bag here|300]]");
+    expect(notePageText(note).sources[0].text).toBe("a set\nThe set here");
+  });
+});
+
 describe("replacing", () => {
   it("replaces every place and leaves the marks, the cells and the drawings", () => {
     const note = withInk();

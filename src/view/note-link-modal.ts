@@ -13,8 +13,8 @@ export interface NoteLinkOptions {
   /** Where the link goes now; "" for a new one. */
   to: string;
   names: readonly string[];
-  /** Put the link in; false when nothing answers to what was typed. */
-  done(to: string): boolean;
+  /** What puts the link in, once the dialog has gone; null when nothing answers to what was typed. */
+  link(to: string): (() => void) | null;
 }
 
 export class NoteLinkModal extends Modal {
@@ -86,7 +86,13 @@ export class NoteLinkModal extends Modal {
   }
 
   private submit(to: string): void {
-    if (this.options.done(to.trim())) this.close();
-    else this.wrong?.removeClass("is-hidden");
+    const put = this.options.link(to.trim());
+    if (!put) {
+      this.wrong?.removeClass("is-hidden");
+      return;
+    }
+    // Closing puts the selection back where it was: the link comes after that.
+    this.close();
+    put();
   }
 }
