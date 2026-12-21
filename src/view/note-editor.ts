@@ -1240,7 +1240,7 @@ export class NoteEditor {
       });
     }
     const button = bar.createEl("button", {
-      cls: "clickable-icon finenotes-note-island-button",
+      cls: "clickable-icon finenotes-note-island-button is-delete",
       attr: { "aria-label": this.host.text("delete"), type: "button" },
     });
     setIcon(button, "trash-2");
@@ -2915,7 +2915,7 @@ export class NoteEditor {
     if (edit) {
       const bar = graph.el.querySelector(".finenotes-note-island-bar");
       const button = createEl("button", {
-        cls: "clickable-icon finenotes-note-island-button is-edit",
+        cls: "clickable-icon finenotes-note-island-button",
         attr: { "aria-label": this.host.text("editGraph"), type: "button" },
       });
       setIcon(button, "pencil");
