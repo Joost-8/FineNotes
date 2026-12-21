@@ -156,6 +156,7 @@ export class NoteTableView {
         attr: { type: "button", "aria-label": this.host.label(key) },
       });
       setIcon(b, icon);
+      b.toggleClass("is-delete", key.startsWith("delete"));
       // On pointerup: a Pencil's tap makes no click; and the caret must stay in its cell.
       b.addEventListener("pointerdown", (event) => {
         event.preventDefault();

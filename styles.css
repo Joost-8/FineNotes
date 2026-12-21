@@ -26958,7 +26958,7 @@ button.clickable-icon.finenotes-note-island-button {
   width: 34px;
   height: 34px;
   padding: 0;
-  color: var(--text-error);
+  color: var(--text-normal);
   background: var(--fn-note-glass);
   border: 1px solid var(--background-modifier-border);
   border-radius: 50%;
@@ -27707,8 +27707,9 @@ button.clickable-icon.finenotes-note-style.is-active {
   transform: translateY(var(--fn-lift, 0)) scale(1.015);
 }
 
-button.clickable-icon.finenotes-note-island-button.is-edit {
-  color: var(--text-normal);
+/* Red is for what takes something away. */
+button.clickable-icon.finenotes-note-island-button.is-delete {
+  color: var(--text-error);
 }
 
 /* Text notes: what a search found. Typed words are tinted as Obsidian tints a
