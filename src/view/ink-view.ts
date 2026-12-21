@@ -203,11 +203,7 @@ import { measurePdfPages } from "./pdf-pages";
 import { pdfPasswords } from "./pdf-password";
 import { VaultPaperLibrary, templateNamesIn } from "./paper-library-host";
 import { paintedTextHeight, renderPageThumbnail } from "../canvas/renderer";
-import {
-  type PaperEntry,
-  paperBackdrop,
-  paperGeometry,
-} from "../model/paper-library";
+import { type PaperEntry, paperBackdrop, paperGeometry } from "../model/paper-library";
 import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
 import { pdfPagePreviews } from "./pdf-page-choice";
