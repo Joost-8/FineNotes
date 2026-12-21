@@ -44,6 +44,7 @@ extracted from the matching section of this file by `release.yml`.
 - **E-ink screen knows Viwoods tablets** (discussion #309): Auto now turns it on for a Viwoods, such as the AiPaper Mini, as it does for a Boox.
 - **Selecting a shape by its outline** leaves the handwriting inside it in place. Use the lasso to move both together.
 - **E-ink screen holds the page still**: the page stops where the finger lifts instead of coasting on; a page turn, a jump to a page, the spring back from an edge and a zoom land at once instead of gliding; FineNotes' bars, menus and dialogs lose their frosted glass and soft shadows and float on a thin line instead; and Draw ahead of the pen stays off, as its tail ghosted. A pull past the last page still adds one, and a flick still turns a page.
+- **Faster startup**: FineNotes prepares each tip illustration the first time you see it.
 
 ### Fixed
 
