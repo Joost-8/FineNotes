@@ -23710,9 +23710,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /**
    * One step back or forward. A drag or crop in progress is dropped first,
-   * since the step may take its element away; afterwards everything the
-   * surface derives from the document is rebuilt, and the change is shown,
-   * with the readout naming it ("Undid: Change shape style").
+   * since the step may take its element away. Refresh the index and tiles,
+   * then name the change in the readout ("Undid: Change shape style").
    */
   private stepHistory(redo: boolean, step: (doc: InkDocument) => Command | null): void {
     this.parkedText = null;
@@ -23729,7 +23728,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.refreshTypedText();
     // What was selected may have moved, gone or come back: start afresh.
     this.dropSelection();
-    this.strokeIndex.rebuild(this.doc.pages);
+    this.strokeIndex.afterHistory(this.doc, command);
     this.renderer?.invalidateAll();
     if (this.layoutStale()) this.layout();
     if (command.keepsReading) this.keepReading(place);
