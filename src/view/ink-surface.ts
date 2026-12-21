@@ -590,7 +590,7 @@ import {
   SetImageOpacity,
   canReorderImage,
 } from "../model/image-commands";
-import { InkClipboard, pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
+import { pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
 import {
   type NoteFrame,
   MoveNoteInk,
@@ -785,7 +785,7 @@ import { cleanPastedText, imageFileOf, inkFirst, pastedTextOrigin } from "./past
 import {
   canReadSystemClipboard,
   clearSystemClipboard,
-  onSystemTextWritten,
+  clipboard,
   writeSelectionText,
   readSystemClipboard,
   writeSystemText,
@@ -1784,14 +1784,6 @@ const EMPTY_LASSO_FADE_MS = 300;
 const EMPTY_LASSO_PILL_OFFSET_PX = 12;
 /** How far in from a locked picture's top-right corner its lock badge sits, screen px. */
 const LOCK_BADGE_INSET_PX = 18;
-
-/**
- * The plugin's clipboard (Cut, Copy, Paste): one for every notebook open in
- * this Obsidian window, so ink copied in one note pastes into another.
- */
-const clipboard = new InkClipboard();
-// Text FineNotes copies (Copy text, a page link) is newer than any ink held.
-onSystemTextWritten(() => clipboard.noteSystemCopy());
 
 /**
  * A move, resize, stretch or rotate of the selected image, from pointerdown
@@ -23718,9 +23710,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /**
    * One step back or forward. A drag or crop in progress is dropped first,
-   * since the step may take its element away; afterwards everything the
-   * surface derives from the document is rebuilt, and the change is shown,
-   * with the readout naming it ("Undid: Change shape style").
+   * since the step may take its element away. Refresh the index and tiles,
+   * then name the change in the readout ("Undid: Change shape style").
    */
   private stepHistory(redo: boolean, step: (doc: InkDocument) => Command | null): void {
     this.parkedText = null;
@@ -23737,7 +23728,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.refreshTypedText();
     // What was selected may have moved, gone or come back: start afresh.
     this.dropSelection();
-    this.strokeIndex.rebuild(this.doc.pages);
+    this.strokeIndex.afterHistory(this.doc, command);
     this.renderer?.invalidateAll();
     if (this.layoutStale()) this.layout();
     if (command.keepsReading) this.keepReading(place);

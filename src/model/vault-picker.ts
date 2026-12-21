@@ -9,6 +9,8 @@
  * of the files the picker offers.
  */
 
+import { byName } from "./natural-sort";
+
 export interface PickerFolder {
   name: string;
   path: string;
@@ -32,9 +34,6 @@ export interface PickerListing {
   folders: PickerFolder[];
   files: PickerFile[];
 }
-
-const byName = (a: string, b: string): number =>
-  a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
 /** `path` as the picker shows it. */
 export function pickerFile(path: string): PickerFile {

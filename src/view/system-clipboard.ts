@@ -9,7 +9,11 @@
  * here can tell the bubble from a refusal, so both end the same way.
  */
 
+import { InkClipboard } from "../model/clipboard";
 import { cleanPastedText, clipboardHidSomething, pickClipboardType } from "./paste-choice";
+
+/** Editable selection shared by all notebooks in this window. */
+export const clipboard = new InkClipboard();
 
 /** What the system clipboard held, as the press menu pastes it. */
 export type SystemPaste =
@@ -22,15 +26,6 @@ export type SystemPaste =
   /** It could not be read: no API here, a declined bubble, or a refusal. */
   | { kind: "unavailable" };
 
-/** Told each time FineNotes writes text to the system clipboard. */
-const textWritten = new Set<() => void>();
-
-/** Call `listener` whenever {@link writeSystemText} succeeds; returns the unsubscribe. */
-export function onSystemTextWritten(listener: () => void): () => void {
-  textWritten.add(listener);
-  return () => textWritten.delete(listener);
-}
-
 /**
  * Put `text` on the system clipboard. Every copy of text in FineNotes goes
  * through here, so the plugin's own ink clipboard learns it is now the
@@ -42,16 +37,13 @@ export function writeSystemText(text: string): Promise<void> {
   if (!clip || typeof clip.writeText !== "function") {
     return Promise.reject(new Error("No clipboard here"));
   }
+  const version = clipboard.version;
   return clip.writeText(text).then(() => {
-    for (const listener of textWritten) listener();
+    if (clipboard.version === version) clipboard.noteSystemCopy();
   });
 }
 
-/**
- * Empty the system clipboard, without telling {@link onSystemTextWritten}'s
- * listeners: FineNotes' own clipboard stays the fresher one, so a paste
- * after leaving the app still pastes it. Never rejects.
- */
+/** Empty the system clipboard without invalidating the editable selection. */
 export async function clearSystemClipboard(): Promise<boolean> {
   const clip = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
   if (!clip || typeof clip.writeText !== "function") return false;

@@ -7,6 +7,8 @@
  * PURE: no DOM, no Obsidian.
  */
 
+import { byName } from "./natural-sort";
+
 /** The folder of a vault path; "" at the root. */
 export function folderOf(path: string): string {
   const cut = path.lastIndexOf("/");
@@ -26,11 +28,7 @@ export interface ListedNote {
 export function notesIn(notes: readonly ListedNote[], folder: string): ListedNote[] {
   return notes
     .filter((n) => folderOf(n.path) === folder)
-    .sort(
-      (a, b) =>
-        b.edited - a.edited ||
-        a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" }),
-    );
+    .sort((a, b) => b.edited - a.edited || byName(a.title, b.title));
 }
 
 // --- Search -------------------------------------------------------------------

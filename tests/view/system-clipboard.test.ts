@@ -1,37 +1,41 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clearSystemClipboard,
-  onSystemTextWritten,
+  clipboard,
   readSystemClipboard,
   writeSelectionText,
   writeSystemText,
 } from "../../src/view/system-clipboard";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 describe("writeSystemText", () => {
-  it("writes the text and then tells every listener", async () => {
+  it("marks the system clipboard newer after writing text", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const heard = vi.fn();
-    const stop = onSystemTextWritten(heard);
+    const noteCopy = vi.spyOn(clipboard, "noteSystemCopy");
     await writeSystemText("Fourier transform");
     expect(writeText).toHaveBeenCalledWith("Fourier transform");
-    expect(heard).toHaveBeenCalledTimes(1);
-    stop();
-    await writeSystemText("again");
-    expect(heard).toHaveBeenCalledTimes(1);
+    expect(noteCopy).toHaveBeenCalledTimes(1);
   });
 
-  it("tells no one when the write is refused", async () => {
+  it("ignores a text write that finishes after the selection changes", async () => {
+    vi.stubGlobal("navigator", { clipboard: { writeText: async () => undefined } });
+    const noteCopy = vi.spyOn(clipboard, "noteSystemCopy");
+    const pending = writeSystemText("earlier");
+    clipboard.clear();
+    await pending;
+    expect(noteCopy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the editable selection when the write is refused", async () => {
     vi.stubGlobal("navigator", { clipboard: { writeText: () => Promise.reject(new Error("no")) } });
-    const heard = vi.fn();
-    const stop = onSystemTextWritten(heard);
+    const noteCopy = vi.spyOn(clipboard, "noteSystemCopy");
     await expect(writeSystemText("x")).rejects.toThrow();
-    expect(heard).not.toHaveBeenCalled();
-    stop();
+    expect(noteCopy).not.toHaveBeenCalled();
   });
 
   it("rejects where there is no clipboard", async () => {
@@ -88,8 +92,7 @@ describe("writeSelectionText", () => {
 
   it("offers HTML and plain text together without invalidating the editable selection", async () => {
     const write = vi.fn(async () => undefined);
-    const heard = vi.fn();
-    const stop = onSystemTextWritten(heard);
+    const noteCopy = vi.spyOn(clipboard, "noteSystemCopy");
     vi.stubGlobal("navigator", { clipboard: { write } });
     vi.stubGlobal(
       "ClipboardItem",
@@ -97,15 +100,11 @@ describe("writeSelectionText", () => {
         constructor(readonly formats: Record<string, Blob>) {}
       },
     );
-    try {
-      expect(await writeSelectionText(selection, () => true)).toBe(true);
-      const [items] = write.mock.calls[0] as unknown as [{ formats: Record<string, Blob> }[]];
-      expect(await items[0].formats["text/plain"].text()).toBe(selection.text);
-      expect(await items[0].formats["text/html"].text()).toBe(selection.html);
-      expect(heard).not.toHaveBeenCalled();
-    } finally {
-      stop();
-    }
+    expect(await writeSelectionText(selection, () => true)).toBe(true);
+    const [items] = write.mock.calls[0] as unknown as [{ formats: Record<string, Blob> }[]];
+    expect(await items[0].formats["text/plain"].text()).toBe(selection.text);
+    expect(await items[0].formats["text/html"].text()).toBe(selection.html);
+    expect(noteCopy).not.toHaveBeenCalled();
   });
 
   it("writes plain text only where a rich write pastes as nothing (Android)", async () => {
@@ -128,18 +127,13 @@ describe("writeSelectionText", () => {
 });
 
 describe("clearSystemClipboard", () => {
-  it("empties the clipboard without telling the text listeners (the ink stays the fresher copy)", async () => {
+  it("empties the system clipboard without invalidating the editable selection", async () => {
     const writeText = vi.fn(async () => undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const heard = vi.fn();
-    const stop = onSystemTextWritten(heard);
-    try {
-      expect(await clearSystemClipboard()).toBe(true);
-      expect(writeText).toHaveBeenCalledWith("");
-      expect(heard).not.toHaveBeenCalled();
-    } finally {
-      stop();
-    }
+    const noteCopy = vi.spyOn(clipboard, "noteSystemCopy");
+    expect(await clearSystemClipboard()).toBe(true);
+    expect(writeText).toHaveBeenCalledWith("");
+    expect(noteCopy).not.toHaveBeenCalled();
   });
 
   it("never rejects", async () => {

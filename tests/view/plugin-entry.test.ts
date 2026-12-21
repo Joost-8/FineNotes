@@ -155,7 +155,13 @@ function fakeApp(
     active: null as unknown,
     on(name: string, callback: (...args: unknown[]) => void) {
       handlers.set(name, [...(handlers.get(name) ?? []), callback]);
-      return { name };
+      return { name, callback };
+    },
+    offref(ref: { name: string; callback: (...args: unknown[]) => void }) {
+      handlers.set(
+        ref.name,
+        (handlers.get(ref.name) ?? []).filter((cb) => cb !== ref.callback),
+      );
     },
     trigger(name: string, ...args: unknown[]) {
       for (const callback of handlers.get(name) ?? []) callback(...args);
@@ -180,6 +186,7 @@ function fakeApp(
     getLeftLeaf: () => new WorkspaceLeaf(),
     getMostRecentLeaf: () => null,
     revealLeaf: () => Promise.resolve(),
+    setActiveLeaf: () => {},
   };
   return {
     workspace,
