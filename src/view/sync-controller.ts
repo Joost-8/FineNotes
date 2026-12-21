@@ -99,7 +99,10 @@ export class SyncController {
     return { doc: loaded, dirtyPages: [], merged: false };
   }
 
-  /** Check WAL journal on clean open and recover any unacknowledged strokes. */
+  /**
+   * Check WAL journal on clean open and recover what was not acknowledged.
+   * `recoveredPages` need saving; the journal stays until that save is done.
+   */
   async recoverJournalOnOpen(
     notebookKey: string,
     doc: InkDocument,
@@ -111,6 +114,8 @@ export class SyncController {
     if (merged.recoveredStrokes > 0) {
       this.log("recovery-hit", `${merged.recoveredStrokes} strokes`);
       new Notice(`Recovered ${merged.recoveredStrokes} unsaved strokes from local backup.`, 8000);
+    } else if (merged.recoveredPages.length > 0) {
+      this.log("recovery-hit", `${merged.recoveredPages.length} pages`);
     } else {
       await this.store.clearJournal(notebookKey);
     }
