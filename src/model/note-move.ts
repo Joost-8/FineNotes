@@ -75,7 +75,9 @@ export function moveLines(
   direction: -1 | 1,
 ): { note: TextNote; range: NoteRange } | null {
   const { blocks } = note;
-  let { from, to } = groupAt(blocks, range.start.block);
+  const group = groupAt(blocks, range.start.block);
+  const { from } = group;
+  let { to } = group;
   while (to < range.end.block) to = groupAt(blocks, to + 1).to;
   const first = blocks[0]?.type === "text" && blocks[0].kind === "title" ? 1 : 0;
   if (from < first) return null;
