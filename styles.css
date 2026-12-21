@@ -997,8 +997,8 @@ body:not(.is-mobile) .goodobsidian-view {
 
 /* The eraser's footprint on the page while erasing, so its size is legible.
    A box of whole px on a layer of its own, moved by its transform, with the
-   ring and its halo inside (`eraser-ring.ts`): on an iPad a halo reaching out
-   of the box left its last row behind wherever it had been (FineNotes#570). */
+   ring and its halo inside (`eraser-ring.ts`): a halo reaching out of the box
+   is the likely cause of the lines left behind on an iPad (FineNotes#570). */
 .goodobsidian-eraser-cursor {
   position: absolute;
   top: 0;

@@ -3,8 +3,9 @@
  *
  * The ring moves with every pen event, and what it leaves must be painted
  * again. Its halo used to reach 1.5 px outside its box, so its lowest row
- * could lie on half a CSS px: on an iPad that row stayed behind at every
- * place the ring had been. So the element is a box of whole px with room for
+ * could lie on half a CSS px. In a screenshot from an iPad that row stayed
+ * behind at every place the ring had been; most likely the repaint missed the
+ * half px (not reproduced). So the element is a box of whole px with room for
  * the halo inside it, moved by a transform on a layer of its own (styles.css,
  * `.goodobsidian-eraser-cursor`).
  */
