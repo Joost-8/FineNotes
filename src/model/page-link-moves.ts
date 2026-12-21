@@ -62,7 +62,7 @@ const pageNumber = (target: string): string | undefined =>
 function movedLabel(label: string, from: string, to: string): string {
   const was = pageNumber(from);
   // A spot's words are its own, unless it had none to read and got the page's.
-  const page = from.includes("&") ? /(, page )(\d+)$/ : /(\bpage )(\d+)$/i;
+  const page = from.includes("&", from.indexOf("#")) ? /(, page )(\d+)$/ : /(\bpage )(\d+)$/i;
   return label.replace(page, (whole, word: string, number: string) =>
     number === was ? `${word}${pageNumber(to) ?? number}` : whole,
   );

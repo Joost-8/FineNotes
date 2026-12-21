@@ -241,6 +241,7 @@ import {
   currentPageIndex,
   currentPageIndexInRow,
   layoutPages,
+  nearestRowBox,
   pageSnapIndex,
   pullAddProgress,
   columnScrollRangeX,
@@ -1159,9 +1160,9 @@ export interface InkSurfaceCallbacks {
   onPenShape?: () => void;
   /**
    * Asked before every edit: true refuses it, for a note that must not be
-   * written (the host says why).
+   * written (the host says why, unless asked quietly: a selection only looks).
    */
-  isLocked?: () => boolean;
+  isLocked?: (quiet?: boolean) => boolean;
   /** A press was refused: the board's active layer is locked (the Layers button says so). */
   onLayerLocked?: () => void;
   /** Drawing on a hidden active layer brought it back into view. */
@@ -4325,6 +4326,11 @@ export class InkSurface {
   /** A new stroke id from the surface's own sequence, for strokes a host command adds. */
   newStrokeId(): string {
     return this.strokeIds.next();
+  }
+
+  /** `applyCommand` for a step a menu asks for: not in a protected notebook, which says so. */
+  private applyEdit(command: Command): void {
+    if (!this.callbacks.isLocked?.()) this.applyCommand(command);
   }
 
   applyCommand(command: Command, focusPage?: Page): void {
@@ -14598,12 +14604,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (mode === "lines" && page) {
       // What by line does here: `byLineStart` (canvas/lasso.ts).
       const free = this.insertsFreeSpace(page);
+      // A protected notebook takes no space: there the drag selects.
+      const locked = this.callbacks.isLocked?.(true) === true;
       lines = free ? [] : writingLines(page.backdrop, page.geometry);
       const target = free ? null : spaceTargetAt(lines, page.geometry.width, local.x, local.y);
       const start = byLineStart({
         onText: this.pressSelectsText(box, local),
-        freeSpace: free,
-        inMargin: target !== null,
+        freeSpace: free && !locked,
+        inMargin: target !== null && !locked,
         onLine: lineAt(lines, local.x, local.y) !== null,
       });
       if (start === "text") {
@@ -15520,7 +15528,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // With the pages joined a loop may reach over the join: what it encloses
     // on the page beside this one comes onto this page (nothing moves on
     // screen), as part of whatever the selection does next.
-    if (this.joined && !this.board && !this.callbacks.isLocked?.()) {
+    if (this.joined && !this.board && !this.callbacks.isLocked?.(true)) {
       for (const other of this.eraseTargets(box)) {
         if (other === box) continue;
         const otherPage = this.pageAt(other.index);
@@ -15641,7 +15649,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       }));
       const hit = topImageAt(frames, p, tolerance);
       const view = hit ? this.textBoxInputs.get(`${page.id}:${hit.textBox.id}`) : undefined;
-      if (hit && view && !this.callbacks.isLocked?.()) {
+      if (hit && view && !this.callbacks.isLocked?.(true)) {
         // GoodNotes: the lasso edits text. A tap selects the box with its
         // text options beside it; a second tap types, the lasso in hand.
         this.holdTextBox(view, null, true);
@@ -16765,7 +16773,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       loneBox &&
       boxText &&
       toHand &&
-      !this.callbacks.isLocked?.() &&
+      !this.callbacks.isLocked?.(true) &&
       this.callbacks.canWriteInHand?.(loneBox)
     ) {
       actions.push({
@@ -16928,7 +16936,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         sel.equations,
       ].flatMap((list) => (list ?? []).map((element) => element.id));
       const move = (target: string): void =>
-        this.applyCommand(new MoveToLayer(sel.pageId, ids, target));
+        this.applyEdit(new MoveToLayer(sel.pageId, ids, target));
       actions.push(...moveToLayerActions(board, this.boardLayers.activeOf(board), move));
     }
     // Turn into › stands with Ask AI and Correct, what the ink can be asked
@@ -16997,7 +17005,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         group: "link",
         run: () => {
           const commands = held.map((task) => new SetTask(page, task.id, null));
-          this.applyCommand(new CompositeCommand(t("surface.command.removeTask"), commands));
+          this.applyEdit(new CompositeCommand(t("surface.command.removeTask"), commands));
         },
       });
     }
@@ -17069,7 +17077,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => {
           const commands = linkStrokes(this.doc, page, ids, null);
           if (commands.length > 0)
-            this.applyCommand(new CompositeCommand(t("surface.command.removeLink"), commands));
+            this.applyEdit(new CompositeCommand(t("surface.command.removeLink"), commands));
         },
       });
     }
@@ -17245,11 +17253,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
           context: index >= 0 ? this.pageWords(index) : undefined,
           at,
           onInsert:
-            index >= 0 && below && !this.callbacks.isLocked?.()
+            index >= 0 && below && !this.callbacks.isLocked?.(true)
               ? (out) => this.addPastedText(index, below, out)
               : undefined,
           onReplace:
-            textBox && !this.callbacks.isLocked?.()
+            textBox && !this.callbacks.isLocked?.(true)
               ? (out) => this.replaceTextBoxText(pageId, textBox.id, out)
               : undefined,
         });
@@ -24044,6 +24052,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * iPadOS raises the keyboard only for a focus made during a user gesture.
    */
   private startCellEdit(pageId: string, table: TableElement, cell: CellRef): void {
+    if (this.callbacks.isLocked?.()) return;
     const previous = this.cellEdit;
     if (previous) this.commitCellEdit();
     else {
@@ -25173,22 +25182,6 @@ function frameAt<T extends { x: number; y: number; w: number; h: number }>(
 /** The topmost graph whose frame holds `p` (page px), or null. */
 function graphAt(page: Page, p: Pt): GraphElement | null {
   return frameAt(page.graphs ?? [], p);
-}
-
-/** The index of the row box nearest layout x `x` (inside one, or the closer edge). */
-function nearestRowBox(boxes: readonly PageBox[], x: number): number {
-  let best = -1;
-  let bestAway = Infinity;
-  for (let i = 0; i < boxes.length; i++) {
-    const box = boxes[i];
-    if (box.parked) continue;
-    const away = x < box.x ? box.x - x : x > box.x + box.width ? x - box.x - box.width : 0;
-    if (away < bestAway) {
-      bestAway = away;
-      best = i;
-    }
-  }
-  return best;
 }
 
 /**

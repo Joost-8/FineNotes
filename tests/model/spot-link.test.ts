@@ -160,6 +160,9 @@ describe("readers of page links", () => {
     const link = (page: number, words: string): string =>
       `[[Biology.notebook#page=${page}&at=9,8,7,6&id=ab.14|${words}]]`;
     expect(movePageLinks(link(2, "Biology, page 2"), cover, own)).toBe(link(3, "Biology, page 3"));
+    // An "&" in the notebook's name makes no spot of a plain page link.
+    const named = (page: number): string => `[[R&D.notebook#page=${page}|see page ${page}]]`;
+    expect(movePageLinks(named(2), cover, () => true)).toBe(named(3));
     // Words from the page itself are not the link's to change.
     expect(movePageLinks(link(2, "see page 2"), cover, own)).toBe(link(3, "see page 2"));
     expect(movePageLinks(link(2, "Biology, page 14"), cover, own)).toBe(

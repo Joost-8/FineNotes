@@ -158,5 +158,8 @@ describe("showFoundSpot", () => {
       "The place this link leads to is no longer in the notebook.",
     ]);
     expect(s.goToPage).not.toHaveBeenCalled();
+    // A notebook just opened still goes to the page it was left on.
+    showFoundSpot(s as unknown as InkSurface, { index: null, rect: null }, 11);
+    expect(s.goToPage).toHaveBeenCalledWith(11);
   });
 });

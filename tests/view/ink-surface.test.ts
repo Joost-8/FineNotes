@@ -1631,6 +1631,45 @@ describe("selecting by line", () => {
   });
 });
 
+describe("a pen press in a protected notebook", () => {
+  /** What a press with `tool` comes to: the gestures that began. */
+  function press(tool: string, locked: boolean) {
+    const began: string[] = [];
+    const down = () => void began.push(tool);
+    const surface = surfaceWith({
+      toolState: { tool },
+      pressTool: null,
+      callbacks: { isLocked: () => locked },
+      doc: documentOf(page("p1", [])),
+      pageLayout: { boxes: [{ index: 0, x: 0, y: 0, width: 800, height: 1000 }] },
+      clock: () => 0,
+      cropping: null,
+      heldText: null,
+      cellEdit: null,
+      flushPendingLasso: () => {},
+      dropEmptyLasso: () => {},
+      settlePendingReturn: () => {},
+      dismissUsedSelection: () => false,
+      deselectImage: () => {},
+      clearSelection: () => {},
+      editingTextView: () => null,
+      gestureOf: () => ({ down }),
+    });
+    run(surface, "penDown", { x: 100, y: 100, pressure: 0.5, tiltX: 0, tiltY: 0 });
+    return began;
+  }
+
+  it("still selects with the lasso, so that a link can be copied", () => {
+    expect(press("select", true)).toEqual(["select"]);
+  });
+
+  it("draws and erases nothing", () => {
+    expect(press("pen", true)).toEqual([]);
+    expect(press("eraser", true)).toEqual([]);
+    expect(press("pen", false)).toEqual(["pen"]);
+  });
+});
+
 describe("insert space from the margin", () => {
   async function marginDrag(dy: number, inkAbove = false, locked = false) {
     const { writingLines } = await import("../../src/canvas/backdrop");
@@ -2079,6 +2118,16 @@ describe("handwritten links", () => {
     expect(l.opened).toEqual(["Signals#FIR"]);
     acts[2].run?.();
     expect(l.p.links).toBeUndefined();
+  });
+
+  it("removes no link in a protected notebook", () => {
+    const l = linked();
+    l.surface.callbacks = { ...(l.surface.callbacks as State), isLocked: () => true };
+    l.actions(["fir"])
+      .find((a) => a.id === "unlink")
+      ?.run?.();
+    expect(l.applied).toEqual([]);
+    expect(l.p.links).toBeDefined();
   });
 
   it("offers nothing without a host to ask, or without ink", () => {

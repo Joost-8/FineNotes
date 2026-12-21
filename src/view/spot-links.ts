@@ -56,9 +56,18 @@ export function copySpotLink(
   );
 }
 
-/** Show where a followed link leads, or say in a line that it is gone. */
-export function showFoundSpot(surface: InkSurface, spot: FoundSpot): void {
-  if (spot.index === null) new Notice(t("view.link.spotGone"));
-  else if (spot.rect) surface.showSpot(spot.index, spot.rect);
+/**
+ * Show where a followed link leads, or say in a line that it is gone: then
+ * the notebook opens on page `otherwise`, where it was left.
+ */
+export function showFoundSpot(
+  surface: InkSurface,
+  spot: FoundSpot,
+  otherwise: number | null = null,
+): void {
+  if (spot.index === null) {
+    new Notice(t("view.link.spotGone"));
+    if (otherwise !== null) surface.goToPage(otherwise);
+  } else if (spot.rect) surface.showSpot(spot.index, spot.rect);
   else surface.goToPage(spot.index);
 }

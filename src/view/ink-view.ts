@@ -534,6 +534,7 @@ import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { findSpot, spotInThisNotebook } from "../model/spot-link";
 import { copySpotLink, showFoundSpot } from "./spot-links";
+import { loadLastPages, saveLastPages } from "./last-pages-store";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
 import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
@@ -652,11 +653,8 @@ import { SavedPenModal } from "./saved-pen-modal";
 import { PANEL_SLIDE_MS, type PageSnapshot } from "./motion";
 import {
   type BoardSpot,
-  type LastPages,
   forgetInLastPages,
-  LAST_PAGES_KEY,
   lastPageIndex,
-  parseLastPages,
   rememberPage,
   renameInLastPages,
   reopenBoards,
@@ -5554,7 +5552,7 @@ export class InkView extends TextFileView {
           if (this.surface) this.plugin.offerShapeHint(this.surface);
           this.noteUse("shape.hold");
         },
-        isLocked: () => this.isProtected(),
+        isLocked: (quiet) => (quiet === true ? this.isReadingOnly() : this.isProtected()),
         onLayerLocked: () => this.layersHost.refused(),
         onLayerShown: () => this.layersHost.shown(),
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
@@ -6668,8 +6666,13 @@ export class InkView extends TextFileView {
     const back = this.pendingPageIndex;
     const targetPageId = this.pendingPageId;
     if (!fresh && subpath === null && back === null && targetPageId === null) return;
+    // A link names a page of the notes, never one of a PDF's tab.
+    if (subpath !== null) this.showTab(NOTES_TAB);
+    // Page files read, but not on the surface yet: their pages are the ones to look in.
+    const unshown = !this.onPdfTab && surface.document !== this.doc;
     // A board not laid out yet has no view to put a spot in either.
-    const unready = surface.surfaceEl.clientHeight === 0 || (this.isBoard && !surface.boardSpot());
+    const unready =
+      unshown || surface.surfaceEl.clientHeight === 0 || (this.isBoard && !surface.boardSpot());
     if (unready && attempt < 20) {
       // Not laid out yet (a new tab): goToPage would scroll by a scale of nothing.
       window.setTimeout(() => this.applyPendingPage(attempt + 1), 50);
@@ -6706,17 +6709,17 @@ export class InkView extends TextFileView {
       surface.showHome();
       // A board file goes back to the board it was left on, where it was
       // left, and each of its other boards to where that was (discussion #160).
-      const board = hasBoards(this.doc) ? reopenBoards(this.loadLastPages(), path, pages) : null;
+      const board = hasBoards(this.doc) ? reopenBoards(loadLastPages(this.app), path, pages) : null;
       if (board && subpath === null) {
         surface.goToPage(board.index);
         surface.restoreBoardSpots(board.others);
         if (board.spot) surface.showBoardSpot(board.spot);
       } else {
         boardSpots = board?.others ?? null;
-        index ??= lastPageIndex(this.loadLastPages(), path, pages);
+        index ??= lastPageIndex(loadLastPages(this.app), path, pages);
       }
     }
-    if (spot) showFoundSpot(surface, spot);
+    if (spot) showFoundSpot(surface, spot, index);
     else if (region) surface.showRegion(region.index, region.region);
     else if (index !== null) {
       surface.goToPage(index);
@@ -6738,21 +6741,6 @@ export class InkView extends TextFileView {
   }
 
   // --- Where each notebook was left ---------------------------------------------
-
-  /** This device's map of where each notebook was left (vault-scoped local storage). */
-  private loadLastPages(): LastPages {
-    const raw: unknown = this.app.loadLocalStorage(LAST_PAGES_KEY);
-    if (typeof raw !== "string") return parseLastPages(null);
-    try {
-      return parseLastPages(JSON.parse(raw));
-    } catch {
-      return parseLastPages(null);
-    }
-  }
-
-  private saveLastPages(map: LastPages): void {
-    this.app.saveLocalStorage(LAST_PAGES_KEY, JSON.stringify(map));
-  }
 
   /** The page being read changed: remember it, once the reader settles. */
   private scheduleLastPage(): void {
@@ -6789,16 +6777,17 @@ export class InkView extends TextFileView {
       const mark = kept ? spotAnchor(kept) : undefined;
       boards[id] = { ...other, ...(mark ? { anchor: mark } : {}) };
     }
-    this.saveLastPages(
-      rememberPage(this.loadLastPages(), path, page.id, index, Date.now(), spot, boards),
+    saveLastPages(
+      this.app,
+      rememberPage(loadLastPages(this.app), path, page.id, index, Date.now(), spot, boards),
     );
   }
 
   /** A note was renamed or deleted: its remembered page follows it, or goes. */
   private lastPageFileMoved(from: string, to: string | null): void {
-    const map = this.loadLastPages();
+    const map = loadLastPages(this.app);
     const next = to === null ? forgetInLastPages(map, from) : renameInLastPages(map, from, to);
-    if (next !== map) this.saveLastPages(next);
+    if (next !== map) saveLastPages(this.app, next);
     const tabs = this.loadLastTabs();
     const nextTabs = to === null ? forgetTab(tabs, from) : renameInLastTabs(tabs, from, to);
     if (nextTabs !== tabs) this.saveLastTabs(nextTabs);
@@ -10382,6 +10371,12 @@ export class InkView extends TextFileView {
       if (pages.length > 0) void this.addPdfOutline(surface, path, item.bytes, pages);
     }
     return true;
+  }
+
+  /** `isProtected` without a word, for what only looks (a selection, its menu). */
+  private isReadingOnly(): boolean {
+    if (this.devicePagesSyncing() || this.guard.locked || isReadOnly(this.doc)) return true;
+    return isReadOnly(this.surface?.document ?? this.doc);
   }
 
   /**
