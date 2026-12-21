@@ -531,7 +531,8 @@ following it with a smooth falloff, the kind kept (pieces included). An `arc`
 (#556, `src/ink/arc-edit.ts`) has a ring on each end, which bends its own
 side only, one in the middle, which carries both, and a dot on each side,
 which moves both sides as mirror images; the kind is kept. With the middle as
-far from both ends, the curve is made its own mirror image. Anything
+far from both ends, the curve is made its own mirror image (a dragged end's
+side takes after the other, which stays). Anything
 else with more than 12 vertices gets none. A whole arrow (its six-point layout, checked) has two, its
 tail and tip, and its head follows the shaft. Dragging a corner of a whole
 `rect` or `diamond` makes it a `polygon`; every other kind keeps its kind.

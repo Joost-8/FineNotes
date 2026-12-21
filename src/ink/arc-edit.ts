@@ -14,14 +14,15 @@
  * sides stay parabolas.
  *
  * When the middle is as far from one end as from the other, the curve is
- * made its own mirror image. {@link evenSpot} pulls a ring to such a place
- * when it is dropped near one.
+ * made its own mirror image: a dragged end's side takes after the other, which
+ * still does not move; the middle's meet half way. {@link evenSpot} pulls a
+ * ring to such a place when it is dropped near one.
  *
  * PURE: no DOM. Outputs are fresh arrays.
  */
 
 import { POINT_STRIDE } from "../model/document";
-import { evenSides } from "./bow-fit";
+import { evenSides, mirrorImage } from "./bow-fit";
 import type { HandleLook, Pt } from "./connector-edit";
 
 /** The handles of an open curve, in order along it: end, dot, middle, dot, end. */
@@ -134,7 +135,9 @@ export function dragArc(
   for (let i = 0; i < count; i++) {
     points.push({ x: out[i * POINT_STRIDE], y: out[i * POINT_STRIDE + 1] });
   }
-  evenSides(points).forEach((p, i) => {
+  const image = handle === FIRST || handle === LAST ? mirrorImage(points) : evenSides(points);
+  image.forEach((p, i) => {
+    if ((handle === FIRST && 2 * i >= last) || (handle === LAST && 2 * i <= last)) return;
     out[i * POINT_STRIDE] = round2(p.x);
     out[i * POINT_STRIDE + 1] = round2(p.y);
   });

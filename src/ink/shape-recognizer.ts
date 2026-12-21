@@ -2414,8 +2414,13 @@ const ARC_MAX_BACKTRACK = 0.12;
 const ARC_SNAP_DEG = 15;
 /** Bow (a U, a parabola): RMS distance from the ink over the box's diagonal at zero confidence. */
 const BOW_MAX_ERR = 0.1;
-/** Bow: taken over a sure circle when its distance from the ink is under this share of the circle's. */
-const BOW_MUCH_NEARER = 0.4;
+/**
+ * Bow: taken over a sure circle that stands this far off the ink (RMS over the
+ * diagonal), when nearer to it by {@link BOW_NEARER}. Measured (2026-12-21):
+ * pencilled parts of a circle 0.002 to 0.009, U's as high as wide 0.022 and up.
+ */
+const CIRCLE_OFF_INK = 0.01;
+const BOW_NEARER = 0.8;
 /** Sector: within this of a multiple of 15°, the angle is made exactly that. */
 const SECTOR_FINE_SNAP_DEG = 4;
 /** Arc and sector: an end within this of an axis (after the turn is snapped) is put on it. */
@@ -2622,7 +2627,7 @@ function arcCandidate(
 /**
  * An open curve: part of a circle, or a bow that is not (a U, a parabola:
  * `ink/bow-fit`, FineNotes#556). The circle keeps what it takes surely,
- * unless the bow is far nearer the ink.
+ * unless it stands off the ink and the bow does not.
  */
 function openCurveCandidate(
   points: readonly Pt[],
@@ -2636,7 +2641,8 @@ function openCurveCandidate(
   if (!bow) return circle;
   if (circle && circle.confidence >= SNAP_MIN_CONFIDENCE) {
     const fit = fitArcCircle(points);
-    if (fit && bow.rms > BOW_MUCH_NEARER * fit.err * fit.r) return circle;
+    const off = fit ? fit.err * fit.r : 0;
+    if (off < CIRCLE_OFF_INK * diag || bow.rms > BOW_NEARER * off) return circle;
   }
   const tolerance = BOW_MAX_ERR * curvatureToleranceMultiplier(curvatureThreshold);
   const confidence = clamp01(1 - bow.rms / diag / tolerance);

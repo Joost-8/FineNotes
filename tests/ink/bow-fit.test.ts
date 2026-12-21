@@ -9,20 +9,20 @@ import { arcHandlesAt } from "../../src/ink/arc-edit";
 import { recognizeShape } from "../../src/ink/shape-recognizer";
 import { arc, pencilInk, polyline, rotate } from "./ink-synth";
 
-/** y = x², `h` high and `w` to either side, opening up. */
-function parabola(w: number, h: number): Pt[] {
+/** y = x², `h` high and `w` to the left, opening up; `right` as far to the right. */
+function parabola(w: number, h: number, right = w): Pt[] {
   return Array.from({ length: 81 }, (_, i) => {
-    const t = i / 40 - 1;
+    const t = -1 + ((1 + right / w) * i) / 80;
     return { x: 300 + w * t, y: 300 + h * (1 - t * t) };
   });
 }
 
-/** A written U: upright legs and a round bottom. */
-function letterU(w: number, h: number): Pt[] {
+/** A written U: upright legs and a round bottom, its right end `lower`. */
+function letterU(w: number, h: number, lower = 0): Pt[] {
   return [
     { x: 300 - w, y: 300 },
     ...arc(300, 300 + h - w, w, w, 180, -180, 40),
-    { x: 300 + w, y: 300 },
+    { x: 300 + w, y: 300 + lower },
   ];
 }
 
@@ -43,6 +43,22 @@ const xy = (pts: readonly number[]): Pt[] =>
 
 const held = (points: readonly Pt[], seed: number): ReturnType<typeof recognizeShape> =>
   recognizeShape(pencilInk(points, seed, { hook: seed % 2 ? 7 : 0 }), { held: true });
+
+/** The furthest `points` get from the line `from` they were drawn along. */
+function offLine(points: readonly Pt[], from: readonly Pt[]): number {
+  const near = (p: Pt): number => {
+    let best = Infinity;
+    for (let i = 1; i < from.length; i++) {
+      const [a, b] = [from[i - 1], from[i]];
+      const [dx, dy] = [b.x - a.x, b.y - a.y];
+      const along = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
+      const f = Math.max(0, Math.min(1, along));
+      best = Math.min(best, Math.hypot(a.x + dx * f - p.x, a.y + dy * f - p.y));
+    }
+    return best;
+  };
+  return Math.max(...points.map(near));
+}
 
 /** How far the curve is from its own mirror image across the upright line half way between its ends. */
 function unevenness(points: readonly Pt[]): number {
@@ -91,6 +107,62 @@ describe("a held U or parabola", () => {
     const at = arcHandlesAt(result.pts)!;
     expect(at[4]).toBeCloseTo((at[0] + at[8]) / 2, 1);
     expect(at[5]).toBeCloseTo(Math.max(...p.map((q) => q.y)), 1);
+  });
+
+  // y = x² from -4 to 4 is twice as high as wide: as sharp at its tip as a V.
+  it.each([
+    [40, 160],
+    [60, 240],
+    [40, 240],
+    [60, 300],
+  ])("snaps a narrow parabola: %i to each side and %i high", (w, h) => {
+    const points = parabola(w, h);
+    for (let seed = 1; seed <= 8; seed++) {
+      const result = held(points, seed);
+      expect(result?.kind).toBe("arc");
+      expect(offLine(xy(result!.pts), points)).toBeLessThan(10);
+    }
+  });
+
+  it("snaps a parabola with one short side, its middle handle at the vertex", () => {
+    const points = parabola(90, 220, 45);
+    for (let seed = 1; seed <= 8; seed++) {
+      const result = held(points, seed);
+      expect(result?.kind).toBe("arc");
+      const at = arcHandlesAt(result!.pts)!;
+      expect(Math.abs(at[4] - 300)).toBeLessThan(8);
+    }
+  });
+
+  it.each([
+    [50, 100],
+    [80, 160],
+    [80, 180],
+    [150, 300],
+  ])("a U %i to each side and %i high keeps its mouth: no horseshoe", (w, h) => {
+    const points = letterU(w, h);
+    for (let seed = 1; seed <= 8; seed++) {
+      const p = xy(held(points, seed)!.pts);
+      expect(Math.abs(p[p.length - 1].x - p[0].x - 2 * w)).toBeLessThan(6);
+      expect(offLine(p, points)).toBeLessThan(0.035 * Math.hypot(2 * w, h));
+    }
+  });
+
+  it("one end drawn a little lower: level, and still on the ink", () => {
+    for (const lower of [5, 10, 15]) {
+      for (const points of [
+        parabola(80, 240, 80 * Math.sqrt(1 - lower / 240)),
+        letterU(80, 240, lower),
+      ]) {
+        for (let seed = 1; seed <= 8; seed++) {
+          const p = xy(held(points, seed)!.pts);
+          expect(p[0].y).toBeCloseTo(p[p.length - 1].y, 1);
+          // Half of what the ends differ by, and the fit's own few px.
+          expect(offLine(p, points)).toBeLessThan(lower / 2 + 9);
+          expect(Math.abs((p[0].x + p[p.length - 1].x) / 2 - 300)).toBeLessThan(5);
+        }
+      }
+    }
   });
 
   it("levels one drawn a few degrees off, and leaves one that leans", () => {
@@ -157,13 +229,12 @@ describe("what is not one, held", () => {
       for (let i = 0; i + 1 < flat.length; i += 2) pts.push(flat[i], flat[i + 1], 0.5);
       if (recognizeShape(pts, { held: true })?.kind === "arc") taken[letter]++;
     }
-    // Of 30 each. Eleven of the U's end in a cursive tail, so are none. The
-    // V's taken are drawn round, with curved legs: a U but for the name; every
-    // one with a point is refused. The six L's have a round corner; the circle
-    // fit took three of them before there was a bow.
+    // Of 30 each. The U's left out end in a cursive tail. The
+    // V's taken are drawn round, or curved enough to be a parabola. The L's
+    // have a round corner; the circle fit took three before there was a bow.
     expect(taken.U).toBeGreaterThanOrEqual(16);
-    expect(taken.V).toBeLessThanOrEqual(6);
-    expect(taken.L).toBeLessThanOrEqual(6);
+    expect(taken.V).toBeLessThanOrEqual(8);
+    expect(taken.L).toBeLessThanOrEqual(7);
   });
 
   it("nothing at all of a dot or a line", () => {
@@ -183,7 +254,7 @@ function arcs(): Pt[] {
 }
 
 describe("evenSides", () => {
-  it("makes a curve its own mirror image, its ends as far apart, and leaves an even one", () => {
+  it("makes a curve its own mirror image, its ends staying, and leaves an even one", () => {
     const crooked = [
       { x: 0, y: 0 },
       { x: 10, y: 40 },

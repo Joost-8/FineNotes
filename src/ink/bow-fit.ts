@@ -3,9 +3,10 @@
  * people draw for a graph. The circle fit refuses them, because they turn
  * tightly at the bottom and hardly at all up the legs.
  *
- * A bow turns one way only, tightly nowhere but at its bottom, and *both its
- * legs curve*. The last is what tells a narrow parabola from a V: they turn
- * as sharply at the tip, but a V's legs are straight.
+ * What tells a narrow parabola from a V is not the tip, which turns as
+ * sharply, but the whole: a parabola lies on the ink of one and not of the
+ * other. Anything else must turn one way only, tightly nowhere but at its
+ * bottom, with *both its legs curved*.
  *
  * The clean curve is a parabola where one fits (as every curve is in
  * Goodnotes), else a cubic, which also follows a U with upright legs. One
@@ -57,7 +58,16 @@ const PARABOLA_BOW_SHARE = 0.6;
 const MIN_LEG_RATIO = 0.55;
 /** The clean curve is as long as the ink, within this share: a fit that loops is none. */
 const LENGTH_TOLERANCE = 0.12;
-/** A parabola this near the ink (RMS over the diagonal) is preferred to the closer cubic. */
+/**
+ * A parabola this near the ink (RMS over the diagonal) is what was drawn, however
+ * narrow. Measured (2026-12-21): pencilled parabolas up to six times as high as
+ * half wide 0.005 to 0.012; V's with a tip of any radius under a quarter of
+ * their half width 0.012 and up; 3 in 100 of the written V's (UJI) under it.
+ */
+const SURE_PARABOLA_RMS = 0.012;
+/** ...if its shorter leg is at least this share of the longer (y = x² from -1 to 2 is). */
+const SURE_MIN_LEG_RATIO = 0.2;
+/** A parabola this near the ink is preferred to the closer cubic. */
 const PARABOLA_MAX_RMS = 0.015;
 /** Evening the two sides may move no point more than this share of the diagonal. */
 const EVEN_MAX_SHIFT = 0.06;
@@ -258,6 +268,9 @@ function levelTurn(d: Pt): number {
  * half way through its turn.
  */
 function bottomOf(controls: readonly Pt[]): number {
+  // A parabola's own axis says it, however unlike its legs are.
+  const [p0, p1, p2] = controls;
+  const axis = { x: p0.x - 2 * p1.x + p2.x, y: p0.y - 2 * p1.y + p2.y };
   const start = slope(controls, 0);
   const end = slope(controls, 1);
   const la = Math.hypot(start.x, start.y) || 1;
@@ -269,6 +282,7 @@ function bottomOf(controls: readonly Pt[]): number {
   };
   // Upright legs cancel out: the ends' own line then says it.
   if (Math.hypot(along.x, along.y) < 0.2) along = chord;
+  if (controls.length === 3) along = { x: axis.y, y: -axis.x };
   const turn = levelTurn(along);
   const c = Math.cos(turn);
   const s = Math.sin(turn);
@@ -287,37 +301,77 @@ function bottomOf(controls: readonly Pt[]): number {
 }
 
 /**
- * The open curve `points`, its samples matched end for end, made the same on
- * both sides of the line half way between its ends: each point goes half way
- * to the mirror image of its opposite. Fresh points; the ends keep their distance.
+ * The mirror image of the open curve `points`, its samples matched end for
+ * end, across the line half way between its ends; or, with `along`, across
+ * the line square to that where the image is nearest the curve.
  */
-export function evenSides(points: readonly Pt[]): Pt[] {
-  const last = points.length - 1;
-  const [a, b] = [points[0], points[last]];
-  const len = dist(a, b);
+export function mirrorImage(points: readonly Pt[], along?: Pt): Pt[] {
+  const [a, b] = [points[0], points[points.length - 1]];
+  const way = along ?? { x: b.x - a.x, y: b.y - a.y };
+  const len = Math.hypot(way.x, way.y);
   if (!(len > 0)) return points.map((p) => ({ ...p }));
-  const u = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
-  const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  return points.map((p, i) => {
-    const q = points[last - i];
-    const off = 2 * ((q.x - mid.x) * u.x + (q.y - mid.y) * u.y);
-    return { x: (p.x + q.x - off * u.x) / 2, y: (p.y + q.y - off * u.y) / 2 };
+  const u = { x: way.x / len, y: way.y / len };
+  const at = (p: Pt): number => p.x * u.x + p.y * u.y;
+  const middle = along
+    ? points.reduce((sum, p) => sum + at(p), 0) / points.length
+    : (at(a) + at(b)) / 2;
+  return points.map((_, i) => {
+    const q = points[points.length - 1 - i];
+    const off = 2 * (at(q) - middle);
+    return { x: q.x - off * u.x, y: q.y - off * u.y };
   });
 }
 
-/** Evened when that hardly moves it, and turned about its middle when nearly level or upright. */
+/** The curve made the same on both sides: each point half way to its {@link mirrorImage}. */
+export function evenSides(points: readonly Pt[], along?: Pt): Pt[] {
+  return mirrorImage(points, along).map((q, i) => ({
+    x: (points[i].x + q.x) / 2,
+    y: (points[i].y + q.y) / 2,
+  }));
+}
+
+/**
+ * Evened when that hardly moves it: across the upright or the level when its
+ * ends nearly lie so (one end drawn a little higher is the hand's, and turning
+ * the curve to level them would carry it off the ink).
+ */
 function tidied(points: readonly Pt[], diag: number): Pt[] {
-  const even = evenSides(points);
-  if (even.some((p, i) => dist(p, points[i]) > EVEN_MAX_SHIFT * diag)) return [...points];
-  const [a, b] = [even[0], even[even.length - 1]];
-  const turn = levelTurn({ x: b.x - a.x, y: b.y - a.y });
+  const [a, b] = [points[0], points[points.length - 1]];
+  const chord = { x: b.x - a.x, y: b.y - a.y };
+  const turn = levelTurn(chord);
   const c = Math.cos(turn);
   const s = Math.sin(turn);
-  const o = even[(even.length - 1) / 2];
-  return even.map(({ x, y }) => ({
-    x: o.x + (x - o.x) * c - (y - o.y) * s,
-    y: o.y + (x - o.x) * s + (y - o.y) * c,
-  }));
+  const even = evenSides(points, { x: chord.x * c - chord.y * s, y: chord.x * s + chord.y * c });
+  if (even.some((p, i) => dist(p, points[i]) > EVEN_MAX_SHIFT * diag)) return [...points];
+  return even;
+}
+
+/** Not a parabola: the ink is still a bow when it has no corner and both its legs curve and are of a length. */
+function isBow(
+  ink: readonly Pt[],
+  turned: readonly number[],
+  ratio: number,
+  bottom: number,
+): boolean {
+  const total = turned[turned.length - 1];
+  if (ratio < MIN_LEG_RATIO) return false;
+  for (let i = TIP_REACH; i + TIP_REACH <= SAMPLES; i++) {
+    const [a, m, b] = [ink[i - TIP_REACH], ink[i], ink[i + TIP_REACH]];
+    const cross = (m.x - a.x) * (b.y - m.y) - (m.y - a.y) * (b.x - m.x);
+    const dot = (m.x - a.x) * (b.x - m.x) + (m.y - a.y) * (b.y - m.y);
+    if (Math.abs(Math.atan2(cross, dot)) > MAX_TIP_DEG * DEG) return false;
+  }
+  const window = 4;
+  for (let i = 0; i + window < turned.length; i++) {
+    const at = i + (window + HEADING_SPAN) / 2;
+    if (Math.abs(at - bottom) <= BOTTOM_SHARE * SAMPLES + window) continue;
+    if (Math.abs(turned[i + window] - turned[i]) > MAX_SIDE_TURN_DEG) return false;
+  }
+  // The outside of a leg is on the side the whole turns away from.
+  return [ink.slice(0, bottom + 1), ink.slice(bottom)].every(
+    (leg) =>
+      -Math.sign(total) * meanOffset(leg, leg[0], leg[leg.length - 1]) >= legBow(Math.abs(total)),
+  );
 }
 
 /** The bow the ink `drawn` is, or null when it is something else. `diag` is its box's diagonal. */
@@ -334,37 +388,19 @@ export function fitBow(drawn: readonly Pt[], diag: number): BowFit | null {
     if (most - t * way > MAX_BACK_DEG) return null;
   }
 
-  for (let i = TIP_REACH; i + TIP_REACH <= SAMPLES; i++) {
-    const [a, m, b] = [ink[i - TIP_REACH], ink[i], ink[i + TIP_REACH]];
-    const cross = (m.x - a.x) * (b.y - m.y) - (m.y - a.y) * (b.x - m.x);
-    const dot = (m.x - a.x) * (b.x - m.x) + (m.y - a.y) * (b.y - m.y);
-    if (Math.abs(Math.atan2(cross, dot)) > MAX_TIP_DEG * DEG) return null;
-  }
-
   // Its bottom in the ink: the middle of the middle third of its turn.
   const third = total / 3;
   const enter = turned.findIndex((t) => t * way >= third * way);
   const leave = turned.findIndex((t) => t * way >= 2 * third * way);
   const bottom = Math.round((enter + leave + HEADING_SPAN) / 2);
   const legs = [dist(ink[0], ink[bottom]), dist(ink[bottom], ink[SAMPLES])];
-  if (Math.min(...legs) < MIN_LEG_RATIO * Math.max(...legs)) return null;
-
-  const window = 4;
-  for (let i = 0; i + window < turned.length; i++) {
-    const at = i + (window + HEADING_SPAN) / 2;
-    if (Math.abs(at - bottom) <= BOTTOM_SHARE * SAMPLES + window) continue;
-    if (Math.abs(turned[i + window] - turned[i]) > MAX_SIDE_TURN_DEG) return null;
-  }
-
-  // Both legs curve, the way the whole does: the outside is on the side it turns away from.
-  for (const leg of [ink.slice(0, bottom + 1), ink.slice(bottom)]) {
-    if (-way * meanOffset(leg, leg[0], leg[leg.length - 1]) < legBow(Math.abs(total))) {
-      return null;
-    }
-  }
-  if (crosses(ink)) return null;
+  const ratio = Math.min(...legs) / Math.max(...legs);
 
   const parabola = fitCurve(ink, false);
+  const sure =
+    !!parabola && parabola.rms <= SURE_PARABOLA_RMS * diag && ratio >= SURE_MIN_LEG_RATIO;
+  if (!sure && !isBow(ink, turned, ratio, bottom)) return null;
+  if (crosses(ink)) return null;
   const fit = parabola && parabola.rms <= PARABOLA_MAX_RMS * diag ? parabola : fitCurve(ink, true);
   if (!fit) return null;
   const low = bottomOf(fit.controls);

@@ -134,6 +134,15 @@ describe("an open curve's three points", () => {
     expect(unevenness(pts, 300)).toBeLessThan(0.05);
   });
 
+  it("an end that settles takes after the other side, which stays to the digit", () => {
+    const start = dragArc(crooked, arcHandlesAt(crooked)!, 0, { x: 420, y: 420 });
+    const at = arcHandlesAt(start)!;
+    const spot = evenSpot(at, 4, { x: at[0] + 3, y: 2 * at[5] - at[1] + 2 }, 1)!;
+    const next = dragArc(start, at, 4, spot);
+    expect(half(next, 0)).toEqual(half(start, 0));
+    expect(unevenness(next, at[5])).toBeLessThan(0.05);
+  });
+
   it("a dot moves both sides alike, the three rings staying, and it is still a curve", () => {
     const at = arcHandlesAt(even)!;
     for (const [handle, across] of [
