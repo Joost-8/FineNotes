@@ -55,6 +55,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
 - **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.
