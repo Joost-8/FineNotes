@@ -252,6 +252,9 @@ const PHASES = [
   "pointerleave",
 ] as const;
 
+/** A pen silent this long may have lost its pointerup; `penDownAt` then reads false, ms. */
+export const PEN_DOWN_STALE_MS = 1500;
+
 /** `buttons` bit of a pen's barrel (secondary) button. */
 const BARREL_BIT = 2;
 /** `buttons` bit of a pen's eraser end. */
@@ -261,6 +264,10 @@ type Phase = (typeof PHASES)[number];
 export class PointerController {
   /** The pointer drawing the open stroke; null between strokes. */
   private stroke: number | null = null;
+  /** The pen pointer down on the page, or null (hovering does not count). */
+  private penPointer: number | null = null;
+  /** When the pen was last heard touching, ms; a hovering move does not count. */
+  private penDownSeenAt: number | null = null;
   /** A pen has reported a position off the px and device-px grids: this device does not round. */
   private penIsPrecise = false;
   /** A pen position off whole CSS px but on the device-pixel grid was seen ({@link strokeGrid}). */
@@ -352,6 +359,8 @@ export class PointerController {
     this.hover.stop();
     this.taps.stop();
     this.selectBridge.detach();
+    this.penPointer = null;
+    this.penDownSeenAt = null;
     for (const phase of PHASES) this.element.removeEventListener(phase, this.handlers[phase]);
     this.element.removeEventListener(RAW, this.onRaw);
   }
@@ -359,6 +368,15 @@ export class PointerController {
   /** Whether a finger gesture is in progress. */
   get isTouching(): boolean {
     return this.fingers.active;
+  }
+
+  /** The pen pointer is down on the page at time `t` (hovering and stale pointers do not count). */
+  penDownAt(t: number): boolean {
+    return (
+      this.penPointer !== null &&
+      this.penDownSeenAt !== null &&
+      t - this.penDownSeenAt < PEN_DOWN_STALE_MS
+    );
   }
 
   /**
@@ -463,6 +481,7 @@ export class PointerController {
     }
     if (event.pointerType === "pen") {
       this.penLog.note("pointerdown", event);
+      this.penPointer = event.pointerId;
       this.witness.down();
       // The pen touched down: the hovering pass is over, before the press begins.
       this.stopHover(event);
@@ -507,7 +526,15 @@ export class PointerController {
    */
   penElsewhere(event: PointerEvent): void {
     this.notePenReturned(event);
-    if (event.pointerType !== "pen" || this.held !== null) return;
+    if (event.pointerType !== "pen") return;
+    if (
+      (event.type === "pointerup" || event.type === "pointercancel") &&
+      this.penPointer === event.pointerId
+    ) {
+      this.penPointer = null;
+      this.penDownSeenAt = null;
+    }
+    if (this.held !== null) return;
     if (event.type === "pointermove") this.hearHover(event);
     else {
       this.selectBridge.endStroke(event.timeStamp);
@@ -796,7 +823,10 @@ export class PointerController {
 
   private pressed(event: PointerEvent): void {
     this.notePenSeen(event);
-    if (event.pointerType === "pen") this.clicks.landed();
+    if (event.pointerType === "pen") {
+      this.clicks.landed();
+      this.penPointer = event.pointerId;
+    }
     const onlyStylus = this.onlyStylus() && !this.touchTarget(event);
     // The right mouse button opens the page's menu (`contextmenu`); it never draws.
     if (event.pointerType === "mouse" && event.button === 2) {
@@ -1025,6 +1055,10 @@ export class PointerController {
     const id = event.pointerId;
     this.notePenSeen(event);
     if (event.pointerType === "pen") {
+      if (this.penPointer === id) {
+        this.penPointer = null;
+        this.penDownSeenAt = null;
+      }
       this.penLog.note(cancelled ? "pointercancel" : "pointerup", event);
     }
     if (this.held?.pointerId === id) {
@@ -1094,6 +1128,11 @@ export class PointerController {
       // A lift has no button down any more; a hovering pen never had contact.
       if (event.type === "pointerup" || (event.buttons & 1) !== 0)
         this.penTouchedAt = event.timeStamp;
+      if (
+        this.penPointer === event.pointerId &&
+        (event.type === "pointerdown" || !isHovering(event))
+      )
+        this.penDownSeenAt = event.timeStamp;
     }
     this.notePenReturned(event);
   }
