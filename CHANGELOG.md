@@ -10,6 +10,12 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
+- **Links in text notes show their words**, not their address. Aa › Link, or Ctrl+K or Cmd+K, links the selected words to a note or a website; an address pasted over words links them too. A tap opens a link, and the caret beside it shows what it holds.
+- **Callouts and dividers in text notes.** A callout is a tinted box with an icon, for a tip or a warning: Aa has a button for it, and a tap on its icon changes the kind. Type three dashes and Return for a line across the note. Both are Obsidian's own, so they look right there too.
+- **Captions under pictures in text notes**: tap a picture, then the caption button. Obsidian and the note's search know them as well.
+- **Count the words of a text note**: tap the date over it. It stays on until you tap it again.
+- **Move lines in a text note.** Drag a list item by its bullet, number or box, or a heading by its chevron: what is under it comes along. Alt+Up and Alt+Down move any line.
 - **Find and replace in text notes.** The search field (Ctrl+F or Cmd+F) lights every place the note holds the words, in tables and handwriting too, with a count and arrows; Replace changes one or all of them.
 - **Scribble to erase in text notes**, as in a notebook, with the same switch. A shape you hold the pen still on now follows the pen until you lift it, too.
 - **Change a drawing in a text note after you drew it.** The pen's palette has a lasso: draw a loop round some ink, or tap a stroke, to move, size, recolour, copy or delete it. A shape has handles on its sides, a line or an arrow on its ends.

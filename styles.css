@@ -25966,10 +25966,10 @@ button.clickable-icon.finenotes-note-button:disabled {
 /* When the note was last changed: a small strip, centred over the title, as in Apple Notes. */
 .finenotes-note-date {
   width: fit-content;
-  min-height: 16px;
-  margin: 2px auto 14px;
+  margin: 0 auto 12px;
   padding: 2px 10px;
   font-size: 12px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: center;
@@ -26264,6 +26264,218 @@ button.clickable-icon.finenotes-note-button:disabled {
   color: var(--link-color);
   border-bottom: 1px solid color-mix(in srgb, var(--link-color) 45%, transparent);
   cursor: pointer;
+}
+
+/* What a link hides and a formula's source: in the text, taking no room, until the caret is there. */
+.finenotes-note-doc .finenotes-note-syntax {
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+.finenotes-note-doc :is(.is-open, .is-found) > .finenotes-note-syntax {
+  font-size: inherit;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.finenotes-note-formula {
+  cursor: pointer;
+}
+
+.finenotes-note-formula::before {
+  display: inline-block;
+  width: var(--fn-formula-w, 1em);
+  max-width: 100%;
+  height: var(--fn-formula-h, 1em);
+  vertical-align: var(--fn-formula-d, 0);
+  content: "";
+  background-color: currentcolor;
+  -webkit-mask: var(--fn-formula) center / contain no-repeat;
+  mask: var(--fn-formula) center / contain no-repeat;
+}
+
+.finenotes-note-formula:is(.is-open, .is-found) {
+  cursor: text;
+}
+
+.finenotes-note-formula:is(.is-open, .is-found)::before {
+  display: none;
+}
+
+/* A formula on a line of its own: in the middle, a little larger. */
+.finenotes-note-line.is-formula-line:not(.has-open-mark) {
+  padding: 8px 0;
+  font-size: 1.15em;
+  text-align: center;
+}
+
+/* Callouts: quote lines in one tinted box; the first is the title, with the icon before it. */
+.finenotes-note-line[data-callout] {
+  --fn-callout: var(--color-blue);
+  margin-inline: 0;
+  padding: 1px 16px 1px 44px;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--fn-callout) 9%, transparent);
+  border: 0;
+}
+
+.finenotes-note-line[data-callout]:dir(rtl) {
+  padding: 1px 44px 1px 16px;
+}
+
+.finenotes-note-line[data-callout="tip"] {
+  --fn-callout: var(--color-cyan);
+}
+
+.finenotes-note-line[data-callout="success"] {
+  --fn-callout: var(--color-green);
+}
+
+.finenotes-note-line:is([data-callout="question"], [data-callout="warning"]) {
+  --fn-callout: var(--color-orange);
+}
+
+.finenotes-note-line[data-callout="danger"] {
+  --fn-callout: var(--color-red);
+}
+
+.finenotes-note-line[data-callout="example"] {
+  --fn-callout: var(--color-purple);
+}
+
+.finenotes-note-line.is-callout-start {
+  margin-top: 8px;
+  padding-top: 10px;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--fn-callout) 82%, var(--text-normal));
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+
+.finenotes-note-line.is-callout-end {
+  margin-bottom: 8px;
+  padding-bottom: 10px;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+.finenotes-note-line.is-callout-start::before {
+  position: absolute;
+  inset-inline-start: 15px;
+  top: calc(10px + 0.735em - 9.5px);
+  width: 19px;
+  height: 19px;
+  content: "";
+  cursor: pointer;
+  background-color: var(--fn-callout);
+  -webkit-mask: var(--fn-callout-icon) center / contain no-repeat;
+  mask: var(--fn-callout-icon) center / contain no-repeat;
+}
+
+/* Without a title of its own, a callout says what kind it is, as in Obsidian. */
+.finenotes-note-line.is-callout-start.is-blank::after {
+  position: absolute;
+  inset-inline-start: 44px;
+  top: 10px;
+  display: block;
+  pointer-events: none;
+  content: attr(data-callout-name);
+  opacity: 0.7;
+}
+
+/* A line across the note. The room round it is its own, so that a finger can pick it. */
+.finenotes-note-rule {
+  position: relative;
+  height: 25px;
+  margin: 2px 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.finenotes-note-rule::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 12px;
+  height: 1px;
+  content: "";
+  background: var(--background-modifier-border-hover);
+}
+
+.finenotes-note-rule.is-selected::before {
+  top: 11px;
+  height: 3px;
+  background: var(--fn-note-accent);
+  border-radius: 2px;
+}
+
+.finenotes-note-rule > .finenotes-note-island-bar {
+  top: -5px;
+}
+
+/* A picture's caption: a field under it, there only once it says something or is asked for. */
+.finenotes-note-picture {
+  position: relative;
+}
+
+.finenotes-note-doc textarea.finenotes-note-caption {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--fn-caption-h, 32px);
+  min-height: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+  text-align: center;
+  resize: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.finenotes-note-date[role="button"] {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The pill is slim; a finger gets a little room above and below it. */
+.finenotes-note-date[role="button"]::after {
+  position: absolute;
+  inset: -8px 0;
+  content: "";
+}
+
+/* Where a link goes: the notes that match, under the field. */
+.finenotes-note-link-names {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+button.clickable-icon.finenotes-note-link-name {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 15px;
+  color: var(--text-normal);
+  text-align: start;
+}
+
+.finenotes-note-link-wrong {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-error);
+}
+
+.finenotes-note-link-wrong.is-hidden {
+  display: none;
 }
 
 /* Typing [[: the vault's notes that match, under the caret. */
@@ -26741,6 +26953,7 @@ button.clickable-icon.finenotes-note-button:disabled {
 }
 
 .finenotes-note-ink.is-selected > .finenotes-note-island-bar,
+.finenotes-note-rule.is-selected > .finenotes-note-island-bar,
 .finenotes-note-image.is-selected > .finenotes-note-island-bar,
 .finenotes-note-raw.is-selected > .finenotes-note-island-bar {
   display: flex;
@@ -26753,7 +26966,7 @@ button.clickable-icon.finenotes-note-island-button {
   width: 34px;
   height: 34px;
   padding: 0;
-  color: var(--text-error);
+  color: var(--text-normal);
   background: var(--fn-note-glass);
   border: 1px solid var(--background-modifier-border);
   border-radius: 50%;
@@ -26763,6 +26976,14 @@ button.clickable-icon.finenotes-note-island-button {
 }
 
 /* A section lifted to move it, and the line that shows where it will land. */
+.finenotes-note-line.is-lifted,
+.finenotes-note-rule.is-lifted {
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.75;
+  transform: translateY(var(--fn-lift, 0));
+}
+
 .finenotes-note-ink.is-lifted,
 .finenotes-note-image.is-lifted,
 .finenotes-note-raw.is-lifted {
@@ -26773,7 +26994,8 @@ button.clickable-icon.finenotes-note-island-button {
   transition: box-shadow 0.2s ease;
 }
 
-.finenotes-note-scroll.is-moving {
+.finenotes-note-scroll.is-moving,
+.finenotes-note-scroll.is-moving .finenotes-note-doc {
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
@@ -27493,8 +27715,9 @@ button.clickable-icon.finenotes-note-style.is-active {
   transform: translateY(var(--fn-lift, 0)) scale(1.015);
 }
 
-button.clickable-icon.finenotes-note-island-button.is-edit {
-  color: var(--text-normal);
+/* Red is for what takes something away. */
+button.clickable-icon.finenotes-note-island-button.is-delete {
+  color: var(--text-error);
 }
 
 /* Text notes: what a search found. Typed words are tinted as Obsidian tints a
@@ -27510,6 +27733,12 @@ button.clickable-icon.finenotes-note-island-button.is-edit {
   background-color: #ffa62b;
 }
 
+.finenotes-note-image.is-search-hit {
+  outline: 2px solid var(--text-highlight-bg);
+  outline-offset: 4px;
+}
+
+.finenotes-note-image.is-search-hit.is-current-hit,
 .finenotes-note-ink.is-search-hit.is-current-hit,
 .finenotes-note-ink.is-current-hit {
   outline: 2px solid #ffa62b;

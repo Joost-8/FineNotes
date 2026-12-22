@@ -72,7 +72,7 @@ export class NoteExtras {
   }
 
   /** The attach button's menu: a picture, or a recording. Call inside the tap. */
-  attachMenu(anchor: HTMLElement, pickPicture: () => void): void {
+  attachMenu(anchor: HTMLElement, pickPicture: () => void, addEquation: () => void): void {
     const menu = new Menu();
     menu.addItem((item) =>
       item.setTitle(t("notebooks.note.addPicture")).setIcon("image").onClick(pickPicture),
@@ -83,6 +83,9 @@ export class NoteExtras {
         .setTitle(t(recording ? "ai.audio.stopRecording" : "ai.audio.recordAudio"))
         .setIcon(recording ? "square" : "mic")
         .onClick(() => this.recordings.toggle()),
+    );
+    menu.addItem((item) =>
+      item.setTitle(t("surface.equation.title")).setIcon("sigma").onClick(addEquation),
     );
     const at = anchor.getBoundingClientRect();
     menu.showAtPosition({ x: at.left, y: at.bottom + 6 });

@@ -14,10 +14,14 @@
 import { DEFAULT_HIGHLIGHTER_ALPHA } from "../constants";
 import { drawSyntheticRules, paperTheme } from "../canvas/backdrop";
 import { paintInk, penFor } from "../canvas/renderer";
+import { equationLayout, paintLayout } from "../canvas/equation-paint";
 import { paintGraph } from "../canvas/graph-paint";
+import type { MathLayout } from "../canvas/math-layout";
 import { inkRuns } from "../ink/freehand";
 import type { Stroke } from "../model/document";
 import { makeGraph } from "../model/graph-element";
+import { calloutLines, type CalloutLook } from "../model/note-callout";
+import { FORMULA_SIGNS, formulaIndex, shownRuns } from "../model/note-shown";
 import { rowLineCount } from "../model/note-table";
 import { noteGraphHeight } from "./note-graph";
 import {
@@ -86,6 +90,13 @@ const MONO_INSET = 14;
 /** Room round a handwriting section or a picture. */
 const SECTION_GAP = 8;
 const RAW_HEIGHT = 34;
+const RULE_HEIGHT = 25;
+/** A picture's caption: its text and the room above it. */
+const CAPTION: KindStyle = { size: 14, weight: 400, lineHeight: 20, before: 0, after: 0 };
+const CAPTION_GAP = 6;
+/** A callout's lines sit in one tinted box, as the note shows them. */
+const CALLOUT_PAD = 8;
+const CALLOUT_TEXT = 16;
 const LIST_INDENT = 26;
 const LIST_TEXT = 30;
 const QUOTE_TEXT = 16;
@@ -97,6 +108,7 @@ export interface NotePagePalette {
   faint: string;
   accent: string;
   code: string;
+  rule: string;
 }
 
 export const DEFAULT_PALETTE: NotePagePalette = {
@@ -105,6 +117,7 @@ export const DEFAULT_PALETTE: NotePagePalette = {
   faint: "#a3a3a3",
   accent: "#7c5cff",
   code: "#f2f2f3",
+  rule: "#d6d6d8",
 };
 
 export interface NoteFonts {
@@ -147,6 +160,12 @@ type Laid =
       block: TextBlock;
       style: KindStyle;
       lines: TextRun[][];
+      /** Each line's height: a tall formula makes its line taller. */
+      heights: number[];
+      formulas: LaidFormula[];
+      /** A formula on a line of its own: centred. */
+      alone: boolean;
+      look: CalloutLook | null;
       /** Where the text starts, from the column's left. */
       left: number;
       marker: string | null;
@@ -155,10 +174,64 @@ type Laid =
       padBottom: number;
     }
   | { type: "ink"; block: InkBlock }
-  | { type: "image"; block: ImageBlock; picture: NotePicture }
+  | { type: "image"; block: ImageBlock; picture: NotePicture; caption: TextRun[][] }
+  | { type: "rule" }
   | { type: "table"; rows: readonly (readonly string[])[] }
   | { type: "graph"; block: GraphBlock; height: number }
   | { type: "raw"; text: string };
+
+interface LaidFormula {
+  layout: MathLayout;
+  display: boolean;
+}
+
+/** A callout's first line, and the colour of each look (Obsidian's own, on white paper). */
+const CALLOUT_TITLE: KindStyle = { ...BODY, weight: 650 };
+const CALLOUT_COLOURS: Readonly<Record<CalloutLook, string>> = {
+  note: "#086ddd",
+  tip: "#00a3a3",
+  info: "#086ddd",
+  question: "#c26a00",
+  success: "#089342",
+  warning: "#c26a00",
+  danger: "#d5232f",
+  example: "#7852ee",
+};
+
+/** A line's text with each formula a piece of its own. */
+function pieces(text: string): string[] {
+  return text.split(FORMULA_SIGNS).filter(Boolean);
+}
+
+function formulaOf(piece: string, formulas: readonly LaidFormula[]): LaidFormula | null {
+  return formulas[formulaIndex(piece)] ?? null;
+}
+
+function lineHeight(
+  line: readonly TextRun[],
+  style: KindStyle,
+  formulas: readonly LaidFormula[],
+): number {
+  let height = style.lineHeight;
+  for (const run of line) {
+    for (const piece of pieces(run.text)) {
+      const layout = formulaOf(piece, formulas)?.layout;
+      if (layout) height = Math.max(height, layout.a + layout.d + 6);
+    }
+  }
+  return height;
+}
+
+function isAlone(runs: readonly TextRun[]): boolean {
+  return (
+    formulaIndex(
+      runs
+        .map((run) => run.text)
+        .join("")
+        .trim(),
+    ) >= 0
+  );
+}
 
 /** A table's row height on a page, and the most rows a preview draws. */
 const TABLE_ROW = 30;
@@ -201,29 +274,73 @@ export function layoutNote(
   const measured: MeasuredBlock[] = [];
   const blocks = note.blocks;
   const isMono = (b: NoteBlock | undefined): boolean => b?.type === "text" && b.kind === "mono";
+  const callouts = calloutLines(blocks);
+  const measurer = (style: KindStyle) => (text: string, marks: number) => {
+    ctx.font = font(style, marks, fonts);
+    return ctx.measureText(text).width;
+  };
   blocks.forEach((block, i) => {
     if (block.type === "text") {
-      const style = block.level ? DEEPER[block.level] : (STYLES[block.kind] ?? BODY);
+      const callout = callouts[i];
+      const style = block.level
+        ? DEEPER[block.level]
+        : callout && block.callout
+          ? CALLOUT_TITLE
+          : (STYLES[block.kind] ?? BODY);
       const indent = block.indent ?? 0;
       const left = isList(block.kind)
         ? LIST_TEXT + indent * LIST_INDENT
         : block.kind === "quote"
-          ? QUOTE_TEXT + 2
+          ? callout
+            ? CALLOUT_TEXT
+            : QUOTE_TEXT + 2
           : style.mono
             ? MONO_INSET
             : 0;
-      const width = INK_WIDTH - left - (style.mono ? MONO_INSET : 0);
-      const lines = wrapRuns(block.runs, width, (text, marks) => {
-        ctx.font = font(style, marks, fonts);
-        return ctx.measureText(text).width;
+      const width = INK_WIDTH - left - (style.mono ? MONO_INSET : callout ? CALLOUT_TEXT : 0);
+      // Links by their words, formulas as one letter each, as wide as they are drawn.
+      const shown = style.mono ? { runs: block.runs, formulas: [] } : shownRuns(block);
+      const formulas = shown.formulas.map(({ tex, display }) => {
+        const size = style.size * (display ? 1.2 : 1.05);
+        return { layout: equationLayout(ctx, tex, size), display };
       });
-      const padTop = style.mono && !isMono(blocks[i - 1]) ? MONO_PAD : 0;
-      const padBottom = style.mono && !isMono(blocks[i + 1]) ? MONO_PAD : 0;
-      laid.push({ type: "text", block, style, lines, left, marker: markers[i], padTop, padBottom });
+      const words = measurer(style);
+      const lines = wrapRuns(shown.runs, width, (text, marks) =>
+        pieces(text).reduce((sum, piece) => {
+          const formula = formulaOf(piece, formulas);
+          return sum + (formula ? formula.layout.w : words(piece, marks));
+        }, 0),
+      );
+      const heights = lines.map((line) => lineHeight(line, style, formulas));
+      const padTop = callout?.start
+        ? CALLOUT_PAD
+        : style.mono && !isMono(blocks[i - 1])
+          ? MONO_PAD
+          : 0;
+      const padBottom = callout?.end
+        ? CALLOUT_PAD
+        : style.mono && !isMono(blocks[i + 1])
+          ? MONO_PAD
+          : 0;
+      const look = callout?.look ?? null;
+      laid.push({
+        type: "text",
+        block,
+        style,
+        lines,
+        heights,
+        formulas,
+        alone: formulas.length === 1 && formulas[0].display && isAlone(shown.runs),
+        look,
+        left,
+        marker: markers[i],
+        padTop,
+        padBottom,
+      });
       measured.push({
         before: style.before + padTop + (padTop ? MONO_GAP : 0),
         after: style.after + padBottom + (padBottom ? MONO_GAP : 0),
-        lines: lines.map(() => style.lineHeight),
+        lines: heights,
         whole: false,
         ...(block.kind === "title" || block.kind === "heading" || block.kind === "subheading"
           ? { keepWithNext: true }
@@ -244,11 +361,14 @@ export function layoutNote(
     if (block.type === "image") {
       const width = INK_WIDTH * imageShare(block);
       const shown = picture(block) ?? { width, height: width * 0.5625, source: null };
-      laid.push({ type: "image", block, picture: shown });
+      const words = block.caption ? [{ text: block.caption, marks: 0 }] : [];
+      const caption = words.length > 0 ? wrapRuns(words, shown.width, measurer(CAPTION)) : [];
+      const under = caption.length > 0 ? CAPTION_GAP + caption.length * CAPTION.lineHeight : 0;
+      laid.push({ type: "image", block, picture: shown, caption });
       measured.push({
         before: SECTION_GAP,
         after: SECTION_GAP,
-        lines: [shown.height],
+        lines: [shown.height + under],
         whole: true,
       });
       return;
@@ -274,6 +394,11 @@ export function layoutNote(
       const name = block.path.split("/").pop() ?? block.path;
       laid.push({ type: "raw", text: name });
       measured.push({ before: SECTION_GAP, after: SECTION_GAP, lines: [RAW_HEIGHT], whole: true });
+      return;
+    }
+    if (block.type === "rule") {
+      laid.push({ type: "rule" });
+      measured.push({ before: 0, after: 0, lines: [RULE_HEIGHT], whole: true });
       return;
     }
     laid.push({ type: "raw", text: block.text.split("\n")[0] ?? "" });
@@ -338,8 +463,13 @@ export function paintNotePage(
       const into = item.type === "table" ? rowTop(item.rows, slice.from) : slice.offset;
       ctx.translate(0, slice.y - into);
       if (item.type === "ink") (options.ink ?? ((c, b) => drawInk(c, b, options)))(ctx, item.block);
-      else if (item.type === "image") drawPicture(ctx, item.picture, palette);
-      else if (item.type === "table") drawTable(ctx, item.rows, layout.fonts, palette);
+      else if (item.type === "image") {
+        drawPicture(ctx, item.picture, palette);
+        drawCaption(ctx, item.picture, item.caption, layout.fonts, palette);
+      } else if (item.type === "rule") {
+        ctx.fillStyle = palette.rule;
+        ctx.fillRect(0, RULE_HEIGHT / 2 - 0.5, INK_WIDTH, 1);
+      } else if (item.type === "table") drawTable(ctx, item.rows, layout.fonts, palette);
       else if (item.type === "graph") drawGraph(ctx, item.block, item.height, k);
       else drawRaw(ctx, item.text, layout.fonts, palette);
     }
@@ -389,19 +519,57 @@ function drawText(
     roundedRect(ctx, 0, top, INK_WIDTH, bottom - top, [r1, r1, r2, r2]);
     ctx.fill();
   }
-  if (block.kind === "quote") {
+  const { look } = item;
+  if (look) {
+    const top = slice.y - 1 - (first ? item.padTop : 0);
+    const bottom = slice.y + slice.height + 1 + (last ? item.padBottom : 0);
+    const r1 = first && item.padTop ? 10 : 0;
+    const r2 = last && item.padBottom ? 10 : 0;
+    ctx.save();
+    ctx.globalAlpha = 0.09;
+    ctx.fillStyle = CALLOUT_COLOURS[look];
+    roundedRect(ctx, 0, top, INK_WIDTH, bottom - top, [r1, r1, r2, r2]);
+    ctx.fill();
+    ctx.restore();
+  } else if (block.kind === "quote") {
     ctx.fillStyle = palette.accent;
     ctx.fillRect(2, slice.y - 1, 3, slice.height + 2);
   }
   const checked = block.kind === "check" && block.checked === true;
-  const colour =
-    checked || block.kind === "quote" ? (checked ? palette.faint : palette.muted) : palette.text;
+  const colour = checked
+    ? palette.faint
+    : look
+      ? block.callout
+        ? CALLOUT_COLOURS[look]
+        : palette.text
+      : block.kind === "quote"
+        ? palette.muted
+        : palette.text;
   if (first && isList(block.kind)) drawMarker(ctx, item, slice.y, fonts, palette);
-  ctx.textBaseline = "middle";
+  let y = slice.y;
   for (let i = slice.from; i < slice.to; i++) {
-    const mid = slice.y + (i - slice.from) * style.lineHeight + style.lineHeight / 2;
+    const mid = y + item.heights[i] / 2;
+    y += item.heights[i];
     let x = left;
-    for (const run of lines[i] ?? []) {
+    const parts = (lines[i] ?? []).flatMap((run) =>
+      pieces(run.text).map((text) => ({ text, marks: run.marks })),
+    );
+    for (const run of parts) {
+      const formula = formulaOf(run.text, item.formulas);
+      if (formula) {
+        const { layout } = formula;
+        if (item.alone) x = left + Math.max(0, (INK_WIDTH - left - layout.w) / 2);
+        // On the text's own baseline, unless it needs the middle of a taller line.
+        const tall = item.heights[i] > style.lineHeight;
+        const base = tall ? mid + (layout.a - layout.d) / 2 : mid + style.size * 0.35;
+        ctx.save();
+        ctx.translate(x, base);
+        paintLayout(ctx, layout, colour);
+        ctx.restore();
+        x += layout.w;
+        continue;
+      }
+      ctx.textBaseline = "middle";
       ctx.font = font(style, run.marks, fonts);
       const w = ctx.measureText(run.text).width;
       if (run.marks & CODE) {
@@ -532,6 +700,25 @@ function drawPicture(
   ctx.clip();
   ctx.drawImage(picture.source, 0, 0, picture.width, picture.height);
   ctx.restore();
+}
+
+/** A picture's caption, centred under it. */
+function drawCaption(
+  ctx: CanvasRenderingContext2D,
+  picture: NotePicture,
+  lines: readonly TextRun[][],
+  fonts: NoteFonts,
+  palette: NotePagePalette,
+): void {
+  ctx.font = font(CAPTION, 0, fonts);
+  ctx.fillStyle = palette.muted;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  lines.forEach((line, i) => {
+    const y = picture.height + CAPTION_GAP + (i + 0.5) * CAPTION.lineHeight;
+    ctx.fillText(line.map((run) => run.text).join(""), picture.width / 2, y);
+  });
+  ctx.textAlign = "left";
 }
 
 /** A table: its grid, the header row shaded, each cell's text cut to fit. */

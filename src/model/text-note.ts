@@ -18,6 +18,7 @@
 
 import type { GraphSpecData, Stroke } from "./document";
 import { strokeBounds } from "./document";
+import { shownText } from "./note-links";
 
 /** A run's marks, as bits. */
 export const BOLD = 1;
@@ -126,6 +127,14 @@ export interface TextBlock {
    * empty lines between its items).
    */
   readonly apart?: boolean;
+  /** A quote line that opens a callout: its text is the callout's title (`note-callout.ts`). */
+  readonly callout?: Callout;
+}
+
+/** A callout's type as the file names it, and whether Obsidian shows it folded (`-`) or foldable (`+`). */
+export interface Callout {
+  readonly type: string;
+  readonly fold?: "+" | "-";
 }
 
 export type HeadingLevel = 4 | 5 | 6;
@@ -188,6 +197,26 @@ export interface ImageBlock {
   readonly path: string;
   /** Its width in px of a {@link INK_WIDTH}-wide column; absent fills the column. */
   readonly width?: number;
+  /** The line under it. */
+  readonly caption?: string;
+}
+
+/** A caption as the file can hold it: one line, and round brackets for the square ones that end the embed. */
+export function captionText(words: string): string {
+  return words.replace(/\s+/g, " ").replace(/\[/g, "(").replace(/\]/g, ")").trim();
+}
+
+/** A picture with this caption; "" takes it off. */
+export function captioned(block: ImageBlock, words: string): ImageBlock {
+  const caption = captionText(words);
+  const { caption: _old, ...rest } = block;
+  return caption ? { ...rest, caption } : rest;
+}
+
+/** A line across the column that divides what is above it from what is under it. */
+export interface RuleBlock {
+  readonly type: "rule";
+  readonly id: string;
 }
 
 export type ColumnAlign = "left" | "center" | "right" | null;
@@ -231,7 +260,7 @@ export interface AudioBlock {
 }
 
 export type NoteBlock =
-  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock;
+  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock | RuleBlock;
 
 export interface TextNote {
   readonly blocks: readonly NoteBlock[];
@@ -351,13 +380,14 @@ export function textBlock(
     ...(kind === "subheading" && extra.level ? { level: extra.level } : {}),
     ...(kind === "mono" && extra.code ? { code: extra.code } : {}),
     ...(kind === "mono" && extra.opens ? { opens: true as const } : {}),
+    ...(kind === "quote" && extra.callout ? { callout: extra.callout } : {}),
     ...(extra.apart !== undefined ? { apart: extra.apart } : {}),
   };
 }
 
 /** What a text block carries besides its kind and text; {@link textBlock} keeps what fits the kind. */
 export type TextExtra = { indent?: number; checked?: boolean } & Partial<
-  Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart">
+  Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart" | "callout">
 >;
 
 /** Whether line `index` is the first or the last of its code block. */
@@ -450,21 +480,6 @@ export function removeBlock(note: TextNote, index: number): TextNote {
   return replaced(note, index, 1);
 }
 
-/**
- * Move the block at `from` so it sits before what is now at `to`
- * (`to === blocks.length` puts it last).
- */
-export function moveBlock(note: TextNote, from: number, to: number): TextNote {
-  const block = note.blocks[from];
-  if (!block) return note;
-  const target = Math.max(0, Math.min(note.blocks.length, to));
-  if (target === from || target === from + 1) return note;
-  const next = note.blocks.slice();
-  next.splice(from, 1);
-  next.splice(target > from ? target - 1 : target, 0, block);
-  return { blocks: next };
-}
-
 export function indexOfBlock(note: TextNote, id: string): number {
   return note.blocks.findIndex((block) => block.id === id);
 }
@@ -529,7 +544,8 @@ export function splitBlock(note: TextNote, at: NotePoint, newId: IdSource): Note
     };
   }
   const length = blockLength(block);
-  if (length === 0 && (isList(block.kind) || block.kind === "quote")) {
+  // A callout without a title goes on to what it says.
+  if (length === 0 && !block.callout && (isList(block.kind) || block.kind === "quote")) {
     const stepped =
       (block.indent ?? 0) > 0
         ? textBlock(block.id, block.kind, [], atDepth(block, (block.indent ?? 0) - 1))
@@ -910,6 +926,47 @@ export function closeCode(note: TextNote, at: NotePoint): NoteEdit | null {
   };
 }
 
+/** Three dashes (or stars) and Return make a divider; the iPad joins dashes as they are typed. */
+const TYPED_RULE = /^(?:-{3,}|[–—]-+|[–—]{2,}|\*{3,}|_{3,})$/;
+
+/** The line at `index` as a divider with a new line under it, when that is what was typed; else null. */
+export function typedRule(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const block = note.blocks[index];
+  if (block?.type !== "text" || block.kind !== "body" || !TYPED_RULE.test(blockText(block))) {
+    return null;
+  }
+  return {
+    note: replaced(note, index, 1, { type: "rule", id: newId() }, textBlock(block.id)),
+    caret: { block: index + 1, offset: 0 },
+  };
+}
+
+/** Return after a `$$` that closes a formula begun on a line above: the lines as that one formula. */
+export function typedFormula(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const bodyText = (i: number): string | null => {
+    const block = note.blocks[i];
+    return block?.type === "text" && block.kind === "body" ? blockText(block).trim() : null;
+  };
+  if (bodyText(index) !== "$$") return null;
+  const lines: string[] = [];
+  for (let i = index - 1; i >= 0; i--) {
+    const text = bodyText(i);
+    if (text === null) return null;
+    if (text !== "$$") {
+      if (text.includes("$")) return null;
+      if (text) lines.unshift(text);
+      continue;
+    }
+    if (lines.length === 0) return null;
+    const line = textBlock(note.blocks[i].id, "body", [
+      { text: `$$${lines.join(" ")}$$`, marks: 0 },
+    ]);
+    const next = replaced(note, i, index - i + 1, line, textBlock(newId()));
+    return { note: next, caret: { block: i + 1, offset: 0 } };
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------- folding
 
 /** A heading's rank (1 the highest), or 0 for anything that is not a heading. */
@@ -1105,7 +1162,7 @@ export function imageWidthFor(share: number): number | undefined {
 /** A note's title: its first line of text with anything in it. */
 export function noteTitle(note: TextNote): string {
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (text) return text;
   }
   return "";
@@ -1116,7 +1173,7 @@ export function notePreview(note: TextNote, count = 3): string[] {
   const lines: string[] = [];
   let seenTitle = false;
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (!text) continue;
     if (!seenTitle) {
       seenTitle = true;

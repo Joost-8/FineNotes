@@ -9,6 +9,7 @@
  * back the same: "2 * 3" is written "2 * 3".
  */
 
+import { formulaEnd } from "./note-links";
 import {
   ANY_HIGHLIGHT,
   BOLD,
@@ -74,20 +75,7 @@ function codeSpan(text: string, at: number): number {
 
 /** The length of the formula starting at `at`, by Obsidian's rules, or 0. */
 function formula(text: string, at: number): number {
-  if (text[at + 1] === "$") {
-    const close = text.indexOf("$$", at + 2);
-    return close > at + 2 ? close + 2 - at : 0;
-  }
-  if (/\s/.test(text[at + 1] ?? " ")) return 0;
-  for (let i = at + 1; i < text.length; i++) {
-    if (text[i] === "\\") i++;
-    else if (text[i] === "$") {
-      return i > at + 1 && !/\s/.test(text[i - 1]) && !/\d/.test(text[i + 1] ?? "")
-        ? i + 1 - at
-        : 0;
-    }
-  }
-  return 0;
+  return Math.max(0, formulaEnd(text, at) - at);
 }
 
 /** How many characters from `at` on are copied as they stand: 0 for ordinary text. */
@@ -97,6 +85,9 @@ function opaqueAt(text: string, at: number): number {
       return codeSpan(text, at);
     case "$":
       return formula(text, at);
+    case "\\":
+      // An escaped dollar keeps its backslash in the text (`note-links.ts` hides it).
+      return text[at + 1] === "$" ? 2 : 0;
   }
   let found = "";
   switch (text[at]) {
@@ -137,7 +128,7 @@ function escapeText(text: string, care: Care): string {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     const next = text[i + 1] ?? "";
-    const opaque = care < 2 ? opaqueAt(text, i) : 0;
+    const opaque = care < 2 || (c === "\\" && next === "$") ? opaqueAt(text, i) : 0;
     if (opaque > 0) {
       out += text.slice(i, i + opaque);
       i += opaque - 1;
@@ -243,7 +234,11 @@ export function encodeInline(runs: readonly TextRun[]): string {
     if (same(decodeInline(text), tight)) return text;
   }
   const text = write(tight, 2);
-  if (!tight.some((run) => run.marks & CODE) || same(decodeInline(text), tight)) return text;
+  if (!tight.some((run) => run.marks & CODE)) return text;
+  // The dollars it escapes are read back with their backslash.
+  const dollars = (all: readonly TextRun[]): TextRun[] =>
+    all.map((run) => ({ ...run, text: run.text.replace(/\\\$/g, "$") }));
+  if (same(dollars(decodeInline(text)), dollars(tight))) return text;
   // Code that Markdown would read into a link before it ("[[a" and code "]]"): its words come first.
   return encodeInline(normalizeRuns(tight.map((run) => ({ ...run, marks: run.marks & ~CODE }))));
 }

@@ -24,7 +24,10 @@ import {
 export function notePageText(note: TextNote): PageText {
   const sources: PageSource[] = [];
   const typed = note.blocks
-    .flatMap((block) => (block.type === "table" ? block.rows.flat() : [blockText(block)]))
+    .flatMap((block) => {
+      if (block.type === "table") return block.rows.flat();
+      return [block.type === "image" ? (block.caption ?? "") : blockText(block)];
+    })
     .filter((line) => line.trim() !== "")
     .join("\n");
   if (typed) sources.push({ kind: "text", text: typed });
@@ -92,7 +95,8 @@ export function noteHoldsPhrase(note: TextNote, query: string): boolean {
     if (block.type === "table") {
       return block.rows.some((row) => row.some((cell) => matchText(cell, query, true).length > 0));
     }
-    return block.type === "text" && matchText(blockText(block), query, true).length > 0;
+    const text = block.type === "image" ? (block.caption ?? "") : blockText(block);
+    return matchText(text, query, true).length > 0;
   });
 }
 
