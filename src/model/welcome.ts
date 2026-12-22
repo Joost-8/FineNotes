@@ -45,6 +45,7 @@ import type {
   TextBoxElement,
   TextFont,
 } from "./document";
+import { PEN_SCALE, widthNumber } from "./width-scale";
 import { buildNewDocument, DEFAULT_NOTEBOOK_CHOICES, type NotebookChoices } from "./new-notebook";
 import { DEFAULT_PALETTE } from "./palette";
 import { fillOf, withAlpha } from "./shape-style";
@@ -1110,7 +1111,7 @@ const TOUR: readonly TourPage[] = [
       s.title("Pens, highlighter and eraser");
       s.para(
         "Tap the nib at the start of the pen's options for the fountain pen, ballpoint, brush, " +
-          "calligraphy pen or highlighter. Widths are in millimetres, and any colour can be mixed.",
+          "calligraphy pen or highlighter. Widths go from 1 to 10, and any colour can be mixed.",
       );
       // The calligraphy pen: a flat nib, thick going down and thin going across.
       s.wave(MARGIN + 10, MARGIN + 250, s.y + 30, PEN.black, 7, 13, { nib: NIB });
@@ -1122,13 +1123,12 @@ const TOUR: readonly TourPage[] = [
       // A row of strokes in the pens' colours and widths, each labelled.
       const row = s.y + 28;
       const colors = [PEN.black, PEN.blue, PEN.red, PEN.green, PEN.purple, PEN.orange];
-      const widths = [1.5, 2.5, 3.5, 4.5, 6, 8];
-      const mm = ["0.3 mm", "0.5 mm", "0.7 mm", "0.9 mm", "1.2 mm", "1.6 mm"];
+      const widths = PEN_SCALE.steps.slice(3, 9);
       const step = s.width / colors.length;
       colors.forEach((color, i) => {
         const x = MARGIN + i * step + 10;
         s.wave(x, x + step - 40, row, color, widths[i]);
-        s.label(x + 10, row + 22, mm[i], { size: 15 });
+        s.label(x + 10, row + 22, widthNumber(PEN_SCALE, widths[i]), { size: 15 });
       });
       s.y = row + 64;
       s.card(

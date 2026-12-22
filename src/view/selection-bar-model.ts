@@ -64,7 +64,7 @@ export interface ActionLine {
   width: number | null;
   /** The widths the slider stops at, thinnest first. */
   stops: readonly number[];
-  /** A width as the readout tells it (mm). */
+  /** A width as the readout tells it: its number. */
   label: (width: number) => string;
   /** Give the selection this width (one undo step, when the knob is let go). */
   setWidth: (width: number) => void;

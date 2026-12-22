@@ -1225,6 +1225,9 @@ export const notebooks = {
   "notebooks.tips.linkTo.title": "Link any ink",
   "notebooks.tips.linkTo.body":
     "Lasso some ink and choose Link to… to make it open a note, a heading or a web address.",
+  "notebooks.tips.spotLink.title": "Link to one spot",
+  "notebooks.tips.spotLink.body":
+    "Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.",
   "notebooks.tips.homePreview.title": "Peek at a notebook",
   "notebooks.tips.homePreview.body":
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",
@@ -1446,7 +1449,7 @@ export const notebooks = {
     "Tap the lasso again and switch off Handwriting, Images, Shapes or Text boxes to skip them.",
   "notebooks.tips.widthMm.title": "Exact pen width",
   "notebooks.tips.widthMm.body":
-    "The chevron after the pen widths takes a typed width in millimetres.",
+    "The chevron after the pen widths has ten to slide through. Type a number such as 4.5 for one in between.",
   "notebooks.tips.dockOptions.title": "Dock tool options",
   "notebooks.tips.dockOptions.body":
     "In Customize toolbar, Dock tool options keeps a tool's bar beside the toolbar, off the page.",

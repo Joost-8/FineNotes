@@ -221,7 +221,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### File explorer extras
 
 - **Id:** `explorerExtras`
-- **What:** Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files).
+- **What:** Right-click a folder › New notebook / Import notebook (beta)…; a library button beside New note and New folder; and a notebook's own folder shown as the notebook (tap its name to open it, its arrow for its files), sorted among the files.
 - **Where:** Settings › Pages › In Obsidian's file list › "New notebook in the right-click menu", "Library button in the file explorer", "Show notebook folders as notebooks"
 - **Words:** file explorer, right-click new notebook, library button, folder notebooks, notebook icon, context menu
 - **Settings:** `showNewNotebookInContextMenu`, `showNewNotebookInExplorer`, `folderNotebooks`
