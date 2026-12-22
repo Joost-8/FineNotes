@@ -5,6 +5,7 @@ import {
   type SharedPdfFacts,
   isCandidateSharedPdfPath,
   isFreshSharedPdf,
+  isOwnPdf,
   sharedPdfFolders,
   shouldOfferSharedPdf,
 } from "../model/pdf-share-import";
@@ -113,7 +114,7 @@ export class PdfSharePrompt {
 
   /** Without an open, ignore background transfers and batches such as a sync or restore. */
   private created(file: TAbstractFile, since = 0): void {
-    if (!(file instanceof TFile) || !this.watchCreations()) return;
+    if (!(file instanceof TFile) || isOwnPdf(file.path) || !this.watchCreations()) return;
     const app = this.plugin.app;
     if (!isCandidateSharedPdfPath(file.path, attachmentFolder(app), app.vault.configDir)) return;
     this.creations.add(file);
@@ -147,7 +148,7 @@ export class PdfSharePrompt {
 
   private opened(file: TFile): void {
     if (!this.host.enabled()) return;
-    if (!/\.pdf$/i.test(file.path)) return;
+    if (!/\.pdf$/i.test(file.path) || isOwnPdf(file.path)) return;
     if (this.handled.has(file.path) || this.pending.has(file)) return;
     this.pending.add(file);
     const timer = window.setTimeout(() => {

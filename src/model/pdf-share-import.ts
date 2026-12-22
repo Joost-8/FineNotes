@@ -23,6 +23,18 @@ export const SHARED_PDF_DEBOUNCE_MS = 550;
 const NOTEBOOK_SAME_TIME_MS = 15_000;
 const NOTEBOOK_JUST_MADE_MS = 10_000;
 
+/** The PDFs FineNotes itself saved this session: a scan or a PDF put on a page was not shared. */
+const ownPdfs = new Set<string>();
+
+/** Say so before `path` is written: the vault tells of a new file while it still is. */
+export function noteOwnPdf(path: string): void {
+  if (/\.pdf$/i.test(path)) ownPdfs.add(path);
+}
+
+export function isOwnPdf(path: string): boolean {
+  return ownPdfs.has(path);
+}
+
 export interface NotebookTiming {
   name: string;
   mtime: number;
