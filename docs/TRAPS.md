@@ -110,6 +110,10 @@ of the code read [ARCHITECTURE.md](ARCHITECTURE.md); for what a screen may look 
   `[x, y, p, ...]` array, so removing a bad value shifts every later element, and `i += STRIDE` on a
   ragged array writes past the end. Map bad values to `0` or reject the record, and loop to
   `length - (length % STRIDE)`. Assume any array from disk is ragged.
+- **An id is a string; never read a number out of one.** In a notebook kept as page files a new id
+  is a dot (`<device>.<n>`), so `Number(nextElementId(doc, "t").slice(1))` gave `tNaN` to two
+  boxes and one was hidden. Several new ids at once come from `idsAfter`
+  (`src/view/id-sequence.ts`).
 - **An inverse resolves by object identity.** Ids are unique only per file and indexes are clamped
   on insert, so `invert()` must re-find the object it acted on with `doc.pages.indexOf(this.page)`
   and use the id only as a fallback (`src/model/commands.ts`).
