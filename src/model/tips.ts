@@ -240,6 +240,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
         tips: [
           tip("homeSearch", "homeSearch"),
           tip("copyPageLink", "copyPageLink"),
+          tip("spotLink", "spotLink"),
           tip("linkTo", "linkTo"),
           tip("inkLink", "inkLink"),
           tip("embedPages", "embedPages"),

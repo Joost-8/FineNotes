@@ -381,6 +381,7 @@ export const surface = {
   "surface.selectionBar.changeLink": "Change link",
   "surface.selectionBar.linkTo": "Link to…",
   "surface.selectionBar.openLink": "Open link",
+  "surface.selectionBar.copyLink": "Copy link",
   "surface.selectionBar.reset": "Reset",
   "surface.selectionBar.unlock": "Unlock",
   "surface.selectionBar.textBox": "Text box",

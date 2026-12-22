@@ -48,6 +48,16 @@ export function copyPageEmbed(app: App, file: TFile, pageId: string): void {
   );
 }
 
+/** Copy the embed that shows frame `name` of `file` in a note, in the vault's link style. */
+export function copyRegionLink(app: App, file: TFile | null, name: string): void {
+  if (!file) return;
+  const link = app.fileManager.generateMarkdownLink(file, "", `#${name}`);
+  void writeSystemText(link.startsWith("!") ? link : `!${link}`).then(
+    () => new Notice(t("view.region.linkCopied")),
+    () => new Notice(t("view.clipboardUnavailable")),
+  );
+}
+
 export { isInlineSketchPage } from "../model/inline-sketch";
 
 /** Copy an embed link for page `index` if it is an inline handwriting (`hw-…`) page. */
