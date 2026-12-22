@@ -60,6 +60,17 @@ export class IdSequence {
   }
 }
 
+/**
+ * A sequence that counts on from `inUse`: for several new elements before any
+ * of them is in the notebook. Never read a number out of one id to make the
+ * next: in a notebook kept as page files an id is a dot, and that gave `tNaN`.
+ */
+export function idsAfter(prefix: string, doc: object, inUse: Iterable<string>): IdSequence {
+  const sequence = new IdSequence(prefix, () => doc);
+  sequence.restart(inUse);
+  return sequence;
+}
+
 /** Every stroke id in the document, page by page. */
 export function strokeIdsOf(doc: InkDocument): string[] {
   return doc.pages.flatMap((page) => page.strokes.map((stroke) => stroke.id));
