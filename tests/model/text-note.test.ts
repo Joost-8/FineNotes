@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { codeEdges } from "../../src/model/text-note";
 import type { Stroke } from "../../src/model/document";
 import {
   BOLD,
@@ -32,7 +33,6 @@ import {
   isBlankNote,
   kindIn,
   marksBefore,
-  moveBlock,
   normalizeRuns,
   notePreview,
   noteTitle,
@@ -55,6 +55,7 @@ import {
   type TextBlock,
   type TextKind,
   type TextNote,
+  MAX_INDENT,
 } from "../../src/model/text-note";
 
 function ids(prefix = "n"): () => string {
@@ -130,7 +131,7 @@ describe("runs", () => {
       runs: [],
     });
     expect(textBlock("a", "check", [], { indent: 9, checked: true })).toMatchObject({
-      indent: 3,
+      indent: MAX_INDENT,
       checked: true,
     });
   });
@@ -376,12 +377,12 @@ describe("styles", () => {
     const start = note(t("a", "x", "heading"), t("b", "y", "bullet"), t("c", "z"));
     const range = span(0, 0, 2, 0);
     let current = start;
-    for (let i = 0; i < 5; i++) current = indentBlocks(current, range, 1);
+    for (let i = 0; i < 9; i++) current = indentBlocks(current, range, 1);
     expect((current.blocks[0] as TextBlock).indent).toBeUndefined();
-    expect((current.blocks[1] as TextBlock).indent).toBe(3);
-    expect((current.blocks[2] as TextBlock).indent).toBe(3);
+    expect((current.blocks[1] as TextBlock).indent).toBe(MAX_INDENT);
+    expect((current.blocks[2] as TextBlock).indent).toBe(MAX_INDENT);
     expect(indentBlocks(current, range, 1)).toBe(current);
-    for (let i = 0; i < 5; i++) current = indentBlocks(current, range, -1);
+    for (let i = 0; i < 9; i++) current = indentBlocks(current, range, -1);
     expect(current).toEqual(start);
   });
 
@@ -410,17 +411,6 @@ describe("styles", () => {
 });
 
 describe("blocks", () => {
-  it("moves a block before another", () => {
-    const start = note(t("a", "a"), t("b", "b"), t("c", "c"));
-    const order = (n: TextNote) => n.blocks.map((b) => b.id).join("");
-    expect(order(moveBlock(start, 0, 3))).toBe("bca");
-    expect(order(moveBlock(start, 2, 0))).toBe("cab");
-    expect(order(moveBlock(start, 0, 2))).toBe("bac");
-    expect(moveBlock(start, 1, 1)).toBe(start);
-    expect(moveBlock(start, 1, 2)).toBe(start);
-    expect(moveBlock(start, 7, 0)).toBe(start);
-  });
-
   it("inserts, replaces, removes and finds", () => {
     const start = note(t("a", "a"));
     const two = insertBlock(start, 99, t("b", "b"));
@@ -563,5 +553,20 @@ describe("folding headings", () => {
     expect(
       [h("a", "title"), h("b", "heading"), h("c", "subheading"), b("d")].map(headingRank),
     ).toEqual([1, 2, 3, 0]);
+  });
+});
+
+describe("a code block's first and last line", () => {
+  it("are marked, and a block right under another has its own", () => {
+    const code = (opens?: true): NoteBlock => textBlock("c", "mono", [], opens ? { opens } : {});
+    const text: NoteBlock = textBlock("t", "body", []);
+    const blocks = [text, code(), code(), code(true), text];
+    expect(blocks.map((_, i) => codeEdges(blocks, i))).toEqual([
+      { start: false, end: false },
+      { start: true, end: false },
+      { start: false, end: true },
+      { start: true, end: true },
+      { start: false, end: false },
+    ]);
   });
 });

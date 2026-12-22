@@ -6,10 +6,11 @@
  * text changed from outside (undo, a file read).
  *
  * Tab moves to the next cell (and adds a row after the last), Shift+Tab
- * back; Return goes to the cell below, adding a row at the foot.
+ * back; Return goes to the cell below, adding a row at the foot;
+ * Shift+Return, or the bar's button, starts a new line in the cell.
  */
 
-import { setIcon } from "obsidian";
+import { Platform, setIcon } from "obsidian";
 import {
   addColumn,
   addRow,
@@ -19,6 +20,7 @@ import {
   setCell,
 } from "../model/note-table";
 import type { TableBlock } from "../model/text-note";
+import { positionAt } from "./note-dom";
 
 export interface TableViewHost {
   /** The table changed; `typing` groups the change with the typing around it for undo. */
@@ -28,7 +30,20 @@ export interface TableViewHost {
   label(key: TableLabel): string;
 }
 
-export type TableLabel = "addRow" | "addColumn" | "deleteRow" | "deleteColumn" | "deleteTable";
+export type TableLabel =
+  "newLine" | "addRow" | "addColumn" | "deleteRow" | "deleteColumn" | "deleteTable";
+
+/**
+ * A cell's text as the page holds it. A line break at the very end shows
+ * only with something after it: one more, which is not the cell's.
+ */
+function shown(text: string): string {
+  return text.endsWith("\n") ? `${text}\n` : text;
+}
+
+function textOf(el: Element | null): string {
+  return (el?.textContent ?? "").replace(/\n$/, "");
+}
 
 interface Cell {
   row: number;
@@ -41,6 +56,8 @@ export class NoteTableView {
   private readonly table: HTMLTableElement;
   /** The cell the caret was last in: the bar's row and column buttons act on it. */
   private focus: Cell = { row: 0, column: 0 };
+  /** A Shift key is held: the iPad's own keyboard says so of every capital it offers. */
+  private shiftHeld = false;
 
   constructor(
     block: TableBlock,
@@ -57,6 +74,9 @@ export class NoteTableView {
     this.build();
     this.table.addEventListener("input", this.onInput);
     this.table.addEventListener("keydown", this.onKeyDown);
+    this.table.addEventListener("keyup", (event) => {
+      if (event.key === "Shift") this.shiftHeld = false;
+    });
     this.table.addEventListener("focusin", this.onFocus);
     this.table.addEventListener("paste", this.onPaste);
     this.table.addEventListener("beforeinput", this.onBeforeInput);
@@ -94,6 +114,18 @@ export class NoteTableView {
     this.focus = cell;
   }
 
+  /** These characters of a cell, as a range to light; null where the page has no such cell. */
+  rangeOf(row: number, column: number, start: number, end: number): Range | null {
+    const el = this.cellEl({ row, column });
+    if (!el) return null;
+    const range = this.el.doc.createRange();
+    const from = positionAt(el as Node, start);
+    const to = positionAt(el as Node, end);
+    range.setStart(from.node, from.offset);
+    range.setEnd(to.node, to.offset);
+    return range;
+  }
+
   // -------------------------------------------------------------- building
 
   private build(): void {
@@ -109,7 +141,9 @@ export class NoteTableView {
             spellcheck: "true",
           },
         });
-        cell.setText(text);
+        cell.setText(shown(text));
+        const side = this.block.align?.[column];
+        if (side) cell.dataset.align = side;
       });
     });
   }
@@ -122,6 +156,7 @@ export class NoteTableView {
         attr: { type: "button", "aria-label": this.host.label(key) },
       });
       setIcon(b, icon);
+      b.toggleClass("is-delete", key.startsWith("delete"));
       // On pointerup: a Pencil's tap makes no click; and the caret must stay in its cell.
       b.addEventListener("pointerdown", (event) => {
         event.preventDefault();
@@ -133,6 +168,12 @@ export class NoteTableView {
         act();
       });
     };
+    button("corner-down-left", "newLine", () => {
+      const el = this.cellEl(this.focus);
+      if (!el) return;
+      if (this.el.doc.activeElement !== el) this.focusCell(this.focus);
+      this.put({ ...this.focus, el }, "\n");
+    });
     button("between-horizontal-end", "addRow", () => {
       this.change(addRow(this.block, this.focus.row + 1), {
         ...this.focus,
@@ -189,7 +230,7 @@ export class NoteTableView {
 
   private cellsMatch(): boolean {
     return this.block.rows.every((cells, row) =>
-      cells.every((text, column) => (this.cellEl({ row, column })?.textContent ?? "") === text),
+      cells.every((text, column) => textOf(this.cellEl({ row, column })) === text),
     );
   }
 
@@ -202,7 +243,7 @@ export class NoteTableView {
     event.stopPropagation();
     const cell = this.cellOf(event.target);
     if (!cell) return;
-    const next = setCell(this.block, cell.row, cell.column, cell.el.textContent ?? "");
+    const next = setCell(this.block, cell.row, cell.column, textOf(cell.el));
     if (next === this.block) return;
     this.block = next;
     this.host.commit(next.id, next, true);
@@ -219,11 +260,18 @@ export class NoteTableView {
   };
 
   private readonly onPaste = (event: ClipboardEvent): void => {
-    // Plain text only: a cell holds one line of text.
+    // Plain text only, its line breaks kept.
     event.preventDefault();
     event.stopPropagation();
-    const cell = this.cellOf(event.target);
-    const text = (event.clipboardData?.getData("text/plain") ?? "").replace(/[\r\n\t]+/g, " ");
+    const text = (event.clipboardData?.getData("text/plain") ?? "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/\t+/g, " ")
+      .replace(/\n+$/, "");
+    this.put(this.cellOf(event.target), text);
+  };
+
+  /** Put `text` in a cell at the caret, over what is selected there. */
+  private put(cell: (Cell & { el: HTMLElement }) | null, text: string): void {
     const selection = this.el.win.getSelection();
     if (!cell || !text || !selection || selection.rangeCount === 0) return;
     const range = selection.getRangeAt(0);
@@ -231,19 +279,25 @@ export class NoteTableView {
     range.deleteContents();
     const node = this.el.doc.createTextNode(text);
     range.insertNode(node);
-    range.setStartAfter(node);
+    // At the cell's end a line break needs one more after it to show (see `shown`).
+    const after = this.el.doc.createRange();
+    after.selectNodeContents(cell.el);
+    after.setStartAfter(node);
+    if (text.endsWith("\n") && after.toString() === "") cell.el.appendText("\n");
+    range.setStart(node, text.length);
     range.collapse(true);
     selection.removeAllRanges();
     selection.addRange(range);
-    const next = setCell(this.block, cell.row, cell.column, cell.el.textContent ?? "");
+    const next = setCell(this.block, cell.row, cell.column, textOf(cell.el));
     if (next === this.block) return;
     this.block = next;
     this.host.commit(next.id, next, false);
-  };
+  }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
     const cell = this.cellOf(event.target);
     if (!cell) return;
+    if (event.key === "Shift") this.shiftHeld = true;
     const mod = event.ctrlKey || event.metaKey;
     if (mod) return; // undo and the marks are the page's
     event.stopPropagation();
@@ -270,6 +324,10 @@ export class NoteTableView {
     }
     if (event.key === "Enter" && !event.isComposing) {
       event.preventDefault();
+      if (event.shiftKey && (this.shiftHeld || !Platform.isIosApp)) {
+        this.put(cell, "\n");
+        return;
+      }
       const row = cell.row + 1;
       if (row >= this.block.rows.length) this.change(addRow(this.block, row), { ...cell, row });
       else this.focusCell({ row, column: cell.column });

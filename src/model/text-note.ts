@@ -18,6 +18,7 @@
 
 import type { GraphSpecData, Stroke } from "./document";
 import { strokeBounds } from "./document";
+import { shownText } from "./note-links";
 
 /** A run's marks, as bits. */
 export const BOLD = 1;
@@ -40,7 +41,9 @@ export const HIGHLIGHTS: ReadonlyArray<{ mark: Marks; name: string; color: strin
 ];
 export const ANY_HIGHLIGHT =
   HIGHLIGHT | HIGHLIGHT_GREEN | HIGHLIGHT_PINK | HIGHLIGHT_BLUE | HIGHLIGHT_PURPLE;
-export const ALL_MARKS = BOLD | ITALIC | UNDERLINE | STRIKE | ANY_HIGHLIGHT;
+/** Code inside a line: `` `text` `` on disk. */
+export const CODE = 512;
+export const ALL_MARKS = BOLD | ITALIC | UNDERLINE | STRIKE | ANY_HIGHLIGHT | CODE;
 
 /** `marks` with `mark` added; a highlight colour replaces any other. */
 export function withMarkOn(marks: Marks, mark: Marks): Marks {
@@ -97,7 +100,7 @@ export const LIST_KINDS: readonly TextKind[] = [
 export const ORDERED_KINDS: readonly TextKind[] = ["number", "upper", "lower"];
 
 /** The deepest a list item indents. */
-export const MAX_INDENT = 3;
+export const MAX_INDENT = 6;
 
 export interface TextBlock {
   readonly type: "text";
@@ -108,6 +111,44 @@ export interface TextBlock {
   readonly indent?: number;
   /** A checklist item that is ticked. */
   readonly checked?: true;
+  /** The number a counted list starts at, on its first item; absent: 1 (or A). */
+  readonly start?: number;
+  /** How the file writes this item, where FineNotes would write it another way. */
+  readonly form?: ListForm;
+  /** A subheading's level in the file when it is deeper than the usual three. */
+  readonly level?: HeadingLevel;
+  /** A monostyled line's language: what follows its fence's opening marks. */
+  readonly code?: string;
+  /** A monostyled line that opens a fence of its own, right under another one. */
+  readonly opens?: true;
+  /**
+   * Whether an empty line keeps this one apart from the list, quote or table
+   * above it in the file, where FineNotes would do the other (a list with
+   * empty lines between its items).
+   */
+  readonly apart?: boolean;
+  /** A quote line that opens a callout: its text is the callout's title (`note-callout.ts`). */
+  readonly callout?: Callout;
+}
+
+/** A callout's type as the file names it, and whether Obsidian shows it folded (`-`) or foldable (`+`). */
+export interface Callout {
+  readonly type: string;
+  readonly fold?: "+" | "-";
+}
+
+export type HeadingLevel = 4 | 5 | 6;
+
+/** A list item's marker as another editor wrote it. */
+export interface ListForm {
+  /** The whitespace before the marker, when it is not a tab a level. */
+  readonly lead?: string;
+  /** The bullet, when it is not the kind's own. */
+  readonly bullet?: string;
+  /** The number or letter itself, when the list does not count up ("1. 1. 1."). */
+  readonly number?: string;
+  /** What ends the number, when it is not a dot. */
+  readonly end?: ")";
 }
 
 /** The width of every ink section, in its own units; the view scales it to the column. */
@@ -156,13 +197,37 @@ export interface ImageBlock {
   readonly path: string;
   /** Its width in px of a {@link INK_WIDTH}-wide column; absent fills the column. */
   readonly width?: number;
+  /** The line under it. */
+  readonly caption?: string;
 }
+
+/** A caption as the file can hold it: one line, and round brackets for the square ones that end the embed. */
+export function captionText(words: string): string {
+  return words.replace(/\s+/g, " ").replace(/\[/g, "(").replace(/\]/g, ")").trim();
+}
+
+/** A picture with this caption; "" takes it off. */
+export function captioned(block: ImageBlock, words: string): ImageBlock {
+  const caption = captionText(words);
+  const { caption: _old, ...rest } = block;
+  return caption ? { ...rest, caption } : rest;
+}
+
+/** A line across the column that divides what is above it from what is under it. */
+export interface RuleBlock {
+  readonly type: "rule";
+  readonly id: string;
+}
+
+export type ColumnAlign = "left" | "center" | "right" | null;
 
 /** A table: rows of plain-text cells, the first row the header (`note-table.ts`). */
 export interface TableBlock {
   readonly type: "table";
   readonly id: string;
   readonly rows: readonly (readonly string[])[];
+  /** How each column is aligned; absent: none is. */
+  readonly align?: readonly ColumnAlign[];
 }
 
 /** Lines of the file this version cannot read: kept as they are, shown as a chip. */
@@ -195,7 +260,7 @@ export interface AudioBlock {
 }
 
 export type NoteBlock =
-  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock;
+  TextBlock | InkBlock | ImageBlock | TableBlock | RawBlock | GraphBlock | AudioBlock | RuleBlock;
 
 export interface TextNote {
   readonly blocks: readonly NoteBlock[];
@@ -299,9 +364,10 @@ export function textBlock(
   id: string,
   kind: TextKind = "body",
   runs: readonly TextRun[] = [],
-  extra: { indent?: number; checked?: boolean } = {},
+  extra: TextExtra = {},
 ): TextBlock {
   const indent = canIndent(kind) ? clampIndent(extra.indent ?? 0) : 0;
+  const counted = ORDERED_KINDS.includes(kind);
   return {
     type: "text",
     id,
@@ -309,7 +375,43 @@ export function textBlock(
     runs: normalizeRuns(runs),
     ...(indent > 0 ? { indent } : {}),
     ...(kind === "check" && extra.checked ? { checked: true as const } : {}),
+    ...(counted && extra.start !== undefined && extra.start !== 1 ? { start: extra.start } : {}),
+    ...(isList(kind) && extra.form ? { form: extra.form } : {}),
+    ...(kind === "subheading" && extra.level ? { level: extra.level } : {}),
+    ...(kind === "mono" && extra.code ? { code: extra.code } : {}),
+    ...(kind === "mono" && extra.opens ? { opens: true as const } : {}),
+    ...(kind === "quote" && extra.callout ? { callout: extra.callout } : {}),
+    ...(extra.apart !== undefined ? { apart: extra.apart } : {}),
   };
+}
+
+/** What a text block carries besides its kind and text; {@link textBlock} keeps what fits the kind. */
+export type TextExtra = { indent?: number; checked?: boolean } & Partial<
+  Pick<TextBlock, "start" | "form" | "level" | "code" | "opens" | "apart" | "callout">
+>;
+
+/** Whether line `index` is the first or the last of its code block. */
+export function codeEdges(
+  blocks: readonly NoteBlock[],
+  index: number,
+): { start: boolean; end: boolean } {
+  const code = (block: NoteBlock | undefined): block is TextBlock =>
+    block?.type === "text" && block.kind === "mono";
+  const block = blocks[index];
+  if (!code(block)) return { start: false, end: false };
+  const above = blocks[index - 1];
+  const next = blocks[index + 1];
+  return {
+    start: block.opens === true || !code(above) || above.code !== block.code,
+    end: !code(next) || next.opens === true || next.code !== block.code,
+  };
+}
+
+/** What `block` carries, for a block like it at another depth: its own whitespace no longer fits. */
+function atDepth(block: TextBlock, indent: number): TextExtra {
+  const { form, ...rest } = block;
+  const { lead: _lead, ...kept } = form ?? {};
+  return { ...rest, indent, ...(Object.keys(kept).length > 0 ? { form: kept } : {}) };
 }
 
 export function isList(kind: TextKind): boolean {
@@ -327,10 +429,8 @@ function clampIndent(indent: number): number {
 
 /** `block` as another kind, keeping what that kind can carry. */
 function asKind(block: TextBlock, kind: TextKind, runs: readonly TextRun[] = block.runs) {
-  return textBlock(block.id, kind, kind === "mono" ? plain(runs) : runs, {
-    indent: block.indent,
-    checked: block.checked,
-  });
+  const extra = kind === block.kind ? block : { indent: block.indent, checked: block.checked };
+  return textBlock(block.id, kind, kind === "mono" ? plain(runs) : runs, extra);
 }
 
 /** Monostyled text carries no marks. */
@@ -353,7 +453,16 @@ function replaced(note: TextNote, index: number, count: number, ...blocks: NoteB
 export function withTypingLine(note: TextNote, newId: IdSource): TextNote {
   const last = note.blocks[note.blocks.length - 1];
   if (last && last.type === "text") return note;
-  return { blocks: [...note.blocks, textBlock(newId(), note.blocks.length ? "body" : "title")] };
+  const line = textBlock(newId(), note.blocks.length ? "body" : "title");
+  typingLines.add(line);
+  return { blocks: [...note.blocks, line] };
+}
+
+const typingLines = new WeakSet<NoteBlock>();
+
+/** Whether `block` is a line {@link withTypingLine} added and nobody has typed on: not part of the file. */
+export function isTypingLine(block: NoteBlock): boolean {
+  return typingLines.has(block);
 }
 
 export function replaceBlock(note: TextNote, index: number, block: NoteBlock): TextNote {
@@ -369,21 +478,6 @@ export function insertBlock(note: TextNote, index: number, block: NoteBlock): Te
 export function removeBlock(note: TextNote, index: number): TextNote {
   if (!note.blocks[index]) return note;
   return replaced(note, index, 1);
-}
-
-/**
- * Move the block at `from` so it sits before what is now at `to`
- * (`to === blocks.length` puts it last).
- */
-export function moveBlock(note: TextNote, from: number, to: number): TextNote {
-  const block = note.blocks[from];
-  if (!block) return note;
-  const target = Math.max(0, Math.min(note.blocks.length, to));
-  if (target === from || target === from + 1) return note;
-  const next = note.blocks.slice();
-  next.splice(from, 1);
-  next.splice(target > from ? target - 1 : target, 0, block);
-  return { blocks: next };
 }
 
 export function indexOfBlock(note: TextNote, id: string): number {
@@ -450,13 +544,11 @@ export function splitBlock(note: TextNote, at: NotePoint, newId: IdSource): Note
     };
   }
   const length = blockLength(block);
-  if (length === 0 && (isList(block.kind) || block.kind === "quote")) {
+  // A callout without a title goes on to what it says.
+  if (length === 0 && !block.callout && (isList(block.kind) || block.kind === "quote")) {
     const stepped =
       (block.indent ?? 0) > 0
-        ? textBlock(block.id, block.kind, [], {
-            indent: (block.indent ?? 0) - 1,
-            checked: block.checked,
-          })
+        ? textBlock(block.id, block.kind, [], atDepth(block, (block.indent ?? 0) - 1))
         : textBlock(block.id, "body");
     return { note: replaceBlock(note, point.block, stepped), caret: point };
   }
@@ -473,7 +565,7 @@ export function splitBlock(note: TextNote, at: NotePoint, newId: IdSource): Note
     newId(),
     heading ? "body" : block.kind,
     sliceRuns(block.runs, point.offset),
-    { indent: block.indent },
+    { indent: block.indent, form: block.form, code: block.code },
   );
   return {
     note: replaced(note, point.block, 1, head, tail),
@@ -499,10 +591,8 @@ export function backspaceAtStart(note: TextNote, index: number): BackspaceResult
   if (!block || block.type !== "text") return { kind: "nothing" };
   const caret = { block: index, offset: 0 };
   if ((block.indent ?? 0) > 0) {
-    const out = textBlock(block.id, block.kind, block.runs, {
-      indent: (block.indent ?? 0) - 1,
-      checked: block.checked,
-    });
+    const depth = (block.indent ?? 0) - 1;
+    const out = textBlock(block.id, block.kind, block.runs, atDepth(block, depth));
     return { kind: "edited", note: replaceBlock(note, index, out), caret };
   }
   if (block.kind !== "body" && !(block.kind === "title" && index === 0)) {
@@ -664,21 +754,40 @@ export function kindIn(note: TextNote, range: NoteRange): TextKind | null {
   return kind;
 }
 
+/** The level below the usual three of the subheadings a range touches; undefined for the third, or several. */
+export function levelIn(note: TextNote, range: NoteRange): HeadingLevel | undefined {
+  const { start, end } = clampRange(note, range);
+  const levels = new Set<HeadingLevel | undefined>();
+  for (let i = start.block; i <= end.block; i++) {
+    const block = note.blocks[i];
+    if (block?.type === "text") levels.add(block.level);
+  }
+  return levels.size === 1 ? [...levels][0] : undefined;
+}
+
 /**
  * Give every paragraph a range touches `kind`. Asking for the kind they all
  * already have turns them back into body text, so each style button is a
  * switch.
  */
-export function setKind(note: TextNote, range: NoteRange, kind: TextKind): TextNote {
+export function setKind(
+  note: TextNote,
+  range: NoteRange,
+  kind: TextKind,
+  level?: HeadingLevel,
+): TextNote {
   const { start, end } = clampRange(note, range);
-  const target = kindIn(note, range) === kind ? "body" : kind;
+  const all = kindIn(note, range) === kind;
+  const target = all && (kind !== "subheading" || levelIn(note, range) === level) ? "body" : kind;
   const next = note.blocks.slice();
   let changed = false;
   for (let i = start.block; i <= end.block; i++) {
     const block = next[i];
-    if (!block || block.type !== "text" || block.kind === target) continue;
+    if (!block || block.type !== "text") continue;
+    if (block.kind === target && (target !== "subheading" || block.level === level)) continue;
     next[i] = textBlock(block.id, target, target === "mono" ? plain(block.runs) : block.runs, {
       indent: block.indent,
+      level,
     });
     changed = true;
   }
@@ -730,7 +839,7 @@ export function indentBlocks(note: TextNote, range: NoteRange, delta: number): T
     if (!block || block.type !== "text" || !canIndent(block.kind)) continue;
     const indent = clampIndent((block.indent ?? 0) + delta);
     if (indent === (block.indent ?? 0)) continue;
-    next[i] = textBlock(block.id, block.kind, block.runs, { indent, checked: block.checked });
+    next[i] = textBlock(block.id, block.kind, block.runs, atDepth(block, indent));
     changed = true;
   }
   return changed ? { blocks: next } : note;
@@ -743,7 +852,7 @@ export function toggleChecked(note: TextNote, index: number): TextNote {
   return replaceBlock(
     note,
     index,
-    textBlock(block.id, "check", block.runs, { indent: block.indent, checked: !block.checked }),
+    textBlock(block.id, "check", block.runs, { ...block, checked: !block.checked }),
   );
 }
 
@@ -780,10 +889,82 @@ export function shortcutKind(kind: TextKind, typed: string): TextKind | null {
     case "##":
       return "heading";
     case "###":
+    case "####":
+    case "#####":
+    case "######":
       return "subheading";
     default:
       return null;
   }
+}
+
+/** How deep a heading typed as "#### " is; undefined for the usual three. */
+export function shortcutLevel(typed: string): HeadingLevel | undefined {
+  return typed.length === 4 || typed.length === 5 || typed.length === 6 ? typed.length : undefined;
+}
+
+/**
+ * A backtick typed at `at` that closes one before it: the stretch between
+ * becomes code, as Markdown has it. Null where it closes nothing.
+ */
+export function closeCode(note: TextNote, at: NotePoint): NoteEdit | null {
+  const block = note.blocks[at.block];
+  if (block?.type !== "text" || block.kind === "mono") return null;
+  const before = blockText(block).slice(0, at.offset);
+  const open = before.lastIndexOf("`");
+  const inner = before.slice(open + 1);
+  if (open < 0 || inner.trim() === "" || /[`\p{L}\p{N}]/u.test(before[open - 1] ?? "")) return null;
+  if (sliceRuns(block.runs, open, at.offset).some((run) => (run.marks & CODE) !== 0)) return null;
+  const code = sliceRuns(block.runs, open + 1, at.offset).map((run) => ({
+    text: run.text,
+    marks: run.marks | CODE,
+  }));
+  const runs = [...sliceRuns(block.runs, 0, open), ...code, ...sliceRuns(block.runs, at.offset)];
+  return {
+    note: replaceBlock(note, at.block, textBlock(block.id, block.kind, runs, block)),
+    caret: { block: at.block, offset: at.offset - 1 },
+  };
+}
+
+/** Three dashes (or stars) and Return make a divider; the iPad joins dashes as they are typed. */
+const TYPED_RULE = /^(?:-{3,}|[–—]-+|[–—]{2,}|\*{3,}|_{3,})$/;
+
+/** The line at `index` as a divider with a new line under it, when that is what was typed; else null. */
+export function typedRule(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const block = note.blocks[index];
+  if (block?.type !== "text" || block.kind !== "body" || !TYPED_RULE.test(blockText(block))) {
+    return null;
+  }
+  return {
+    note: replaced(note, index, 1, { type: "rule", id: newId() }, textBlock(block.id)),
+    caret: { block: index + 1, offset: 0 },
+  };
+}
+
+/** Return after a `$$` that closes a formula begun on a line above: the lines as that one formula. */
+export function typedFormula(note: TextNote, index: number, newId: IdSource): NoteEdit | null {
+  const bodyText = (i: number): string | null => {
+    const block = note.blocks[i];
+    return block?.type === "text" && block.kind === "body" ? blockText(block).trim() : null;
+  };
+  if (bodyText(index) !== "$$") return null;
+  const lines: string[] = [];
+  for (let i = index - 1; i >= 0; i--) {
+    const text = bodyText(i);
+    if (text === null) return null;
+    if (text !== "$$") {
+      if (text.includes("$")) return null;
+      if (text) lines.unshift(text);
+      continue;
+    }
+    if (lines.length === 0) return null;
+    const line = textBlock(note.blocks[i].id, "body", [
+      { text: `$$${lines.join(" ")}$$`, marks: 0 },
+    ]);
+    const next = replaced(note, i, index - i + 1, line, textBlock(newId()));
+    return { note: next, caret: { block: i + 1, offset: 0 } };
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------- folding
@@ -796,7 +977,7 @@ export function headingRank(block: NoteBlock): number {
     : block.kind === "heading"
       ? 2
       : block.kind === "subheading"
-        ? 3
+        ? (block.level ?? 3)
         : 0;
 }
 
@@ -838,33 +1019,76 @@ export function letterOf(n: number, upper: boolean): string {
 }
 
 /**
- * The marker each counted list item shows (`3.`, `C.`, `c.`), by block;
- * null for every other block. A list counts from 1 at each depth, starts
+ * Counts a list's items as it goes down the blocks. A list counts at each
+ * depth from 1, or from the number its first item starts at; it starts
  * again where its kind changes at that depth, and ends at anything that is
  * not a list item. The page and the file both count this way.
  */
-export function listMarkers(blocks: readonly NoteBlock[]): Array<string | null> {
-  const out: Array<string | null> = [];
-  let counts: Array<{ kind: TextKind; n: number } | undefined> = [];
-  for (const block of blocks) {
-    if (!(block.type === "text" && isList(block.kind))) {
-      counts = [];
-      out.push(null);
-      continue;
+export class ListCounter {
+  private counts: Array<{ kind: TextKind; n: number } | undefined> = [];
+
+  reset(): void {
+    this.counts = [];
+  }
+
+  /** The number the next item has if it goes on with a list; null when it starts one. */
+  peek(kind: TextKind, depth: number): number | null {
+    const seen = this.counts[depth];
+    return seen && seen.kind === kind ? seen.n + 1 : null;
+  }
+
+  /** Count `block` in; its number, or null for a block that has none. */
+  add(block: NoteBlock): number | null {
+    if (block.type !== "text" || !isList(block.kind)) {
+      this.reset();
+      return null;
     }
     const depth = block.indent ?? 0;
-    counts.length = depth + 1;
-    if (!ORDERED_KINDS.includes(block.kind)) {
-      counts[depth] = undefined;
-      out.push(null);
-      continue;
-    }
-    const seen = counts[depth];
-    const n = seen && seen.kind === block.kind ? seen.n + 1 : 1;
-    counts[depth] = { kind: block.kind, n };
-    out.push(block.kind === "number" ? `${n}.` : `${letterOf(n, block.kind === "upper")}.`);
+    const n = this.peek(block.kind, depth) ?? block.start ?? 1;
+    this.counts.length = depth + 1;
+    const counted = ORDERED_KINDS.includes(block.kind);
+    this.counts[depth] = counted ? { kind: block.kind, n } : undefined;
+    return counted ? n : null;
   }
-  return out;
+}
+
+/**
+ * `after` with a list that began at 3 still beginning there when its first
+ * item went: the number sits on that item, and the next one takes it.
+ */
+export function keepStarts(before: TextNote, after: TextNote): TextNote {
+  if (!before.blocks.some((block) => block.type === "text" && block.start !== undefined)) {
+    return after;
+  }
+  const places = new Map(after.blocks.map((block, i) => [block.id, i]));
+  const alike = (a: TextBlock, b: NoteBlock | undefined): b is TextBlock =>
+    b?.type === "text" && b.kind === a.kind && (b.indent ?? 0) === (a.indent ?? 0);
+  let blocks: NoteBlock[] | null = null;
+  before.blocks.forEach((first, i) => {
+    if (first.type !== "text" || first.start === undefined) return;
+    const left = after.blocks[places.get(first.id) ?? -1];
+    if (alike(first, left)) return;
+    for (let j = i + 1; alike(first, before.blocks[j]); j++) {
+      const at = places.get(before.blocks[j].id);
+      const heir = at === undefined ? undefined : after.blocks[at];
+      if (at === undefined || !alike(first, heir)) continue;
+      if (heir.start !== undefined || alike(first, after.blocks[at - 1])) return;
+      blocks ??= after.blocks.slice();
+      blocks[at] = textBlock(heir.id, heir.kind, heir.runs, { ...heir, start: first.start });
+      return;
+    }
+  });
+  return blocks ? { blocks } : after;
+}
+
+/** The marker each counted list item shows (`3.`, `C.`, `c.`), by block; null for every other. */
+export function listMarkers(blocks: readonly NoteBlock[]): Array<string | null> {
+  const counter = new ListCounter();
+  return blocks.map((block) => {
+    const n = counter.add(block);
+    if (n === null || block.type !== "text") return null;
+    return block.kind === "number" ? `${n}.` : `${letterOf(n, block.kind === "upper")}.`;
+  });
 }
 
 // ---------------------------------------------------------------- ink
@@ -938,7 +1162,7 @@ export function imageWidthFor(share: number): number | undefined {
 /** A note's title: its first line of text with anything in it. */
 export function noteTitle(note: TextNote): string {
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (text) return text;
   }
   return "";
@@ -949,7 +1173,7 @@ export function notePreview(note: TextNote, count = 3): string[] {
   const lines: string[] = [];
   let seenTitle = false;
   for (const block of note.blocks) {
-    const text = blockText(block).trim();
+    const text = shownText(blockText(block)).trim();
     if (!text) continue;
     if (!seenTitle) {
       seenTitle = true;

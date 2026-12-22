@@ -23,12 +23,13 @@ import {
 } from "obsidian";
 import { nightColor } from "../canvas/night";
 import { VIEW_TYPE_NOTE } from "../constants";
-import { t, type TextKey } from "../i18n/translate";
+import { t, tn, type TextKey } from "../i18n/translate";
 import {
   TEXT_NOTE_FILE_SUFFIX,
   buildNoteFile,
   freeNoteName,
   hasDefaultName,
+  isNamedByTitle,
   parseNoteFile,
   stripTextNoteSuffix,
   titleFileName,
@@ -36,6 +37,7 @@ import {
 import {
   ANY_HIGHLIGHT,
   BOLD,
+  CODE,
   HIGHLIGHT,
   HIGHLIGHTS,
   ITALIC,
@@ -43,15 +45,25 @@ import {
   UNDERLINE,
   emptyNote,
   noteTitle,
+  type HeadingLevel,
   type InkPaper,
   type Marks,
   type TextKind,
 } from "../model/text-note";
+import type { CalloutLook } from "../model/note-callout";
+import { mayOpen } from "../model/note-links";
+import { noteWords } from "../model/note-words";
+import { EquationEditor } from "./equation-editor";
+import { NoteLinkModal } from "./note-link-modal";
 import { pickImageFile, prepareImageBytes, saveImageAttachment } from "./image-import";
-import { NoteEditor } from "./note-editor";
+import { NoteEditor, type EditorText, type NoteEditorState } from "./note-editor";
+import { blockAtLine, blockOfSubpath } from "../model/note-contents";
+import { NoteContents } from "./note-contents-panel";
+import { BarFold, type FoldedAct } from "./note-bar-fold";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
 import type { NotePen, NoteTool } from "./note-ink";
+import type { PenGestures } from "../ink/pen-gestures";
 import type { TableLabel } from "./note-table-view";
 import {
   defaultCalcPlace,
@@ -69,7 +81,9 @@ import type { ReadingGuard } from "../recognition/reading-guard";
 import type { InkMathsHost } from "./note-ink-maths";
 import { mergeNotes, OwnTexts } from "../model/note-merge";
 import { type ReadLine, lineHits } from "../search/hit-strokes";
-import { noteHits } from "../search/note-search";
+import { findInNote, type NoteHit } from "../search/note-find";
+import { NoteFind } from "./note-find";
+import { onEnterKey } from "./enter-key";
 import { NoteList } from "./note-list";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { NoteExtras } from "./note-extras";
@@ -84,6 +98,10 @@ export interface TextNoteHost {
   /** Pens thin and swell with pressure. */
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** The notebooks' Pen gestures (scribble to erase). */
+  gestures?: () => PenGestures;
+  /** The notebooks' Make shapes is on. */
+  holdShapes?: () => boolean;
   /** Only a stylus writes: fingers never do. */
   onlyStylus(): boolean;
   /** Open Home, the notebook library. */
@@ -119,8 +137,11 @@ export interface NoteReadingHost {
 const PEN_COLORS = ["#1a1a1a", "#e03131", "#1971c2", "#2f9e44", "#f08c00", "#9c36b5"] as const;
 const MARKER_COLORS = ["#ffd43b", "#8ce99a", "#ffa8a8", "#74c0fc", "#eebefa", "#ffc078"] as const;
 
+/** The tools that make a mark of some size: the lasso makes none. */
+type SizedTool = Exclude<NoteTool, "lasso">;
+
 /** Each tool's size range and default: pens and highlighters in section units, the eraser in CSS px. */
-const SIZES: Readonly<Record<NoteTool, { min: number; max: number; step: number; base: number }>> =
+const SIZES: Readonly<Record<SizedTool, { min: number; max: number; step: number; base: number }>> =
   {
     pen: { min: 0.5, max: 14, step: 0.5, base: 3.5 },
     highlighter: { min: 6, max: 48, step: 1, base: 18 },
@@ -176,7 +197,7 @@ const TINT_NAMES: Readonly<Record<string, TextKey>> = {
 /** Set once a stylus has written on this device: from then on fingers scroll and never write. */
 const PEN_SEEN_KEY = "finenotes-note-pen-seen";
 
-function clampSize(tool: NoteTool, value: unknown): number {
+function clampSize(tool: SizedTool, value: unknown): number {
   const range = SIZES[tool];
   if (typeof value !== "number" || !Number.isFinite(value)) return range.base;
   return Math.max(range.min, Math.min(range.max, value));
@@ -216,6 +237,11 @@ export function readChoices(raw: unknown): PenChoices {
   }
 }
 
+/** What of the note's state the lasso's part of the palette shows. */
+function pickKey({ picked, canPasteInk }: NoteEditorState): string {
+  return JSON.stringify([picked, canPasteInk]);
+}
+
 /** The text styles along the top of the Aa menu, as Apple Notes lists them. */
 const KIND_ROWS: ReadonlyArray<[TextKind, TextKey]> = [
   ["title", "notebooks.note.title"],
@@ -230,7 +256,47 @@ const MARK_BUTTONS: ReadonlyArray<[Marks, string, TextKey]> = [
   [ITALIC, "italic", "notebooks.note.italic"],
   [UNDERLINE, "underline", "notebooks.note.underline"],
   [STRIKE, "strikethrough", "notebooks.note.strike"],
+  [CODE, "code", "notebooks.note.code"],
 ];
+
+/** The headings below a subheading: behind the chevron beside it. */
+const LEVEL_ROWS: ReadonlyArray<[HeadingLevel, TextKey]> = [
+  [4, "notebooks.note.heading4"],
+  [5, "notebooks.note.heading5"],
+  [6, "notebooks.note.heading6"],
+];
+
+const EDITOR_TEXTS: Readonly<Record<EditorText, TextKey>> = {
+  title: "notebooks.note.titlePlaceholder",
+  delete: "common.delete",
+  missing: "notebooks.note.missingPicture",
+  unreadable: "notebooks.note.unreadable",
+  paper: "notebooks.note.paper",
+  editGraph: "calculator.editGraph",
+  toText: "notebooks.note.toText",
+  drawing: "notebooks.handwrite.blockName",
+  plainCode: "notebooks.note.plainCode",
+  copyFailed: "notebooks.note.codeNotCopied",
+  caption: "notebooks.note.caption",
+  split: "notebooks.note.split",
+  splitHere: "notebooks.note.splitHere",
+};
+
+const CALLOUT_NAMES: Readonly<Record<CalloutLook, TextKey>> = {
+  note: "notebooks.note.callout.note",
+  tip: "notebooks.note.callout.tip",
+  info: "notebooks.note.callout.info",
+  question: "notebooks.note.callout.question",
+  success: "notebooks.note.callout.success",
+  warning: "notebooks.note.callout.warning",
+  danger: "notebooks.note.callout.danger",
+  example: "notebooks.note.callout.example",
+};
+
+/** The date over the title also says how many words the note has: kept on this device. */
+const WORDS_KEY = "finenotes-note-words";
+/** How long after the last key they are counted again. */
+const WORDS_IDLE_MS = 500;
 
 /** The lists in the Aa menu: an icon, or the marker itself where no icon says it. */
 const LIST_BUTTONS: ReadonlyArray<[TextKind, string | null, string, TextKey]> = [
@@ -246,6 +312,7 @@ const TOOL_ICONS: Readonly<Record<NoteTool, string>> = {
   pen: "pen-line",
   highlighter: "highlighter",
   eraser: "eraser",
+  lasso: "lasso",
 };
 
 const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
@@ -258,6 +325,7 @@ const PAPER_NAMES: Readonly<Record<InkPaper, TextKey>> = {
 const TABLE_LABELS: Readonly<Record<TableLabel, TextKey>> = {
   addRow: "notebooks.note.table.addRow",
   addColumn: "notebooks.note.table.addColumn",
+  newLine: "notebooks.note.table.newLine",
   deleteRow: "notebooks.note.table.deleteRow",
   deleteColumn: "notebooks.note.table.deleteColumn",
   deleteTable: "notebooks.note.table.delete",
@@ -287,6 +355,8 @@ export class TextNoteView extends TextFileView {
    */
   isPlaintext = false;
   private editor: NoteEditor | null = null;
+  private equation: EquationEditor | null = null;
+  private wordsTimer = 0;
   private frontmatter = "";
   /**
    * The text on disk as this view last knew it (read or written): the base a
@@ -311,7 +381,13 @@ export class TextNoteView extends TextFileView {
   private palette: HTMLElement | null = null;
   private styles: HTMLElement | null = null;
   private readonly buttons = new Map<string, HTMLElement>();
+  /** What each bar button does, for the ones the ⋯ holds in a narrow pane. */
+  private readonly acts = new Map<string, FoldedAct>();
+  private fold: BarFold | null = null;
+  private contents: NoteContents | null = null;
   private renameTimer = 0;
+  /** The file name the note's title gave it: while the file has it, it follows the title. */
+  private namedBase = "";
   /** The highlight colour last picked (the Aa menu's dot). */
   private tint: Marks;
   /** The calculator's window, while it is open over the note. */
@@ -328,6 +404,11 @@ export class TextNoteView extends TextFileView {
   /** The bar's search field, and what keeps it working above the iPad keyboard. */
   private findField: HTMLInputElement | null = null;
   private findKeyboard: DialogKeyboard | null = null;
+  private find: NoteFind | null = null;
+  /** What the lasso's part of the palette was last built for (`pickKey`). */
+  private pickShown = "";
+  /** Each section's lines as the device read them for a search, while its ink is the same. */
+  private readonly foundLines = new WeakMap<readonly Stroke[], readonly ReadLine[]>();
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -345,15 +426,27 @@ export class TextNoteView extends TextFileView {
         if (!this.editor || this.editor.isDrawing()) return true;
         // Typing a question in the Ask AI window, or a search in the bar: the keys are the field's.
         const active = this.contentEl.doc.activeElement;
-        if (active?.closest(".goodobsidian-ask-window, .finenotes-note-find")) return true;
+        const fields = ".goodobsidian-ask-window, .finenotes-note-find, .finenotes-note-found";
+        if (active?.closest(fields)) return true;
         this.editor.toggleMark(marks);
         return false;
       });
     };
+    // Find in this note: the search field does that too.
+    this.scope.register(["Mod"], "f", () => {
+      this.findField?.focus();
+      this.findField?.select();
+      return false;
+    });
     mark(["Mod"], "b", BOLD);
     mark(["Mod"], "i", ITALIC);
     mark(["Mod"], "u", UNDERLINE);
     mark(["Mod", "Shift"], "x", STRIKE);
+    this.scope.register(["Mod"], "k", () => {
+      if (!this.editor || this.editor.isDrawing()) return true;
+      this.editLink();
+      return false;
+    });
     this.scope.register(["Mod", "Shift"], "h", () => {
       if (!this.editor || this.editor.isDrawing()) return true;
       this.editor.toggleMark(this.tint);
@@ -390,11 +483,16 @@ export class TextNoteView extends TextFileView {
     this.frontmatter = parsed.frontmatter;
     this.written = data;
     this.loadedPath = this.file?.path ?? null;
-    if (clear || !again) this.ownTexts.forget();
+    if (clear || !again) {
+      this.ownTexts.forget();
+      this.namedBase = titleFileName(noteTitle(parsed.note));
+    }
     this.ownTexts.note(data);
     const top = this.editor?.el.scrollTop ?? 0;
     this.editor?.load(parsed.note);
     this.restoreFolds();
+    if (again) this.find?.noteChanged();
+    else this.find?.noteLoaded();
     // Read again (changed elsewhere): stay where the reader was.
     if (again && this.editor) this.editor.el.scrollTop = top;
     this.extras?.relinkFromLog(parsed.note);
@@ -467,6 +565,7 @@ export class TextNoteView extends TextFileView {
     const top = editor.el.scrollTop;
     editor.load(merged.note);
     this.restoreFolds();
+    this.find?.noteChanged();
     editor.el.scrollTop = top;
     this.extras?.relinkFromLog(merged.note);
     this.showDate();
@@ -495,12 +594,16 @@ export class TextNoteView extends TextFileView {
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {
+    // Closed right after its title was typed: it still gets its name, once it is saved.
+    const name = this.renameTimer ? this.newName(file) : null;
     this.contentEl.win.clearTimeout(this.renameTimer);
+    this.renameTimer = 0;
     this.contentEl.win.clearTimeout(this.readTimer);
     this.readTimer = 0;
     // A recording still running lands in this note before it goes.
     await this.extras?.finishForUnload();
     await super.onUnloadFile(file);
+    if (name) await renameNote(this.app, file, name);
   }
 
   private showDate(): void {
@@ -510,7 +613,66 @@ export class TextNoteView extends TextFileView {
       dateStyle: "long",
       timeStyle: "short",
     }).format(new Date(time));
-    this.editor.setDate(text);
+    const counts = this.app.loadLocalStorage(WORDS_KEY) === "1";
+    const words = counts ? tn("notebooks.note.words", noteWords(this.editor.current())) : "";
+    this.editor.setDate(words ? `${text} · ${words}` : text);
+  }
+
+  /** The date's tap: the note's words after it, or not. */
+  private toggleWords(): void {
+    const on = this.app.loadLocalStorage(WORDS_KEY) === "1";
+    this.app.saveLocalStorage(WORDS_KEY, on ? null : "1");
+    this.showDate();
+  }
+
+  /** The link button: where the selected words, or the link at the caret, should go. */
+  private editLink(): void {
+    const editor = this.editor;
+    const place = editor?.linkHere();
+    if (!editor || !place) return;
+    this.closeStyles();
+    new NoteLinkModal(this.app, {
+      to: place.target,
+      names: this.linkNames(),
+      link: (to) => editor.linkTo(place, to),
+    }).open();
+  }
+
+  private linkNames(): string[] {
+    return this.app.vault.getMarkdownFiles().map((file) => file.basename);
+  }
+
+  /** Whether a link's target is in the vault: by name, by path, or a heading (`#…`) of this note. */
+  private isNote(target: string): boolean {
+    if (/[[\]|\n]/.test(target)) return false;
+    const [path] = target.split("#");
+    if (path === "") return target.length > 1;
+    const from = this.file?.path ?? "";
+    return this.app.metadataCache.getFirstLinkpathDest(path, from) !== null;
+  }
+
+  private openLink(target: string, kind: "link" | "url"): void {
+    if (kind === "link") void this.app.workspace.openLinkText(target, this.file?.path ?? "");
+    else if (mayOpen(target)) this.contentEl.win.open(target, "_blank", "noopener");
+    else new Notice(t("notebooks.note.linkBlocked"));
+  }
+
+  /** The equation window over the note: a new formula ("") or one to edit. */
+  private editFormula(tex: string, done: (tex: string) => void): void {
+    this.equation?.close();
+    this.equation = new EquationEditor({
+      container: this.contentEl,
+      tex,
+      color: "#000000",
+      size: 20,
+      done: (next) => {
+        this.equation = null;
+        done(next);
+      },
+      cancel: () => {
+        this.equation = null;
+      },
+    });
   }
 
   // -------------------------------------------------------------- building
@@ -534,8 +696,11 @@ export class TextNoteView extends TextFileView {
       eraserSize: () => this.choices.eraser.size,
       paperName: (paper) => t(PAPER_NAMES[paper]),
       tableLabel: (key) => t(TABLE_LABELS[key]),
-      linkNames: () => this.app.vault.getMarkdownFiles().map((file) => file.basename),
-      openLink: (target) => void this.app.workspace.openLinkText(target, this.file?.path ?? ""),
+      linkNames: () => this.linkNames(),
+      isNote: (target) => this.isNote(target),
+      openLink: (target, kind) => this.openLink(target, kind),
+      editFormula: (tex, done) => this.editFormula(tex, done),
+      calloutName: (look) => t(CALLOUT_NAMES[look]),
       foldsChanged: (titles) => {
         const path = this.file?.path;
         if (!path) return;
@@ -546,6 +711,8 @@ export class TextNoteView extends TextFileView {
       },
       pressure: () => this.host.pressure(),
       highlighterAlpha: () => this.host.highlighterAlpha(),
+      ...(this.host.gestures ? { gestures: this.host.gestures } : {}),
+      ...(this.host.holdShapes ? { holdShapes: this.host.holdShapes } : {}),
       dark: () => this.isDark(),
       fingerDraws: () => this.fingerDraws(),
       imageUrl: (path) => this.imageUrl(path),
@@ -553,6 +720,10 @@ export class TextNoteView extends TextFileView {
       changed: () => {
         this.lastEdit = Date.now();
         this.requestSave();
+        const { win } = this.contentEl;
+        win.clearTimeout(this.wordsTimer);
+        this.wordsTimer = win.setTimeout(() => this.showDate(), WORDS_IDLE_MS);
+        this.find?.noteChanged();
         this.queueRename();
         this.scheduleReading(DEVICE_READ_IDLE_MS);
       },
@@ -565,23 +736,9 @@ export class TextNoteView extends TextFileView {
               this.editGraph(spec, done),
           }
         : {}),
-      text: (key) =>
-        t(
-          key === "editGraph"
-            ? "calculator.editGraph"
-            : key === "title"
-              ? "notebooks.note.titlePlaceholder"
-              : key === "delete"
-                ? "common.delete"
-                : key === "missing"
-                  ? "notebooks.note.missingPicture"
-                  : key === "paper"
-                    ? "notebooks.note.paper"
-                    : key === "toText"
-                      ? "notebooks.note.toText"
-                      : "notebooks.note.unreadable",
-        ),
+      text: (key) => t(EDITOR_TEXTS[key]),
     });
+    this.editor.onDateTap(t("notebooks.note.wordCount"), () => this.toggleWords());
     this.list = new NoteList(content, {
       app: this.app,
       file: () => this.file,
@@ -590,6 +747,7 @@ export class TextNoteView extends TextFileView {
       toggled: (open) => {
         content.toggleClass("has-note-list", open);
         this.buttons.get("list")?.toggleClass("is-hidden", open);
+        this.fold?.fit();
       },
       clearSearch: () => this.setFind(""),
     });
@@ -623,6 +781,10 @@ export class TextNoteView extends TextFileView {
           const anchor = this.buttons.get("styles");
           if (!anchor?.contains(event.target as Node)) this.closeStyles();
         }
+        const target = event.target as Node;
+        if (!this.contents?.contains(target) && !this.fold?.anchor("contents")?.contains(target)) {
+          this.contents?.close();
+        }
       },
       { capture: true },
     );
@@ -632,7 +794,12 @@ export class TextNoteView extends TextFileView {
         this.buildPalette();
       }),
     );
-    this.registerEvent(this.app.workspace.on("layout-change", () => this.refresh()));
+    this.registerEvent(
+      this.app.workspace.on("layout-change", () => {
+        this.refresh();
+        this.editor?.refreshCode();
+      }),
+    );
     // The date strip follows the file: each save (after typing or drawing stops) moves it on.
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
@@ -666,6 +833,12 @@ export class TextNoteView extends TextFileView {
     this.findKeyboard?.end();
     this.findKeyboard = null;
     this.findField = null;
+    this.find?.destroy();
+    this.find = null;
+    this.fold?.destroy();
+    this.fold = null;
+    this.contents = null;
+    this.acts.clear();
     this.editor?.destroy();
     this.editor = null;
     this.buttons.clear();
@@ -684,6 +857,7 @@ export class TextNoteView extends TextFileView {
   private penInHand(): NotePen {
     const { tool } = this.choices;
     if (tool === "eraser") return { tool, color: "", size: this.choices.eraser.size };
+    if (tool === "lasso") return { tool, color: "", size: 0 };
     const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
     return { tool, color: choice.color, size: choice.size };
   }
@@ -717,6 +891,7 @@ export class TextNoteView extends TextFileView {
       act();
     });
     this.buttons.set(id, button);
+    this.acts.set(id, { icon, label: name, act });
     return button;
   }
 
@@ -737,6 +912,22 @@ export class TextNoteView extends TextFileView {
         this.refresh();
       });
     }
+    // The note's headings, as a notebook's Contents: shown once there are some to go to.
+    this.contents = new NoteContents(this.contentEl, {
+      note: () => this.editor?.current() ?? emptyNote(() => "b0"),
+      reading: () => this.editor?.topBlock() ?? 0,
+      goTo: (id) => {
+        const blocks = this.editor?.current().blocks ?? [];
+        this.editor?.revealBlock(blocks.findIndex((block) => block.id === id));
+      },
+      closed: () => this.refresh(),
+    });
+    this.button(where, "contents", "list-tree", "notebooks.note.contents", () => {
+      this.closeStyles();
+      const anchor = this.fold?.anchor("contents");
+      if (anchor) this.contents?.toggle(anchor, t("notebooks.note.contents"));
+      this.refresh();
+    }).addClass("is-hidden");
     this.button(where, "home", "home", "notebooks.note.home", () => this.host.openLibrary());
     this.button(where, "new", "square-pen", "notebooks.note.new", () => {
       const parent = this.file?.parent;
@@ -757,9 +948,15 @@ export class TextNoteView extends TextFileView {
       this.editor?.insertTable();
     });
     // A picture or a recording, as Apple Notes' paperclip offers them.
-    const attach = this.button(insert, "picture", "paperclip", "notebooks.note.attach", () => {
+    this.button(insert, "picture", "paperclip", "notebooks.note.attach", () => {
       this.closeStyles();
-      this.extras?.attachMenu(attach, () => this.pickPicture());
+      const anchor = this.fold?.anchor("picture");
+      if (!anchor) return;
+      this.extras?.attachMenu(
+        anchor,
+        () => this.pickPicture(),
+        () => this.editFormula("", (tex) => this.editor?.insertFormula(tex)),
+      );
     });
     if (this.host.loadCalculator) {
       this.button(insert, "calculator", "calculator", "calculator.calculator", () =>
@@ -770,9 +967,10 @@ export class TextNoteView extends TextFileView {
     const right = bar.createDiv({ cls: "finenotes-note-bar-group is-right" });
     const pen = this.pill(right);
     // Share, as Apple Notes puts it: its rarer choices (PDF, Markdown, text) in its menu.
-    const share = this.button(pen, "share", "share", "notebooks.note.share", () => {
+    this.button(pen, "share", "share", "notebooks.note.share", () => {
       this.closeStyles();
-      shareMenu(share, this.exportHost());
+      const anchor = this.fold?.anchor("share");
+      if (anchor) shareMenu(anchor, this.exportHost());
     });
     this.button(pen, "ask", "sparkles", "notebooks.note.askAi", () => {
       this.closeStyles();
@@ -782,7 +980,19 @@ export class TextNoteView extends TextFileView {
       this.closeStyles();
       this.editor?.setDrawing(!this.editor.isDrawing());
     });
+    const more = this.button(pen, "more", "more-horizontal", "common.more", () => {
+      this.closeStyles();
+      this.contents?.close();
+      this.fold?.openMenu();
+    });
+    more.addClass("is-hidden");
     this.buildFind(right);
+    this.fold = new BarFold(
+      bar,
+      more,
+      (id) => this.buttons.get(id),
+      (id) => this.acts.get(id),
+    );
   }
 
   /**
@@ -814,7 +1024,15 @@ export class TextNoteView extends TextFileView {
       this.closeStyles();
       clear.toggleClass("is-hidden", field.value === "");
       this.list?.setQuery(field.value);
+      this.find?.setQuery(field.value);
     });
+    field.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || !event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.find?.step(-1);
+    });
+    onEnterKey(field, () => this.find?.step(1));
     field.addEventListener("keydown", (event) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -825,6 +1043,22 @@ export class TextNoteView extends TextFileView {
     // The iPad keyboard: Obsidian's cap is lifted while typing, as in every field of ours.
     this.findKeyboard = new DialogKeyboard(find, { pad: true });
     this.findKeyboard.watch(field, find);
+    this.find = new NoteFind(parent, {
+      note: () => this.editor?.current() ?? null,
+      topBlock: () => this.editor?.topBlock() ?? 0,
+      pen: () => {
+        if (this.editor?.isPenDown()) return "down";
+        return this.editor?.isDrawing() ? "drawing" : null;
+      },
+      show: (hits, current, query, scroll) => {
+        if (!this.editor) return;
+        this.editor.keepsHits = query !== "";
+        this.editor.showHits(hits, current, scroll);
+        void this.lightInk(hits, query, () => this.find?.shows(hits) === true);
+      },
+      change: (next) => this.editor?.change(next),
+      replaceField: (input) => this.findKeyboard?.watch(input, input),
+    });
   }
 
   /** Set the bar's search field (empty ends the search). */
@@ -836,6 +1070,7 @@ export class TextNoteView extends TextFileView {
       ?.querySelector(".finenotes-note-find-clear")
       ?.toggleClass("is-hidden", query === "");
     this.list?.setQuery(query);
+    this.find?.setQuery(query);
   }
 
   private exportHost(): NoteExportHost {
@@ -877,6 +1112,14 @@ export class TextNoteView extends TextFileView {
     this.buttons
       .get("picture")
       ?.toggleClass("is-recording", this.extras?.recordings.isRecording === true);
+    const contents = this.buttons.get("contents");
+    if (contents && contents.hasClass("is-hidden") === state.contents) {
+      contents.toggleClass("is-hidden", !state.contents);
+      if (!state.contents) this.contents?.close();
+      this.fold?.fit();
+    }
+    set("contents", this.contents?.isOpen === true);
+    if (this.choices.tool === "lasso" && pickKey(state) !== this.pickShown) this.buildPalette();
     enable("undo", state.canUndo);
     enable("redo", state.canRedo);
     enable("styles", !state.drawing);
@@ -887,16 +1130,23 @@ export class TextNoteView extends TextFileView {
     if (full) {
       const on = this.host.fullScreen();
       setIcon(full, on ? "minimize-2" : "maximize-2");
-      full.setAttribute("aria-label", t(on ? "toolbar.leaveFullScreen" : "toolbar.fullScreen"));
+      const label = t(on ? "toolbar.leaveFullScreen" : "toolbar.fullScreen");
+      full.setAttribute("aria-label", label);
+      const act = this.acts.get("full");
+      if (act) Object.assign(act, { label, icon: on ? "minimize-2" : "maximize-2" });
     }
     this.contentEl.toggleClass("is-drawing", state.drawing);
     this.contentEl.toggleClass("is-finger-draw", this.fingerDraws());
     this.contentEl.dataset.dock = this.choices.dock;
     if (state.drawing) this.closeStyles();
     const kinds: TextKind[] = [...KIND_ROWS.map(([k]) => k), ...LIST_BUTTONS.map(([k]) => k)];
-    for (const kind of [...kinds, "check" as const, "quote" as const]) {
-      set(`kind:${kind}`, state.kind === kind);
+    set("kind:quote", state.kind === "quote" && !state.callout);
+    set("kind:callout", state.callout);
+    set("mark:link", state.link);
+    for (const kind of [...kinds, "check" as const]) {
+      set(`kind:${kind}`, state.kind === kind && !(kind === "subheading" && state.level));
     }
+    for (const [level] of LEVEL_ROWS) set(`kind:h${level}`, state.level === level);
     for (const [mark] of MARK_BUTTONS) set(`mark:${mark}`, (state.marks & mark) !== 0);
     set("highlight", (state.marks & ANY_HIGHLIGHT) !== 0);
     enable("indent", state.inList);
@@ -955,13 +1205,39 @@ export class TextNoteView extends TextFileView {
       row.addEventListener("mousedown", (event) => event.preventDefault());
       row.addEventListener("click", () => this.editor?.setKind(kind));
       this.buttons.set(`kind:${kind}`, row);
+      if (kind !== "subheading") continue;
+      const deeper = this.button(
+        kinds,
+        "kind:deeper",
+        "chevron-down",
+        "notebooks.note.deeperHeadings",
+        () => deeper.toggleClass("is-active", !levels.toggleAttribute("hidden")),
+      );
+      deeper.addClass("finenotes-note-deeper");
     }
+    // Headings 4 to 6: a row of their own, open where the caret is in one.
+    const levels = panel.createDiv({ cls: "finenotes-note-styles-kinds" });
+    for (const [level, label] of LEVEL_ROWS) {
+      const row = levels.createEl("button", {
+        cls: "clickable-icon finenotes-note-style",
+        text: t(label),
+        attr: { type: "button", "data-level": String(level) },
+      });
+      row.addEventListener("pointerdown", (event) => event.preventDefault());
+      row.addEventListener("mousedown", (event) => event.preventDefault());
+      row.addEventListener("click", () => this.editor?.setKind("subheading", level));
+      this.buttons.set(`kind:h${level}`, row);
+    }
+    const inDeeper = this.editor?.state().level !== undefined;
+    levels.toggleAttribute("hidden", !inDeeper);
+    this.buttons.get("kind:deeper")?.toggleClass("is-active", inDeeper);
 
     const first = panel.createDiv({ cls: "finenotes-note-styles-row" });
     const marks = first.createDiv({ cls: "finenotes-note-styles-group" });
     for (const [mark, icon, label] of MARK_BUTTONS) {
       this.button(marks, `mark:${mark}`, icon, label, () => this.editor?.toggleMark(mark));
     }
+    this.button(marks, "mark:link", "link", "notebooks.note.link", () => this.editLink());
     // The highlight, in the colour last picked; the dot beside it picks another (as Apple Notes).
     const tint = first.createDiv({ cls: "finenotes-note-styles-group" });
     this.button(tint, "highlight", "highlighter", "notebooks.note.highlight", () =>
@@ -1018,6 +1294,12 @@ export class TextNoteView extends TextFileView {
     this.button(quote, "kind:quote", "text-quote", "notebooks.note.quote", () =>
       this.editor?.setKind("quote"),
     );
+    this.button(quote, "kind:callout", "message-square-warning", "notebooks.note.callout", () =>
+      this.editor?.toggleCallout(),
+    );
+    this.button(quote, "kind:rule", "minus", "notebooks.note.divider", () =>
+      this.editor?.insertRule(),
+    );
   }
 
   // -------------------------------------------------------------- the pen's palette
@@ -1027,6 +1309,7 @@ export class TextNoteView extends TextFileView {
     if (!palette) return;
     palette.empty();
     palette.dataset.dock = this.choices.dock;
+    palette.dataset.tool = this.choices.tool;
     this.contentEl.dataset.dock = this.choices.dock;
     const { tool } = this.choices;
 
@@ -1052,36 +1335,32 @@ export class TextNoteView extends TextFileView {
       ["pen", "pen-line", "notebooks.note.pen"],
       ["highlighter", "highlighter", "notebooks.note.highlighter"],
       ["eraser", "eraser", "notebooks.note.eraser"],
+      ["lasso", "lasso", "notebooks.note.lasso"],
     ];
     const toolGroup = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
     for (const [id, icon, label] of tools) {
       const button = this.button(toolGroup, `tool:${id}`, icon, label, () => {
         this.choices.tool = id;
+        if (id !== "lasso") this.editor?.clearPick();
         this.choicesChanged();
       });
       button.toggleClass("is-active", tool === id);
     }
 
-    if (tool !== "eraser") {
+    if (tool === "lasso") this.buildPicked(palette);
+    else if (tool !== "eraser") {
       const choice = tool === "highlighter" ? this.choices.highlighter : this.choices.pen;
       const dark = this.isDark();
       const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
       for (const color of tool === "highlighter" ? MARKER_COLORS : PEN_COLORS) {
-        const swatch = colors.createEl("button", {
-          cls: "clickable-icon finenotes-note-swatch",
-          attr: { type: "button", "aria-label": color },
-        });
-        // The swatch shows the ink as the page will: black ink is light on a dark note.
-        const shown = dark && tool === "pen" ? nightColor(color) : color;
-        swatch.setCssProps({ "--fn-swatch": shown });
-        swatch.toggleClass("is-active", choice.color === color);
-        swatch.addEventListener("click", () => {
+        const swatch = this.swatch(colors, color, dark && tool === "pen", () => {
           choice.color = color;
           this.choicesChanged();
         });
+        swatch.toggleClass("is-active", choice.color === color);
       }
     }
-    this.buildSize(palette, tool);
+    if (tool !== "lasso") this.buildSize(palette, tool);
 
     const done = palette.createEl("button", {
       cls: "clickable-icon finenotes-note-done",
@@ -1092,7 +1371,46 @@ export class TextNoteView extends TextFileView {
   }
 
   /** The size of the tool in hand: any size in its range, shown as the mark it makes. */
-  private buildSize(palette: HTMLElement, tool: NoteTool): void {
+  /** The lasso's part of the palette: the colours and actions for what it picked. */
+  private buildPicked(palette: HTMLElement): void {
+    const state = this.editor?.state();
+    this.pickShown = state ? pickKey(state) : "";
+    const picked = state?.picked ?? null;
+    const colors = palette.createDiv({ cls: "finenotes-note-palette-group is-colors" });
+    for (const color of picked?.marker ? MARKER_COLORS : PEN_COLORS) {
+      const dark = this.isDark() && !picked?.marker;
+      const swatch = this.swatch(colors, color, dark, () => this.editor?.recolourPicked(color));
+      swatch.toggleClass("is-active", picked?.color === color);
+      swatch.disabled = !picked;
+    }
+    const acts = palette.createDiv({ cls: "finenotes-note-palette-group is-tools" });
+    const act = (id: string, icon: string, label: TextKey, on: boolean, run: () => void): void => {
+      const button = this.button(acts, `ink:${id}`, icon, label, run);
+      if (button.instanceOf(HTMLButtonElement)) button.disabled = !on;
+    };
+    act("copy", "copy", "common.copy", picked !== null, () => this.editor?.copyPicked());
+    const paste = state?.canPasteInk === true;
+    act("paste", "clipboard-paste", "common.paste", paste, () => this.editor?.pasteInk());
+    act("delete", "trash-2", "common.delete", picked !== null, () => this.editor?.deletePicked());
+  }
+
+  private swatch(
+    parent: HTMLElement,
+    color: string,
+    dark: boolean,
+    choose: () => void,
+  ): HTMLButtonElement {
+    const swatch = parent.createEl("button", {
+      cls: "clickable-icon finenotes-note-swatch",
+      attr: { type: "button", "aria-label": color },
+    });
+    // The swatch shows the ink as the page will: black ink is light on a dark note.
+    swatch.setCssProps({ "--fn-swatch": dark ? nightColor(color) : color });
+    swatch.addEventListener("click", choose);
+    return swatch;
+  }
+
+  private buildSize(palette: HTMLElement, tool: SizedTool): void {
     const range = SIZES[tool];
     const choice =
       tool === "eraser"
@@ -1442,12 +1760,20 @@ export class TextNoteView extends TextFileView {
   /**
    * `{ noteBlock }`: Home opened the note at a page of its preview, which
    * starts at that block. `{ search }`: a search opened it at what it found
-   * (`openSearchHit`): light it once the note is in.
+   * (`openSearchHit`): light it once the note is in. `{ line }`: a heading
+   * tapped in Obsidian's Outline, by its line in the file. `{ subpath }`: a
+   * link to one of the note's headings.
    */
   override setEphemeralState(state: unknown): void {
     super.setEphemeralState(state);
     const block = (state as { noteBlock?: unknown } | null)?.noteBlock;
     if (typeof block === "number" && Number.isInteger(block)) this.editor?.revealBlock(block);
+    const { line, subpath } = (state ?? {}) as { line?: unknown; subpath?: unknown };
+    const note = this.editor?.current();
+    let index = -1;
+    if (note && typeof line === "number") index = blockAtLine(note, this.frontmatter, line);
+    else if (note && typeof subpath === "string") index = blockOfSubpath(note, subpath);
+    if (index >= 0) this.editor?.revealBlock(index);
     const search = (state as { search?: unknown } | null)?.search;
     if (typeof search !== "string" || search.trim() === "") return;
     this.pendingSearch = search;
@@ -1465,30 +1791,75 @@ export class TextNoteView extends TextFileView {
     const editor = this.editor;
     if (!query || !editor || !this.file) return;
     this.pendingSearch = null;
-    const note = editor.current();
-    const hits = noteHits(note, query);
-    editor.showHits(hits);
+    // The bar's search is on: it lights this note itself.
+    if (this.find?.active) return;
+    const hits = findInNote(editor.current(), query);
+    editor.showHits(hits, null, true);
+    await this.lightInk(hits, query, () => true);
+  }
+
+  /** The words of a search in the handwriting it found, as the device reads each section. */
+  private async lightInk(
+    hits: readonly NoteHit[],
+    query: string,
+    still: () => boolean,
+  ): Promise<void> {
+    const editor = this.editor;
     const host = this.host.reading;
-    if (!host) return;
-    for (const index of hits.ink) {
-      const block = note.blocks[index];
-      if (block?.type !== "ink") continue;
-      try {
-        const { lines } = await host.read(block.strokes);
-        if (this.editor !== editor || editor.current().blocks[index] !== block) return;
-        const words = lineHits(query, lines, block.reading?.text ?? "");
-        editor.markInk(block.id, words);
-      } catch {
-        // No model: the section's outline is the mark.
-      }
+    if (!host || !editor) return;
+    for (const hit of hits) {
+      const block = editor.current().blocks[hit.block];
+      if (hit.kind !== "ink" || block?.type !== "ink") continue;
+      const lines = this.foundLines.get(block.strokes) ?? (await this.readForSearch(block, still));
+      if (this.editor !== editor || !still()) return;
+      // Not read (no model, or the pen is at work): the section's outline is the mark.
+      if (!lines || editor.current().blocks[hit.block] !== block) continue;
+      editor.markInk(block.id, lineHits(query, lines, block.reading?.text ?? ""));
+    }
+  }
+
+  /**
+   * Read one section for a search, under the same rules as every reading
+   * here (`readNextSection`): one at a time, marked in the guard, never
+   * under the pen and never a section that took the app down before.
+   */
+  private async readForSearch(
+    block: InkBlock,
+    still: () => boolean,
+  ): Promise<readonly ReadLine[] | null> {
+    const host = this.host.reading;
+    const path = this.file?.path;
+    if (!host || !path || !host.enabled() || host.guard.paused) return null;
+    while (this.readBusy) {
+      await new Promise((done) => this.contentEl.win.setTimeout(done, DEVICE_READ_NEXT_MS));
+      if (!still()) return null;
+    }
+    const hash = inkReadingHash(block.strokes);
+    if (this.editor?.isPenDown() || host.guard.skipped(path).has(hash)) return null;
+    const index = this.editor?.current().blocks.indexOf(block) ?? 0;
+    const mark = { path, key: hash, hash, page: index + 1 };
+    this.readBusy = true;
+    host.guard.begin(mark);
+    try {
+      const { lines } = await host.read(block.strokes);
+      this.foundLines.set(block.strokes, lines);
+      return lines;
+    } catch {
+      host.guard.fail(mark);
+      return null;
+    } finally {
+      host.guard.end();
+      this.readBusy = false;
+      this.scheduleReading(DEVICE_READ_IDLE_MS);
     }
   }
 
   // -------------------------------------------------------------- the file's name
 
   /**
-   * The file, and with it the tab, is named after the note's title: a
-   * moment after the title was last typed in, whatever it was called before.
+   * The file, and with it the tab, is named after the note's title, a
+   * moment after the title was last typed in. Only a file FineNotes named:
+   * a name somebody chose, or a daily note's date, stays.
    */
   private queueRename(): void {
     const win = this.contentEl.win;
@@ -1497,19 +1868,38 @@ export class TextNoteView extends TextFileView {
   }
 
   private async renameFromTitle(): Promise<void> {
+    this.renameTimer = 0;
     const file = this.file;
-    const note = this.editor?.current();
-    if (!file || !note) return;
-    // The name always follows the title (an empty title leaves it alone).
-    const base = titleFileName(noteTitle(note));
-    if (!base || hasDefaultName(file.name, base)) return;
-    await renameNote(this.app, file, base);
+    const name = file ? this.newName(file) : null;
+    if (!file || !name) return;
+    this.namedBase = name;
+    await renameNote(this.app, file, name);
   }
+
+  /** The name the title gives the file now; null when it has it already, or is not ours to name. */
+  private newName(file: TFile): string | null {
+    const note = this.editor?.current();
+    // An empty title leaves the name alone.
+    const base = note ? titleFileName(noteTitle(note)) : "";
+    const folder = folderOf(file);
+    const taken = (name: string): boolean =>
+      name !== file.name && this.app.vault.getAbstractFileByPath(`${folder}${name}`) !== null;
+    const untitled = t("notebooks.note.untitled");
+    if (!base || !isNamedByTitle(file.name, this.namedBase, untitled, taken)) return null;
+    if (!hasDefaultName(file.name, base)) return base;
+    this.namedBase = base;
+    return null;
+  }
+}
+
+/** The start of the paths beside `file`. */
+function folderOf(file: TFile): string {
+  return file.parent && !file.parent.isRoot() ? `${file.parent.path}/` : "";
 }
 
 /** Rename a text note to `base` (or `base 2`, … when that is taken), in its own folder. */
 async function renameNote(app: App, file: TFile, base: string): Promise<void> {
-  const folder = file.parent && !file.parent.isRoot() ? `${file.parent.path}/` : "";
+  const folder = folderOf(file);
   const name = freeNoteName(base, (candidate) => {
     const taken = app.vault.getAbstractFileByPath(`${folder}${candidate}`);
     return taken !== null && taken !== file;

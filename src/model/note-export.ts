@@ -110,6 +110,7 @@ export function noteMarkdown(note: TextNote, assets: MarkdownAssets): string {
     if (block.type === "image") {
       const link = assets.image(block);
       if (link) parts.push(`![${stem(block.path)}](${markdownLink(link)})`);
+      if (link && block.caption) parts.push(`*${block.caption.replace(/[*\\]/g, "\\$&")}*`);
       continue;
     }
     if (block.type === "audio") {
@@ -126,7 +127,10 @@ export function noteMarkdown(note: TextNote, assets: MarkdownAssets): string {
     // A list, a quote or a code block is one paragraph of its consecutive lines.
     const group = groupOf(block);
     let j = i + 1;
-    if (group) while (j < blocks.length && groupOf(blocks[j]) === group) j++;
+    // A callout is a quote of its own.
+    const joins = (next: NoteBlock): boolean =>
+      groupOf(next) === group && !(next.type === "text" && next.callout);
+    if (group) while (j < blocks.length && joins(blocks[j])) j++;
     // A list restarts its numbers after anything that is not a list item, so the run counts as the note does.
     const text = encodeNote({ blocks: blocks.slice(i, j) });
     if (text.trim()) parts.push(text);
@@ -152,7 +156,7 @@ export function notePlainText(note: TextNote): string {
       return;
     }
     if (block.type === "table") {
-      for (const row of block.rows) lines.push(row.join("\t"));
+      for (const row of block.rows) lines.push(row.join("\t").replace(/\n/g, " "));
       return;
     }
     // Handwriting as this device read it; nothing when it has not been read.
@@ -163,6 +167,14 @@ export function notePlainText(note: TextNote): string {
     }
     if (block.type === "graph") {
       lines.push(...block.spec.expressions);
+      return;
+    }
+    if (block.type === "rule") {
+      lines.push("---");
+      return;
+    }
+    if (block.type === "image") {
+      if (block.caption) lines.push(block.caption);
       return;
     }
     if (block.type === "raw") lines.push(block.text);

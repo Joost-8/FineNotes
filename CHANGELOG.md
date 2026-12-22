@@ -10,6 +10,22 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Arrows and lines hold on to shapes in text notes.** Draw one to a box and hold: its end lands on the box's edge, and it follows when you move or size the box with the lasso. Pull the end away to let go.
+- **Split a drawing in a text note.** Tap a drawing, then the split button: a line shows where it will part, drag it where you want it, and the tick splits it, with a line to type on in between.
+- **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
+- **Links in text notes show their words**, not their address. Aa › Link, or Ctrl+K or Cmd+K, links the selected words to a note or a website; an address pasted over words links them too. A tap opens a link, and the caret beside it shows what it holds.
+- **Callouts and dividers in text notes.** A callout is a tinted box with an icon, for a tip or a warning: Aa has a button for it, and a tap on its icon changes the kind. Type three dashes and Return for a line across the note. Both are Obsidian's own, so they look right there too.
+- **Captions under pictures in text notes**: tap a picture, then the caption button. Obsidian and the note's search know them as well.
+- **Count the words of a text note**: tap the date over it. It stays on until you tap it again.
+- **Move lines in a text note.** Drag a list item by its bullet, number or box, or a heading by its chevron: what is under it comes along. Alt+Up and Alt+Down move any line.
+- **Find and replace in text notes.** The search field (Ctrl+F or Cmd+F) lights every place the note holds the words, in tables and handwriting too, with a count and arrows; Replace changes one or all of them.
+- **Scribble to erase in text notes**, as in a notebook, with the same switch. A shape you hold the pen still on now follows the pen until you lift it, too.
+- **Change a drawing in a text note after you drew it.** The pen's palette has a lasso: draw a loop round some ink, or tap a stroke, to move, size, recolour, copy or delete it. A shape has handles on its sides, a line or an arrow on its ends.
+- **More than one line in a table's cell.** Shift+Return, or the button over the table, starts a new line in a text note's cell. The file keeps it as `<br>`, which Obsidian shows as a line break.
+- **Heading 4, 5 and 6 in text notes.** The chevron beside Subheading in the Aa menu opens them, or type `#### ` at the start of a line.
+- **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one, and three backticks again to end it. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
+- **Contents in text notes.** A text note with headings has a Contents button in its bar: it lists them, marks the one you are reading, and a tap goes there. Obsidian's Outline and links to a heading (`[[Note#Heading]]`) now go to the right place in a text note too, opening a folded heading on the way.
+- **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
 - **A link to one spot on a page** (discussion #571): select handwriting, a shape, a picture, a text box or PDF text and choose ⋯ › Copy link. Pasted into a note, the link opens the notebook with that spot in the middle and a ring round it, and still finds what you linked after you drag it elsewhere. It works in read-only notebooks too.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **One folder for all pages** (discussion #524): Settings › Files and folders › Folder for pages keeps the handwriting of notebooks without their own folder in one place, instead of a Pages folder next to each. It counts for notebooks made from then on; older ones keep their place. FineNotes 3.1 and older cannot open such a notebook, so update your other devices first.
@@ -26,6 +42,10 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **A scan or picture is the page itself** (#443): from Add page, Insert image › Scan document or the command, it fills a page as wide as the page beside it, whatever its size, instead of lying on a blank page with a margin. Scans added before stay as they are.
+- **Search reads the tables in your text notes**, not only the lines around them.
+- **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
+- **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.
+- **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
 - **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
 - Undo and redo are faster when writing with the pen in long notebooks.
@@ -60,6 +80,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
 - **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
@@ -292,9 +313,8 @@ own hand. Notebooks now sync page by page.
     text note and notebook. Typed and handwritten sums show their answer,
     function lines offer their graph, and the calculator, recordings and
     Ask AI are on the bar.
-  - `[[links]]` and `#tags` with suggestions, organising by tag, and a Share
-    button: Export as PDF (pick the pages), Export as Markdown, Copy as
-    text.
+  - `[[links]]` with suggestions, and a Share button: Export as PDF (pick
+    the pages), Export as Markdown, Copy as text.
   - The file is ordinary Markdown, `Title.note.md`, named after the note's
     title: it reads in any Markdown editor, and Obsidian's search, links and
     sync treat it as a note. A change made on another device is merged
