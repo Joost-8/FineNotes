@@ -1,21 +1,29 @@
 /**
- * Editing an open curve (an arc drawn and held) by three points, as
- * Goodnotes does (FineNotes#556): a ring on each end and one in the middle.
+ * Editing an open curve (an arc drawn and held) by three points, as in
+ * Goodnotes (FineNotes#556): a ring on each end and one in the middle.
  *
- * Dragging a ring carries the whole curve with it: the curve is mapped by
- * the one affine map that takes the three rings to where they are now. So a
- * curve stays one smooth curve, and one whose middle is as far from both
- * ends is the same on both sides, which a graph needs and which bending a
- * stretch at a time could not give.
+ * - **An end** bends its own side. The middle, the other side and the other
+ *   end stay exactly where they are, so a graph's two halves are set one at
+ *   a time.
+ * - **The middle** carries both sides, the ends staying.
+ * - **A small dot** half way along a side makes both sides fuller or flatter
+ *   together, the other moving as its mirror image: the three rings stay.
  *
- * A small dot half way along each side adds a bend: the curve becomes a
- * `path` through five bend points (`ink/connector-edit`), each on its own.
+ * Every move is added in proportion to how far along its side a point is,
+ * squared, so the curve never gets a corner at the middle and a parabola's
+ * sides stay parabolas.
+ *
+ * When the middle is as far from one end as from the other, the curve is
+ * made its own mirror image: a dragged end's side takes after the other, which
+ * still does not move; the middle's meet half way. {@link evenSpot} pulls a
+ * ring to such a place when it is dropped near one.
  *
  * PURE: no DOM. Outputs are fresh arrays.
  */
 
 import { POINT_STRIDE } from "../model/document";
-import { type HandleLook, type Pt, splinePoints } from "./connector-edit";
+import { evenSides, mirrorImage } from "./bow-fit";
+import type { HandleLook, Pt } from "./connector-edit";
 
 /** The handles of an open curve, in order along it: end, dot, middle, dot, end. */
 export const ARC_LOOKS: readonly HandleLook[] = ["ring", "dot", "ring", "dot", "ring"];
@@ -23,21 +31,12 @@ const FIRST = 0;
 const MIDDLE = 2;
 const LAST = 4;
 
-/**
- * The rings' triangle is never flatter than this, page px: from a flat one
- * there is no way back to a curve.
- */
-const MIN_HEIGHT = 4;
-
-/**
- * No point of the curve moves more than this many times as far as the ring
- * dragged. A drawn arc stays under 1.5; a nearly closed one, its ends side by
- * side, would fling its far side off the page.
- */
-const MAX_WEIGHT = 2.5;
-
 /** This near the spot that makes both sides the same, a ring goes there: screen px. */
 const EVEN_PX = 8;
+/** The middle is as far from both ends when the distances differ by no more than rounding, page px. */
+const SAME_PX = 0.03;
+/** Ends nearer each other than this say nothing about which way the curve faces, page px. */
+const MIN_CHORD = 1;
 
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
@@ -46,8 +45,7 @@ function round2(value: number): number {
 /**
  * Where the five handles of the open curve `pts` sit (x, y, …): evenly by
  * sample, between two samples where it falls there, so the middle of a curve
- * with an even number of samples is its middle. Null when three points cannot
- * carry the curve: it is too flat, or its ends nearly meet.
+ * with an even number of samples is its middle. Null when it has too few.
  */
 export function arcHandlesAt(pts: readonly number[]): number[] | null {
   const last = Math.floor(pts.length / POINT_STRIDE) - 1;
@@ -62,22 +60,7 @@ export function arcHandlesAt(pts: readonly number[]): number[] | null {
       at.push(a + (pts[(i + 1) * POINT_STRIDE + axis] - a) * f);
     }
   }
-  if (!at.every(Number.isFinite)) return null;
-  const rings = ringsOf(at);
-  if (height(rings) < MIN_HEIGHT) return null;
-  for (let i = 0; i + 1 < pts.length; i += POINT_STRIDE) {
-    const weights = weightsOf(rings, { x: pts[i], y: pts[i + 1] });
-    if (weights.some((w) => Math.abs(w) > MAX_WEIGHT)) return null;
-  }
-  return at;
-}
-
-/** How much of each ring's move `p` takes: its barycentric weights in their triangle. */
-function weightsOf([a, m, b]: [Pt, Pt, Pt], p: Pt): [number, number, number] {
-  const area = cross(a, m, b);
-  const wb = cross(a, m, p) / area;
-  const wm = cross(a, p, b) / area;
-  return [1 - wb - wm, wm, wb];
+  return at.every(Number.isFinite) ? at : null;
 }
 
 function pointAt(at: readonly number[], handle: number): Pt {
@@ -88,60 +71,84 @@ function ringsOf(at: readonly number[]): [Pt, Pt, Pt] {
   return [pointAt(at, FIRST), pointAt(at, MIDDLE), pointAt(at, LAST)];
 }
 
-/** Twice the signed area of the triangle `a`, `m`, `b`. */
-function cross(a: Pt, m: Pt, b: Pt): number {
-  return (m.x - a.x) * (b.y - a.y) - (m.y - a.y) * (b.x - a.x);
+/** The middle as far from one end as from the other, and the ends apart. */
+function isEven([a, m, b]: readonly [Pt, Pt, Pt]): boolean {
+  const difference = Math.hypot(m.x - a.x, m.y - a.y) - Math.hypot(m.x - b.x, m.y - b.y);
+  return Math.abs(difference) <= SAME_PX && Math.hypot(b.x - a.x, b.y - a.y) >= MIN_CHORD;
 }
 
-/** The least height of the triangle: 0 when its points are in line, or two are one. */
-function height([a, m, b]: [Pt, Pt, Pt]): number {
-  const longest = Math.max(
-    Math.hypot(m.x - a.x, m.y - a.y),
-    Math.hypot(b.x - m.x, b.y - m.y),
-    Math.hypot(b.x - a.x, b.y - a.y),
-  );
-  return longest > 0 ? Math.abs(cross(a, m, b)) / longest : 0;
+/** The way the curve runs through its middle: along its ends when even, else as its samples there do. */
+function throughMiddle(pts: readonly number[], rings: readonly [Pt, Pt, Pt]): Pt {
+  const [a, , b] = rings;
+  const last = pts.length / POINT_STRIDE - 1;
+  const [i, j] = [
+    (Math.ceil(last / 2) - 1) * POINT_STRIDE,
+    (Math.floor(last / 2) + 1) * POINT_STRIDE,
+  ];
+  const d = isEven(rings)
+    ? { x: b.x - a.x, y: b.y - a.y }
+    : { x: pts[j] - pts[i], y: pts[j + 1] - pts[i + 1] };
+  const len = Math.hypot(d.x, d.y);
+  return len > 0 ? { x: d.x / len, y: d.y / len } : { x: 1, y: 0 };
 }
 
 /**
- * The curve `pts` with handle `handle` of `at` moved to `to`, and whether it
- * is still the `arc` it was or a `path` with a bend of its own. Null when
- * the three rings would come to lie in line.
+ * How much of handle `handle`'s move a point takes, `along` its curve from
+ * -1 at the first end through 0 at the middle to 1 at the last; and whether
+ * it takes the move's mirror image (the side across from a dot).
  */
+function share(handle: number, along: number): { weight: number; mirrored: boolean } {
+  const far = Math.abs(along);
+  if (handle === MIDDLE) return { weight: 1 - far * far, mirrored: false };
+  const own = handle < MIDDLE ? along < 0 : along > 0;
+  if (handle === FIRST || handle === LAST) return { weight: own ? far * far : 0, mirrored: false };
+  // 1 at the dot, none at the middle or the end.
+  return { weight: 8 * far * far * (1 - far), mirrored: !own };
+}
+
+/** The curve `pts` with handle `handle` of `at` moved to `to`. */
 export function dragArc(
   pts: readonly number[],
   at: readonly number[],
   handle: number,
   to: Pt,
-): { pts: number[]; bent: boolean } | null {
-  if (handle !== FIRST && handle !== MIDDLE && handle !== LAST) {
-    const knots = ARC_LOOKS.map((_, h) => (h === handle ? to : pointAt(at, h))).map((p) => ({
-      x: round2(p.x),
-      y: round2(p.y),
-    }));
-    return { pts: splinePoints(knots, pts[2] ?? 0.5), bent: true };
-  }
-  const old = ringsOf(at);
-  const now: [Pt, Pt, Pt] = [...old];
-  now[handle / 2] = to;
-  if (height(old) === 0 || height(now) < MIN_HEIGHT) return null;
+): number[] {
+  const count = Math.floor(pts.length / POINT_STRIDE);
+  const last = count - 1;
+  const from = pointAt(at, handle);
+  const move = { x: to.x - from.x, y: to.y - from.y };
+  const through = throughMiddle(pts, ringsOf(at));
+  const back = 2 * (move.x * through.x + move.y * through.y);
+  const mirror = { x: move.x - back * through.x, y: move.y - back * through.y };
   const out = pts.slice();
-  for (let i = 0; i + 1 < pts.length; i += POINT_STRIDE) {
-    const p = { x: pts[i], y: pts[i + 1] };
-    const w = weightsOf(old, p)[handle / 2];
-    // The other two rings stay to the last digit.
-    if (Math.abs(w) < 1e-9) continue;
-    out[i] = round2(p.x + (to.x - old[handle / 2].x) * w);
-    out[i + 1] = round2(p.y + (to.y - old[handle / 2].y) * w);
+  for (let i = 0; i < count; i++) {
+    const { weight, mirrored } = share(handle, (2 * i) / last - 1);
+    // What does not move stays to the last digit.
+    if (weight === 0) continue;
+    const d = mirrored ? mirror : move;
+    out[i * POINT_STRIDE] = round2(pts[i * POINT_STRIDE] + d.x * weight);
+    out[i * POINT_STRIDE + 1] = round2(pts[i * POINT_STRIDE + 1] + d.y * weight);
   }
-  return { pts: out, bent: false };
+  const now = arcHandlesAt(out);
+  if (!now || !isEven(ringsOf(now))) return out;
+  const points: Pt[] = [];
+  for (let i = 0; i < count; i++) {
+    points.push({ x: out[i * POINT_STRIDE], y: out[i * POINT_STRIDE + 1] });
+  }
+  const image = handle === FIRST || handle === LAST ? mirrorImage(points) : evenSides(points);
+  image.forEach((p, i) => {
+    if ((handle === FIRST && 2 * i >= last) || (handle === LAST && 2 * i <= last)) return;
+    out[i * POINT_STRIDE] = round2(p.x);
+    out[i * POINT_STRIDE + 1] = round2(p.y);
+  });
+  return out;
 }
 
 /**
  * Where a ring dragged to `p` makes the curve the same on both sides, when
  * that is near (`unit` is one screen px, in page px): the middle as far from both ends, or an
  * end straight across from the other, level or upright. Null when it is not
- * near, or for a dot.
+ * near, or for a dot (which keeps both sides alike wherever it goes).
  */
 export function evenSpot(at: readonly number[], handle: number, p: Pt, unit: number): Pt | null {
   const [a, m, b] = ringsOf(at);

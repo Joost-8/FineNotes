@@ -1,5 +1,5 @@
 /**
- * The eraser-size slider: its range and stops.
+ * The eraser-size slider's range. Its steps are in `model/width-scale.ts`.
  *
  * Sizes are diameters in page px at fit-to-page zoom (the surface scales them
  * for the zoom, so the eraser covers the same screen area at any zoom). The
@@ -16,18 +16,6 @@ export const ERASER_MIN_SIZE = 4;
 
 /** The largest diameter the slider offers, page px: clears a wide band at once. */
 export const ERASER_MAX_SIZE = 120;
-
-/**
- * The slider's stops, smallest first: single px where small sizes differ
- * most, then coarser, so the thumb moves evenly through what you can see.
- */
-export function eraserStops(): number[] {
-  const stops: number[] = [];
-  for (let s = ERASER_MIN_SIZE; s < 20; s += 1) stops.push(s);
-  for (let s = 20; s < 60; s += 2) stops.push(s);
-  for (let s = 60; s <= ERASER_MAX_SIZE; s += 5) stops.push(s);
-  return stops;
-}
 
 /**
  * A size kept inside the slider's range. Not a number, or not above zero,
