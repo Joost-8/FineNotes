@@ -3,7 +3,7 @@ import { arrowPoints, presetGeometry } from "../../src/ink/shape-geometry";
 import type { Stroke } from "../../src/model/document";
 import { moved, scaled } from "../../src/model/note-ink-edit";
 import { followed, joinsTo, landed } from "../../src/model/note-ink-join";
-import { splitInk, splitPlace, splitsAt } from "../../src/model/note-ink-split";
+import { sameInk, splitInk, splitPlace, splitsAt } from "../../src/model/note-ink-split";
 import { inkBottom, type InkBlock, type TextNote } from "../../src/model/text-note";
 
 const base = { color: "#000", size: 3, tool: "pen" as const };
@@ -125,6 +125,14 @@ describe("splitting a drawing", () => {
     expect(top.strokes.map((s) => s.id)).toEqual(["a"]);
     expect(Math.min(...bottom.strokes.map((s) => s.pts[1]))).toBeGreaterThanOrEqual(0);
     expect(bottom.height).toBeGreaterThan(inkBottom(bottom.strokes));
+  });
+
+  it("knows a drawing that was only read from one that was changed", () => {
+    const [was] = note([pen("a", 10), pen("b", 90)]).blocks as InkBlock[];
+    expect(sameInk(was, { ...was, reading: { text: "a b", of: "1" } })).toBe(true);
+    expect(sameInk(was, { ...was, height: was.height + 40 })).toBe(false);
+    expect(sameInk(was, { ...was, strokes: was.strokes.slice(1) })).toBe(false);
+    expect(sameInk(was, { ...was, strokes: [was.strokes[0], pen("c", 90)] })).toBe(false);
   });
 
   it("does nothing with all the ink on one side", () => {

@@ -114,7 +114,7 @@ import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
 import { DEFAULT_PEN_GESTURES, type PenGestures } from "../ink/pen-gestures";
 import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit";
-import { splitInk, splitPlace, splitsAt } from "../model/note-ink-split";
+import { sameInk, splitInk, splitPlace, splitsAt } from "../model/note-ink-split";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
 import { InkSplit } from "./note-ink-split";
 import { NoteTableView, type TableLabel } from "./note-table-view";
@@ -886,7 +886,7 @@ export class NoteEditor {
     if (block.type === "ink" && view.ink) {
       view.ink.setBlock(block);
       if (this.selected === block.id) {
-        this.endSplit();
+        if (previous.type !== "ink" || !sameInk(previous, block)) this.endSplit();
         this.markWhole(block);
       }
     } else if (block.type === "table" && view.table) {

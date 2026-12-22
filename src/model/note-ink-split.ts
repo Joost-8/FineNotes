@@ -74,6 +74,15 @@ export function splitPlace(strokes: readonly Stroke[]): number | null {
   return place;
 }
 
+/** Whether both show the same ink: a section whose handwriting was only read has not changed. */
+export function sameInk(a: InkBlock, b: InkBlock): boolean {
+  return (
+    a.height === b.height &&
+    a.strokes.length === b.strokes.length &&
+    a.strokes.every((stroke, i) => stroke === b.strokes[i])
+  );
+}
+
 /** The drawing at `index` split at height `y`; null when all of its ink is on one side. */
 export function splitInk(
   note: TextNote,
