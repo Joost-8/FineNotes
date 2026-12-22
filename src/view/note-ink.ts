@@ -59,6 +59,10 @@ const MAX_PIXEL_RATIO = 2;
 const RESIZE_ROOM = 6;
 
 export interface InkSectionHost {
+  /** The canvas the open stroke is drawn on: one for the whole note, put in the section written on. */
+  wetLayer(): HTMLCanvasElement;
+  /** A stroke is open in some section: the wet layer is its. */
+  writing(): boolean;
   pen(): NotePen;
   /** The eraser's radius, CSS px, for a pen's other end. */
   eraserSize(): number;
@@ -99,8 +103,11 @@ export class InkSection {
   readonly el: HTMLElement;
   private block: InkBlock;
   private readonly dry: HTMLCanvasElement;
-  private readonly wet: HTMLCanvasElement;
   private readonly edge: HTMLElement;
+  /** On the screen or close to it: only then is the drawing held on a canvas. */
+  private near = false;
+  /** What was last said of that: it waits for a stroke or a drag to end. */
+  private seen = true;
   private readonly observer: ResizeObserver;
   /** CSS px per section unit, and device px per CSS px, as last laid out. */
   private scale = 1;
@@ -138,7 +145,8 @@ export class InkSection {
       attr: { contenteditable: "false", "data-fn-id": block.id, "data-fn-island": "ink" },
     });
     this.dry = this.el.createEl("canvas", { cls: "finenotes-note-ink-layer" });
-    this.wet = this.el.createEl("canvas", { cls: "finenotes-note-ink-layer is-wet" });
+    this.dry.width = 0;
+    this.dry.height = 0;
     this.edge = this.el.createDiv({ cls: "finenotes-note-ink-edge" });
     this.edge.createDiv({ cls: "finenotes-note-ink-grip" });
     this.applyHeight(block.height);
@@ -175,12 +183,39 @@ export class InkSection {
     this.el.win.clearTimeout(this.holdTimer);
     this.el.win.cancelAnimationFrame(this.frame);
     if (this.pointer !== null) this.host.penDown(false);
-    // iOS holds a canvas's memory until its size is given back.
-    for (const canvas of [this.dry, this.wet]) {
-      canvas.width = 0;
-      canvas.height = 0;
-    }
+    this.giveBack();
     this.el.remove();
+  }
+
+  /** iOS holds a canvas's memory until its size is given back. */
+  private giveBack(): void {
+    this.dry.width = 0;
+    this.dry.height = 0;
+  }
+
+  /** The section came close to the screen, or left it. */
+  setNear(near: boolean): void {
+    this.seen = near;
+    if (near === this.near || (!near && this.busy)) return;
+    this.near = near;
+    if (near) this.layout(true);
+    else this.giveBack();
+  }
+
+  /** The wet layer, if it is in this section now. */
+  private get wet(): HTMLCanvasElement | null {
+    const wet = this.host.wetLayer();
+    return wet.parentElement === this.el ? wet : null;
+  }
+
+  /** Bring the wet layer here, as big as the section. */
+  private takeWet(): void {
+    const wet = this.host.wetLayer();
+    if (wet.parentElement !== this.el) {
+      this.dry.after(wet);
+      this.wipe(wet);
+    }
+    this.sizeLayer(wet);
   }
 
   /** Show `next`. A stroke added to what is shown is painted alone; anything else repaints. */
@@ -199,7 +234,7 @@ export class InkSection {
       const stroke = next.strokes[next.strokes.length - 1];
       // A highlight belongs under the pen's ink, so it cannot simply go on top.
       if (stroke.tool !== "highlighter") {
-        const ctx = this.context(this.dry);
+        const ctx = this.near ? this.context(this.dry) : null;
         if (ctx) this.paintStroke(ctx, stroke);
         return;
       }
@@ -310,7 +345,6 @@ export class InkSection {
    * space under the note, which the section has just grown into).
    */
   beginStroke(event: PointerEvent): void {
-    this.layout();
     this.start(event);
   }
 
@@ -327,23 +361,29 @@ export class InkSection {
     if (width <= 0) return;
     const scale = width / INK_WIDTH;
     const ratio = Math.min(MAX_PIXEL_RATIO, this.el.win.devicePixelRatio || 1);
-    const pxWidth = Math.round(width * ratio);
-    const pxHeight = Math.round(this.liveHeight * scale * ratio);
-    const same = this.dry.width === pxWidth && this.dry.height === pxHeight;
     this.scale = scale;
     this.ratio = ratio;
     this.placeAnswer();
-    if (same && !force) return;
-    for (const canvas of [this.dry, this.wet]) {
-      if (canvas.width !== pxWidth) canvas.width = pxWidth;
-      if (canvas.height !== pxHeight) canvas.height = pxHeight;
-      canvas.setCssProps({
-        "--fn-layer-w": `${pxWidth / ratio}px`,
-        "--fn-layer-h": `${pxHeight / ratio}px`,
-      });
-    }
+    if (!this.near || (!this.sizeLayer(this.dry) && !force)) return;
     this.paintDry();
-    if (this.pointer !== null) this.paintWet();
+    const wet = this.wet;
+    if (this.pointer === null || !wet) return;
+    this.sizeLayer(wet);
+    this.paintWet();
+  }
+
+  /** Give a layer the section's size; false when it has it already. */
+  private sizeLayer(canvas: HTMLCanvasElement): boolean {
+    const pxWidth = Math.round(this.scale * INK_WIDTH * this.ratio);
+    const pxHeight = Math.round(this.liveHeight * this.scale * this.ratio);
+    if (canvas.width === pxWidth && canvas.height === pxHeight) return false;
+    if (canvas.width !== pxWidth) canvas.width = pxWidth;
+    if (canvas.height !== pxHeight) canvas.height = pxHeight;
+    canvas.setCssProps({
+      "--fn-layer-w": `${pxWidth / this.ratio}px`,
+      "--fn-layer-h": `${pxHeight / this.ratio}px`,
+    });
+    return true;
   }
 
   /** A canvas's context, set to draw in section units. */
@@ -398,7 +438,7 @@ export class InkSection {
   }
 
   private paintDry(): void {
-    const ctx = this.wipe(this.dry);
+    const ctx = this.near ? this.wipe(this.dry) : null;
     if (!ctx) return;
     this.paintPaper(ctx);
     this.paintHits(ctx);
@@ -409,7 +449,8 @@ export class InkSection {
   }
 
   private paintWet(): void {
-    const ctx = this.wipe(this.wet);
+    const wet = this.wet;
+    const ctx = wet ? this.wipe(wet) : null;
     if (!ctx) return;
     if (this.eraserAt) {
       const radius = this.eraserRadius();
@@ -463,7 +504,10 @@ export class InkSection {
   }
 
   private readonly onHover = (event: PointerEvent): void => {
-    if (event.pointerType === "pen") this.el.addClass("is-pen-near");
+    if (event.pointerType !== "pen") return;
+    this.el.addClass("is-pen-near");
+    // Ready before the pen lands.
+    if (!this.host.writing() && this.near) this.takeWet();
   };
 
   private readonly onLeave = (event: PointerEvent): void => {
@@ -481,6 +525,8 @@ export class InkSection {
   private readonly onDown = (event: PointerEvent): void => {
     this.lastDownType = event.pointerType;
     if (this.busy || event.target === this.edge || this.edge.contains(event.target as Node)) return;
+    // One stroke at a time in the whole note: a second finger or the palm draws nothing.
+    if (this.host.writing()) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const pen = event.pointerType === "pen";
     if (event.pointerType === "touch" && !(this.host.drawing() && this.host.fingerDraws())) return;
@@ -494,6 +540,9 @@ export class InkSection {
   };
 
   private start(event: PointerEvent): void {
+    this.near = true;
+    this.layout();
+    this.takeWet();
     this.pointer = event.pointerId;
     try {
       this.el.setPointerCapture(event.pointerId);
@@ -651,7 +700,8 @@ export class InkSection {
     this.pen = null;
     this.erased = null;
     this.eraserAt = null;
-    this.wipe(this.wet);
+    const wet = this.wet;
+    if (wet) this.wipe(wet);
     if (next) {
       // Painted before the wet layer's stroke is missed: the commit comes straight back here.
       this.liveHeight = height;
@@ -662,6 +712,7 @@ export class InkSection {
     } else {
       this.paintDry();
     }
+    if (!this.seen) this.setNear(false);
   };
 
   /** The eraser's radius in section units: its size is CSS px, the same on screen at any width. */
@@ -728,5 +779,6 @@ export class InkSection {
       this.host.commit(this.block.id, { ...this.block, height: this.liveHeight }, true);
     }
     this.layout(true);
+    if (!this.seen) this.setNear(false);
   };
 }
