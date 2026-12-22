@@ -106,7 +106,9 @@ describe("InkView DevicePages pending page jumps", () => {
           merged: false,
         }),
         recoverJournalOnOpen: () =>
-          new Promise((done) => (recovered = () => done({ recoveredStrokes: 0 }))),
+          new Promise(
+            (done) => (recovered = () => done({ recoveredStrokes: 0, recoveredPages: [] })),
+          ),
         store: { maybeSnapshot: vi.fn() },
         updateStatus: vi.fn(),
       };

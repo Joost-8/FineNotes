@@ -12,6 +12,7 @@ export default defineConfig({
       include: [
         "src/changelog.ts",
         "src/model/width-scale.ts",
+        "src/model/recovery-merge.ts",
         "src/model/layers.ts",
         "src/model/layer-commands.ts",
         "src/model/layer-view.ts",
@@ -182,6 +183,7 @@ export default defineConfig({
         "src/model/companion-queue.ts",
         "src/model/note-export.ts",
         "src/model/inline-sketch.ts",
+        "src/model/handwrite-paper.ts",
         "src/view/inline-editor-registry.ts",
         "src/view/inline-surface-model.ts",
         "src/view/pending-page.ts",

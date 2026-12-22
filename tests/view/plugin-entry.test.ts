@@ -575,6 +575,7 @@ describe("registration", () => {
         "go-to-board",
         "handwrite-here",
         "handwrite-here-choose",
+        "handwrite-here-paper",
         "import-pdf",
         "import-vault-pdf",
         "insert-new-notebook",

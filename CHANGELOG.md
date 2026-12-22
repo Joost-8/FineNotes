@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Your own templates in Handwrite here** (discussion #572): the Paper button of a handwriting block now has My templates too. A PDF or picture template shows whole, in its own shape. To choose before the block is made, run **Handwrite here (choose paper…)**, or pick it in the note's right-click menu. The next block starts with the paper you chose last.
 - **Arrows and lines hold on to shapes in text notes.** Draw one to a box and hold: its end lands on the box's edge, and it follows when you move or size the box with the lasso. Pull the end away to let go.
 - **Split a drawing in a text note.** Tap a drawing, then the split button: a line shows where it will part, drag it where you want it, and the tick splits it, with a line to type on in between.
 - **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
@@ -42,6 +43,8 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **A scan or picture is the page itself** (#443): from Add page, Insert image › Scan document or the command, it fills a page as wide as the page beside it, whatever its size, instead of lying on a blank page with a margin. Scans added before stay as they are.
+- **Pen options fit a narrow window**: the bar wraps onto a second row, so the widths and colours stay in reach.
+- **Clearer menus**: the colour picker ticks the chosen colour and has two more greys, ⋯ shows a switch for what is on or off, Add page suggests other papers when you have few recent ones, and the Welcome is easier to read.
 - **Search reads the tables in your text notes**, not only the lines around them.
 - **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
 - **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.
@@ -81,9 +84,12 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - **Adding a PDF to a page no longer asks for a notebook folder** on a phone or tablet: a PDF put into a notebook could be taken for one shared to Obsidian.
+- The template picker's **Cancel** and **Apply** buttons are no longer cut off at the bottom of the dialog on a lower screen.
 - **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
 - **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
+- **Your last strokes are saved when you leave a notebook**: opening a note in the same tab, or closing the tab, now saves the notebook first. Before, the last few seconds of work were only kept in the local backup, so opening the notebook again at once could show a stroke you had dragged to another page on both pages, or bring back ink you had just erased.
+- **Local backup puts moved things back once**: after Obsidian is closed in the middle of a save, ink, text boxes, pictures and tables dragged to another page come back only where you put them.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
 - **Tapping a selection's menu with a pen tablet no longer opens the pen menu** (#567): with a pen that reports no pressure, the pen menu came up over the selection's own menu and kept coming back.
 - **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.

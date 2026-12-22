@@ -219,6 +219,8 @@ export function inlineGrowHeight(page: Page): number {
  * Target height when finishing an inline writing session: trims excess empty
  * bottom space while keeping `INLINE_BOTTOM_PAD` below the lowest content.
  * Respects `manualHeight` if the user explicitly dragged the bottom handle.
+ * Never above the ink: a block that was on a taller template can hold ink
+ * past `INLINE_MAX_HEIGHT`.
  */
 export function inlineTrimHeight(page: Page, manualHeight?: number | null): number {
   const lowest = lowestInlineContentY(page);
@@ -229,10 +231,11 @@ export function inlineTrimHeight(page: Page, manualHeight?: number | null): numb
     return INLINE_DEFAULT_HEIGHT;
   }
   const tight = Math.max(INLINE_MIN_HEIGHT, Math.ceil(lowest + INLINE_BOTTOM_PAD));
+  const tallest = Math.max(INLINE_MAX_HEIGHT, Math.ceil(lowest));
   if (manualHeight !== null && manualHeight !== undefined) {
-    return Math.min(INLINE_MAX_HEIGHT, Math.max(tight, Math.round(manualHeight)));
+    return Math.min(tallest, Math.max(tight, Math.round(manualHeight)));
   }
-  return Math.min(INLINE_MAX_HEIGHT, tight);
+  return Math.min(tallest, tight);
 }
 
 /** Finish the merged page for storage without changing the inline editor's live page. */

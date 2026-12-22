@@ -888,7 +888,7 @@ export const notebooks = {
   "notebooks.shareCategory.paper": "Paper",
   "notebooks.shareCategory.other": "Other",
   "notebooks.picker.addPage": "Add page",
-  "notebooks.picker.addPageTitle": "Add Page",
+  "notebooks.picker.addPageTitle": "Add page",
   "notebooks.picker.before": "Before",
   "notebooks.picker.after": "After",
   "notebooks.picker.last": "Last page",
@@ -1326,7 +1326,7 @@ export const notebooks = {
     "Home › New › New note: type, and touch the pen to the space under the note to add handwriting.",
   "notebooks.tips.handwriteHere.title": "Handwrite in any note",
   "notebooks.tips.handwriteHere.body":
-    "In a Markdown note, run Handwrite here: a handwriting block opens at the cursor for the pen.",
+    "In a Markdown note, run Handwrite here: a block opens at the cursor. Its Paper button has your templates too.",
   "notebooks.tips.beautify.title": "Beautify your handwriting",
   "notebooks.tips.beautify.body":
     "Lasso lines and tap Beautify, or hold a word. With practice sheets copied, it rewrites them in your hand.",
@@ -1749,6 +1749,7 @@ export const notebooks = {
     "A copy of this notebook keeps the same PDF. Turn it off in the copy.",
   "notebooks.handwrite.command": "Handwrite here",
   "notebooks.handwrite.commandChoose": "Handwrite here (choose notebook…)",
+  "notebooks.handwrite.commandPaper": "Handwrite here (choose paper…)",
   "notebooks.handwrite.blockName": "Handwriting",
   "notebooks.handwrite.writeInline": "Write here",
   "notebooks.handwrite.openInNotebook": "Open in notebook",

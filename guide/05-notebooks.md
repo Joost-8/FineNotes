@@ -451,7 +451,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 
 - **Id:** `darkPages`
 - **What:** Dark pages turns paper dark and ink light, for the view only (exports keep true colours). While dark, "Dark PDF pages" decides whether PDFs invert too. Desk sets the colour around the pages: with the pages, light, dark or a colour of your own.
-- **Where:** More (⋯) › Dark pages / Light pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)
+- **Where:** More (⋯) › Dark pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)
 - **Words:** dark mode, night mode, dark pages, invert, black paper, desk colour, background colour
 - **Settings:** `pageAppearance`, `invertPdfPages`, `desk`, `deskColor`
 - **Tip:** `darkDesk`

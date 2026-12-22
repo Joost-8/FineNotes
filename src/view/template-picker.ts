@@ -65,12 +65,16 @@ import { currentLanguage, t, tn } from "../i18n/translate";
 import { fitCardNames } from "./card-name-fit";
 import { docOf, shownDoc, winOf } from "./host-window";
 
-/** Paint a template preview into `canvas`, `cssWidth` CSS px wide. */
+/** The rules of a small card, darker than the paper's own so dots and lines read. */
+const SMALL_CARD_PAPER = { ...LIGHT_PAPER, rule: "rgba(56, 78, 112, 0.38)" };
+
+/** Paint a template preview into `canvas`, `cssWidth` CSS px wide; `small` for the Add page cards. */
 export function paintTemplatePreview(
   canvas: HTMLCanvasElement,
   backdrop: SyntheticBackdrop,
   geometry: PageGeometry,
   cssWidth: number,
+  small = false,
 ): void {
   const dpr = window.devicePixelRatio || 1;
   const k = (cssWidth / geometry.width) * dpr;
@@ -83,7 +87,8 @@ export function paintTemplatePreview(
   // Rules are 1 page px; at this scale that is a tenth of a CSS pixel and
   // would vanish. Draw them about half a CSS pixel wide instead.
   const cssScale = cssWidth / geometry.width;
-  drawSynthetic(ctx, backdrop, geometry, LIGHT_PAPER, Math.max(1, 0.5 / cssScale));
+  const theme = small ? SMALL_CARD_PAPER : LIGHT_PAPER;
+  drawSynthetic(ctx, backdrop, geometry, theme, Math.max(1, (small ? 0.9 : 0.5) / cssScale));
 }
 
 // --- Anchored popovers ------------------------------------------------------
@@ -224,7 +229,7 @@ export class AddPagePopover {
 
   private build(): void {
     this.el.createDiv({
-      cls: "goodobsidian-addpage-title",
+      cls: "goodobsidian-addpage-title is-start",
       text: t("notebooks.picker.addPageTitle"),
     });
 
@@ -245,14 +250,20 @@ export class AddPagePopover {
     }
     this.syncSegments();
 
-    this.el.createDiv({ cls: "goodobsidian-addpage-heading", text: t("notebooks.picker.recent") });
+    const { current, recent, templateNames } = this.options;
+    const templates = popoverTemplates(current, recent, templateNames);
+    this.el.createDiv({
+      cls: "goodobsidian-addpage-heading",
+      text: templates.some((card) => card.suggested)
+        ? t("notebooks.template.paper")
+        : t("notebooks.picker.recent"),
+    });
     this.el.createDiv({
       cls: "goodobsidian-addpage-hint",
       text: t("notebooks.picker.recentInfo"),
     });
     const cards = this.el.createDiv({ cls: "goodobsidian-addpage-cards" });
-    const { current, recent, templateNames } = this.options;
-    for (const card of popoverTemplates(current, recent, templateNames)) {
+    for (const card of templates) {
       const button = cards.createEl("button", { cls: "goodobsidian-template-card clickable-icon" });
       button.setAttribute("aria-label", t("notebooks.picker.addPageWith", { name: card.label }));
       const canvas = button.createEl("canvas", { cls: "goodobsidian-template-preview" });
@@ -261,7 +272,7 @@ export class AddPagePopover {
         this.paperCard = { canvas, backdrop };
         this.options.paintPaper?.(canvas, backdrop, CARD_WIDTH);
       } else {
-        paintTemplatePreview(canvas, backdrop, this.options.geometry, CARD_WIDTH);
+        paintTemplatePreview(canvas, backdrop, this.options.geometry, CARD_WIDTH, true);
       }
       button.createDiv({ cls: "goodobsidian-template-name", text: card.label });
       button.createDiv({
@@ -298,6 +309,7 @@ export class AddPagePopover {
           { kind: ruling },
           BOARD_PREVIEW_GEOMETRY,
           ADD_BOARD_PREVIEW_WIDTH,
+          true,
         );
         card.createDiv({ cls: "goodobsidian-template-name", text: name });
         card.addEventListener("click", () => {
@@ -591,10 +603,11 @@ export interface MyTemplatesOptions {
    */
   wholeFiles?: boolean;
   previewWidth?: number;
-  onChoose: (entry: PaperEntry) => void;
+  /** `opening`: it is {@link initial}, not a choice the user made. */
+  onChoose: (entry: PaperEntry, opening?: boolean) => void;
   onActivate?: (entry: PaperEntry) => void;
   /** Chosen as the section opens (through `onChoose`), when it is still in the library. */
-  initial?: { path: string; page: number };
+  initial?: { path: string; page: number } | ((entry: PaperEntry) => boolean);
   /**
    * "Scan document" in the +: the scan becomes the page's paper, not a
    * template. Runs inside the tap, for the camera. Without it, no row.
@@ -615,7 +628,7 @@ export class MyTemplatesSection {
   private cards: Array<{ entry: PaperEntry; root: HTMLElement; canvas: HTMLCanvasElement }> = [];
   private chosen: PaperEntry | null = null;
   private alive = true;
-  private initial: { path: string; page: number } | null;
+  private initial: MyTemplatesOptions["initial"] | null;
 
   constructor(
     parent: HTMLElement,
@@ -624,6 +637,11 @@ export class MyTemplatesSection {
     this.el = parent.createDiv({ cls: "goodobsidian-my-papers" });
     this.initial = options.initial ?? null;
     void this.render();
+  }
+
+  /** The user chose something before the papers were listed: `initial` no longer counts. */
+  dropInitial(): void {
+    this.initial = null;
   }
 
   /** Show `entry` as chosen, or none. */
@@ -661,8 +679,12 @@ export class MyTemplatesSection {
     this.initial = null;
     const found =
       initial &&
-      entries.find((entry) => entry.path === initial.path && entry.page === initial.page);
-    if (found) this.options.onChoose(found);
+      entries.find((entry) =>
+        typeof initial === "function"
+          ? initial(entry)
+          : entry.path === initial.path && entry.page === initial.page,
+      );
+    if (found) this.options.onChoose(found, true);
     const details = this.el.createEl("details", { cls: "goodobsidian-templates-section" });
     details.open = true;
     const summary = details.createEl("summary");
@@ -883,6 +905,16 @@ export interface TemplatePickerOptions {
   allowTransparent?: boolean;
   /** Hide paper size and portrait/landscape controls (used by inline handwriting blocks). */
   hideSizeControls?: boolean;
+  /**
+   * The picker opens on a paper of My templates: `is` finds its card, to mark
+   * it. Apply without another choice runs `keep`, also before the papers are
+   * listed or when the template is gone.
+   */
+  initialPaper?: { is: (entry: PaperEntry) => boolean; keep: () => void };
+  /** The picker closed without Apply. */
+  onCancel?: () => void;
+  /** The picker closed, applied or not: what drew its previews can go. */
+  onClosed?: () => void;
   onApply: (choice: TemplateChoice) => void;
 }
 
@@ -903,12 +935,16 @@ export class TemplatePickerModal extends Modal {
   /** The paper from My templates chosen, if one is (it wins over the ruling). */
   private paper: PaperEntry | null = null;
   private papers: MyTemplatesSection | null = null;
+  private applied = false;
+  /** Nothing chosen yet over {@link TemplatePickerOptions.initialPaper}. */
+  private keeping: boolean;
 
   constructor(
     app: App,
     private readonly options: TemplatePickerOptions,
   ) {
     super(app);
+    this.keeping = options.initialPaper !== undefined;
     this.ruling = options.initial.kind;
     this.color = paperColorOf(options.initial);
     this.style = paperStyleOf(options.initial);
@@ -969,7 +1005,8 @@ export class TemplatePickerModal extends Modal {
     if (this.options.papers) {
       this.papers = new MyTemplatesSection(createDiv(), {
         host: this.options.papers,
-        onChoose: (entry) => this.choosePaper(entry),
+        ...(this.options.initialPaper ? { initial: this.options.initialPaper.is } : {}),
+        onChoose: (entry, opening) => this.choosePaper(entry, opening),
         onActivate: (entry) => {
           this.choosePaper(entry);
           this.apply();
@@ -980,6 +1017,7 @@ export class TemplatePickerModal extends Modal {
         },
       });
       this.grid.el.prepend(this.papers.el);
+      if (this.keeping) this.grid.setDimmed(true);
     }
 
     const footer = contentEl.createDiv({ cls: "goodobsidian-templates-footer" });
@@ -1001,6 +1039,8 @@ export class TemplatePickerModal extends Modal {
     this.papers = null;
     this.styleEl = null;
     this.contentEl.empty();
+    this.options.onClosed?.();
+    if (!this.applied) this.options.onCancel?.();
   }
 
   /** The geometry previews are drawn at, and the one Apply will use. */
@@ -1189,13 +1229,23 @@ export class TemplatePickerModal extends Modal {
     this.papers?.paperReady(path);
   }
 
-  private choosePaper(entry: PaperEntry | null): void {
+  private choosePaper(entry: PaperEntry | null, opening = false): void {
+    if (!opening) {
+      this.keeping = false;
+      this.papers?.dropInitial();
+    }
     this.paper = entry;
     this.grid?.setDimmed(entry !== null);
     this.papers?.select(entry);
   }
 
   private apply(): void {
+    this.applied = true;
+    if (this.keeping) {
+      this.close();
+      this.options.initialPaper?.keep();
+      return;
+    }
     const paper = this.paper;
     // A designed paper is an ordinary backdrop at its own size: no file to copy.
     if (paper?.design) {

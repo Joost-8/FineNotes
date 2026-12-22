@@ -368,7 +368,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Handwriting blocks fit their ink",
     words: "handwrite here, block height, auto resize, resize, grow, taller, embed size, sketch",
-    what: "On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it.",
+    what: "On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it. A block on a PDF or picture template always shows the whole template.",
     where: "Settings › Embeds in notes › Handwriting blocks fit their ink",
     seen: "the block grows by itself, the text under the block moves while I write, the block jumps",
     settings: ["handwriteGrows"],
@@ -1569,7 +1569,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: "moreDarkPages",
     area: "toolbar",
-    title: "Dark pages / Light pages, Dark PDF pages",
+    title: "Dark pages, Dark PDF pages",
     words: "dark mode, night mode, dark pages, dark paper, invert pdf",
     what: 'Quick switch for dark or light pages. While dark, "Dark PDF pages" decides whether PDF pages turn dark too.',
     where: "Toolbar › ⋯ › Dark pages (› Dark PDF pages)",
@@ -2914,7 +2914,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     words: "dark mode, night mode, dark pages, invert, black paper, desk colour, background colour",
     what: 'Dark pages turns paper dark and ink light, for the view only (exports keep true colours). While dark, "Dark PDF pages" decides whether PDFs invert too. Desk sets the colour around the pages: with the pages, light, dark or a colour of your own.',
     where:
-      "More (⋯) › Dark pages / Light pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)",
+      "More (⋯) › Dark pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)",
     settings: ["pageAppearance", "invertPdfPages", "desk", "deskColor"],
     feature: "darkDesk",
   },
