@@ -39,6 +39,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Pen options fit a narrow window**: the bar wraps onto a second row, so the widths and colours stay in reach.
+- **Clearer menus**: the colour picker ticks the chosen colour and has two more greys, ⋯ shows a switch for what is on or off, Add page suggests other papers when you have few recent ones, and the Welcome is easier to read.
 - **Search reads the tables in your text notes**, not only the lines around them.
 - **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
 - **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.

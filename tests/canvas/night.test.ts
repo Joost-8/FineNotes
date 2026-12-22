@@ -128,7 +128,7 @@ describe("nightColor", () => {
   });
 
   it("keeps hue: saturated colours stay recognisable", () => {
-    for (const color of [...INKS.slice(1), ...COMMON_COLORS.slice(5, 19)]) {
+    for (const color of [...INKS.slice(1), ...COMMON_COLORS.slice(7, 21)]) {
       expect(hueGap(color, nightColor(color)), color).toBeLessThan(12);
       // …and keep some colour: no ink turns grey.
       expect(oklchOf(nightColor(color))?.c ?? 0, color).toBeGreaterThan(0.05);

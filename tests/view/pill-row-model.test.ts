@@ -6,6 +6,7 @@ import {
   parsePillRowOn,
   pillRow,
   pillRowEdge,
+  penOptionsWrap,
   pillFitsBar,
   widestRow,
   foldedBadge,
@@ -99,6 +100,12 @@ describe("pillRow", () => {
 
   it("never takes room for a negative gap", () => {
     expect(pillRow({ ...base, gap: -5, previous: NO_PILL_ROW }).room).toBe(44);
+  });
+});
+
+describe("penOptionsWrap", () => {
+  it("takes two rows in a narrow pane, and one in a wide pane or one not laid out", () => {
+    expect([0, 320, 640, 641, 1180].map(penOptionsWrap)).toEqual([false, true, true, false, false]);
   });
 });
 

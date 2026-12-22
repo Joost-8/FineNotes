@@ -433,7 +433,6 @@ export const view = {
   "view.morePanel.saveTemplate": "Save page as template",
   "view.morePanel.clearOrDelete": "Clear or delete page",
   "view.morePanel.deletePage": "Delete page",
-  "view.morePanel.lightPages": "Light pages",
   "view.morePanel.darkPages": "Dark pages",
   "view.morePanel.shortcuts": "Keyboard shortcuts",
   "view.morePanel.homeLink": "Copy home screen link",

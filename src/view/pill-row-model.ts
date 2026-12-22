@@ -63,6 +63,14 @@ export function penWidthsShown(input: {
   return input.edge === "top" || input.edge === "bottom" ? "one" : "quick";
 }
 
+/** The widest pane, CSS px, in which the floating pen options take two rows. */
+const WRAP_PANE_PX = 640;
+
+/** Whether the floating pen options wrap in a pane `width` px wide; 0 is a pane not laid out yet. */
+export function penOptionsWrap(width: number): boolean {
+  return width > 0 && width <= WRAP_PANE_PX;
+}
+
 /**
  * Whether a pill docked along the top or bottom goes inside the bar: all of
  * it (`need` px wide at its narrowest) fits the `room` left between the
