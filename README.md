@@ -18,6 +18,8 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Website:** [finenotes.app](https://finenotes.app/), with a demo you can [try in your browser](https://finenotes.app/play/)
 
+**On an iPad?** Try [Notesome](https://finenotes.app/notesome/?from=github&campaign=readme), our native app for the same notebooks. The beta is free.
+
 **Support FineNotes:** [GitHub Sponsors](https://github.com/sponsors/Joost-8)
 
 <!-- sponsors:start -->

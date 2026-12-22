@@ -25,6 +25,7 @@ import {
   encodeNote,
   freeNoteName,
   hasDefaultName,
+  isNamedByTitle,
   isTextNoteName,
   newNoteFile,
   parseNoteFile,
@@ -126,6 +127,40 @@ describe("inline marks", () => {
       const stored = decodeInline(encodeInline(runs));
       expect(decodeInline(encodeInline(stored)), JSON.stringify(runs)).toEqual(stored);
       expect(stored.map((r) => r.text).join("")).toBe(runs.map((r) => r.text).join(""));
+    }
+  });
+});
+
+describe("marks around what is left alone", () => {
+  it("reads a mark inside a link, an address or a comment", () => {
+    const cases: TextRun[][] = [
+      [run("See [[Physics "), run("notes", UNDERLINE), run("]] for more")],
+      [run("See [[Physics "), run("notes", HIGHLIGHT_GREEN), run("]] for more")],
+      [run("[my site](https://"), run("example", UNDERLINE), run(".org/page)")],
+      [run("See [[Phys", UNDERLINE), run("ics notes]]")],
+      [run("a %%b "), run("c", UNDERLINE), run("%% d")],
+    ];
+    for (const runs of cases) expect(decodeInline(encodeInline(runs))).toEqual(runs);
+  });
+
+  it("keeps every character of random runs", () => {
+    const next = random(11);
+    const alphabet =
+      "a| |[[|]]|](|)|[|https://a.b/c_d|$|`|%%|*|**|_|__|==|~~|\\|<u>|</u>|<b>|<mark>|x".split("|");
+    for (let round = 0; round < 2000; round++) {
+      const runs: TextRun[] = [];
+      for (let i = 0, n = 1 + Math.floor(next() * 4); i < n; i++) {
+        let text = "";
+        for (let c = 0, l = 1 + Math.floor(next() * 5); c < l; c++) {
+          text += alphabet[Math.floor(next() * alphabet.length)];
+        }
+        runs.push(run(text, [0, 0, 1, 2, 3, UNDERLINE, HIGHLIGHT_GREEN][Math.floor(next() * 7)]));
+      }
+      const stored = decodeInline(encodeInline(runs));
+      const words = (r: readonly TextRun[]): string => r.map((x) => x.text).join("");
+      // A dollar that needs its backslash keeps it in the text.
+      const plain = words(stored).replace(/\\+\$/g, "$");
+      expect(plain, JSON.stringify(runs)).toBe(words(runs).replace(/\\+\$/g, "$"));
     }
   });
 });
@@ -285,11 +320,11 @@ describe("blocks as lines", () => {
     expect(shape(note)).toEqual(
       shape({
         blocks: [
-          body("Deep", "subheading"),
+          textBlock("x", "subheading", [run("Deep")], { level: 4 }),
           body("star", "bullet"),
-          body("plus", "bullet"),
-          textBlock("x", "dash", [run("four spaces")], { indent: 2 }),
-          body("three", "number"),
+          textBlock("x", "bullet", [run("plus")], { form: { bullet: "+" } }),
+          textBlock("x", "dash", [run("four spaces")], { indent: 1, form: { lead: "    " } }),
+          textBlock("x", "number", [run("three")], { start: 3, form: { end: ")" } }),
           textBlock("x", "check", [run("big x")], { checked: true }),
           body("tight", "quote"),
         ],
@@ -300,7 +335,9 @@ describe("blocks as lines", () => {
 
   it("reads an unclosed fence to the end", () => {
     expect(shape(decodeNote("```js\na\nb", ids()))).toEqual(
-      shape({ blocks: [body("a", "mono"), body("b", "mono")] }),
+      shape({
+        blocks: ["a", "b"].map((line) => textBlock("x", "mono", [run(line)], { code: "js" })),
+      }),
     );
   });
 
@@ -404,7 +441,7 @@ describe("the file", () => {
       body: "---\nnever closed",
     });
     expect(splitNoteFile("---\r\na: 1\r\n---")).toEqual({
-      frontmatter: "---\na: 1\n---\n",
+      frontmatter: "---\r\na: 1\r\n---\r\n",
       body: "",
     });
   });
@@ -439,6 +476,27 @@ describe("the file", () => {
     const taken = new Set(["Plans.note.md", "Plans 2.note.md"]);
     expect(freeNoteName("Plans", (name) => taken.has(name))).toBe("Plans 3.note.md");
     expect(freeNoteName("New", () => false)).toBe("New.note.md");
+  });
+
+  it("renames only a file FineNotes named", () => {
+    const named = (name: string, title: string, others: string[] = []): boolean =>
+      isNamedByTitle(name, title, "Untitled", (other) => others.includes(other));
+    expect(named("Untitled.note.md", "")).toBe(true);
+    expect(named("Untitled 3.note.md", "Old title")).toBe(true);
+    expect(named("Old title.note.md", "Old title")).toBe(true);
+    expect(named("Old title 2.note.md", "Old title", ["Old title.note.md"])).toBe(true);
+    // The number is the writer's own.
+    expect(named("Week 3.note.md", "Week")).toBe(false);
+    expect(named("My own name.note.md", "Old title")).toBe(false);
+    expect(named("Anything.note.md", "")).toBe(false);
+    expect(named("2026-12-19.note.md", "2026-12-19")).toBe(false);
+    expect(named("Old title.md", "Old title")).toBe(false);
+  });
+
+  it("keeps a file's Windows line breaks", () => {
+    const file = "---\r\nfinenotes-note: 1\r\n---\r\n# Title\r\nOne\r\n";
+    const { frontmatter, note } = parseNoteFile(file, ids());
+    expect(buildNoteFile(frontmatter, note)).toBe(file);
   });
 
   it("knows its file names", () => {

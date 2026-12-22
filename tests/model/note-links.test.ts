@@ -6,7 +6,7 @@ describe("links in a line", () => {
     const marks = findMarks("See [[Trip]] and [[Huts#Puez|the hut]] #travel/italy");
     expect(marks.map((m) => [m.kind, m.target])).toEqual([
       ["link", "Trip"],
-      ["link", "Huts"],
+      ["link", "Huts#Puez"],
     ]);
     expect(marks[0]).toMatchObject({ from: 4, to: 12 });
     expect(findMarks("#todo now")).toEqual([]);
