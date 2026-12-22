@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
 - **A link to one spot on a page** (discussion #571): select handwriting, a shape, a picture, a text box or PDF text and choose ⋯ › Copy link. Pasted into a note, the link opens the notebook with that spot in the middle and a ring round it, and still finds what you linked after you drag it elsewhere. It works in read-only notebooks too.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **One folder for all pages** (discussion #524): Settings › Files and folders › Folder for pages keeps the handwriting of notebooks without their own folder in one place, instead of a Pages folder next to each. It counts for notebooks made from then on; older ones keep their place. FineNotes 3.1 and older cannot open such a notebook, so update your other devices first.
@@ -23,6 +24,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
 - **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
 - Undo and redo are faster when writing with the pen in long notebooks.
@@ -57,6 +59,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
 - **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
@@ -289,9 +292,8 @@ own hand. Notebooks now sync page by page.
     text note and notebook. Typed and handwritten sums show their answer,
     function lines offer their graph, and the calculator, recordings and
     Ask AI are on the bar.
-  - `[[links]]` and `#tags` with suggestions, organising by tag, and a Share
-    button: Export as PDF (pick the pages), Export as Markdown, Copy as
-    text.
+  - `[[links]]` with suggestions, and a Share button: Export as PDF (pick
+    the pages), Export as Markdown, Copy as text.
   - The file is ordinary Markdown, `Title.note.md`, named after the note's
     title: it reads in any Markdown editor, and Obsidian's search, links and
     sync treat it as a note. A change made on another device is merged

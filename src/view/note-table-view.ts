@@ -110,6 +110,8 @@ export class NoteTableView {
           },
         });
         cell.setText(text);
+        const side = this.block.align?.[column];
+        if (side) cell.dataset.align = side;
       });
     });
   }

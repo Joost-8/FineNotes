@@ -26020,6 +26020,18 @@ button.clickable-icon.finenotes-note-button:disabled {
   --fn-indent: 3;
 }
 
+.finenotes-note-line[data-indent="4"] {
+  --fn-indent: 4;
+}
+
+.finenotes-note-line[data-indent="5"] {
+  --fn-indent: 5;
+}
+
+.finenotes-note-line[data-indent="6"] {
+  --fn-indent: 6;
+}
+
 /* Body text and quotes indent as list items do. */
 .finenotes-note-line:is([data-kind="body"], [data-kind="quote"])[data-indent] {
   margin-inline-start: calc(var(--fn-indent) * 26px);
@@ -26124,8 +26136,11 @@ button.clickable-icon.finenotes-note-button:disabled {
   content: "•";
 }
 
-.finenotes-note-line[data-kind="bullet"][data-indent="1"]::before,
-.finenotes-note-line[data-kind="bullet"][data-indent="3"]::before {
+.finenotes-note-line[data-kind="bullet"]:is(
+    [data-indent="1"],
+    [data-indent="3"],
+    [data-indent="5"]
+  )::before {
   content: "◦";
 }
 
@@ -26337,6 +26352,18 @@ button.clickable-icon.finenotes-note-button:disabled {
   outline: none;
   -webkit-user-select: text;
   user-select: text;
+}
+
+.finenotes-note-table [data-align="left"] {
+  text-align: left;
+}
+
+.finenotes-note-table [data-align="center"] {
+  text-align: center;
+}
+
+.finenotes-note-table [data-align="right"] {
+  text-align: right;
 }
 
 .finenotes-note-table th {

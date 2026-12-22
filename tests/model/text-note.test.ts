@@ -55,6 +55,7 @@ import {
   type TextBlock,
   type TextKind,
   type TextNote,
+  MAX_INDENT,
 } from "../../src/model/text-note";
 
 function ids(prefix = "n"): () => string {
@@ -130,7 +131,7 @@ describe("runs", () => {
       runs: [],
     });
     expect(textBlock("a", "check", [], { indent: 9, checked: true })).toMatchObject({
-      indent: 3,
+      indent: MAX_INDENT,
       checked: true,
     });
   });
@@ -376,12 +377,12 @@ describe("styles", () => {
     const start = note(t("a", "x", "heading"), t("b", "y", "bullet"), t("c", "z"));
     const range = span(0, 0, 2, 0);
     let current = start;
-    for (let i = 0; i < 5; i++) current = indentBlocks(current, range, 1);
+    for (let i = 0; i < 9; i++) current = indentBlocks(current, range, 1);
     expect((current.blocks[0] as TextBlock).indent).toBeUndefined();
-    expect((current.blocks[1] as TextBlock).indent).toBe(3);
-    expect((current.blocks[2] as TextBlock).indent).toBe(3);
+    expect((current.blocks[1] as TextBlock).indent).toBe(MAX_INDENT);
+    expect((current.blocks[2] as TextBlock).indent).toBe(MAX_INDENT);
     expect(indentBlocks(current, range, 1)).toBe(current);
-    for (let i = 0; i < 5; i++) current = indentBlocks(current, range, -1);
+    for (let i = 0; i < 9; i++) current = indentBlocks(current, range, -1);
     expect(current).toEqual(start);
   });
 
