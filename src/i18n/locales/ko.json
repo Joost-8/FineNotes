@@ -4004,7 +4004,7 @@
   "notebooks.tips.colourOrder.title": "색상 순서 바꾸기",
   "notebooks.tips.colourOrder.body": "펜 줄에 추가한 색상을 길게 눌러 끌어 보세요. 다른 색상이 자리를 비켜 줘요.",
   "notebooks.tips.widthMm.body": "펜 굵기 뒤의 화살표를 누르면 밀어서 고를 수 있는 굵기 열 가지가 있어요. 그 사이 값은 4.5처럼 숫자를 입력하세요.",
-  "notebooks.home.notesome.title": "자체 iPad 앱 무료 베타 공개 중",
+  "notebooks.home.notesome.title": "자체 iPad 앱 베타 공개 중",
   "notebooks.home.notesome.body": "Notesome은 Obsidian 없이도 같은 노트북을 열어요.",
   "notebooks.home.notesome.action": "Notesome 보기",
   "notebooks.note.code": "코드",

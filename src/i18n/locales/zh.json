@@ -4004,7 +4004,7 @@
   "notebooks.tips.colourOrder.title": "调整颜色顺序",
   "notebooks.tips.colourOrder.body": "按住你添加到笔的那一排的颜色并拖动。其他颜色会让出位置。",
   "notebooks.tips.widthMm.body": "笔宽后面的箭头里有十种可滑动选择。想要中间值，可输入 4.5 这样的数字。",
-  "notebooks.home.notesome.title": "我们的 iPad 应用正在免费测试",
+  "notebooks.home.notesome.title": "我们的 iPad 应用正在测试",
   "notebooks.home.notesome.body": "Notesome 无需 Obsidian 即可打开同样的笔记本。",
   "notebooks.home.notesome.action": "查看 Notesome",
   "notebooks.note.code": "代码",

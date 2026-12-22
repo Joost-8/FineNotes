@@ -113,7 +113,7 @@ extracted from the matching section of this file by `release.yml`.
 - **The text size shown updates when a text box is resized by its corner** (#494): the size number in the text options kept the old size until the box was selected again.
 - **Open in notebook** now keeps the highlight round the handwriting if you scroll before it fades.
 
-**On an iPad?** [Notesome](https://finenotes.app/notesome/?from=github&campaign=release), our native app for the same notebooks, is in free beta.
+**On an iPad?** [Notesome](https://finenotes.app/notesome/?from=github&campaign=release), our native app for the same notebooks, is in beta.
 
 ## [3.1.0] - 2026-12-11
 

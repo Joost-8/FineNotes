@@ -1490,7 +1490,7 @@ export const notebooks = {
   "notebooks.tips.section.draw": "Draw and customize",
   "notebooks.home.newIn": "New in {version}",
   "notebooks.home.dismissCard": "Dismiss",
-  "notebooks.home.notesome.title": "Our own iPad app is in free beta",
+  "notebooks.home.notesome.title": "Our own iPad app is in beta",
   "notebooks.home.notesome.body": "Notesome opens the same notebooks, without Obsidian.",
   "notebooks.home.notesome.action": "See Notesome",
   "notebooks.home.newSponsors": "Thank you, {names}, for sponsoring FineNotes!",

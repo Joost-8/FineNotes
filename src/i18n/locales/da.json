@@ -4126,7 +4126,7 @@
   "notebooks.tips.colourOrder.title": "Sæt farver i rækkefølge",
   "notebooks.tips.colourOrder.body": "Hold på en farve, du har tilføjet til pennens række, og træk den. De andre gør plads.",
   "notebooks.tips.widthMm.body": "Pilen efter penbredderne har ti at glide igennem. Skriv et tal som 4,5 for en midt imellem.",
-  "notebooks.home.notesome.title": "Vores egen iPad-app er i gratis beta",
+  "notebooks.home.notesome.title": "Vores egen iPad-app er i beta",
   "notebooks.home.notesome.body": "Notesome åbner de samme notesbøger uden Obsidian.",
   "notebooks.home.notesome.action": "Se Notesome",
   "notebooks.note.code": "Kode",

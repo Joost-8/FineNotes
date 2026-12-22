@@ -4126,7 +4126,7 @@
   "notebooks.tips.colourOrder.title": "Ordena los colores",
   "notebooks.tips.colourOrder.body": "Mantén pulsado un color que hayas añadido a la fila de la pluma y arrástralo. Los demás le hacen sitio.",
   "notebooks.tips.widthMm.body": "La flecha tras los grosores de la pluma tiene diez para deslizar. Escribe un número como 4,5 para uno intermedio.",
-  "notebooks.home.notesome.title": "Nuestra app para iPad está en beta gratis",
+  "notebooks.home.notesome.title": "Nuestra app para iPad está en beta",
   "notebooks.home.notesome.body": "Notesome abre los mismos cuadernos, sin Obsidian.",
   "notebooks.home.notesome.action": "Ver Notesome",
   "notebooks.note.code": "Código",
