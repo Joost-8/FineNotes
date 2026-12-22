@@ -15,6 +15,7 @@ import { altitudeOf } from "../../src/ink/tilt";
 import {
   isOnDevicePixel,
   isWholePixel,
+  PEN_DOWN_STALE_MS,
   PointerController,
   type PointerControllerCallbacks,
   type PointerDebugRecord,
@@ -876,18 +877,22 @@ describe("pen and fingers together", () => {
     expect(rig.take()).toEqual(["panStart 1,2 t=3"]);
   });
 
-  it("reports a pen pointer as down until it lifts or is cancelled, never while hovering", () => {
+  it("reports a pen pointer as down until it lifts, cancels, or stays silent past the stale gap", () => {
     const rig = new Rig();
-    expect(rig.controller.penDown).toBe(false);
+    expect(rig.controller.penDownAt(0)).toBe(false);
     rig.pen("pointermove", 1, { x: 0, y: 0, t: 1 });
-    expect(rig.controller.penDown).toBe(false);
+    expect(rig.controller.penDownAt(2)).toBe(false);
     rig.pen("pointerdown", 1, { x: 0, y: 0, t: 2 });
-    expect(rig.controller.penDown).toBe(true);
-    rig.pen("pointerup", 1, { x: 0, y: 0, t: 3 });
-    expect(rig.controller.penDown).toBe(false);
+    expect(rig.controller.penDownAt(3)).toBe(true);
+    expect(rig.controller.penDownAt(2 + PEN_DOWN_STALE_MS)).toBe(false);
+    rig.pen("pointermove", 1, { x: 1, y: 1, t: 10 });
+    expect(rig.controller.penDownAt(10 + PEN_DOWN_STALE_MS - 1)).toBe(true);
+    rig.pen("pointerup", 1, { x: 1, y: 1, t: 20 });
+    expect(rig.controller.penDownAt(21)).toBe(false);
     rig.pen("pointerdown", 1, { x: 0, y: 0, t: 4 });
-    rig.pen("pointercancel", 1, { x: 0, y: 0, t: 5 });
-    expect(rig.controller.penDown).toBe(false);
+    expect(rig.controller.penDownAt(5)).toBe(true);
+    rig.pen("pointercancel", 1, { x: 0, y: 0, t: 6 });
+    expect(rig.controller.penDownAt(7)).toBe(false);
   });
 
   it("Stylus-only mode lets the pen draw and ignores every other pointer, live", () => {

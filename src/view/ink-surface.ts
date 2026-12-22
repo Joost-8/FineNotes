@@ -3632,8 +3632,11 @@ export class InkSurface {
         if (cancelsStylusTouch(event.type, event.changedTouches)) event.preventDefault();
         return;
       }
-      const penDown = this.penIsDown;
-      if (this.callbacks.fingerScrollsHost?.() === true) return;
+      const penDown = this.penIsDownAt(event.timeStamp);
+      if (this.callbacks.fingerScrollsHost?.() === true) {
+        if (penDown && this.cancelsPalm(event)) event.preventDefault();
+        return;
+      }
       if (!penDown && onTextBox(event.target)) return;
       // The lasso's menu scrolls by itself when it is taller than the view
       // (the custom colour picker): a finger there must not be cancelled.
@@ -10481,15 +10484,15 @@ export class InkSurface {
     this.syncZoomCatcher();
   }
 
-  /** A pen pointer is down on the page or the Zoom box. */
-  private get penIsDown(): boolean {
-    return this.pointerInput?.penDown === true || this.zoomInput?.penDown === true;
+  /** A pen pointer is down on the page or the Zoom box at time `t`. */
+  private penIsDownAt(t: number): boolean {
+    return this.pointerInput?.penDownAt(t) === true || this.zoomInput?.penDownAt(t) === true;
   }
 
   /** Whether a non-stylus touch is the resting hand's, to cancel. */
   private cancelsPalm(event: TouchEvent): boolean {
     const onlyStylus = this.callbacks.onlyStylusMode?.() === true && !isButtonLike(event.target);
-    const penDown = this.penIsDown;
+    const penDown = this.penIsDownAt(event.timeStamp);
     return event.cancelable && cancelsPalmTouch(event.type, { onlyStylus, penDown });
   }
 

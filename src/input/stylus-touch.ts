@@ -50,8 +50,6 @@ export interface PalmTouchContext {
 
 /** Whether a non-stylus touch of `type` is the resting hand's, to cancel. */
 export function cancelsPalmTouch(type: string, context: PalmTouchContext = {}): boolean {
-  return (
-    (type === "touchstart" || type === "touchmove") &&
-    (context.onlyStylus === true || context.penDown === true)
-  );
+  if (type === "touchmove") return true;
+  return type === "touchstart" && (context.onlyStylus === true || context.penDown === true);
 }
