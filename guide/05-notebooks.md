@@ -451,7 +451,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 
 - **Id:** `darkPages`
 - **What:** Dark pages turns paper dark and ink light, for the view only (exports keep true colours). While dark, "Dark PDF pages" decides whether PDFs invert too. Desk sets the colour around the pages: with the pages, light, dark or a colour of your own.
-- **Where:** More (⋯) › Dark pages / Light pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)
+- **Where:** More (⋯) › Dark pages, Dark PDF pages, Desk; Settings › Pages › Paper › Page appearance (Light, Dark, Match Obsidian)
 - **Words:** dark mode, night mode, dark pages, invert, black paper, desk colour, background colour
 - **Settings:** `pageAppearance`, `invertPdfPages`, `desk`, `deskColor`
 - **Tip:** `darkDesk`
@@ -747,3 +747,88 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `lookStyle`, `lookPalette`
 - **Commands:** `next-look-style`, `next-look-palette`
 - **Tip:** `looks`
+
+### Text notes: typing with handwriting in between
+
+- **Id:** `textNotes`
+- **What:** A text note is typed like any note, with headings, lists, checklists, tables, pictures, graphs, recordings and code, and the pen writes in it: touch the pen to the space under the text and a drawing section opens there. Only the file's lines you change are rewritten, so it stays an ordinary Markdown file. It is not a notebook: it has no pages.
+- **Where:** Home › New › New note, or the New note button in a text note's bar. Aa has the text styles; the pen button starts drawing, and Done (the check) or a tap on the text ends it.
+- **Words:** text note, typed note, new note, apple notes, markdown note, write text and draw, drawing in a note
+
+### Contents, headings and folding in a text note
+
+- **Id:** `noteContents`
+- **What:** A text note with headings has a Contents button that lists them and marks the one you are reading; a tap goes there. Headings go down to level 6. Obsidian's Outline and links to a heading work too, also when the heading is in a folded section.
+- **Where:** In the note's bar: Contents. Headings: Aa, with the chevron beside Subheading for Heading 4 to 6, or type one to six # and a space at the start of a line. The chevron beside a heading folds what is under it.
+- **Words:** table of contents, outline, heading, subheading, jump to heading, fold, collapse, h4, h5, h6
+
+### Links in a text note
+
+- **Id:** `noteLinks`
+- **What:** A link shows only its words; a tap opens the note or the website. With the caret in it, a link shows the address too, so it can be changed by typing.
+- **Where:** Select the words, then Aa › Link, or Mod+K, and type an address or a note's name. An address pasted over selected words links them. The same button on a link changes it, or takes it off when the field is left empty.
+- **Words:** link, hyperlink, url, web address, link to a note, wikilink, ctrl k, cmd k
+
+### Formulas in a text note
+
+- **Id:** `noteFormulas`
+- **What:** A formula shows as it is meant to look, in the line or on a line of its own. A tap on it opens the equation editor.
+- **Where:** Attach (the paperclip) › Equation, or type LaTeX between dollar signs: one on each side in a line, two on each side for a line of its own.
+- **Words:** formula, equation, latex, math, maths, dollar signs, mathjax
+
+### Callouts, dividers and moving lines in a text note
+
+- **Id:** `noteCallouts`
+- **What:** A callout is a tinted box with an icon for a tip, a warning or a question; a divider is a line across the note. List items and headings can be dragged to another place, with everything under them.
+- **Where:** Aa › Callout, and Aa › Divider beside it; or type three dashes and Return for a divider. Tap a callout's icon to change its kind. Drag a list item by its bullet, number or box, and a heading by its chevron; Alt+Up and Alt+Down move the line the caret is in.
+- **Words:** callout, tip box, warning, admonition, divider, horizontal line, move line, reorder list, drag heading
+
+### Captions and the word count in a text note
+
+- **Id:** `noteCaptions`
+- **What:** A picture can have a line of text under it, and the note can say how many words it holds: typed ones, those in tables and captions, and handwriting once it has been read.
+- **Where:** Tap a picture, then the caption button; leave it empty to take it off. Tap the date over the note for the word count, and again to hide it.
+- **Words:** caption, picture text, figure, word count, how many words, count words
+
+### Code in a text note
+
+- **Id:** `noteCode`
+- **What:** A code block shows its language and Obsidian's colours, and a button copies it. Code inside a line works too.
+- **Where:** Type three backticks and a language, then Return; three backticks again end it, and so does Return on two empty lines. Tap the language to change it. Inside a line, put the code between two backticks. Aa › Monostyled does the same for lines already typed.
+- **Words:** code block, syntax, programming, monospace, backticks, copy code, language
+
+### Tables in a text note
+
+- **Id:** `noteTables`
+- **What:** A table's cells are typed in place, and a cell can have more than one line.
+- **Where:** The bar's Table button puts one in. In a cell, Return goes to the cell below; Shift+Return, or the first button over the table, starts a new line in it. The other buttons add and delete rows and columns.
+- **Words:** table, cell, row, column, line break in cell, new line in table
+
+### Find and replace in a text note
+
+- **Id:** `noteFind`
+- **What:** The search field finds words in the note you are in as well as in your other notes: every place lights up, table cells and handwriting too, with a count and arrows to go from one to the next. Replace changes one place, or all of them at once; handwriting is found but never replaced. Undo brings all of it back.
+- **Where:** The search field in the note's bar, or Mod+F. The arrows are under the field (Return and Shift+Return do the same); the button beside them opens Replace.
+- **Words:** find, search, replace, find and replace, ctrl f, cmd f, next match
+
+### Move, recolour or delete part of a drawing in a text note
+
+- **Id:** `noteLasso`
+- **What:** The lasso picks strokes in a drawing: drag them, size them by a corner, give them another colour, copy, paste or delete them. A shape on its own also has handles on its sides; a line or an arrow has one at each end. What is copied can be pasted into another text note's drawing.
+- **Where:** While drawing in a text note, choose Lasso in the pen's palette. Draw a loop round the ink, or tap one stroke.
+- **Words:** lasso, select ink, move drawing, resize shape, change colour, copy drawing, edit arrow
+
+### Arrows between shapes, and splitting a drawing, in a text note
+
+- **Id:** `noteDiagrams`
+- **What:** The end of a line or an arrow that lies on a box's edge stays there: move or size the box and the line comes along. A drawing can be split in two, with a line to type on between the halves.
+- **Where:** Draw a line or an arrow to a box and hold the pen still: the end lands on its edge. Then move the box with the Lasso in the pen's palette. Drag the line's own end away to let go. To split, tap the drawing while not drawing, tap the split button over it, drag the dashed line and tap the tick on it.
+- **Words:** diagram, flowchart, connector, arrow follows, attach arrow, connect boxes, split drawing, type between drawings
+
+### Scribble to erase and held shapes in a text note
+
+- **Id:** `notePenGestures`
+- **What:** In a text note's drawing the pen does what it does in a notebook: scribble over writing to erase it (the line turns red when it will), and hold the pen still at the end of a shape to make it clean, then move the pen to size it. The first Undo after a scribble leaves the scribble as ink.
+- **Where:** Any drawing in a text note. The switches are the notebooks': in a notebook, pen's options › Pen settings › Pen gestures, where Scribble to erase and Make shapes can each be turned off for both.
+- **Words:** scribble, erase by scribbling, hold to snap, clean shape, pen gestures
+- **Settings:** `penGestures`

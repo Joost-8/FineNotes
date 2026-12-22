@@ -704,8 +704,8 @@ body:not(.is-mobile) .goodobsidian-view {
   flex: 0 0 auto;
   width: 1px;
   height: calc(var(--icon-size) + 2 * var(--size-2-2));
-  margin: 0 6px;
-  background: var(--gob-line);
+  margin: 0 3px;
+  background: var(--background-modifier-border-hover);
 }
 
 /* A pen type: the tip is tinted with the live ink colour, and the active one
@@ -718,8 +718,8 @@ body:not(.is-mobile) .goodobsidian-view {
 }
 
 .goodobsidian-options .goodobsidian-pentype.is-active {
-  background: var(--gob-accent-tint);
-  color: var(--text-normal);
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
 }
 
 /* In the row, each pen is its own button, a little larger than the pill's
@@ -736,6 +736,8 @@ body:not(.is-mobile) .goodobsidian-view {
 
 .goodobsidian-pen-types button.goodobsidian-pentype.is-active {
   border-color: var(--interactive-accent);
+  background: var(--gob-active-bg);
+  color: var(--gob-active-fg);
 }
 
 .goodobsidian-pen-types button.goodobsidian-pentype svg,
@@ -845,13 +847,32 @@ body:not(.is-mobile) .goodobsidian-view {
   color: var(--text-normal);
 }
 
-/* Stroke widths and eraser sizes: the chosen one per version token. */
+/* Stroke widths and eraser sizes: the chosen one in the accent, as the pens. */
 
 .goodobsidian-options .goodobsidian-width.is-active,
 .goodobsidian-options .goodobsidian-erasersize.is-active {
-  background: var(--gob-size-active-bg);
-  box-shadow: var(--gob-size-active-ring);
-  color: var(--gob-size-active-fg);
+  background: var(--gob-active-bg);
+  box-shadow: inset 0 0 0 1.25px color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  color: var(--gob-active-fg);
+}
+
+/* Hovered too: on the iPad a tapped button keeps :hover, and the grey well
+   would sit under the active colour. */
+.goodobsidian-options
+  button:is(.goodobsidian-width, .goodobsidian-erasersize, .goodobsidian-shape).is-active:not(
+    :disabled
+  ) {
+  background: var(--gob-active-bg);
+}
+
+.theme-dark .goodobsidian-options .goodobsidian-width:not(.is-active) svg {
+  color: #f4f4f6;
+  filter: drop-shadow(0 0 0.4px rgba(255, 255, 255, 0.55));
+}
+
+.theme-dark .goodobsidian-options .goodobsidian-chevron {
+  color: var(--text-muted);
+  opacity: 0.9;
 }
 
 .goodobsidian-options .goodobsidian-chevron {
@@ -985,14 +1006,10 @@ body:not(.is-mobile) .goodobsidian-view {
   height: 22px;
 }
 
-/* The active shape (and auto-shape) as the chosen stroke width: a neutral
-   well ringed in the accent. A well alone is not enough: Obsidian's
-   `--background-modifier-active-hover` was near-invisible on the dark mobile
-   pill (an iPad recording showed no visible selection at all). */
 .goodobsidian-options .goodobsidian-shape.is-active {
-  background: var(--gob-size-active-bg);
-  box-shadow: var(--gob-size-active-ring);
-  color: var(--text-normal);
+  background: var(--gob-active-bg);
+  box-shadow: inset 0 0 0 1px hsla(var(--interactive-accent-hsl), 0.45);
+  color: var(--gob-active-fg);
 }
 
 /* The eraser's footprint on the page while erasing, so its size is legible.
@@ -5644,6 +5661,10 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   font-size: var(--font-ui-medium);
   font-weight: var(--font-semibold, 600);
   text-align: center;
+}
+
+.goodobsidian-addpage-title.is-start {
+  text-align: start;
 }
 
 /* The Margin popover (`margin-popover.ts`): the add-page sheet's look, tighter. */
@@ -11899,8 +11920,8 @@ input[type="range"].goodobsidian-player-scrubber {
 .goodobsidian-more-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 2px 14px 6px;
+  gap: 8px;
+  padding: 2px 10px 10px 14px;
   touch-action: pan-y;
 }
 
@@ -11969,6 +11990,7 @@ input[type="range"].goodobsidian-player-scrubber {
 .goodobsidian-more-thumb {
   width: 34px;
   height: auto;
+  border: 1px solid var(--background-modifier-border);
   border-radius: var(--gob-radius-s);
   background: var(--gob-paper);
   box-shadow: var(--gob-ring-hairline);
@@ -11998,7 +12020,9 @@ input[type="range"].goodobsidian-player-scrubber {
   cursor: pointer;
 }
 
-.goodobsidian-more .goodobsidian-more-row.clickable-icon {
+.goodobsidian-more .goodobsidian-more-row.clickable-icon,
+.goodobsidian-more .goodobsidian-more-row.is-goto,
+.goodobsidian-more .goodobsidian-more-row.is-bar-dock {
   font-size: var(--font-ui-medium);
 }
 
@@ -12011,10 +12035,16 @@ input[type="range"].goodobsidian-player-scrubber {
   border: none;
 }
 
-.goodobsidian-more .goodobsidian-more-row + .goodobsidian-more-row,
-.goodobsidian-more .goodobsidian-more-pagehead + .goodobsidian-more-row {
+.goodobsidian-more .goodobsidian-more-row + .goodobsidian-more-row {
   background-image: linear-gradient(var(--gob-line), var(--gob-line));
   background-size: calc(100% - 44px) 1px;
+  background-position: right top;
+  background-repeat: no-repeat;
+}
+
+.goodobsidian-more .goodobsidian-more-pagehead + .goodobsidian-more-row {
+  background-image: linear-gradient(var(--gob-line), var(--gob-line));
+  background-size: 100% 1px;
   background-position: right top;
   background-repeat: no-repeat;
 }
@@ -12042,13 +12072,14 @@ input[type="range"].goodobsidian-player-scrubber {
   width: 34px;
   height: 34px;
   padding: 0;
-  border-radius: var(--gob-tool-radius);
+  border-radius: 50%;
   color: var(--gob-icon);
 }
 
 .goodobsidian-more .goodobsidian-more-docks button.goodobsidian-more-dock.is-active {
-  background: var(--gob-active-bg);
-  color: var(--gob-active-fg);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  box-shadow: inset 0 0 0 1.5px var(--interactive-accent);
 }
 
 .goodobsidian-more .goodobsidian-more-docks .svg-icon {
@@ -12956,7 +12987,8 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
 
 .goodobsidian-color-grid {
   display: grid;
-  grid-template-columns: repeat(7, var(--gob-touch-compact));
+  grid-template-columns: repeat(7, minmax(var(--gob-touch-compact), 1fr));
+  justify-items: center;
   gap: 2px;
 }
 
@@ -12973,16 +13005,30 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
 }
 
 .goodobsidian-color-disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  /* Ringed, so white shows on a white popover. */
-  box-shadow: var(--gob-ring-disc);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.14);
+}
+.goodobsidian-color-disc .svg-icon {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
 }
 
 .goodobsidian-color-swatch.is-active .goodobsidian-color-disc {
   box-shadow:
+    inset 0 0 0 1.25px rgba(0, 0, 0, 0.2),
+    0 0 0 2px var(--gob-pop-bg),
+    0 0 0 4px var(--interactive-accent);
+}
+.theme-dark .goodobsidian-color-swatch.is-active .goodobsidian-color-disc {
+  box-shadow:
+    inset 0 0 0 1.25px rgba(255, 255, 255, 0.45),
     0 0 0 2px var(--gob-pop-bg),
     0 0 0 4px var(--interactive-accent);
 }
@@ -13037,22 +13083,26 @@ button.clickable-icon.goodobsidian-searchpanel-row.is-current {
   );
 }
 
-/* Under the swatches: "Custom colour…", and the eyedropper beside it. */
 .goodobsidian-color-picker-foot {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--background-modifier-border);
 }
 
 .goodobsidian-color-custom-toggle.clickable-icon {
   flex: 1 1 auto;
-  justify-content: center;
-  width: 100%;
+  justify-content: flex-start;
+  width: auto;
+  min-height: var(--gob-touch-compact);
+  padding: 0 6px;
   font-size: var(--font-ui-small);
-  color: var(--text-accent);
+  color: var(--text-normal);
 }
 
-/* The eyedropper: a plain icon, as the other picker chrome; it picks from the page. */
 button.goodobsidian-color-eyedropper.clickable-icon {
   display: inline-flex;
   flex: 0 0 auto;
@@ -13062,7 +13112,7 @@ button.goodobsidian-color-eyedropper.clickable-icon {
   height: var(--gob-touch);
   padding: 0;
   border-radius: var(--gob-radius-m);
-  color: var(--text-accent);
+  color: var(--text-muted);
 }
 
 button.goodobsidian-color-eyedropper .svg-icon {
@@ -13334,6 +13384,84 @@ button.goodobsidian-color-delete.clickable-icon {
     #000 calc(100% - 14px),
     var(--gob-fade-end) 100%
   );
+}
+
+/* Two rows of pen options in a narrow pane (`penOptionsWrap`): the pens on top,
+   the widths and colours below. It follows the pane, not the window. */
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar) {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 2px;
+  padding: 4px 10px;
+  border-radius: 18px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar) > * {
+  order: 3;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-types,
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-types
+  + .goodobsidian-chevron {
+  order: 0;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-autoshape,
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-saved-pens {
+  order: 1;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-sep {
+  display: none;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-sep.goodobsidian-pen-break {
+  order: 2;
+  display: block;
+  flex-basis: 100%;
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--gob-line);
+  opacity: 0.65;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width {
+  min-width: var(--gob-touch-compact);
+  padding: 0 2px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width
+  + .goodobsidian-chevron {
+  position: relative;
+  margin-right: 8px;
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-width
+  + .goodobsidian-chevron::after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  top: 22%;
+  bottom: 22%;
+  width: 1px;
+  background: var(--gob-line);
+}
+
+.goodobsidian-options.has-pen-types.is-pane-narrow:not(.is-upright, .is-docked, .is-in-bar)
+  > .goodobsidian-pen-colors {
+  flex: 1 1 54px;
+  min-width: 54px;
+  margin-left: 2px;
 }
 
 .goodobsidian-pen-colors::-webkit-scrollbar {
@@ -18333,15 +18461,24 @@ body:has(.workspace-leaf.mod-active .goodobsidian-bar-at-bottom) .goodobsidian-d
   );
 }
 
-/* The ⋯ panel's Dark PDF pages switch (a check while on) and Desk choices (discs). */
-.goodobsidian-more .goodobsidian-more-check {
-  display: inline-flex;
+/* Switch rows in ⋯: native Obsidian toggle pill so ON/OFF state is always clear. */
+.goodobsidian-more .goodobsidian-more-row.is-switch::after {
+  content: "";
+  flex: none;
   margin-left: auto;
-  color: var(--interactive-accent);
+  width: 30px;
+  height: 18px;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle 6px at 9px 50%, #fff 98%, transparent) no-repeat,
+    var(--background-modifier-border-hover);
+  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  transition: background-color 0.15s ease;
 }
-
-.goodobsidian-more .goodobsidian-more-check.is-hidden {
-  display: none;
+.goodobsidian-more .goodobsidian-more-row.is-switch[aria-checked="true"]::after {
+  background:
+    radial-gradient(circle 6px at 21px 50%, #fff 98%, transparent) no-repeat,
+    var(--interactive-accent);
 }
 
 .goodobsidian-more .goodobsidian-more-docks button.goodobsidian-more-dock {
@@ -18353,7 +18490,14 @@ body:has(.workspace-leaf.mod-active .goodobsidian-bar-at-bottom) .goodobsidian-d
   height: 18px;
   border-radius: 50%;
   background-color: var(--gob-desk-disc);
-  box-shadow: inset 0 0 0 1px var(--background-modifier-border);
+  box-shadow: inset 0 0 0 1px
+    var(--background-modifier-border-hover, var(--background-modifier-border));
+}
+.goodobsidian-more-dock.is-rim-light .goodobsidian-more-desk-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(255, 255, 255, 0.42);
+}
+.goodobsidian-more-dock.is-rim-dark .goodobsidian-more-desk-disc {
+  box-shadow: inset 0 0 0 1.25px rgba(0, 0, 0, 0.28);
 }
 
 .goodobsidian-more-desk-disc.is-custom {
@@ -21142,15 +21286,20 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
 /* The Welcome. */
 .modal.goodobsidian-welcome {
   width: min(500px, 94vw);
+  box-shadow:
+    0 12px 40px rgba(0, 0, 0, 0.18),
+    0 0 0 1px var(--background-modifier-border);
 }
 .goodobsidian-welcome-intro {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: var(--line-height-normal);
 }
 .goodobsidian-welcome-row {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   padding: 12px 0;
   border-top: 1px solid var(--background-modifier-border);
   animation: goodobsidian-rise 0.36s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
@@ -21165,10 +21314,10 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
   animation-delay: 180ms;
 }
 .goodobsidian-welcome-row.is-lead {
-  padding: 12px;
-  margin-bottom: 6px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 14px;
   background: hsla(var(--interactive-accent-hsl), 0.12);
 }
 .goodobsidian-welcome-words {
@@ -21176,24 +21325,31 @@ button.goodobsidian-calc-card-write.mod-cta.is-hidden {
   min-width: 0;
 }
 .goodobsidian-welcome-name {
+  margin-bottom: 2px;
   font-weight: var(--font-semibold);
 }
 .goodobsidian-welcome-desc {
   color: var(--text-muted);
   font-size: var(--font-ui-small);
+  line-height: 1.4;
 }
 button.goodobsidian-welcome-button.clickable-icon {
   flex: none;
+  min-width: 118px;
   width: auto;
+  min-height: var(--input-height, 32px);
   height: auto;
-  padding: 7px 14px;
+  padding: 6px 14px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 9px;
+  border-radius: var(--gob-radius-pill);
+  background-color: var(--background-secondary);
   color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-medium, 500);
   white-space: normal;
 }
 .goodobsidian-dialog button.goodobsidian-welcome-button.mod-cta.clickable-icon {
-  padding: 7px 14px;
+  padding: 6px 14px;
   border-color: transparent;
   background-color: var(--interactive-accent);
   color: var(--text-on-accent);
@@ -21206,7 +21362,7 @@ button.goodobsidian-welcome-button.clickable-icon {
   padding: 3px;
   gap: 2px;
   overflow: hidden;
-  border-radius: 7px;
+  border-radius: var(--radius-s);
   background: var(--background-primary);
   box-shadow: 0 0 0 1px var(--background-modifier-border);
 }
@@ -21214,7 +21370,7 @@ button.goodobsidian-welcome-button.clickable-icon {
 .goodobsidian-welcome-window-side {
   flex: none;
   border-radius: 2px;
-  background: hsla(var(--interactive-accent-hsl), 0.4);
+  background: var(--background-modifier-border-hover);
   transition:
     width 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
     margin 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
@@ -24857,9 +25013,13 @@ button.goodobsidian-feature-hide.clickable-icon svg {
 .goodobsidian-addpage-boardhead {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 10px;
-  color: var(--text-normal);
+  gap: 10px;
+  margin-top: 6px;
+  padding: 10px 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
 }
 
 .goodobsidian-addpage-boards {
@@ -25846,10 +26006,10 @@ button.goodobsidian-slide-dot.clickable-icon[data-pressed] .goodobsidian-slide-c
 
 .finenotes-note-bar-group {
   display: flex;
+  /* Never under its own buttons' width: the bar sees when it is full (note-bar-fold.ts). */
   flex: 1 1 0;
   gap: 8px;
   align-items: center;
-  min-width: 0;
 }
 
 .finenotes-note-bar-group.is-middle {
@@ -25942,6 +26102,8 @@ button.clickable-icon.finenotes-note-button:disabled {
 /* --- the page ------------------------------------------------------------ */
 
 .finenotes-note-scroll {
+  /* Without it, every key lays a long note out twice: with the scrollbar and without. */
+  scrollbar-gutter: stable;
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -25964,10 +26126,10 @@ button.clickable-icon.finenotes-note-button:disabled {
 /* When the note was last changed: a small strip, centred over the title, as in Apple Notes. */
 .finenotes-note-date {
   width: fit-content;
-  min-height: 16px;
-  margin: 2px auto 14px;
+  margin: 0 auto 12px;
   padding: 2px 10px;
   font-size: 12px;
+  line-height: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   text-align: center;
@@ -26020,6 +26182,18 @@ button.clickable-icon.finenotes-note-button:disabled {
   --fn-indent: 3;
 }
 
+.finenotes-note-line[data-indent="4"] {
+  --fn-indent: 4;
+}
+
+.finenotes-note-line[data-indent="5"] {
+  --fn-indent: 5;
+}
+
+.finenotes-note-line[data-indent="6"] {
+  --fn-indent: 6;
+}
+
 /* Body text and quotes indent as list items do. */
 .finenotes-note-line:is([data-kind="body"], [data-kind="quote"])[data-indent] {
   margin-inline-start: calc(var(--fn-indent) * 26px);
@@ -26048,6 +26222,24 @@ button.clickable-icon.finenotes-note-button:disabled {
   font-weight: 650;
 }
 
+/* The headings below a subheading: smaller, then quieter. */
+.finenotes-note-line[data-level="4"] {
+  font-size: 16px;
+}
+
+.finenotes-note-line[data-level="5"] {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.finenotes-note-line[data-level="6"] {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
 .finenotes-note-line[data-kind="title"]:first-child,
 .finenotes-note-line[data-kind="heading"]:first-child,
 .finenotes-note-line[data-kind="subheading"]:first-child {
@@ -26059,23 +26251,107 @@ button.clickable-icon.finenotes-note-button:disabled {
   font-family: var(--font-monospace);
   font-size: 14.5px;
   line-height: 1.6;
+  direction: ltr;
   background: var(--background-secondary);
 }
 
-.finenotes-note-doc > :not([data-kind="mono"]) + [data-kind="mono"],
-.finenotes-note-doc > [data-kind="mono"]:first-child {
+.finenotes-note-line.is-code-start {
   margin-top: 6px;
-  padding-top: 8px;
+  /* The head: the language on the left, the copy button on the right (note-code.ts). */
+  padding-top: 32px;
   border-start-start-radius: 10px;
   border-start-end-radius: 10px;
 }
 
-/* stylelint-disable-next-line selector-pseudo-class-disallowed-list -- rounds the last line of a monostyled run; scoped to the note's own lines */
-.finenotes-note-doc > [data-kind="mono"]:not(:has(+ [data-kind="mono"])) {
+.finenotes-note-line.is-code-end {
   margin-bottom: 6px;
   padding-bottom: 8px;
   border-end-start-radius: 10px;
   border-end-end-radius: 10px;
+}
+
+.finenotes-note-line.is-code-start::before {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  height: 30px;
+  font-family: var(--font-interface);
+  font-size: 12.5px;
+  line-height: 30px;
+  color: var(--text-muted);
+  cursor: pointer;
+  content: attr(data-lang) " \25BE";
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.finenotes-note-line.is-code-start::after {
+  position: absolute;
+  top: 7px;
+  right: 14px;
+  width: 17px;
+  height: 17px;
+  cursor: pointer;
+  content: "";
+  background-color: var(--text-muted);
+  -webkit-mask: var(--fn-copy) center / contain no-repeat;
+  mask: var(--fn-copy) center / contain no-repeat;
+}
+
+.finenotes-note-line.is-code-start.is-copied::after {
+  background-color: var(--interactive-accent);
+  -webkit-mask-image: var(--fn-done);
+  mask-image: var(--fn-done);
+}
+
+/* Obsidian's "copy" and "check" icons: a mark drawn by CSS takes no setIcon. */
+.finenotes-note-doc {
+  --fn-copy: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='14' height='14' x='8' y='8' rx='2' ry='2'/%3E%3Cpath d='M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'/%3E%3C/svg%3E");
+  --fn-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+/* Code inside a line. */
+.finenotes-note-doc code {
+  padding: 0.1em 0.3em;
+  font-family: var(--font-monospace);
+  font-size: 0.88em;
+  color: inherit;
+  background: var(--background-secondary);
+  border-radius: 5px;
+}
+
+/* A code block's colours (CSS highlights). Themes set `--code-*` on the body, which a
+   highlight cannot read everywhere: Obsidian's own light and dark values stand behind. */
+::highlight(finenotes-code-comment) {
+  color: var(--code-comment, #8a8a8a);
+}
+
+::highlight(finenotes-code-keyword) {
+  color: var(--code-keyword, #c2187a);
+}
+
+::highlight(finenotes-code-string) {
+  color: var(--code-string, #078a52);
+}
+
+::highlight(finenotes-code-function) {
+  color: var(--code-function, #a8770a);
+}
+
+::highlight(finenotes-code-value) {
+  color: var(--code-value, #7852ee);
+}
+
+::highlight(finenotes-code-operator) {
+  color: var(--code-operator, #d0302c);
+}
+
+::highlight(finenotes-code-property) {
+  color: var(--code-property, #0a8f8f);
+}
+
+::highlight(finenotes-code-important) {
+  color: var(--code-important, #c75a00);
 }
 
 .finenotes-note-line[data-kind="quote"] {
@@ -26124,8 +26400,11 @@ button.clickable-icon.finenotes-note-button:disabled {
   content: "•";
 }
 
-.finenotes-note-line[data-kind="bullet"][data-indent="1"]::before,
-.finenotes-note-line[data-kind="bullet"][data-indent="3"]::before {
+.finenotes-note-line[data-kind="bullet"]:is(
+    [data-indent="1"],
+    [data-indent="3"],
+    [data-indent="5"]
+  )::before {
   content: "◦";
 }
 
@@ -26145,6 +26424,218 @@ button.clickable-icon.finenotes-note-button:disabled {
   color: var(--link-color);
   border-bottom: 1px solid color-mix(in srgb, var(--link-color) 45%, transparent);
   cursor: pointer;
+}
+
+/* What a link hides and a formula's source: in the text, taking no room, until the caret is there. */
+.finenotes-note-doc .finenotes-note-syntax {
+  font-size: 0;
+  letter-spacing: 0;
+}
+
+.finenotes-note-doc :is(.is-open, .is-found) > .finenotes-note-syntax {
+  font-size: inherit;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.finenotes-note-formula {
+  cursor: pointer;
+}
+
+.finenotes-note-formula::before {
+  display: inline-block;
+  width: var(--fn-formula-w, 1em);
+  max-width: 100%;
+  height: var(--fn-formula-h, 1em);
+  vertical-align: var(--fn-formula-d, 0);
+  content: "";
+  background-color: currentcolor;
+  -webkit-mask: var(--fn-formula) center / contain no-repeat;
+  mask: var(--fn-formula) center / contain no-repeat;
+}
+
+.finenotes-note-formula:is(.is-open, .is-found) {
+  cursor: text;
+}
+
+.finenotes-note-formula:is(.is-open, .is-found)::before {
+  display: none;
+}
+
+/* A formula on a line of its own: in the middle, a little larger. */
+.finenotes-note-line.is-formula-line:not(.has-open-mark) {
+  padding: 8px 0;
+  font-size: 1.15em;
+  text-align: center;
+}
+
+/* Callouts: quote lines in one tinted box; the first is the title, with the icon before it. */
+.finenotes-note-line[data-callout] {
+  --fn-callout: var(--color-blue);
+  margin-inline: 0;
+  padding: 1px 16px 1px 44px;
+  color: var(--text-normal);
+  background: color-mix(in srgb, var(--fn-callout) 9%, transparent);
+  border: 0;
+}
+
+.finenotes-note-line[data-callout]:dir(rtl) {
+  padding: 1px 44px 1px 16px;
+}
+
+.finenotes-note-line[data-callout="tip"] {
+  --fn-callout: var(--color-cyan);
+}
+
+.finenotes-note-line[data-callout="success"] {
+  --fn-callout: var(--color-green);
+}
+
+.finenotes-note-line:is([data-callout="question"], [data-callout="warning"]) {
+  --fn-callout: var(--color-orange);
+}
+
+.finenotes-note-line[data-callout="danger"] {
+  --fn-callout: var(--color-red);
+}
+
+.finenotes-note-line[data-callout="example"] {
+  --fn-callout: var(--color-purple);
+}
+
+.finenotes-note-line.is-callout-start {
+  margin-top: 8px;
+  padding-top: 10px;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--fn-callout) 82%, var(--text-normal));
+  border-start-start-radius: 12px;
+  border-start-end-radius: 12px;
+}
+
+.finenotes-note-line.is-callout-end {
+  margin-bottom: 8px;
+  padding-bottom: 10px;
+  border-end-start-radius: 12px;
+  border-end-end-radius: 12px;
+}
+
+.finenotes-note-line.is-callout-start::before {
+  position: absolute;
+  inset-inline-start: 15px;
+  top: calc(10px + 0.735em - 9.5px);
+  width: 19px;
+  height: 19px;
+  content: "";
+  cursor: pointer;
+  background-color: var(--fn-callout);
+  -webkit-mask: var(--fn-callout-icon) center / contain no-repeat;
+  mask: var(--fn-callout-icon) center / contain no-repeat;
+}
+
+/* Without a title of its own, a callout says what kind it is, as in Obsidian. */
+.finenotes-note-line.is-callout-start.is-blank::after {
+  position: absolute;
+  inset-inline-start: 44px;
+  top: 10px;
+  display: block;
+  pointer-events: none;
+  content: attr(data-callout-name);
+  opacity: 0.7;
+}
+
+/* A line across the note. The room round it is its own, so that a finger can pick it. */
+.finenotes-note-rule {
+  position: relative;
+  height: 25px;
+  margin: 2px 0;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.finenotes-note-rule::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 12px;
+  height: 1px;
+  content: "";
+  background: var(--background-modifier-border-hover);
+}
+
+.finenotes-note-rule.is-selected::before {
+  top: 11px;
+  height: 3px;
+  background: var(--fn-note-accent);
+  border-radius: 2px;
+}
+
+.finenotes-note-rule > .finenotes-note-island-bar {
+  top: -5px;
+}
+
+/* A picture's caption: a field under it, there only once it says something or is asked for. */
+.finenotes-note-picture {
+  position: relative;
+}
+
+.finenotes-note-doc textarea.finenotes-note-caption {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--fn-caption-h, 32px);
+  min-height: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--text-muted);
+  text-align: center;
+  resize: none;
+  background: transparent;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.finenotes-note-date[role="button"] {
+  position: relative;
+  cursor: pointer;
+}
+
+/* The pill is slim; a finger gets a little room above and below it. */
+.finenotes-note-date[role="button"]::after {
+  position: absolute;
+  inset: -8px 0;
+  content: "";
+}
+
+/* Where a link goes: the notes that match, under the field. */
+.finenotes-note-link-names {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+
+button.clickable-icon.finenotes-note-link-name {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 15px;
+  color: var(--text-normal);
+  text-align: start;
+}
+
+.finenotes-note-link-wrong {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-error);
+}
+
+.finenotes-note-link-wrong.is-hidden {
+  display: none;
 }
 
 /* Typing [[: the vault's notes that match, under the caret. */
@@ -26339,6 +26830,18 @@ button.clickable-icon.finenotes-note-button:disabled {
   user-select: text;
 }
 
+.finenotes-note-table [data-align="left"] {
+  text-align: left;
+}
+
+.finenotes-note-table [data-align="center"] {
+  text-align: center;
+}
+
+.finenotes-note-table [data-align="right"] {
+  text-align: right;
+}
+
 .finenotes-note-table th {
   font-weight: 650;
   background: var(--gob-well);
@@ -26405,6 +26908,54 @@ button.clickable-icon.finenotes-note-button:disabled {
   width: var(--fn-layer-w, 100%);
   height: var(--fn-layer-h, 100%);
   pointer-events: none;
+}
+
+/* Ink the lasso carries: painted once, then its layer moves (note-ink-pick.ts). */
+.finenotes-note-ink-layer.is-wet {
+  transform: var(--fn-layer-move, none);
+  transform-origin: 0 0;
+}
+
+/* What the lasso picked: a frame, with the handles that size or bend it. */
+.finenotes-note-pick {
+  position: absolute;
+  top: var(--fn-pick-y);
+  left: var(--fn-pick-x);
+  width: var(--fn-pick-w);
+  height: var(--fn-pick-h);
+  pointer-events: none;
+  outline: 1.5px dashed var(--interactive-accent);
+  border-radius: 2px;
+}
+
+.finenotes-note-pick.is-line {
+  outline: none;
+}
+
+.finenotes-note-pick.is-line.is-moving {
+  outline: 1.5px dashed var(--interactive-accent);
+}
+
+.finenotes-note-pick.is-moving > .finenotes-note-pick-handle {
+  display: none;
+}
+
+.finenotes-note-pick-handle {
+  position: absolute;
+  top: var(--fn-handle-y);
+  left: var(--fn-handle-x);
+  width: 12px;
+  height: 12px;
+  background: var(--background-primary);
+  border: 2px solid var(--interactive-accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(var(--fn-handle-turn, 0rad));
+}
+
+.finenotes-note-pick-handle.is-side {
+  width: 20px;
+  height: 8px;
+  border-radius: 999px;
 }
 
 /* A section with paper of its own draws its rules; nothing else goes behind them. */
@@ -26562,6 +27113,7 @@ button.clickable-icon.finenotes-note-button:disabled {
 }
 
 .finenotes-note-ink.is-selected > .finenotes-note-island-bar,
+.finenotes-note-rule.is-selected > .finenotes-note-island-bar,
 .finenotes-note-image.is-selected > .finenotes-note-island-bar,
 .finenotes-note-raw.is-selected > .finenotes-note-island-bar {
   display: flex;
@@ -26574,7 +27126,7 @@ button.clickable-icon.finenotes-note-island-button {
   width: 34px;
   height: 34px;
   padding: 0;
-  color: var(--text-error);
+  color: var(--text-normal);
   background: var(--fn-note-glass);
   border: 1px solid var(--background-modifier-border);
   border-radius: 50%;
@@ -26583,7 +27135,65 @@ button.clickable-icon.finenotes-note-island-button {
   backdrop-filter: blur(14px) saturate(1.6);
 }
 
+/* Strokes at one height cannot be split. */
+.finenotes-note-ink.is-whole .finenotes-note-island-button.is-split {
+  display: none;
+}
+
+/* Where a drawing will be split: a line to drag, and the tick that does it. */
+.finenotes-note-split {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--fn-split, 50%);
+  z-index: 3;
+  height: 44px;
+  cursor: ns-resize;
+  touch-action: none;
+  transform: translateY(-50%);
+}
+
+.finenotes-note-split::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 21px;
+  content: "";
+  border-top: 2px dashed var(--fn-note-accent);
+}
+
+.finenotes-note-split-grip {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 16px;
+  width: 12px;
+  height: 12px;
+  background: var(--fn-note-accent);
+  border: 2px solid var(--background-primary);
+  border-radius: 50%;
+}
+
+button.clickable-icon.finenotes-note-island-button.finenotes-note-split-tick {
+  position: absolute;
+  inset-inline-start: calc(50% - 20px);
+  top: 2px;
+  width: 40px;
+  height: 40px;
+  color: var(--text-on-accent);
+  background: var(--fn-note-accent);
+}
+
+button.clickable-icon.finenotes-note-split-tick:disabled {
+  opacity: 0.45;
+}
+
 /* A section lifted to move it, and the line that shows where it will land. */
+.finenotes-note-line.is-lifted,
+.finenotes-note-rule.is-lifted {
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.75;
+  transform: translateY(var(--fn-lift, 0));
+}
+
 .finenotes-note-ink.is-lifted,
 .finenotes-note-image.is-lifted,
 .finenotes-note-raw.is-lifted {
@@ -26594,7 +27204,8 @@ button.clickable-icon.finenotes-note-island-button {
   transition: box-shadow 0.2s ease;
 }
 
-.finenotes-note-scroll.is-moving {
+.finenotes-note-scroll.is-moving,
+.finenotes-note-scroll.is-moving .finenotes-note-doc {
   cursor: grabbing;
   user-select: none;
   -webkit-user-select: none;
@@ -26877,6 +27488,38 @@ body:not(.is-mobile) .finenotes-note-palette[data-dock="bottom"] {
   background: var(--gob-active-bg);
 }
 
+/* The lasso's palette is the longest: it scrolls where the pane is too small for
+   it, and beside a short pane it leaves Undo to the bar, which has it too. */
+.finenotes-note-palette[data-tool="lasso"] {
+  overflow: auto;
+}
+
+.finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"]) {
+  max-height: calc(100% - 136px);
+}
+
+/* Scrolled or not, Done stays at hand. */
+.finenotes-note-palette[data-tool="lasso"] > .finenotes-note-done {
+  position: sticky;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  flex: none;
+}
+
+@media (max-height: 900px) {
+  .finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"])
+    > .is-history {
+    display: none;
+  }
+
+  .finenotes-note-palette[data-tool="lasso"]:is([data-dock="left"], [data-dock="right"])
+    > .finenotes-note-palette-group.is-history
+    + .finenotes-note-palette-group {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
 .finenotes-note-palette-group.is-history button.clickable-icon.finenotes-note-button {
   width: 36px;
   height: 36px;
@@ -27085,6 +27728,38 @@ button.clickable-icon.finenotes-note-style[data-kind="subheading"] {
   font-weight: 650;
 }
 
+button.clickable-icon.finenotes-note-button.finenotes-note-deeper {
+  width: 30px;
+  margin-inline-start: -10px;
+  color: var(--text-muted);
+}
+
+button.clickable-icon.finenotes-note-deeper .svg-icon {
+  transition: transform 0.15s ease;
+}
+
+button.clickable-icon.finenotes-note-deeper.is-active .svg-icon {
+  transform: rotate(180deg);
+}
+
+.finenotes-note-styles-kinds[hidden] {
+  display: none;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="4"] {
+  font-weight: 650;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="5"] {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+button.clickable-icon.finenotes-note-style[data-level="6"] {
+  font-size: 14px;
+  font-weight: 600;
+}
+
 button.clickable-icon.finenotes-note-style[data-kind="mono"] {
   font-family: var(--font-monospace);
   font-size: 14px;
@@ -27250,8 +27925,9 @@ button.clickable-icon.finenotes-note-style.is-active {
   transform: translateY(var(--fn-lift, 0)) scale(1.015);
 }
 
-button.clickable-icon.finenotes-note-island-button.is-edit {
-  color: var(--text-normal);
+/* Red is for what takes something away. */
+button.clickable-icon.finenotes-note-island-button.is-delete {
+  color: var(--text-error);
 }
 
 /* Text notes: what a search found. Typed words are tinted as Obsidian tints a
@@ -27259,6 +27935,23 @@ button.clickable-icon.finenotes-note-island-button.is-edit {
 ::highlight(finenotes-note-search) {
   /* Custom properties reach a highlight from the root, where Obsidian defines none: the fallback is its yellow. */
   background-color: var(--text-highlight-bg, rgba(255, 208, 0, 0.4));
+}
+
+/* The one a search in the note is at. */
+::highlight(finenotes-note-current) {
+  color: #1a1a1a;
+  background-color: #ffa62b;
+}
+
+.finenotes-note-image.is-search-hit {
+  outline: 2px solid var(--text-highlight-bg);
+  outline-offset: 4px;
+}
+
+.finenotes-note-image.is-search-hit.is-current-hit,
+.finenotes-note-ink.is-search-hit.is-current-hit,
+.finenotes-note-ink.is-current-hit {
+  outline: 2px solid #ffa62b;
 }
 
 .finenotes-note-ink.is-search-hit {
@@ -27481,6 +28174,8 @@ button.clickable-icon.finenotes-note-button.is-recording::before {
 .finenotes-note-find input[type="search"]:focus,
 .finenotes-note-find input[type="search"]:focus-visible {
   flex: 1;
+  /* No width of its own: the field shrinks before a button leaves the bar. */
+  width: 0;
   min-width: 0;
   height: 100%;
   padding: 0;
@@ -27509,8 +28204,157 @@ button.finenotes-note-find-clear.clickable-icon {
 }
 
 button.finenotes-note-find-clear.clickable-icon.is-hidden,
-button.finenotes-note-button.clickable-icon.is-hidden {
+button.finenotes-note-button.clickable-icon.is-hidden,
+button.finenotes-note-button.clickable-icon.is-folded {
   display: none;
+}
+
+/* Find in the note: a pill under the search field while it holds words (note-find.ts). */
+.finenotes-note-bar-group.is-right {
+  position: relative;
+}
+
+.finenotes-note-found {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 3px;
+  background: var(--gob-pop-bg);
+  border: var(--gob-bar-border);
+  border-radius: 23px;
+  box-shadow: var(--gob-shadow-float);
+  -webkit-backdrop-filter: var(--gob-blur, blur(18px) saturate(1.6));
+  backdrop-filter: var(--gob-blur, blur(18px) saturate(1.6));
+}
+
+.finenotes-note-found.is-hidden,
+.finenotes-note-found-row.is-hidden {
+  display: none;
+}
+
+.finenotes-note-found-row {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.finenotes-note-found-count {
+  flex: 1;
+  padding: 0 10px 0 14px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+button.clickable-icon.finenotes-note-found-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--text-normal);
+  border-radius: 999px;
+}
+
+button.clickable-icon.finenotes-note-found-button.is-text {
+  width: auto;
+  padding: 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+button.clickable-icon.finenotes-note-found-button.is-active {
+  color: var(--gob-active-fg);
+  background: var(--gob-active-bg);
+}
+
+button.clickable-icon.finenotes-note-found-button:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.finenotes-note-found input[type="text"].finenotes-note-found-field {
+  flex: 1;
+  width: 150px;
+  min-width: 80px;
+  height: 40px;
+  padding: 0 14px;
+  /* 16 px: iPadOS zooms into a smaller field on focus. */
+  font-size: 16px;
+  background: var(--gob-well);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.finenotes-note-bar.is-tight .finenotes-note-find {
+  min-width: 44px;
+}
+
+/* A note's Contents, under its button. */
+.finenotes-note-contents {
+  position: absolute;
+  top: var(--fn-contents-y, 56px);
+  left: var(--fn-contents-x, 8px);
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 200px;
+  max-width: min(360px, calc(100% - 16px));
+  max-height: min(60vh, calc(100% - var(--fn-contents-y, 56px) - 16px));
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--gob-pop-bg);
+  border: var(--gob-bar-border);
+  border-radius: 20px;
+  box-shadow: var(--gob-shadow-sheet);
+  -webkit-backdrop-filter: var(--gob-blur, blur(22px) saturate(1.7));
+  backdrop-filter: var(--gob-blur, blur(22px) saturate(1.7));
+}
+
+button.clickable-icon.finenotes-note-contents-row {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 40px;
+  padding: 10px 14px;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--text-normal);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 12px;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="0"] {
+  font-weight: 600;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="2"] {
+  padding-inline-start: 30px;
+}
+
+button.clickable-icon.finenotes-note-contents-row[data-depth="3"] {
+  padding-inline-start: 46px;
+}
+
+button.clickable-icon.finenotes-note-contents-row:is([data-depth="4"], [data-depth="5"]) {
+  padding-inline-start: 62px;
+}
+
+button.clickable-icon.finenotes-note-contents-row.is-active {
+  color: var(--gob-active-fg);
+  background: var(--gob-active-bg);
 }
 
 /* The list: on the left of the note, full height, the bar and the page beside it. */

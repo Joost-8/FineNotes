@@ -89,4 +89,22 @@ describe("pageScroll", () => {
   it("stays put in a row with nothing hidden", () => {
     expect(pageScroll(0, 200, 180, 1, 14)).toBe(0);
   });
+
+  it("keeps each swatch centre clear of the overlay arrows while paging", () => {
+    for (const width of [84, 108, 144, 180]) {
+      const seen = new Set<number>();
+      const total = 6 * 36;
+      let scroll = 0;
+      for (let step = 0; step < 8; step++) {
+        const ends = hiddenEnds(scroll, width, total);
+        for (let i = 0; i < 6; i++) {
+          const centre = i * 36 + 18 - scroll;
+          if (centre > (ends.start ? 24 : 0) && centre < width - (ends.end ? 24 : 0)) seen.add(i);
+        }
+        if (!ends.end) break;
+        scroll = pageScroll(scroll, width, total, 1, 24);
+      }
+      expect([...seen]).toEqual([0, 1, 2, 3, 4, 5]);
+    }
+  });
 });

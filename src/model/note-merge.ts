@@ -15,7 +15,7 @@
 
 import { type VersionVector, covers, readDot } from "./provenance";
 import { encodeNote } from "./text-note-file";
-import type { InkBlock, NoteBlock, TextNote } from "./text-note";
+import { isTypingLine, type InkBlock, type NoteBlock, type TextNote } from "./text-note";
 
 /** What a merge made: the note, and how many sections it kept from both sides. */
 export interface NoteMerge {
@@ -30,7 +30,7 @@ export function blockKey(block: NoteBlock): string {
     // Its strokes are known by their ids: an erase or a new stroke gives new ones.
     return `ink|${block.height}|${block.paper ?? ""}|${block.strokes.map((s) => s.id).join(",")}`;
   }
-  return encodeNote({ blocks: [block] });
+  return encodeNote({ blocks: [block] }, { fresh: true });
 }
 
 /** Index pairs of a longest common subsequence of `a` and `b`, in order. */
@@ -146,7 +146,9 @@ function both(
 }
 
 /** Merge `mine` and `theirs`, both changed from `base`. */
-export function mergeNotes(base: TextNote, mine: TextNote, theirs: TextNote): NoteMerge {
+export function mergeNotes(base: TextNote, shown: TextNote, theirs: TextNote): NoteMerge {
+  // The line the page adds to type on is in no file: it is nothing this device added.
+  const mine: TextNote = { blocks: shown.blocks.filter((block) => !isTypingLine(block)) };
   const b = base.blocks.map(blockKey);
   const m = mine.blocks.map(blockKey);
   const t = theirs.blocks.map(blockKey);
@@ -192,22 +194,37 @@ export function mergeNotes(base: TextNote, mine: TextNote, theirs: TextNote): No
  * elsewhere (`ownTexts` in the notebook view).
  */
 export class OwnTexts {
-  private readonly texts: string[] = [];
+  /** Only a mark of each: sixteen copies of a long note with drawings are tens of MB. */
+  private readonly marks: string[] = [];
 
   constructor(private readonly limit = 16) {}
 
   note(text: string): void {
-    const at = this.texts.indexOf(text);
-    if (at >= 0) this.texts.splice(at, 1);
-    this.texts.push(text);
-    if (this.texts.length > this.limit) this.texts.shift();
+    const mark = textMark(text);
+    const at = this.marks.indexOf(mark);
+    if (at >= 0) this.marks.splice(at, 1);
+    this.marks.push(mark);
+    if (this.marks.length > this.limit) this.marks.shift();
   }
 
   has(text: string): boolean {
-    return this.texts.includes(text);
+    return this.marks.includes(textMark(text));
   }
 
   forget(): void {
-    this.texts.length = 0;
+    this.marks.length = 0;
   }
+}
+
+/** A text's length and two hashes of it: two texts of one note never share them by chance. */
+export function textMark(text: string): string {
+  let a = 0x811c9dc5;
+  let b = 0x1b873593;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+    b ^= b >>> 15;
+  }
+  return `${text.length}-${(a >>> 0).toString(36)}-${(b >>> 0).toString(36)}`;
 }
