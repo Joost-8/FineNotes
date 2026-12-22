@@ -258,9 +258,9 @@ describe("Home's one card", () => {
   });
 
   it("puts news before the offer", () => {
-    expect(homeCardKind(true, true)).toBe("news");
-    expect(homeCardKind(false, true)).toBe("simple");
-    expect(homeCardKind(false, false)).toBeNull();
+    expect(homeCardKind(true, true, true)).toBe("news");
+    expect(homeCardKind(false, false, true)).toBe("simple");
+    expect(homeCardKind(false, false, false)).toBeNull();
   });
 });
 

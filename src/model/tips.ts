@@ -105,6 +105,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("fingerHoldMenu", "fingerHoldMenu"),
           tip("drawFinger", "drawFinger"),
           tip("stylusOnly", "stylusOnly"),
+          tip("fingerTaps", "fingerTaps"),
         ],
       },
       {
@@ -170,6 +171,8 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("reorder", "reorder"),
           tip("scan", "scan"),
           tip("dropPdf", "dropPdf"),
+          tip("pdfPick", "pdfPick"),
+          tip("addCover", "addCover"),
           tip("pdfTabs", "pdfTabs"),
           tip("importBooks", "importBooks"),
           tip("pageGrid", "pageGrid"),
@@ -245,6 +248,10 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("inkLink", "inkLink"),
           tip("embedPages", "embedPages"),
           tip("textNote", "textNote"),
+          tip("noteLasso", "noteLasso"),
+          tip("noteContents", "noteContents"),
+          tip("noteFind", "noteFind"),
+          tip("noteMove", "noteMove"),
           tip("handwriteHere", "handwriteHere"),
           tip("frameEmbed", "frameEmbed"),
           tip("pdfLinks", "pdfLinks"),
@@ -307,6 +314,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("penOrder", "penOrder"),
           tip("hiddenPens", "hiddenPens"),
           tip("colourOff", "colourOff"),
+          tip("colourOrder", "colourOrder"),
           tip("pillDock", "pillDock"),
           tip("customizeBar", "customizeBar"),
           tip("lockToolbar", "lockToolbar"),
@@ -332,6 +340,20 @@ export const TIP_COLLECTIONS: readonly TipCollection[] = TIP_SECTIONS.flatMap((s
 
 /** Newest first. Every release with something to show adds an entry. */
 export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
+  {
+    version: "3.2.0",
+    tips: [
+      tip("noteLasso", "noteLasso"),
+      tip("noteContents", "noteContents"),
+      tip("noteFind", "noteFind"),
+      tip("noteMove", "noteMove"),
+      tip("spotLink", "spotLink"),
+      tip("addCover", "addCover"),
+      tip("pdfPick", "pdfPick"),
+      tip("fingerTaps", "fingerTaps"),
+      tip("colourOrder", "colourOrder"),
+    ],
+  },
   {
     version: "3.1.0",
     tips: [
@@ -494,11 +516,16 @@ export function simpleOfferDue(settings: {
   return !settings.simpleLook && !settings.simpleLookHinted;
 }
 
-export type HomeCardKind = "news" | "simple";
+export type HomeCardKind = "news" | "announcement" | "simple";
 
-/** One card at a time. An update's news comes first; the offer waits its turn. */
-export function homeCardKind(hasNews: boolean, offerDue: boolean): HomeCardKind | null {
+/** One card at a time. An update's news comes first, then an announcement, then the offer. */
+export function homeCardKind(
+  hasNews: boolean,
+  announced: boolean,
+  offerDue: boolean,
+): HomeCardKind | null {
   if (hasNews) return "news";
+  if (announced) return "announcement";
   return offerDue ? "simple" : null;
 }
 
@@ -506,11 +533,11 @@ export function homeCardKind(hasNews: boolean, offerDue: boolean): HomeCardKind 
  * Whether Home shows its card, never over search results. An update's news
  * shows in whichever folder Home has open: Home with the rail reopens in the
  * last folder used, so news kept to the top level was never seen (3.0.0, on
- * the iPad). The Simple look offer stays at the top level.
+ * the iPad). An announcement does the same; the Simple look offer stays at the top level.
  */
 export function homeCardShown(query: string, folder: string, kind: HomeCardKind | null): boolean {
   if (kind === null || query.trim() !== "") return false;
-  return kind === "news" || folder === "";
+  return kind !== "simple" || folder === "";
 }
 
 /**

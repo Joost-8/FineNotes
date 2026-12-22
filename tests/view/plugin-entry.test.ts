@@ -1390,6 +1390,8 @@ describe("What's new", () => {
     await flush();
     expect(opened).toEqual([]);
     expect(registered.saved.at(-1)?.lastSeenVersion).toBe(VERSION);
+    // An announcement follows an update; it does not greet someone new.
+    expect(registered.saved.at(-1)?.announcementsClosed).toContain("notesome-beta");
   });
 
   it("opens nothing after an update, and leaves the news for Home", async () => {
@@ -1399,6 +1401,7 @@ describe("What's new", () => {
     expect(opened).toEqual([]);
     expect(registered.saved.at(-1)?.newsSince).toBe("0.8.0");
     expect(registered.saved.at(-1)?.sponsorsSince).toBe("0.8.0");
+    expect(registered.saved.at(-1)?.announcementsClosed).toEqual([]);
     expect(registered.saved.at(-1)?.lastSeenVersion).toBe(VERSION);
   });
 

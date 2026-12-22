@@ -185,6 +185,8 @@ export interface GoodObsidianSettings {
    * "" thanks nobody.
    */
   sponsorsSince: string;
+  /** Announcements closed on Home (model/home-card.ts), by id: they never come back. */
+  announcementsClosed: string[];
   /** Toolbar buttons used since that news came: their dots are gone (tips.ts, `newsControls`). */
   newsDotsUsed: string[];
   /** Read once a day whether a newer FineNotes is out, and mark the gear (update-check.ts). */
@@ -691,6 +693,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   lastSeenVersion: "",
   newsSince: "",
   sponsorsSince: "",
+  announcementsClosed: [],
   newsDotsUsed: [],
   checkForUpdates: true,
   updateReminders: true,

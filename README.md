@@ -26,6 +26,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Thank you, sponsors!**
 
+<a href="https://github.com/ddmckay" title="Dwight McKay"><img src="https://github.com/ddmckay.png?size=96" width="48" height="48" alt="Dwight McKay"></a>
 <a href="https://github.com/azizbek333" title="Azizbek"><img src="https://github.com/azizbek333.png?size=96" width="48" height="48" alt="Azizbek"></a>
 <a href="https://github.com/franz-rosenzweig" title="franz-rosenzweig"><img src="https://github.com/franz-rosenzweig.png?size=96" width="48" height="48" alt="franz-rosenzweig"></a>
 <a href="https://github.com/JaxonJJB" title="Jaxon Bluesky"><img src="https://github.com/JaxonJJB.png?size=96" width="48" height="48" alt="Jaxon Bluesky"></a>
@@ -594,7 +595,9 @@ for you to type in.
 ## Privacy and network use
 
 FineNotes works fully offline. It sends nothing anywhere, and it has no
-telemetry, no ads and no account. Your handwriting is read by Grape
+telemetry and no account. After an update, Home may show one card about our own
+iPad app, Notesome. It is part of the plugin, nothing is loaded for it, and once
+closed it stays away. Your handwriting is read by Grape
 (handwriting recognizer model) on the device; practice files and what Grape
 learns from them stay in your vault.
 

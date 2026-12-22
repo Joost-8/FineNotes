@@ -76,7 +76,8 @@ import {
   toggleSimplePart,
 } from "../model/simple-mode";
 import { foldedOf, foldRuns, type HomeFoldSection, toggleFold } from "../model/home-folds";
-import { type HomeCardKind, type Tip, homeCardShown } from "../model/tips";
+import type { Announcement, HomeCard } from "../model/home-card";
+import { type HomeCardKind, homeCardShown } from "../model/tips";
 import { tipScene } from "../model/tip-scenes";
 import { TipVisual } from "./tip-visual";
 import type { TipsPage } from "./tips-modal";
@@ -161,12 +162,14 @@ import {
 /** How often a paint put off for a held card looks again whether it was let go, ms. */
 const HELD_PAINT_RETRY_MS = 150;
 
-/** What the view needs from the plugin. */
-/** What Home's one card is showing. */
-export type HomeCard =
-  | { kind: "news"; version: string; tips: readonly Tip[]; sponsors: SponsorThanks | null }
-  | { kind: "simple" };
+/** One card's identity: the same key keeps the card on screen through a repaint. */
+function cardKeyOf(card: HomeCard | null): string {
+  if (card === null) return "";
+  if (card.kind === "news") return `news:${card.version}`;
+  return card.kind === "announcement" ? `announcement:${card.announcement.id}` : "simple";
+}
 
+/** What the view needs from the plugin. */
 export interface LibraryHost {
   /** Tips: the collections, or one page of them. */
   openTips(page?: TipsPage | null): void;
@@ -1814,11 +1817,13 @@ export class LibraryView extends ItemView {
   /** Kept across repaints, so its pictures keep playing while the list refreshes. */
   private paintHomeCard(): void {
     const card = this.host.homeCard();
-    const key = card === null ? "" : card.kind === "news" ? `news:${card.version}` : "simple";
+    const key = cardKeyOf(card);
     if (key !== this.cardKey) {
       this.dropCard();
       this.cardKey = key;
       if (card?.kind === "news") this.cardEl = this.newsCard(card);
+      else if (card?.kind === "announcement")
+        this.cardEl = this.announcementCard(card.announcement);
       else if (card?.kind === "simple") this.cardEl = this.simpleCard();
       this.cardEl?.animate(
         [
@@ -1954,6 +1959,28 @@ export class LibraryView extends ItemView {
     row.addEventListener("scroll", sync, { passive: true });
     new ResizeObserver(sync).observe(row);
     sync();
+  }
+
+  /** A word from us, built into the release: its button opens the page, and settles the card. */
+  private announcementCard(announcement: Announcement): HTMLElement {
+    const card = this.cardShell("announcement");
+    card.addClass("is-offer");
+    const words = card.createDiv({ cls: "goodobsidian-home-card-words" });
+    const head = words.createDiv({ cls: "goodobsidian-home-card-title" });
+    setIcon(head.createSpan({ cls: "goodobsidian-home-card-icon" }), announcement.icon);
+    head.createSpan({ text: t(announcement.title) });
+    words.createDiv({ cls: "goodobsidian-home-card-desc", text: t(announcement.body) });
+    const open = card.createEl("button", {
+      cls: "mod-cta",
+      text: t(announcement.action),
+      attr: { type: "button" },
+    });
+    open.addEventListener("click", () => {
+      window.open(announcement.url);
+      this.host.dismissHomeCard("announcement");
+      this.paintNow();
+    });
+    return card;
   }
 
   private simpleCard(): HTMLElement {

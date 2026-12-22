@@ -21408,6 +21408,11 @@ button.goodobsidian-welcome-button.clickable-icon {
   gap: 14px;
   padding-right: 48px;
 }
+.goodobsidian-home-card.is-offer > button.mod-cta {
+  height: auto;
+  max-width: 45%;
+  white-space: normal;
+}
 .goodobsidian-home-card-title {
   display: flex;
   align-items: center;

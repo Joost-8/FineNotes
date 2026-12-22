@@ -1228,6 +1228,30 @@ export const notebooks = {
   "notebooks.tips.spotLink.title": "Link to one spot",
   "notebooks.tips.spotLink.body":
     "Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.",
+  "notebooks.tips.noteLasso.title": "Change a drawing",
+  "notebooks.tips.noteLasso.body":
+    "In a text note, the pen's palette has a lasso: circle some ink to move, size, recolour or copy it.",
+  "notebooks.tips.noteContents.title": "Contents of a text note",
+  "notebooks.tips.noteContents.body":
+    "The Contents button in the bar lists the note's headings. Tap one to go there.",
+  "notebooks.tips.noteFind.title": "Find and replace",
+  "notebooks.tips.noteFind.body":
+    "Type in a text note's search field: every match lights up, and you can step through and replace them.",
+  "notebooks.tips.noteMove.title": "Move lines",
+  "notebooks.tips.noteMove.body":
+    "In a text note, drag a bullet, number or box, or a heading's arrow. What is under it comes along.",
+  "notebooks.tips.addCover.title": "A cover for any notebook",
+  "notebooks.tips.addCover.body":
+    "No cover yet? On the first page, choose ⋯ › Add cover: a design, a colour or your own picture.",
+  "notebooks.tips.pdfPick.title": "Pick a PDF's pages",
+  "notebooks.tips.pdfPick.body":
+    "Import PDF › Selected pages shows every page. Tap the ones you want, in the order you want them.",
+  "notebooks.tips.fingerTaps.title": "Your own two-finger tap",
+  "notebooks.tips.fingerTaps.body":
+    "Settings › Writing: choose what a tap and a double tap do, such as undo or the eraser.",
+  "notebooks.tips.colourOrder.title": "Put colours in order",
+  "notebooks.tips.colourOrder.body":
+    "Hold a colour you added to the pen's row and drag it along. The others make room.",
   "notebooks.tips.homePreview.title": "Peek at a notebook",
   "notebooks.tips.homePreview.body":
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",
@@ -1466,6 +1490,9 @@ export const notebooks = {
   "notebooks.tips.section.draw": "Draw and customize",
   "notebooks.home.newIn": "New in {version}",
   "notebooks.home.dismissCard": "Dismiss",
+  "notebooks.home.notesome.title": "Our own iPad app is in beta",
+  "notebooks.home.notesome.body": "Notesome opens the same notebooks, without Obsidian.",
+  "notebooks.home.notesome.action": "See Notesome",
   "notebooks.home.newSponsors": "Thank you, {names}, for sponsoring FineNotes!",
   "notebooks.home.earlierSponsors": "And thanks again to {names}.",
   "notebooks.home.sponsorPage": "Sponsor FineNotes",
