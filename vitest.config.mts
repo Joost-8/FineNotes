@@ -363,6 +363,7 @@ export default defineConfig({
         "src/model/steps.ts",
         "src/model/sibling-writes.ts",
         "src/model/add-page-sources.ts",
+        "src/model/scan-paper.ts",
         "src/recognition/hwr/page-words.ts",
         "src/recognition/hwr/word-ink.ts",
         "src/recognition/hwr/answered-reading.ts",

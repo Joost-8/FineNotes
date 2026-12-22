@@ -86,7 +86,12 @@ describe("buildScanInsert at Add page's place", () => {
     insert.command.apply(doc);
     expect(doc.pages.map((p) => p.id)).toEqual(["p1", "p4", "p2", "p3"]);
     expect(insert.placed[0].pageIndex).toBe(1);
-    expect(doc.pages[1].backdrop).toEqual({ kind: "pdf", path: "Scan 1.pdf", page: 0 });
+    expect(doc.pages[1].backdrop).toEqual({
+      kind: "pdf",
+      path: "Scan 1.pdf",
+      page: 0,
+      scan: true,
+    });
   });
 
   it("puts a PDF's pages before the first page", () => {

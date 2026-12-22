@@ -13,21 +13,24 @@ import {
   picturePageSize,
   picturePdf,
   picturesPdf,
-  rgbFromRgba,
+  pixelPicture,
 } from "../../src/import/image-pdf";
 
 const latin1 = (bytes: Uint8Array): string =>
   Array.from(bytes, (b) => String.fromCharCode(b)).join("");
 
-function rgb(width: number, height: number): Uint8Array {
-  const out = new Uint8Array(width * height * 3);
-  for (let i = 0; i < out.length; i++) out[i] = (i * 37) % 256;
-  return out;
+/** Coloured, see-through nowhere. */
+function rgba(width: number, height: number): Uint8Array {
+  return Uint8Array.from({ length: width * height * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : (i * 37) % 256,
+  );
 }
+
+const pixels = (width: number, height: number) => pixelPicture(width, height, rgba(width, height));
 
 describe("picturePdf", () => {
   it("writes a PDF whose cross-reference table points at each object", () => {
-    const pdf = picturePdf({ width: 4, height: 3, data: rgb(4, 3), format: "rgb" });
+    const pdf = picturePdf(pixels(4, 3));
     const text = latin1(pdf);
     expect(text.startsWith("%PDF-1.4\n")).toBe(true);
     expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
@@ -42,22 +45,32 @@ describe("picturePdf", () => {
   });
 
   it("gives the page the picture's shape, A4 wide", () => {
-    const text = latin1(
-      picturePdf({ width: 400, height: 200, data: rgb(400, 200), format: "rgb" }),
-    );
+    const text = latin1(picturePdf(pixels(400, 200)));
     const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(text);
     expect(Number(box?.[1])).toBeCloseTo(PICTURE_PAGE_WIDTH, 1);
     expect(Number(box?.[2])).toBeCloseTo(PICTURE_PAGE_WIDTH / 2, 1);
   });
 
-  it("deflates raw RGB, and the stream inflates back to the pixels", () => {
-    const pixels = rgb(5, 2);
-    const pdf = picturePdf({ width: 5, height: 2, data: pixels, format: "rgb" });
+  /** The picture's stream in the PDF, inflated. */
+  const inflated = (pdf: Uint8Array): number[] => {
     const text = latin1(pdf);
-    expect(text).toContain("/Filter /FlateDecode");
     const length = Number(/\/FlateDecode \/Length (\d+)/.exec(text)?.[1]);
     const start = text.indexOf("stream\n", text.indexOf("/FlateDecode")) + "stream\n".length;
-    expect(unzlibSync(pdf.slice(start, start + length))).toEqual(pixels);
+    return Array.from(unzlibSync(pdf.slice(start, start + length)));
+  };
+
+  it("deflates pixels, see-through ones laid on white", () => {
+    const pdf = picturePdf(
+      pixelPicture(3, 1, new Uint8Array([255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 128])),
+    );
+    expect(latin1(pdf)).toContain("/ColorSpace /DeviceRGB");
+    expect(inflated(pdf)).toEqual([255, 0, 0, 255, 255, 255, 127, 127, 127]);
+  });
+
+  it("keeps one channel of a picture without colour", () => {
+    const pdf = picturePdf(pixelPicture(2, 1, new Uint8Array([0, 0, 0, 255, 200, 200, 200, 255])));
+    expect(latin1(pdf)).toContain("/ColorSpace /DeviceGray");
+    expect(inflated(pdf)).toEqual([0, 200]);
   });
 
   it("puts a JPEG in as it is", () => {
@@ -70,16 +83,15 @@ describe("picturePdf", () => {
   });
 
   it("asks for smoothing, or a picture shows its pixels when it is enlarged", () => {
-    const text = latin1(picturePdf({ width: 4, height: 3, data: rgb(4, 3), format: "rgb" }));
+    const text = latin1(picturePdf(pixels(4, 3)));
     expect(text).toContain("/Interpolate true");
   });
 
-  it("refuses a picture with no size, or raw pixels of the wrong length", () => {
-    expect(() =>
-      picturePdf({ width: 0, height: 3, data: new Uint8Array(), format: "rgb" }),
-    ).toThrow();
-    expect(() => picturePdf({ width: 2.5, height: 3, data: rgb(2, 3), format: "rgb" })).toThrow();
-    expect(() => picturePdf({ width: 2, height: 2, data: rgb(2, 1), format: "rgb" })).toThrow();
+  it("refuses a picture with no size, or pixels of the wrong length", () => {
+    const data = new Uint8Array();
+    expect(() => picturePdf({ width: 0, height: 3, data, format: "rgb" })).toThrow();
+    expect(() => picturePdf({ width: 2.5, height: 3, data, format: "rgb" })).toThrow();
+    expect(() => pixelPicture(2, 2, rgba(2, 1))).toThrow();
   });
 });
 
@@ -90,9 +102,7 @@ describe("picturesPdf", () => {
       [6, 4],
       [5, 5],
     ] as const;
-    const bytes = picturesPdf(
-      sizes.map(([width, height]) => ({ width, height, data: rgb(width, height), format: "rgb" })),
-    );
+    const bytes = picturesPdf(sizes.map(([width, height]) => pixels(width, height)));
     const pages = (await PDFDocument.load(bytes)).getPages().map((page) => page.getSize());
     expect(pages).toHaveLength(3);
     pages.forEach((page, i) => {
@@ -120,9 +130,31 @@ describe("jpegFitsPdf", () => {
     expect(jpegFitsPdf(jpeg(jfif, frame(0xc2, 300, 400)), 300, 400)).toBe(true);
   });
 
-  it("leaves a photo with an EXIF block to the canvas, which turns it upright", () => {
-    const exif = [0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0];
-    expect(jpegFitsPdf(jpeg(exif, frame(0xc0, 300, 400)), 300, 400)).toBe(false);
+  /** An EXIF block whose one entry is `tag` = `value`, in either byte order. */
+  const exif = (tag: number, value: number, little = false): number[] => {
+    const u16 = (n: number) => (little ? [n & 255, n >> 8] : [n >> 8, n & 255]);
+    const u32 = (n: number) => (little ? [...u16(n), 0, 0] : [0, 0, ...u16(n)]);
+    const mark = little ? 0x49 : 0x4d;
+    const tiff = [mark, mark, ...u16(42), ...u32(8), ...u16(1)];
+    const entry = [...u16(tag), ...u16(3), ...u32(1), ...u16(value), 0, 0, ...u32(0)];
+    const body = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff, ...entry];
+    return [0xff, 0xe1, 0, body.length + 2, ...body];
+  };
+  const photo = (block: number[]) => jpegFitsPdf(jpeg(block, frame(0xc0, 300, 400)), 300, 400);
+
+  it("leaves a photo its EXIF turns to the canvas, which turns it upright", () => {
+    expect(photo(exif(0x0112, 6))).toBe(false);
+    expect(photo(exif(0x0112, 6, true))).toBe(false);
+  });
+
+  it("takes one whose EXIF says upright, or nothing: Safari's canvas writes that in a scan", () => {
+    expect(photo(exif(0x0112, 1))).toBe(true);
+    expect(photo(exif(0x0112, 1, true))).toBe(true);
+    expect(photo(exif(0xa001, 1))).toBe(true);
+  });
+
+  it("refuses an EXIF block that is cut short", () => {
+    expect(photo([0xff, 0xe1, 0, 10, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d])).toBe(false);
   });
 
   it("refuses grey, CMYK, another size, and what is no JPEG or cut short", () => {
@@ -132,12 +164,5 @@ describe("jpegFitsPdf", () => {
     expect(jpegFitsPdf(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 1, 1)).toBe(false);
     expect(jpegFitsPdf(jpeg(jfif), 300, 400)).toBe(false);
     expect(jpegFitsPdf(jpeg([0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 300, 400)).toBe(false);
-  });
-});
-
-describe("rgbFromRgba", () => {
-  it("drops alpha, laying see-through pixels on white", () => {
-    const rgba = new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 128]);
-    expect(Array.from(rgbFromRgba(rgba))).toEqual([255, 0, 0, 255, 255, 255, 127, 127, 127]);
   });
 });

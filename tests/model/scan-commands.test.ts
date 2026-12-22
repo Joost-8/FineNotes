@@ -90,7 +90,7 @@ describe("buildScanInsert", () => {
     expect(insert.addedPages).toBe(true);
     expect(doc.pages.map((p) => p.id)).toEqual(["p1", "p2", "p4", "p5", "p6", "p3"]);
     expect(doc.pages.slice(2, 5).map((p) => p.backdrop)).toEqual(
-      [0, 1, 2].map((page) => ({ kind: "pdf", path: "Scan 1.pdf", page })),
+      [0, 1, 2].map((page) => ({ kind: "pdf", path: "Scan 1.pdf", page, scan: true })),
     );
     expect(doc.pages.slice(2, 5).every((p) => p.images.length === 0)).toBe(true);
     // Always the notebook's width, the height by the scan's shape: a landscape scan is lower.

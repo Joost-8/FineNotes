@@ -10,15 +10,15 @@ import {
   type PdfPicture,
   jpegFitsPdf,
   picturePageSize,
+  pixelPicture,
   picturesPdf,
-  rgbFromRgba,
 } from "../import/image-pdf";
 import type { InkDocument, Page } from "../model/document";
 import { SetPageTemplate } from "../model/page-commands";
-import { paperGeometry } from "../model/paper-library";
 import { t } from "../i18n/translate";
 import { type PreparedImage, imageMimeOf, loadImage, releaseCanvas } from "./image-import";
 import { type SavedItem, scanFileName } from "../model/scan-commands";
+import { scanPaperFor } from "../model/scan-paper";
 import type { EncodedScan, PdfScan, ScanItem } from "./scan-io";
 import { ScanSheet } from "./scan-sheet";
 
@@ -66,8 +66,7 @@ export async function readPicture(
         return { width, height, data: new Uint8Array(await blob.arrayBuffer()), format: "jpeg" };
       }
     }
-    const rgb = rgbFromRgba(ctx.getImageData(0, 0, width, height).data);
-    return { width, height, data: rgb, format: "rgb" };
+    return pixelPicture(width, height, ctx.getImageData(0, 0, width, height).data);
   } finally {
     loaded.release();
     releaseCanvas(canvas);
@@ -84,7 +83,7 @@ export async function scansAsPdf(scans: readonly EncodedScan[], name: string): P
     return before.pdf;
   }
   const pictures: PdfPicture[] = [];
-  // One at a time: a decoded scan is tens of MB on an iPad.
+  // One at a time, each compressed before the next: a decoded scan is tens of MB on an iPad.
   for (const scan of scans) pictures.push(await readPicture(scan.bytes, scan.mime, true));
   const pdf: PdfScan = {
     kind: "pdf",
@@ -128,10 +127,9 @@ export function savedScan(item: ScanItem, path: string): SavedItem {
 }
 
 /**
- * `pdf`, saved at `path`, as the paper of `page`: the page's width, the
- * scan's shape, what is written on it kept. It is this page's content, so a
- * page added after it does not repeat it as it would a template. Null when
- * the page has gone.
+ * `pdf`, saved at `path`, as the paper of `page` (`scanPaperFor`). The page
+ * is found by its id when a reload put a new copy of it in the notebook
+ * meanwhile. Null when it has gone.
  */
 export function scanAsPaper(
   doc: InkDocument,
@@ -140,12 +138,10 @@ export function scanAsPaper(
   path: string,
 ): SetPageTemplate | null {
   const size = pdf.pages[0];
-  if (!size || !doc.pages.includes(page)) return null;
-  return new SetPageTemplate(
-    page,
-    { kind: "pdf", path, page: 0 },
-    paperGeometry(size, page.geometry.width),
-  );
+  const now = doc.pages.includes(page) ? page : doc.pages.find((p) => p.id === page.id);
+  if (!size || !now) return null;
+  const { backdrop, geometry } = scanPaperFor(now, size, path);
+  return new SetPageTemplate(now, backdrop, geometry);
 }
 
 export interface PaperScanHost {

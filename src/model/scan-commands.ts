@@ -181,7 +181,12 @@ export function buildScanInsert(
       item.pages.forEach((size, page) => {
         const shaped = withRoom(
           item.fit === "width" ? paperGeometry(size, shape.width) : pdfPageGeometry(shape, size),
-          { kind: "pdf", path: item.path, page: size.page ?? page },
+          {
+            kind: "pdf",
+            path: item.path,
+            page: size.page ?? page,
+            ...(item.fit === "width" ? { scan: true as const } : {}),
+          },
           item.room ?? "none",
         );
         const added = addPage(shaped.geometry, shaped.backdrop);

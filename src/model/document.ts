@@ -418,6 +418,12 @@ export interface PdfBackdrop {
    */
   template?: true;
   /**
+   * `true`: a scan or picture made into the page (FineNotes#443). Its shape
+   * is the picture's, not the notebook's, so a page added after it takes its
+   * size and paper from the nearest other page. Stored only as `true`.
+   */
+  scan?: true;
+  /**
    * Where the PDF page is fitted, in page px, when it does not fill the page:
    * a page widened with Add space keeps its PDF where it was, beside the new
    * space. Absent means the whole page, as before.

@@ -159,6 +159,7 @@ describe("From a PDF or picture… (FineNotes#443)", () => {
       kind: "pdf",
       path: "Attachments/Whiteboard.pdf",
       page: 0,
+      scan: true,
     });
     expect(doc.pages[1].geometry).toEqual({ width: 1024, height: 1365 });
     expect(saved).toEqual([{ name: "Whiteboard", ext: "pdf" }]);
