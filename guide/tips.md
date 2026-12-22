@@ -170,6 +170,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Reach:** The command "FineNotes: Turn Stylus-only mode on or off".
 - **In the guide:** `stylusOnly`
 
+### Your own two-finger tap
+
+- **Id:** `fingerTaps`
+- **What:** Settings › Writing: choose what a tap and a double tap do, such as undo or the eraser.
+- **In the guide:** none
+
 ## Selecting
 
 ### Paste right here
@@ -425,6 +431,18 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Drag a PDF or picture from the file list onto an open notebook to add it.
 - **Reach:** The command "FineNotes: Import PDF…".
 - **In the guide:** `insertPdf`, `dropPdf`
+
+### Pick a PDF's pages
+
+- **Id:** `pdfPick`
+- **What:** Import PDF › Selected pages shows every page. Tap the ones you want, in the order you want them.
+- **In the guide:** none
+
+### A cover for any notebook
+
+- **Id:** `addCover`
+- **What:** No cover yet? On the first page, choose ⋯ › Add cover: a design, a colour or your own picture.
+- **In the guide:** none
 
 ### PDFs beside your notes
 
@@ -749,6 +767,30 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Home › New › New note: type, and touch the pen to the space under the note to add handwriting.
 - **In the guide:** none
 
+### Change a drawing
+
+- **Id:** `noteLasso`
+- **What:** In a text note, the pen's palette has a lasso: circle some ink to move, size, recolour or copy it.
+- **In the guide:** none
+
+### Contents of a text note
+
+- **Id:** `noteContents`
+- **What:** The Contents button in the bar lists the note's headings. Tap one to go there.
+- **In the guide:** none
+
+### Find and replace
+
+- **Id:** `noteFind`
+- **What:** Type in a text note's search field: every match lights up, and you can step through and replace them.
+- **In the guide:** none
+
+### Move lines
+
+- **Id:** `noteMove`
+- **What:** In a text note, drag a bullet, number or box, or a heading's arrow. What is under it comes along.
+- **In the guide:** none
+
 ### Handwrite in any note
 
 - **Id:** `handwriteHere`
@@ -951,6 +993,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Id:** `colourOff`
 - **What:** Hold a colour in the pen's bar and drag it off the bar to remove it.
 - **In the guide:** `penRemoveColour`
+
+### Put colours in order
+
+- **Id:** `colourOrder`
+- **What:** Hold a colour you added to the pen's row and drag it along. The others make room.
+- **In the guide:** none
 
 ### Move a tool's bar
 

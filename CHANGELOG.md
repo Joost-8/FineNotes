@@ -38,6 +38,8 @@ extracted from the matching section of this file by `release.yml`.
 
 - **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
 
+- **A word about Notesome**, our own iPad app, on Home after an update: one card, once What's new is closed. Close it and it stays away. It is part of the plugin, nothing is loaded for it.
+
 - **Scan paper in Change template** (#443): the + beside My templates has Scan document. The scan becomes the paper of the page you are on, and what you wrote on it stays.
 
 ### Changed

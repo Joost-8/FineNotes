@@ -743,6 +743,7 @@ const ICONS = {
     "M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1ZM4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1zM14 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0",
   audioLines: "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3",
   chevronDown: "M6 9l6 6 6-6",
+  list: "M3 6h.01M8 6h13M3 12h.01M8 12h13M3 18h.01M8 18h13",
   rotateCcw: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5",
 } as const;
 
@@ -2801,6 +2802,185 @@ const SCENES = {
       box(170, 16, 124, 150, "page", 3),
       word(196, 100, 72, 77, 11),
       frame(186, 76, 92, 38, "accent", 6, { opacity: shownFrom(0.5) }),
+    ),
+  noteLasso: () =>
+    sc(
+      0.8,
+      desk(),
+      box(40, 8, 240, 164, "page", 8),
+      typed("Cell biology", 56, 18, 86, "ink"),
+      frame(52, 42, 216, 118, "soft", 6, undefined, true),
+      // A loop round the cell picks it, and it is carried across.
+      group(
+        { x: movedTo(84, 0.5, 0.74) },
+        ink(ellipsePath(110, 100, 32, 22)),
+        dot(116, 102, 7, "ink"),
+        group({ opacity: shownFrom(0.4) }, selection(70, 70, 80, 60)),
+      ),
+      {
+        kind: "path",
+        d: ellipsePath(110, 100, 46, 36),
+        tone: "accent",
+        width: 2,
+        dashed: true,
+        pen: [0.08, 0.36],
+        motion: { opacity: between(0.08, 0.38) },
+      },
+    ),
+  noteContents: () =>
+    sc(
+      0.46,
+      desk(),
+      box(40, 8, 240, 164, "page", 8),
+      icon("list", 60, 26, "accent", 18),
+      taps(60, 26, [0.12]),
+      group(
+        { opacity: shownUntil(0.62) },
+        typed("Cells", 60, 44, 40, "ink"),
+        textBars(60, 64, 6, 200),
+      ),
+      group(
+        { opacity: shownFrom(0.64) },
+        typed("Mitosis", 60, 44, 56, "ink"),
+        textBars(60, 64, 6, 200),
+      ),
+      group(
+        { opacity: between(0.18, 0.62) },
+        box(48, 42, 98, 98, "page", 8),
+        frame(48, 42, 98, 98, "soft", 8),
+        box(54, 49, 86, 20, "desk", 5),
+        typed("Cells", 62, 52, 34, "accent"),
+        typed("Nucleus", 72, 74, 48, "print"),
+        typed("Mitosis", 62, 96, 46, "print"),
+        typed("Osmosis", 62, 118, 50, "print"),
+      ),
+      taps(86, 102, [0.54]),
+    ),
+  noteFind: () =>
+    sc(
+      0.5,
+      desk(),
+      box(40, 8, 240, 164, "page", 8),
+      box(150, 16, 118, 24, "desk", 8),
+      typed("cell", 162, 20, 24, "ink", { opacity: shownFrom(0.1) }),
+      [58, 90, 122].flatMap((y, i) => [
+        box(54 + i * 30, y - 3, 34, 19, "mark", 3, { opacity: shownFrom(0.16) }),
+        typed("cell", 59 + i * 30, y, 24, "ink", { opacity: shownUntil(0.66) }),
+        typed("cells", 58 + i * 30, y, 27, "accent", { opacity: shownFrom(0.68) }),
+        typed("divides here", 96 + i * 30, y, 76, "print"),
+      ]),
+      group(
+        { opacity: shownFrom(0.34) },
+        box(150, 144, 118, 22, "accent", 7),
+        typed("Replace all", 176, 147, 66, "page"),
+      ),
+      taps(209, 155, [0.6]),
+    ),
+  noteMove: () =>
+    sc(
+      0.84,
+      desk(),
+      box(40, 16, 240, 148, "page", 8),
+      group(
+        { y: movedTo(-44, 0.4, 0.6) },
+        dot(66, 88, 4, "print"),
+        typed("Draw a cell", 80, 80, 70, "ink"),
+      ),
+      group(
+        { y: movedTo(-44, 0.46, 0.66) },
+        dot(66, 110, 4, "print"),
+        typed("Learn the words", 80, 102, 96, "ink"),
+      ),
+      // What is held rides over the lines that make room.
+      group(
+        { y: movedTo(44, 0.3, 0.62) },
+        box(54, 30, 200, 44, "page", 6),
+        frame(54, 30, 200, 44, "soft", 6, { opacity: between(0.28, 0.66) }),
+        dot(66, 44, 4, "accent"),
+        typed("Read chapter 3", 80, 36, 90, "ink"),
+        dot(86, 66, 3, "print"),
+        typed("Pages 40 to 52", 98, 58, 84, "print"),
+      ),
+      holdRing(66, 44, 0.08, 0.28),
+    ),
+  addCover: () =>
+    sc(
+      0.84,
+      desk(),
+      box(112, 18, 100, 140, "page", 3),
+      typed("Lecture 1", 124, 32, 56, "ink"),
+      textBars(124, 54, 7, 76),
+      group(
+        { opacity: shownUntil(0.46) },
+        box(196, 40, 100, 30, "page", 8),
+        frame(196, 40, 100, 30, "soft", 8),
+        typed("Add cover", 214, 47, 60, "accent"),
+      ),
+      taps(246, 55, [0.34]),
+      group(
+        { opacity: shownFrom(0.48), x: movedTo(0, 0.48, 0.72, -90) },
+        box(112, 18, 100, 140, "blue", 4),
+        box(128, 44, 68, 30, "page", 4),
+        typed("Biology", 138, 51, 48, "ink"),
+        line("M122 18V158", "page", 1.5),
+      ),
+    ),
+  pdfPick: () =>
+    sc(
+      0.76,
+      desk(),
+      [0, 1, 2, 3].flatMap((i) => [
+        box(20 + i * 72, 44, 62, 86, "page", 3),
+        ...textBars(28 + i * 72, 58, 5, 44),
+      ]),
+      // Tapped third, first, fourth: each wears its place in the order.
+      (
+        [
+          [2, 0.16, "1"],
+          [0, 0.34, "2"],
+          [3, 0.52, "3"],
+        ] as const
+      ).flatMap(([i, at, place]) => [
+        taps(51 + i * 72, 90, [at]),
+        frame(20 + i * 72, 44, 62, 86, "accent", 3, { opacity: shownFrom(at + 0.02) }),
+        dot(74 + i * 72, 52, 10, "accent", { opacity: shownFrom(at + 0.02) }),
+        typed(place, 71 + i * 72, 47, 6, "page", { opacity: shownFrom(at + 0.02) }),
+      ]),
+    ),
+  fingerTaps: () =>
+    sc(
+      0.72,
+      ruledPaper(),
+      ink(scrawl(40, 78, 170, 3), { opacity: shownUntil(0.8) }),
+      taps(130, 122, [0.2]),
+      taps(168, 112, [0.2]),
+      // The tap takes the eraser in hand.
+      box(236, 20, 56, 96, "page", 12),
+      frame(236, 20, 56, 96, "soft", 12),
+      box(246, 28, 36, 36, "accent", 8, { opacity: shownUntil(0.26) }),
+      box(246, 72, 36, 36, "accent", 8, { opacity: shownFrom(0.28) }),
+      icon("penTool", 264, 46, "print", 20),
+      icon("eraserTool", 264, 90, "print", 20),
+    ),
+  colourOrder: () =>
+    sc(
+      0.84,
+      box(50, 56, 220, 56, "desk", 28),
+      swatch(90, 84, "ink"),
+      swatch(137, 84, "blue", { x: movedTo(47, 0.4, 0.56) }),
+      swatch(184, 84, "green", { x: movedTo(47, 0.32, 0.48) }),
+      holdRing(231, 84, 0.08, 0.24),
+      swatch(231, 84, "red", {
+        x: movedTo(-94, 0.28, 0.6),
+        scale: [
+          [0, 1],
+          [0.24, 1],
+          [0.3, 1.25],
+          [0.58, 1.25],
+          [0.66, 1],
+          [1, 1],
+        ],
+      }),
     ),
   pdfLinks: () =>
     sc(

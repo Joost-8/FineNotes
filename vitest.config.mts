@@ -79,6 +79,7 @@ export default defineConfig({
         "src/model/library-rail.ts",
         "src/model/library-when.ts",
         "src/model/ink-suffix.ts",
+        "src/model/home-card.ts",
         "src/model/home-folds.ts",
         "src/model/tips.ts",
         "src/model/tip-scenes.ts",
