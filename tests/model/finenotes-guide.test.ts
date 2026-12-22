@@ -156,6 +156,7 @@ describe("searching the guide", () => {
     ["rename a notebook", "homeCardMenu"],
     ["put notebooks in folders", ["homeFolders", "homeDrag"]],
     ["link to a page from a markdown note", "pageLink"],
+    ["copy a link to one spot on a page", "spotLink"],
     ["change the pen colour", "penColourRow"],
     ["make the pen thicker", "penWidthPresets"],
     ["highlight text in a PDF", ["highlighter", "highlightSnap"]],

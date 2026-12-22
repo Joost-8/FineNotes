@@ -8,8 +8,28 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-22
+
 ### Added
 
+- **Your own templates in Handwrite here** (discussion #572): the Paper button of a handwriting block now has My templates too. A PDF or picture template shows whole, in its own shape. To choose before the block is made, run **Handwrite here (choose paper…)**, or pick it in the note's right-click menu. The next block starts with the paper you chose last.
+- **Arrows and lines hold on to shapes in text notes.** Draw one to a box and hold: its end lands on the box's edge, and it follows when you move or size the box with the lasso. Pull the end away to let go.
+- **Split a drawing in a text note.** Tap a drawing, then the split button: a line shows where it will part, drag it where you want it, and the tick splits it, with a line to type on in between.
+- **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
+- **Links in text notes show their words**, not their address. Aa › Link, or Ctrl+K or Cmd+K, links the selected words to a note or a website; an address pasted over words links them too. A tap opens a link, and the caret beside it shows what it holds.
+- **Callouts and dividers in text notes.** A callout is a tinted box with an icon, for a tip or a warning: Aa has a button for it, and a tap on its icon changes the kind. Type three dashes and Return for a line across the note. Both are Obsidian's own, so they look right there too.
+- **Captions under pictures in text notes**: tap a picture, then the caption button. Obsidian and the note's search know them as well.
+- **Count the words of a text note**: tap the date over it. It stays on until you tap it again.
+- **Move lines in a text note.** Drag a list item by its bullet, number or box, or a heading by its chevron: what is under it comes along. Alt+Up and Alt+Down move any line.
+- **Find and replace in text notes.** The search field (Ctrl+F or Cmd+F) lights every place the note holds the words, in tables and handwriting too, with a count and arrows; Replace changes one or all of them.
+- **Scribble to erase in text notes**, as in a notebook, with the same switch. A shape you hold the pen still on now follows the pen until you lift it, too.
+- **Change a drawing in a text note after you drew it.** The pen's palette has a lasso: draw a loop round some ink, or tap a stroke, to move, size, recolour, copy or delete it. A shape has handles on its sides, a line or an arrow on its ends.
+- **More than one line in a table's cell.** Shift+Return, or the button over the table, starts a new line in a text note's cell. The file keeps it as `<br>`, which Obsidian shows as a line break.
+- **Heading 4, 5 and 6 in text notes.** The chevron beside Subheading in the Aa menu opens them, or type `#### ` at the start of a line.
+- **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one, and three backticks again to end it. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
+- **Contents in text notes.** A text note with headings has a Contents button in its bar: it lists them, marks the one you are reading, and a tap goes there. Obsidian's Outline and links to a heading (`[[Note#Heading]]`) now go to the right place in a text note too, opening a folded heading on the way.
+- **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
+- **A link to one spot on a page** (discussion #571): select handwriting, a shape, a picture, a text box or PDF text and choose ⋯ › Copy link. Pasted into a note, the link opens the notebook with that spot in the middle and a ring round it, and still finds what you linked after you drag it elsewhere. It works in read-only notebooks too.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
 - **One folder for all pages** (discussion #524): Settings › Files and folders › Folder for pages keeps the handwriting of notebooks without their own folder in one place, instead of a Pages folder next to each. It counts for notebooks made from then on; older ones keep their place. FineNotes 3.1 and older cannot open such a notebook, so update your other devices first.
 - **Links to a page follow it** (discussion #530): when pages are added, removed or moved, links like `[[#page=3]]` in the notebook change with them, also after Add cover. Links in your other notes are never changed by themselves: a notice counts the ones that now open the wrong page, and its Update button changes them.
@@ -17,26 +37,39 @@ extracted from the matching section of this file by `release.yml`.
 - **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
-
 - **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
+- **A word about Notesome**, our own iPad app, on Home after an update: one card, once What's new is closed. Close it and it stays away. It is part of the plugin, nothing is loaded for it.
+- **Scan paper in Change template** (#443): the + beside My templates has Scan document. The scan becomes the paper of the page you are on, and what you wrote on it stays.
 
 ### Changed
 
+- **A scan or picture is the page itself** (#443): from Add page, Insert image › Scan document or the command, it fills a page as wide as the page beside it, whatever its size, instead of lying on a blank page with a margin. Scans added before stay as they are.
+- **Pen options fit a narrow window**: the bar wraps onto a second row, so the widths and colours stay in reach.
+- **Clearer menus**: the colour picker ticks the chosen colour and has two more greys, ⋯ shows a switch for what is on or off, Add page suggests other papers when you have few recent ones, and the Welcome is easier to read.
+- **Search reads the tables in your text notes**, not only the lines around them.
+- **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
+- **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.
+- **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.
+- Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
+- **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
+- Undo and redo are faster when writing with the pen in long notebooks.
 - **Contents follow the PDF's own outline** (discussion #185): when a PDF behind your pages is replaced by a newer one, its new, renamed and removed chapters reach the notebook's Contents, with an Undo. Entries you renamed, indented or removed stay as you left them.
-- **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. The ring on each end and the one in the middle carry the whole curve, and they settle where both sides are the same, for symmetric graphs. Drag a small dot between them to add a bend of its own.
+- **Curves have three points to edit, as in Goodnotes** (#556): draw a curve, hold, pick it up and tap the corner points button. A ring on an end bends its own side only, the one in the middle carries both, and they settle where both sides are the same, for symmetric graphs. A small dot makes both sides fuller or flatter together.
+- **A U or a parabola snaps too** (#556): draw one and hold, and it becomes a clean curve in the shape you drew, with both sides the same when they nearly were. Before, only curves close to part of a circle did.
 - **The input debug overlay says where late ink was held** (#427): a new line counts the pen's raw events and the screen's frames during a stroke, with the longest wait between two, so a recording shows whether the ink waited in Obsidian or before it.
 - **Pen strokes on Linux no longer wait for the screen** (#427, not yet confirmed on such a machine): with a pen tablet under Wayland, whole words could show only after the pen lifted. FineNotes no longer hides the system's pointer under the pen there, as before 3.0, so the pen may show an arrow in place of the ink dot. It also takes the pen's movements as they come, and draws the ink at once when the screen's next frame is late.
+- **Simple look**: Home skips repeated scans of the library when listing folders in the sidebar.
 - **Pick a PDF's pages by looking at them** (#495): Import PDF › Selected pages shows every page as a thumbnail, as Export does. Tap the ones you want, in the order you want them, or type a range.
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
-
-### Changed
-
+- FineNotes prepares long recordings for Gemini transcription and large attachments for Ask AI faster.
+- **Faster sorting in large vaults**: Home, the Notebooks sidebar and the vault file pickers sort names more quickly, in the same order as before.
 - **The lasso picks up folded sticky notes** (#533): circle a folded note, alone or with other things, to move, copy, recolour or delete it without opening it first. A tap still opens it.
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
 - **The cursor dot is the ink alone**: the dot under a hovering Pencil (and the mouse's ink dot) no longer has a white rim and dark ring. The pen's settings › Outline the dot puts them back, for white ink on white paper.
 - **Snap to Text excludes adjacent punctuation when highlighting words** (#537): snapping onto a word now leaves out surrounding commas, periods, quotes, and parentheses by default (while keeping contractions and decimals like `don't` and `3.14`), and still includes punctuation when you drag across it.
 - **Clean the e-ink screen in your language**: the command's name is translated into all 42 languages FineNotes speaks.
+- **What is new speaks your language**: the texts added since 3.1.0 (finger taps, links to moved pages, Add cover, the pages folder) are translated into all 42 languages.
 - **Pages on e-ink have a crisp edge**: the desk is one of the screen's own greys, and each page has a thin line round it instead of a soft shadow, which an e-ink screen showed as a speckled grey.
 - **Smoother trackpad zoom**: pictures and selection handles settle into place when you finish zooming, saving work while the page changes size.
 - **A scribble about to erase shows in grey on e-ink**, or in black for a light pen, instead of red: a black-and-white screen showed the red as a grey close to many pens' own.
@@ -44,10 +77,23 @@ extracted from the matching section of this file by `release.yml`.
 - **E-ink screen knows Viwoods tablets** (discussion #309): Auto now turns it on for a Viwoods, such as the AiPaper Mini, as it does for a Boox.
 - **Selecting a shape by its outline** leaves the handwriting inside it in place. Use the lasso to move both together.
 - **E-ink screen holds the page still**: the page stops where the finger lifts instead of coasting on; a page turn, a jump to a page, the spring back from an edge and a zoom land at once instead of gliding; FineNotes' bars, menus and dialogs lose their frosted glass and soft shadows and float on a thin line instead; and Draw ahead of the pen stays off, as its tail ghosted. A pull past the last page still adds one, and a flick still turns a page.
+- **Faster startup**: FineNotes prepares each tip illustration the first time you see it.
 
 ### Fixed
 
-- **Stylus writing no longer stops mid-stroke when a resting hand moves.** Cancelling the hand's touch stream in Stylus-only mode and while a pen is down keeps iPadOS's own gestures from claiming the pen's pointer until the hand lifts.
+- **Adding a PDF to a page no longer asks for a notebook folder** on a phone or tablet: a PDF put into a notebook could be taken for one shared to Obsidian.
+- The template picker's **Cancel** and **Apply** buttons are no longer cut off at the bottom of the dialog on a lower screen.
+- **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
+- **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
+- **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
+- **Your last strokes are saved when you leave a notebook**: opening a note in the same tab, or closing the tab, now saves the notebook first. Before, the last few seconds of work were only kept in the local backup, so opening the notebook again at once could show a stroke you had dragged to another page on both pages, or bring back ink you had just erased.
+- **Local backup puts moved things back once**: after Obsidian is closed in the middle of a save, ink, text boxes, pictures and tables dragged to another page come back only where you put them.
+- After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.
+- **Tapping a selection's menu with a pen tablet no longer opens the pen menu** (#567): with a pen that reports no pressure, the pen menu came up over the selection's own menu and kept coming back.
+- **Clearer short labels in 24 languages**: some buttons and names were translated in the wrong sense, for example Reset as Restore in Czech and Slovak, tools as devices in Belarusian, Record as Copy in Amharic and grey as brown in Nepali. They now say what they do.
+- **Notebook folders in the file explorer behave like files**: "Reveal active file" and expand-to-active now land on the notebook's folder instead of doing nothing. While its notebook is open, the folder row looks like an open file in any theme (accent overlay, weight and colours in every state), and a NOTEBOOK badge, where files show their extension, replaces its icon.
+- **Notebooks with a folder of their own are sorted among the files** (#580): the file explorer lists them by the sort order you chose, name or date, instead of up with the folders. Other folders stay on top. It belongs to the setting Show notebook folders as notebooks.
+- **Stylus writing no longer stops mid-stroke when a resting hand moves.** (#569): Cancelling the hand's touch stream in Stylus-only mode and while a pen is down keeps iPadOS's own gestures from claiming the pen's pointer until the hand lifts.
 - **The chisel highlighter keeps its square ends** (discussion #544) on PDF text and on a line straightened by holding the pen still. Both came out round, whichever tip was chosen. On text, the highlight now starts and ends exactly with the words.
 - **Text inside a sticky note stays locked to the note while dragging** (#531): dragging a sticky note whose text box was focused or held now parks its DOM textarea immediately so the text moves clipped inside the sticky note on the wet canvas instead of shifting or lagging outside it.
 - **Changing a page's margins keeps that page in view** (#496): adjusting margins on a page — especially the last page of a notebook — now anchors on the middle of the page being edited instead of letting the view drift onto an earlier page as the scale changes.
@@ -67,6 +113,8 @@ extracted from the matching section of this file by `release.yml`.
 - **No pause after writing a letter like m or w** with Scribble to fill on: such a letter can look like a scribble, and FineNotes then looked for a region round it to fill by flooding the whole page, twice. That held the next stroke up by most of a second on a slow tablet (a Viwoods AiPaper Mini), and a moment on any. It now stops looking as soon as the region is too big for the scribble to fill, which is almost at once: less than a tenth of the time on that tablet. What gets filled is unchanged.
 - **The text size shown updates when a text box is resized by its corner** (#494): the size number in the text options kept the old size until the box was selected again.
 - **Open in notebook** now keeps the highlight round the handwriting if you scroll before it fades.
+
+**On an iPad?** [Notesome](https://finenotes.app/notesome/?from=github&campaign=release), our native app for the same notebooks, is in beta.
 
 ## [3.1.0] - 2026-12-11
 
@@ -271,9 +319,8 @@ own hand. Notebooks now sync page by page.
     text note and notebook. Typed and handwritten sums show their answer,
     function lines offer their graph, and the calculator, recordings and
     Ask AI are on the bar.
-  - `[[links]]` and `#tags` with suggestions, organising by tag, and a Share
-    button: Export as PDF (pick the pages), Export as Markdown, Copy as
-    text.
+  - `[[links]]` with suggestions, and a Share button: Export as PDF (pick
+    the pages), Export as Markdown, Copy as text.
   - The file is ordinary Markdown, `Title.note.md`, named after the note's
     title: it reads in any Markdown editor, and Obsidian's search, links and
     sync treat it as a note. A change made on another device is merged

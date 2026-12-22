@@ -3,8 +3,8 @@
  * embed (`page-embed.ts`) inside a Markdown note in Live Preview.
  *
  * Reuses FineNotes' real `Toolbar` (preserving the user's exact saved pens,
- * colors, widths, and toolbar layout order), `InkSurface`, and
- * `TemplatePickerModal` so the UI matches normal notebooks 1-to-1.
+ * colors, widths, and toolbar layout order), `InkSurface`, and the template
+ * picker (`handwrite-papers.ts`) so the UI matches normal notebooks 1-to-1.
  */
 
 import { type App, type TFile, Notice, Platform, Scope, setIcon } from "obsidian";
@@ -19,10 +19,18 @@ import {
 import { PALETTE, SIZES, VIEW_TYPE_INK } from "../constants";
 import { pushRecentColor } from "../model/colors";
 import { InsertImage, SetBackdrop } from "../model/commands";
+import { SetPageTemplate } from "../model/page-commands";
+import {
+  type BlockPaper,
+  type BlockTemplate,
+  blockIsResizable,
+  plainBlockGeometry,
+  templateOnBlock,
+} from "../model/handwrite-paper";
 import { resolveAttachmentFolder } from "../model/attachment-folders";
 import { newImageElement, placeImageBox } from "../model/images";
 import { addSavedPen, samePen, savedPensOf } from "../model/saved-pens";
-import { DEFAULT_PAGE_GEOMETRY, type InkDocument, type Page } from "../model/document";
+import { type Backdrop, type InkDocument, type Page } from "../model/document";
 import { dotClockOf } from "../model/dot-ids";
 import {
   inlineOpeningHeight,
@@ -47,7 +55,8 @@ import { extensionBackdrop } from "../canvas/paper-extension";
 import type { WritingGuideStyle } from "../model/writing-guides";
 import { inlineKeyVerdict } from "./inline-editor-keys";
 import { WriteHold } from "./write-hold";
-import { TemplatePickerModal } from "./template-picker";
+import { BlockPdfs, openBlockPaperPicker, rememberBlockPaper } from "./handwrite-papers";
+import { copyPaperFor } from "./paper-copy";
 import { ConfirmModal } from "../ui/confirm-modal";
 import {
   pickImageFiles,
@@ -152,12 +161,22 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private zoomPanBtn: HTMLButtonElement | null = null;
   private paperIsDark = false;
   private imageFolder: string | undefined;
+  /** The papers of the notebook's pages as it was read, whose template copies are used again. */
+  private notebookPapers: Array<{ backdrop: Backdrop }> = [];
+  /** Draws a template's PDF page; made when the block first has one. */
+  private pdfs: BlockPdfs | null = null;
+  private pdfPainter: VaultBackdropRenderer | null = null;
+  private resizeHandleEl: HTMLElement | null = null;
+  /** A chosen paper being put on (a template is copied first): Done waits for it. */
+  private applying: Promise<void> = Promise.resolve();
+  /** The dragged height the block had before its template, for Undo to bring back. */
+  private heightBeforeTemplate: number | null = null;
   private cleanups: Array<() => void> = [];
   private disposed = false;
   /** Saves wait for a pause in the writing, never mid-stroke (write-hold.ts). */
   private readonly hold = new WriteHold();
   /** The paper the surface and the block show now; another (an undo) re-themes them. */
-  private shownBackdrop: unknown = null;
+  private shownBackdrop: Backdrop | null = null;
 
   /** Another device's settings arrived: this block's bar takes its pen settings (#353). */
   takeSyncedPens(): void {
@@ -246,7 +265,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       );
       const clone: Page = target;
       this.basePage = structuredClone(target);
-      if (isInlineSketchPage(clone)) {
+      this.notebookPapers = fullDoc.pages.map(({ backdrop }) => ({ backdrop }));
+      if (blockIsResizable(clone)) {
         this.manualHeight = initialInlineManualHeight(clone);
         const height = inlineOpeningHeight(clone.geometry.height, this.growsAlone());
         if (height !== clone.geometry.height) clone.geometry = { ...clone.geometry, height };
@@ -289,13 +309,90 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private syncPaper(): void {
     const page = this.doc?.pages[0];
     if (!page || page.backdrop === this.shownBackdrop) return;
+    if (this.shownBackdrop?.kind === "pdf" && page.backdrop.kind !== "pdf") {
+      this.manualHeight = this.heightBeforeTemplate;
+    }
     this.shownBackdrop = page.backdrop;
     const theme = this.effectivePaperTheme();
     this.surface?.setPaperTheme(theme);
     this.toolbar?.setNight(theme.night === true);
+    this.syncBackdropPainter();
+    this.resizeHandleEl?.toggle(blockIsResizable(page));
     this.syncStageAspect();
     this.paintFauxHeader();
     this.surface?.refreshInlinePage(page.id);
+  }
+
+  /** The surface draws PDF pages once the block is on a template, and from then on (an undo). */
+  private syncBackdropPainter(): void {
+    const surface = this.surface;
+    if (!surface || this.pdfs || this.doc?.pages[0]?.backdrop.kind !== "pdf") return;
+    const pdfs = new BlockPdfs(this.req.plugin);
+    this.pdfs = pdfs;
+    pdfs.cache.onReady = (path, page, area) => this.surface?.pdfPageReady(path, page, area);
+    const painter = new VaultBackdropRenderer(pdfs.cache);
+    this.pdfPainter = painter;
+    painter.setDeviceScale(surface.deviceScale);
+    surface.setBackdropPainter(painter);
+  }
+
+  /** The Paper button: the picker, and its choice put on the block as one undo step. */
+  private choosePaper(): void {
+    const page = this.doc?.pages[0];
+    if (!page) return;
+    openBlockPaperPicker(this.req.plugin, "change", page.backdrop, (paper) => {
+      if (paper) this.applying = this.applying.then(() => this.applyPaper(page, paper));
+    });
+  }
+
+  private async applyPaper(page: Page, paper: BlockPaper): Promise<void> {
+    if (paper.kind === "template") {
+      const path = await this.copyOf(paper.template);
+      if (path === null || !this.surface || this.closed) return;
+      if (page.backdrop.kind !== "pdf") this.heightBeforeTemplate = this.manualHeight;
+      const { backdrop, geometry } = templateOnBlock(page, paper.template, path);
+      this.surface.applyCommand(new SetPageTemplate(page, backdrop, geometry));
+    } else if (!this.surface || this.closed) {
+      return;
+    } else if (page.backdrop.kind === "pdf") {
+      this.surface.applyCommand(
+        new SetPageTemplate(page, paper.backdrop, plainBlockGeometry(page)),
+      );
+      this.syncPaper();
+      // The template's height was not one the user dragged: the block fits its ink again.
+      this.manualHeight = null;
+    } else {
+      this.surface.applyCommand(new SetBackdrop(page.id, paper.backdrop));
+    }
+    rememberBlockPaper(this.req.plugin, paper);
+    this.revision++;
+    this.syncPaper();
+    this.scheduleSave();
+  }
+
+  /** The notebook's copy of `template`, or null, said, when there is none to be had. */
+  private async copyOf(template: BlockTemplate): Promise<string | null> {
+    const { app, notebookFile } = this.req;
+    const source = app.vault.getFileByPath(template.path);
+    if (!source) {
+      new Notice(t("view.template.gone"));
+      return null;
+    }
+    try {
+      const path = await copyPaperFor(
+        app,
+        source,
+        this.notebookPapers,
+        notebookFile.path,
+        this.imageFolder,
+      );
+      this.notebookPapers.push({ backdrop: { kind: "pdf", path, page: template.page } });
+      return path;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      new Notice(t("view.template.useFailed", { message }), 8000);
+      return null;
+    }
   }
 
   private mount(): void {
@@ -303,7 +400,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     const doc = this.doc;
     if (!doc) return;
     const page = doc.pages[0];
-    const expandable = isInlineSketchPage(page);
+    const sketch = isInlineSketchPage(page);
 
     slotEl.addClass("is-inline-editing");
     const scroller = slotEl.closest<HTMLElement>(".cm-scroller, .markdown-preview-view");
@@ -435,13 +532,15 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.cleanups.push(() => ro.disconnect());
 
     // Bottom drag handle for expandable inline sketches
-    if (expandable) {
+    if (sketch) {
       const handle = overlay.createDiv({
         cls: "goodobsidian-inline-resize-handle",
         attr: { role: "separator", "aria-label": t("notebooks.handwrite.resizeArea") },
       });
       handle.createDiv({ cls: "goodobsidian-inline-resize-pill" });
       this.wireResizeHandle(handle);
+      handle.toggle(blockIsResizable(page));
+      this.resizeHandleEl = handle;
     }
 
     const palette = [...PALETTE, ...(plugin.settings.customColors ?? [])];
@@ -642,8 +741,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     // Mount native inline actions directly inside the Toolbar's own `.goodobsidian-bar-doc` group
     const barEl = toolbarHost.querySelector<HTMLElement>(".goodobsidian-toolbar");
     const endGroup = barEl?.querySelector<HTMLElement>(".goodobsidian-bar-doc") ?? barEl;
-    // A page on a PDF slide keeps its slide: no paper to choose.
-    if (endGroup && page.backdrop.kind !== "pdf") {
+    if (endGroup && sketch) {
       const paperBtn = endGroup.createEl("button", {
         cls: "clickable-icon",
         attr: { type: "button", "aria-label": t("notebooks.handwrite.paperTemplate") },
@@ -652,25 +750,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       paperBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        const p = this.doc?.pages[0];
-        if (!p) return;
-        const initial = p.backdrop.kind === "pdf" ? { kind: "blank" as const } : p.backdrop;
-        new TemplatePickerModal(app, {
-          mode: "change",
-          initial,
-          geometry: expandable ? DEFAULT_PAGE_GEOMETRY : p.geometry,
-          allowTransparent: expandable,
-          hideSizeControls: expandable,
-          onApply: ({ backdrop }) => {
-            // A command, so Undo takes the paper back too.
-            this.surface?.applyCommand(new SetBackdrop(p.id, backdrop));
-            plugin.settings.inlineLastBackdrop = structuredClone(backdrop);
-            void plugin.saveSettings();
-            this.revision++;
-            this.syncPaper();
-            this.scheduleSave();
-          },
-        }).open();
+        this.choosePaper();
       });
     }
     if (endGroup) {
@@ -773,7 +853,6 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         onTextAnchor: (rect) => this.toolbar?.setTextAnchor(rect),
         textPillState: () => this.toolbar?.textPillState ?? "-",
         growInlinePage: (y, buffer) => {
-          if (!expandable) return false;
           return this.maybeGrowHeight(y, buffer);
         },
         // Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note.
@@ -786,10 +865,14 @@ export class EmbedInlineEditor implements InlineEditorHandle {
             if (this.revision !== this.savedRevision) this.scheduleSave();
           }
         },
+        // The zoom or the block's width changed: a template stays as sharp as the ink.
+        onStatus: () => {
+          if (this.surface) this.pdfPainter?.setDeviceScale(this.surface.deviceScale);
+        },
         onChange: () => {
           this.revision++;
           this.syncPaper();
-          if (expandable) this.maybeGrowHeight();
+          this.maybeGrowHeight();
           this.syncUndoRedo();
           this.scheduleSave();
         },
@@ -800,6 +883,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.syncStageAspect();
     this.syncFingerScroll();
     this.surface.setBackdropPainter(new VaultBackdropRenderer(null));
+    this.syncBackdropPainter();
     this.images.onReady = (path) => this.surface?.imageReady(path);
     this.surface.setImagePainter(this.images);
     this.surface.setTool(this.toolState.tool);
@@ -1044,7 +1128,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
 
   private maybeGrowHeight(liveY?: number, buffer?: number): boolean {
     const page = this.doc?.pages[0];
-    if (!page || !this.growsAlone()) return false;
+    if (!page || !blockIsResizable(page) || !this.growsAlone()) return false;
     const nextH =
       liveY !== undefined ? inlineGrowHeightForPoint(page, liveY, buffer) : inlineGrowHeight(page);
     if (nextH > page.geometry.height) {
@@ -1254,7 +1338,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private flushSave(finishing = false): Promise<boolean> {
     if (!this.doc) return this.saves;
     const page = this.doc.pages[0];
-    const trim = finishing && isInlineSketchPage(page) && this.growsAlone();
+    const trim = finishing && blockIsResizable(page) && this.growsAlone();
     if (!trim && this.revision === this.savedRevision) return this.saves;
     const manualHeight = this.manualHeight;
     const clock = dotClockOf(this.doc) ?? null;
@@ -1276,7 +1360,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
                 idx >= 0 && base
                   ? mergeInlinePageEdits(base, doc.pages[idx], updatedPage)
                   : structuredClone(updatedPage);
-              if (trim) finishInlineSketchPage(merged, manualHeight);
+              // Another device may have put it on a template meanwhile, shown whole.
+              if (trim && blockIsResizable(merged)) finishInlineSketchPage(merged, manualHeight);
               if (idx >= 0) doc.pages[idx] = merged;
               else doc.pages.push(merged);
             },
@@ -1301,6 +1386,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   close(force = false): Promise<boolean> {
     if (this.closing) return this.closing;
     this.closing = (async () => {
+      await this.applying;
       // A drag still open: its new height is part of what is saved.
       this.resizeFinish?.(true);
       if (this.saveTimer !== null) {
@@ -1352,6 +1438,9 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     this.surface = null;
     this.images?.destroy();
     this.images = null;
+    this.pdfs?.destroy();
+    this.pdfs = null;
+    this.pdfPainter = null;
     for (const cleanup of this.cleanups.splice(0).reverse()) cleanup();
     releaseInlineEditor(this);
     this.req.onClosed?.();

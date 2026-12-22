@@ -185,6 +185,8 @@ export interface GoodObsidianSettings {
    * "" thanks nobody.
    */
   sponsorsSince: string;
+  /** Announcements closed on Home (model/home-card.ts), by id: they never come back. */
+  announcementsClosed: string[];
   /** Toolbar buttons used since that news came: their dots are gone (tips.ts, `newsControls`). */
   newsDotsUsed: string[];
   /** Read once a day whether a newer FineNotes is out, and mark the gear (update-check.ts). */
@@ -643,6 +645,8 @@ export interface GoodObsidianSettings {
   calculator?: unknown;
   /** Last backdrop chosen for an inline handwriting block (unset = transparent). */
   inlineLastBackdrop?: SyntheticBackdrop;
+  /** The template a block took last, over that backdrop; read with `parseBlockTemplate`. */
+  inlineLastTemplate?: unknown;
   /** Where Handwrite here keeps a new block (model/handwrite-blocks.ts). */
   handwriteBlocks: HandwriteBlocks;
   /** A Handwrite here block gets taller near its foot and is trimmed on Done (#527). Off: its height is the one dragged. */
@@ -689,6 +693,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   lastSeenVersion: "",
   newsSince: "",
   sponsorsSince: "",
+  announcementsClosed: [],
   newsDotsUsed: [],
   checkForUpdates: true,
   updateReminders: true,
@@ -1300,9 +1305,11 @@ export function shownPaperTheme(
   obsidianDark: boolean,
 ): PaperTheme {
   const dark = pagesAreDark(settings.pageAppearance, obsidianDark);
-  // "With the pages" sets them apart: dark pages lie on the grey desk light
-  // ones do, not on their own nearly black one (Joost, 2026-10-31).
-  const desk = deskColorOf(settings) ?? (dark ? LIGHT_PAPER.desk : null);
+  // In light Obsidian, light pages on "With the pages" sit on the soft light
+  // desk so white paper and dark covers alike avoid a pitch-black frame. Dark
+  // pages, dark Obsidian and explicit Desk choices keep theirs.
+  const desk =
+    deskColorOf(settings) ?? (dark ? LIGHT_PAPER.desk : obsidianDark ? null : LIGHT_DESK);
   return withDesk(paperTheme(dark, settings.invertPdfPages === false), desk);
 }
 

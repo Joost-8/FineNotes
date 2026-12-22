@@ -12,7 +12,7 @@
  * spaced evenly along the outline and a drag bends it: the point follows the
  * pen and its neighbours follow it, less and less (a smooth falloff), so the
  * outline stays one smooth curve and keeps its kind. An `arc` has three,
- * which carry the whole curve (`ink/arc-edit`, FineNotes#556). A whole arrow is the one
+ * each end bending its own side (`ink/arc-edit`, FineNotes#556). A whole arrow is the one
  * layout recognised, and only after checking it: its tail and tip are handles
  * and the head follows the shaft.
  *
@@ -77,7 +77,7 @@ export interface PointHandles {
    * handles bend it or slide its runs instead of moving one point each.
    */
   connector?: ConnectorHandles;
-  /** An arc: its three rings carry all of it, its dots add a bend (`ink/arc-edit`). */
+  /** An arc: a ring on each end and the middle, and two dots that move alike (`ink/arc-edit`). */
   arc?: boolean;
   /** How each handle is drawn; absent, every one is a ring. */
   looks?: HandleLook[];
@@ -242,8 +242,7 @@ export function movePoint(
   const moving = handles.points[handle];
   if (!moving || !Number.isFinite(to.x + to.y)) return null;
   if (handles.arc) {
-    const next = dragArc(pts, handles.at, handle, to);
-    return next && { pts: next.pts, kind: next.bent ? "path" : kind };
+    return { pts: dragArc(pts, handles.at, handle, to), kind };
   }
   if (handles.curve) {
     const bent = bendCurve(pts, handles, handle, to);

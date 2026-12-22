@@ -16,10 +16,10 @@
  *   │ Go to page                  (1 – 9) │
  *   └─────────────────────────────────────┘
  *   ┌ Present                             ┐
- *   │ Dark pages / Light pages            │
- *   │ Dark PDF pages                   ✓  │  (only while pages are dark)
+ *   │ Dark pages                       ◯  │
+ *   │ Dark PDF pages                   ◯  │  (only while pages are dark)
  *   │ Desk             [◐] [○] [●] [◍]    │
- *   │ Draw with finger                 ✓  │  (only where there is touch)
+ *   │ Draw with finger                 ◯  │  (only where there is touch)
  *   │ Keyboard shortcuts                  │
  *   │ Copy home screen link               │
  *   Clear or delete page
@@ -35,6 +35,7 @@
  */
 
 import { setIcon } from "obsidian";
+import { applySwatchRim } from "./color-picker";
 import { t } from "../i18n/translate";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
@@ -178,6 +179,11 @@ export class MorePanel {
     this.el.dataset.ignoreSwipe = "true";
     this.el.setAttribute("role", "dialog");
     this.el.setAttribute("aria-labelledby", this.titleId);
+    this.el.createDiv({
+      cls: "goodobsidian-more-title",
+      text: t("common.more"),
+      attr: { id: this.titleId },
+    });
     this.body = this.el.createDiv({ cls: "goodobsidian-more-body" });
     this.keyboard = new DialogKeyboard(this.body);
     this.render();
@@ -203,11 +209,6 @@ export class MorePanel {
 
   private render(): void {
     const { page, actions } = this;
-    this.body.createDiv({
-      cls: "goodobsidian-more-title",
-      text: t("common.more"),
-      attr: { id: this.titleId },
-    });
 
     // The tool bar never scrolls: what did not fit on it is first here.
     const folded = page.folded ?? [];
@@ -374,11 +375,14 @@ export class MorePanel {
     if (present) {
       this.row(view, { icon: "presentation", text: t("view.morePanel.present"), run: present });
     }
-    this.row(view, {
-      icon: page.darkPages ? "sun" : "moon",
-      text: page.darkPages ? t("view.morePanel.lightPages") : t("view.morePanel.darkPages"),
+    const darkBtn = this.row(view, {
+      icon: "moon",
+      text: t("view.morePanel.darkPages"),
+      cls: "is-switch",
       run: () => actions.toggleDarkPages(),
     });
+    darkBtn.setAttribute("role", "switch");
+    darkBtn.setAttribute("aria-checked", String(page.darkPages));
     if (page.darkPages) this.darkPdfRow(view);
     this.deskRow(view);
     this.fingerDrawRow(view);
@@ -398,7 +402,7 @@ export class MorePanel {
   }
 
   /**
-   * "Dark PDF pages", while pages are dark: a check at its end while PDF
+   * "Dark PDF pages", while pages are dark: a switch, on while PDF
    * pages turn dark with them. A tap switches it and the panel stays, so
    * the pages behind show the change.
    */
@@ -410,10 +414,7 @@ export class MorePanel {
     });
     setIcon(button.createSpan({ cls: "goodobsidian-more-icon" }), "file-text");
     button.createSpan({ cls: "goodobsidian-more-label", text: t("view.morePanel.darkPdf") });
-    const mark = button.createSpan({ cls: "goodobsidian-more-check" });
-    setIcon(mark, "check");
     const show = (on: boolean): void => {
-      mark.toggleClass("is-hidden", !on);
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", String(on));
     };
@@ -427,7 +428,7 @@ export class MorePanel {
   }
 
   /**
-   * "Free page edges": a check while the view may scroll past the page edges
+   * "Free page edges": a switch, on while the view may scroll past the page edges
    * (and the notebook's ends) when zoomed in on pages across. A tap switches it
    * and the panel stays.
    */
@@ -439,11 +440,8 @@ export class MorePanel {
     });
     setIcon(button.createSpan({ cls: "goodobsidian-more-icon" }), "move-horizontal");
     button.createSpan({ cls: "goodobsidian-more-label", text: t("view.morePanel.freePageEdges") });
-    const mark = button.createSpan({ cls: "goodobsidian-more-check" });
-    setIcon(mark, "check");
     let on = this.page.freePageEdges === true;
     const show = (): void => {
-      mark.toggleClass("is-hidden", !on);
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", String(on));
     };
@@ -456,7 +454,7 @@ export class MorePanel {
   }
 
   /**
-   * "Lock fit to width" (discussion #43): a check while a page fitted to the
+   * "Lock fit to width" (discussion #43): a switch, on while a page fitted to the
    * pane's width holds still under a sideways pull, instead of stretching and
    * springing back; pages across turn on a swipe. A tap switches it and the
    * panel stays.
@@ -469,11 +467,8 @@ export class MorePanel {
     });
     setIcon(button.createSpan({ cls: "goodobsidian-more-icon" }), "lock");
     button.createSpan({ cls: "goodobsidian-more-label", text: t("view.morePanel.lockFitWidth") });
-    const mark = button.createSpan({ cls: "goodobsidian-more-check" });
-    setIcon(mark, "check");
     let on = this.page.lockFitWidth === true;
     const show = (): void => {
-      mark.toggleClass("is-hidden", !on);
       button.setAttribute("role", "switch");
       button.setAttribute("aria-checked", String(on));
     };
@@ -487,8 +482,8 @@ export class MorePanel {
 
   /**
    * "Draw with finger", where there is touch: for when the Pencil's battery
-   * is flat, as Notability's "Disconnect Apple Pencil". A check while it is
-   * on; switched on, the panel goes, so the finger can write at once. The
+   * is flat, as Notability's "Disconnect Apple Pencil". A switch;
+   * switched on, the panel goes, so the finger can write at once. The
    * Pencil writing again ends it on its own (`input/finger-draw.ts`).
    */
   private fingerDrawRow(parent: HTMLElement): void {
@@ -500,9 +495,6 @@ export class MorePanel {
     });
     setIcon(button.createSpan({ cls: "goodobsidian-more-icon" }), "pointer");
     button.createSpan({ cls: "goodobsidian-more-label", text: t("view.morePanel.drawWithFinger") });
-    const mark = button.createSpan({ cls: "goodobsidian-more-check" });
-    setIcon(mark, "check");
-    mark.toggleClass("is-hidden", !on);
     button.setAttribute("role", "switch");
     button.setAttribute("aria-checked", String(on));
     button.addEventListener("click", () => {
@@ -546,13 +538,13 @@ export class MorePanel {
         setIcon(button, "contrast");
       } else {
         // Custom wears a rainbow ring: a colour to pick, not one more grey.
+        const discColor =
+          choice === "light" ? LIGHT_DESK_DISC : choice === "dark" ? DARK_DESK_DISC : desk.color;
         const disc = button.createSpan({
           cls: `goodobsidian-more-desk-disc${choice === "custom" ? " is-custom" : ""}`,
         });
-        disc.setCssProps({
-          "--gob-desk-disc":
-            choice === "light" ? LIGHT_DESK_DISC : choice === "dark" ? DARK_DESK_DISC : desk.color,
-        });
+        disc.setCssProps({ "--gob-desk-disc": discColor });
+        if (choice !== "custom") applySwatchRim(button, discColor, row);
       }
       if (choice === "custom") {
         const input = button.createEl("input", {
@@ -669,7 +661,11 @@ export class MorePanel {
    */
   private place(): void {
     const r = this.anchor.getBoundingClientRect();
-    const width = Math.min(PANEL_WIDTH, winOf(this.el).innerWidth - 16);
+    const win = winOf(this.el);
+    const desktop =
+      !docOf(this.el).body.hasClass("is-mobile") &&
+      (win.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false);
+    const width = Math.min(PANEL_WIDTH, win.innerWidth - 16);
     const { side, box } = menuAnchor(this.anchor);
     if (side !== "down") {
       const room = { width: winOf(this.el).innerWidth, height: winOf(this.el).innerHeight };
@@ -686,7 +682,7 @@ export class MorePanel {
       left: `${left}px`,
       top: `${top}px`,
       width: `${width}px`,
-      maxHeight: `${Math.max(160, winOf(this.el).innerHeight - top - menuDrop(this.el) - 8)}px`,
+      maxHeight: `${Math.max(160, win.innerHeight - top - menuDrop(this.el) - (desktop ? 56 : 8))}px`,
     });
   }
 

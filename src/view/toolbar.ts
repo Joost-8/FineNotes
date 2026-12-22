@@ -258,6 +258,7 @@ import {
   type PillRow,
   foldedBadge,
   pageTopShift,
+  penOptionsWrap,
   penWidthsShown,
   pillFitsBar,
   pillRow,
@@ -267,13 +268,22 @@ import {
 import { hiddenEnds, pageScroll, scrollToShow } from "./swatch-drag-model";
 import { closingPressStops } from "./popover-dismiss";
 import { formatMm } from "../model/units";
-import { chosenWidth, nearestStop, widthStops } from "../model/pen-widths";
+import { chosenWidth } from "../model/pen-widths";
+import {
+  ERASER_SCALE,
+  PEN_SCALE,
+  type WidthScale,
+  scaleFor,
+  typedWidth,
+  widthNumber,
+} from "../model/width-scale";
+import { WidthRange } from "./width-range";
 import { dragRange } from "./range-drag";
 import { addRowCaret, tapsRowCaret } from "./more-tools-rows";
 import { RowDrag } from "./row-drag";
 import { moveTo } from "./row-drag-model";
 import { syncRangeFill } from "./range-fill";
-import { clampEraserSize, eraserStops } from "../model/eraser-sizes";
+import { clampEraserSize } from "../model/eraser-sizes";
 import {
   DEFAULT_WIDTH_PRESETS,
   type WidthPresets,
@@ -319,11 +329,10 @@ import {
   type InkPen,
   type SavedPen,
   type SavedPenType,
-  mmText,
+  penWidthNumber,
   samePen,
   savedPenById,
   savedPenLabel,
-  widthFromMm,
 } from "../model/saved-pens";
 import {
   type PenStabilization,
@@ -1199,6 +1208,7 @@ const PILL_MORPH_MS = 300;
 
 /** How wide the colour row's faded ends are, CSS px (styles.css); a chosen colour is kept clear of them. */
 const COLOR_ROW_FADE_PX = 14;
+const ROW_ARROW_PX = 24;
 
 /** A mouse wheel turned over `row`, a sideways row, scrolls it sideways. */
 function wheelScrollsSideways(row: HTMLElement): void {
@@ -1931,6 +1941,12 @@ export class Toolbar {
     this.measureBar = measureAll;
     if (typeof ResizeObserver === "function") {
       this.disposers.push(watchSize(this.barEl, measureAll));
+      // An upright bar keeps its size as the pane changes width.
+      const narrowed = (): void => {
+        const was = this.optionsEl.hasClass("is-pane-narrow");
+        if (penOptionsWrap(this.host.clientWidth) !== was) this.placePill();
+      };
+      this.disposers.push(watchSize(this.host, narrowed));
     }
     measure();
   }
@@ -3403,7 +3419,7 @@ export class Toolbar {
     const colorRow = this.optionsEl.querySelector<HTMLElement>(".goodobsidian-pen-colors");
     if (colorRow) this.colorRowScroll = colorRow.scrollLeft;
     this.optionsEl.empty();
-    this.optionsEl.removeClass("has-one-width");
+    this.optionsEl.removeClass("has-one-width", "has-pen-types");
     this.colorSwatches.clear();
     this.widthButtons.clear();
     this.widthButtonSizes.clear();
@@ -3486,6 +3502,7 @@ export class Toolbar {
     const oneWidth =
       penWidthsShown({ upright, roomy, edge }) === "one" && (upright || this.penRowShown());
     this.optionsEl.toggleClass("has-one-width", oneWidth && !folded);
+    this.optionsEl.toggleClass("has-pen-types", this.penRowShown());
     this.buildPenRow(upright);
     // The rest of the old pen menu: the laser pointer, the pen's settings and
     // the pen gestures. A practice sheet has none of them.
@@ -3493,18 +3510,21 @@ export class Toolbar {
       this.chevron(t("toolbar.penOptions"), (button) => this.openPenMenu(button));
     }
 
-    this.optionsEl.createDiv({ cls: "goodobsidian-sep" });
+    this.optionsEl.createDiv({ cls: "goodobsidian-sep goodobsidian-pen-break" });
 
     if (oneWidth) {
       const width = this.state.size;
       const button = widthButton(
         this.optionsEl,
-        this.widthMm(width),
+        this.widthNumber(width),
         active.id,
         this.widthMarks([width]).get(width),
         () => this.toggleWidthList(button),
       );
-      button.setAttribute("aria-label", t("toolbar.width.moreWidths", { mm: this.widthMm(width) }));
+      button.setAttribute(
+        "aria-label",
+        t("toolbar.width.moreWidths", { number: this.widthNumber(width) }),
+      );
       this.widthButtons.set(FOLDED_WIDTH, button);
       this.widthButtonSizes.set(FOLDED_WIDTH, width);
     } else {
@@ -3514,7 +3534,7 @@ export class Toolbar {
       presets.forEach((width, slot) => {
         const button = widthButton(
           this.optionsEl,
-          this.widthMm(width),
+          this.widthNumber(width),
           active.id,
           marks.get(width),
           () => {
@@ -3870,25 +3890,15 @@ export class Toolbar {
         dir < 0 ? t("toolbar.row.showEarlier") : t("toolbar.row.showMore"),
       );
       button.addEventListener("click", () => {
-        if (upright) {
-          const top = pageScroll(
-            row.scrollTop,
-            row.clientHeight,
-            row.scrollHeight,
-            dir,
-            COLOR_ROW_FADE_PX,
-          );
-          row.scrollTo({ top, behavior: "smooth" });
-        } else {
-          const left = pageScroll(
-            row.scrollLeft,
-            row.clientWidth,
-            row.scrollWidth,
-            dir,
-            COLOR_ROW_FADE_PX,
-          );
-          row.scrollTo({ left, behavior: "smooth" });
-        }
+        const position = pageScroll(
+          upright ? row.scrollTop : row.scrollLeft,
+          upright ? row.clientHeight : row.clientWidth,
+          upright ? row.scrollHeight : row.scrollWidth,
+          dir,
+          ROW_ARROW_PX,
+        );
+        const target = upright ? { top: position } : { left: position };
+        row.scrollTo({ ...target, behavior: "smooth" });
       });
       return button;
     };
@@ -3898,18 +3908,11 @@ export class Toolbar {
     return (ends) => {
       start.toggleClass("is-hidden", !ends.start);
       end.toggleClass("is-hidden", !ends.end);
-      // The row's own box in the pill, which both share as offset parent.
-      const x = row.offsetLeft;
-      const y = row.offsetTop;
-      const w = row.offsetWidth;
-      const h = row.offsetHeight;
-      if (upright) {
-        start.setCssStyles({ left: `${x + w / 2}px`, top: `${y}px` });
-        end.setCssStyles({ left: `${x + w / 2}px`, top: `${y + h}px` });
-      } else {
-        start.setCssStyles({ left: `${x}px`, top: `${y + h / 2}px` });
-        end.setCssStyles({ left: `${x + w}px`, top: `${y + h / 2}px` });
-      }
+      const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = row;
+      const left = upright ? x + w / 2 : x;
+      const top = upright ? y : y + h / 2;
+      start.setCssStyles({ left: `${left}px`, top: `${top}px` });
+      end.setCssStyles({ left: `${upright ? left : x + w}px`, top: `${upright ? y + h : top}px` });
     };
   }
 
@@ -4884,7 +4887,7 @@ export class Toolbar {
     sizes.forEach((size, slot) => {
       const button = this.optionsEl.createEl("button", { cls: "goodobsidian-erasersize" });
       button.append(eraserSizeGlyph(marks.get(size), PILL_ERASER_BOX));
-      button.setAttribute("aria-label", t("toolbar.eraser.sizeValue", { mm: this.eraserMm(size) }));
+      button.setAttribute("aria-label", eraserSizeName(size));
       button.addEventListener("click", () => {
         this.pickEraserPreset(slot);
         this.syncActive();
@@ -5154,18 +5157,12 @@ export class Toolbar {
     });
 
     const current = strokeWidthFor(this.state);
-    const base = widthStops(SIZES, true);
-    const stops = base.includes(current) ? base : [...base, current].sort((a, b) => a - b);
-    const range = this.panelSlider(body, t("toolbar.width.title"), stops.length - 1);
-    range.input.value = String(nearestStop(stops, current));
-    const width = (): number => stops[Number(range.input.value)] ?? current;
-    const show = (): void => {
-      range.readout.setText(formatMm(width()));
-      syncRangeFill(range.input);
-    };
-    show();
-    range.input.addEventListener("input", show);
-    range.input.addEventListener("change", () => this.setShapeStyle({ width: width() }));
+    const { input, readout } = this.panelSlider(body, t("toolbar.width.title"), 0);
+    const range = new WidthRange(input);
+    const show = (width: number): void => readout.setText(range.show(PEN_SCALE, width));
+    show(current);
+    input.addEventListener("input", () => show(range.width()));
+    input.addEventListener("change", () => this.setShapeStyle({ width: range.width() }));
 
     body.createDiv({ cls: "goodobsidian-popover-divider" });
     const segments = (
@@ -6416,13 +6413,11 @@ export class Toolbar {
     }
     const body = this.openPopover("widths", anchor);
     body.addClass("goodobsidian-width-popover");
-    // GoodNotes' Stroke Settings: the width in millimetres (a pen stroke has
-    // the same real thickness on every paper size), a reset, a slider whose
-    // track widens like the stroke does, and the presets.
+    // The width as a number from 1 to 10 (FineNotes#586), a reset, a slider
+    // over those ten, and the presets.
     const head = body.createDiv({ cls: "goodobsidian-width-head" });
     head.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.width.title") });
-    // The width as a field: any width from the thinnest pen to 5 mm can be
-    // typed, to a hundredth of a mm (FineNotes#24).
+    // The number as a field: a width between two steps, or past the last, can be typed (FineNotes#24).
     const readout = head.createDiv({ cls: "goodobsidian-width-readout" });
     const field = readout.createEl("input", {
       cls: "goodobsidian-width-field",
@@ -6431,10 +6426,9 @@ export class Toolbar {
         inputmode: "decimal",
         spellcheck: "false",
         autocomplete: "off",
-        "aria-label": t("toolbar.width.mmLabel"),
+        "aria-label": t("toolbar.width.title"),
       },
     });
-    readout.createSpan({ cls: "goodobsidian-width-unit", text: "mm" });
     const reset = head.createEl("button", {
       cls: "goodobsidian-width-reset clickable-icon",
       attr: { "aria-label": t("toolbar.width.reset"), title: t("toolbar.width.reset") },
@@ -6447,15 +6441,12 @@ export class Toolbar {
       attr: { "aria-label": t("toolbar.width.title") },
     });
     dragRange(range);
-    // Stops, not widths: the pens' fine end steps in 0.05 mm, the rest in
-    // half px (FineNotes#7). The highlighter keeps the thinnest preset.
+    // The highlighter goes no thinner than its thinnest preset (FineNotes#7).
     const highlighter =
       this.state.tool !== "shape" && penTypeFor(this.state).tool === "highlighter";
     const floor = highlighter ? Math.min(...this.widths) : 0;
-    const stops = widthStops(this.widths, !highlighter);
-    range.min = "0";
-    range.max = String(stops.length - 1);
-    range.step = "1";
+    const scale = this.widthScale();
+    const steps = new WidthRange(range);
     const preview = strokePreview(body, this.callbacks.paintSizePaper);
     const row = body.createDiv({ cls: "goodobsidian-sizes" });
     // By slot: each preset keeps its own width, and the chosen one follows the slider.
@@ -6467,18 +6458,16 @@ export class Toolbar {
       for (const [slot, preset] of presets) {
         const width = widths[slot];
         preset.querySelector("svg")?.replaceWith(widthGlyph(marks.get(width), pen));
-        preset.setAttribute("aria-label", t("toolbar.width.value", { mm: this.widthMm(width) }));
-        preset.setAttribute("title", this.widthMm(width));
+        const number = this.widthNumber(width);
+        preset.setAttribute("aria-label", t("toolbar.width.value", { number }));
+        preset.setAttribute("title", number);
       }
     };
     // The readout, the thumb, the preview and the presets always show the live width.
     const show = (): void => {
       const width = chosenWidth(this.state.size, floor);
-      // In mm of ink on the page: a highlighter's band, not the width before its 4x.
-      if (activeDocument.activeElement !== field) field.value = mmText(width, this.inkScale());
-      field.setAttribute("title", this.widthMm(width));
-      range.value = String(nearestStop(stops, width));
-      syncRangeFill(range);
+      const number = steps.show(scale, width);
+      if (activeDocument.activeElement !== field) field.value = number;
       drawPresets();
       markChosen(presets, this.chosenWidthSlot());
       const color =
@@ -6504,7 +6493,7 @@ export class Toolbar {
     first.forEach((width, slot) => {
       const preset = widthButton(
         row,
-        this.widthMm(width),
+        this.widthNumber(width),
         this.activePenType().id,
         firstMarks.get(width),
         () => {
@@ -6519,7 +6508,7 @@ export class Toolbar {
     // The zoom changed under the open popover: its marks follow the ink.
     this.sizeMarksRender = show;
     // Live while dragging; the pill's widths follow once the thumb is let go.
-    range.addEventListener("input", () => edit(stops[Number(range.value)] ?? this.state.size));
+    range.addEventListener("input", () => edit(steps.width()));
     range.addEventListener("change", settle);
     reset.addEventListener("click", () => {
       this.resetWidthPresets();
@@ -6527,11 +6516,11 @@ export class Toolbar {
       settle();
     });
     const typed = (): void => {
-      const width = widthFromMm(field.value, this.inkScale());
+      const width = typedWidth(scale, field.value, chosenWidth(this.state.size, floor));
       field.toggleClass("is-invalid", width === null);
       if (width === null) return;
       edit(width);
-      field.value = mmText(chosenWidth(this.state.size, floor), this.inkScale());
+      field.value = widthNumber(scale, width);
       settle();
     };
     field.addEventListener("change", typed);
@@ -6552,18 +6541,14 @@ export class Toolbar {
     return strokeWidthFor({ ...this.state, size: width }) * this.previewScales().pen;
   }
 
-  /**
-   * The pen type's multiplier on the chosen width (a highlighter's 4): the
-   * mm the width controls show and take are the ink's, chosen width times
-   * this. A shape's outline is drawn at the chosen width.
-   */
-  private inkScale(): number {
-    return this.state.tool === "shape" ? 1 : penTypeFor(this.state).sizeScale;
+  /** The steps the width controls show: the pen type's in hand, or the pens' for a shape's outline. */
+  private widthScale(): WidthScale {
+    return this.state.tool === "shape" ? PEN_SCALE : scaleFor(penTypeFor(this.state).id);
   }
 
-  /** A preset width as its button names it: the ink's width on the page, in mm. */
-  private widthMm(width: number): string {
-    return formatMm(strokeWidthFor({ ...this.state, size: width }));
+  /** A preset width as its button names it: its number. */
+  private widthNumber(width: number): string {
+    return penWidthNumber(this.state.tool === "shape" ? "ball" : penTypeFor(this.state).id, width);
   }
 
   /**
@@ -6594,16 +6579,6 @@ export class Toolbar {
   }
 
   /**
-   * An eraser size in millimetres of paper it erases. The eraser's size is
-   * the paper's, so this is the same at every zoom (the host's eraser scale
-   * equals its pen scale); a host that scales them apart still gets the truth.
-   */
-  private eraserMm(size: number): string {
-    const { pen, eraser } = this.previewScales();
-    return formatMm((size * eraser) / pen);
-  }
-
-  /**
    * Redraw every width and eraser-size mark at its true size: the zoom or
    * the pane's width changed, and the ink on the page with it.
    */
@@ -6619,7 +6594,7 @@ export class Toolbar {
     for (const [slot, button] of this.eraserSizeButtons) {
       const size = presets[slot];
       button.querySelector("svg")?.replaceWith(eraserSizeGlyph(sizes.get(size), PILL_ERASER_BOX));
-      button.setAttribute("aria-label", t("toolbar.eraser.sizeValue", { mm: this.eraserMm(size) }));
+      button.setAttribute("aria-label", eraserSizeName(size));
     }
     this.sizeMarksRender?.();
   }
@@ -6666,10 +6641,7 @@ export class Toolbar {
       attr: { "aria-label": t("toolbar.eraser.size") },
     });
     dragRange(range);
-    const stops = eraserStops();
-    range.min = "0";
-    range.max = String(stops.length - 1);
-    range.step = "1";
+    const steps = new WidthRange(range);
     const preview = eraserPreview(body, this.callbacks.paintSizePaper);
     const row = body.createDiv({ cls: "goodobsidian-sizes" });
     // By slot: each preset keeps its own size, and the chosen one follows the slider.
@@ -6681,19 +6653,14 @@ export class Toolbar {
         const size = sizes[slot];
         preset.empty();
         preset.append(eraserSizeGlyph(marks.get(size), POPOVER_ERASER_BOX));
-        preset.setAttribute(
-          "aria-label",
-          t("toolbar.eraser.sizeValue", { mm: this.eraserMm(size) }),
-        );
-        preset.setAttribute("title", this.eraserMm(size));
+        preset.setAttribute("aria-label", eraserSizeName(size));
+        preset.setAttribute("title", widthNumber(ERASER_SCALE, size));
       }
     };
     // The readout, the thumb, the preview and the presets always show the live size.
     const show = (): void => {
       const size = eraserSizeFor(this.state);
-      readout.setText(this.eraserMm(size));
-      range.value = String(nearestStop(stops, size));
-      syncRangeFill(range);
+      readout.setText(steps.show(ERASER_SCALE, size));
       drawPresets();
       markChosen(presets, this.chosenEraserSlot());
       preview(size * this.previewScales().eraser);
@@ -6716,7 +6683,7 @@ export class Toolbar {
     this.sizeMarksRender = show;
     // Live while dragging; the pill follows once the thumb is let go.
     range.addEventListener("input", () => {
-      this.editEraserSize(stops[Number(range.value)] ?? eraserSizeFor(this.state));
+      this.editEraserSize(steps.width());
       show();
     });
     range.addEventListener("change", settle);
@@ -7975,6 +7942,7 @@ export class Toolbar {
       pillRowEdge(this.pillRowOn, this.pillDock, this.barDock) !== null &&
         !this.optionsEl.hasClass("is-anchored"),
     );
+    this.optionsEl.toggleClass("is-pane-narrow", penOptionsWrap(this.host.clientWidth));
     this.fitTextPill();
     const hostBox = this.host.getBoundingClientRect();
     const pill = this.optionsEl.getBoundingClientRect();
@@ -9109,22 +9077,27 @@ function tapeHeightGlyph(height: number): SVGElement {
   return svg;
 }
 
+/** An eraser size as its button names it: "Eraser size 5". */
+function eraserSizeName(size: number): string {
+  return t("toolbar.eraser.sizeValue", { number: widthNumber(ERASER_SCALE, size) });
+}
+
 /**
  * A preset pen width, in the pill or in the widths popover: the stroke
- * itself, `mark` screen px as it writes now, named by its ink's width
- * (`mm`, "0.62 mm") for screen readers and on hover.
+ * itself, `mark` screen px as it writes now, named by its `number` ("6")
+ * for screen readers and on hover.
  */
 function widthButton(
   parent: HTMLElement,
-  mm: string,
+  number: string,
   pen: string,
   mark: SizeMark | undefined,
   onPick: () => void,
 ): HTMLButtonElement {
   const button = parent.createEl("button", { cls: "goodobsidian-width" });
   button.append(widthGlyph(mark, pen));
-  button.setAttribute("aria-label", t("toolbar.width.value", { mm }));
-  button.setAttribute("title", mm);
+  button.setAttribute("aria-label", t("toolbar.width.value", { number }));
+  button.setAttribute("title", number);
   button.addEventListener("click", onPick);
   return button;
 }

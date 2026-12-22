@@ -4,6 +4,7 @@ import { blankPage, emptyDocument } from "../../src/model/document";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 
 const { InkView } = await import("../../src/view/ink-view");
+const { NOTES_TAB } = await import("../../src/model/pdf-tabs-list");
 
 type FakeInkView = Record<string, unknown>;
 
@@ -24,6 +25,7 @@ function makeView(path: string, initialPages = 1) {
   };
   const view: FakeInkView = Object.assign(Object.create(InkView.prototype), {
     mounted: true,
+    activeTab: NOTES_TAB,
     file: { path },
     loadedPath: path,
     restoredPath: path,
@@ -83,6 +85,49 @@ describe("InkView DevicePages pending page jumps", () => {
     expect(view.devicePagesLoading).toBe(false);
     expect(goToPage).toHaveBeenCalledWith(6);
     expect(view.pendingPageIndex).toBeNull();
+  });
+
+  it("waits while the pages read are not on the surface yet (discussion #571)", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("window", globalThis);
+    try {
+      const { view, goToPage } = makeView("Welcome.notebook.md", 1);
+      let recovered!: () => void;
+      view.devicePages = {
+        path: "Welcome.notebook.md",
+        readFiles: () => Promise.resolve(new Map()),
+        load: () => ({ doc: makeDoc(10), newer: [], syncing: false }),
+      };
+      view.syncCtrl = {
+        editGeneration: 0,
+        reconcileReload: (_g: number, _d: boolean, _p: unknown, doc: unknown) => ({
+          doc,
+          dirtyPages: [],
+          merged: false,
+        }),
+        recoverJournalOnOpen: () =>
+          new Promise(
+            (done) => (recovered = () => done({ recoveredStrokes: 0, recoveredPages: [] })),
+          ),
+        store: { maybeSnapshot: vi.fn() },
+        updateStatus: vi.fn(),
+      };
+      const reading = (
+        InkView.prototype as unknown as { readDevicePages(): Promise<void> }
+      ).readDevicePages.call(view);
+      await vi.waitFor(() => expect(recovered).toBeDefined());
+      // Read, but the surface still shows the blank page the notebook began with.
+      InkView.prototype.setEphemeralState.call(view, { subpath: "#Page 7" });
+      expect(goToPage).not.toHaveBeenCalled();
+      recovered();
+      await reading;
+      expect(goToPage).toHaveBeenCalledWith(6);
+      vi.runAllTimers();
+      expect(goToPage).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("still jumps in a notebook that stays syncing", async () => {

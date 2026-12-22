@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SHARED_PDF_DEBOUNCE_MS, SHARED_PDF_FRESH_MS } from "../../src/model/pdf-share-import";
 import { PdfSharePrompt } from "../../src/view/pdf-share-prompt";
+import { saveImageAttachment } from "../../src/view/image-import";
 import { TFile } from "./fake-obsidian";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
@@ -132,6 +133,38 @@ describe("PdfSharePrompt", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("says nothing about a scan or a PDF FineNotes saves on a page (#443)", async () => {
+    const env = makeHost(Date.now(), "./Images");
+    modalHost.choose = "";
+    env.start();
+    const app = {
+      fileManager: { getAvailablePathForAttachment: (name: string) => `Notes/Images/${name}` },
+      vault: {
+        getAbstractFileByPath: () => null,
+        getFolderByPath: () => ({}),
+        // Obsidian tells of the new file before the write is done.
+        createBinary: async (path: string) => {
+          const file = env.addFile(path);
+          env.fireCreate(file);
+          return file;
+        },
+      },
+    };
+    const pdf = { bytes: new ArrayBuffer(4), ext: "pdf", width: 0, height: 0 };
+    const saved = await saveImageAttachment(app as never, pdf as never, "Scan", "Notes/A.md");
+    env.fireOpen(saved as never);
+    await vi.advanceTimersByTimeAsync(SHARED_PDF_DEBOUNCE_MS + 10);
+    expect(modalHost.opened).toBe(false);
+
+    // One that is shared at the same moment is still offered.
+    const shared = env.addFile("Notes/Images/Shared.pdf");
+    env.fireCreate(shared);
+    await saveImageAttachment(app as never, pdf as never, "Scan two", "Notes/A.md");
+    await vi.advanceTimersByTimeAsync(SHARED_PDF_DEBOUNCE_MS + 10);
+    expect(env.imported.map((file) => file.path)).toEqual(["Notes/Images/Shared.pdf"]);
+    env.cleanup();
   });
 
   it("keeps the second share fresh while the first folder picker is open for over a minute", async () => {

@@ -1631,8 +1631,47 @@ describe("selecting by line", () => {
   });
 });
 
+describe("a pen press in a protected notebook", () => {
+  /** What a press with `tool` comes to: the gestures that began. */
+  function press(tool: string, locked: boolean) {
+    const began: string[] = [];
+    const down = () => void began.push(tool);
+    const surface = surfaceWith({
+      toolState: { tool },
+      pressTool: null,
+      callbacks: { isLocked: () => locked },
+      doc: documentOf(page("p1", [])),
+      pageLayout: { boxes: [{ index: 0, x: 0, y: 0, width: 800, height: 1000 }] },
+      clock: () => 0,
+      cropping: null,
+      heldText: null,
+      cellEdit: null,
+      flushPendingLasso: () => {},
+      dropEmptyLasso: () => {},
+      settlePendingReturn: () => {},
+      dismissUsedSelection: () => false,
+      deselectImage: () => {},
+      clearSelection: () => {},
+      editingTextView: () => null,
+      gestureOf: () => ({ down }),
+    });
+    run(surface, "penDown", { x: 100, y: 100, pressure: 0.5, tiltX: 0, tiltY: 0 });
+    return began;
+  }
+
+  it("still selects with the lasso, so that a link can be copied", () => {
+    expect(press("select", true)).toEqual(["select"]);
+  });
+
+  it("draws and erases nothing", () => {
+    expect(press("pen", true)).toEqual([]);
+    expect(press("eraser", true)).toEqual([]);
+    expect(press("pen", false)).toEqual(["pen"]);
+  });
+});
+
 describe("insert space from the margin", () => {
-  async function marginDrag(dy: number, inkAbove = false) {
+  async function marginDrag(dy: number, inkAbove = false, locked = false) {
     const { writingLines } = await import("../../src/canvas/backdrop");
     const p = page("p1", [
       ...(inkAbove ? [line("above", 100, 160, 75)] : []),
@@ -1648,6 +1687,7 @@ describe("insert space from the margin", () => {
       pressTimer: 0,
       renderer: null,
       activePage: null,
+      callbacks: { isLocked: () => locked },
       pageAt: () => p,
       textBoxFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
       flashReadout: (t: string) => flashes.push(t),
@@ -1690,6 +1730,11 @@ describe("insert space from the margin", () => {
     expect(flashes.at(-1)).toBe("No empty lines to remove here");
   });
 
+  it("moves nothing in a protected notebook, where the lasso only selects", async () => {
+    const { applied } = await marginDrag(78, false, true);
+    expect(applied).toHaveLength(0);
+  });
+
   it("a drag that ends where it began does nothing", async () => {
     const { applied } = await marginDrag(5);
     expect(applied).toHaveLength(0);
@@ -1703,6 +1748,7 @@ describe("insert space on a board (discussion #276)", () => {
     dy: number,
     moved = Math.hypot(dx, dy),
     on: { board: boolean; height: number } = { board: true, height: 5600 },
+    locked = false,
   ) {
     const p = page("p1", [line("above", 100, 300, 900), line("below", 100, 300, 1200)]);
     p.backdrop = { kind: "dotted" };
@@ -1717,6 +1763,7 @@ describe("insert space on a board (discussion #276)", () => {
       pressTimer: 0,
       renderer: null,
       activePage: null,
+      callbacks: { isLocked: () => locked },
       pageAt: () => p,
       textBoxFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
       flashReadout: (t: string) => flashes.push(t),
@@ -1750,6 +1797,10 @@ describe("insert space on a board (discussion #276)", () => {
     expect(applied).toHaveLength(1);
     expect(p.strokes.map((s) => s.pts[1])).toEqual([900, 1320]);
     expect(flashes.at(-1)).toBe("Insert space");
+  });
+
+  it("moves nothing on a protected board", () => {
+    expect(boardDrag(0, 130, undefined, undefined, true).applied).toHaveLength(0);
   });
 
   it("a drag right pushes what starts right of the pen to the right", () => {
@@ -2031,6 +2082,24 @@ describe("handwritten links", () => {
     return { p, doc, surface, asked, opened, applied, offered, actions };
   }
 
+  it("copies a link to what is selected, on a protected notebook too", () => {
+    const l = linked();
+    const copied: unknown[] = [];
+    const bounds = { minX: 1, minY: 2, maxX: 3, maxY: 4 };
+    const elements = { strokes: l.p.strokes };
+    const spot = { elements, bounds: () => bounds };
+    l.surface.callbacks = { isLocked: () => true, onCopyLink: (s: unknown) => copied.push(s) };
+    const add = () =>
+      run<Array<{ id: string; run: () => void }>>(l.surface, "linkable", [], "p1", spot);
+    expect(add().map((a) => a.id)).toEqual(["copy-link"]);
+    add()[0].run();
+    expect(copied).toEqual([{ index: 0, bounds, elements, text: undefined }]);
+    expect(l.applied).toEqual([]);
+    // A PDF's own tab has no page a link could name.
+    Object.defineProperty(l.surface, "fixedPages", { value: true });
+    expect(add()).toEqual([]);
+  });
+
   it("offers Link to… for unlinked ink", () => {
     const l = linked();
     const acts = l.actions(["rest"]);
@@ -2049,6 +2118,16 @@ describe("handwritten links", () => {
     expect(l.opened).toEqual(["Signals#FIR"]);
     acts[2].run?.();
     expect(l.p.links).toBeUndefined();
+  });
+
+  it("removes no link in a protected notebook", () => {
+    const l = linked();
+    l.surface.callbacks = { ...(l.surface.callbacks as State), isLocked: () => true };
+    l.actions(["fir"])
+      .find((a) => a.id === "unlink")
+      ?.run?.();
+    expect(l.applied).toEqual([]);
+    expect(l.p.links).toBeDefined();
   });
 
   it("offers nothing without a host to ask, or without ink", () => {
@@ -2792,7 +2871,7 @@ describe("the eraser and the lasso over a join", () => {
 
 describe("resumeLifted", () => {
   /** A page with one stroke just committed, lifted at (40, 10) a moment ago. */
-  function lifted(liftedMsAgo = 10, style: Partial<Stroke> = {}) {
+  function lifted(liftedMsAgo = 10, style: Partial<Stroke> = {}, liftT = performance.now()) {
     const w = ink(documentOf(page("p1", [line("s1", 10, 110, 100)])));
     const builder = new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
     builder.add({ x: 10, y: 10, pressure: 0 });
@@ -2801,7 +2880,7 @@ describe("resumeLifted", () => {
     const command = run(w.surface, "commitStroke", boxOf(w.doc, 0), w.doc.pages[0], stroke);
     Object.assign(w.surface, {
       lastLift: {
-        t: performance.now() - liftedMsAgo,
+        t: liftT,
         boxIndex: 0,
         pageId: "p1",
         x: 40,
@@ -2811,6 +2890,8 @@ describe("resumeLifted", () => {
         command,
         penDownAt: 1234,
       },
+      // The landing's own time stamp.
+      penT: liftT + liftedMsAgo,
       penDownAt: 9999,
       circleLoop: null,
       offPageCommand: null,
@@ -2842,6 +2923,102 @@ describe("resumeLifted", () => {
     const { w, resume } = lifted(200);
     expect(resume(40, 10)).toBeNull();
     expect(ids(w.doc.pages[0])).toEqual(["s1", "s2"]);
+  });
+
+  // FineNotes#275: a stall hands over a lift and the next landing back to back.
+  it("goes by the pen's times, not by when the page handled the events", () => {
+    // Up for 100 ms, both events handled just now: a stroke of its own.
+    const quick = lifted(100, {}, performance.now() - 100);
+    expect(quick.resume(41, 11)).toBeNull();
+    expect(ids(quick.w.doc.pages[0])).toEqual(["s1", "s2"]);
+    // A 10 ms flicker the page came to 400 ms later is still a flicker.
+    const flicker = lifted(10, {}, performance.now() - 400);
+    expect(flicker.resume(41, 11)).toBe(flicker.builder);
+  });
+
+  it("takes the pen's time from every press, move and lift", () => {
+    const s = surfaceWith({
+      callbacks: {},
+      prediction: { clear: () => undefined },
+      pressOverrideOf: () => null,
+      toolState: { tool: "pen" },
+      markDrawing: () => undefined,
+      penDown: () => undefined,
+      penLifted: () => undefined,
+      penCancelled: () => undefined,
+      pressEnded: () => undefined,
+      zoomMarquee: null,
+      zoomDrag: null,
+      activePage: null,
+      penAt: null,
+    });
+    run(s, "penStart", { x: 0, y: 0, t: 100 }, {});
+    expect(s.penT).toBe(100);
+    run(s, "penMove", [
+      { x: 1, y: 0, t: 104 },
+      { x: 2, y: 0, t: 108 },
+    ]);
+    expect(s.penT).toBe(108);
+    run(s, "penEnd", { x: 2, y: 0, t: 112 });
+    expect(s.penT).toBe(112);
+    // WebKit may stamp a cancel with when it made the event, not the pen's
+    // time: the pen was last heard at its last sample.
+    run(s, "penCancel");
+    expect(s.penT).toBe(112);
+  });
+
+  /** Marks of 10 px, `up` ms and 5 px apart, whose events are all handled at once. */
+  function handledTogether(marks: number, up: number) {
+    const w = ink(documentOf(page("p1", [])));
+    const box = boxOf(w.doc, 0);
+    Object.assign(w.surface, {
+      prediction: { clear: () => undefined },
+      pressOverrideOf: () => null,
+      toolState: { tool: "pen", penGestures: { scribbleErase: false, scribbleFill: false } },
+      markDrawing: () => undefined,
+      pressEnded: () => undefined,
+      zoomMarquee: null,
+      zoomDrag: null,
+      holdAnchor: null,
+      snap: null,
+      debug: false,
+      diagSums: { rejoins: 0 },
+      circleLoop: null,
+      offPageCommand: null,
+      userZoom: 1,
+      atFitZoom: (v: number) => v,
+      currentStyle: () => ({ color: "#000000", size: 2, tool: "pen" }),
+      snapMode: () => "off",
+      penTapsTape: () => false,
+      recordDiagnostic: () => undefined,
+      highlightLine: () => null,
+      notePracticeInput: () => undefined,
+      noteCircleLoop: () => undefined,
+      noteOffPage: () => undefined,
+      strokeHome: (b: unknown, p: unknown) => ({ box: b, page: p }),
+      endWetStroke: () => w.surface.builder,
+      penDown: (sample: { x: number; y: number }) => {
+        const builder =
+          run<StrokeBuilder | null>(w.surface, "resumeLifted", box, sample) ??
+          new StrokeBuilder({ minDistance: 1, pressureEnabled: false });
+        builder.add({ ...sample, pressure: 0 });
+        w.surface.builder = builder;
+      },
+      penLifted: (sample: unknown) => run(w.surface, "finishStroke", box, sample),
+    });
+    // Long before the page came to them.
+    let t = performance.now() - 5000;
+    for (let i = 0; i < marks; i++) {
+      run(w.surface, "penStart", { x: 10 + i * 15, y: 10, pressure: 0, t }, {});
+      run(w.surface, "penEnd", { x: 20 + i * 15, y: 10, pressure: 0, t: t + 60 });
+      t += 60 + up;
+    }
+    return w.doc.pages[0].strokes;
+  }
+
+  it("keeps marks written during a stall apart, and still joins a flicker", () => {
+    expect(handledTogether(4, 100)).toHaveLength(4);
+    expect(handledTogether(4, 10)).toHaveLength(1);
   });
 
   it("leaves a stroke alone when the pen lands away from where it lifted", () => {

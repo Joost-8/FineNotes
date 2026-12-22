@@ -181,7 +181,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### FineNotes in Obsidian's file list
 
 - **Id:** `settingFileList`
-- **What:** New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files). All on by default.
+- **What:** New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files; it is sorted among the files). All on by default.
 - **Where:** Settings › Pages › In Obsidian's file list
 - **Words:** file explorer, right click, context menu, new notebook in folder, library button, notebook folders
 - **Settings:** `showNewNotebookInContextMenu`, `showNewNotebookInExplorer`, `folderNotebooks`
@@ -189,7 +189,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Handwriting blocks fit their ink
 
 - **Id:** `settingHandwriteGrows`
-- **What:** On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it.
+- **What:** On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it. A block on a PDF or picture template always shows the whole template.
 - **Where:** Settings › Embeds in notes › Handwriting blocks fit their ink
 - **Words:** handwrite here, block height, auto resize, resize, grow, taller, embed size, sketch
 - **Seen as:** the block grows by itself, the text under the block moves while I write, the block jumps

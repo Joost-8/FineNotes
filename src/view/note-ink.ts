@@ -22,9 +22,15 @@ import { nightColor } from "../canvas/night";
 import { paintInk, penFor } from "../canvas/renderer";
 import { inkRuns } from "../ink/freehand";
 import { StrokeBuilder } from "../ink/stroke-builder";
+import type { PenGestures } from "../ink/pen-gestures";
+import { ScribblePreviewGate, scribbleWarningColor } from "../ink/scribble-preview";
+import { followPen, shapePivot } from "../ink/shape-geometry";
+import { scribbledOut, without } from "../model/note-ink-edit";
 import { swallowGhostClick } from "./ghost-click";
+import { InkPick } from "./note-ink-pick";
 import type { InkAnswer } from "./note-ink-maths";
 import { recognizeAtZoom, styleOfShape, type ShapeResult } from "../ink/shape-recognizer";
+import { landed } from "../model/note-ink-join";
 import { eraseCircleFromStroke } from "../ink/stroke-eraser";
 import { deliversCoalescedSamples, isOnDevicePixel } from "../input/pointer-controller";
 import type { Stroke } from "../model/document";
@@ -39,7 +45,7 @@ import {
   type InkBlock,
 } from "../model/text-note";
 
-export type NoteTool = "pen" | "highlighter" | "eraser";
+export type NoteTool = "pen" | "highlighter" | "eraser" | "lasso";
 
 /** The pen in hand. */
 export interface NotePen {
@@ -59,12 +65,20 @@ const MAX_PIXEL_RATIO = 2;
 const RESIZE_ROOM = 6;
 
 export interface InkSectionHost {
+  /** The canvas the open stroke is drawn on: one for the whole note, put in the section written on. */
+  wetLayer(): HTMLCanvasElement;
+  /** A stroke is open in some section: the wet layer is its. */
+  writing(): boolean;
   pen(): NotePen;
   /** The eraser's radius, CSS px, for a pen's other end. */
   eraserSize(): number;
   /** Pens thin and swell with pressure (the plugin's setting). */
   pressure(): boolean;
   highlighterAlpha(): number;
+  /** What the pen does besides writing: the notebooks' Pen gestures. */
+  gestures(): PenGestures;
+  /** Holding the pen still makes a shape (the notebooks' Make shapes). */
+  holdShapes(): boolean;
   /** The note is shown dark: ink is drawn in its night colours. */
   dark(): boolean;
   /** The note is in drawing mode. */
@@ -80,6 +94,8 @@ export interface InkSectionHost {
   touched(id: string): void;
   /** A stroke is open (or no longer): the note holds still under the hand meanwhile. */
   penDown(down: boolean): void;
+  /** The lasso picked something in this section, or let go of it. */
+  pickChanged(id: string): void;
   /** A pen stroke was added to the section (not a highlight, a shape or an erase). */
   strokeDrawn?(id: string): void;
 }
@@ -99,8 +115,11 @@ export class InkSection {
   readonly el: HTMLElement;
   private block: InkBlock;
   private readonly dry: HTMLCanvasElement;
-  private readonly wet: HTMLCanvasElement;
   private readonly edge: HTMLElement;
+  /** On the screen or close to it: only then is the drawing held on a canvas. */
+  private near = false;
+  /** What was last said of that: it waits for a stroke or a drag to end. */
+  private seen = true;
   private readonly observer: ResizeObserver;
   /** CSS px per section unit, and device px per CSS px, as last laid out. */
   private scale = 1;
@@ -122,6 +141,16 @@ export class InkSection {
   private holdTimer = 0;
   /** The shape the held stroke became: drawn and kept instead of the ink. */
   private snapped: ShapeResult | null = null;
+  /** How it was when it became one, and what it follows the pen about while it is held. */
+  private snapBase: {
+    pts: number[];
+    pivot: { x: number; y: number };
+    from: { x: number; y: number };
+  } | null = null;
+  /** Whether the stroke being drawn would rub out what is under it. */
+  private readonly rubs = new ScribblePreviewGate();
+  /** The lasso, and what it picked here. */
+  readonly pick: InkPick;
   /** Words a search found here, each its strokes' ids. */
   private hits: string[][] | null = null;
   /** The answer a handwritten sum shows after its "=" (`note-ink-maths.ts`). */
@@ -138,11 +167,24 @@ export class InkSection {
       attr: { contenteditable: "false", "data-fn-id": block.id, "data-fn-island": "ink" },
     });
     this.dry = this.el.createEl("canvas", { cls: "finenotes-note-ink-layer" });
-    this.wet = this.el.createEl("canvas", { cls: "finenotes-note-ink-layer is-wet" });
+    this.dry.width = 0;
+    this.dry.height = 0;
     this.edge = this.el.createDiv({ cls: "finenotes-note-ink-edge" });
     this.edge.createDiv({ cls: "finenotes-note-ink-grip" });
     this.applyHeight(block.height);
     this.showPaper();
+    this.pick = new InkPick({
+      el: this.el,
+      zoom: () => this.scale,
+      strokes: () => this.block.strokes,
+      wet: () => this.wet,
+      paint: (ctx, strokes) => this.paintStrokes(ctx, strokes),
+      lifted: () => {
+        this.paintDry();
+        this.paintWet();
+      },
+      changed: () => this.host.pickChanged(this.block.id),
+    });
 
     this.el.addEventListener("pointerdown", this.onDown);
     this.el.addEventListener("pointermove", this.onMove);
@@ -161,6 +203,12 @@ export class InkSection {
     this.observer.observe(this.el);
   }
 
+  /** How far down the section what is on screen starts, section units. */
+  get viewTop(): number {
+    const pane = this.el.closest(".finenotes-note-scroll")?.getBoundingClientRect().top ?? 0;
+    return Math.max(0, pane - this.el.getBoundingClientRect().top) / this.scale;
+  }
+
   get id(): string {
     return this.block.id;
   }
@@ -175,12 +223,40 @@ export class InkSection {
     this.el.win.clearTimeout(this.holdTimer);
     this.el.win.cancelAnimationFrame(this.frame);
     if (this.pointer !== null) this.host.penDown(false);
-    // iOS holds a canvas's memory until its size is given back.
-    for (const canvas of [this.dry, this.wet]) {
-      canvas.width = 0;
-      canvas.height = 0;
-    }
+    this.pick.destroy();
+    this.giveBack();
     this.el.remove();
+  }
+
+  /** iOS holds a canvas's memory until its size is given back. */
+  private giveBack(): void {
+    this.dry.width = 0;
+    this.dry.height = 0;
+  }
+
+  /** The section came close to the screen, or left it. */
+  setNear(near: boolean): void {
+    this.seen = near;
+    if (near === this.near || (!near && this.busy)) return;
+    this.near = near;
+    if (near) this.layout(true);
+    else this.giveBack();
+  }
+
+  /** The wet layer, if it is in this section now. */
+  private get wet(): HTMLCanvasElement | null {
+    const wet = this.host.wetLayer();
+    return wet.parentElement === this.el ? wet : null;
+  }
+
+  /** Bring the wet layer here, as big as the section. */
+  private takeWet(): void {
+    const wet = this.host.wetLayer();
+    if (wet.parentElement !== this.el) {
+      this.dry.after(wet);
+      this.wipe(wet);
+    }
+    this.sizeLayer(wet);
   }
 
   /** Show `next`. A stroke added to what is shown is painted alone; anything else repaints. */
@@ -190,6 +266,7 @@ export class InkSection {
     this.el.toggleClass("is-empty", next.strokes.length === 0);
     this.showPaper();
     if (this.busy) return;
+    this.pick.strokesChanged();
     const appended =
       next.height === previous.height &&
       next.height === this.liveHeight &&
@@ -199,7 +276,7 @@ export class InkSection {
       const stroke = next.strokes[next.strokes.length - 1];
       // A highlight belongs under the pen's ink, so it cannot simply go on top.
       if (stroke.tool !== "highlighter") {
-        const ctx = this.context(this.dry);
+        const ctx = this.near ? this.context(this.dry) : null;
         if (ctx) this.paintStroke(ctx, stroke);
         return;
       }
@@ -310,7 +387,6 @@ export class InkSection {
    * space under the note, which the section has just grown into).
    */
   beginStroke(event: PointerEvent): void {
-    this.layout();
     this.start(event);
   }
 
@@ -327,23 +403,30 @@ export class InkSection {
     if (width <= 0) return;
     const scale = width / INK_WIDTH;
     const ratio = Math.min(MAX_PIXEL_RATIO, this.el.win.devicePixelRatio || 1);
-    const pxWidth = Math.round(width * ratio);
-    const pxHeight = Math.round(this.liveHeight * scale * ratio);
-    const same = this.dry.width === pxWidth && this.dry.height === pxHeight;
     this.scale = scale;
     this.ratio = ratio;
     this.placeAnswer();
-    if (same && !force) return;
-    for (const canvas of [this.dry, this.wet]) {
-      if (canvas.width !== pxWidth) canvas.width = pxWidth;
-      if (canvas.height !== pxHeight) canvas.height = pxHeight;
-      canvas.setCssProps({
-        "--fn-layer-w": `${pxWidth / ratio}px`,
-        "--fn-layer-h": `${pxHeight / ratio}px`,
-      });
-    }
+    if (!this.busy) this.pick.refresh();
+    if (!this.near || (!this.sizeLayer(this.dry) && !force)) return;
     this.paintDry();
-    if (this.pointer !== null) this.paintWet();
+    const wet = this.wet;
+    if (this.pointer === null || !wet) return;
+    this.sizeLayer(wet);
+    this.paintWet();
+  }
+
+  /** Give a layer the section's size; false when it has it already. */
+  private sizeLayer(canvas: HTMLCanvasElement): boolean {
+    const pxWidth = Math.round(this.scale * INK_WIDTH * this.ratio);
+    const pxHeight = Math.round(this.liveHeight * this.scale * this.ratio);
+    if (canvas.width === pxWidth && canvas.height === pxHeight) return false;
+    if (canvas.width !== pxWidth) canvas.width = pxWidth;
+    if (canvas.height !== pxHeight) canvas.height = pxHeight;
+    canvas.setCssProps({
+      "--fn-layer-w": `${pxWidth / this.ratio}px`,
+      "--fn-layer-h": `${pxHeight / this.ratio}px`,
+    });
+    return true;
   }
 
   /** A canvas's context, set to draw in section units. */
@@ -398,18 +481,25 @@ export class InkSection {
   }
 
   private paintDry(): void {
-    const ctx = this.wipe(this.dry);
+    const ctx = this.near ? this.wipe(this.dry) : null;
     if (!ctx) return;
     this.paintPaper(ctx);
     this.paintHits(ctx);
-    const strokes = this.erased ?? this.block.strokes;
+    this.paintStrokes(
+      ctx,
+      (this.erased ?? this.block.strokes).filter((stroke) => !this.pick.holds(stroke.id)),
+    );
+  }
+
+  private paintStrokes(ctx: CanvasRenderingContext2D, strokes: readonly Stroke[]): void {
     // Highlights first: they sit under the writing, which stays crisp.
     for (const stroke of strokes) if (stroke.tool === "highlighter") this.paintStroke(ctx, stroke);
     for (const stroke of strokes) if (stroke.tool !== "highlighter") this.paintStroke(ctx, stroke);
   }
 
   private paintWet(): void {
-    const ctx = this.wipe(this.wet);
+    const wet = this.wet;
+    const ctx = wet ? this.wipe(wet) : null;
     if (!ctx) return;
     if (this.eraserAt) {
       const radius = this.eraserRadius();
@@ -424,23 +514,36 @@ export class InkSection {
     }
     const builder = this.builder;
     const pen = this.pen;
-    if (!builder || !pen || pen.tool === "eraser") return;
+    if (pen?.tool === "lasso") this.pick.paint(ctx);
+    if (!builder || !pen || pen.tool === "eraser" || pen.tool === "lasso") return;
     if (this.snapped) {
-      this.paintStroke(ctx, {
-        id: "",
-        color: pen.color,
-        size: pen.size,
-        tool: pen.tool,
-        pts: this.snapped.pts,
-        shape: this.snapped.kind,
-        ...styleOfShape(this.snapped),
-      });
+      this.paintStroke(ctx, this.shapeOf(this.snapped, pen, ""));
       return;
     }
     // The points kept, then the few still waiting to settle: drawn as the stroke will be kept.
     const pts = builder.view.slice();
     for (const point of builder.tail) pts.push(point[0], point[1], point[2]);
-    this.paintStroke(ctx, { id: "", color: pen.color, size: pen.size, tool: pen.tool, pts });
+    // A scribble that would rub out what is under it says so before the pen lifts.
+    const clock = (): number => this.el.win.performance.now();
+    const rubs = this.rubs.ask(clock(), () => this.rubbedOut(pts) !== null, clock);
+    const color = rubs ? scribbleWarningColor(pen.color) : pen.color;
+    this.paintStroke(ctx, { id: "", color, size: pen.size, tool: pen.tool, pts });
+  }
+
+  /** A snapped shape as a stroke; a line's ends land on the shapes they come near. */
+  private shapeOf(shape: ShapeResult, pen: NotePen, id: string): Stroke {
+    const { color, size } = pen;
+    const { pts, kind } = shape;
+    const base: Stroke = { id, color, size, tool: "pen", pts, shape: kind };
+    return landed(this.block.strokes, { ...base, ...styleOfShape(shape) });
+  }
+
+  /** The strokes the pen's stroke rubs out, where it is a scribble over them; else null. */
+  private rubbedOut(pts: readonly number[]): Set<string> | null {
+    const { scribbleErase, scribbleErasesAll } = this.host.gestures();
+    if (!scribbleErase || this.pen?.tool !== "pen") return null;
+    const pen = { size: this.pen.size, zoom: this.scale, all: scribbleErasesAll };
+    return scribbledOut(this.block.strokes, pts, pen);
   }
 
   private requestWet(): void {
@@ -448,7 +551,8 @@ export class InkSection {
     this.frame = this.el.win.requestAnimationFrame(() => {
       this.frame = 0;
       if (this.erased) this.paintDry();
-      this.paintWet();
+      if (this.pen?.tool === "lasso" && !this.pick.redraws) this.pick.follow();
+      else this.paintWet();
     });
   }
 
@@ -463,7 +567,10 @@ export class InkSection {
   }
 
   private readonly onHover = (event: PointerEvent): void => {
-    if (event.pointerType === "pen") this.el.addClass("is-pen-near");
+    if (event.pointerType !== "pen") return;
+    this.el.addClass("is-pen-near");
+    // Ready before the pen lands.
+    if (!this.host.writing() && this.near) this.takeWet();
   };
 
   private readonly onLeave = (event: PointerEvent): void => {
@@ -481,6 +588,8 @@ export class InkSection {
   private readonly onDown = (event: PointerEvent): void => {
     this.lastDownType = event.pointerType;
     if (this.busy || event.target === this.edge || this.edge.contains(event.target as Node)) return;
+    // One stroke at a time in the whole note: a second finger or the palm draws nothing.
+    if (this.host.writing()) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const pen = event.pointerType === "pen";
     if (event.pointerType === "touch" && !(this.host.drawing() && this.host.fingerDraws())) return;
@@ -494,6 +603,9 @@ export class InkSection {
   };
 
   private start(event: PointerEvent): void {
+    this.near = true;
+    this.layout();
+    this.takeWet();
     this.pointer = event.pointerId;
     try {
       this.el.setPointerCapture(event.pointerId);
@@ -510,6 +622,12 @@ export class InkSection {
     }
     this.pen = pen;
     const at = this.local(event);
+    if (pen.tool === "lasso") {
+      this.pick.down(at);
+      return;
+    }
+    this.pick.clear();
+    this.rubs.reset();
     if (pen.tool === "eraser") {
       this.erased = this.block.strokes.slice();
       this.eraseAt(at);
@@ -536,7 +654,7 @@ export class InkSection {
 
   /** "Nothing moved for a while" is a timer: a pen held still sends no events at all. */
   private trackHold(at: { x: number; y: number }): void {
-    if (this.pen?.tool !== "pen") return;
+    if (this.pen?.tool !== "pen" || !this.host.holdShapes()) return;
     const radius = HOLD_RADIUS_PX / this.scale;
     if (this.holdAt && Math.hypot(at.x - this.holdAt.x, at.y - this.holdAt.y) <= radius) return;
     this.holdAt = at;
@@ -554,7 +672,18 @@ export class InkSection {
     const shape = recognizeAtZoom(pts, this.scale, { held: true });
     if (!shape) return;
     this.snapped = shape;
+    const pivot = shapePivot(shape.kind, shape.pts);
+    this.snapBase = pivot && this.holdAt ? { pts: shape.pts, pivot, from: this.holdAt } : null;
     this.requestWet();
+  }
+
+  /** The shape the pen still holds: a line's end stays on the pen, a closed shape grows with it. */
+  private followHeld(at: { x: number; y: number }): void {
+    const base = this.snapBase;
+    if (!base || !this.snapped) return;
+    const { kind } = this.snapped;
+    const pts = followPen(kind, base.pts, base.pivot, base.from, at);
+    this.snapped = { ...this.snapped, pts };
   }
 
   private readonly onMove = (event: PointerEvent): void => {
@@ -572,8 +701,15 @@ export class InkSection {
         this.eraseAt(at);
         continue;
       }
+      if (this.pen?.tool === "lasso") {
+        lowest = this.pick.move(at);
+        continue;
+      }
       if (event.pointerType === "pen" && !isOnDevicePixel(sample, ratio)) penIsPrecise = true;
-      if (this.snapped) continue;
+      if (this.snapped) {
+        this.followHeld(at);
+        continue;
+      }
       this.builder?.add({ ...at, pressure: sample.pressure, t: sample.timeStamp });
       this.trackHold(at);
     }
@@ -600,22 +736,21 @@ export class InkSection {
     const height = this.liveHeight;
     let next: InkBlock | null = null;
     let drawn = false;
-    if (this.erased) {
+    let rubbed: Set<string> | null = null;
+    if (this.pen?.tool === "lasso") {
+      const strokes = event.type === "pointerup" ? this.pick.up() : null;
+      if (strokes) {
+        const changed = strokes.filter((stroke) => this.pick.picked.has(stroke.id));
+        next = { ...this.block, strokes, height: grownHeight(height, inkBottom(changed)) };
+      } else if (event.type !== "pointerup") this.pick.cancel();
+    } else if (this.erased) {
       const strokes = this.erased;
       const changed =
         strokes.length !== this.block.strokes.length ||
         strokes.some((stroke, i) => stroke !== this.block.strokes[i]);
       if (changed) next = { ...this.block, strokes, height };
     } else if (snapped && this.pen) {
-      const stroke: Stroke = {
-        id: this.host.newStrokeId(),
-        color: this.pen.color,
-        size: this.pen.size,
-        tool: "pen",
-        pts: snapped.pts,
-        shape: snapped.kind,
-        ...styleOfShape(snapped),
-      };
+      const stroke = this.shapeOf(snapped, this.pen, this.host.newStrokeId());
       next = {
         ...this.block,
         strokes: [...this.block.strokes, stroke],
@@ -639,7 +774,8 @@ export class InkSection {
           tool: this.pen.tool === "highlighter" ? "highlighter" : "pen",
           pts,
         };
-        drawn = stroke.tool === "pen";
+        rubbed = this.rubbedOut(pts);
+        drawn = stroke.tool === "pen" && !rubbed;
         next = {
           ...this.block,
           strokes: [...this.block.strokes, stroke],
@@ -651,17 +787,25 @@ export class InkSection {
     this.pen = null;
     this.erased = null;
     this.eraserAt = null;
-    this.wipe(this.wet);
+    const wet = this.wet;
+    if (wet) this.wipe(wet);
     if (next) {
       // Painted before the wet layer's stroke is missed: the commit comes straight back here.
       this.liveHeight = height;
+      const { strokes, height: before } = this.block;
       this.host.commit(this.block.id, next);
+      // A step of its own, as in a notebook: the first Undo leaves the scribble as ink.
+      if (rubbed) {
+        const left = { ...next, strokes: without(strokes, rubbed), height: before };
+        this.host.commit(this.block.id, left);
+      }
       if (drawn) this.host.strokeDrawn?.(this.block.id);
     } else if (height !== this.block.height) {
       this.host.commit(this.block.id, { ...this.block, height });
     } else {
       this.paintDry();
     }
+    if (!this.seen) this.setNear(false);
   };
 
   /** The eraser's radius in section units: its size is CSS px, the same on screen at any width. */
@@ -696,6 +840,13 @@ export class InkSection {
     if (this.busy) return;
     event.preventDefault();
     event.stopPropagation();
+    // Under low ink the lasso's handles lie over this bar: they come first.
+    const lassoes = this.host.drawing() && this.host.pen().tool === "lasso";
+    const writes = event.pointerType !== "touch" || this.host.fingerDraws();
+    if (lassoes && writes && !this.host.writing() && this.pick.grabs(this.local(event))) {
+      this.start(event);
+      return;
+    }
     this.dragging = {
       pointer: event.pointerId,
       startY: event.clientY,
@@ -728,5 +879,6 @@ export class InkSection {
       this.host.commit(this.block.id, { ...this.block, height: this.liveHeight }, true);
     }
     this.layout(true);
+    if (!this.seen) this.setNear(false);
   };
 }

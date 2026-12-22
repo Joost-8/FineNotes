@@ -18,12 +18,15 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Website:** [finenotes.app](https://finenotes.app/), with a demo you can [try in your browser](https://finenotes.app/play/)
 
+**On an iPad?** Try [Notesome](https://finenotes.app/notesome/?from=github&campaign=readme), our native app for the same notebooks. The beta is free.
+
 **Support FineNotes:** [GitHub Sponsors](https://github.com/sponsors/Joost-8)
 
 <!-- sponsors:start -->
 
 **Thank you, sponsors!**
 
+<a href="https://github.com/ddmckay" title="Dwight McKay"><img src="https://github.com/ddmckay.png?size=96" width="48" height="48" alt="Dwight McKay"></a>
 <a href="https://github.com/azizbek333" title="Azizbek"><img src="https://github.com/azizbek333.png?size=96" width="48" height="48" alt="Azizbek"></a>
 <a href="https://github.com/franz-rosenzweig" title="franz-rosenzweig"><img src="https://github.com/franz-rosenzweig.png?size=96" width="48" height="48" alt="franz-rosenzweig"></a>
 <a href="https://github.com/JaxonJJB" title="Jaxon Bluesky"><img src="https://github.com/JaxonJJB.png?size=96" width="48" height="48" alt="Jaxon Bluesky"></a>
@@ -83,7 +86,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Writing**
 
-- Pen and highlighter in any colour, with widths in millimetres. Ink is laid
+- Pen and highlighter in any colour, with widths from 1 to 10. Ink is laid
   down as the pen moves and never redrawn, as in Goodnotes; pens can respond
   to pressure (an advanced setting).
 - An eraser that rubs out only what it passes over, or one that removes whole
@@ -149,8 +152,8 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
   handwriting sections between the paragraphs. It is a plain Markdown file,
   `Title.note.md`.
 - **Handwrite here:** a command that puts a handwriting block in a Markdown
-  note, at the cursor, and opens it for the pen in place. The blocks show in
-  reading view and in exported PDFs.
+  note, at the cursor, and opens it for the pen in place, on any paper or
+  template of yours. The blocks show in reading view and in exported PDFs.
 
 **Audio**
 
@@ -310,7 +313,7 @@ bar moves by holding it and dragging it to an edge.
   **Pen settings** and **Pen gestures**. With **Pressure-sensitive pens** on
   (Settings, advanced), the Fountain and Brush pens get wider the harder you
   press.
-- **Width:** three widths, and a ⌄ for a slider in millimetres.
+- **Width:** three widths, and a ⌄ for a slider from 1 to 10.
 - **Colour:** three quick colours. Tap the colour in use again to change it,
   or tap **+** for more. **Custom colour…** mixes any colour: pick the shade
   in the square and the hue on the slider, then tap the round swatch.
@@ -369,7 +372,9 @@ chosen after a box is done. While you type, the red bin deletes the box.
 
 - **Scan document:** photograph a sheet of paper, drag the corners onto it if
   needed, choose **Colour**, **Greyscale** or **Black & white**, and tap **Add
-  page**. **Next page** scans several at once.
+  page**. The scan is the page itself, as wide as your other pages. **Next
+  page** scans several at once. To put a scan under what you already wrote,
+  use **⋯ › Change template › + › Scan document**.
 - **Insert PDF** (beside **Insert image** on the toolbar): choose **From files**
   or **From vault**, then **All pages** or **Selected pages** and a
   range such as `1-3, 5` (or `5, 3-1` to change the order).
@@ -420,7 +425,8 @@ PDF display uses one cached image per page, drawn at the exact resolution of the
 - **Search this notebook** finds typed text and transcribed handwriting.
   Handwriting that has not been transcribed cannot be found.
 - **Links:** `[[Biology.notebook#Page 3]]` (or `#page=3`) opens a notebook at
-  page 3. **Copy link to page** makes one for you.
+  page 3. **Copy link to page** makes one for you. **Copy link** in a
+  selection's **⋯** menu makes one to that exact spot.
 - **Export as PDF:** all pages, **This page**, or **Choose pages** (tap them in
   the order you want, or type `1-3, 5`), then **Export**. The PDF goes into
   the **PDF exports** folder, or else next to the notebook. Then **Open** or
@@ -589,7 +595,9 @@ for you to type in.
 ## Privacy and network use
 
 FineNotes works fully offline. It sends nothing anywhere, and it has no
-telemetry, no ads and no account. Your handwriting is read by Grape
+telemetry and no account. After an update, Home may show one card about our own
+iPad app, Notesome. It is part of the plugin, nothing is loaded for it, and once
+closed it stays away. Your handwriting is read by Grape
 (handwriting recognizer model) on the device; practice files and what Grape
 learns from them stay in your vault.
 

@@ -7,12 +7,12 @@
  * so Obsidian's reading view shows it as a table too.
  */
 
-import type { TableBlock } from "./text-note";
+import type { ColumnAlign, TableBlock } from "./text-note";
 
 /** A new table's size: a header and two rows, two columns (Apple Notes' first table). */
 export const TABLE_DEFAULT_ROWS = 3;
 export const TABLE_DEFAULT_COLUMNS = 2;
-/** The most a table grows to: past this a note is the wrong place for it. */
+/** The most a table is made or grown to here; one a file brings in larger is kept whole. */
 export const TABLE_MAX_ROWS = 200;
 export const TABLE_MAX_COLUMNS = 12;
 
@@ -31,16 +31,21 @@ export function emptyTable(
 export function squareRows(rows: readonly (readonly string[])[]): string[][] {
   const width = Math.max(1, ...rows.map((row) => row.length));
   const out = rows.map((row) => {
-    const cells = row.slice(0, TABLE_MAX_COLUMNS).map((cell) => cleanCell(cell));
-    while (cells.length < Math.min(width, TABLE_MAX_COLUMNS)) cells.push("");
+    const cells = row.map((cell) => cleanCell(cell));
+    while (cells.length < width) cells.push("");
     return cells;
   });
-  return out.length > 0 ? out.slice(0, TABLE_MAX_ROWS) : [[""]];
+  return out.length > 0 ? out : [[""]];
 }
 
-/** A cell's text on one line: a table cell holds no line breaks. */
+/** A cell's text, its line breaks all one kind; on disk each is a `<br>`. */
 export function cleanCell(text: string): string {
-  return text.replace(/[\r\n]+/g, " ");
+  return text.replace(/\r\n?/g, "\n");
+}
+
+/** How many lines a row is tall. */
+export function rowLineCount(cells: readonly string[]): number {
+  return Math.max(1, ...cells.map((cell) => cell.split("\n").length));
 }
 
 export function columnCount(block: TableBlock): number {
@@ -77,7 +82,10 @@ export function addColumn(block: TableBlock, at: number): TableBlock {
     next.splice(index, 0, "");
     return next;
   });
-  return { ...block, rows };
+  if (!block.align) return { ...block, rows };
+  const align = block.align.slice();
+  align.splice(index, 0, null);
+  return { ...block, rows, align };
 }
 
 /** The table without row `at`; null when that would leave no row. */
@@ -92,22 +100,55 @@ export function removeColumn(block: TableBlock, at: number): TableBlock | null {
   const width = columnCount(block);
   if (at < 0 || at >= width) return block;
   if (width <= 1) return null;
-  return { ...block, rows: block.rows.map((cells) => cells.filter((_, c) => c !== at)) };
+  const rows = block.rows.map((cells) => cells.filter((_, c) => c !== at));
+  return withAlign(
+    { ...block, rows },
+    block.align?.filter((_, c) => c !== at),
+  );
+}
+
+/** `block` with its columns aligned so; the field is absent when none is. */
+function withAlign(block: TableBlock, align: readonly ColumnAlign[] | undefined): TableBlock {
+  const { align: _old, ...rest } = block;
+  return align?.some((side) => side !== null) ? { ...rest, align } : rest;
 }
 
 // ---------------------------------------------------------------- Markdown
 
-/** A cell's text as a Markdown table cell: a pipe and a backslash are escaped. */
+/**
+ * The line each row was read from. An edit makes a new row only where it
+ * changed one, so every other row is written as the file had it.
+ */
+const rowLines = new WeakMap<readonly string[], string>();
+
+/** A cell's text as a Markdown table cell: a pipe is escaped, and a backslash that would escape. */
 function encodeCell(text: string): string {
-  return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").trim();
+  return text
+    .trim()
+    .replace(/\\(?=[\\|\n]|$)/g, "\\\\")
+    .replace(/\|/g, "\\|")
+    .replace(/\n/g, "<br>");
 }
+
+const RULES: Readonly<Record<"left" | "center" | "right", string>> = {
+  left: ":---",
+  center: ":---:",
+  right: "---:",
+};
 
 /** A table as its Markdown lines: header, separator, rows. */
 export function encodeTable(block: TableBlock): string[] {
-  const rows = squareRows(block.rows);
+  const width = Math.max(1, ...block.rows.map((row) => row.length));
+  const rows = block.rows.length > 0 ? block.rows : [Array<string>(width).fill("")];
   const line = (cells: readonly string[]): string =>
+    rowLines.get(cells) ?? fresh([...cells, ...Array<string>(width - cells.length).fill("")]);
+  const fresh = (cells: readonly string[]): string =>
     `| ${cells.map((cell) => encodeCell(cell) || " ").join(" | ")} |`.replace(/ {2,}\|/g, " |");
-  const separator = `|${rows[0].map(() => " --- ").join("|")}|`;
+  const rule = (column: number): string => {
+    const side = block.align?.[column];
+    return side ? RULES[side] : "---";
+  };
+  const separator = `| ${Array.from({ length: width }, (_, c) => rule(c)).join(" | ")} |`;
   return [line(rows[0]), separator, ...rows.slice(1).map(line)];
 }
 
@@ -131,10 +172,10 @@ export function splitTableRow(line: string): string[] {
     }
   }
   cells.push(cell.trim());
-  return cells;
+  return cells.map((text) => text.replace(/ *<br *\/?> */gi, "\n"));
 }
 
-const SEPARATOR = /^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const SEPARATOR = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** Whether a table starts at line `i`: a row of pipes, then a separator line. */
 export function tableStartsAt(lines: readonly string[], i: number): boolean {
@@ -145,6 +186,8 @@ export function tableStartsAt(lines: readonly string[], i: number): boolean {
     rule !== undefined &&
     head.trimStart().startsWith("|") &&
     SEPARATOR.test(rule.trim()) &&
+    // A lone dash is a list item.
+    /\||-{3}/.test(rule) &&
     splitTableRow(rule).length === splitTableRow(head).length
   );
 }
@@ -161,5 +204,12 @@ export function readTable(
     end++;
     rows.push(splitTableRow(lines[end]));
   }
-  return { block: { type: "table", id, rows: squareRows(rows) }, end };
+  const square = squareRows(rows);
+  square.forEach((row, r) => rowLines.set(row, lines[r === 0 ? i : i + 1 + r]));
+  const align = splitTableRow(lines[i + 1]).map((cell): ColumnAlign => {
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    return left && right ? "center" : right ? "right" : left ? "left" : null;
+  });
+  return { block: withAlign({ type: "table", id, rows: square }, align), end };
 }

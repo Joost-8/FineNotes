@@ -1,7 +1,9 @@
 /** `src/view/stroke-index.ts` — strokes by page position and by id. */
 
-import { describe, expect, it } from "vitest";
-import { type Page, type Stroke, blankPage } from "../../src/model/document";
+import { describe, expect, it, vi } from "vitest";
+import { type Page, type Stroke, blankPage, emptyDocument } from "../../src/model/document";
+import { History } from "../../src/model/history";
+import { addStrokesTimed } from "../../src/model/recording-commands";
 import { StrokeIndex } from "../../src/view/stroke-index";
 
 /** A horizontal stroke from (x0, y) to (x1, y). */
@@ -192,5 +194,91 @@ describe("StrokeIndex", () => {
       index.refreshPages(pages, ["p1"]);
       expect(answers(index, pages)).toEqual(answers(rebuilt(pages), pages));
     });
+  });
+});
+
+describe("stroke index after undo and redo", () => {
+  function setup(extra: Partial<Stroke> = {}) {
+    const doc = emptyDocument();
+    doc.pages = twoPages();
+    const page = doc.pages[1];
+    page.epoch = 10;
+    const stroke = { ...line("new", 10, 600, 10), ...extra };
+    const history = new History();
+    history.push(doc, addStrokesTimed(page, [stroke], 20));
+    const index = new StrokeIndex();
+    index.rebuild(doc.pages);
+    const rebuild = vi.spyOn(index, "rebuild");
+    function step(redo: boolean) {
+      const command = redo ? history.redo(doc) : history.undo(doc);
+      if (!command) throw Error("Missing history step");
+      index.afterHistory(doc, command);
+    }
+    return { doc, page, history, index, rebuild, step };
+  }
+
+  it("matches a fresh index across cells and pages without rebuilding the notebook", () => {
+    const { doc, index, rebuild, step } = setup();
+    for (const redo of [false, true, false, true]) {
+      step(redo);
+      const fresh = new StrokeIndex();
+      fresh.rebuild(doc.pages);
+      for (const page of doc.pages) {
+        for (const x of [10, 300, 600]) {
+          expect([...index.near(page.id, x, 10, 1)]).toEqual([...fresh.near(page.id, x, 10, 1)]);
+        }
+      }
+      expect(index.get("new")).toBe(fresh.get("new"));
+      expect(index.pageOf("new")).toBe(redo ? "p2" : undefined);
+    }
+    expect(rebuild).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { layer: "l" },
+    { join: "p1/s" },
+    { onSticky: "n" },
+    { shape: "line" },
+    { tool: "highlighter" },
+    { tool: "tape" },
+  ] satisfies Partial<Stroke>[])("rebuilds for %o", (extra) => {
+    const { rebuild, step } = setup(extra);
+    step(false);
+    step(true);
+    expect(rebuild).toHaveBeenCalledTimes(2);
+  });
+
+  it("rebuilds for layers, joins, dependencies and a composite step", () => {
+    const { doc, page, history, rebuild, step } = setup();
+    doc.pages[0].layers = [
+      { id: "a", name: "A", at: "a" },
+      { id: "b", name: "B", at: "b" },
+    ];
+    step(false);
+    delete doc.pages[0].layers;
+    doc.joined = true;
+    step(true);
+    delete doc.joined;
+    page.tasks = [{ id: "t", text: "do", strokes: ["new"] }];
+    step(false);
+    delete page.tasks;
+    delete page.epoch;
+    history.push(doc, addStrokesTimed(page, [line("next", 0, 20, 10)], 100));
+    step(false);
+    expect(rebuild).toHaveBeenCalledTimes(4);
+  });
+
+  it("restores a hit shadowed by the same stroke id on a later page", () => {
+    const { doc, index, rebuild, step } = setup();
+    const earlier = line("new", 10, 60, 600);
+    doc.pages[0].strokes.push(earlier);
+    index.rebuild(doc.pages);
+    rebuild.mockClear();
+    step(false);
+    expect(index.get("new")).toBe(earlier);
+    expect(index.near("p1", 30, 600, 1)).toContain("new");
+    step(true);
+    expect(index.pageOf("new")).toBe("p2");
+    expect(rebuild).toHaveBeenCalledTimes(2);
   });
 });

@@ -96,6 +96,7 @@ import {
   modelMemoryOf,
   shownPaperTheme,
   storeHandwritingReader,
+  snapModeOf,
   storePenPreferences,
   switchLlmVendor,
   switchTranscribeVendor,
@@ -195,14 +196,10 @@ import { releasedChangelog } from "./changelog";
 import {
   type HomeCardKind,
   highlightsSince,
-  homeCardKind,
   EARLIEST_NEWS,
-  latestHighlighted,
   newsControls,
   nextNewsSince,
-  simpleOfferDue,
 } from "./model/tips";
-import { sponsorThanks } from "./model/sponsors";
 import { type TipsPage, TipsModal } from "./view/tips-modal";
 import { ICON_TEXT_NOTE, TextNoteView } from "./view/note-view";
 import { followNoteFiles } from "./view/note-files";
@@ -299,7 +296,7 @@ import {
   welcomeStickerFiles,
 } from "./model/welcome";
 import { WelcomeModal } from "./view/welcome-modal";
-import type { HomeCard } from "./view/library-view";
+import { type HomeCard, closeHomeCard, homeCardOf } from "./model/home-card";
 import { saveImageAttachment } from "./view/image-import";
 import { VaultPaperLibrary } from "./view/paper-library-host";
 import { PdfBackdropCache } from "./view/pdf-backdrop";
@@ -448,6 +445,13 @@ export default class GoodObsidianPlugin extends Plugin {
 
   private readonly explorerFolderNotebooks = new ExplorerFolderNotebooks({
     folder: (path) => this.app.vault.getFolderByPath(path),
+    activeFile: () => this.app.workspace.getActiveFile(),
+    onFileOpen: (handler) => {
+      const ref = this.app.workspace.on("file-open", handler);
+      this.registerEvent(ref);
+      return () => this.app.workspace.offref(ref);
+    },
+    activateLeaf: (leaf) => this.app.workspace.setActiveLeaf(leaf, { focus: true }),
     open: (file, newTab) => {
       const tab = this.app.workspace.getLeaf(newTab);
       void tab.setViewState({ type: VIEW_TYPE_INK, active: true, state: { file: file.path } });
@@ -742,6 +746,8 @@ export default class GoodObsidianPlugin extends Plugin {
         new TextNoteView(leaf, {
           pressure: () => this.settings.pressureWidth,
           highlighterAlpha: () => this.settings.highlighterAlpha,
+          gestures: () => penGesturesOf(this.settings.penGestures),
+          holdShapes: () => snapModeOf(this.settings) !== "disabled",
           onlyStylus: () => this.settings.onlyStylusMode,
           openLibrary: () => void this.openLibrary(),
           newNote: (folder) => void this.createTextNote(folder),
@@ -2277,6 +2283,8 @@ export default class GoodObsidianPlugin extends Plugin {
     // Only this update's sponsors are new, even while older news waits unread.
     this.settings.sponsorsSince = this.firstInstall ? "" : seen;
     this.settings.lastSeenVersion = version;
+    // An announcement follows an update; it does not greet someone new.
+    if (this.firstInstall) closeHomeCard(this.settings, "announcement");
     // New news: every changed control gets its dot again.
     this.settings.newsDotsUsed = [];
     await this.saveSettings();
@@ -2285,17 +2293,7 @@ export default class GoodObsidianPlugin extends Plugin {
 
   /** What Home's one card shows now, or null. */
   homeCard(): HomeCard | null {
-    const { newsSince } = this.settings;
-    const version = this.manifest.version;
-    const tips = highlightsSince(newsSince, version);
-    // New sponsors are news too: thanked on the card even in a release with no pictures.
-    const sponsors = sponsorThanks(this.settings.sponsorsSince, version);
-    const kind = homeCardKind(tips.length > 0 || sponsors !== null, simpleOfferDue(this.settings));
-    if (kind === "news") {
-      const shown = tips.length > 0 ? latestHighlighted(newsSince, version) : null;
-      return { kind, tips, sponsors, version: shown ?? version };
-    }
-    return kind === "simple" ? { kind } : null;
+    return homeCardOf(this.settings, this.manifest.version, Platform.isAndroidApp);
   }
 
   /** Whether an update's highlights are still waiting: the toolbar's Home button says so. */
@@ -2304,10 +2302,7 @@ export default class GoodObsidianPlugin extends Plugin {
   }
 
   dismissHomeCard(kind: HomeCardKind): void {
-    if (kind === "news") {
-      this.settings.newsSince = "";
-      this.settings.sponsorsSince = "";
-    } else this.settings.simpleLookHinted = true;
+    closeHomeCard(this.settings, kind);
     void this.saveSettings();
     this.syncNewsDots();
   }

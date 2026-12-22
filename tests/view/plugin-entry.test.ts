@@ -155,7 +155,13 @@ function fakeApp(
     active: null as unknown,
     on(name: string, callback: (...args: unknown[]) => void) {
       handlers.set(name, [...(handlers.get(name) ?? []), callback]);
-      return { name };
+      return { name, callback };
+    },
+    offref(ref: { name: string; callback: (...args: unknown[]) => void }) {
+      handlers.set(
+        ref.name,
+        (handlers.get(ref.name) ?? []).filter((cb) => cb !== ref.callback),
+      );
     },
     trigger(name: string, ...args: unknown[]) {
       for (const callback of handlers.get(name) ?? []) callback(...args);
@@ -180,6 +186,7 @@ function fakeApp(
     getLeftLeaf: () => new WorkspaceLeaf(),
     getMostRecentLeaf: () => null,
     revealLeaf: () => Promise.resolve(),
+    setActiveLeaf: () => {},
   };
   return {
     workspace,
@@ -568,6 +575,7 @@ describe("registration", () => {
         "go-to-board",
         "handwrite-here",
         "handwrite-here-choose",
+        "handwrite-here-paper",
         "import-pdf",
         "import-vault-pdf",
         "insert-new-notebook",
@@ -1382,6 +1390,8 @@ describe("What's new", () => {
     await flush();
     expect(opened).toEqual([]);
     expect(registered.saved.at(-1)?.lastSeenVersion).toBe(VERSION);
+    // An announcement follows an update; it does not greet someone new.
+    expect(registered.saved.at(-1)?.announcementsClosed).toContain("notesome-beta");
   });
 
   it("opens nothing after an update, and leaves the news for Home", async () => {
@@ -1391,6 +1401,7 @@ describe("What's new", () => {
     expect(opened).toEqual([]);
     expect(registered.saved.at(-1)?.newsSince).toBe("0.8.0");
     expect(registered.saved.at(-1)?.sponsorsSince).toBe("0.8.0");
+    expect(registered.saved.at(-1)?.announcementsClosed).toEqual([]);
     expect(registered.saved.at(-1)?.lastSeenVersion).toBe(VERSION);
   });
 

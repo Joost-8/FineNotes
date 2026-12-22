@@ -507,7 +507,9 @@ export function paperPageFor(pages: readonly Page[], index: number): Page | unde
     pages,
     index,
     (page) =>
-      page.board !== true && (page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)),
+      page.board !== true &&
+      !isScanPage(page) &&
+      (page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)),
   );
 }
 
@@ -523,12 +525,18 @@ export function shapePageFor(pages: readonly Page[], index: number): Page | unde
     index,
     (page) =>
       page.board !== true &&
+      !isScanPage(page) &&
       !(
         page.backdrop.kind !== "pdf" &&
         isCoverRuling(page.backdrop.kind) &&
         page.images.length > 0
       ),
   );
+}
+
+/** A scan or picture that is the page: it has the picture's shape and no paper to repeat. */
+function isScanPage(page: Page): boolean {
+  return page.backdrop.kind === "pdf" && page.backdrop.scan === true;
 }
 
 /** Page `index` when it is `fit`, else the nearest that is (the one after first). */
@@ -762,6 +770,12 @@ export function parseRecent(raw: unknown): SyntheticBackdrop[] {
   return out.slice(0, MAX_RECENT);
 }
 
+const QUICK_DEFAULTS: readonly SyntheticBackdrop[] = [
+  { kind: "blank" },
+  { kind: "lined" },
+  { kind: "dotted" },
+];
+
 /**
  * The cards the "Add Page" popover shows: the current page's own template
  * first, then the recent ones that differ from it. The first card repeats
@@ -773,17 +787,25 @@ export function popoverTemplates(
   current: Backdrop,
   recent: readonly SyntheticBackdrop[],
   templateNames: ReadonlySet<string> = new Set(),
-): Array<{ label: string; backdrop: Backdrop }> {
+): Array<{ label: string; backdrop: Backdrop; suggested?: boolean }> {
   const first: Backdrop =
     current.kind !== "pdf" && isCoverRuling(current.kind)
       ? { kind: "blank" }
       : repeatedPaper(current, templateNames);
-  return [
+  const cards: Array<{ label: string; backdrop: Backdrop; suggested?: boolean }> = [
     { label: t("notebooks.template.current"), backdrop: first },
-    ...recent
-      .filter((r) => first.kind === "pdf" || !sameTemplate(r, first))
-      .map((backdrop) => ({ label: templateName(backdrop.kind), backdrop })),
-  ].slice(0, MAX_RECENT);
+  ];
+  const seen = (b: SyntheticBackdrop): boolean =>
+    cards.some((c) => c.backdrop.kind !== "pdf" && sameTemplate(b, c.backdrop));
+  for (const backdrop of recent) {
+    if (!seen(backdrop)) cards.push({ label: templateName(backdrop.kind), backdrop });
+  }
+  for (const backdrop of QUICK_DEFAULTS) {
+    if (cards.length >= 3) break;
+    if (!seen(backdrop))
+      cards.push({ label: templateName(backdrop.kind), backdrop, suggested: true });
+  }
+  return cards.slice(0, MAX_RECENT);
 }
 
 /** Subtitle under a template card: its paper colour. */

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EN } from "../../src/i18n/en";
 import { detectScribble } from "../../src/ink/scribble";
 import {
@@ -80,6 +80,30 @@ describe("the catalogue", () => {
 });
 
 describe("the pictures", () => {
+  it("draws the scribble text only when that picture is first requested", async () => {
+    vi.resetModules();
+    const pictures = await import("../../src/model/tip-scenes");
+    const words = vi.spyOn(pictures.BIOLOGY, Symbol.iterator);
+    try {
+      expect(pictures.SCENE_IDS).toContain("scribble");
+      pictures.tipScene("hold");
+      expect(words).not.toHaveBeenCalled();
+      const first = pictures.tipScene("scribble");
+      expect(words).toHaveBeenCalled();
+      words.mockClear();
+      expect(pictures.tipScene("scribble")).toBe(first);
+      expect(words).not.toHaveBeenCalled();
+    } finally {
+      words.mockRestore();
+    }
+  });
+
+  it("reuses each picture after other tips have been shown", () => {
+    const pictures = SCENE_IDS.map(tipScene);
+    expect(new Set(pictures).size).toBe(SCENE_IDS.length);
+    SCENE_IDS.forEach((id, i) => expect(tipScene(id)).toBe(pictures[i]));
+  });
+
   it.each(SCENE_IDS)("%s: tracks ascend, stay in the loop, and rest inside it", (id) => {
     const scene = tipScene(id);
     expect(scene.rest).toBeGreaterThan(0);
@@ -234,9 +258,9 @@ describe("Home's one card", () => {
   });
 
   it("puts news before the offer", () => {
-    expect(homeCardKind(true, true)).toBe("news");
-    expect(homeCardKind(false, true)).toBe("simple");
-    expect(homeCardKind(false, false)).toBeNull();
+    expect(homeCardKind(true, true, true)).toBe("news");
+    expect(homeCardKind(false, false, true)).toBe("simple");
+    expect(homeCardKind(false, false, false)).toBeNull();
   });
 });
 

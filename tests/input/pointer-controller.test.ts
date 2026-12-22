@@ -1448,6 +1448,44 @@ describe("the pen's side button clicked in the air (stylus-click.ts)", () => {
     expect(log).toEqual([]);
   });
 
+  /** A pen event over the page, as the view hears it before the page's own controls can stop it. */
+  function overPage(controller: PointerController, type: Phase, c: Contact): void {
+    controller.penOverPage({ ...eventFor(1, "pen", c), type } as unknown as PointerEvent);
+  }
+
+  it("hears no click from a pen without pressure on a control that keeps its presses (FineNotes#567)", () => {
+    const { controller, log, fire } = clickRig();
+    // The selection bar's three dots: only the moves reach the page.
+    fire("pointermove", { x: 10, y: 10, t: 0, buttons: 0, pressure: 0 });
+    overPage(controller, "pointerdown", { x: 10, y: 10, t: 20, buttons: 1, pressure: 0 });
+    fire("pointermove", { x: 10, y: 10, t: 40, buttons: 1, pressure: 0 });
+    overPage(controller, "pointerup", { x: 10, y: 10, t: 100, buttons: 0, pressure: 0 });
+    fire("pointermove", { x: 10, y: 10, t: 120, buttons: 0, pressure: 0 });
+    expect(log).toEqual([]);
+    // The side button itself, clicked there in the air, still is one.
+    fire("pointermove", { x: 10, y: 10, t: 2000, buttons: 1, pressure: 0 });
+    fire("pointermove", { x: 10, y: 10, t: 2100, buttons: 0, pressure: 0 });
+    expect(log).toEqual(["click 10,10"]);
+  });
+
+  it("leaves a press the page does hear as it was: the held side button, and the stroke", () => {
+    const { controller, log, fire } = clickRig();
+    const both = (type: Phase, c: Contact) => {
+      overPage(controller, type, c);
+      fire(type, c);
+    };
+    both("pointerdown", { x: 10, y: 10, t: 0, button: 2, buttons: 2, pressure: 0 });
+    both("pointermove", { x: 10, y: 10, t: 40, buttons: 2, pressure: 0 });
+    both("pointerup", { x: 10, y: 10, t: 100, button: 2, buttons: 0, pressure: 0 });
+    expect(log).toEqual(["click 10,10"]);
+    log.length = 0;
+    both("pointerdown", { x: 10, y: 10, t: 3000, buttons: 1, pressure: 0 });
+    both("pointermove", { x: 20, y: 10, t: 3020, buttons: 1, pressure: 0 });
+    both("pointerup", { x: 20, y: 10, t: 3050, buttons: 0, pressure: 0 });
+    both("pointermove", { x: 20, y: 10, t: 3070, buttons: 0, pressure: 0 });
+    expect(log).toEqual(["start 1010,2010 p=0 tilt=0,0", "move 1", "end"]);
+  });
+
   it("hears no click from a pen down on the page that writes nothing (the margin)", () => {
     const { log, fire } = clickRig("ignore");
     fire("pointerdown", { x: 10, y: 10, t: 0, buttons: 1, pressure: 0.3 });

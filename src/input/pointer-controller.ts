@@ -55,7 +55,7 @@ import { type PointerRole, roleOf } from "./palm-rejection";
 import type { PressInput } from "./pen-modifiers";
 import { freshSamples, type RawSample } from "./repeat-samples";
 import { PenSampleRate } from "./sample-rate";
-import { StylusClicks } from "./stylus-click";
+import { StylusClicks, isAirPress } from "./stylus-click";
 import type { TapMode } from "./finger-tap-action";
 import { type BridgePoint, type BridgeStats, StylusSelectBridge } from "./stylus-select-bridge";
 
@@ -541,6 +541,22 @@ export class PointerController {
         this.clicks.lifted(event.timeStamp);
       }
     }
+  }
+
+  /**
+   * A pen's press or lift over this element, heard on the way down, before
+   * anything in the page can stop it: the selection's bar and menu keep their
+   * presses to themselves, and so does the press that closes a popover, while
+   * the moves still come here. Unheard, the contact of a pen that reports no
+   * pressure read as the side button held in the air, and its lift as the
+   * click that opens the pen menu (FineNotes#567). Only the side button's
+   * watch hears this; the press itself is still {@link down}'s.
+   */
+  penOverPage(event: PointerEvent): void {
+    if (event.pointerType !== "pen" || this.held !== null) return;
+    if (event.type === "pointerdown") {
+      if (!isAirPress(event)) this.clicks.landed();
+    } else if (event.type !== "pointermove") this.clicks.lifted(event.timeStamp);
   }
 
   /** A hovering pen's move: the side button's click, if it makes one (`stylus-click.ts`). */

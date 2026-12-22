@@ -33,6 +33,11 @@ that repository instead.
      its scene and its text in `src/i18n/en/notebooks.ts`. Fixes, and features
      that explain themselves, get none. Check every claim in a tip against
      the code that handles it, never against the changelog.
+   - **Something else to say?** Add it to `ANNOUNCEMENTS` in
+     `src/model/home-card.ts`: Home shows it once, after What's new is closed.
+     It ships with the release. Never fetch one: the directory's policies
+     forbid "dynamic ads that are loaded over the internet", and a static one
+     must be named in the README.
    - **Thank new sponsors.** With the version about to be tagged:
      ```bash
      npm run sponsors -- --release x.y.z

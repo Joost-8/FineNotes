@@ -88,6 +88,11 @@ describe("sameColor", () => {
 });
 
 describe("COMMON_COLORS", () => {
+  it("fills four rows of seven and keeps the extra greys out of recent colours", () => {
+    expect(COMMON_COLORS).toHaveLength(28);
+    for (const grey of ["#1a1a1a", "#6c757d"]) expect(pushRecentColor([], grey)).toEqual([]);
+  });
+
   it("are all distinct, readable #rrggbb", () => {
     expect(new Set(COMMON_COLORS).size).toBe(COMMON_COLORS.length);
     for (const color of COMMON_COLORS) expect(parseHexColor(color)).toBe(color);

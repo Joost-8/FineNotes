@@ -1073,7 +1073,7 @@ class PageSlot {
   isLivePreviewEditable(): boolean {
     const { target } = this.embed;
     if (target.pageId === undefined || !isInlineSketchId(target.pageId)) return false;
-    if (!this.page || this.page.backdrop.kind === "pdf") return false;
+    if (!this.page) return false;
     const el = this.embed.containerEl;
     if (el.closest(PRINT_LAYOUT) || el.closest(".hover-popover")) return false;
     if (el.closest(".markdown-reading-view")) return false;

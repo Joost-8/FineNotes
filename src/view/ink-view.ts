@@ -203,14 +203,7 @@ import { measurePdfPages } from "./pdf-pages";
 import { pdfPasswords } from "./pdf-password";
 import { VaultPaperLibrary, templateNamesIn } from "./paper-library-host";
 import { paintedTextHeight, renderPageThumbnail } from "../canvas/renderer";
-import {
-  PAPER_COPY_PREFIX,
-  type PaperEntry,
-  existingCopy,
-  paperBackdrop,
-  paperGeometry,
-  paperName,
-} from "../model/paper-library";
+import { type PaperEntry, paperBackdrop, paperGeometry } from "../model/paper-library";
 import { arrangePdfPage, openArrangeMargins } from "./arrange-host";
 import { PdfImportModal, VaultPdfSuggestModal } from "./pdf-import-modal";
 import { pdfPagePreviews } from "./pdf-page-choice";
@@ -316,6 +309,7 @@ import { ScanSheet } from "./scan-sheet";
 import type { ScanItem } from "./scan-io";
 import { type PagePlace, pagePlaceFor } from "../model/add-page-sources";
 import { pickPageSource } from "./page-source-picker";
+import { openPaperScan, savedScan, scanFile, scansAsPages, scansAsPdf } from "./picture-pages";
 import {
   type SavedItem,
   buildScanInsert,
@@ -532,6 +526,9 @@ import { SetScrollDirection, scrollDirectionOf } from "../model/scroll-direction
 import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
+import { findSpot, spotInThisNotebook } from "../model/spot-link";
+import { copySpotLink, showFoundSpot } from "./spot-links";
+import { loadLastPages, saveLastPages } from "./last-pages-store";
 import { coverColorOfDocument, notebookName, renamePlan } from "../model/notebook-info";
 import { annotationsSwitch, withoutAnnotations } from "../model/clean-page";
 import { ExportPdfModal } from "./export-modal";
@@ -604,6 +601,7 @@ import {
   pushRecentColor,
   recentColorsOf,
 } from "../model/colors";
+import { copyPaperFor } from "./paper-copy";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
@@ -650,11 +648,8 @@ import { SavedPenModal } from "./saved-pen-modal";
 import { PANEL_SLIDE_MS, type PageSnapshot } from "./motion";
 import {
   type BoardSpot,
-  type LastPages,
   forgetInLastPages,
-  LAST_PAGES_KEY,
   lastPageIndex,
-  parseLastPages,
   rememberPage,
   renameInLastPages,
   reopenBoards,
@@ -1013,6 +1008,8 @@ export class InkView extends TextFileView {
   private readonly saver: BackgroundSaver;
   /** Obsidian's own `requestSave`, which says nothing about what changed. */
   private readonly saveRequest: () => void;
+  /** Whether a save was asked for and none has been made since: closing makes it. */
+  private unsaved = false;
   /** What `getViewData` answers while a background save writes; null otherwise. */
   private preparedContents: string | null = null;
   /** The save cache was found to have missed a change (reported once). */
@@ -1143,7 +1140,11 @@ export class InkView extends TextFileView {
     super(leaf);
     // Any save asked for without naming pages may follow a change anywhere:
     // every page is serialised again (the save cache's conservative default).
-    this.saveRequest = this.requestSave.bind(this);
+    const request = this.requestSave.bind(this);
+    this.saveRequest = () => {
+      this.unsaved = true;
+      request();
+    };
     this.requestSave = () => {
       this.encoder.touchAll();
       this.changedPages = null;
@@ -1549,10 +1550,11 @@ export class InkView extends TextFileView {
         this.doc,
         this.settings.paperWidth,
       );
-      if (recovered.recoveredStrokes > 0) {
+      if (recovered.recoveredPages.length > 0) {
         this.doc = recovered.doc;
         this.requestSaveOf(recovered.recoveredPages);
       }
+      attachDotClock(this.doc, shown.clock);
       void this.syncCtrl.store.maybeSnapshot(shown.path, this.doc);
     }
     if (this.ticksPending && !locked) this.adoptTicks(this.ticksPending);
@@ -1590,9 +1592,13 @@ export class InkView extends TextFileView {
   }
 
   private async saveDevicePages(pages: DevicePagesSession, all = false): Promise<boolean> {
-    const attempted = all ? null : this.changedPages ? new Set(this.changedPages) : null;
+    // Held, or not read yet: nothing is written, so what is unsaved stays so, in the journal too.
+    if (!pages.writer) return pages.save(this.doc);
+    // With `all` every page is looked at, but only these are this view's to call saved.
+    const attempted = this.changedPages ? new Set(this.changedPages) : null;
     this.changedPages = new Set();
-    const ok = await pages.save(this.doc, attempted);
+    const ok = await pages.save(this.doc, all ? null : attempted);
+    if (!ok) this.unsaved = true;
     this.changedPages = dirtyAfterSave(this.changedPages, attempted, ok);
     this.syncCtrl?.onSaveDone(pages.path, attempted, ok);
     return ok;
@@ -1936,6 +1942,7 @@ export class InkView extends TextFileView {
    * result would be older.
    */
   private async saveNow(clear?: boolean, now = false): Promise<void> {
+    this.unsaved = false;
     this.writeHold.saved();
     // One file per page per device (#274): a notebook moves there at its first save.
     this.moveToDevicePages();
@@ -2130,11 +2137,12 @@ export class InkView extends TextFileView {
   private guides: GuideBinding | null = null;
 
   override async onClose(): Promise<void> {
-    this.syncCtrl?.dispose();
+    this.syncTabMarks();
+    this.syncCtrl?.flushJournalNow(this.file?.path ?? null, this.doc);
     this.linkUpdates.lookNow();
     this.guides?.dispose();
     this.guides = null;
-    // onUnloadFile is not reached when the tab closes: its companion is queued here.
+    // Its companion is drawn from what is let go below, so before the file is unloaded.
     if (this.file) await this.companion.close(this.file);
     this.presenter?.stop();
     this.outlineUpdates?.stop();
@@ -2172,6 +2180,8 @@ export class InkView extends TextFileView {
     this.devicePagesTimer = 0;
     window.clearTimeout(this.optionsReturnTimer);
     this.optionsReturnTimer = 0;
+    // A save still being made in the background is dropped here: closing makes it again.
+    if (this.saver.busy) this.unsaved = true;
     this.saver.stop();
     this.calcNotes.dispose();
     this.columnNotes.dispose();
@@ -2229,6 +2239,15 @@ export class InkView extends TextFileView {
     this.textPanel = null;
     this.contentEl.empty();
     this.mounted = false;
+    // Obsidian unloads the file, which saves it, with what the surface kept as it went:
+    // whoever opens the notebook next waits for that. Only where there is something to
+    // save and it can be written: a notebook just looked at stays as it was, one held
+    // keeps its unsaved ink in the journal, and a deleted one is not written again.
+    if (this.file && !this.app.vault.getAbstractFileByPath(this.file.path)) this.clear();
+    else if (this.unsaved && !this.guard.locked && !this.devicePagesSyncing()) {
+      await super.onClose();
+    }
+    this.syncCtrl?.dispose();
   }
 
   override onResize(): void {
@@ -5552,7 +5571,7 @@ export class InkView extends TextFileView {
           if (this.surface) this.plugin.offerShapeHint(this.surface);
           this.noteUse("shape.hold");
         },
-        isLocked: () => this.isProtected(),
+        isLocked: (quiet) => (quiet === true ? this.isReadingOnly() : this.isProtected()),
         onLayerLocked: () => this.layersHost.refused(),
         onLayerShown: () => this.layersHost.shown(),
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
@@ -5652,6 +5671,10 @@ export class InkView extends TextFileView {
         },
         onAddSection: (index, at, strokeIds) => this.addSection(index, at, strokeIds),
         onAddRegion: (index, bounds, strokeIds) => this.addRegion(index, bounds, strokeIds),
+        onCopyLink: (spot) =>
+          copySpotLink(this.app, this.file, this.surface?.document, spot, (page, ids) =>
+            this.readSelection(page, ids),
+          ),
         onTapRegion: (shown, anchor) => this.regionMenu(shown, anchor),
         onLinkStrokes: (index, strokeIds, current) => this.linkInk(index, strokeIds, current),
         onMakeTask: (index, strokeIds) => this.makeInkTask(index, strokeIds),
@@ -6662,8 +6685,13 @@ export class InkView extends TextFileView {
     const back = this.pendingPageIndex;
     const targetPageId = this.pendingPageId;
     if (!fresh && subpath === null && back === null && targetPageId === null) return;
+    // A link names a page of the notes, never one of a PDF's tab.
+    if (subpath !== null) this.showTab(NOTES_TAB);
+    // Page files read, but not on the surface yet: their pages are the ones to look in.
+    const unshown = !this.onPdfTab && surface.document !== this.doc;
     // A board not laid out yet has no view to put a spot in either.
-    const unready = surface.surfaceEl.clientHeight === 0 || (this.isBoard && !surface.boardSpot());
+    const unready =
+      unshown || surface.surfaceEl.clientHeight === 0 || (this.isBoard && !surface.boardSpot());
     if (unready && attempt < 20) {
       // Not laid out yet (a new tab): goToPage would scroll by a scale of nothing.
       window.setTimeout(() => this.applyPendingPage(attempt + 1), 50);
@@ -6682,9 +6710,12 @@ export class InkView extends TextFileView {
     const highlight = this.pendingHighlightPage;
     this.pendingHighlightPage = false;
     let index: number | null = byId.kind === "found" ? byId.index : null;
+    // A link to a spot (discussion #571): what it names, wherever that is now.
+    const spot = byId.kind === "none" && subpath !== null ? findSpot(pages, subpath) : null;
     // A block's page gone from the notebook: no page by position instead.
     if (byId.kind === "none" && subpath !== null) index = pageFromSubpath(subpath, pages.length);
     else if (byId.kind === "none" && back !== null) index = back < pages.length ? back : null;
+    if (spot) index = spot.index;
     // `#Krebs cycle`: a named region, centred (discussion #167). A page comes first.
     const name = subpath !== null && index === null ? regionSubpathName(subpath) : null;
     const region = name !== null ? findRegion(pages, name) : null;
@@ -6697,17 +6728,18 @@ export class InkView extends TextFileView {
       surface.showHome();
       // A board file goes back to the board it was left on, where it was
       // left, and each of its other boards to where that was (discussion #160).
-      const board = hasBoards(this.doc) ? reopenBoards(this.loadLastPages(), path, pages) : null;
+      const board = hasBoards(this.doc) ? reopenBoards(loadLastPages(this.app), path, pages) : null;
       if (board && subpath === null) {
         surface.goToPage(board.index);
         surface.restoreBoardSpots(board.others);
         if (board.spot) surface.showBoardSpot(board.spot);
       } else {
         boardSpots = board?.others ?? null;
-        index ??= lastPageIndex(this.loadLastPages(), path, pages);
+        index ??= lastPageIndex(loadLastPages(this.app), path, pages);
       }
     }
-    if (region) surface.showRegion(region.index, region.region);
+    if (spot) showFoundSpot(surface, spot, index);
+    else if (region) surface.showRegion(region.index, region.region);
     else if (index !== null) {
       surface.goToPage(index);
       if (highlight) {
@@ -6728,21 +6760,6 @@ export class InkView extends TextFileView {
   }
 
   // --- Where each notebook was left ---------------------------------------------
-
-  /** This device's map of where each notebook was left (vault-scoped local storage). */
-  private loadLastPages(): LastPages {
-    const raw: unknown = this.app.loadLocalStorage(LAST_PAGES_KEY);
-    if (typeof raw !== "string") return parseLastPages(null);
-    try {
-      return parseLastPages(JSON.parse(raw));
-    } catch {
-      return parseLastPages(null);
-    }
-  }
-
-  private saveLastPages(map: LastPages): void {
-    this.app.saveLocalStorage(LAST_PAGES_KEY, JSON.stringify(map));
-  }
 
   /** The page being read changed: remember it, once the reader settles. */
   private scheduleLastPage(): void {
@@ -6779,16 +6796,17 @@ export class InkView extends TextFileView {
       const mark = kept ? spotAnchor(kept) : undefined;
       boards[id] = { ...other, ...(mark ? { anchor: mark } : {}) };
     }
-    this.saveLastPages(
-      rememberPage(this.loadLastPages(), path, page.id, index, Date.now(), spot, boards),
+    saveLastPages(
+      this.app,
+      rememberPage(loadLastPages(this.app), path, page.id, index, Date.now(), spot, boards),
     );
   }
 
   /** A note was renamed or deleted: its remembered page follows it, or goes. */
   private lastPageFileMoved(from: string, to: string | null): void {
-    const map = this.loadLastPages();
+    const map = loadLastPages(this.app);
     const next = to === null ? forgetInLastPages(map, from) : renameInLastPages(map, from, to);
-    if (next !== map) this.saveLastPages(next);
+    if (next !== map) saveLastPages(this.app, next);
     const tabs = this.loadLastTabs();
     const nextTabs = to === null ? forgetTab(tabs, from) : renameInLastTabs(tabs, from, to);
     if (nextTabs !== tabs) this.saveLastTabs(nextTabs);
@@ -8239,9 +8257,10 @@ export class InkView extends TextFileView {
     const from = this.file?.path ?? "";
     const surface = this.surface;
     if (surface) {
-      const index = pageInThisNotebook(target, surface.document.pages.length, (path) =>
-        this.ownsLinkPath(path),
-      );
+      const own = (path: string): boolean => this.ownsLinkPath(path);
+      const spot = spotInThisNotebook(target, surface.document.pages, own);
+      if (spot) return showFoundSpot(surface, spot);
+      const index = pageInThisNotebook(target, surface.document.pages.length, own);
       if (index !== null) {
         surface.goToPage(index, true);
         return;
@@ -8318,7 +8337,7 @@ export class InkView extends TextFileView {
         surface.applyCommand(new SetRegion(page, id, { name, ...rect }));
         this.requestSave();
         if (read) this.recordEdits(page, read.words, title);
-        this.copyRegionLink(name);
+        pageActions.copyRegionLink(this.app, this.file, name);
       },
       "region",
     );
@@ -8340,7 +8359,7 @@ export class InkView extends TextFileView {
       item
         .setTitle(t("view.region.copyLink"))
         .setIcon("link")
-        .onClick(() => this.copyRegionLink(region.name)),
+        .onClick(() => pageActions.copyRegionLink(this.app, this.file, region.name)),
     );
     if (!this.isProtected()) {
       menu.addItem((item) =>
@@ -8386,17 +8405,6 @@ export class InkView extends TextFileView {
       },
       "region",
     ).open();
-  }
-
-  /** Copy the embed that shows frame `name` of this notebook in a note, in the vault's link style. */
-  private copyRegionLink(name: string): void {
-    const file = this.file;
-    if (!file) return;
-    const link = this.app.fileManager.generateMarkdownLink(file, "", `#${name}`);
-    void writeSystemText(link.startsWith("!") ? link : `!${link}`).then(
-      () => new Notice(t("view.region.linkCopied")),
-      () => new Notice(t("view.clipboardUnavailable")),
-    );
   }
 
   /**
@@ -9433,6 +9441,10 @@ export class InkView extends TextFileView {
       geometry: unmarginedGeometry(page),
       papers: this.paperLibrary(),
       onApplyPaper: (entry) => void this.applyPaper(entry, mode, position, ref),
+      // A board is no page: no scan is its paper (discussion #160).
+      ...(mode === "change" && here.board !== true && !this.isBoard
+        ? { onScan: () => this.scanOntoPaper(here, () => picker.close()) }
+        : {}),
       onApply: ({ backdrop, geometry }) => {
         if (mode === "add") {
           this.addTemplatePage(backdrop, geometry ?? unmarginedGeometry(page), position, ref);
@@ -9563,34 +9575,13 @@ export class InkView extends TextFileView {
     }
     let path: string;
     try {
-      const name = paperName(entry.path);
-      const shown = [
-        ...new Set(
-          surface.document.pages.flatMap((p) =>
-            p.backdrop.kind === "pdf" ? [p.backdrop.path] : [],
-          ),
-        ),
-      ].map((shownPath) => ({
-        path: shownPath,
-        size: this.app.vault.getFileByPath(shownPath)?.stat.size ?? -1,
-      }));
-      path =
-        existingCopy(shown, name, source.stat.size) ??
-        (
-          await saveImageAttachment(
-            this.app,
-            {
-              bytes: await this.app.vault.readBinary(source),
-              mime: "application/pdf",
-              ext: "pdf",
-              width: 0,
-              height: 0,
-            },
-            `${PAPER_COPY_PREFIX}${name}`,
-            note.path,
-            this.attachmentFolder("images"),
-          )
-        ).path;
+      path = await copyPaperFor(
+        this.app,
+        source,
+        surface.document.pages,
+        note.path,
+        this.attachmentFolder("images"),
+      );
     } catch (error) {
       new Notice(t("view.template.useFailed", { message: errorMessage(error) }), 8000);
       return;
@@ -10279,9 +10270,35 @@ export class InkView extends TextFileView {
     sheet.pickPhoto(Platform.isMobile);
   }
 
+  /** Change template's "Scan document" (FineNotes#443): one scan becomes the paper of `page`. */
+  private scanOntoPaper(page: Page, done: () => void): void {
+    const { file: note, surface } = this;
+    if (!note || !surface || this.isProtected() || this.refusePractice()) return;
+    openPaperScan(this.app, page, {
+      doc: () =>
+        this.file === note && this.surface === surface && !this.isProtected()
+          ? surface.document
+          : null,
+      save: (pdf) => this.saveScan(pdf, note),
+      apply: (command) => {
+        surface.applyCommand(command);
+        this.requestSave();
+        done();
+      },
+    });
+  }
+
+  /** Save a scan or a PDF beside the notebook, once: what a failed Add left is used again. */
+  private async saveScan(item: ScanItem, note: TFile, name = "Scan"): Promise<string> {
+    if (item.savedPath) return item.savedPath;
+    const [file, folder] = [scanFile(item), this.attachmentFolder("images")];
+    const to = await saveImageAttachment(this.app, file, file.name ?? name, note.path, folder);
+    return (item.savedPath = to.path);
+  }
+
   /**
    * Add page's "From a PDF or picture…" (FineNotes#443): a PDF through Import
-   * PDF's own page picker, a picture as a page of its own, both at `place`.
+   * PDF's own page picker, a picture as the page itself, both at `place`.
    * Must run inside the tap, like the scan sheet.
    */
   private addPagesFromFile(place: PagePlace): void {
@@ -10291,28 +10308,23 @@ export class InkView extends TextFileView {
       pdf: (file) =>
         this.preparePdfImport(() => file.arrayBuffer(), file.name, undefined, true, place),
       picture: async (scan, name) => {
-        if (this.file !== note || this.isProtected()) return;
-        const folder = this.attachmentFolder("images");
-        scan.savedPath = (await saveImageAttachment(this.app, scan, name, note.path, folder)).path;
-        await this.insertScans([scan], t("view.image.insert"), place);
+        const pdf = await scansAsPdf([scan], name);
+        if (this.file === note) await this.insertScans([pdf], t("view.image.insert"), place);
       },
     });
   }
 
   /**
    * Save finished scans as attachments of this note and put them in as
-   * **one** undo step: new pages after the one in view — a photo scan as a
-   * page holding its picture, a PDF as PDF-backed pages, one per PDF page
-   * (`buildScanInsert`: `AddPage` + `InsertImage` in one `CompositeCommand`).
-   * Not through `insertImageBytes`, which would push an undo step per
-   * picture and re-encode a scan that is already encoded. A single page
-   * takes a photo scan onto itself instead, and no PDF.
+   * **one** undo step: new pages after the one in view, one per scan and per
+   * PDF page, each the scan or PDF page itself (`buildScanInsert`). A single
+   * page takes a photo scan onto itself as a picture instead, and no PDF.
    *
    * A file saved before a later one failed keeps its path, so trying Add
    * again does not save it twice.
    */
   private async insertScans(
-    items: ScanItem[],
+    given: ScanItem[],
     label?: string,
     /** The page they go after (the one in view unless given), or Add page's place. */
     after?: number | PagePlace,
@@ -10322,59 +10334,36 @@ export class InkView extends TextFileView {
     // Pages are added to the notes, which are shown for it.
     this.showTab(NOTES_TAB);
     const originalSurface = this.surface;
-    const now = new Date();
-    const photos = items.filter((item) => item.kind === "image").length;
+    const name = scanFileName(new Date());
+    const items = await scansAsPages(given, name, this.isSinglePage);
+    if (this.file !== note) return false;
     const saved: SavedItem[] = [];
-    let photo = 0;
-    for (const item of items) {
-      if (item.kind === "pdf") {
-        // A single page cannot take a PDF's pages (the sheet does not offer
-        // one there); do not leave its file behind in the vault either.
-        if (this.isSinglePage) continue;
-        // Saved as it came; the source is only ever read afterwards.
-        item.savedPath ??= (
-          await saveImageAttachment(
-            this.app,
-            { bytes: item.bytes, mime: "application/pdf", ext: "pdf", width: 0, height: 0 },
-            item.name,
-            note.path,
-            this.attachmentFolder("images"),
-          )
-        ).path;
-        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages, room: item.room });
-        continue;
-      }
-      const name = scanFileName(now, photo++, photos);
-      item.savedPath ??= (
-        await saveImageAttachment(this.app, item, name, note.path, this.attachmentFolder("images"))
-      ).path;
-      saved.push({ path: item.savedPath, width: item.width, height: item.height });
-    }
+    for (const item of items) saved.push(savedScan(item, await this.saveScan(item, note, name)));
     // Read the surface again: the view may have closed while the files saved.
     const surface = this.surface;
     if (!surface || surface !== originalSurface || this.file !== note || this.isProtected())
       return false;
-    const place = typeof after === "object" ? after : undefined;
-    const ref = place?.ref ?? (typeof after === "number" ? after : surface.currentPage);
-    const insert = buildScanInsert(surface.document, ref, saved, label, place?.at);
+    // Beside a board or a picture cover, the size of the nearest page that is a page.
+    const { document: doc, currentPage } = surface;
+    const place =
+      typeof after === "number"
+        ? { ref: after, at: after + 1 }
+        : (after ?? pagePlaceFor("after", currentPage, doc.pages));
+    const insert = buildScanInsert(surface.document, place.ref, saved, label, place.at);
     const first = insert?.placed[0];
     if (!insert || !first) {
-      if (this.isSinglePage) {
-        new Notice(t("view.pdf.singleAdd"));
-      }
+      if (this.isSinglePage) new Notice(t("view.pdf.singleAdd"));
       return false;
     }
     surface.applyCommand(insert.command);
     if (insert.addedPages) surface.goToPage(first.pageIndex, true);
     if (first.imageId) surface.selectImage(first.pageId, first.imageId);
     this.requestSave();
-    if (!insert.addedPages) {
-      new Notice(t("view.scan.singlePage"));
-    }
+    if (!insert.addedPages) new Notice(t("view.scan.singlePage"));
     // A PDF's own outline becomes contents on the pages it just added.
     const added = new Set(insert.placed.map((place) => place.pageId));
     for (const item of items) {
-      if (item.kind !== "pdf" || !item.savedPath) continue;
+      if (item.kind !== "pdf" || !item.savedPath || item.fit) continue;
       const path = item.savedPath;
       const pages = surface.document.pages.filter(
         (page) => added.has(page.id) && page.backdrop.kind === "pdf" && page.backdrop.path === path,
@@ -10382,6 +10371,12 @@ export class InkView extends TextFileView {
       if (pages.length > 0) void this.addPdfOutline(surface, path, item.bytes, pages);
     }
     return true;
+  }
+
+  /** `isProtected` without a word, for what only looks (a selection, its menu). */
+  private isReadingOnly(): boolean {
+    if (this.devicePagesSyncing() || this.guard.locked || isReadOnly(this.doc)) return true;
+    return isReadOnly(this.surface?.document ?? this.doc);
   }
 
   /**

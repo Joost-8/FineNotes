@@ -50,12 +50,12 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Words:** width, thickness, size, stroke width, thin, thick, line weight
 - **Settings:** `widthPresets`, `defaultSize`
 
-### Width popover (exact width in mm, slider, reset)
+### Width popover (ten widths on a slider, typed width, reset)
 
 - **Id:** `penWidthPopover`
-- **What:** The ⌄ after the widths opens "Stroke width": a slider with a live preview on the page's own paper, a field to type the width in mm, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use.
+- **What:** The ⌄ after the widths opens "Stroke width": a slider over ten widths, 1 (thinnest) to 10 (thickest), with a live preview on the page's own paper, the number as a field, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use. Typing 4.5 gives a width between two numbers, and up to 13 a broader one.
 - **Where:** Toolbar › Pen › pen options pill › ⌄ after widths ("More widths") › Stroke width
-- **Words:** exact width, millimetres, mm, more widths, width slider, reset widths, custom width
+- **Words:** exact width, millimetres, mm, width number, 1 to 10, more widths, width slider, reset widths, custom width
 - **Settings:** `widthPresets`
 - **Tip:** `widthMm`
 
@@ -272,7 +272,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Eraser size
 
 - **Id:** `eraserSize`
-- **What:** Three size presets drawn as eraser footprints; the ⌄ opens a slider with preview and a reset to default sizes. A preset keeps the size the slider gave it.
+- **What:** Three size presets drawn as eraser footprints; the ⌄ opens a slider from 1 (smallest) to 10 (largest) with preview and a reset to default sizes. A preset keeps the size the slider gave it.
 - **Where:** Toolbar › Eraser › pill › size buttons / ⌄ (Eraser size)
 - **Words:** eraser size, big eraser, small eraser, eraser width
 - **Seen as:** eraser size does not stay, eraser size resets, custom eraser size lost
@@ -601,7 +601,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Add page
 
 - **Id:** `addPage`
-- **What:** The Add page popover: Before / After / Last page, the Recent templates (keep the current page's size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF's pages through Import PDF, or a picture on a page of its own) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page's ⌄ › Add page before / Add page after.
+- **What:** The Add page popover: Before / After / Last page, the Recent templates (keep the current page's size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF's pages through Import PDF, or a picture as the page itself) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page's ⌄ › Add page before / Add page after.
 - **Where:** Toolbar › Add page (+); page sidebar › + Add page; page sidebar › a page's ⌄ › Add page before / after.
 - **Words:** add page, new page, insert page, blank page, template, extra page, page before, page after, append page, scan, picture as page, image as page, PDF as page
 - **Commands:** `add-board`
@@ -825,7 +825,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Notes:** (uses browser full screen where available; iPad hides chrome instead)
 - **Words:** present, presentation, slideshow, slides, projector
 
-### Dark pages / Light pages, Dark PDF pages
+### Dark pages, Dark PDF pages
 
 - **Id:** `moreDarkPages`
 - **What:** Quick switch for dark or light pages. While dark, "Dark PDF pages" decides whether PDF pages turn dark too.

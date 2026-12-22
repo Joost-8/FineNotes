@@ -115,8 +115,11 @@ describe("pointHandles", () => {
       x: handles.at[middle * 2],
       y: handles.at[middle * 2 + 1] + 30,
     })!;
-    expect(moved.pts.slice(0, 2)).toEqual(arc.slice(0, 2));
-    expect(moved.pts.slice(-3, -1)).toEqual(arc.slice(-3, -1));
+    expect(moved.pts[0]).toBeCloseTo(arc[0], 6);
+    expect(moved.pts[1]).toBeCloseTo(arc[1], 6);
+    expect(moved.pts[moved.pts.length - 3]).toBeCloseTo(arc[arc.length - 3], 6);
+    expect(moved.pts[moved.pts.length - 2]).toBeCloseTo(arc[arc.length - 2], 6);
+    expect(moved.kind).toBe("arc");
   });
 
   it("none for handwriting, a dot, or more corners than a star", () => {
