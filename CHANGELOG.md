@@ -10,6 +10,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Find and replace in text notes.** The search field (Ctrl+F or Cmd+F) lights every place the note holds the words, in tables and handwriting too, with a count and arrows; Replace changes one or all of them.
+- **Scribble to erase in text notes**, as in a notebook, with the same switch. A shape you hold the pen still on now follows the pen until you lift it, too.
+- **Change a drawing in a text note after you drew it.** The pen's palette has a lasso: draw a loop round some ink, or tap a stroke, to move, size, recolour, copy or delete it. A shape has handles on its sides, a line or an arrow on its ends.
 - **More than one line in a table's cell.** Shift+Return, or the button over the table, starts a new line in a text note's cell. The file keeps it as `<br>`, which Obsidian shows as a line break.
 - **Heading 4, 5 and 6 in text notes.** The chevron beside Subheading in the Aa menu opens them, or type `#### ` at the start of a line.
 - **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one, and three backticks again to end it. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
@@ -28,6 +31,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Search reads the tables in your text notes**, not only the lines around them.
 - **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
 - **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.
 - **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.

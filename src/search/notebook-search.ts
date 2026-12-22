@@ -265,6 +265,20 @@ export function matchText(text: string, query: string, phrase: boolean): TextSpa
   }));
 }
 
+/**
+ * Whether `text` from `start` to `end` is the query as typed: capitals and
+ * accents aside, the same letters and the same marks between its words (any
+ * run of spaces is one). Looser matches are good for finding, not for
+ * replacing. A space typed before or after it asks for the end of a word there.
+ */
+export function isAsTyped(text: string, { start, end }: TextSpan, query: string): boolean {
+  const plain = (s: string): string => fold(s).text.trim().replace(/\s+/g, " ");
+  if (plain(text.slice(start, end)) !== plain(query)) return false;
+  const inWord = (c: string | undefined): boolean => c !== undefined && /[\p{L}\p{N}]/u.test(c);
+  if (/^\s/.test(query) && inWord(text[start - 1])) return false;
+  return !(/\s$/.test(query) && inWord(text[end]));
+}
+
 /** Whether a page holds the query as a phrase, in any one of its texts. */
 export function holdsPhrase(page: PageText | undefined, query: string): boolean {
   const re = phraseOf(query);

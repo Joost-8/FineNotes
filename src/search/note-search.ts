@@ -24,8 +24,7 @@ import {
 export function notePageText(note: TextNote): PageText {
   const sources: PageSource[] = [];
   const typed = note.blocks
-    .filter((block) => block.type === "text")
-    .map(blockText)
+    .flatMap((block) => (block.type === "table" ? block.rows.flat() : [blockText(block)]))
     .filter((line) => line.trim() !== "")
     .join("\n");
   if (typed) sources.push({ kind: "text", text: typed });
@@ -61,11 +60,14 @@ function readingHolds(reading: string, term: string): boolean {
  * the note holds it as one, else word by word. A section counts when its
  * reading holds every word.
  */
-export function noteHits(note: TextNote, query: string): NoteHits {
+export function noteHits(
+  note: TextNote,
+  query: string,
+  phrase = noteHoldsPhrase(note, query),
+): NoteHits {
   const terms = queryTerms(query);
   const hits: NoteHits = { text: [], ink: [] };
   if (terms.length === 0) return hits;
-  const phrase = holdsPhrase(notePageText(note), query);
   note.blocks.forEach((block, index) => {
     if (block.type === "text") {
       for (const span of matchText(blockText(block), query, phrase)) {
@@ -77,6 +79,21 @@ export function noteHits(note: TextNote, query: string): NoteHits {
     }
   });
   return hits;
+}
+
+/**
+ * Whether one line or cell of the note holds the query as a phrase. Asked of
+ * each by itself: words on either side of a line's end are no phrase to light.
+ */
+export function noteHoldsPhrase(note: TextNote, query: string): boolean {
+  // The whole note at once is the quick way to say no.
+  if (!holdsPhrase(notePageText(note), query)) return false;
+  return note.blocks.some((block) => {
+    if (block.type === "table") {
+      return block.rows.some((row) => row.some((cell) => matchText(cell, query, true).length > 0));
+    }
+    return block.type === "text" && matchText(blockText(block), query, true).length > 0;
+  });
 }
 
 /** Hits with the note in use first, as found, then the rest in their order. */
