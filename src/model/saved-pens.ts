@@ -14,7 +14,8 @@
 import { SIZES } from "../constants";
 import { t } from "../i18n/translate";
 import { parseHexColor } from "./colors";
-import { FINE_PEN_MIN, chosenWidth, widthStops } from "./pen-widths";
+import { FINE_PEN_MIN, MAX_PEN_WIDTH, chosenWidth } from "./pen-widths";
+import { scaleFor, widthNumber } from "./width-scale";
 import {
   LASER_DEFAULT_WIDTH,
   LASER_PEN,
@@ -23,7 +24,6 @@ import {
   savedLaserLabel,
   savedLaserOf,
 } from "./saved-laser";
-import { formatMm, mmToPage, pageToMm } from "./units";
 
 /** The pen types, as `toolbar.ts` names them. */
 export const SAVED_PEN_TYPES = ["fountain", "ball", "brush", "calligraphy", "highlighter"] as const;
@@ -94,19 +94,9 @@ export function inkPenOf(value: unknown): InkPen | null {
 export const MAX_SAVED_PENS = 8;
 
 /**
- * The widest width that can be typed in, in mm. The presets stop at 12 page
- * px (2.5 mm); a highlighter is drawn four times its width, so 5 mm is a
- * very fat marker already.
- */
-export const MAX_PEN_MM = 5;
-
-/** The widest width, in page px. */
-export const MAX_PEN_WIDTH = Math.round(mmToPage(MAX_PEN_MM) * 100) / 100;
-
-/**
  * The saved pens a fresh install has, as the issue asked: 1 blue, 2 red,
  * 3 green, 4 a second blue, broader, and 8 a highlighter. The widths are
- * presets (`SIZES`): 2 page px is 0.41 mm, the issue's own "default stroke".
+ * presets (`SIZES`): 2 page px, 0.41 mm, is the issue's own "default stroke".
  */
 export const DEFAULT_SAVED_PENS: readonly SavedPen[] = [
   { type: "ball", color: "#1971c2", size: 2, id: "pen1" },
@@ -253,53 +243,20 @@ export function editSavedPen(
 }
 
 /**
- * A width typed in mm (`0.3`, `0,3`, `0.3 mm`) as page px to a hundredth,
- * as a stroke stores it; `null` while the text is not a width between the
- * thinnest pen and {@link MAX_PEN_MM}. Out of range is refused rather than
- * clamped: a clamped number would be a width nobody typed.
- *
- * The mm are the ink's on the page: with a pen type's multiplier `scale`
- * (a highlighter's 4), typing 4 mm sets the width that draws a 4 mm band.
- * What is stored stays the width before the multiplier, so saved pens and
- * strokes do not change; only the number people see and type does.
+ * A chosen width as the number a pen type shows for it. `type` may be a
+ * tool ("Start with" opens on one): any but the highlighter is on the pens'.
  */
-export function widthFromMm(text: string, scale = 1): number | null {
-  const match = /^\s*(\d+(?:[.,]\d*)?|[.,]\d+)\s*(?:mm)?\s*$/i.exec(text);
-  if (!match || !(scale > 0)) return null;
-  const mm = Number(match[1].replace(",", "."));
-  // A slider stop, as the field shows it, reads back as that stop: two
-  // decimals of mm through a 1.8x brush would drift 3 to 3.01.
-  const shown = mm.toFixed(2);
-  const stop = widthStops(SIZES, true).find((w) => mmText(w, scale) === shown);
-  if (stop !== undefined) return stop;
-  const width = Math.round((mmToPage(mm) / scale) * 100) / 100;
-  return isPenWidth(width) ? width : null;
+export function penWidthNumber(tool: string, size: number): string {
+  const floor = tool === "highlighter" ? HIGHLIGHTER_MIN_WIDTH : 0;
+  return widthNumber(scaleFor(tool), chosenWidth(size, floor));
 }
 
-/**
- * A width in page px, before the multiplier `scale`, as the mm field shows
- * it: the ink's width on the page, two decimals, no unit.
- */
-export function mmText(width: number, scale = 1): string {
-  return pageToMm(width * scale).toFixed(2);
-}
-
-/**
- * The width a note opens with (settings' "Start with"), as the ink it lays
- * down with the tool it opens with: "0.62 mm" for the pen, four times that
- * for the highlighter. Any other tool opens on the pen's width.
- */
-export function defaultWidthText(tool: string, size: number): string {
-  const type: SavedPenType = tool === "highlighter" ? "highlighter" : "fountain";
-  return formatMm(laidWidth({ type, color: "#000000", size }));
-}
-
-/** What a pen is called in a list, by the width of its ink: "Highlighter, 4.10 mm". */
+/** What a pen is called in a list, by its width's number: "Highlighter, width 6". */
 export function savedPenLabel(pen: SavedPen): string {
   if (pen.type === LASER_PEN) return savedLaserLabel(pen);
   return t("toolbar.savedPen.label", {
     name: SAVED_PEN_NAMES[pen.type],
-    mm: mmText(pen.size, SAVED_PEN_SCALE[pen.type]),
+    number: penWidthNumber(pen.type, pen.size),
   });
 }
 

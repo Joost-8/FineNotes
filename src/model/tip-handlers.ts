@@ -148,10 +148,11 @@ export const TIP_HANDLERS = {
   // Find and link.
   homeSearch: [`${HOME}#fillPageHits`],
   copyPageLink: [`${VIEW}#copyPageLink`],
+  spotLink: [`${SURFACE}#linkable`, "src/view/spot-links.ts#copySpotLink"],
   linkTo: [`${VIEW}#linkInk`],
   inkLink: [`${VIEW}#offerHandwrittenLinks`, `${SURFACE}#openLinkAt`],
   embedPages: ["src/view/page-embed.ts#PageEmbeds"],
-  frameEmbed: [`${VIEW}#addRegion`, `${VIEW}#copyRegionLink`],
+  frameEmbed: [`${VIEW}#addRegion`, "src/view/page-actions.ts#copyRegionLink"],
   pdfLinks: [`${SURFACE}#followPdfLink`],
   learnWriting: ["src/main.ts#learn-handwriting", "src/view/learn-window.ts#LearnWindow"],
 

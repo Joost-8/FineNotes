@@ -6,41 +6,37 @@
  *   New pen                                   ✕
  *   [ ~~~~ the stroke, in its ink, on paper ~~~~ ]
  *   (fountain) (ball) (brush) (calligraphy) (highlighter) (laser)
- *   ───────────●──────────────          [0.41] mm
+ *   ───────────●──────────────             [4]
  *   ● ● ● ● ● ● ●   (the colour picker every colour choice opens)
  *   Same as pen 3                (only while it is)
  *                               [Cancel] [Add]
  *
- * A laser (FineNotes#374) has four widths and no mm, its Hold switch where
- * the mm field is, and its glowing trail in the preview.
+ * A laser (FineNotes#374) has four widths and no field, its Hold switch where
+ * the field is, and its glowing trail in the preview.
  *
  * It hands the pen back; the settings tab saves it.
  */
 
 import { type App, Modal } from "obsidian";
-import { SIZES } from "../constants";
 import { t } from "../i18n/translate";
 import { relativeLuminance } from "../model/cover";
-import { nearestStop, widthStops } from "../model/pen-widths";
 import {
   SAVED_PEN_NAMES,
-  SAVED_PEN_SCALE,
   SAVED_PEN_TYPES,
   type SavedPen,
   duplicateIndex,
-  mmText,
   savedPenLabel,
-  widthFromMm,
   withPenType,
 } from "../model/saved-pens";
-import { LASER_PEN, LASER_WIDTHS } from "../model/saved-laser";
+import { LASER_PEN } from "../model/saved-laser";
+import { scaleFor, typedWidth, widthNumber } from "../model/width-scale";
 import { renderColorPicker } from "./color-picker";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
 import { penGlyph } from "./pen-glyph-svg";
 import { laserHoldSwitch, savedPenSample } from "./laser-pen-ui";
 import { dragRange } from "./range-drag";
-import { syncRangeFill } from "./range-fill";
+import { WidthRange } from "./width-range";
 
 export interface SavedPenModalOptions {
   /** The pen the dialog starts from: the one being changed, or a draft for a new one. */
@@ -116,44 +112,34 @@ export class SavedPenModal extends Modal {
     });
     dragRange(range);
     range.setAttribute("aria-label", t("toolbar.savedPen.width"));
-    range.min = "0";
-    range.step = "1";
+    const steps = new WidthRange(range);
     const readout = widthRow.createDiv({ cls: "goodobsidian-width-readout" });
     const field = readout.createEl("input", {
-      cls: "goodobsidian-width-field goodobsidian-pen-modal-mm",
+      cls: "goodobsidian-width-field goodobsidian-pen-modal-number",
       type: "text",
     });
     field.setAttribute("inputmode", "decimal");
     field.setAttribute("enterkeyhint", "done");
     field.setAttribute("autocomplete", "off");
     field.setAttribute("spellcheck", "false");
-    field.setAttribute("aria-label", t("toolbar.savedPen.widthMm"));
-    readout.createSpan({ cls: "goodobsidian-width-unit", text: "mm" });
+    field.setAttribute("aria-label", t("toolbar.savedPen.width"));
     this.keyboard.watch(field, widthRow);
     const syncHold = laserHoldSwitch(widthRow, () => {
       this.pen = { ...this.pen, hold: this.pen.hold === false };
       show();
     });
-    /** The slider's stops for the type in hand: the pens go finer than the highlighter. */
-    const stops = (): number[] =>
-      this.pen.type === LASER_PEN
-        ? [...LASER_WIDTHS]
-        : widthStops(SIZES, this.pen.type !== "highlighter");
     range.addEventListener("input", () => {
-      const width = stops()[Number(range.value)];
-      if (width === undefined) return;
-      this.pen = { ...this.pen, size: width };
+      this.pen = { ...this.pen, size: steps.width() };
       show();
     });
     const typed = (): void => {
       if (this.pen.type === LASER_PEN) return;
-      // The mm are the ink's: a highlighter's band, its width times 4.
-      const scale = SAVED_PEN_SCALE[this.pen.type];
-      const width = widthFromMm(field.value, scale);
+      const scale = scaleFor(this.pen.type);
+      const width = typedWidth(scale, field.value, this.pen.size);
       field.toggleClass("is-invalid", width === null);
       if (width === null) return;
       this.pen = withPenType({ ...this.pen, size: width }, this.pen.type);
-      field.value = mmText(this.pen.size, scale);
+      field.value = widthNumber(scale, this.pen.size);
       show();
     };
     field.addEventListener("change", typed);
@@ -221,16 +207,11 @@ export class SavedPenModal extends Modal {
         button.toggleClass("is-active", on);
         button.setAttribute("aria-checked", String(on));
       }
-      const all = stops();
-      range.max = String(all.length - 1);
-      range.value = String(nearestStop(all, pen.size));
-      syncRangeFill(range);
+      const number = steps.show(scaleFor(pen.type), pen.size);
       readout.toggleClass("is-hidden", laser);
       syncHold(pen.hold !== false);
       widthRow.toggleClass("is-laser", laser);
-      if (pen.type !== LASER_PEN && body.ownerDocument.activeElement !== field) {
-        field.value = mmText(pen.size, SAVED_PEN_SCALE[pen.type]);
-      }
+      if (!laser && body.ownerDocument.activeElement !== field) field.value = number;
       field.removeClass("is-invalid");
       const same = duplicateIndex(this.options.pens, pen, index ?? -1);
       hint.setText(same >= 0 ? t("toolbar.savedPen.sameAs", { number: same + 1 }) : "");

@@ -97,6 +97,44 @@ describe("ExplorerFolderNotebooks", () => {
     expect(view.sorts).toBe(2);
   });
 
+  it("lists a notebook's folder among the files, in the explorer's order", () => {
+    const at = (path: string, mtime: number) => {
+      const file = new TFile(path);
+      file.stat.mtime = mtime;
+      return file;
+    };
+    const maths = folder("Maths", [at("Maths/Maths.notebook.md", 2)]);
+    const work = folder("Work");
+    const apple = at("Apple.md", 1);
+    const zoo = at("Zoo.md", 3);
+    const view = Object.assign(new Explorer(), { sortOrder: "alphabetical" });
+    const explorer = new ExplorerFolderNotebooks(host);
+    explorer.sync([view], true);
+    const byNames = folder("/", [maths, work, apple, zoo]);
+    const newestFirst = folder("/", [maths, work, zoo, apple]);
+    const asObsidian = ["Maths", "Work", "Apple.md", "Zoo.md"];
+    expect(names(view.getSortedFolderItems(byNames))).toEqual([
+      "Work",
+      "Apple.md",
+      "Maths",
+      "Zoo.md",
+    ]);
+    // The order is read at each sort, and the notebook file's time decides.
+    view.sortOrder = "byModifiedTime";
+    expect(names(view.getSortedFolderItems(newestFirst))).toEqual([
+      "Work",
+      "Zoo.md",
+      "Maths",
+      "Apple.md",
+    ]);
+    // An order Obsidian does not have, and the setting off: its own list.
+    view.sortOrder = "manual";
+    expect(names(view.getSortedFolderItems(byNames))).toEqual(asObsidian);
+    view.sortOrder = "alphabetical";
+    explorer.sync([view], false);
+    expect(names(view.getSortedFolderItems(byNames))).toEqual(asObsidian);
+  });
+
   it("reveals the folder when the hidden notebook is the active file", () => {
     const revealed: unknown[] = [];
     const scrolledTo: unknown[] = [];

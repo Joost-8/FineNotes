@@ -1,10 +1,7 @@
 /**
- * The stroke-width slider's stops (FineNotes#7: "allow values below
- * 0.44 mm"). Above the thinnest preset the slider moves in half page px, as
- * it always has. The pens can also go below it, to {@link FINE_PEN_MIN_MM},
- * in steps fine enough that each one is a visible change. The highlighter
- * cannot: a hairline highlight is no highlight, and it is drawn four times
- * the width anyway.
+ * The ends of the pens' widths (FineNotes#7: "allow values below 0.44 mm";
+ * FineNotes#24: a width of your own). The steps between them, and the
+ * numbers they are shown as, are in `width-scale.ts`.
  *
  * Why 0.2 mm: measured on canvas, a line narrower than about one device
  * pixel is drawn grey, not ink-coloured. 0.2 mm is 1.5 device px on an iPad
@@ -16,36 +13,26 @@
 
 import { mmToPage } from "./units";
 
-/** The thinnest pen the slider reaches, in mm. */
+/** The thinnest pen, in mm. */
 export const FINE_PEN_MIN_MM = 0.2;
 
-/** The fine stops below the presets, in mm. */
-const FINE_STOPS_MM = [0.2, 0.25, 0.3, 0.35];
-
-/** The slider's step above the presets' minimum, in page px. */
-const COARSE_STEP = 0.5;
+/**
+ * The widest width that can be typed in, in mm. The presets stop at 12 page
+ * px (2.5 mm); a highlighter is drawn four times its width, so 5 mm is a
+ * very fat marker already.
+ */
+export const MAX_PEN_MM = 5;
 
 /** `mm` as page px, to a hundredth: what a stroke stores. */
-function fineWidth(mm: number): number {
+function penWidth(mm: number): number {
   return Math.round(mmToPage(mm) * 100) / 100;
 }
 
 /** The thinnest pen width in page px. */
-export const FINE_PEN_MIN = fineWidth(FINE_PEN_MIN_MM);
+export const FINE_PEN_MIN = penWidth(FINE_PEN_MIN_MM);
 
-/**
- * Every width the slider stops at, thinnest first: the fine stops when
- * `fine` (the pens), then from the thinnest preset to the widest in half px.
- */
-export function widthStops(presets: readonly number[], fine: boolean): number[] {
-  const low = Math.min(...presets);
-  const high = Math.max(...presets);
-  const stops = fine ? FINE_STOPS_MM.map(fineWidth).filter((width) => width < low) : [];
-  for (let width = low; width <= high + 1e-9; width += COARSE_STEP) {
-    stops.push(Math.round(width * 100) / 100);
-  }
-  return stops;
-}
+/** The widest width, in page px. */
+export const MAX_PEN_WIDTH = penWidth(MAX_PEN_MM);
 
 /** The stop nearest `width` (the slider's thumb for a width set elsewhere). */
 export function nearestStop(stops: readonly number[], width: number): number {
