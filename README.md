@@ -371,7 +371,9 @@ chosen after a box is done. While you type, the red bin deletes the box.
 
 - **Scan document:** photograph a sheet of paper, drag the corners onto it if
   needed, choose **Colour**, **Greyscale** or **Black & white**, and tap **Add
-  page**. **Next page** scans several at once.
+  page**. The scan is the page itself, as wide as your other pages. **Next
+  page** scans several at once. To put a scan under what you already wrote,
+  use **⋯ › Change template › + › Scan document**.
 - **Insert PDF** (beside **Insert image** on the toolbar): choose **From files**
   or **From vault**, then **All pages** or **Selected pages** and a
   range such as `1-3, 5` (or `5, 3-1` to change the order).

@@ -1056,6 +1056,7 @@ function normalizeBackdrop(raw: unknown): Backdrop {
         page: Math.max(0, Math.round(num(b.page, 0))),
         ...(b.annotations === false ? { annotations: false as const } : {}),
         ...(b.template === true ? { template: true as const } : {}),
+        ...(b.scan === true ? { scan: true as const } : {}),
         ...normalizeFrame(b.frame),
         ...normalizeSheet(b.sheet, b.frame),
         ...normalizeMarginPaper(b.marginPaper, b.frame, b.marginSpacing),

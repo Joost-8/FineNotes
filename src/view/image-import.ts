@@ -33,6 +33,7 @@ import {
   pngMayHaveAlpha,
   sniffImageMime,
 } from "../canvas/image-raster";
+import { noteOwnPdf } from "../model/pdf-share-import";
 
 /** A picture ready to be saved: its bytes, format and pixel size. */
 export interface PreparedImage {
@@ -300,6 +301,7 @@ export async function saveImageAttachment(
       // Created meanwhile (or by getAvailablePathForAttachment itself).
     }
   }
+  noteOwnPdf(path);
   return app.vault.createBinary(path, prepared.bytes);
 }
 

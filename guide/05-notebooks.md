@@ -245,7 +245,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Choose or change a page's template
 
 - **Id:** `changeTemplate`
-- **What:** The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates. Apply changes only that page; a page's margin is kept.
+- **What:** The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept.
 - **Where:** More (⋯) › Change template; page sidebar › ⌄ › Change template
 - **Words:** change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size
 - **Tip:** `lineSpacing`
@@ -573,8 +573,8 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Scan paper into pages
 
 - **Id:** `scanDocument`
-- **What:** Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. On an older single page the scan goes onto it.
-- **Where:** Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; command palette "Scan document into this notebook"
+- **What:** Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. Each scan is the page itself, as wide as the page beside it. From Change template, one scan replaces the paper of that page and the ink stays. On an older single page the scan goes onto it as a picture.
+- **Where:** Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; More (⋯) › Change template › + › Scan document; command palette "Scan document into this notebook"
 - **Notes:** camera opens on iPad/phone, a file picker for a photo on a computer
 - **Words:** scan, document scanner, camera, photograph page, scan worksheet, CamScanner
 - **Settings:** `imagesFolder`

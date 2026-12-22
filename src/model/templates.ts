@@ -507,7 +507,9 @@ export function paperPageFor(pages: readonly Page[], index: number): Page | unde
     pages,
     index,
     (page) =>
-      page.board !== true && (page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)),
+      page.board !== true &&
+      !isScanPage(page) &&
+      (page.backdrop.kind === "pdf" || !isCoverRuling(page.backdrop.kind)),
   );
 }
 
@@ -523,12 +525,18 @@ export function shapePageFor(pages: readonly Page[], index: number): Page | unde
     index,
     (page) =>
       page.board !== true &&
+      !isScanPage(page) &&
       !(
         page.backdrop.kind !== "pdf" &&
         isCoverRuling(page.backdrop.kind) &&
         page.images.length > 0
       ),
   );
+}
+
+/** A scan or picture that is the page: it has the picture's shape and no paper to repeat. */
+function isScanPage(page: Page): boolean {
+  return page.backdrop.kind === "pdf" && page.backdrop.scan === true;
 }
 
 /** Page `index` when it is `fit`, else the nearest that is (the one after first). */

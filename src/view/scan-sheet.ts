@@ -8,7 +8,7 @@
  * In a notebook, "Next page" keeps the current scan and opens the camera for
  * another; Add then puts them all in, in order, as one undo step (the host
  * does that — see `buildScanInsert`). A single page takes one scan onto
- * itself.
+ * itself; from Change template one scan becomes the page's paper.
  *
  * The corners start where `initialCorners` finds the page, or 6 % in from
  * the photo's edges when it is not confident. While a corner moves, the
@@ -51,6 +51,8 @@ export interface ScanSheetHost {
    * that page.
    */
   multiPage: boolean;
+  /** The scan replaces a page's paper (Change template): the button says Apply. */
+  replaces?: boolean;
   /**
    * Save the scans and put them in the notebook as one undo step. Resolves
    * true once they are in; false or a rejection leaves the sheet open with
@@ -679,11 +681,13 @@ export class ScanSheet extends Modal {
     const count = ready + (usable ? 1 : 0);
     this.addButton.disabled = this.busy || count === 0;
     this.addLabel.setText(
-      !this.host.multiPage
-        ? t("notebooks.scan.addToPage")
-        : count > 1
-          ? t("notebooks.scan.addPages", { count })
-          : t("notebooks.scan.addPage"),
+      this.host.replaces
+        ? t("notebooks.picker.apply")
+        : !this.host.multiPage
+          ? t("notebooks.scan.addToPage")
+          : count > 1
+            ? t("notebooks.scan.addPages", { count })
+            : t("notebooks.scan.addPage"),
     );
   }
 }

@@ -69,6 +69,8 @@ export interface PdfScan {
   savedPath?: string;
   /** Room to write notes in on each page, chosen in Import PDF. */
   room?: RoomChoice;
+  /** Scans or a picture made into a PDF: its pages are as wide as the notebook's. */
+  fit?: "width";
 }
 
 /** Photo scans or imported PDF pages handed to the shared insertion path. */

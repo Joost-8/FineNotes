@@ -38,8 +38,11 @@ extracted from the matching section of this file by `release.yml`.
 
 - **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
 
+- **Scan paper in Change template** (#443): the + beside My templates has Scan document. The scan becomes the paper of the page you are on, and what you wrote on it stays.
+
 ### Changed
 
+- **A scan or picture is the page itself** (#443): from Add page, Insert image › Scan document or the command, it fills a page as wide as the page beside it, whatever its size, instead of lying on a blank page with a margin. Scans added before stay as they are.
 - **Pen options fit a narrow window**: the bar wraps onto a second row, so the widths and colours stay in reach.
 - **Clearer menus**: the colour picker ticks the chosen colour and has two more greys, ⋯ shows a switch for what is on or off, Add page suggests other papers when you have few recent ones, and the Welcome is easier to read.
 - **Search reads the tables in your text notes**, not only the lines around them.
@@ -80,6 +83,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **Adding a PDF to a page no longer asks for a notebook folder** on a phone or tablet: a PDF put into a notebook could be taken for one shared to Obsidian.
 - The template picker's **Cancel** and **Apply** buttons are no longer cut off at the bottom of the dialog on a lower screen.
 - **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.

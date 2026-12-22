@@ -7,7 +7,7 @@
  */
 
 import { type App, FuzzySuggestModal, Notice, type TFile, normalizePath } from "obsidian";
-import { picturePdf, rgbFromRgba } from "../import/image-pdf";
+import { picturePdf } from "../import/image-pdf";
 import type { Backdrop, PageGeometry } from "../model/document";
 import {
   PAPER_DESIGN_EXTENSION,
@@ -29,8 +29,9 @@ import {
   paperName,
   papersFolderOf,
 } from "../model/paper-library";
-import { imageMimeOf, loadImage, pickImageFile, releaseCanvas } from "./image-import";
+import { pickImageFile } from "./image-import";
 import { measurePdfPages } from "./pdf-pages";
+import { readPicture } from "./picture-pages";
 import type { PaperLibraryHost } from "./template-picker";
 import { ConfirmModal } from "./template-ui";
 import { t, tn } from "../i18n/translate";
@@ -52,8 +53,6 @@ export function templateNamesIn(app: App, templateFolder: string): Set<string> {
 
 /** What the system file picker offers. */
 const ACCEPT = "application/pdf,image/png,image/jpeg,image/webp";
-/** A picture's longest side in the PDF, in pixels: sharp on any iPad, never huge. */
-const MAX_PICTURE_SIDE = 3000;
 /** The width previews are drawn at, in page px: only the shape matters. */
 const PREVIEW_PAGE_WIDTH = 600;
 
@@ -265,7 +264,8 @@ export class VaultPaperLibrary implements PaperLibraryHost {
       if (bytes.byteLength > MAX_PAPER_BYTES) throw new Error(t("notebooks.library.tooLarge"));
       const kind = paperFileKind(new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 16)));
       if (!kind) throw new Error(t("notebooks.library.wrongKind"));
-      const pdf = kind === "pdf" ? new Uint8Array(bytes) : await pictureAsPdf(bytes, label);
+      const pdf =
+        kind === "pdf" ? new Uint8Array(bytes) : picturePdf(await readPicture(bytes, label));
       const pages = await measurePdfPages(pdf.slice().buffer, name);
       if (pages.length === 0) throw new Error(t("notebooks.library.noPages"));
       const folder = this.folder;
@@ -289,44 +289,6 @@ export class VaultPaperLibrary implements PaperLibraryHost {
       const path = normalizePath(`${folder}/${n === 1 ? stem : `${stem} ${n}`}.${ext}`);
       if (!this.app.vault.getAbstractFileByPath(path)) return path;
     }
-  }
-}
-
-/** A picture as a one-page PDF: a photo as JPEG, anything else as exact pixels. */
-async function pictureAsPdf(bytes: ArrayBuffer, label: string): Promise<Uint8Array> {
-  const mime = imageMimeOf(bytes, label);
-  const loaded = await loadImage(bytes, mime);
-  const k = Math.min(1, MAX_PICTURE_SIDE / Math.max(loaded.width, loaded.height));
-  const width = Math.max(1, Math.round(loaded.width * k));
-  const height = Math.max(1, Math.round(loaded.height * k));
-  const canvas = createEl("canvas");
-  try {
-    canvas.width = width;
-    canvas.height = height;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error(t("notebooks.library.cannotDraw"));
-    // See-through parts land on white, as on paper.
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, width, height);
-    ctx.drawImage(loaded.img, 0, 0, width, height);
-    if (mime === "image/jpeg") {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, "image/jpeg", 0.92),
-      );
-      if (blob) {
-        return picturePdf({
-          width,
-          height,
-          data: new Uint8Array(await blob.arrayBuffer()),
-          format: "jpeg",
-        });
-      }
-    }
-    const rgb = rgbFromRgba(ctx.getImageData(0, 0, width, height).data);
-    return picturePdf({ width, height, data: rgb, format: "rgb" });
-  } finally {
-    loaded.release();
-    releaseCanvas(canvas);
   }
 }
 

@@ -4,10 +4,8 @@ import {
   SCAN_MARGIN,
   buildScanInsert,
   pdfPageGeometry,
-  scanBackdrop,
   scanFileName,
   scanImageBox,
-  scanPageGeometry,
 } from "../../src/model/scan-commands";
 
 const A4 = { width: 1024, height: 1448 };
@@ -48,24 +46,6 @@ describe("pdfPageGeometry", () => {
   });
 });
 
-describe("scanPageGeometry", () => {
-  it("keeps the current page's size, turned to the scan's orientation", () => {
-    expect(scanPageGeometry(A4, { width: 1500, height: 2000 })).toEqual(A4);
-    expect(scanPageGeometry(A4, { width: 2000, height: 1500 })).toEqual({
-      width: 1448,
-      height: 1024,
-    });
-    expect(scanPageGeometry({ width: 1448, height: 1024 }, { width: 900, height: 1300 })).toEqual(
-      A4,
-    );
-    expect(scanPageGeometry(A4, { width: 800, height: 800 })).toEqual(A4);
-  });
-
-  it("returns a copy, never the page's own geometry object", () => {
-    expect(scanPageGeometry(A4, { width: 1, height: 2 })).not.toBe(A4);
-  });
-});
-
 describe("scanImageBox", () => {
   it("fills the page inside the margin, aspect kept, centred", () => {
     const m = 1024 * SCAN_MARGIN;
@@ -87,22 +67,6 @@ describe("scanImageBox", () => {
   });
 });
 
-describe("scanBackdrop", () => {
-  it("is blank paper in the notebook's paper colour", () => {
-    const doc = notebook();
-    expect(scanBackdrop(doc, 1)).toEqual({ kind: "blank", paperColor: "#fdf6e3" });
-    expect(scanBackdrop(doc, 0)).toEqual({ kind: "blank" });
-  });
-
-  it("never repeats a PDF or a cover", () => {
-    const doc = notebook(2);
-    doc.pages[0].backdrop = { kind: "pdf", path: "a.pdf", page: 0 };
-    doc.pages[1].backdrop = { kind: "cover-plain", paperColor: "#123456" };
-    expect(scanBackdrop(doc, 0)).toEqual({ kind: "blank" });
-    expect(scanBackdrop(doc, 1)).toEqual({ kind: "blank" });
-  });
-});
-
 describe("buildScanInsert", () => {
   const scans = [
     { path: "Scan 1.jpg", width: 1448, height: 2048 },
@@ -110,44 +74,52 @@ describe("buildScanInsert", () => {
     { path: "Scan 3.png", width: 1400, height: 2000 },
   ];
 
-  it("adds each scan as a new page after the current one, in order", () => {
+  /** What the view makes of three photos scanned in one go. */
+  const session = {
+    kind: "pdf" as const,
+    path: "Scan 1.pdf",
+    pages: scans.map(({ width, height }) => ({ width, height })),
+    fit: "width" as const,
+  };
+
+  it("makes each scan the page itself, as wide as the page beside it (FineNotes#443)", () => {
     const doc = notebook();
-    const insert = buildScanInsert(doc, 1, scans)!;
+    const before = snapshot(doc);
+    const insert = buildScanInsert(doc, 1, [session])!;
     insert.command.apply(doc);
     expect(insert.addedPages).toBe(true);
     expect(doc.pages.map((p) => p.id)).toEqual(["p1", "p2", "p4", "p5", "p6", "p3"]);
-    expect(insert.placed.map((p) => p.pageIndex)).toEqual([2, 3, 4]);
-    for (const [n, placed] of insert.placed.entries()) {
-      const page = doc.pages[placed.pageIndex];
-      expect(page.id).toBe(placed.pageId);
-      expect(page.images).toHaveLength(1);
-      expect(page.images[0].id).toBe(placed.imageId);
-      expect(page.images[0].path).toBe(scans[n].path);
-      expect(page.backdrop).toEqual({ kind: "blank", paperColor: "#fdf6e3" });
-    }
-    // The landscape scan got a landscape page.
-    expect(doc.pages[3].geometry).toEqual({ width: 1448, height: 1024 });
-    expect(doc.pages[2].geometry).toEqual(A4);
-  });
-
-  it("mints image ids that are unique across the document", () => {
-    const doc = notebook();
-    const insert = buildScanInsert(doc, 1, scans)!;
-    expect(insert.placed.map((p) => p.imageId)).toEqual(["i5", "i6", "i7"]);
-  });
-
-  it("is one undo step that restores the document exactly", () => {
-    const doc = notebook();
-    const before = snapshot(doc);
-    const insert = buildScanInsert(doc, 1, scans)!;
-    insert.command.apply(doc);
+    expect(doc.pages.slice(2, 5).map((p) => p.backdrop)).toEqual(
+      [0, 1, 2].map((page) => ({ kind: "pdf", path: "Scan 1.pdf", page, scan: true })),
+    );
+    expect(doc.pages.slice(2, 5).every((p) => p.images.length === 0)).toBe(true);
+    // Always the notebook's width, the height by the scan's shape: a landscape scan is lower.
+    expect(doc.pages.slice(2, 5).map((p) => p.geometry)).toEqual([
+      { width: 1024, height: 1448 },
+      { width: 1024, height: 724 },
+      { width: 1024, height: 1463 },
+    ]);
+    expect(insert.command.label).toBe("Scan 3 pages");
     const after = snapshot(doc);
     insert.command.invert(doc);
     expect(snapshot(doc)).toBe(before);
     insert.command.apply(doc);
     expect(snapshot(doc)).toBe(after);
-    expect(insert.command.label).toBe("Scan 3 pages");
-    expect(buildScanInsert(doc, 0, scans.slice(0, 1))!.command.label).toBe("Scan document");
+  });
+
+  it("shows a tiny, a huge and an odd picture at the same width", () => {
+    const doc = notebook(1);
+    const pages = [
+      { width: 40, height: 30 },
+      { width: 9000, height: 6000 },
+      { width: 300, height: 3000 },
+    ];
+    buildScanInsert(doc, 0, [{ ...session, pages }])!.command.apply(doc);
+    expect(doc.pages.slice(1).map((p) => p.geometry)).toEqual([
+      { width: 1024, height: 768 },
+      { width: 1024, height: 683 },
+      { width: 1024, height: 10240 },
+    ]);
   });
 
   it("never adds a page to a single-page document", () => {
@@ -306,17 +278,6 @@ describe("buildScanInsert", () => {
     expect(snapshot(doc)).toBe(after);
   });
 
-  it("keeps photo scans and PDF pages in the order they were scanned", () => {
-    const doc = notebook();
-    const pdf = { kind: "pdf" as const, path: "a.pdf", pages: [{ width: 612, height: 792 }] };
-    const insert = buildScanInsert(doc, 2, [scans[0], pdf, scans[1]])!;
-    insert.command.apply(doc);
-    expect(doc.pages.slice(3).map((p) => p.backdrop.kind)).toEqual(["blank", "pdf", "blank"]);
-    expect(doc.pages[3].images[0].path).toBe("Scan 1.jpg");
-    expect(doc.pages[5].images[0].path).toBe("Scan 2.jpg");
-    expect(insert.placed.map((p) => p.pageIndex)).toEqual([3, 4, 5]);
-  });
-
   it("leaves a PDF out of a single page, which can take no pages", () => {
     const doc = notebook(1);
     doc.single = true;
@@ -331,13 +292,15 @@ describe("buildScanInsert", () => {
   it("builds nothing for no scans or a page that is not there", () => {
     const doc = notebook();
     expect(buildScanInsert(doc, 1, [])).toBeNull();
-    expect(buildScanInsert(doc, 7, scans)).toBeNull();
+    expect(buildScanInsert(doc, 7, [session])).toBeNull();
+    // A loose photo is only for a single page.
+    expect(buildScanInsert(doc, 1, scans)).toBeNull();
   });
 
   it("does not touch the document until applied", () => {
     const doc = notebook();
     const before = snapshot(doc);
-    buildScanInsert(doc, 2, scans);
+    buildScanInsert(doc, 2, [session]);
     expect(snapshot(doc)).toBe(before);
   });
 });
