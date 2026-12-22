@@ -316,6 +316,7 @@ import { ScanSheet } from "./scan-sheet";
 import type { ScanItem } from "./scan-io";
 import { type PagePlace, pagePlaceFor } from "../model/add-page-sources";
 import { pickPageSource } from "./page-source-picker";
+import { openPaperScan, savedScan, scanFile, scansAsPages, scansAsPdf } from "./picture-pages";
 import {
   type SavedItem,
   buildScanInsert,
@@ -9422,6 +9423,10 @@ export class InkView extends TextFileView {
       geometry: unmarginedGeometry(page),
       papers: this.paperLibrary(),
       onApplyPaper: (entry) => void this.applyPaper(entry, mode, position, ref),
+      // A board is no page: no scan is its paper (discussion #160).
+      ...(mode === "change" && here.board !== true && !this.isBoard
+        ? { onScan: () => this.scanOntoPaper(here, () => picker.close()) }
+        : {}),
       onApply: ({ backdrop, geometry }) => {
         if (mode === "add") {
           this.addTemplatePage(backdrop, geometry ?? unmarginedGeometry(page), position, ref);
@@ -10268,9 +10273,35 @@ export class InkView extends TextFileView {
     sheet.pickPhoto(Platform.isMobile);
   }
 
+  /** Change template's "Scan document" (FineNotes#443): one scan becomes the paper of `page`. */
+  private scanOntoPaper(page: Page, done: () => void): void {
+    const { file: note, surface } = this;
+    if (!note || !surface || this.isProtected() || this.refusePractice()) return;
+    openPaperScan(this.app, page, {
+      doc: () =>
+        this.file === note && this.surface === surface && !this.isProtected()
+          ? surface.document
+          : null,
+      save: (pdf) => this.saveScan(pdf, note),
+      apply: (command) => {
+        surface.applyCommand(command);
+        this.requestSave();
+        done();
+      },
+    });
+  }
+
+  /** Save a scan or a PDF beside the notebook, once: what a failed Add left is used again. */
+  private async saveScan(item: ScanItem, note: TFile, name = "Scan"): Promise<string> {
+    if (item.savedPath) return item.savedPath;
+    const [file, folder] = [scanFile(item), this.attachmentFolder("images")];
+    const to = await saveImageAttachment(this.app, file, file.name ?? name, note.path, folder);
+    return (item.savedPath = to.path);
+  }
+
   /**
    * Add page's "From a PDF or picture…" (FineNotes#443): a PDF through Import
-   * PDF's own page picker, a picture as a page of its own, both at `place`.
+   * PDF's own page picker, a picture as the page itself, both at `place`.
    * Must run inside the tap, like the scan sheet.
    */
   private addPagesFromFile(place: PagePlace): void {
@@ -10280,28 +10311,23 @@ export class InkView extends TextFileView {
       pdf: (file) =>
         this.preparePdfImport(() => file.arrayBuffer(), file.name, undefined, true, place),
       picture: async (scan, name) => {
-        if (this.file !== note || this.isProtected()) return;
-        const folder = this.attachmentFolder("images");
-        scan.savedPath = (await saveImageAttachment(this.app, scan, name, note.path, folder)).path;
-        await this.insertScans([scan], t("view.image.insert"), place);
+        const pdf = await scansAsPdf([scan], name);
+        if (this.file === note) await this.insertScans([pdf], t("view.image.insert"), place);
       },
     });
   }
 
   /**
    * Save finished scans as attachments of this note and put them in as
-   * **one** undo step: new pages after the one in view — a photo scan as a
-   * page holding its picture, a PDF as PDF-backed pages, one per PDF page
-   * (`buildScanInsert`: `AddPage` + `InsertImage` in one `CompositeCommand`).
-   * Not through `insertImageBytes`, which would push an undo step per
-   * picture and re-encode a scan that is already encoded. A single page
-   * takes a photo scan onto itself instead, and no PDF.
+   * **one** undo step: new pages after the one in view, one per scan and per
+   * PDF page, each the scan or PDF page itself (`buildScanInsert`). A single
+   * page takes a photo scan onto itself as a picture instead, and no PDF.
    *
    * A file saved before a later one failed keeps its path, so trying Add
    * again does not save it twice.
    */
   private async insertScans(
-    items: ScanItem[],
+    given: ScanItem[],
     label?: string,
     /** The page they go after (the one in view unless given), or Add page's place. */
     after?: number | PagePlace,
@@ -10311,59 +10337,36 @@ export class InkView extends TextFileView {
     // Pages are added to the notes, which are shown for it.
     this.showTab(NOTES_TAB);
     const originalSurface = this.surface;
-    const now = new Date();
-    const photos = items.filter((item) => item.kind === "image").length;
+    const name = scanFileName(new Date());
+    const items = await scansAsPages(given, name, this.isSinglePage);
+    if (this.file !== note) return false;
     const saved: SavedItem[] = [];
-    let photo = 0;
-    for (const item of items) {
-      if (item.kind === "pdf") {
-        // A single page cannot take a PDF's pages (the sheet does not offer
-        // one there); do not leave its file behind in the vault either.
-        if (this.isSinglePage) continue;
-        // Saved as it came; the source is only ever read afterwards.
-        item.savedPath ??= (
-          await saveImageAttachment(
-            this.app,
-            { bytes: item.bytes, mime: "application/pdf", ext: "pdf", width: 0, height: 0 },
-            item.name,
-            note.path,
-            this.attachmentFolder("images"),
-          )
-        ).path;
-        saved.push({ kind: "pdf", path: item.savedPath, pages: item.pages, room: item.room });
-        continue;
-      }
-      const name = scanFileName(now, photo++, photos);
-      item.savedPath ??= (
-        await saveImageAttachment(this.app, item, name, note.path, this.attachmentFolder("images"))
-      ).path;
-      saved.push({ path: item.savedPath, width: item.width, height: item.height });
-    }
+    for (const item of items) saved.push(savedScan(item, await this.saveScan(item, note, name)));
     // Read the surface again: the view may have closed while the files saved.
     const surface = this.surface;
     if (!surface || surface !== originalSurface || this.file !== note || this.isProtected())
       return false;
-    const place = typeof after === "object" ? after : undefined;
-    const ref = place?.ref ?? (typeof after === "number" ? after : surface.currentPage);
-    const insert = buildScanInsert(surface.document, ref, saved, label, place?.at);
+    // Beside a board or a picture cover, the size of the nearest page that is a page.
+    const { document: doc, currentPage } = surface;
+    const place =
+      typeof after === "number"
+        ? { ref: after, at: after + 1 }
+        : (after ?? pagePlaceFor("after", currentPage, doc.pages));
+    const insert = buildScanInsert(surface.document, place.ref, saved, label, place.at);
     const first = insert?.placed[0];
     if (!insert || !first) {
-      if (this.isSinglePage) {
-        new Notice(t("view.pdf.singleAdd"));
-      }
+      if (this.isSinglePage) new Notice(t("view.pdf.singleAdd"));
       return false;
     }
     surface.applyCommand(insert.command);
     if (insert.addedPages) surface.goToPage(first.pageIndex, true);
     if (first.imageId) surface.selectImage(first.pageId, first.imageId);
     this.requestSave();
-    if (!insert.addedPages) {
-      new Notice(t("view.scan.singlePage"));
-    }
+    if (!insert.addedPages) new Notice(t("view.scan.singlePage"));
     // A PDF's own outline becomes contents on the pages it just added.
     const added = new Set(insert.placed.map((place) => place.pageId));
     for (const item of items) {
-      if (item.kind !== "pdf" || !item.savedPath) continue;
+      if (item.kind !== "pdf" || !item.savedPath || item.fit) continue;
       const path = item.savedPath;
       const pages = surface.document.pages.filter(
         (page) => added.has(page.id) && page.backdrop.kind === "pdf" && page.backdrop.path === path,

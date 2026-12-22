@@ -12,7 +12,12 @@ function notebook(pages = 3): InkDocument {
   return doc;
 }
 
-const scan = { path: "Scan 1.jpg", width: 1448, height: 2048 };
+const scan = {
+  kind: "pdf" as const,
+  path: "Scan 1.pdf",
+  pages: [{ width: 1448, height: 2048 }],
+  fit: "width" as const,
+};
 const pdf = {
   kind: "pdf" as const,
   path: "deck.pdf",
@@ -74,15 +79,14 @@ describe("pageSourceKind", () => {
 });
 
 describe("buildScanInsert at Add page's place", () => {
-  it("puts a picture's page before the page, in that page's paper colour", () => {
+  it("puts a picture's page before the page", () => {
     const doc = notebook();
     const place = pagePlaceFor("before", 1, doc.pages);
     const insert = buildScanInsert(doc, place.ref, [scan], undefined, place.at)!;
     insert.command.apply(doc);
     expect(doc.pages.map((p) => p.id)).toEqual(["p1", "p4", "p2", "p3"]);
     expect(insert.placed[0].pageIndex).toBe(1);
-    expect(doc.pages[1].backdrop).toEqual({ kind: "blank", paperColor: "#fdf6e3" });
-    expect(doc.pages[1].images[0].path).toBe("Scan 1.jpg");
+    expect(doc.pages[1].backdrop).toEqual({ kind: "pdf", path: "Scan 1.pdf", page: 0 });
   });
 
   it("puts a PDF's pages before the first page", () => {
@@ -120,9 +124,9 @@ describe("buildScanInsert at Add page's place", () => {
   it("keeps an index past either end inside the notebook", () => {
     const doc = notebook();
     buildScanInsert(doc, 0, [scan], undefined, 99)!.command.apply(doc);
-    expect(doc.pages.at(-1)?.images[0].path).toBe("Scan 1.jpg");
+    expect(doc.pages.at(-1)?.backdrop).toMatchObject({ path: "Scan 1.pdf" });
     const early = notebook();
     buildScanInsert(early, 0, [scan], undefined, -5)!.command.apply(early);
-    expect(early.pages[0].images[0].path).toBe("Scan 1.jpg");
+    expect(early.pages[0].backdrop).toMatchObject({ path: "Scan 1.pdf" });
   });
 });

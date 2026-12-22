@@ -595,6 +595,11 @@ export interface MyTemplatesOptions {
   onActivate?: (entry: PaperEntry) => void;
   /** Chosen as the section opens (through `onChoose`), when it is still in the library. */
   initial?: { path: string; page: number };
+  /**
+   * "Scan document" in the +: the scan becomes the page's paper, not a
+   * template. Runs inside the tap, for the camera. Without it, no row.
+   */
+  onScan?: () => void;
   /** A template was deleted; a dialog that had it chosen lets go of it. */
   onRemoved?: (path: string) => void;
 }
@@ -724,6 +729,7 @@ export class MyTemplatesSection {
       t("notebooks.picker.fromVault"),
       () => void host.importFromVault().then(refresh),
     );
+    if (this.options.onScan) item("scan-line", t("notebooks.picker.scan"), this.options.onScan);
     add.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -867,6 +873,8 @@ export interface TemplatePickerOptions {
   papers?: PaperLibraryHost;
   /** A paper from My templates was applied (instead of `onApply`). */
   onApplyPaper?: (entry: PaperEntry) => void;
+  /** Scan paper to be the page's (Change template), offered in My templates' +. */
+  onScan?: () => void;
   /** Preselected template (the reference page's). */
   initial: SyntheticBackdrop;
   /** The reference page's geometry: preselects size and orientation. */
@@ -966,6 +974,7 @@ export class TemplatePickerModal extends Modal {
           this.choosePaper(entry);
           this.apply();
         },
+        ...(this.options.onScan ? { onScan: this.options.onScan } : {}),
         onRemoved: (path) => {
           if (this.paper?.path === path) this.choosePaper(null);
         },

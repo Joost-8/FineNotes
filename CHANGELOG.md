@@ -21,8 +21,11 @@ extracted from the matching section of this file by `release.yml`.
 
 - **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
 
+- **Scan paper in Change template** (#443): the + beside My templates has Scan document. The scan becomes the paper of the page you are on, and what you wrote on it stays.
+
 ### Changed
 
+- **A scan or picture is the page itself** (#443): from Add page, Insert image › Scan document or the command, it fills a page as wide as the page beside it, whatever its size, instead of lying on a blank page with a margin. Scans added before stay as they are.
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.
 - **Widths are numbers from 1 to 10** (#586): the pens, highlighter, eraser and shapes show a whole number in place of millimetres, and the slider stops at ten widths, closest together at the thin end. Your pens and notes keep their widths. One that falls between two numbers shows as, say, 4.4 until you change it, and a number such as 4.5 can still be typed.
 - Undo and redo are faster when writing with the pen in long notebooks.

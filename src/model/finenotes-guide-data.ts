@@ -1304,7 +1304,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Add page",
     words:
       "add page, new page, insert page, blank page, template, extra page, page before, page after, append page, scan, picture as page, image as page, PDF as page",
-    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF\'s pages through Import PDF, or a picture on a page of its own) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
+    what: 'The Add page popover: Before / After / Last page, the Recent templates (keep the current page\'s size), "More from templates…" for the full picker, "Scan document" (the scan sheet), "From a PDF or picture…" (a PDF\'s pages through Import PDF, or a picture as the page itself) and Add board; scans, PDF pages and pictures go where Before / After / Last page says. Also: "+ Add page" in the sidebar, a page\'s ⌄ › Add page before / Add page after.',
     where:
       "Toolbar › Add page (+); page sidebar › + Add page; page sidebar › a page's ⌄ › Add page before / after.",
     commands: ["add-board"],
@@ -2657,7 +2657,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Choose or change a page's template",
     words:
       "change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size",
-    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates. Apply changes only that page; a page's margin is kept.",
+    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept.",
     where: "More (⋯) › Change template; page sidebar › ⌄ › Change template",
     feature: "lineSpacing",
   },
@@ -3061,9 +3061,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Scan paper into pages",
     words: "scan, document scanner, camera, photograph page, scan worksheet, CamScanner",
-    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. On an older single page the scan goes onto it.",
+    what: "Take or choose a photo, drag four corners onto the page, choose Colour, Greyscale or Black & white, Rotate or Retake; Next page adds more; Add puts them all in as new pages after the current one (one undo), or, from Add page, where its Before / After / Last page says. Each scan is the page itself, as wide as the page beside it. From Change template, one scan replaces the paper of that page and the ink stays. On an older single page the scan goes onto it as a picture.",
     where:
-      'Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; command palette "Scan document into this notebook"',
+      'Toolbar › Image ("Insert image") › Scan document; Toolbar › Add page (+) › Scan document; More (⋯) › Change template › + › Scan document; command palette "Scan document into this notebook"',
     notes: "camera opens on iPad/phone, a file picker for a photo on a computer",
     settings: ["imagesFolder"],
     commands: ["scan-document"],

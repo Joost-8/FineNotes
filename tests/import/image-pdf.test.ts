@@ -6,7 +6,15 @@
 
 import { unzlibSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { PICTURE_PAGE_WIDTH, picturePdf, rgbFromRgba } from "../../src/import/image-pdf";
+import { PDFDocument } from "pdf-lib";
+import {
+  PICTURE_PAGE_WIDTH,
+  jpegFitsPdf,
+  picturePageSize,
+  picturePdf,
+  picturesPdf,
+  rgbFromRgba,
+} from "../../src/import/image-pdf";
 
 const latin1 = (bytes: Uint8Array): string =>
   Array.from(bytes, (b) => String.fromCharCode(b)).join("");
@@ -61,12 +69,69 @@ describe("picturePdf", () => {
     expect(pdf.slice(start, start + jpeg.length)).toEqual(jpeg);
   });
 
+  it("asks for smoothing, or a picture shows its pixels when it is enlarged", () => {
+    const text = latin1(picturePdf({ width: 4, height: 3, data: rgb(4, 3), format: "rgb" }));
+    expect(text).toContain("/Interpolate true");
+  });
+
   it("refuses a picture with no size, or raw pixels of the wrong length", () => {
     expect(() =>
       picturePdf({ width: 0, height: 3, data: new Uint8Array(), format: "rgb" }),
     ).toThrow();
     expect(() => picturePdf({ width: 2.5, height: 3, data: rgb(2, 3), format: "rgb" })).toThrow();
     expect(() => picturePdf({ width: 2, height: 2, data: rgb(2, 1), format: "rgb" })).toThrow();
+  });
+});
+
+describe("picturesPdf", () => {
+  it("holds a page per picture, in order, each in its picture's shape", async () => {
+    const sizes = [
+      [4, 6],
+      [6, 4],
+      [5, 5],
+    ] as const;
+    const bytes = picturesPdf(
+      sizes.map(([width, height]) => ({ width, height, data: rgb(width, height), format: "rgb" })),
+    );
+    const pages = (await PDFDocument.load(bytes)).getPages().map((page) => page.getSize());
+    expect(pages).toHaveLength(3);
+    pages.forEach((page, i) => {
+      const [width, height] = sizes[i];
+      expect(page.width).toBeCloseTo(picturePageSize({ width, height }).width, 1);
+      expect(page.height).toBeCloseTo(picturePageSize({ width, height }).height, 1);
+    });
+  });
+
+  it("refuses no pictures", () => {
+    expect(() => picturesPdf([])).toThrow();
+  });
+});
+
+describe("jpegFitsPdf", () => {
+  const frame = (marker: number, w: number, h: number, colours = 3, bits = 8): number[] => [
+    ...[0xff, marker, 0, 17, bits, h >> 8, h & 255, w >> 8, w & 255, colours],
+    ...[1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1],
+  ];
+  const jfif = [0xff, 0xe0, 0, 6, 1, 2, 3, 4];
+  const jpeg = (...parts: number[][]): Uint8Array => new Uint8Array([0xff, 0xd8, ...parts.flat()]);
+
+  it("takes a plain colour JPEG, baseline or progressive", () => {
+    expect(jpegFitsPdf(jpeg(jfif, frame(0xc0, 300, 400)), 300, 400)).toBe(true);
+    expect(jpegFitsPdf(jpeg(jfif, frame(0xc2, 300, 400)), 300, 400)).toBe(true);
+  });
+
+  it("leaves a photo with an EXIF block to the canvas, which turns it upright", () => {
+    const exif = [0xff, 0xe1, 0, 8, 0x45, 0x78, 0x69, 0x66, 0, 0];
+    expect(jpegFitsPdf(jpeg(exif, frame(0xc0, 300, 400)), 300, 400)).toBe(false);
+  });
+
+  it("refuses grey, CMYK, another size, and what is no JPEG or cut short", () => {
+    expect(jpegFitsPdf(jpeg(frame(0xc0, 300, 400, 1)), 300, 400)).toBe(false);
+    expect(jpegFitsPdf(jpeg(frame(0xc0, 300, 400, 4)), 300, 400)).toBe(false);
+    expect(jpegFitsPdf(jpeg(frame(0xc0, 400, 300)), 300, 400)).toBe(false);
+    expect(jpegFitsPdf(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), 1, 1)).toBe(false);
+    expect(jpegFitsPdf(jpeg(jfif), 300, 400)).toBe(false);
+    expect(jpegFitsPdf(jpeg([0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]), 300, 400)).toBe(false);
   });
 });
 

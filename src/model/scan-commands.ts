@@ -3,21 +3,21 @@
  *
  * Two kinds of scan arrive here:
  *
- * - **A straightened photo** becomes a new page, the size of the current
- *   page (turned to the scan's orientation), with the picture fitted inside
- *   a small margin.
+ * - **A straightened photo, or a picture,** is the page (FineNotes#443): the
+ *   view makes the scans of one go into one PDF, and each of its pages goes
+ *   in as wide as the page beside it, its height following the scan's shape
+ *   (`fit: "width"`). Nothing of it is a loose picture on the page.
  * - **A PDF** — typically from the iPad Files app's own "Scan Documents",
  *   which beats anything a web page can do — becomes one PDF-backed page per
  *   PDF page (`{ kind: "pdf", path, page }`, drawn by the existing backdrop
  *   renderer), each shaped like its PDF page.
  *
  * Everything goes in **after the current page, in order, as one undo step**:
- * a single `CompositeCommand` of `AddPage` (+ `InsertImage`) parts, so Undo
- * takes a whole scanning session back at once. (The view does not call
- * `insertImageBytes`, which would push an undo step per picture.)
+ * a single `CompositeCommand` of `AddPage` parts, so Undo takes a whole
+ * scanning session back at once.
  *
  * A single-page document never gains a page (contracts/api.md §6): its photo
- * scans are placed on the current page instead, and PDFs — which can only
+ * scans are placed on the current page as pictures instead, and PDFs — which can only
  * be pages — are left out (the view does not offer them there).
  */
 
@@ -27,13 +27,13 @@ import { newImageElement } from "./images";
 import { CompositeCommand, nextPageId } from "./page-commands";
 import { type RoomChoice, withRoom } from "./page-arrange";
 import { unmarginedGeometry } from "./page-margin";
-import { paperTemplateFor } from "./templates";
+import { paperGeometry } from "./paper-library";
 import { tn } from "../i18n/translate";
 
-/** Margin around a scan on its page, as a fraction of the page's shorter side. */
+/** Margin around a scan placed on a single page, as a fraction of the page's shorter side. */
 export const SCAN_MARGIN = 0.035;
 
-/** A straightened photo already saved in the vault. */
+/** A straightened photo already saved in the vault, for a single page. */
 export interface SavedScan {
   kind?: "image";
   /** Vault path of the picture. */
@@ -51,6 +51,12 @@ export interface SavedPdf {
   pages: ReadonlyArray<{ width: number; height: number; page?: number }>;
   /** Room to write notes beside or below each page (discussion #383); absent: none. */
   room?: RoomChoice;
+  /**
+   * How a page takes its size from the page beside it: the PDF page's short
+   * side on the notebook's short side (absent), or for scans and pictures
+   * the same width.
+   */
+  fit?: "width";
 }
 
 export type SavedItem = SavedScan | SavedPdf;
@@ -81,21 +87,6 @@ export function scanFileName(now: Date, index = 0, count = 1): string {
     `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-` +
     `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
   return count > 1 ? `Scan ${stamp} p${index + 1}` : `Scan ${stamp}`;
-}
-
-/**
- * The current page's size, turned to the scan's orientation: a landscape
- * scan gets a landscape page (the same two sides, swapped), so it is not
- * shrunk to a strip across a portrait sheet. A square scan keeps the page.
- */
-export function scanPageGeometry(
-  current: PageGeometry,
-  scan: { width: number; height: number },
-): PageGeometry {
-  const pageLandscape = current.width > current.height;
-  const scanLandscape = scan.width > scan.height;
-  if (scan.width === scan.height || pageLandscape === scanLandscape) return { ...current };
-  return { width: current.height, height: current.width };
 }
 
 /**
@@ -135,19 +126,6 @@ export function scanImageBox(
   const w = sw * k;
   const h = sh * k;
   return { x: (page.width - w) / 2, y: (page.height - h) / 2, w, h };
-}
-
-/**
- * Blank paper for a scan page, in the notebook's paper colour: ruling lines
- * showing round the margin of a scan look like a mistake, and a PDF or cover
- * backdrop cannot be repeated.
- */
-export function scanBackdrop(doc: InkDocument, index: number): Backdrop {
-  const paper = paperTemplateFor(doc.pages, index);
-  if (paper.kind !== "pdf" && paper.paperColor) {
-    return { kind: "blank", paperColor: paper.paperColor };
-  }
-  return { kind: "blank" };
 }
 
 /**
@@ -202,7 +180,7 @@ export function buildScanInsert(
       if (single) continue;
       item.pages.forEach((size, page) => {
         const shaped = withRoom(
-          pdfPageGeometry(shape, size),
+          item.fit === "width" ? paperGeometry(size, shape.width) : pdfPageGeometry(shape, size),
           { kind: "pdf", path: item.path, page: size.page ?? page },
           item.room ?? "none",
         );
@@ -211,15 +189,14 @@ export function buildScanInsert(
       });
       continue;
     }
-    const pageIndex = single ? currentIndex : at;
-    const page = single
-      ? current
-      : addPage(scanPageGeometry(shape, item), scanBackdrop(doc, currentIndex));
-    const image = newImageElement(preview(), item.path, scanImageBox(item, page.geometry));
-    parts.push(new InsertImage(page.id, image));
+    // A loose photo is only for a single page: elsewhere the scan is the page, a PDF's.
+    if (!single) continue;
+    const image = newImageElement(preview(), item.path, scanImageBox(item, current.geometry));
+    parts.push(new InsertImage(current.id, image));
     // Account for the image in the id preview without touching the real page.
-    pages[pageIndex] = { ...pages[pageIndex], images: [...pages[pageIndex].images, image] };
-    placed.push({ pageId: page.id, pageIndex, imageId: image.id });
+    const shown = pages[currentIndex];
+    pages[currentIndex] = { ...shown, images: [...shown.images, image] };
+    placed.push({ pageId: current.id, pageIndex: currentIndex, imageId: image.id });
   }
 
   if (parts.length === 0) return null;
