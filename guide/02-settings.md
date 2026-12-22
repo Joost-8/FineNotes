@@ -181,7 +181,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### FineNotes in Obsidian's file list
 
 - **Id:** `settingFileList`
-- **What:** New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files). All on by default.
+- **What:** New notebook in the right-click menu (right-click a folder to make a notebook in it), Library button in the file explorer (opens Home), and Show notebook folders as notebooks (a notebook's folder opens the notebook; its arrow shows its files; it is sorted among the files). All on by default.
 - **Where:** Settings › Pages › In Obsidian's file list
 - **Words:** file explorer, right click, context menu, new notebook in folder, library button, notebook folders
 - **Settings:** `showNewNotebookInContextMenu`, `showNewNotebookInExplorer`, `folderNotebooks`

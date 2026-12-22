@@ -616,13 +616,20 @@ function penRig(tool: ActiveTool) {
   });
   const el = new Overlay();
   const controller = new PointerController(el as unknown as HTMLElement, (x, y) => ({ x, y }), {
-    onStart: (sample) => run(s, "penDown", sample),
+    // As `penStart` and `penEnd` keep it: the pen's own time.
+    onStart: (sample) => {
+      s.penT = sample.t;
+      run(s, "penDown", sample);
+    },
     onMove: (samples) =>
       (run(s, "gestureOf", s.toolState.tool) as { move: (...a: unknown[]) => void }).move(
         s.activePage,
         samples,
       ),
-    onEnd: (sample) => run(s, "finishToolGesture", s.activePage, sample),
+    onEnd: (sample) => {
+      s.penT = sample.t;
+      run(s, "finishToolGesture", s.activePage, sample);
+    },
     onCancel: () => run(s, "finishToolGesture", s.activePage, null),
   });
   controller.attach();

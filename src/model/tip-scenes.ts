@@ -2790,6 +2790,18 @@ const SCENES = {
         y: movedTo(0, 0.22, 0.66),
       }),
     ),
+  spotLink: () =>
+    sc(
+      0.8,
+      desk(),
+      box(24, 26, 92, 130, "page", 3),
+      textBars(36, 60, 3, 68),
+      icon("link", 70, 81, "accent", 26, { opacity: shownUntil(0.5) }),
+      taps(70, 81, [0.24]),
+      box(170, 16, 124, 150, "page", 3),
+      word(196, 100, 72, 77, 11),
+      frame(186, 76, 92, 38, "accent", 6, { opacity: shownFrom(0.5) }),
+    ),
   pdfLinks: () =>
     sc(
       0.76,
