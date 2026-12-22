@@ -30,6 +30,7 @@ import { swallowGhostClick } from "./ghost-click";
 import { InkPick } from "./note-ink-pick";
 import type { InkAnswer } from "./note-ink-maths";
 import { recognizeAtZoom, styleOfShape, type ShapeResult } from "../ink/shape-recognizer";
+import { landed } from "../model/note-ink-join";
 import { eraseCircleFromStroke } from "../ink/stroke-eraser";
 import { deliversCoalescedSamples, isOnDevicePixel } from "../input/pointer-controller";
 import type { Stroke } from "../model/document";
@@ -516,15 +517,7 @@ export class InkSection {
     if (pen?.tool === "lasso") this.pick.paint(ctx);
     if (!builder || !pen || pen.tool === "eraser" || pen.tool === "lasso") return;
     if (this.snapped) {
-      this.paintStroke(ctx, {
-        id: "",
-        color: pen.color,
-        size: pen.size,
-        tool: pen.tool,
-        pts: this.snapped.pts,
-        shape: this.snapped.kind,
-        ...styleOfShape(this.snapped),
-      });
+      this.paintStroke(ctx, this.shapeOf(this.snapped, pen, ""));
       return;
     }
     // The points kept, then the few still waiting to settle: drawn as the stroke will be kept.
@@ -535,6 +528,14 @@ export class InkSection {
     const rubs = this.rubs.ask(clock(), () => this.rubbedOut(pts) !== null, clock);
     const color = rubs ? scribbleWarningColor(pen.color) : pen.color;
     this.paintStroke(ctx, { id: "", color, size: pen.size, tool: pen.tool, pts });
+  }
+
+  /** A snapped shape as a stroke; a line's ends land on the shapes they come near. */
+  private shapeOf(shape: ShapeResult, pen: NotePen, id: string): Stroke {
+    const { color, size } = pen;
+    const { pts, kind } = shape;
+    const base: Stroke = { id, color, size, tool: "pen", pts, shape: kind };
+    return landed(this.block.strokes, { ...base, ...styleOfShape(shape) });
   }
 
   /** The strokes the pen's stroke rubs out, where it is a scribble over them; else null. */
@@ -749,15 +750,7 @@ export class InkSection {
         strokes.some((stroke, i) => stroke !== this.block.strokes[i]);
       if (changed) next = { ...this.block, strokes, height };
     } else if (snapped && this.pen) {
-      const stroke: Stroke = {
-        id: this.host.newStrokeId(),
-        color: this.pen.color,
-        size: this.pen.size,
-        tool: "pen",
-        pts: snapped.pts,
-        shape: snapped.kind,
-        ...styleOfShape(snapped),
-      };
+      const stroke = this.shapeOf(snapped, this.pen, this.host.newStrokeId());
       next = {
         ...this.block,
         strokes: [...this.block.strokes, stroke],

@@ -1633,6 +1633,8 @@ export const notebooks = {
   "notebooks.note.linkUnknown": "Not a web address or the name of a note",
   "notebooks.note.linkBlocked": "This kind of link cannot be opened from a note",
   "notebooks.note.caption": "Caption",
+  "notebooks.note.split": "Split this drawing",
+  "notebooks.note.splitHere": "Split here",
   "notebooks.note.wordCount": "Word count",
   "notebooks.note.words.one": "{count} word",
   "notebooks.note.words.other": "{count} words",

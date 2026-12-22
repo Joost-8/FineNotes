@@ -3364,6 +3364,16 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "While drawing in a text note, choose Lasso in the pen's palette. Draw a loop round the ink, or tap one stroke.",
   },
   {
+    id: "noteDiagrams",
+    area: "notebooks",
+    title: "Arrows between shapes, and splitting a drawing, in a text note",
+    words:
+      "diagram, flowchart, connector, arrow follows, attach arrow, connect boxes, split drawing, type between drawings",
+    what: "The end of a line or an arrow that lies on a box's edge stays there: move or size the box and the line comes along. A drawing can be split in two, with a line to type on between the halves.",
+    where:
+      "Draw a line or an arrow to a box and hold the pen still: the end lands on its edge. Then move the box with the Lasso in the pen's palette. Drag the line's own end away to let go. To split, tap the drawing while not drawing, tap the split button over it, drag the dashed line and tap the tick on it.",
+  },
+  {
     id: "notePenGestures",
     area: "notebooks",
     title: "Scribble to erase and held shapes in a text note",

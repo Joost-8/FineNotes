@@ -114,7 +114,9 @@ import { CodePaint, codeHeadAt, copyCode, languageMenu } from "./note-code";
 import { NearSections } from "./note-near";
 import { DEFAULT_PEN_GESTURES, type PenGestures } from "../ink/pen-gestures";
 import { pasted, pickedLook, recoloured, without } from "../model/note-ink-edit";
+import { sameInk, splitInk, splitPlace, splitsAt } from "../model/note-ink-split";
 import { InkSection, type InkSectionHost, type NotePen } from "./note-ink";
+import { InkSplit } from "./note-ink-split";
 import { NoteTableView, type TableLabel } from "./note-table-view";
 import { emptyTable } from "../model/note-table";
 import { marksKey, onlyAddress, openLinkAt, rankNames } from "../model/note-links";
@@ -229,7 +231,9 @@ export type EditorText =
   | "drawing"
   | "plainCode"
   | "copyFailed"
-  | "caption";
+  | "caption"
+  | "split"
+  | "splitHere";
 
 /** What the bar shows about the place the caret is. */
 export interface NoteEditorState {
@@ -343,6 +347,8 @@ export class NoteEditor {
   /** Marks switched at a caret, for the next character typed there. */
   private pending: { marks: Marks; at: NotePoint } | null = null;
   private selected: string | null = null;
+  /** The line that shows where the selected drawing would be split. */
+  private split: InkSplit | null = null;
   private active: string | null = null;
   private drawing = false;
   /** The section the lasso picked something in. */
@@ -879,6 +885,10 @@ export class NoteEditor {
     view.block = block;
     if (block.type === "ink" && view.ink) {
       view.ink.setBlock(block);
+      if (this.selected === block.id) {
+        if (previous.type !== "ink" || !sameInk(previous, block)) this.endSplit();
+        this.markWhole(block);
+      }
     } else if (block.type === "table" && view.table) {
       view.table.setBlock(block);
     } else if (block.type === "image") {
@@ -1186,6 +1196,20 @@ export class NoteEditor {
         event.stopPropagation();
         this.paperMenu(id, event);
       });
+      const split = bar.createEl("button", {
+        cls: "clickable-icon finenotes-note-island-button is-split",
+        attr: { "aria-label": this.host.text("split"), type: "button" },
+      });
+      setIcon(split, "separator-horizontal");
+      split.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+      });
+      split.addEventListener("pointerup", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.offerSplit(id);
+      });
     }
     if (ink && this.host.turnIntoText) {
       const toText = bar.createEl("button", {
@@ -1234,6 +1258,41 @@ export class NoteEditor {
       event.stopPropagation();
       this.removeIsland(id);
     });
+  }
+
+  /** Show where a drawing would be split; tapped again, the line goes. */
+  private offerSplit(id: string): void {
+    if (this.split) {
+      this.endSplit();
+      return;
+    }
+    const ink = this.views.get(id)?.ink;
+    const block = this.note.blocks[indexOfBlock(this.note, id)];
+    const y = block?.type === "ink" ? splitPlace(block.strokes) : null;
+    if (!ink || block?.type !== "ink" || y === null) return;
+    this.split = new InkSplit({
+      parent: ink.el,
+      height: block.height,
+      y,
+      label: this.host.text("splitHere"),
+      parts: (at) => splitsAt(block.strokes, at),
+      done: (at) => {
+        const edit = splitInk(this.note, indexOfBlock(this.note, id), at, this.newId);
+        if (!edit) return;
+        this.selectIsland(null);
+        this.apply(edit.note, edit.caret);
+      },
+    });
+  }
+
+  /** A drawing no line can part has no split button. */
+  private markWhole(block: InkBlock): void {
+    this.views.get(block.id)?.el.toggleClass("is-whole", splitPlace(block.strokes) === null);
+  }
+
+  private endSplit(): void {
+    this.split?.destroy();
+    this.split = null;
   }
 
   private paperMenu(id: string, event: PointerEvent): void {
@@ -1954,10 +2013,13 @@ export class NoteEditor {
 
   private selectIsland(id: string | null): void {
     if (this.selected === id) return;
+    this.endSplit();
     if (this.selected) this.views.get(this.selected)?.el.removeClass("is-selected");
     this.selected = id;
     if (id) {
-      this.views.get(id)?.el.addClass("is-selected");
+      const view = this.views.get(id);
+      view?.el.addClass("is-selected");
+      if (view?.block.type === "ink") this.markWhole(view.block);
       this.root.win.getSelection()?.removeAllRanges();
       // The pane takes the keys (Backspace, the arrows) without raising a keyboard.
       this.el.focus({ preventScroll: true });

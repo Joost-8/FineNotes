@@ -26975,6 +26975,56 @@ button.clickable-icon.finenotes-note-island-button {
   backdrop-filter: blur(14px) saturate(1.6);
 }
 
+/* Strokes at one height cannot be split. */
+.finenotes-note-ink.is-whole .finenotes-note-island-button.is-split {
+  display: none;
+}
+
+/* Where a drawing will be split: a line to drag, and the tick that does it. */
+.finenotes-note-split {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--fn-split, 50%);
+  z-index: 3;
+  height: 44px;
+  cursor: ns-resize;
+  touch-action: none;
+  transform: translateY(-50%);
+}
+
+.finenotes-note-split::before {
+  position: absolute;
+  inset-inline: 0;
+  top: 21px;
+  content: "";
+  border-top: 2px dashed var(--fn-note-accent);
+}
+
+.finenotes-note-split-grip {
+  position: absolute;
+  inset-inline-start: 14px;
+  top: 16px;
+  width: 12px;
+  height: 12px;
+  background: var(--fn-note-accent);
+  border: 2px solid var(--background-primary);
+  border-radius: 50%;
+}
+
+button.clickable-icon.finenotes-note-island-button.finenotes-note-split-tick {
+  position: absolute;
+  inset-inline-start: calc(50% - 20px);
+  top: 2px;
+  width: 40px;
+  height: 40px;
+  color: var(--text-on-accent);
+  background: var(--fn-note-accent);
+}
+
+button.clickable-icon.finenotes-note-split-tick:disabled {
+  opacity: 0.45;
+}
+
 /* A section lifted to move it, and the line that shows where it will land. */
 .finenotes-note-line.is-lifted,
 .finenotes-note-rule.is-lifted {

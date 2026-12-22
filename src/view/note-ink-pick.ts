@@ -23,6 +23,7 @@ import {
   strokeAt,
   type PickHandle,
 } from "../model/note-ink-edit";
+import { followed, joinsTo, landed, type Joins } from "../model/note-ink-join";
 
 /** CSS px: how near a handle is grabbed, the frame's room round the ink, and a tap's reach. */
 const HANDLE_REACH = 22;
@@ -63,6 +64,8 @@ export class InkPick {
   private going = false;
   private downAt: Pt = { x: 0, y: 0 };
   private box: Bounds | null = null;
+  /** The lines that hold on to what is dragged: they follow it. */
+  private joins: Joins = new Map();
   private el: HTMLElement | null = null;
 
   constructor(private readonly host: InkPickHost) {}
@@ -87,7 +90,7 @@ export class InkPick {
 
   /** Strokes on the wet layer meanwhile: the still one leaves them out. */
   holds(id: string): boolean {
-    return this.going && this.ids.has(id);
+    return this.going && (this.ids.has(id) || this.joins.has(id));
   }
 
   set(ids: ReadonlySet<string>): void {
@@ -115,6 +118,7 @@ export class InkPick {
   down(at: Pt): void {
     this.downAt = at;
     this.going = false;
+    this.joins = this.any ? joinsTo(this.host.strokes(), this.ids) : new Map();
     const reach = HANDLE_REACH / this.host.zoom();
     const handle = this.handleAt(at, reach);
     if (handle) {
@@ -162,8 +166,25 @@ export class InkPick {
       return anchor.y + Math.max(0, box.maxY - anchor.y) * drag.k;
     }
     const lone = this.host.strokes().find((s) => this.ids.has(s.id));
-    drag.live = (lone && reshaped(lone, drag.handle, to)) ?? drag.live;
+    const live = lone && reshaped(lone, drag.handle, to);
+    if (live) {
+      const { handle } = drag;
+      // An end that comes near a shape lands on it.
+      drag.live = handle.kind === "end" ? landed(this.host.strokes(), live, handle.end) : live;
+    }
     return pickedBounds([drag.live], this.ids)?.maxY ?? 0;
+  }
+
+  /** The section's strokes with the drag done to them. */
+  private dragged(drag: Drag, box: Bounds): Stroke[] {
+    const strokes = this.host.strokes();
+    const next =
+      drag.kind === "move"
+        ? moved(strokes, this.ids, drag.by)
+        : drag.kind === "scale"
+          ? scaled(strokes, this.ids, anchorCorner(box, drag.handle.corner), drag.k)
+          : strokes.map((s) => (s.id === drag.live.id ? drag.live : s));
+    return followed(strokes, next, this.joins);
   }
 
   /** The pen lifted: the section's strokes as they are now, or null when nothing changed. */
@@ -189,11 +210,7 @@ export class InkPick {
       this.refresh();
       return null;
     }
-    if (drag.kind === "move") return moved(strokes, this.ids, drag.by);
-    if (drag.kind === "scale") {
-      return scaled(strokes, this.ids, anchorCorner(box, drag.handle.corner), drag.k);
-    }
-    return strokes.map((s) => (s.id === drag.live.id ? drag.live : s));
+    return this.dragged(drag, box);
   }
 
   /** The pen was taken away: as if it had never come down. */
@@ -224,9 +241,11 @@ export class InkPick {
       return;
     }
     if (!drag || !this.going || !box) return;
-    if (drag.kind === "shape") {
-      this.host.paint(ctx, [drag.live]);
-      this.refresh([drag.live]);
+    if (drag.kind === "shape" || this.joins.size > 0) {
+      const now = this.dragged(drag, box).filter((s) => this.holds(s.id));
+      this.host.paint(ctx, now);
+      if (drag.kind === "shape") this.refresh([drag.live]);
+      else this.follow();
       return;
     }
     this.host.paint(
@@ -238,7 +257,7 @@ export class InkPick {
 
   /** The wet layer needs drawing again for this move of the pen, not only moving. */
   get redraws(): boolean {
-    return this.drag === null || this.drag.kind === "shape";
+    return this.drag === null || this.drag.kind === "shape" || this.joins.size > 0;
   }
 
   /** Move the painted layer and the frame to where the pen has the ink. */
@@ -246,16 +265,18 @@ export class InkPick {
     const { drag, box } = this;
     if (!drag || !box || !this.going) return;
     const zoom = this.host.zoom();
+    // With lines in tow the layer is painted anew at each move, in its own place.
+    const moves = this.joins.size === 0;
     if (drag.kind === "move") {
       const { x, y } = drag.by;
-      this.shift(`translate(${x * zoom}px, ${y * zoom}px)`);
+      if (moves) this.shift(`translate(${x * zoom}px, ${y * zoom}px)`);
       this.place(box, { x, y, k: 1 });
     } else if (drag.kind === "scale") {
       const { k } = drag;
       const anchor = anchorCorner(box, drag.handle.corner);
       const x = anchor.x * (1 - k);
       const y = anchor.y * (1 - k);
-      this.shift(`translate(${x * zoom}px, ${y * zoom}px) scale(${k})`);
+      if (moves) this.shift(`translate(${x * zoom}px, ${y * zoom}px) scale(${k})`);
       this.place(box, { x, y, k });
     }
   }
