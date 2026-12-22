@@ -239,6 +239,7 @@ import {
   syncMarks,
 } from "../model/beside-pdfs";
 import type { SurfaceSession } from "./surface-session";
+import { idsAfter, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
 import {
   SNIPPET_FLIP_MS,
   type SnippetHover,
@@ -4106,10 +4107,9 @@ export class InkView extends TextFileView {
         const { width, height } = page.geometry;
         const parts: Command[] = [new AddPage(insert.index, page)];
         if (call.title) parts.push(new SetPageTitle(page, call.title));
-        // Ids counted on from the notebook's highest, one per box.
-        let next = Number(nextElementId(doc, "t").slice(1));
+        const ids = idsAfter("t", doc, textBoxIdsOf(doc));
         const box = (y: number, text: string, fontSize: number, bold = false): TextBoxElement => ({
-          id: `t${next++}`,
+          id: ids.next(),
           x: width * 0.08,
           y,
           w: width * 0.84,
@@ -10528,14 +10528,7 @@ function markStroke(
   x1: number,
   y1: number,
 ): Stroke {
-  let max = 0;
-  for (const page of doc.pages) {
-    for (const stroke of page.strokes) {
-      const match = /^s(\d+)$/.exec(stroke.id);
-      if (match) max = Math.max(max, Number(match[1]));
-    }
-  }
-  const id = `s${max + 1}`;
+  const id = idsAfter("s", doc, strokeIdsOf(doc)).next();
   if (shape === "highlight") {
     const cy = (y0 + y1) / 2;
     return {

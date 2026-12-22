@@ -125,6 +125,7 @@ import {
   TEXT_FONTS,
   strokeBounds,
 } from "./document";
+import { repairIds } from "./repair-ids";
 
 /** A payload that cannot be read at all. Callers catch it and keep the note's text. */
 export class SerializeError extends Error {
@@ -1248,7 +1249,7 @@ function normalizePage(
   seenRegions: Set<string> = new Set(),
   seenSpots: Set<string> = new Set(),
 ): Page {
-  const page = isRecord(raw) ? raw : {};
+  const page = isRecord(raw) ? repairIds(raw) : {};
   const images: ImageElement[] = [];
   const imagesRaw = Array.isArray(page.images) ? page.images : [];
   let lastImageId = maxNumericId(imagesRaw, "i");

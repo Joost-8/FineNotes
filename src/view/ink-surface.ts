@@ -503,7 +503,7 @@ import { TextPickView } from "./text-pick-view";
 import { followTopShift as offsetAfterTopShift } from "./pill-row-model";
 import { highlightText, isHighlight, textHighlightStrokes } from "../model/text-highlight";
 import { highlighterColor } from "../model/pen-inks";
-import { DUPLICATE_OFFSET, duplicateImage, nextImageId } from "../model/images";
+import { DUPLICATE_OFFSET, duplicateImage } from "../model/images";
 import {
   TABLE_MIN_COL,
   TABLE_MIN_ROW,
@@ -516,8 +516,8 @@ import {
   stepCell,
   tableScaleRange,
 } from "../model/table";
-import { EditGraph, graphBounds, nextGraphId } from "../model/graph-element";
-import { RecolorEquations, nextEquationId } from "../model/equation";
+import { EditGraph, graphBounds } from "../model/graph-element";
+import { RecolorEquations } from "../model/equation";
 import type { EquationElement } from "../model/document";
 import { BoardLayers } from "../model/board-layers";
 import { layerOf } from "../model/layers";
@@ -833,7 +833,7 @@ import { type TextEndRecord, textEndLine } from "./text-end-hud";
 import { SizeWait, backingScale } from "./surface-size";
 import { StrokeIndex } from "./stroke-index";
 import { REST_MS, ViewRest } from "./view-rest";
-import { IdSequence, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
+import { IdSequence, idsAfter, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
 import { INLINE_GROW_REACH_PX, inGrowBand } from "./inline-surface-model";
 import { flashPageRing } from "./page-flash";
 import { type SpotSource, withCopyLink } from "./copy-link-action";
@@ -17825,17 +17825,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Fresh ids for copies placed in this document. */
   private freshIds(): IdSource {
-    let imageSeq = Number(nextImageId(this.doc).slice(1)) - 1;
-    let tableSeq = Number(nextTableId(this.doc).slice(1)) - 1;
-    let graphSeq = Number(nextGraphId(this.doc).slice(1)) - 1;
-    let equationSeq = Number(nextEquationId(this.doc).slice(1)) - 1;
+    const seq = (prefix: string, list: "images" | "tables" | "graphs" | "equations") => {
+      const inUse = this.doc.pages.flatMap((page) => (page[list] ?? []).map((item) => item.id));
+      const ids = idsAfter(prefix, this.doc, inUse);
+      return () => ids.next();
+    };
     return {
       stroke: () => this.strokeIds.next(),
-      image: () => `i${++imageSeq}`,
+      image: seq("i", "images"),
       textBox: () => this.textBoxIds.next(),
-      table: () => `g${++tableSeq}`,
-      graph: () => `f${++graphSeq}`,
-      equation: () => `q${++equationSeq}`,
+      table: seq("g", "tables"),
+      graph: seq("f", "graphs"),
+      equation: seq("q", "equations"),
     };
   }
 
