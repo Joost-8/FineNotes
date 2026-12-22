@@ -1249,7 +1249,7 @@ function normalizePage(
   seenRegions: Set<string> = new Set(),
   seenSpots: Set<string> = new Set(),
 ): Page {
-  const page = isRecord(raw) ? repairIds(raw, ["textBoxes"]) : {};
+  const page = isRecord(raw) ? repairIds(raw) : {};
   const images: ImageElement[] = [];
   const imagesRaw = Array.isArray(page.images) ? page.images : [];
   let lastImageId = maxNumericId(imagesRaw, "i");

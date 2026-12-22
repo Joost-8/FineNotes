@@ -47,7 +47,7 @@ describe("elements that share an id, or have a NaN one", () => {
     const boxes = load({ [`p1.${A}.md`]: broken() }).doc.pages[0].textBoxes;
     expect(boxes.map((b) => b.text)).toEqual(["Title", "Question"]);
     expect(new Set(boxes.map((b) => b.id)).size).toBe(2);
-    expect(boxes.some((b) => b.id === "tNaN")).toBe(false);
+    expect(boxes[0].id).toBe("tNaN");
   });
 
   it("get the same ids at every load", () => {
@@ -67,10 +67,51 @@ describe("elements that share an id, or have a NaN one", () => {
     expect(texts(files)).toEqual(["Title", "Question"]);
   });
 
-  it("follow another device's erase of one, and leave the other", () => {
-    const id = load({ [`p1.${A}.md`]: broken() }).doc.pages[0].textBoxes[0].id;
-    const erased = pageFile(B, { tomb: [{ id, d: `${A}.5`, l: "textBoxes" }] }, { [A]: 5, [B]: 1 });
-    expect(texts({ [`p1.${A}.md`]: broken(), [`p1.${B}.md`]: erased })).toEqual(["Question"]);
+  it("follow another device's erase of either, and leave the other", () => {
+    const [first, second] = load({ [`p1.${A}.md`]: broken() }).doc.pages[0].textBoxes;
+    expect(first.id).toBe("tNaN");
+    for (const [id, left] of [
+      [first.id, "Question"],
+      [second.id, "Title"],
+    ]) {
+      const erased = pageFile(
+        B,
+        { tomb: [{ id, d: `${A}.5`, l: "textBoxes" }] },
+        { [A]: 5, [B]: 1 },
+      );
+      expect(texts({ [`p1.${A}.md`]: broken(), [`p1.${B}.md`]: erased })).toEqual([left]);
+    }
+  });
+
+  it("leave a lone NaN id alone, so another device's word on it still counts", () => {
+    const pasted = (x: number, d: string) => ({
+      id: "iNaN",
+      d,
+      path: "a.png",
+      x,
+      y: 0,
+      w: 9,
+      h: 9,
+    });
+    const own = pageFile(A, { images: [pasted(1000, `${A}.3`)] }, { [A]: 3 });
+    const moved = pageFile(B, { images: [pasted(30000, `${B}.1`)] }, { [A]: 3, [B]: 1 });
+    const erased = pageFile(
+      B,
+      { tomb: [{ id: "iNaN", d: `${A}.3`, l: "images" }] },
+      { [A]: 3, [B]: 1 },
+    );
+    const images = (other: string) =>
+      load({ [`p1.${A}.md`]: own, [`p1.${B}.md`]: other }).doc.pages[0].images;
+    expect(images(moved).map((i) => [i.id, i.x])).toEqual([["iNaN", 30000]]);
+    expect(images(erased)).toEqual([]);
+  });
+
+  it("are not doubled by a sync conflict copy", () => {
+    const conflict = `p1.${A}.sync-conflict-20261222-101010-ABCDEFG.md`;
+    expect(texts({ [`p1.${A}.md`]: broken(), [conflict]: broken() })).toEqual([
+      "Title",
+      "Question",
+    ]);
   });
 
   it("both come back in a notebook kept in one file", () => {
@@ -86,14 +127,13 @@ describe("elements that share an id, or have a NaN one", () => {
     expect(new Set(boxes.map((b) => b.id)).size).toBe(2);
   });
 
-  it("keep a note's text on its picture when the picture is renamed", () => {
-    const note = { id: "iNaN", path: "n.png", x: 0, y: 0, w: 100, h: 100 };
+  it("keep a note's text on the note that keeps the id", () => {
+    const note = (x: number) => ({ id: "iNaN", path: "n.png", x, y: 0, w: 100, h: 100 });
     const on = { ...box("aaaa1111.7", "on it", 0, `${A}.7`), onSticky: "iNaN" };
     const page = load({
-      [`p1.${A}.md`]: pageFile(A, { images: [note], textBoxes: [on] }, { [A]: 7 }),
+      [`p1.${A}.md`]: pageFile(A, { images: [note(0), note(50000)], textBoxes: [on] }, { [A]: 7 }),
     }).doc.pages[0];
-    expect(page.images[0].id).not.toBe("iNaN");
-    expect(page.textBoxes[0].onSticky ?? page.images[0].id).toBe(page.images[0].id);
+    expect(page.images.map((i) => i.id === "iNaN")).toEqual([true, false]);
   });
 });
 

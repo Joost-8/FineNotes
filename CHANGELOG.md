@@ -10,7 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
-- **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Opening the notebook now brings both back.
+- **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
 
 ## [3.2.0] - 2026-12-22
 

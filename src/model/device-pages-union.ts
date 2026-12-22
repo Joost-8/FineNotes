@@ -41,7 +41,7 @@ import {
   newerVersion,
   readDot,
 } from "./provenance";
-import { repairIds } from "./repair-ids";
+import { PAGE_FILE_LISTS, repairIds } from "./repair-ids";
 
 /** The lists of a stored page whose entries are elements with ids, joined by id. */
 export const ELEMENT_LISTS = [
@@ -599,11 +599,14 @@ export function joinDevicePages(sources: DevicePagesSources): DevicePagesUnion {
     const files = filesOf.get(id) ?? [];
     const conflictFiles = conflictFilesOf.get(id) ?? [];
     const legacyPage = legacyById.get(id);
+    // The legacy page is repaired as the whole notebook's loader repairs it; a file, fully.
     const elementSources: ElementSource[] = [
-      ...(legacyPage ? [{ device: "", vv: {}, lists: listsOf(legacyPage) }] : []),
-      ...files,
-      ...conflictFiles,
-    ].map((source) => ({ ...source, lists: repairIds(source.lists) }));
+      ...(legacyPage ? [{ device: "", vv: {}, lists: repairIds(listsOf(legacyPage)) }] : []),
+      ...[...files, ...conflictFiles].map((file) => ({
+        ...file,
+        lists: repairIds(file.lists, PAGE_FILE_LISTS),
+      })),
+    ];
     const tombs = new Map<string, HeldTombstone[]>();
     for (const file of files) {
       for (const tomb of file.tomb) {
