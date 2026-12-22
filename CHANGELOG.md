@@ -8,6 +8,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-22
+
 ### Added
 
 - **Your own templates in Handwrite here** (discussion #572): the Paper button of a handwriting block now has My templates too. A PDF or picture template shows whole, in its own shape. To choose before the block is made, run **Handwrite here (choose paper…)**, or pick it in the note's right-click menu. The next block starts with the paper you chose last.
@@ -35,11 +37,8 @@ extracted from the matching section of this file by `release.yml`.
 - **Choose what a two-finger tap does** (discussion #522): Settings › Writing has a choice for a tap and one for a double tap: undo, redo, the last tool, or a tool such as the eraser, where the same tap again goes back. It starts as before: a double tap undoes, a single tap does nothing.
 - **Extensions**: other Obsidian plugins can now work with FineNotes, for example to support a particular tablet. They hear when the pen touches the page and when a stroke is saved, see where the pages are, and can add a section to FineNotes settings; they cannot change your notes.
 - **Clean the e-ink screen** (command): while E-ink screen is on, it turns the whole window black and then white for a moment, which clears the ghosts an e-ink screen gathers.
-
 - **A shortcut for Page thumbnails** (discussion #545): give it a key in the notebook's shortcuts, under View and zoom, to open and close the Pages sidebar.
-
 - **A word about Notesome**, our own iPad app, on Home after an update: one card, once What's new is closed. Close it and it stays away. It is part of the plugin, nothing is loaded for it.
-
 - **Scan paper in Change template** (#443): the + beside My templates has Scan document. The scan becomes the paper of the page you are on, and what you wrote on it stays.
 
 ### Changed
@@ -64,9 +63,6 @@ extracted from the matching section of this file by `release.yml`.
 - **Next page and Previous page keep to the sidebar's filter** (#546): with "Bookmarks only" or "In the contents" chosen in the Pages sidebar, they go to the next page it shows, the sidebar open or closed, and the filter's name shows for a moment. Choose "All pages" to step through every page again.
 - **Put your colours in the order you like** (#533, discussion #523): hold a colour you added in the pen's or highlighter's row and drag it along the row; the others make room. Each pen keeps its own order. Dragging it off the bar still removes it.
 - FineNotes prepares long recordings for Gemini transcription and large attachments for Ask AI faster.
-
-### Changed
-
 - **Faster sorting in large vaults**: Home, the Notebooks sidebar and the vault file pickers sort names more quickly, in the same order as before.
 - **The lasso picks up folded sticky notes** (#533): circle a folded note, alone or with other things, to move, copy, recolour or delete it without opening it first. A tap still opens it.
 - **The iPad's status bar stays hidden** whenever Obsidian is open, not only in full screen, for more page. Settings › General › Hide the status bar brings the clock and battery back.
