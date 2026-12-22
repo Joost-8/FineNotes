@@ -888,7 +888,7 @@ export const notebooks = {
   "notebooks.shareCategory.paper": "Paper",
   "notebooks.shareCategory.other": "Other",
   "notebooks.picker.addPage": "Add page",
-  "notebooks.picker.addPageTitle": "Add Page",
+  "notebooks.picker.addPageTitle": "Add page",
   "notebooks.picker.before": "Before",
   "notebooks.picker.after": "After",
   "notebooks.picker.last": "Last page",

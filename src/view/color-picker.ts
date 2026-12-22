@@ -118,6 +118,7 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
     none.setAttribute("title", t("toolbar.color.none"));
   }
   for (const color of [...COMMON_COLORS, ...(options.extra ?? [])]) {
+    if (options.allowNone && color === "#6c757d") continue;
     const hex = parseHexColor(color);
     if (!hex || offered.includes(hex)) continue;
     offered.push(hex);
@@ -344,6 +345,10 @@ function swatch(
   }
   button.toggleClass("is-active", active);
   button.setAttribute("aria-pressed", String(active));
+  if (active && color) {
+    disc.setCssStyles({ color: contrastMark(shown ?? color) });
+    setIcon(disc, "check");
+  }
   applySwatchRim(button, shown, parent);
   tap(button, onPick);
   return button;

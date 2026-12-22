@@ -242,8 +242,15 @@ export class TextFileView extends Component {
     return Promise.resolve();
   }
 
-  onUnloadFile(_file: TFile): Promise<void> {
-    return Promise.resolve();
+  /** Obsidian saves the file, and clears the view, when it lets go of it. */
+  async onUnloadFile(_file: TFile): Promise<void> {
+    await (this.save as (clear?: boolean) => Promise<void>).call(this, true);
+  }
+
+  /** Obsidian lets go of the file (`loadFile(null)`) when the view closes. */
+  async onClose(): Promise<void> {
+    if (this.file) await this.onUnloadFile(this.file);
+    this.file = null;
   }
 
   onRename(_file: TFile): Promise<void> {
