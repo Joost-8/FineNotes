@@ -1013,6 +1013,8 @@ export class InkView extends TextFileView {
   private readonly saver: BackgroundSaver;
   /** Obsidian's own `requestSave`, which says nothing about what changed. */
   private readonly saveRequest: () => void;
+  /** Whether a save was asked for and none has been made since: closing makes it. */
+  private unsaved = false;
   /** What `getViewData` answers while a background save writes; null otherwise. */
   private preparedContents: string | null = null;
   /** The save cache was found to have missed a change (reported once). */
@@ -1143,7 +1145,11 @@ export class InkView extends TextFileView {
     super(leaf);
     // Any save asked for without naming pages may follow a change anywhere:
     // every page is serialised again (the save cache's conservative default).
-    this.saveRequest = this.requestSave.bind(this);
+    const request = this.requestSave.bind(this);
+    this.saveRequest = () => {
+      this.unsaved = true;
+      request();
+    };
     this.requestSave = () => {
       this.encoder.touchAll();
       this.changedPages = null;
@@ -1549,10 +1555,11 @@ export class InkView extends TextFileView {
         this.doc,
         this.settings.paperWidth,
       );
-      if (recovered.recoveredStrokes > 0) {
+      if (recovered.recoveredPages.length > 0) {
         this.doc = recovered.doc;
         this.requestSaveOf(recovered.recoveredPages);
       }
+      attachDotClock(this.doc, shown.clock);
       void this.syncCtrl.store.maybeSnapshot(shown.path, this.doc);
     }
     if (this.ticksPending && !locked) this.adoptTicks(this.ticksPending);
@@ -1590,9 +1597,13 @@ export class InkView extends TextFileView {
   }
 
   private async saveDevicePages(pages: DevicePagesSession, all = false): Promise<boolean> {
-    const attempted = all ? null : this.changedPages ? new Set(this.changedPages) : null;
+    // Held, or not read yet: nothing is written, so what is unsaved stays so, in the journal too.
+    if (!pages.writer) return pages.save(this.doc);
+    // With `all` every page is looked at, but only these are this view's to call saved.
+    const attempted = this.changedPages ? new Set(this.changedPages) : null;
     this.changedPages = new Set();
-    const ok = await pages.save(this.doc, attempted);
+    const ok = await pages.save(this.doc, all ? null : attempted);
+    if (!ok) this.unsaved = true;
     this.changedPages = dirtyAfterSave(this.changedPages, attempted, ok);
     this.syncCtrl?.onSaveDone(pages.path, attempted, ok);
     return ok;
@@ -1936,6 +1947,7 @@ export class InkView extends TextFileView {
    * result would be older.
    */
   private async saveNow(clear?: boolean, now = false): Promise<void> {
+    this.unsaved = false;
     this.writeHold.saved();
     // One file per page per device (#274): a notebook moves there at its first save.
     this.moveToDevicePages();
@@ -2130,11 +2142,12 @@ export class InkView extends TextFileView {
   private guides: GuideBinding | null = null;
 
   override async onClose(): Promise<void> {
-    this.syncCtrl?.dispose();
+    this.syncTabMarks();
+    this.syncCtrl?.flushJournalNow(this.file?.path ?? null, this.doc);
     this.linkUpdates.lookNow();
     this.guides?.dispose();
     this.guides = null;
-    // onUnloadFile is not reached when the tab closes: its companion is queued here.
+    // Its companion is drawn from what is let go below, so before the file is unloaded.
     if (this.file) await this.companion.close(this.file);
     this.presenter?.stop();
     this.outlineUpdates?.stop();
@@ -2172,6 +2185,8 @@ export class InkView extends TextFileView {
     this.devicePagesTimer = 0;
     window.clearTimeout(this.optionsReturnTimer);
     this.optionsReturnTimer = 0;
+    // A save still being made in the background is dropped here: closing makes it again.
+    if (this.saver.busy) this.unsaved = true;
     this.saver.stop();
     this.calcNotes.dispose();
     this.columnNotes.dispose();
@@ -2229,6 +2244,15 @@ export class InkView extends TextFileView {
     this.textPanel = null;
     this.contentEl.empty();
     this.mounted = false;
+    // Obsidian unloads the file, which saves it, with what the surface kept as it went:
+    // whoever opens the notebook next waits for that. Only where there is something to
+    // save and it can be written: a notebook just looked at stays as it was, one held
+    // keeps its unsaved ink in the journal, and a deleted one is not written again.
+    if (this.file && !this.app.vault.getAbstractFileByPath(this.file.path)) this.clear();
+    else if (this.unsaved && !this.guard.locked && !this.devicePagesSyncing()) {
+      await super.onClose();
+    }
+    this.syncCtrl?.dispose();
   }
 
   override onResize(): void {

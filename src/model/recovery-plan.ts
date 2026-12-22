@@ -9,7 +9,8 @@
  * No DOM, no Obsidian, no IndexedDB.
  */
 
-import type { InkDocument, Page } from "./document";
+import type { InkDocument } from "./document";
+import { BACKUP_KINDS, JOURNAL_KINDS, addMissing } from "./recovery-merge";
 import { readStoredDocument } from "./serialize";
 
 /** Metadata for one compressed local recovery snapshot. */
@@ -107,88 +108,53 @@ export function countDocumentStrokes(doc: InkDocument): number {
 }
 
 /**
- * Non-destructively merge missing strokes and pages from `source` into `target`.
- * Never removes or overwrites anything already in `target`.
+ * Non-destructively merge missing strokes and pages from `source` (a backup)
+ * into `target`. Never removes or overwrites anything already in `target`, and
+ * leaves out what has moved to another page since (`recovery-merge.ts`).
  */
 export function mergeSnapshotMissingInk(
   target: InkDocument,
   source: InkDocument,
 ): { doc: InkDocument; addedStrokes: number; addedPages: string[] } {
-  const nextPages: Page[] = target.pages.map((p) => ({
-    ...p,
-    strokes: [...p.strokes],
-    images: [...p.images],
-    textBoxes: [...p.textBoxes],
-  }));
-  const byId = new Map(nextPages.map((p) => [p.id, p]));
-  let addedStrokes = 0;
-  const addedPages: string[] = [];
-
-  for (const srcPage of source.pages) {
-    const existing = byId.get(srcPage.id);
-    if (!existing) {
-      nextPages.push({
-        ...srcPage,
-        strokes: [...srcPage.strokes],
-        images: [...srcPage.images],
-        textBoxes: [...srcPage.textBoxes],
-      });
-      addedStrokes += srcPage.strokes.length;
-      addedPages.push(srcPage.id);
-      continue;
-    }
-    const seenStrokes = new Set(existing.strokes.map((s) => s.id));
-    let pageChanged = false;
-    for (const stroke of srcPage.strokes) {
-      if (!seenStrokes.has(stroke.id)) {
-        existing.strokes.push(stroke);
-        seenStrokes.add(stroke.id);
-        addedStrokes++;
-        pageChanged = true;
-      }
-    }
-    const seenTexts = new Set(existing.textBoxes.map((tb) => tb.id));
-    for (const tb of srcPage.textBoxes) {
-      if (!seenTexts.has(tb.id)) {
-        existing.textBoxes.push(tb);
-        seenTexts.add(tb.id);
-        pageChanged = true;
-      }
-    }
-    if (pageChanged) addedPages.push(srcPage.id);
-  }
-
-  return {
-    doc: { ...target, pages: nextPages },
-    addedStrokes,
-    addedPages,
-  };
+  const { doc, addedStrokes, changedPages } = addMissing(target, source, BACKUP_KINDS);
+  return { doc, addedStrokes, addedPages: changedPages };
 }
 
 /**
- * Additively recover any strokes/elements from unacknowledged WAL journal
- * entries that are missing from `doc` (e.g. after an iPadOS background kill).
+ * Recover what the unacknowledged journal entries have and `doc` lacks (e.g.
+ * after an iPadOS background kill, or a reopen before the save landed). What
+ * an entry says left its page for another one is taken off the old page.
+ * `recoveredPages` names every page that changed: they need saving, also when
+ * no stroke was recovered.
  */
 export function mergeJournalIntoDocument(
   doc: InkDocument,
   entries: readonly UnsavedJournalEntry[],
   fallbackWidth?: number,
 ): { doc: InkDocument; recoveredStrokes: number; recoveredPages: string[] } {
-  let current = doc;
-  let recoveredStrokes = 0;
-  const recoveredPages = new Set<string>();
-  const sorted = [...entries].sort((a, b) => a.ts - b.ts);
-  for (const entry of sorted) {
+  const read: InkDocument[] = [];
+  for (const entry of [...entries].sort((a, b) => a.ts - b.ts)) {
     try {
-      const parsed = JSON.parse(entry.payload) as Record<string, unknown>;
-      const recoveredDoc = readStoredDocument(parsed, fallbackWidth);
-      const merged = mergeSnapshotMissingInk(current, recoveredDoc);
-      current = merged.doc;
-      recoveredStrokes += merged.addedStrokes;
-      for (const id of merged.addedPages) recoveredPages.add(id);
+      read.push(
+        readStoredDocument(JSON.parse(entry.payload) as Record<string, unknown>, fallbackWidth),
+      );
     } catch {
       // Corrupt journal entry: skip safely without blocking open.
     }
+  }
+  // Each page as the journal has it last.
+  const pages = new Map(read.flatMap((each) => each.pages).map((page) => [page.id, page]));
+  let current = doc;
+  let recoveredStrokes = 0;
+  const recoveredPages = new Set<string>();
+  for (const source of read) {
+    const merged = addMissing(current, source, JOURNAL_KINDS, (pageId, kind, id) => {
+      const page = pages.get(pageId);
+      return page !== undefined && !page[kind]?.some((item) => item.id === id);
+    });
+    current = merged.doc;
+    recoveredStrokes += merged.addedStrokes;
+    for (const id of merged.changedPages) recoveredPages.add(id);
   }
   return { doc: current, recoveredStrokes, recoveredPages: [...recoveredPages] };
 }
