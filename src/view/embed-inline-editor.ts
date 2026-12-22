@@ -167,12 +167,16 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private pdfs: BlockPdfs | null = null;
   private pdfPainter: VaultBackdropRenderer | null = null;
   private resizeHandleEl: HTMLElement | null = null;
+  /** A chosen paper being put on (a template is copied first): Done waits for it. */
+  private applying: Promise<void> = Promise.resolve();
+  /** The dragged height the block had before its template, for Undo to bring back. */
+  private heightBeforeTemplate: number | null = null;
   private cleanups: Array<() => void> = [];
   private disposed = false;
   /** Saves wait for a pause in the writing, never mid-stroke (write-hold.ts). */
   private readonly hold = new WriteHold();
   /** The paper the surface and the block show now; another (an undo) re-themes them. */
-  private shownBackdrop: unknown = null;
+  private shownBackdrop: Backdrop | null = null;
 
   /** Another device's settings arrived: this block's bar takes its pen settings (#353). */
   takeSyncedPens(): void {
@@ -305,6 +309,9 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   private syncPaper(): void {
     const page = this.doc?.pages[0];
     if (!page || page.backdrop === this.shownBackdrop) return;
+    if (this.shownBackdrop?.kind === "pdf" && page.backdrop.kind !== "pdf") {
+      this.manualHeight = this.heightBeforeTemplate;
+    }
     this.shownBackdrop = page.backdrop;
     const theme = this.effectivePaperTheme();
     this.surface?.setPaperTheme(theme);
@@ -334,24 +341,26 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     const page = this.doc?.pages[0];
     if (!page) return;
     openBlockPaperPicker(this.req.plugin, "change", page.backdrop, (paper) => {
-      if (paper) void this.applyPaper(page, paper);
+      if (paper) this.applying = this.applying.then(() => this.applyPaper(page, paper));
     });
   }
 
   private async applyPaper(page: Page, paper: BlockPaper): Promise<void> {
     if (paper.kind === "template") {
       const path = await this.copyOf(paper.template);
-      if (path === null || !this.surface || this.closing || this.closed) return;
+      if (path === null || !this.surface || this.closed) return;
+      if (page.backdrop.kind !== "pdf") this.heightBeforeTemplate = this.manualHeight;
       const { backdrop, geometry } = templateOnBlock(page, paper.template, path);
       this.surface.applyCommand(new SetPageTemplate(page, backdrop, geometry));
-    } else if (!this.surface || this.closing || this.closed) {
+    } else if (!this.surface || this.closed) {
       return;
     } else if (page.backdrop.kind === "pdf") {
-      // The template's height was not one the user dragged: the block fits its ink again.
-      this.manualHeight = null;
       this.surface.applyCommand(
         new SetPageTemplate(page, paper.backdrop, plainBlockGeometry(page)),
       );
+      this.syncPaper();
+      // The template's height was not one the user dragged: the block fits its ink again.
+      this.manualHeight = null;
     } else {
       this.surface.applyCommand(new SetBackdrop(page.id, paper.backdrop));
     }
@@ -1351,7 +1360,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
                 idx >= 0 && base
                   ? mergeInlinePageEdits(base, doc.pages[idx], updatedPage)
                   : structuredClone(updatedPage);
-              if (trim) finishInlineSketchPage(merged, manualHeight);
+              // Another device may have put it on a template meanwhile, shown whole.
+              if (trim && blockIsResizable(merged)) finishInlineSketchPage(merged, manualHeight);
               if (idx >= 0) doc.pages[idx] = merged;
               else doc.pages.push(merged);
             },
@@ -1376,6 +1386,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
   close(force = false): Promise<boolean> {
     if (this.closing) return this.closing;
     this.closing = (async () => {
+      await this.applying;
       // A drag still open: its new height is part of what is saved.
       this.resizeFinish?.(true);
       if (this.saveTimer !== null) {

@@ -146,12 +146,32 @@ describe("choosing the paper before the block is made", () => {
   it("goes back to plain paper for the blocks after it", async () => {
     const { run, settings } = setup({ inlineLastTemplate: PLANNER });
     const done = run(true);
-    expect(picker().initialPaper).toEqual(PLANNER);
+    expect(picker().initialPaper?.is({ ...PLANNER, name: "Planner" })).toBe(true);
     picker().onApply({ backdrop: { kind: "lined" }, geometry: null });
     await done;
     await run();
     expect(settings.inlineLastTemplate).toBeNull();
     expect(pages().map((page) => page.backdrop.kind)).toEqual(["lined", "lined"]);
+  });
+});
+
+describe("a remembered template", () => {
+  it("is taken by Apply alone, listed or not yet", async () => {
+    const { run } = setup({ inlineLastTemplate: PLANNER });
+    const done = run(true);
+    picker().initialPaper?.keep();
+    await done;
+    expect(pages()[0].backdrop.kind).toBe("pdf");
+  });
+
+  it("with a dot in its name is copied once too", async () => {
+    const dotted = { ...PLANNER, path: "T/Papers/Planner v1.2.pdf" };
+    const { run, files, createBinary } = setup({ inlineLastTemplate: dotted });
+    files.set(dotted.path, file(dotted.path));
+    await run();
+    await run();
+    expect(createBinary).toHaveBeenCalledTimes(1);
+    expect((pages()[0].backdrop as { path: string }).path).toContain("Paper Planner v1.2");
   });
 });
 

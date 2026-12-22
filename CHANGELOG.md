@@ -58,6 +58,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- The template picker's **Cancel** and **Apply** buttons are no longer cut off at the bottom of the dialog on a lower screen.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
 - **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.
 - After copying a screenshot, Paste in FineNotes now inserts the screenshot instead of previously copied ink.

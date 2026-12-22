@@ -12,7 +12,7 @@ import {
   type PageGeometry,
   type SyntheticBackdrop,
 } from "../model/document";
-import { type BlockPaper, isCopyOfTemplate, parseBlockTemplate } from "../model/handwrite-paper";
+import { type BlockPaper, isCopyNamed, parseBlockTemplate } from "../model/handwrite-paper";
 import { renderPageThumbnail } from "../canvas/renderer";
 import { templateFolderFor } from "../model/vault-folders";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
@@ -20,7 +20,8 @@ import { thumbnailRasterScale } from "./page-sidebar";
 import { VaultPaperLibrary } from "./paper-library-host";
 import { PdfBackdropCache } from "./pdf-backdrop";
 import { acquirePdfWorker, releasePdfWorker } from "./pdf-worker";
-import { TemplatePickerModal } from "./template-picker";
+import { paperCopyName } from "./paper-copy";
+import { TemplatePickerModal, type TemplatePickerOptions } from "./template-picker";
 
 const TRANSPARENT: SyntheticBackdrop = { kind: "blank", paperColor: "transparent" };
 
@@ -65,7 +66,8 @@ export class BlockPdfs {
 
 /**
  * Open the picker, `current` chosen: a block's backdrop, or the paper a new
- * block would take. `onDone` hears the choice, or null when it was cancelled.
+ * block would take. `onDone` hears the choice, or null when it was cancelled
+ * or a block's template was left as it is.
  */
 export function openBlockPaperPicker(
   plugin: GoodObsidianPlugin,
@@ -89,13 +91,22 @@ export function openBlockPaperPicker(
       highlighterAlpha: plugin.settings.highlighterAlpha,
     });
   };
-  const last = parseBlockTemplate(plugin.settings.inlineLastTemplate);
   let initial: SyntheticBackdrop = TRANSPARENT;
-  let template = null;
+  let initialPaper: TemplatePickerOptions["initialPaper"];
   if (current.kind === "plain") initial = current.backdrop;
-  else if (current.kind === "template") template = current.template;
-  else if (current.kind !== "pdf") initial = current;
-  else if (last && isCopyOfTemplate(current, last)) template = last;
+  else if (current.kind === "template") {
+    const { path, page } = current.template;
+    initialPaper = {
+      is: (entry) => entry.path === path && entry.page === page,
+      keep: () => onDone(current),
+    };
+  } else if (current.kind !== "pdf") initial = current;
+  else {
+    initialPaper = {
+      is: (entry) => isCopyNamed(current, paperCopyName(entry.path), entry.page),
+      keep: () => onDone(null),
+    };
+  }
 
   const picker = new TemplatePickerModal(plugin.app, {
     mode,
@@ -110,7 +121,7 @@ export function openBlockPaperPicker(
       () => plugin.openTemplateGallery(),
       (path) => void plugin.openShareTemplate(path),
     ),
-    ...(template ? { initialPaper: template } : {}),
+    ...(initialPaper ? { initialPaper } : {}),
     onApply: ({ backdrop }) => onDone({ kind: "plain", backdrop }),
     onApplyPaper: ({ path, page, width, height }) =>
       onDone({ kind: "template", template: { path, page, width, height } }),

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { blankPage } from "../../src/model/document";
 import {
   blockIsResizable,
-  isCopyOfTemplate,
+  isCopyNamed,
   parseBlockTemplate,
   plainBlockGeometry,
   templateOnBlock,
@@ -11,6 +11,8 @@ import {
   INLINE_BOTTOM_PAD,
   INLINE_DEFAULT_HEIGHT,
   createInlineSketchPage,
+  finishInlineSketchPage,
+  lowestInlineContentY,
 } from "../../src/model/inline-sketch";
 import { paperBackdrop } from "../../src/model/paper-library";
 
@@ -66,6 +68,19 @@ describe("a template on a Handwrite here block", () => {
     const written = block(700);
     written.geometry = { width: 1024, height: 1448 };
     expect(plainBlockGeometry(written).height).toBe(700 + INLINE_BOTTOM_PAD);
+    // Ink low on a template taller than a block may grow by itself stays in view, on Done too.
+    const low = block(1520);
+    low.geometry = { width: 1024, height: 1536 };
+    low.strokes[0].pts.push(5, 20, 0.5);
+    expect(plainBlockGeometry(low).height).toBeGreaterThanOrEqual(1520);
+    finishInlineSketchPage(low, null);
+    expect(low.geometry.height).toBeGreaterThanOrEqual(lowestInlineContentY(low));
+  });
+
+  it("adds no strip under a template whose ink is still on it", () => {
+    const { backdrop, geometry } = templateOnBlock(block(1435), PLANNER, "A/Paper Planner.pdf");
+    expect(geometry.height).toBe(1449);
+    expect(backdrop.frame).toBeUndefined();
   });
 });
 
@@ -88,12 +103,11 @@ describe("the template remembered for the next block", () => {
 
   it("is known by the name and page of the notebook's copy", () => {
     const copy = (name: string, page = 1) => paperBackdrop(`A/${name}.pdf`, page);
-    expect(isCopyOfTemplate(copy("Paper Planner"), PLANNER)).toBe(true);
-    expect(isCopyOfTemplate(copy("Paper Planner 2"), PLANNER)).toBe(true);
-    expect(isCopyOfTemplate(copy("Paper Planner", 0), PLANNER)).toBe(false);
-    expect(isCopyOfTemplate(copy("Paper Cornell"), PLANNER)).toBe(false);
-    expect(isCopyOfTemplate({ kind: "blank" }, PLANNER)).toBe(false);
-    const numbered = { ...PLANNER, path: "Templates/Papers/Week 2.pdf" };
-    expect(isCopyOfTemplate(copy("Paper Week 2"), numbered)).toBe(true);
+    expect(isCopyNamed(copy("Paper Planner"), "Paper Planner", 1)).toBe(true);
+    expect(isCopyNamed(copy("Paper Planner 2"), "Paper Planner", 1)).toBe(true);
+    expect(isCopyNamed(copy("Paper Planner", 0), "Paper Planner", 1)).toBe(false);
+    expect(isCopyNamed(copy("Paper Cornell"), "Paper Planner", 1)).toBe(false);
+    expect(isCopyNamed({ kind: "blank" }, "Paper Planner", 1)).toBe(false);
+    expect(isCopyNamed(copy("Paper Week 2"), "Paper Week 2", 1)).toBe(true);
   });
 });

@@ -14,13 +14,7 @@ import {
   isInlineSketchPage,
   lowestInlineContentY,
 } from "./inline-sketch";
-import {
-  PAPER_COPY_PREFIX,
-  type PaperEntry,
-  paperBackdrop,
-  paperGeometry,
-  paperName,
-} from "./paper-library";
+import { type PaperEntry, paperBackdrop, paperGeometry } from "./paper-library";
 
 /** A template of My templates, as a block remembers it: where it is, and its shape. */
 export type BlockTemplate = Pick<PaperEntry, "path" | "page" | "width" | "height">;
@@ -67,7 +61,7 @@ export function templateOnBlock(
   const tallest = Math.round(width * TALLEST);
   const lowest = lowestInlineContentY(page);
   const shown = Math.min(own.height, tallest);
-  const height = Math.max(shown, lowest > 0 ? Math.ceil(lowest + INLINE_BOTTOM_PAD) : 0);
+  const height = Math.max(shown, lowest > shown ? Math.ceil(lowest + INLINE_BOTTOM_PAD) : 0);
   const backdrop = paperBackdrop(copyPath, template.page);
   if (own.height > tallest) {
     const fitted = Math.round((width * shown) / own.height);
@@ -91,11 +85,13 @@ export function plainBlockGeometry(page: Page): PageGeometry {
   };
 }
 
-/** Whether `backdrop` is a notebook's copy of `template`, for the picker to show it as chosen. */
-export function isCopyOfTemplate(backdrop: Backdrop, template: BlockTemplate): boolean {
-  if (backdrop.kind !== "pdf" || backdrop.page !== template.page) return false;
-  const leaf = backdrop.path.slice(backdrop.path.lastIndexOf("/") + 1);
-  const stem = leaf.replace(/\.pdf$/i, "").replace(/ \d+$/, "");
-  const name = `${PAPER_COPY_PREFIX}${paperName(template.path)}`;
-  return leaf.replace(/\.pdf$/i, "") === name || stem === name;
+/**
+ * Whether `backdrop` shows page `page` of a notebook's copy of a template,
+ * whose copies are called `copyName` ("… 2" for a second), for the picker to
+ * mark it.
+ */
+export function isCopyNamed(backdrop: Backdrop, copyName: string, page: number): boolean {
+  if (backdrop.kind !== "pdf" || backdrop.page !== page) return false;
+  const leaf = backdrop.path.slice(backdrop.path.lastIndexOf("/") + 1).replace(/\.pdf$/i, "");
+  return leaf === copyName || leaf.replace(/ \d+$/, "") === copyName;
 }
