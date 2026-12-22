@@ -988,3 +988,19 @@ export function scrollForReadingAnchor(
 ): number {
   return (boxY + anchorY) * scale - paneHeight / 2;
 }
+
+/** The index of the row box nearest layout x `x` (inside one, or the closer edge). */
+export function nearestRowBox(boxes: readonly PageBox[], x: number): number {
+  let best = -1;
+  let bestAway = Infinity;
+  for (let i = 0; i < boxes.length; i++) {
+    const box = boxes[i];
+    if (box.parked) continue;
+    const away = x < box.x ? box.x - x : x > box.x + box.width ? x - box.x - box.width : 0;
+    if (away < bestAway) {
+      bestAway = away;
+      best = i;
+    }
+  }
+  return best;
+}

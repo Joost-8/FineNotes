@@ -284,6 +284,8 @@ export const view = {
   "view.link.removeLabel": "Remove link",
   "view.link.pageCopied": "Link to page {page} copied.",
   "view.link.embedCopied": "Embed copied.",
+  "view.link.copied": "Link copied.",
+  "view.link.spotGone": "The place this link leads to is no longer in the notebook.",
   "view.link.pagesMoved.one": "{count} link in another note now opens the wrong page.",
   "view.link.pagesMoved.other": "{count} links in other notes now open the wrong page.",
   "view.link.updatePages": "Update",

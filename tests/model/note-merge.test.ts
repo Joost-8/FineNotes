@@ -6,7 +6,13 @@
 import { describe, expect, it } from "vitest";
 import type { Stroke } from "../../src/model/document";
 import { blockKey, mergeInk, mergeNotes, OwnTexts } from "../../src/model/note-merge";
-import { textBlock, type InkBlock, type NoteBlock, type TextNote } from "../../src/model/text-note";
+import {
+  textBlock,
+  withTypingLine,
+  type InkBlock,
+  type NoteBlock,
+  type TextNote,
+} from "../../src/model/text-note";
 
 let n = 0;
 const para = (text: string): NoteBlock =>
@@ -38,6 +44,20 @@ const inkIds = (merged: TextNote): string[][] =>
     .map((b) => b.strokes.map((s) => s.id));
 
 describe("merging a text note changed on disk", () => {
+  it("does not take the empty line under a last picture for something written here", () => {
+    const picture: NoteBlock = { type: "image", id: "p", path: "b.png" };
+    const a = para("a");
+    const mine = withTypingLine(note(para("a!"), picture), () => `t${++n}`);
+    expect(mine.blocks).toHaveLength(3);
+    const { note: merged, carried } = mergeNotes(
+      note(a, picture),
+      mine,
+      note(...reread([a, picture]), para("new")),
+    );
+    expect(texts(merged)).toEqual(["a!", "[image]", "new"]);
+    expect(carried).toBe(0);
+  });
+
   const a = para("Alpha");
   const b = para("Bravo");
   const c = para("Charlie");
