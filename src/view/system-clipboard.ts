@@ -43,6 +43,30 @@ export function writeSystemText(text: string): Promise<void> {
   });
 }
 
+/**
+ * `writeSystemText` for text still being made, called in the tap that asked:
+ * with `promised` (iPad and iPhone) the clipboard is handed the promise at
+ * once, as WebKit takes no write that comes after the tap.
+ */
+export async function writeSystemTextLater(
+  text: Promise<string>,
+  promised: boolean,
+): Promise<void> {
+  const clip = typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+  if (promised && typeof clip?.write === "function" && typeof ClipboardItem !== "undefined") {
+    const version = clipboard.version;
+    const blob = text.then((value) => new Blob([value], { type: "text/plain" }));
+    try {
+      await clip.write([new ClipboardItem({ "text/plain": blob })]);
+      if (clipboard.version === version) clipboard.noteSystemCopy();
+      return;
+    } catch {
+      // An engine that takes no promise may still take the text.
+    }
+  }
+  return writeSystemText(await text);
+}
+
 /** Empty the system clipboard without invalidating the editable selection. */
 export async function clearSystemClipboard(): Promise<boolean> {
   const clip = typeof navigator !== "undefined" ? navigator.clipboard : undefined;

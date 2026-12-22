@@ -287,7 +287,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Exact pen width
 
 - **Id:** `widthMm`
-- **What:** The chevron after the pen widths takes a typed width in millimetres.
+- **What:** The chevron after the pen widths has ten to slide through. Type a number such as 4.5 for one in between.
 - **In the guide:** `penWidthPopover`
 
 ### Each width keeps its own
@@ -717,6 +717,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** More (⋯) has Copy link to page: paste it into any note to jump to that page.
 - **Reach:** The command "FineNotes: Copy link to current page".
 - **In the guide:** `moreCopyLink`, `pageLink`
+
+### Link to one spot
+
+- **Id:** `spotLink`
+- **What:** Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.
+- **In the guide:** `spotLink`
 
 ### Link any ink
 

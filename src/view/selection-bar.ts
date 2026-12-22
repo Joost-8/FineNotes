@@ -466,7 +466,7 @@ export class SelectionActionBar {
 
   /**
    * The line panel: its styles as tiles (None, Solid, Dashed, Dotted), the
-   * width on a slider with its mm readout, then the corners and arrowheads
+   * width on a slider with its number, then the corners and arrowheads
    * as the menu drew them. A tap keeps the panel open, to try another.
    */
   private renderLine(panel: HTMLElement, action: SelectionAction): void {

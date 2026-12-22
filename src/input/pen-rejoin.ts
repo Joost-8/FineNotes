@@ -14,9 +14,15 @@
  * carries the stroke on. A deliberate new stroke cannot meet both: lifting
  * the Pencil and setting it down again takes far longer, and one that lands
  * where the last stroke ended within that time continues it anyway.
+ *
+ * Both times are the pen's own (event time stamps), never when the page got
+ * round to the events. After a stall a lift and the next landing are handled
+ * back to back, however long the pen was up: by the page's clock, letters
+ * written during it were each taken into the one before (FineNotes#275).
+ * (The lasso's and the laser's rejoin still go by the page's clock.)
  */
 
-/** A pen-down at most this long (ms) after the lift... */
+/** A pen-down at most this long (ms, by the events' time stamps) after the lift... */
 export const REJOIN_MS = 50;
 
 /** ...and at most this far (screen px) from where the pen lifted, continues the stroke. */

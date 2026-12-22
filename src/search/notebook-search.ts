@@ -24,6 +24,7 @@ import type { Page } from "../model/document";
 import { isFolderNotebook } from "../model/folder-notebook";
 import { onShownLayers } from "../model/layers";
 import { OWN_FOLDER_TRANSCRIPTS, inkFileSuffix } from "../model/new-notebook";
+import { SPOT_TAIL } from "../model/spot-link";
 import { pageKeys, parsePageTranscripts } from "../recognition/page-transcripts";
 export type SourceKind = "handwriting" | "text" | "pdf";
 
@@ -95,12 +96,14 @@ export function folderNotebookSidecarPath(notePath: string): string | null {
   return `${notePath.slice(0, slash)}/${OWN_FOLDER_TRANSCRIPTS}/${title}.transcript.md`;
 }
 
+const PAGE_RE = new RegExp(`^#?\\s*(?:page\\s*=?\\s*|p)(\\d+)\\s*${SPOT_TAIL}\\s*$`, "i");
+
 /**
  * The page a link asks for, 0-based: `#Page 3`, `#page=3` (as PDF links
- * write it) or `#p3`. `null` for any other subpath, or a page past the end.
+ * write it) or `#p3`, also with a spot on it (`model/spot-link`). `null` for any other subpath, or a page past the end.
  */
 export function pageFromSubpath(subpath: string, pageCount: number): number | null {
-  const match = /^#?\s*(?:page\s*=?\s*|p)(\d+)\s*$/i.exec(subpath.trim());
+  const match = PAGE_RE.exec(subpath.trim());
   if (!match) return null;
   const n = Number(match[1]);
   return n >= 1 && n <= pageCount ? n - 1 : null;
