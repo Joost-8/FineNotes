@@ -752,7 +752,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Handwrite in any note
 
 - **Id:** `handwriteHere`
-- **What:** In a Markdown note, run Handwrite here: a handwriting block opens at the cursor for the pen.
+- **What:** In a Markdown note, run Handwrite here: a block opens at the cursor. Its Paper button has your templates too.
 - **In the guide:** none
 
 ### Embed part of a board

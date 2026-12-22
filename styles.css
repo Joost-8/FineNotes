@@ -5966,7 +5966,6 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   line-height: 1.25;
 }
 
-/* The full picker. */
 .modal.goodobsidian-templates-modal {
   width: min(720px, 94vw);
   max-width: none;
@@ -5976,6 +5975,7 @@ input[type="range"].goodobsidian-player-scrubber:active::-webkit-slider-thumb {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-height: 430px; /* The list of papers gives way, so Apply stays in view. */
 }
 
 .goodobsidian-templates-controls {

@@ -368,7 +368,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Handwriting blocks fit their ink",
     words: "handwrite here, block height, auto resize, resize, grow, taller, embed size, sketch",
-    what: "On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it.",
+    what: "On by default: a Handwrite here block gets taller as you write near its foot, and is trimmed to its ink on Done. Off, it keeps its height; drag its bottom edge to size it. A block on a PDF or picture template always shows the whole template.",
     where: "Settings › Embeds in notes › Handwriting blocks fit their ink",
     seen: "the block grows by itself, the text under the block moves while I write, the block jumps",
     settings: ["handwriteGrows"],

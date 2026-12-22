@@ -4,7 +4,9 @@
  *    named after the note in Obsidian's attachment folder for it, made on
  *    first use (one file per page per device, as every new notebook is).
  *    "Handwrite here (choose notebook…)" picks another instead.
- * 2. A short, transparent `hw-<8 hex>` page is added to it.
+ * 2. A short `hw-<8 hex>` page is added to it, on the paper chosen last
+ *    (see-through at first). "Handwrite here (choose paper…)" asks first; a
+ *    page of My templates shows whole (`model/handwrite-paper.ts`).
  * 3. `![[Notebook#id=hw-…]]` goes in at the cursor, and opens for writing.
  */
 
@@ -20,6 +22,11 @@ import {
   findLinkedNotebookInMarkdown,
   reusableNoteNotebook,
 } from "../model/inline-sketch";
+import { type BlockPaper, type BlockTemplate, templateOnBlock } from "../model/handwrite-paper";
+import { resolveAttachmentFolder } from "../model/attachment-folders";
+import { attachmentDefaults } from "../settings-data";
+import { lastBlockPaper, openBlockPaperPicker, rememberBlockPaper } from "./handwrite-papers";
+import { copyPaperFor } from "./paper-copy";
 import { cleanTitle, newNoteBody, stripInkSuffix } from "../model/new-notebook";
 import { HandwriteBlocksModal, InlineNotebookPickerModal } from "./handwrite-modals";
 import { type BlockTarget, blockTarget, followHandwriteNotebook } from "../model/handwrite-blocks";
@@ -197,17 +204,63 @@ async function resolveBackingNotebook(
   }
 }
 
+interface InsertOptions {
+  /** Ask which notebook the block goes in. */
+  pick?: boolean;
+  /** Ask for its paper; else the one chosen last. */
+  choosePaper?: boolean;
+}
+
+/** Asks for the new block's paper; null when the picker was cancelled. */
+function askPaper(plugin: GoodObsidianPlugin): Promise<BlockPaper | null> {
+  return new Promise((resolve) => {
+    openBlockPaperPicker(plugin, "add", lastBlockPaper(plugin), (paper) => {
+      if (paper) rememberBlockPaper(plugin, paper);
+      resolve(paper);
+    });
+  });
+}
+
+/**
+ * `page` on `template`, with the notebook's own copy of it. Said when it
+ * cannot be had; the block is then made on plain paper all the same.
+ */
+async function putTemplate(
+  plugin: GoodObsidianPlugin,
+  notebook: TFile,
+  page: Page,
+  template: BlockTemplate,
+): Promise<void> {
+  const { app, settings } = plugin;
+  const source = app.vault.getFileByPath(template.path);
+  if (!source) {
+    new Notice(t("view.template.gone"));
+    return;
+  }
+  try {
+    const doc = await readClosedNotebook(app, notebook, settings.paperWidth);
+    const folder = resolveAttachmentFolder(doc, "images", attachmentDefaults(settings));
+    const path = await copyPaperFor(app, source, doc.pages, notebook.path, folder);
+    Object.assign(page, templateOnBlock(page, template, path));
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    new Notice(t("view.template.useFailed", { message }), 8000);
+  }
+}
+
 export async function insertInlineHandwriting(
   plugin: GoodObsidianPlugin,
   editor: Editor,
   source: TFile,
-  options?: { pick?: boolean },
+  options?: InsertOptions,
 ): Promise<void> {
+  const paper = options?.choosePaper === true ? await askPaper(plugin) : lastBlockPaper(plugin);
+  if (!paper) return;
   const pageId = newSketchId();
   const sketchPage = createInlineSketchPage(pageId, {
     transparent: true,
     width: plugin.settings.paperWidth,
-    backdrop: plugin.settings.inlineLastBackdrop,
+    backdrop: paper.kind === "plain" ? paper.backdrop : undefined,
   });
 
   const resolved = await resolveBackingNotebook(
@@ -225,8 +278,15 @@ export async function insertInlineHandwriting(
       new Notice(t("notebooks.handwrite.errCloseBeforeInsert"));
       return;
     }
+  }
+  if (paper.kind === "template") {
+    await putTemplate(plugin, notebook, sketchPage, paper.template);
+  }
+  if (!created || sketchPage.backdrop.kind === "pdf") {
     await editClosedNotebook(plugin.app, notebook, plugin.settings.paperWidth, (doc) => {
-      doc.pages.push(sketchPage);
+      const made = doc.pages.findIndex((page) => page.id === pageId);
+      if (made >= 0) doc.pages[made] = sketchPage;
+      else doc.pages.push(sketchPage);
     });
   }
 
@@ -280,10 +340,10 @@ export function inlineEditorHost(plugin: GoodObsidianPlugin): {
 export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
   ensureHandwriteIcon();
   let inserting = false;
-  const run = (editor: Editor, file: TFile, pick: boolean): void => {
+  const run = (editor: Editor, file: TFile, options?: InsertOptions): void => {
     if (inserting) return;
     inserting = true;
-    void insertInlineHandwriting(plugin, editor, file, { pick })
+    void insertInlineHandwriting(plugin, editor, file, options)
       .catch((error: unknown) => {
         new Notice(
           t("notebooks.handwrite.errInsertFailed", {
@@ -305,7 +365,7 @@ export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
       const file = ctx.file;
       if (!file || plugin.isInkFile(file)) return false;
       if (checking) return true;
-      run(editor, file, false);
+      run(editor, file);
       return true;
     },
   });
@@ -318,7 +378,20 @@ export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
       const file = ctx.file;
       if (!file || plugin.isInkFile(file)) return false;
       if (checking) return true;
-      run(editor, file, true);
+      run(editor, file, { pick: true });
+      return true;
+    },
+  });
+
+  plugin.addCommand({
+    id: "handwrite-here-paper",
+    name: t("notebooks.handwrite.commandPaper"),
+    icon: HANDWRITE_HERE_ICON,
+    editorCheckCallback: (checking, editor, ctx) => {
+      const file = ctx.file;
+      if (!file || plugin.isInkFile(file)) return false;
+      if (checking) return true;
+      run(editor, file, { choosePaper: true });
       return true;
     },
   });
@@ -341,7 +414,13 @@ export function registerHandwriteHere(plugin: GoodObsidianPlugin): void {
         item
           .setTitle(t("notebooks.handwrite.command"))
           .setIcon(HANDWRITE_HERE_ICON)
-          .onClick(() => run(editor, file, false)),
+          .onClick(() => run(editor, file)),
+      );
+      menu.addItem((item) =>
+        item
+          .setTitle(t("notebooks.handwrite.commandPaper"))
+          .setIcon("notepad-text")
+          .onClick(() => run(editor, file, { choosePaper: true })),
       );
     }),
   );

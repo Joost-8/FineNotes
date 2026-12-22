@@ -10,6 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Your own templates in Handwrite here** (discussion #572): the Paper button of a handwriting block now has My templates too. A PDF or picture template shows whole, in its own shape. To choose before the block is made, run **Handwrite here (choose paper…)**, or pick it in the note's right-click menu. The next block starts with the paper you chose last.
 - **Arrows and lines hold on to shapes in text notes.** Draw one to a box and hold: its end lands on the box's edge, and it follows when you move or size the box with the lasso. Pull the end away to let go.
 - **Split a drawing in a text note.** Tap a drawing, then the split button: a line shows where it will part, drag it where you want it, and the tick splits it, with a line to type on in between.
 - **Formulas in text notes.** What you write between dollar signs shows as the formula, and Attach › Equation puts one in; a tap opens it again. Between two dollar signs on each side it stands on a line of its own.
@@ -79,6 +80,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- The template picker's **Cancel** and **Apply** buttons are no longer cut off at the bottom of the dialog on a lower screen.
 - **A text note saves only what you changed**: every other line of the file stays exactly as it was written, in Obsidian or another app. Before, one typed letter could turn "J. Smith" into "A. Smith", restart a list at 1, make a fourth-level heading a third, and drop a code block's language, a formula's backslashes and a table's alignment. `_italic_` and `__bold__` from other apps now show as such.
 - **Thin lines while erasing** (#570, not yet confirmed on an iPad): zoomed in with a large eraser, its ring could leave a trail of short horizontal lines until you stopped erasing. The ring is now drawn in a way that should leave nothing behind.
 - **Quick strokes stay separate when Obsidian is busy** (#275): when the app paused for a moment while you wrote, a stroke that began close to the end of the last one was joined to it instead of becoming its own. FineNotes now goes by when the pen itself lifted and landed.

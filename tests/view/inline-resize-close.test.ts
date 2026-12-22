@@ -46,7 +46,7 @@ function setup(dpr: number) {
     querySelector: vi.fn(() => ({ setCssStyles: vi.fn() })),
   };
   const page = {
-    id: "p1",
+    id: "hw-00000001",
     geometry: { width: 600, height: 300 },
     backdrop: { kind: "blank", paperColor: "transparent" },
     strokes: [],

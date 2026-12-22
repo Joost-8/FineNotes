@@ -643,6 +643,8 @@ export interface GoodObsidianSettings {
   calculator?: unknown;
   /** Last backdrop chosen for an inline handwriting block (unset = transparent). */
   inlineLastBackdrop?: SyntheticBackdrop;
+  /** The template a block took last, over that backdrop; read with `parseBlockTemplate`. */
+  inlineLastTemplate?: unknown;
   /** Where Handwrite here keeps a new block (model/handwrite-blocks.ts). */
   handwriteBlocks: HandwriteBlocks;
   /** A Handwrite here block gets taller near its foot and is trimmed on Done (#527). Off: its height is the one dragged. */

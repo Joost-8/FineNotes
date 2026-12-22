@@ -151,8 +151,8 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
   handwriting sections between the paragraphs. It is a plain Markdown file,
   `Title.note.md`.
 - **Handwrite here:** a command that puts a handwriting block in a Markdown
-  note, at the cursor, and opens it for the pen in place. The blocks show in
-  reading view and in exported PDFs.
+  note, at the cursor, and opens it for the pen in place, on any paper or
+  template of yours. The blocks show in reading view and in exported PDFs.
 
 **Audio**
 
