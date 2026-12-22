@@ -10,6 +10,7 @@ import { inkReadingHash } from "./ink-reading";
 import { encodeNote } from "./text-note-file";
 import {
   BOLD,
+  CODE,
   HIGHLIGHTS,
   ITALIC,
   STRIKE,
@@ -124,7 +125,7 @@ function plainOf(blocks: readonly NoteBlock[], drawing: string): string {
         lines.push(`![[${block.path}]]`);
         break;
       case "table":
-        lines.push(...block.rows.map((row) => row.join("\t")));
+        lines.push(...block.rows.map((row) => row.join("\t").replace(/\n/g, " ")));
         break;
       case "graph":
         lines.push(graphWords(block) || drawing);
@@ -171,6 +172,7 @@ function htmlRuns(runs: readonly TextRun[]): string {
   let out = "";
   for (const run of runs) {
     let html = escapeHtml(run.text);
+    if (run.marks & CODE) html = `<code>${html}</code>`;
     if (HIGHLIGHTS.some((h) => (run.marks & h.mark) !== 0)) html = `<mark>${html}</mark>`;
     if (run.marks & STRIKE) html = `<s>${html}</s>`;
     if (run.marks & UNDERLINE) html = `<u>${html}</u>`;
@@ -221,7 +223,8 @@ function htmlOf(blocks: readonly NoteBlock[], drawing: string): string {
     } else if (block.type === "table") {
       const rows = block.rows.map((row, r) => {
         const cell = r === 0 ? "th" : "td";
-        return `<tr>${row.map((text) => `<${cell}>${escapeHtml(text)}</${cell}>`).join("")}</tr>`;
+        const html = (text: string): string => escapeHtml(text).replace(/\n/g, "<br>");
+        return `<tr>${row.map((text) => `<${cell}>${html(text)}</${cell}>`).join("")}</tr>`;
       });
       out += `<table>${rows.join("")}</table>`;
     } else if (block.type === "ink" && (block.reading?.text || drawing)) {

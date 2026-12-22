@@ -45,7 +45,7 @@ describe("table edits", () => {
     const after = setCell(before, 1, 0, "x\ny");
     expect(after.rows).toEqual([
       ["a", "b"],
-      ["x y", "d"],
+      ["x\ny", "d"],
     ]);
     expect(after.rows[0]).toBe(before.rows[0]);
     expect(setCell(before, 0, 0, "a")).toBe(before);

@@ -10,6 +10,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **More than one line in a table's cell.** Shift+Return, or the button over the table, starts a new line in a text note's cell. The file keeps it as `<br>`, which Obsidian shows as a line break.
+- **Heading 4, 5 and 6 in text notes.** The chevron beside Subheading in the Aa menu opens them, or type `#### ` at the start of a line.
+- **Code in text notes.** A code block shows its language, which a tap changes, has a button that copies it, and has Obsidian's own colours. Type three backticks and a language, then Return, to start one, and three backticks again to end it. Words inside a line can be code too: `<>` in the Aa menu, or a backtick on each side.
+- **Contents in text notes.** A text note with headings has a Contents button in its bar: it lists them, marks the one you are reading, and a tap goes there. Obsidian's Outline and links to a heading (`[[Note#Heading]]`) now go to the right place in a text note too, opening a folded heading on the way.
 - **Cut and copy take everything along in a text note**: drawings, pictures, tables and styles come with the words, in the same note or another one. Other apps get the text.
 - **A link to one spot on a page** (discussion #571): select handwriting, a shape, a picture, a text box or PDF text and choose ⋯ › Copy link. Pasted into a note, the link opens the notebook with that spot in the middle and a ring round it, and still finds what you linked after you drag it elsewhere. It works in read-only notebooks too.
 - **A cover for any notebook** (discussion #530): a notebook made from a PDF, or without a cover, can get one. On the first page, choose ⋯ › Add cover, then pick a design, a colour or your own picture; Home shows it in place of the PDF's first page.
@@ -24,6 +28,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **A text note's bar fits a narrow pane.** Buttons that have no room move into ⋯ instead of lying over each other.
 - **Long text notes are fast and light.** In a note with a year of writing, typing a letter and pressing Enter no longer wait for the whole note, it opens about three times as fast, and only the drawings near the screen take memory.
 - **A text note keeps the file name you gave it.** Only a file FineNotes named itself still follows the note's title; a daily note keeps its date.
 - Light pages use a pale grey desk in light Obsidian when Desk is set to With the pages.

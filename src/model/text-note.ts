@@ -40,7 +40,9 @@ export const HIGHLIGHTS: ReadonlyArray<{ mark: Marks; name: string; color: strin
 ];
 export const ANY_HIGHLIGHT =
   HIGHLIGHT | HIGHLIGHT_GREEN | HIGHLIGHT_PINK | HIGHLIGHT_BLUE | HIGHLIGHT_PURPLE;
-export const ALL_MARKS = BOLD | ITALIC | UNDERLINE | STRIKE | ANY_HIGHLIGHT;
+/** Code inside a line: `` `text` `` on disk. */
+export const CODE = 512;
+export const ALL_MARKS = BOLD | ITALIC | UNDERLINE | STRIKE | ANY_HIGHLIGHT | CODE;
 
 /** `marks` with `mark` added; a highlight colour replaces any other. */
 export function withMarkOn(marks: Marks, mark: Marks): Marks {
@@ -367,10 +369,11 @@ export function codeEdges(
     block?.type === "text" && block.kind === "mono";
   const block = blocks[index];
   if (!code(block)) return { start: false, end: false };
+  const above = blocks[index - 1];
   const next = blocks[index + 1];
   return {
-    start: block.opens === true || !code(blocks[index - 1]),
-    end: !code(next) || next.opens === true,
+    start: block.opens === true || !code(above) || above.code !== block.code,
+    end: !code(next) || next.opens === true || next.code !== block.code,
   };
 }
 
@@ -735,21 +738,40 @@ export function kindIn(note: TextNote, range: NoteRange): TextKind | null {
   return kind;
 }
 
+/** The level below the usual three of the subheadings a range touches; undefined for the third, or several. */
+export function levelIn(note: TextNote, range: NoteRange): HeadingLevel | undefined {
+  const { start, end } = clampRange(note, range);
+  const levels = new Set<HeadingLevel | undefined>();
+  for (let i = start.block; i <= end.block; i++) {
+    const block = note.blocks[i];
+    if (block?.type === "text") levels.add(block.level);
+  }
+  return levels.size === 1 ? [...levels][0] : undefined;
+}
+
 /**
  * Give every paragraph a range touches `kind`. Asking for the kind they all
  * already have turns them back into body text, so each style button is a
  * switch.
  */
-export function setKind(note: TextNote, range: NoteRange, kind: TextKind): TextNote {
+export function setKind(
+  note: TextNote,
+  range: NoteRange,
+  kind: TextKind,
+  level?: HeadingLevel,
+): TextNote {
   const { start, end } = clampRange(note, range);
-  const target = kindIn(note, range) === kind ? "body" : kind;
+  const all = kindIn(note, range) === kind;
+  const target = all && (kind !== "subheading" || levelIn(note, range) === level) ? "body" : kind;
   const next = note.blocks.slice();
   let changed = false;
   for (let i = start.block; i <= end.block; i++) {
     const block = next[i];
-    if (!block || block.type !== "text" || block.kind === target) continue;
+    if (!block || block.type !== "text") continue;
+    if (block.kind === target && (target !== "subheading" || block.level === level)) continue;
     next[i] = textBlock(block.id, target, target === "mono" ? plain(block.runs) : block.runs, {
       indent: block.indent,
+      level,
     });
     changed = true;
   }
@@ -851,10 +873,41 @@ export function shortcutKind(kind: TextKind, typed: string): TextKind | null {
     case "##":
       return "heading";
     case "###":
+    case "####":
+    case "#####":
+    case "######":
       return "subheading";
     default:
       return null;
   }
+}
+
+/** How deep a heading typed as "#### " is; undefined for the usual three. */
+export function shortcutLevel(typed: string): HeadingLevel | undefined {
+  return typed.length === 4 || typed.length === 5 || typed.length === 6 ? typed.length : undefined;
+}
+
+/**
+ * A backtick typed at `at` that closes one before it: the stretch between
+ * becomes code, as Markdown has it. Null where it closes nothing.
+ */
+export function closeCode(note: TextNote, at: NotePoint): NoteEdit | null {
+  const block = note.blocks[at.block];
+  if (block?.type !== "text" || block.kind === "mono") return null;
+  const before = blockText(block).slice(0, at.offset);
+  const open = before.lastIndexOf("`");
+  const inner = before.slice(open + 1);
+  if (open < 0 || inner.trim() === "" || /[`\p{L}\p{N}]/u.test(before[open - 1] ?? "")) return null;
+  if (sliceRuns(block.runs, open, at.offset).some((run) => (run.marks & CODE) !== 0)) return null;
+  const code = sliceRuns(block.runs, open + 1, at.offset).map((run) => ({
+    text: run.text,
+    marks: run.marks | CODE,
+  }));
+  const runs = [...sliceRuns(block.runs, 0, open), ...code, ...sliceRuns(block.runs, at.offset)];
+  return {
+    note: replaceBlock(note, at.block, textBlock(block.id, block.kind, runs, block)),
+    caret: { block: at.block, offset: at.offset - 1 },
+  };
 }
 
 // ---------------------------------------------------------------- folding
