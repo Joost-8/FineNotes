@@ -15,6 +15,7 @@
  */
 
 import { loadPdfJs } from "obsidian";
+import { NIGHT_PAPER_L, NIGHT_SLOPE, createNightInverter, invertPdfPixels } from "../canvas/night";
 import { PdfLocked, type PdfUnlock, pdfPasswords } from "./pdf-password";
 import {
   type TextWorker,
@@ -38,6 +39,8 @@ export interface PdfWorkerPlan {
   width: number;
   height: number;
   transform?: readonly number[];
+  /** `true`: invert pixels with the HSL-lightness night map on the worker thread. */
+  night?: boolean;
 }
 
 export interface PdfWorkerRender {
@@ -66,6 +69,11 @@ self.activeWindow = self;
 const TAG = ${JSON.stringify(TAG)};
 const shapePageText = (${shapePageText.toString()});
 const keptOperators = (${keptOperators.toString()});
+const invertPdfPixels = (${invertPdfPixels.toString()});
+const createNightInverter = (${createNightInverter.toString()});
+const NIGHT_PAPER_L = ${JSON.stringify(NIGHT_PAPER_L)};
+const NIGHT_SLOPE = ${JSON.stringify(NIGHT_SLOPE)};
+let nightGl = null;
 let lib = null;
 let assets = {};
 const docs = new Map();
@@ -220,6 +228,10 @@ self.addEventListener("message", async (event) => {
           canvas.width = canvas.height = 0;
           return { memory: true };
         }
+        if (m.night) {
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, m.width, m.height);
+        }
         const task = page.render({
           canvasContext: context,
           viewport,
@@ -231,6 +243,28 @@ self.addEventListener("message", async (event) => {
           await task.promise;
         } finally {
           tasks.delete(id);
+        }
+        if (m.night && m.width > 0 && m.height > 0 && !cancelled.has(id)) {
+          if (!nightGl) {
+            nightGl = createNightInverter(
+              (w, h) => new OffscreenCanvas(w, h),
+              NIGHT_PAPER_L,
+              NIGHT_SLOPE,
+            );
+          }
+          if (!nightGl.invert(canvas, context, m.width, m.height)) {
+            try {
+              for (let top = 0; top < m.height; top += 512) {
+                const rows = Math.min(512, m.height - top);
+                const image = context.getImageData(0, top, m.width, rows);
+                invertPdfPixels(image.data, NIGHT_PAPER_L, NIGHT_SLOPE);
+                context.putImageData(image, 0, top);
+              }
+            } catch {
+              canvas.width = canvas.height = 0;
+              return { memory: true };
+            }
+          }
         }
         return { bitmap: canvas.transferToImageBitmap() };
       }, m.warm !== false);

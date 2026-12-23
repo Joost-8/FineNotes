@@ -356,10 +356,12 @@ describe("worker script interactive open race", () => {
             self: selfObj,
             globalThis: selfObj,
             OffscreenCanvas: globals.OffscreenCanvas,
+            Float32Array,
             Map,
             Set,
             Error,
             Promise,
+            Math,
           });
           this.ready = true;
           for (const msg of this.inbox.splice(0)) this.deliverToWorker(msg);
@@ -519,5 +521,122 @@ describe("worker script interactive open race", () => {
     expect(cleanup).toHaveBeenCalledTimes(1);
 
     worker.destroy();
+  });
+
+  it("inverts dark PDF renders in the worker script using WebGL and falls back to the formula when WebGL is absent", async () => {
+    const prevOffscreen = globals.OffscreenCanvas;
+    let glDraws = 0;
+    let useWebGl = true;
+    const pixels = new Uint8ClampedArray([255, 255, 255, 255, 219, 30, 77, 255]);
+    const fakeGl = {
+      VERTEX_SHADER: 1,
+      FRAGMENT_SHADER: 2,
+      COMPILE_STATUS: 3,
+      LINK_STATUS: 4,
+      ARRAY_BUFFER: 5,
+      STATIC_DRAW: 6,
+      FLOAT: 7,
+      TEXTURE_2D: 8,
+      CLAMP_TO_EDGE: 9,
+      NEAREST: 10,
+      TEXTURE_WRAP_S: 11,
+      TEXTURE_WRAP_T: 12,
+      TEXTURE_MIN_FILTER: 13,
+      TEXTURE_MAG_FILTER: 14,
+      RGBA: 15,
+      UNSIGNED_BYTE: 16,
+      TRIANGLE_STRIP: 17,
+      isContextLost: () => false,
+      createShader: () => ({}),
+      shaderSource: () => undefined,
+      compileShader: () => undefined,
+      getShaderParameter: () => true,
+      createProgram: () => ({}),
+      attachShader: () => undefined,
+      linkProgram: () => undefined,
+      getProgramParameter: () => true,
+      useProgram: () => undefined,
+      createBuffer: () => ({}),
+      bindBuffer: () => undefined,
+      bufferData: () => undefined,
+      getAttribLocation: () => 0,
+      enableVertexAttribArray: () => undefined,
+      vertexAttribPointer: () => undefined,
+      createTexture: () => ({}),
+      bindTexture: () => undefined,
+      texParameteri: () => undefined,
+      viewport: () => undefined,
+      texImage2D: () => undefined,
+      texSubImage2D: () => undefined,
+      drawArrays: () => {
+        glDraws++;
+      },
+      getExtension: () => null,
+    };
+    const fake2d = {
+      fillStyle: "",
+      globalCompositeOperation: "source-over",
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      setTransform: vi.fn(),
+      drawImage: vi.fn(),
+      restore: vi.fn(),
+      getImageData: vi.fn(() => ({ data: pixels, width: 2, height: 1 })),
+      putImageData: vi.fn(),
+    };
+    globals.OffscreenCanvas = class {
+      constructor(
+        public width: number,
+        public height: number,
+      ) {}
+      getContext(type: string) {
+        if (type === "2d") return fake2d;
+        return useWebGl ? fakeGl : null;
+      }
+      transferToImageBitmap() {
+        return { width: this.width, height: this.height, close: vi.fn() };
+      }
+    };
+    try {
+      const page = {
+        getViewport: () => ({ width: 2, height: 1 }),
+        render: () => ({ promise: Promise.resolve(), cancel: vi.fn() }),
+        cleanup: vi.fn(),
+      };
+      const getDocument = vi.fn(() => ({
+        promise: Promise.resolve({
+          numPages: 1,
+          getPage: vi.fn(async () => page),
+          destroy: vi.fn(async () => undefined),
+        }),
+      }));
+      const worker = await startScriptWorker(getDocument);
+      await worker.open("dark.pdf", new ArrayBuffer(4), false);
+
+      await worker.render("dark.pdf", 0, { sourceScale: 1, width: 2, height: 1, night: true })
+        .promise;
+      expect(glDraws).toBe(1);
+      expect(fake2d.getImageData).not.toHaveBeenCalled();
+      expect(fake2d.fillStyle).toBe("#ffffff");
+      expect(fake2d.fillRect).toHaveBeenCalledWith(0, 0, 2, 1);
+
+      worker.destroy();
+
+      useWebGl = false;
+      const fallbackWorker = await startScriptWorker(getDocument);
+      await fallbackWorker.open("dark.pdf", new ArrayBuffer(4), false);
+      await fallbackWorker.render("dark.pdf", 0, {
+        sourceScale: 1,
+        width: 2,
+        height: 1,
+        night: true,
+      }).promise;
+      expect(fake2d.getImageData).toHaveBeenCalledWith(0, 0, 2, 1);
+      expect(fake2d.putImageData).toHaveBeenCalledOnce();
+      expect(Array.from(pixels)).toEqual([20, 20, 20, 255, 227, 53, 96, 255]);
+      fallbackWorker.destroy();
+    } finally {
+      globals.OffscreenCanvas = prevOffscreen;
+    }
   });
 });

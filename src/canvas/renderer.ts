@@ -225,6 +225,12 @@ export interface PaintTarget {
   paper?: PaperTheme;
   /** Joined pages: where the page lies in its run, so a grid runs on (`gridPhase`). */
   phase?: GridPhase;
+  /**
+   * PDF detail patches are drawn where they meet `region` (default); false
+   * for a whole-page preview, which is drawn without them and is repaired as
+   * it was drawn.
+   */
+  detail?: boolean;
 }
 
 export interface BackdropPainter {
@@ -242,6 +248,8 @@ export interface BackdropPainter {
      * (`pagesAhead`), for the painter to have ready before they arrive.
      */
     near?: Array<{ backdrop: Backdrop; geometry: PageGeometry }>,
+    /** The paper theme the view paints in (light or dark pages); defaults to the painter's own. */
+    paper?: PaperTheme,
   ) => void;
   /** The screen it draws for is `width` x `height` device px (FineNotes#298: caches sized to it). */
   setScreen?: (width: number, height: number) => void;
@@ -259,7 +267,12 @@ export interface BackdropPainter {
     target?: PaintTarget,
   ): void;
   /** Whether painting `backdrop` now already has a ready raster cached (thumbnails skip uncached renders while scrolling). */
-  isCached?: (backdrop: Backdrop, geometry: PageGeometry, targetScale?: number) => boolean;
+  isCached?: (
+    backdrop: Backdrop,
+    geometry: PageGeometry,
+    targetScale?: number,
+    paper?: PaperTheme,
+  ) => boolean;
   /** What it holds, for the diagnostic HUD. */
   diagnostics?: () => string;
 }
@@ -1938,10 +1951,29 @@ export class Renderer {
     let complete = true;
     const ink: InkPass = { usePressure, hidden, replaced, greyed };
 
+    // The pages on screen, the ones the view is moving towards first: a
+    // budgeted frame gives its time to the page entering from below before
+    // the one leaving above (and the painter the same order to request in).
+    // Notebook pages do not overlap, so the picture is the same either way.
+    const last = this.lastLook;
+    const motion = last
+      ? {
+          x: -this.originX / this.safeScale - last.x,
+          y: this.view.scrollY - last.y,
+        }
+      : { x: 0, y: 0 };
+    const boxes = this.boxesOnScreen(doc.pages.length);
+    if (budgetMs !== Infinity && (motion.x !== 0 || motion.y !== 0)) {
+      boxes.sort(
+        (a, b) =>
+          (b.x + b.width / 2 - (a.x + a.width / 2)) * motion.x +
+          (b.y + b.height / 2 - (a.y + a.height / 2)) * motion.y,
+      );
+    }
     // The PDF painter is asked about what is in view, not the overscan.
     const screen = this.screenDevice;
     this.painter?.prepare?.(
-      this.boxesOnScreen(doc.pages.length).map((box) => {
+      boxes.map((box) => {
         const page = doc.pages[box.index];
         const r = this.pageDeviceRect(box);
         return {
@@ -1959,6 +1991,7 @@ export class Renderer {
       transient,
       detailTransient,
       this.nearPages(doc),
+      this.paper,
     );
     const desk = this.deskOf(doc);
     const key = this.dryKey(desk);
@@ -1980,6 +2013,14 @@ export class Renderer {
     const clip =
       damage ?? (clipped ? [{ x: mx * dpr, y: my * dpr, w: screen.w, h: screen.h }] : null);
     const meets = (rect: PixelRect): boolean => !clip || clip.some((d) => rectsMeet(d, rect));
+    // Where the real view lies on the dry layer, its overscan and shift taken off.
+    const visible: PixelRect = {
+      x: (mx - shift.x) * dpr,
+      y: (my - shift.y) * dpr,
+      w: screen.w,
+      h: screen.h,
+    };
+    const onScreen = (rect: PixelRect): boolean => rectsMeet(rect, visible);
     // Tiles drawn from a stand-in, painted again at the next frame.
     const pending: PixelRect[] = [];
     // Missing tiles rasterised in this paint (at least one, even past deadline, so progress is guaranteed).
@@ -2004,7 +2045,7 @@ export class Renderer {
       }
       this.paintDesk(ctx, doc, desk);
       ctx.imageSmoothingEnabled = !exact;
-      for (const box of this.boxesOnScreen(doc.pages.length)) {
+      for (const box of boxes) {
         const page = doc.pages[box.index];
         const r = this.pageDeviceRect(box);
         const ox = exact ? Math.round(r.x) : r.x;
@@ -2033,6 +2074,43 @@ export class Renderer {
           (this.dry.canvas.width - ox) / s,
           (this.dry.canvas.height - oy) / s,
         ).filter((tr) => meets(placed(tr)));
+        if (budgetMs !== Infinity) {
+          // Visible tiles first: a tile in the overscan below the view must not
+          // spend a frame's time while a visible tile of the page still waits.
+          // Among those on screen, the ones toward the move go first. A row
+          // (or column, for a sideways move) already partly painted still goes
+          // before a new one: otherwise a move entering from the edge would
+          // start its first tile every frame and never reach the columns to
+          // the right of it, leaving a blank strip while scrolling.
+          const moving = motion.x !== 0 || motion.y !== 0;
+          const sideways = Math.abs(motion.x) > Math.abs(motion.y);
+          const groups = new Map<number, { ready: number; work: number }>();
+          if (moving) {
+            for (const tr of needed) {
+              const key = sideways ? tr.col : tr.row;
+              const group = groups.get(key) ?? { ready: 0, work: 0 };
+              const tile = this.tiles.peek(tileKey(page.id, level, tr.col, tr.row));
+              if (tile && !tile.stale && !tile.soft) group.ready++;
+              else group.work++;
+              groups.set(key, group);
+            }
+          }
+          const partial = (tr: TileRect): boolean => {
+            const group = groups.get(sideways ? tr.col : tr.row);
+            return group !== undefined && group.ready > 0 && group.work > 0;
+          };
+          needed.sort((a, b) => {
+            const shownA = onScreen(placed(a));
+            if (shownA !== onScreen(placed(b))) return shownA ? -1 : 1;
+            if (!moving) return 0;
+            const partA = partial(a);
+            if (partA !== partial(b)) return partA ? -1 : 1;
+            return (
+              (b.x + b.w / 2 - (a.x + a.w / 2)) * motion.x +
+              (b.y + b.h / 2 - (a.y + a.h / 2)) * motion.y
+            );
+          });
+        }
 
         let missing = 0;
         for (const tr of needed) {
@@ -2559,7 +2637,8 @@ export class Renderer {
   /**
    * A preview's stale area painted again in place, as {@link repairTile}
    * does a tile's, and as {@link buildPreview} drew it: without any erase
-   * in progress, and the backdrop given a region only for a windowed one.
+   * in progress, and with PDF detail only for a windowed one. The painter is
+   * given the stale area either way: it is also what dark pages invert.
    */
   private repairPreview(preview: Preview, page: Page, box: PageBox, usePressure: boolean): void {
     const stale = preview.soft ? unite(preview.stale, preview.soft) : preview.stale;
@@ -2793,9 +2872,9 @@ export class Renderer {
    * clipped to the page. Pictures, tables and the rest follow per layer
    * ({@link paintSheet}), above the backdrop and below the ink, so a photo
    * can be written over, as in GoodNotes. The backdrop is told the region
-   * (PDF detail is drawn for it), unless `painterRegion` is false: a
-   * whole-page preview is drawn without detail, and is repaired as it was
-   * drawn.
+   * (PDF detail is drawn for it), unless `detail` is false: a whole-page
+   * preview is drawn without detail, and is repaired as it was drawn. The
+   * region is given either way, as it is also what a dark page inverts.
    */
   private paintPage(
     ctx: CanvasRenderingContext2D,
@@ -2803,7 +2882,7 @@ export class Renderer {
     box: PageBox,
     level: number,
     region: Bounds,
-    painterRegion = true,
+    detail = true,
   ): void {
     ctx.beginPath();
     ctx.rect(0, 0, box.width, box.height);
@@ -2817,7 +2896,8 @@ export class Renderer {
       paintPagePaper(this.painter, ctx, page, Math.max(1, 0.5 / level), {
         deviceScale: level,
         paper: this.paper,
-        ...(painterRegion && Number.isFinite(region.minX) ? { region } : {}),
+        ...(Number.isFinite(region.minX) ? { region } : {}),
+        ...(detail ? {} : { detail: false }),
         ...(phase ? { phase } : {}),
       });
     }
@@ -2884,9 +2964,9 @@ export class Renderer {
     ink: InkPass,
     inked: Bounds,
     front: Bounds | null,
-    painterRegion = true,
+    detail = true,
   ): void {
-    this.paintPage(ctx, page, box, level, region, painterRegion);
+    this.paintPage(ctx, page, box, level, region, detail);
     const layers = paintLayers(page, this.hiddenLayersOf(page.id));
     const single = layers.length === 1 && layers[0] === page;
     for (const layer of layers) {

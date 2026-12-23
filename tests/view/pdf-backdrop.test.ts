@@ -1677,4 +1677,47 @@ describe("memory on devices short of it", () => {
     expect(c.bytes).toBeLessThan(PDF_BUDGET.hard);
     c.destroy();
   });
+
+  it("keeps light and dark PDF rasters and detail patches strictly separated", async () => {
+    const contextOptions: Array<unknown> = [];
+    globals.createEl = (): FakeCanvas => ({
+      width: 0,
+      height: 0,
+      getContext: (_type?: string, opts?: unknown) => {
+        contextOptions.push(opts);
+        return { fillRect: vi.fn() };
+      },
+    });
+    const c = cache();
+    const area = { geometry: { width: 600, height: 800 } };
+    const light = await c.resolve("deck.pdf", 0, 1, area, false, false, false);
+    const dark = await c.resolve("deck.pdf", 0, 1, area, false, false, true);
+    expect(light.ok && light.night).toBeFalsy();
+    expect(dark.ok && dark.night).toBe(true);
+    expect(contextOptions[0]).toBeUndefined();
+    expect(contextOptions[1]).toBeUndefined();
+    expect(c.peek("deck.pdf", 0, 1, area, false)).toBe(light);
+    expect(c.peek("deck.pdf", 0, 1, area, true)).toBe(dark);
+    expect(c.peekNearest("deck.pdf", 0, 2, area, false, false)).toBe(light);
+    expect(c.peekNearest("deck.pdf", 0, 2, area, false, true)).toBe(dark);
+    expect(c.peek("deck.pdf", 1, 1, area, true)).toBeNull();
+    expect(c.peekNearest("deck.pdf", 1, 1, area, false, true)).toBeNull();
+    const patchArea = {
+      geometry: { width: 600, height: 800 },
+      region: { minX: 0, minY: 0, maxX: 100, maxY: 100 },
+    };
+    const darkPatch = await c.resolve("deck.pdf", 0, 4, patchArea, false, false, true);
+    expect(darkPatch.ok && darkPatch.night).toBe(true);
+    expect(c.detailPatches("deck.pdf", 0, 4, patchArea.geometry, undefined, false)).toEqual([]);
+    expect(c.detailPatches("deck.pdf", 0, 4, patchArea.geometry, undefined, true)).toEqual([
+      darkPatch,
+    ]);
+    expect(
+      c.detailCovers("deck.pdf", 0, 4, patchArea.geometry, patchArea.region, undefined, false),
+    ).toBe(false);
+    expect(
+      c.detailCovers("deck.pdf", 0, 4, patchArea.geometry, patchArea.region, undefined, true),
+    ).toBe(true);
+    c.destroy();
+  });
 });
