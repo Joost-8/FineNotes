@@ -398,6 +398,7 @@ export const notebooks = {
   "notebooks.command.tips": "Show the tips",
   "notebooks.command.reportBug": "Report a bug",
   "notebooks.command.whatsNew": "Show what's new on Home",
+  "notebooks.emptyTab.goTo": "Go to {name}, which is open",
   "notebooks.command.simpleLook": "Simple look: hide or show Obsidian's tabs, sidebars and menus",
   "notebooks.command.nextLookStyle": "Look: next style",
   "notebooks.command.nextLookPalette": "Look: next colours",

@@ -30,6 +30,8 @@ import { LibraryAi } from "./view/library-ai";
 import { keepNotebookPaired } from "./view/notebook-pair";
 import { HomeAsk } from "./view/home-ask";
 import { EmptyTabHomeButton } from "./view/empty-tab-home-button";
+import { openRecent, recentOnDevice } from "./view/empty-tab-recents";
+import { newHomeLeaf } from "./view/home-leaf";
 import { FileExplorerNotebookButton } from "./view/file-explorer-notebook-button";
 import { ExplorerFolderNotebooks } from "./view/explorer-folder-notebooks";
 import type { SharingFeature } from "./view/sharing-feature";
@@ -464,7 +466,11 @@ export default class GoodObsidianPlugin extends Plugin {
   /** The chat over all notebooks, on Home (home-ask.ts); made when it is first opened. */
   private homeAsk: HomeAsk | null = null;
 
-  private readonly emptyTabHome = new EmptyTabHomeButton((leaf) => void this.openLibrary(leaf));
+  private readonly emptyTabHome = new EmptyTabHomeButton(
+    (leaf) => void this.openLibrary(leaf),
+    () => recentOnDevice(this.app, (file) => this.isInkFile(file), this.settings.libraryHidden),
+    (path, leaf) => void openRecent(this.app, path, leaf),
+  );
 
   private syncExplorerNotebookButton(): void {
     this.emptyTabHome.sync(
@@ -1132,7 +1138,7 @@ export default class GoodObsidianPlugin extends Plugin {
 
   async openLibrary(into?: WorkspaceLeaf): Promise<void> {
     const open = this.app.workspace.getLeavesOfType(VIEW_TYPE_LIBRARY)[0];
-    const leaf = open ?? into ?? this.app.workspace.getLeaf("tab");
+    const leaf = open ?? into ?? newHomeLeaf(this.app.workspace);
     if (!open) await leaf.setViewState({ type: VIEW_TYPE_LIBRARY, active: true });
     // Pinned, the first tab: a link or a notebook never replaces it.
     leaf.setPinned(true);

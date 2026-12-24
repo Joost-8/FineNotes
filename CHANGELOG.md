@@ -10,6 +10,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
+- **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
+- **Periwinkle**, a new palette in Settings › Look: between sky blue and lilac, for light and dark.
 - **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. Nothing changes until you tap the tick, and Undo takes it back.
 - **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Everything it does can be undone.
 - **What's in here?**, in a folder's menu on Home: Ask AI gives an overview of the notebooks in it, by subject, with the pages to open.
@@ -25,6 +27,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
 - **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. Each thing lands whole on the page it is dropped on.

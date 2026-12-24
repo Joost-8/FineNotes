@@ -23273,6 +23273,108 @@ body.finenotes-palette-lagoon
   --mono-rgb-0: 29, 44, 44;
   --color-base-35: color-mix(in srgb, #e8f5f3 12%, #1d2c2c);
 }
+body.theme-light .goodobsidian-look-preview.is-palette-periwinkle,
+body.finenotes-palette-periwinkle.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #ffffff;
+  --background-primary-alt: color-mix(in srgb, #1f1c3a 4%, #ffffff);
+  --background-secondary: #f0f1fe;
+  --background-secondary-alt: #dfe2fb;
+  --background-modifier-border: #d5d8f4;
+  --background-modifier-border-hover: color-mix(in srgb, #1f1c3a 20%, #d5d8f4);
+  --background-modifier-border-focus: #322c85;
+  --background-modifier-hover: color-mix(in srgb, #1f1c3a 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #322c85 15%, transparent);
+  --background-modifier-form-field: #ffffff;
+  --modal-background: #ffffff;
+  --modal-border-color: #d5d8f4;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #ffffff;
+  --interactive-hover: color-mix(in srgb, #1f1c3a 7%, #ffffff);
+  --interactive-accent: #322c85;
+  --interactive-accent-hover: color-mix(in srgb, #1f1c3a 10%, #322c85);
+  --interactive-accent-hsl: 244, 50%, 35%;
+  --color-accent: #322c85;
+  --text-normal: #1f1c3a;
+  --text-muted: #55527a;
+  --text-faint: color-mix(in srgb, #55527a 70%, #f0f1fe);
+  --text-accent: #322c85;
+  --text-on-accent: #ffffff;
+  --text-error: #c62f2f;
+  --color-red: #c62f2f;
+  --icon-color: #55527a;
+  --icon-color-hover: #1f1c3a;
+  --icon-color-active: #322c85;
+  --mono-rgb-100: 31, 28, 58;
+  --mono-rgb-0: 255, 255, 255;
+  --color-base-35: color-mix(in srgb, #1f1c3a 12%, #ffffff);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-periwinkle,
+body.finenotes-palette-periwinkle.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-periwinkle
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #282541;
+  --background-primary-alt: color-mix(in srgb, #f5f5ff 4%, #282541);
+  --background-secondary: #1f1d30;
+  --background-secondary-alt: #151322;
+  --background-modifier-border: #3b3860;
+  --background-modifier-border-hover: color-mix(in srgb, #f5f5ff 20%, #3b3860);
+  --background-modifier-border-focus: #bcc1ff;
+  --background-modifier-hover: color-mix(in srgb, #f5f5ff 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #bcc1ff 15%, transparent);
+  --background-modifier-form-field: #282541;
+  --modal-background: #282541;
+  --modal-border-color: #3b3860;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #282541;
+  --interactive-hover: color-mix(in srgb, #f5f5ff 7%, #282541);
+  --interactive-accent: #bcc1ff;
+  --interactive-accent-hover: color-mix(in srgb, #f5f5ff 10%, #bcc1ff);
+  --interactive-accent-hsl: 236, 100%, 87%;
+  --color-accent: #bcc1ff;
+  --text-normal: #f5f5ff;
+  --text-muted: #b9b9dc;
+  --text-faint: color-mix(in srgb, #b9b9dc 70%, #1f1d30);
+  --text-accent: #bcc1ff;
+  --text-on-accent: #1b192b;
+  --text-error: #ef7676;
+  --color-red: #ef7676;
+  --icon-color: #b9b9dc;
+  --icon-color-hover: #f5f5ff;
+  --icon-color-active: #bcc1ff;
+  --mono-rgb-100: 245, 245, 255;
+  --mono-rgb-0: 40, 37, 65;
+  --color-base-35: color-mix(in srgb, #f5f5ff 12%, #282541);
+}
 body.theme-light .goodobsidian-look-preview.is-palette-graphite,
 body.finenotes-palette-graphite.theme-light
   :is(

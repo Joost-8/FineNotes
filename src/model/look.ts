@@ -33,6 +33,7 @@ export const LOOK_PALETTES = [
   "crimson",
   "sakura",
   "lagoon",
+  "periwinkle",
   "graphite",
   "high-contrast",
 ] as const;
@@ -108,6 +109,7 @@ export function lookPaletteNames(): Record<LookPalette, string> {
     crimson: t("settings.look.palette.crimson"),
     sakura: t("settings.look.palette.sakura"),
     lagoon: t("settings.look.palette.lagoon"),
+    periwinkle: t("settings.look.palette.periwinkle"),
     graphite: t("settings.look.palette.graphite"),
     "high-contrast": t("settings.look.palette.highContrast"),
   };
