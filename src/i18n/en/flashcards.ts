@@ -24,6 +24,8 @@ export const flashcards = {
   "flashcards.openNotebook": "Open notebook",
   "flashcards.toStudy": "{count} to study",
   "flashcards.paused": "Paused",
+  /** In the list of notebooks: the cards are there, their notebook was deleted. */
+  "flashcards.orphan": "Notebook gone",
   "flashcards.doneToday": "Done for today",
   "flashcards.allDoneToday": "All done for today",
   "flashcards.todayAll": "today, from all notebooks",
@@ -140,6 +142,8 @@ export const flashcards = {
 
   // --- What went wrong --------------------------------------------------------------
   "flashcards.gone": "That card is not in {file} any more.",
+  /** {file} is a note with the name FineNotes would give the card file. */
+  "flashcards.ownNote": "{file} is a note of your own. Rename it, then save the cards again.",
   "flashcards.notSaved": "Could not save the flashcards: {why}",
   "flashcards.answerNotSaved": "Your answer could not be saved: {why}",
 } as const;

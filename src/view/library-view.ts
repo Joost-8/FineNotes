@@ -714,6 +714,17 @@ export class LibraryView extends ItemView {
     const { ai } = this.host;
     if (ai) this.register(ai.suggest.onOffers(listed));
 
+    // Which files hold flashcards is known once they are read.
+    let decks = "";
+    this.register(
+      this.host.flashcards.subscribe(() => {
+        const now = this.host.flashcards.filesOf(this.app.vault.getFiles()).join("\n");
+        if (now !== decks) listed();
+        decks = now;
+      }),
+    );
+    void this.host.flashcards.load();
+
     // A notebook read since: its place has moved.
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -876,6 +887,7 @@ export class LibraryView extends ItemView {
     const owned = notebookOwnedFiles(
       all.map((f) => f.path),
       (path) => notebooks.has(path),
+      this.host.flashcards.filesOf(all),
     );
     const inside = (file: TFile, folder: string): boolean => file.path.startsWith(`${folder}/`);
     // The Home note FineNotes made opens this view: a card for it would open Home again.

@@ -15,7 +15,7 @@ import { t, tn } from "../i18n/translate";
 import { freeName } from "./library-style";
 import { NOTEBOOK_FILE_SUFFIX } from "../constants";
 import { OWN_FOLDERS, OWN_FOLDER_PAGES, inkFileSuffix, stripInkSuffix } from "./new-notebook";
-import { deckOf, isDeckFile } from "./flashcard-files";
+import { deckGoes, deckOf } from "./flashcard-files";
 import { devicePagesFolderOfFile, isSharedPagesId, readDeviceFileName } from "./device-pages";
 
 /** Whether `path` lies below `folder`. */
@@ -63,11 +63,12 @@ function ownedBy(path: string, folder: string, notePath: string): boolean {
  * The files that are part of a notebook with a folder of its own (its
  * pictures, recordings, transcripts, chats, exports and sidecars), which the
  * library shows as the notebook and never as files of their own. The
- * notebooks themselves are not in it.
+ * notebooks themselves are not in it. `decks`: the files that hold flashcards.
  */
 export function notebookOwnedFiles(
   files: readonly string[],
   isNotebook: (path: string) => boolean,
+  decks: readonly string[] = [],
 ): Set<string> {
   const notebooks = files.filter(isNotebook);
   // How many notebooks each folder holds, at any depth.
@@ -92,7 +93,6 @@ export function notebookOwnedFiles(
   for (const path of files) if (sidecars.has(path.toLowerCase())) owned.add(path);
   // Its flashcards, which may not be there yet.
   const there = new Set(files);
-  const decks = files.filter(isDeckFile);
   for (const deck of notebooks.map((note) => deckOf(note, decks)))
     if (there.has(deck)) owned.add(deck);
   if (owner.size === 0) return owned;
@@ -121,6 +121,8 @@ export interface TrashPlan {
   notebooks: string[];
   /** The user's files that go: picked one by one, never for being in a picked folder. */
   files: string[];
+  /** Flashcards that go with their notebooks. */
+  decks?: string[];
   /** Files of the user's own left where they are, in the picked folders. */
   kept: number;
 }
@@ -158,11 +160,13 @@ function lostPageFolders(
  * folder of its own, and every other file picked. A folder goes whole only
  * when nothing else is in it; otherwise only the notebooks in it go, and the
  * rest stays. Page files a gone notebook left go with a picked folder too.
+ * `decks`: the files that hold flashcards; one goes with its last notebook.
  */
 export function trashPlan(
   picked: readonly Picked[],
   files: readonly string[],
   isNotebook: (path: string) => boolean,
+  decks: readonly string[] = [],
 ): TrashPlan {
   const notebooks = new Set<string>();
   const others = new Set<string>();
@@ -184,10 +188,15 @@ export function trashPlan(
       lostFolders.has(parentPath(p)) && picked.some((item) => item.folder && under(p, item.path)),
   );
   const doomed = new Set<string>([...others, ...lost]);
+  const every = files.filter(isNotebook);
+  const cards = new Set<string>();
   for (const note of notebooks) {
     doomed.add(note);
-    const deck = deckOf(note, files);
-    if (files.includes(deck)) doomed.add(deck);
+    const deck = deckOf(note, decks);
+    if (decks.includes(deck) && deckGoes(deck, every, notebooks, decks)) {
+      doomed.add(deck);
+      if (!others.has(deck)) cards.add(deck);
+    }
     const unit = notebookUnit(note, files, isNotebook);
     if (unit === note) continue;
     roots.push(unit);
@@ -224,7 +233,13 @@ export function trashPlan(
   for (const root of outer) walk(root, true);
   for (const p of doomed) if (!outer.some((root) => under(p, root))) trash.add(p);
 
-  return { trash: [...trash], notebooks: [...notebooks], files: [...others], kept };
+  return {
+    trash: [...trash],
+    notebooks: [...notebooks],
+    files: [...others],
+    ...(cards.size > 0 ? { decks: [...cards] } : {}),
+    kept,
+  };
 }
 
 /** The question a Delete asks before it does anything: what goes, and what stays. */
@@ -263,6 +278,7 @@ export function trashQuestion(plan: TrashPlan): { title: string; message: string
       t(count === 1 ? "notebooks.home.deleteListOne" : "notebooks.home.deleteListMany", { list }),
     );
   } else parts.push(t("notebooks.home.deleteEmptyFolders"));
+  if (plan.decks) parts.push(t("notebooks.home.deleteCards"));
   if (plan.kept > 0) parts.push(tn("notebooks.home.keptFiles", plan.kept));
   return { title, message: parts.join(" ") };
 }

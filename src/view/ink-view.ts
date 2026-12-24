@@ -24,6 +24,7 @@ import { SetFurniture, furnitureText } from "../model/furniture";
 import { SetPageTab, nextTabColor } from "../model/page-tabs";
 import { SAVED_STICKERS_COLLECTION } from "./sticker-modal";
 import { lookPaletteOf, lookStyleOf } from "../model/look";
+import { isReviewLog } from "../model/flashcard-files";
 import { stickerFolderFor, templateFolderFor } from "../model/vault-folders";
 import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
@@ -8129,7 +8130,7 @@ export class InkView extends TextFileView {
     const from = this.file?.path ?? "";
     return this.app.vault
       .getMarkdownFiles()
-      .filter((file) => file.path !== from)
+      .filter((file) => file.path !== from && !isReviewLog(file.path))
       .sort((a, b) => b.stat.mtime - a.stat.mtime)
       .map((file) => ({
         path: file.path,

@@ -2,7 +2,8 @@
  * What was answered, and so what is due. Each device adds lines to a file of
  * its own (`{"card":"ab12cd34","at":1797654362000,"grade":3}`); reading them
  * all, in order of time, gives every card's memory. A line that cannot be
- * read (a write cut short, a newer version's) is passed over.
+ * read (a write cut short, a newer version's) is passed over. The file is
+ * kept twice, as `.jsonl` and as `.md` ({@link withLines}).
  *
  * Nothing about the schedule is stored: it follows from the answers. Pure.
  */
@@ -53,6 +54,22 @@ export function undoLine(card: string, at: number): string {
   return `${JSON.stringify({ card, at, undo: true })}\n`;
 }
 
+/** The lines of `logs` that say something, each once, in the order they are met. */
+export function linesOf(logs: readonly string[]): string[] {
+  const lines = logs.flatMap((log) => log.split("\n")).map((line) => line.trim());
+  return [...new Set(lines)].filter((line) => parsed(line) !== null);
+}
+
+/** `log` with those of `lines` it lacks at its end; nothing in it goes. */
+export function withLines(log: string, lines: readonly string[]): string {
+  const there = new Set(log.split("\n").map((line) => line.trim()));
+  const missing = lines.filter((line) => !there.has(line));
+  if (missing.length === 0) return log;
+  // A line cut short (the app was stopped in the middle): the next starts anew.
+  const start = log === "" || log.endsWith("\n") ? log : `${log}\n`;
+  return `${start}${missing.join("\n")}\n`;
+}
+
 interface Answer {
   at: number;
   grade: Grade;
@@ -93,6 +110,11 @@ export class Reviews {
       if (!undone.has(`${at} ${card}`)) reviews.add(card, at, grade);
     }
     return reviews;
+  }
+
+  /** The same for the same answers, in whatever order they were read. */
+  key(): string {
+    return JSON.stringify([...this.byCard].sort(([a], [b]) => (a < b ? -1 : 1)));
   }
 
   /** An answer given now. The same one twice (a sync's copy of a log) counts once. */
