@@ -69,6 +69,8 @@ export interface ImportNotebookOptions {
   placeFolder?: (folder: string) => string;
   /** Open a notebook the import wrote. */
   open: (file: TFile) => Promise<void>;
+  /** The notebooks this import wrote, once it ends, also when it was closed early. */
+  imported?: (files: TFile[]) => void;
   /** Files already chosen (a template from the vault or a gallery): imported at once. */
   preset?: readonly PickedFile[];
 }
@@ -372,6 +374,7 @@ export class ImportNotebookModal extends Modal {
     } finally {
       this.busy = false;
     }
+    this.options.imported?.(written.map(({ file }) => file));
     if (this.closed) {
       // Closed mid-import: what was saved stays, and the user is told so.
       if (written.length > 0) {

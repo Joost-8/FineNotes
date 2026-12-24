@@ -61,7 +61,9 @@ import {
 import { PdfBackdropCache } from "./pdf-backdrop";
 import { NotebookPages, notebookStatOf } from "./library-pages";
 import { type FileStamp, devicePagesFolderOfFile } from "../model/device-pages";
+import type { OrderScope } from "./library-order-files";
 import { TextNotePages } from "./library-note";
+import { type SearchExtras, loadSearchExtras, pageLookup, sidecarFileOf } from "./library-text";
 import { firstBlockOn } from "../model/note-pages";
 import { TEXT_NOTE_FILE_SUFFIX, isTextNoteName } from "../model/text-note-file";
 import type { Page } from "../model/document";
@@ -88,6 +90,7 @@ import { thumbnailRasterScale } from "./page-sidebar";
 import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
+import type { LibraryAi } from "./library-ai";
 import { HomeDrag } from "./home-drag";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
@@ -139,22 +142,11 @@ import {
   assemblePages,
   searchLibrary,
 } from "../search/library-search";
+import { type PageText, transcriptsByKey } from "../search/notebook-search";
 import {
-  type PageText,
-  folderNotebookSidecarPath,
-  transcriptSidecarPath,
-  transcriptsByKey,
-} from "../search/notebook-search";
-import {
-  type KeptPrinted,
-  type KeptReading,
   type NotebookTextRecord,
   loadNotebookTexts,
-  loadPrinted,
-  loadReadings,
-  printedKey,
   pruneReadings,
-  readingKey,
   saveNotebookTexts,
   vaultKeyOf,
 } from "./search-store";
@@ -219,6 +211,8 @@ export interface LibraryHost {
   exportPdf(file: TFile): Promise<void>;
   /** Whether a file is an ink note: a notebook, a single page, a board, or a pre-0.2 `.ink.md`. */
   isInkFile(file: TFile): boolean;
+  /** The AI on the library (library-ai.ts). */
+  ai?: LibraryAi;
 }
 
 /** A folder as the library lists it. */
@@ -284,12 +278,6 @@ const TEXT_ONLY_GAP_MS = 60;
 const MAX_PAGE_HITS = 40;
 /** How long typing must pause before the pages are searched, ms: titles answer at once. */
 const PAGE_SEARCH_DELAY_MS = 120;
-
-/** What this device worked out about notebooks' pages (search-store.ts), loaded when a search starts. */
-interface SearchExtras {
-  readings: Map<string, KeptReading>;
-  printed: Map<string, KeptPrinted>;
-}
 
 /** The icon a snippet's source shows: handwriting, a text box, a PDF. */
 function snippetIcon(kind: PageText["sources"][number]["kind"]): string {
@@ -703,6 +691,10 @@ export class LibraryView extends ItemView {
     // Stars and folder looks follow renames and deletes in the plugin (main.ts), Home open or not.
     this.registerEvent(this.app.vault.on("rename", listed));
     this.registerEvent(this.app.vault.on("modify", touched));
+
+    // An import that ended after its cards were painted: they offer a name now.
+    const { ai } = this.host;
+    if (ai) this.register(ai.suggest.onOffers(listed));
 
     // A notebook read since: its place has moved.
     this.registerEvent(
@@ -1763,6 +1755,7 @@ export class LibraryView extends ItemView {
           .join(" · "),
       });
     }
+    if (notebook) this.host.ai?.suggest.line(caption, entry.path);
 
     card.toggleClass("is-selected", this.selected.has(entry.path));
     card.dataset.holdKey = entry.path;
@@ -2432,16 +2425,13 @@ export class LibraryView extends ItemView {
     if (this.extras) return Promise.resolve(this.extras);
     if (!this.extrasLoading) {
       const vault = this.vaultKey();
-      const loading = Promise.all([loadReadings(vault), loadPrinted(vault)]).then(
-        ([readings, printed]) => {
-          const extras = { readings, printed };
-          if (this.extrasLoading === loading) {
-            this.extras = extras;
-            this.extrasLoading = null;
-          }
-          return extras;
-        },
-      );
+      const loading = loadSearchExtras(vault).then((extras) => {
+        if (this.extrasLoading === loading) {
+          this.extras = extras;
+          this.extrasLoading = null;
+        }
+        return extras;
+      });
       this.extrasLoading = loading;
     }
     return this.extrasLoading;
@@ -2449,9 +2439,7 @@ export class LibraryView extends ItemView {
 
   /** The transcript server's transcriptions of a notebook, by page key, if it keeps any. */
   private async sidecarOf(path: string): Promise<Map<string, string> | undefined> {
-    const file = [transcriptSidecarPath(path), folderNotebookSidecarPath(path)]
-      .map((p) => (p ? this.app.vault.getFileByPath(p) : null))
-      .find((f) => f !== null);
+    const file = sidecarFileOf(this.app, path);
     if (!file) {
       this.sidecars.delete(path);
       return undefined;
@@ -2475,16 +2463,7 @@ export class LibraryView extends ItemView {
     extras: SearchExtras,
     sidecar: Map<string, string> | undefined,
   ): PageText[] {
-    const reading = (page: { id: string; hash: string }): string | undefined => {
-      const kept = extras.readings.get(readingKey(path, page.id));
-      return kept && kept.hash === page.hash ? kept.text : undefined;
-    };
-    const printed = (pdf: { path: string; page: number }): string | undefined => {
-      const kept = extras.printed.get(printedKey(pdf.path, pdf.page));
-      if (!kept) return undefined;
-      const file = this.app.vault.getFileByPath(pdf.path);
-      return file && kept.stamp === `${file.stat.mtime}:${file.stat.size}` ? kept.text : undefined;
-    };
+    const { reading, printed } = pageLookup(this.app, path, extras);
     // What this device adds, page by page: unchanged, the pages (and their folded text) are reused.
     const sign = record.pages
       .map((p) => `${reading(p)?.length ?? -1}/${p.pdf ? (printed(p.pdf)?.length ?? -1) : -1}`)
@@ -3076,6 +3055,7 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(file)),
     );
+    if (entry.kind === "notebook") this.orderItem(menu, { notebooks: [file.path] });
     this.hideItem(menu, file.path);
     menu.addSeparator();
     menu.addItem((item) =>
@@ -3095,6 +3075,18 @@ export class LibraryView extends ItemView {
         }),
     );
     this.show(menu, event);
+  }
+
+  /** "Put in order…", when an AI service is set up. */
+  private orderItem(menu: Menu, scope: OrderScope): void {
+    const { ai } = this.host;
+    if (!ai?.offered()) return;
+    menu.addItem((item) =>
+      item
+        .setTitle(t("notebooks.order.menu"))
+        .setIcon("sparkles")
+        .onClick(() => ai.putInOrder(scope)),
+    );
   }
 
   private openFolderMenu(event: MouseEvent | KeyboardEvent, folder: FolderTile): void {
@@ -3122,6 +3114,7 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(target)),
     );
+    this.orderItem(menu, { folder: target.path });
     this.hideItem(menu, target.path);
     menu.addSeparator();
     menu.addItem((item) =>

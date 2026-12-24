@@ -20284,6 +20284,163 @@ button.goodobsidian-library-star:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "Suggest name" under an imported notebook's caption, its answer, and the round
+   yes and no it shares with Put in order's dialog. */
+.goodobsidian-library-suggest {
+  margin-top: 2px;
+  font-size: 11.5px;
+  cursor: default;
+}
+.goodobsidian-library-suggest-said {
+  color: var(--text-muted);
+}
+.goodobsidian-library-suggest button.goodobsidian-library-suggest-ask {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  color: var(--text-accent);
+  font-size: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: normal;
+}
+.goodobsidian-library-suggest button.goodobsidian-library-suggest-ask.is-failed {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.goodobsidian-library-suggest-ask svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.goodobsidian-library-suggest-name {
+  color: var(--text-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.goodobsidian-library-suggest-folder {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.goodobsidian-library-suggest-name + .goodobsidian-library-suggest-folder {
+  margin-top: 1px;
+}
+.goodobsidian-library-suggest-answer {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+button.goodobsidian-order-answer.clickable-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--gob-well);
+  color: var(--text-muted);
+}
+button.goodobsidian-order-answer.is-yes.clickable-icon {
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+  color: var(--text-accent);
+}
+button.goodobsidian-order-answer.is-no.is-on.clickable-icon {
+  background: var(--text-muted);
+  color: var(--background-primary);
+}
+button.goodobsidian-order-answer.is-yes.is-on.clickable-icon {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.goodobsidian-order-answer svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Put in order's dialog: what is looked at, the wait, the list. */
+.modal.goodobsidian-order-modal {
+  width: min(560px, 94vw);
+}
+.goodobsidian-order-message,
+.goodobsidian-order-book {
+  padding: 12px;
+  border-radius: var(--gob-well-radius);
+  background: var(--gob-well);
+}
+.goodobsidian-order-message {
+  margin-bottom: 12px;
+  white-space: pre-line;
+}
+.goodobsidian-order-about,
+.goodobsidian-order-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.goodobsidian-order-icon {
+  display: flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.goodobsidian-order-about .goodobsidian-order-icon {
+  color: var(--text-accent);
+}
+.goodobsidian-order-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.goodobsidian-order-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.goodobsidian-order-note.is-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goodobsidian-order-explain {
+  color: var(--text-muted);
+}
+.goodobsidian-order-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+}
+.goodobsidian-order-spinner {
+  display: flex;
+  color: var(--text-accent);
+  animation: goodobsidian-spin 1s linear infinite;
+}
+.goodobsidian-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(60vh, 620px);
+  overflow-y: auto;
+}
+.goodobsidian-order-row {
+  padding: 5px 0;
+}
+.goodobsidian-order-words {
+  flex: 1;
+  min-width: 0;
+}
+.goodobsidian-order-what {
+  color: var(--text-accent);
+  overflow-wrap: anywhere;
+}
+.goodobsidian-order-row.is-refused .goodobsidian-order-what {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
 .goodobsidian-library-progress {
   height: 3px;
   margin-top: 6px;
@@ -29370,6 +29527,7 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   button.goodobsidian-chatpanel-close.clickable-icon,
   button.goodobsidian-sticker-tab.clickable-icon,
   button.goodobsidian-library-star,
+  button.goodobsidian-order-answer.clickable-icon,
   button.goodobsidian-home-card-arrow.clickable-icon
 ) {
   corner-shape: round;

@@ -26,6 +26,7 @@ import { StickerModal } from "./view/sticker-modal";
 import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
 import { DEFAULT_FILL_COLOR, type FillGap, readFillGap } from "./model/fill-region";
+import { LibraryAi } from "./view/library-ai";
 import { EmptyTabHomeButton } from "./view/empty-tab-home-button";
 import { FileExplorerNotebookButton } from "./view/file-explorer-notebook-button";
 import { ExplorerFolderNotebooks } from "./view/explorer-folder-notebooks";
@@ -458,6 +459,9 @@ export default class GoodObsidianPlugin extends Plugin {
     },
   });
 
+  /** The AI on the library: Suggest name, Put in order, What's in here? (library-ai.ts). */
+  readonly libraryAi = new LibraryAi(this);
+
   private readonly emptyTabHome = new EmptyTabHomeButton((leaf) => void this.openLibrary(leaf));
 
   private syncExplorerNotebookButton(): void {
@@ -813,7 +817,7 @@ export default class GoodObsidianPlugin extends Plugin {
               source.kind === "vault" ? source.file.path : { name },
               true,
               true,
-            );
+            ).then((made) => this.libraryAi.cameFromPdf(made));
           },
           stars: () => this.settings.libraryStars,
           setStars: (stars) => {
@@ -836,6 +840,7 @@ export default class GoodObsidianPlugin extends Plugin {
             if (leaf.view instanceof InkView) leaf.view.exportPdf();
           },
           isInkFile: (file) => this.isInkFile(file),
+          ai: this.libraryAi,
         }),
     );
     this.registerView(
@@ -3470,6 +3475,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // Opening FineNotes' own Home note opens the library instead.
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
+        if (file) this.libraryAi.suggest.opened(file.path);
         if (file?.path !== HOME_FILE) return;
         void this.app.vault.cachedRead(file).then(async (text) => {
           if (!isOwnHomeText(text)) return;
@@ -3566,6 +3572,7 @@ export default class GoodObsidianPlugin extends Plugin {
       folder: folder ? this.outsideNotebook(folder) : this.newNotebookFolder(),
       ownFolder: this.settings.notebookOwnFolder,
       placeFolder: (picked) => this.outsideNotebook(picked),
+      imported: (files) => this.libraryAi.suggest.came(files.map((file) => file.path)),
       open: async (file) => {
         const tab = this.app.workspace.getLeaf(false);
         await tab.setViewState({ type: VIEW_TYPE_INK, active: true, state: { file: file.path } });
@@ -3762,7 +3769,7 @@ export default class GoodObsidianPlugin extends Plugin {
           source.kind === "vault" ? source.file.path : { name },
           true,
           true,
-        );
+        ).then((made) => this.libraryAi.cameFromPdf(made));
       },
       onCreate: ({ title, choices, folder, template, coverPicture }) => {
         this.settings.lastNotebookChoices = { ...choices };
