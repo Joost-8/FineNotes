@@ -3,15 +3,17 @@
  * `search_vault` and `read_note` (`recognition/vault-context.ts` decides
  * what is in scope and how it reads).
  *
- * A notebook is read as text: Home's kept text for it when that is still
- * the file's (page by page, with this device's PDF text and the transcript
- * server's file), else the text layer in its note. A PDF is the printed
+ * A notebook is read as text, page by page: Home's kept text for it when
+ * that is still the file's, else its pages read now, with this device's
+ * reading of the handwriting, its PDF text and the transcript server's
+ * file. A PDF is the printed
  * text this device has read of it; one never read has none. A Markdown note
  * is its text.
  */
 
 import { type App, TFile } from "obsidian";
-import { assemblePages } from "../search/library-search";
+import type { InkDocument } from "../model/document";
+import { type IndexedPage, assemblePages, notebookText } from "../search/library-search";
 import {
   type PageText,
   folderNotebookSidecarPath,
@@ -29,22 +31,40 @@ import {
   noteText,
 } from "../recognition/vault-context";
 import {
+  type KeptReading,
   type NotebookTextRecord,
   loadNotebookTexts,
   loadPrinted,
+  loadReadings,
   printedKey,
+  readingKey,
   vaultKeyOf,
 } from "./search-store";
+import { notebookStatOf } from "./device-pages-files";
 
 /** How long a read of the vault is reused: within one question, not across a day. */
 const KEEP_MS = 20_000;
+/** Notebooks Home has not read as they are now that one look reads itself, the newest first. */
+const MAX_READ_NOW = 30;
+
+/** What this device worked out about pages, by notebook and page. */
+interface Kept {
+  texts: ReadonlyMap<string, NotebookTextRecord>;
+  readings: ReadonlyMap<string, KeptReading>;
+  printed: ReadonlyMap<string, { stamp: string; text: string }>;
+  printedOf: (pdf: { path: string; page: number }) => string | undefined;
+}
 
 export class VaultContextSource {
+  /** How many more notebooks this look may read itself. */
+  private readsLeft = 0;
   private kept: { at: number; key: string; docs: VaultDoc[] } | null = null;
 
   constructor(
     private readonly app: App,
     private readonly isNotebook: (file: TFile) => boolean,
+    /** A notebook's pages as they are in its files now. */
+    private readonly readNow: (file: TFile) => Promise<InkDocument>,
   ) {}
 
   /** The files in scope, newest first, read as text. */
@@ -54,8 +74,9 @@ export class VaultContextSource {
     if (this.kept && this.kept.key === key && now - this.kept.at < KEEP_MS) return this.kept.docs;
     const files = this.files(notebookPath, scope);
     const vault = vaultKeyOf(this.app);
-    const [texts, printed] = await Promise.all([
+    const [texts, readings, printed] = await Promise.all([
       loadNotebookTexts(vault).catch(() => new Map<string, NotebookTextRecord>()),
+      loadReadings(vault).catch(() => new Map<string, KeptReading>()),
       files.some((f) => f.extension === "pdf")
         ? loadPrinted(vault).catch(() => new Map<string, { stamp: string; text: string }>())
         : Promise.resolve(new Map<string, { stamp: string; text: string }>()),
@@ -68,9 +89,10 @@ export class VaultContextSource {
         : undefined;
     };
     const docs: VaultDoc[] = [];
+    this.readsLeft = MAX_READ_NOW;
     for (const file of files) {
       try {
-        const doc = await this.read(file, texts, printed, printedOf);
+        const doc = await this.read(file, { texts, readings, printed, printedOf });
         if (doc) docs.push(doc);
       } catch {
         // A file that cannot be read now is left out of this search.
@@ -101,12 +123,8 @@ export class VaultContextSource {
       .slice(0, MAX_SCANNED_FILES);
   }
 
-  private async read(
-    file: TFile,
-    texts: ReadonlyMap<string, NotebookTextRecord>,
-    printed: ReadonlyMap<string, { stamp: string; text: string }>,
-    printedOf: (pdf: { path: string; page: number }) => string | undefined,
-  ): Promise<VaultDoc | null> {
+  private async read(file: TFile, kept: Kept): Promise<VaultDoc | null> {
+    const { texts, readings, printed, printedOf } = kept;
     if (file.extension === "pdf") {
       const pages: PageText[] = [];
       const prefix = printedKey(file.path, 0).replace(/0$/, "");
@@ -123,14 +141,28 @@ export class VaultContextSource {
     if (this.isNotebook(file)) {
       const sidecar = await this.sidecar(file.path);
       const record = texts.get(file.path);
-      if (record && record.mtime === file.stat.mtime && record.size === file.stat.size) {
-        const pages = assemblePages(record.pages, {
+      // Its pages may be files of their own: as new as the newest of them.
+      const { mtime, size } = notebookStatOf(this.app, file);
+      let own: readonly IndexedPage[] | null = null;
+      if (record && record.mtime === mtime && record.size === size) own = record.pages;
+      else if (this.readsLeft > 0) {
+        this.readsLeft--;
+        const layer = readTextSection(await this.app.vault.cachedRead(file));
+        const doc = await this.readNow(file).catch(() => null);
+        if (doc) own = notebookText(doc.pages, layer);
+      }
+      if (own) {
+        const pages = assemblePages(own, {
           sidecar: sidecar ? transcriptsByKey(sidecar) : undefined,
+          reading: (page) => {
+            const read = readings.get(readingKey(file.path, page.id));
+            return read && read.hash === page.hash ? read.text : undefined;
+          },
           printed: printedOf,
         });
         return { path: file.path, kind: "notebook", pages, paged: true };
       }
-      // Home has not read this notebook as it is now: its text layer, and the transcript server's file.
+      // One too many to read now, or one that cannot be: its text layer, and the transcript server's file.
       const layer = readTextSection(await this.app.vault.cachedRead(file)) ?? "";
       const text = [layer, sidecar ?? ""].filter((t) => t.trim()).join("\n\n");
       return {

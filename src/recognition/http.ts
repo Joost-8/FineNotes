@@ -23,6 +23,27 @@ async function post(param: Omit<RequestUrlParam, "method" | "throw">): Promise<R
   }
 }
 
+/** What a host adds to `requestUrl` when it can hand over a reply while it comes in. */
+interface Streaming {
+  streams?: boolean;
+}
+
+/** Whether {@link postStreaming} gives a reply as it comes; `requestUrl` alone gives it whole. */
+export function canStream(): boolean {
+  return (requestUrl as Streaming).streams === true;
+}
+
+/** {@link postJson}, giving each piece of the reply to `onChunk` as it comes. Only where {@link canStream}. */
+export function postStreaming(
+  url: string,
+  headers: Record<string, string>,
+  body: unknown,
+  onChunk: (bytes: Uint8Array) => void,
+): Promise<RequestUrlResponse> {
+  const param = { url, headers, body: JSON.stringify(body), onChunk };
+  return post(param);
+}
+
 /** POST `body` as JSON. */
 export function postJson(
   url: string,

@@ -128,6 +128,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("stickerFavorites", "stickerFavorites"),
           tip("lockPicture", "lockPicture"),
           tip("pictureFront", "pictureFront"),
+          tip("lassoPages", "lassoPages"),
         ],
       },
     ],
@@ -208,6 +209,8 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("inkTask", "inkTask"),
           tip("contentsHeading", "contentsHeading"),
           tip("pageTab", "pageTab"),
+          tip("recentTab", "recentTab"),
+          tip("putInOrder", "putInOrder"),
         ],
       },
     ],
@@ -235,6 +238,9 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("translate", "translate"),
           tip("dictionary", "dictionary"),
           tip("pasteTranscript", "pasteTranscript"),
+          tip("flashcards", "flashcards"),
+          tip("askWord", "askWord"),
+          tip("commentCard", "commentCard"),
         ],
       },
       {
@@ -256,6 +262,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("frameEmbed", "frameEmbed"),
           tip("pdfLinks", "pdfLinks"),
           tip("learnWriting", "learnWriting"),
+          tip("homeAsk", "homeAsk"),
         ],
       },
       {
@@ -303,6 +310,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("rulerDial", "rulerDial"),
           tip("rulerKinds", "rulerKinds"),
           tip("eraseKinds", "eraseKinds"),
+          tip("cornerSize", "cornerSize"),
         ],
       },
       {
@@ -340,6 +348,19 @@ export const TIP_COLLECTIONS: readonly TipCollection[] = TIP_SECTIONS.flatMap((s
 
 /** Newest first. Every release with something to show adds an entry. */
 export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
+  {
+    version: "3.3.0",
+    tips: [
+      tip("flashcards", "flashcards"),
+      tip("askWord", "askWord"),
+      tip("homeAsk", "homeAsk"),
+      tip("putInOrder", "putInOrder"),
+      tip("lassoPages", "lassoPages"),
+      tip("commentCard", "commentCard"),
+      tip("cornerSize", "cornerSize"),
+      tip("recentTab", "recentTab"),
+    ],
+  },
   {
     version: "3.2.0",
     tips: [

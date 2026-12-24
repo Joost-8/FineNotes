@@ -113,10 +113,19 @@ export function memoryVault(paths: string[]) {
       },
       cachedRead: async (f: TFile) => texts.get(f.path) ?? "",
       read: async (f: TFile) => texts.get(f.path) ?? "",
+      readBinary: async (f: TFile) => new TextEncoder().encode(texts.get(f.path) ?? "").buffer,
+      createBinary: async (path: string, bytes: ArrayBuffer) => {
+        if (nodes.has(path)) throw new Error(`exists: ${path}`);
+        const made = file(path, new TextDecoder().decode(bytes));
+        emit("create", made);
+        return made;
+      },
     },
     fileManager: {
       renameFile: async (node: Node, to: string) => {
         if (nodes.has(to)) throw new Error(`exists: ${to}`);
+        const into = to.slice(0, Math.max(0, to.lastIndexOf("/")));
+        if (into !== "" && !nodes.has(into)) throw new Error(`no such folder: ${into}`);
         const from = node.path;
         detach(node);
         const moved: [Node, string][] = [];
@@ -124,7 +133,11 @@ export function memoryVault(paths: string[]) {
           const old = nodes.get(path)!;
           nodes.delete(path);
           const at = to + path.slice(from.length);
-          const copy = old instanceof MemoryFolder ? new MemoryFolder(at) : new TFile(at);
+          // The same objects, as in Obsidian: what holds one follows its file.
+          const copy: Node = Object.assign(
+            old,
+            old instanceof MemoryFolder ? new MemoryFolder(at) : new TFile(at),
+          );
           nodes.set(at, copy);
           if (texts.has(path)) texts.set(at, texts.get(path)!);
           moved.push([copy, path]);

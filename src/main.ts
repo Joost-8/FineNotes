@@ -26,7 +26,12 @@ import { StickerModal } from "./view/sticker-modal";
 import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
 import { DEFAULT_FILL_COLOR, type FillGap, readFillGap } from "./model/fill-region";
+import { LibraryAi } from "./view/library-ai";
+import { keepNotebookPaired } from "./view/notebook-pair";
+import { HomeAsk } from "./view/home-ask";
 import { EmptyTabHomeButton } from "./view/empty-tab-home-button";
+import { openRecent, recentOnDevice } from "./view/empty-tab-recents";
+import { newHomeLeaf } from "./view/home-leaf";
 import { FileExplorerNotebookButton } from "./view/file-explorer-notebook-button";
 import { ExplorerFolderNotebooks } from "./view/explorer-folder-notebooks";
 import type { SharingFeature } from "./view/sharing-feature";
@@ -37,11 +42,7 @@ import { NeatenService } from "./view/neaten";
 import type { NeatnessControl } from "./view/neatness-row";
 import { neatnessOf } from "./recognition/writer/neatness";
 import { WriteInHand } from "./view/write-in-hand";
-import {
-  followPairRename,
-  isNotebookOwnFolder,
-  outsideNotebookFolder,
-} from "./model/folder-notebook";
+import { isNotebookOwnFolder, outsideNotebookFolder } from "./model/folder-notebook";
 import { DEFAULT_SHAPE_COLOR, parseHexColor, recentColorsOf } from "./model/colors";
 import {
   type TapeMode,
@@ -151,6 +152,7 @@ import {
   type TranscribeVendorChoice,
   resolveImageVendor,
   resolveTranscribeVendor,
+  textAvailability,
 } from "./recognition/ai-menu-model";
 import { DEFAULT_IMAGE_MODELS, canGenerateImages } from "./recognition/ai-image";
 import {
@@ -323,6 +325,7 @@ export interface TransferReceipt {
   undo: () => Promise<void>;
 }
 import { FileMoveTracker } from "./view/file-moves";
+import { Flashcards } from "./view/flashcards";
 import { measurePdfPages } from "./view/pdf-pages";
 import { setUpPdfPasswords } from "./view/pdf-password-modal";
 import { pdfLabel, pdfPasswords } from "./view/pdf-password";
@@ -458,7 +461,20 @@ export default class GoodObsidianPlugin extends Plugin {
     },
   });
 
-  private readonly emptyTabHome = new EmptyTabHomeButton((leaf) => void this.openLibrary(leaf));
+  /** The AI on the library: Suggest name, Put in order, What's in here? (library-ai.ts). */
+  readonly libraryAi = new LibraryAi(this);
+  /** The chat over all notebooks, on Home (home-ask.ts); made when it is first opened. */
+  private homeAsk: HomeAsk | null = null;
+
+  private readonly emptyTabHome = new EmptyTabHomeButton(
+    (leaf) => void this.openLibrary(leaf),
+    () => recentOnDevice(this.app, (file) => this.isInkFile(file), this.settings.libraryHidden),
+    (path, leaf) =>
+      // Renamed or deleted since it was drawn: the list is drawn again.
+      void openRecent(this.app, path, leaf).then((there) => {
+        if (!there) this.syncExplorerNotebookButton();
+      }),
+  );
 
   private syncExplorerNotebookButton(): void {
     this.emptyTabHome.sync(
@@ -657,6 +673,9 @@ export default class GoodObsidianPlugin extends Plugin {
     };
   }
 
+  /** Every notebook's flashcards. */
+  flashcards!: Flashcards;
+
   /** Notes keep pointing at the PDFs, pictures and recordings that move (#14). */
   readonly fileMoves = new FileMoveTracker(this.app, {
     isInkFile: (file) => file instanceof TFile && this.isInkFile(file),
@@ -739,6 +758,7 @@ export default class GoodObsidianPlugin extends Plugin {
     });
     // Fonts fetched for text boxes leave the document with the plugin.
     this.register(disposeVaultFonts);
+    this.flashcards = new Flashcards(this);
     this.registerView(VIEW_TYPE_INK, (leaf) => new InkView(leaf, this));
     this.registerView(
       VIEW_TYPE_NOTE,
@@ -782,6 +802,10 @@ export default class GoodObsidianPlugin extends Plugin {
       VIEW_TYPE_LIBRARY,
       (leaf) =>
         new LibraryView(leaf, {
+          ask: {
+            offered: () => textAvailability(this.aiSetup()).enabled,
+            chat: () => (this.homeAsk ??= new HomeAsk(this.app, this)),
+          },
           newNotebook: (folder) => this.openNewNotebookDialog(folder),
           newNote: (folder) => void this.createTextNote(folder),
           newBoard: (folder) => this.openNewNotebookDialog(folder, "endless"),
@@ -791,6 +815,7 @@ export default class GoodObsidianPlugin extends Plugin {
           openTips: (page) => this.openTips(page),
           features: this.featureHost(),
           homeCard: () => this.homeCard(),
+          flashcards: this.flashcards,
           dismissHomeCard: (kind) => this.dismissHomeCard(kind),
           simpleLook: () => this.settings.simpleLook,
           setSimpleLook: (on) => this.setSimpleLook(on),
@@ -813,7 +838,7 @@ export default class GoodObsidianPlugin extends Plugin {
               source.kind === "vault" ? source.file.path : { name },
               true,
               true,
-            );
+            ).then((made) => this.libraryAi.cameFromPdf(made));
           },
           stars: () => this.settings.libraryStars,
           setStars: (stars) => {
@@ -836,6 +861,7 @@ export default class GoodObsidianPlugin extends Plugin {
             if (leaf.view instanceof InkView) leaf.view.exportPdf();
           },
           isInkFile: (file) => this.isInkFile(file),
+          ai: this.libraryAi,
         }),
     );
     this.registerView(
@@ -963,7 +989,8 @@ export default class GoodObsidianPlugin extends Plugin {
         foldersChanged(file);
         // A companion PDF's own staging renames are not the user's moves.
         if (!this.companionPdfs.isInternal(oldPath)) this.fileMoves.renamed(file, oldPath);
-        this.keepFolderNotebookPaired(file, oldPath);
+        if (this.settings.folderNotebooks)
+          keepNotebookPaired(this.app, file, oldPath, (one) => this.isInkFile(one));
         void this.followPagesFolder(file, oldPath);
         followNoteFiles(this.app, file, oldPath);
         moveOutlineSeen(this.app, oldPath, file.path);
@@ -1115,7 +1142,7 @@ export default class GoodObsidianPlugin extends Plugin {
 
   async openLibrary(into?: WorkspaceLeaf): Promise<void> {
     const open = this.app.workspace.getLeavesOfType(VIEW_TYPE_LIBRARY)[0];
-    const leaf = open ?? into ?? this.app.workspace.getLeaf("tab");
+    const leaf = open ?? into ?? newHomeLeaf(this.app.workspace);
     if (!open) await leaf.setViewState({ type: VIEW_TYPE_LIBRARY, active: true });
     // Pinned, the first tab: a link or a notebook never replaces it.
     leaf.setPinned(true);
@@ -1160,6 +1187,11 @@ export default class GoodObsidianPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "flashcards",
+      name: t("flashcards.title"),
+      callback: () => this.flashcards.open(null),
+    });
     this.addCommand({
       id: "open-library",
       name: t("notebooks.command.openLibrary"),
@@ -2455,9 +2487,12 @@ export default class GoodObsidianPlugin extends Plugin {
       setSetting: async (key, on) => {
         if (key.startsWith(PEN_GESTURE_PREFIX)) {
           const name = key.slice(PEN_GESTURE_PREFIX.length);
-          this.savePenGestures({ ...penGesturesOf(this.settings.penGestures), [name]: on });
+          this.savePenGestures({
+            ...penGesturesOf(this.settings.penGestures),
+            [name]: on === true,
+          });
           for (const view of this.openNotebooks()) view.syncPenPreferences();
-        } else if (key === "simpleLook") this.setSimpleLook(on);
+        } else if (key === "simpleLook") this.setSimpleLook(on === true);
         else await this.settingTab?.setControlValue(key, on);
       },
       tryFeature: (feature) => void this.tryFeature(feature),
@@ -3470,6 +3505,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // Opening FineNotes' own Home note opens the library instead.
     this.registerEvent(
       this.app.workspace.on("file-open", (file) => {
+        if (file) this.libraryAi.suggest.opened(file.path);
         if (file?.path !== HOME_FILE) return;
         void this.app.vault.cachedRead(file).then(async (text) => {
           if (!isOwnHomeText(text)) return;
@@ -3566,6 +3602,7 @@ export default class GoodObsidianPlugin extends Plugin {
       folder: folder ? this.outsideNotebook(folder) : this.newNotebookFolder(),
       ownFolder: this.settings.notebookOwnFolder,
       placeFolder: (picked) => this.outsideNotebook(picked),
+      imported: (files) => this.libraryAi.suggest.came(files.map((file) => file.path)),
       open: async (file) => {
         const tab = this.app.workspace.getLeaf(false);
         await tab.setViewState({ type: VIEW_TYPE_INK, active: true, state: { file: file.path } });
@@ -3762,7 +3799,7 @@ export default class GoodObsidianPlugin extends Plugin {
           source.kind === "vault" ? source.file.path : { name },
           true,
           true,
-        );
+        ).then((made) => this.libraryAi.cameFromPdf(made));
       },
       onCreate: ({ title, choices, folder, template, coverPicture }) => {
         this.settings.lastNotebookChoices = { ...choices };
@@ -3980,33 +4017,6 @@ export default class GoodObsidianPlugin extends Plugin {
     } catch (error) {
       console.error("FineNotes: could not follow a notebook's pages", error);
     }
-  }
-
-  /**
-   * A notebook and its own folder keep one name: renaming either renames
-   * the other (`followPairRename`). Run after Obsidian's own rename has
-   * finished, through `fileManager.renameFile` so links follow too.
-   */
-  private keepFolderNotebookPaired(file: TAbstractFile, oldPath: string): void {
-    if (!this.settings.folderNotebooks) return;
-    const folder = file instanceof TFolder ? file : file.parent;
-    if (!folder) return;
-    const entries = folder.children.map((child) => ({
-      name: child.name,
-      folder: child instanceof TFolder,
-    }));
-    const pair = followPairRename(oldPath, file.path, file instanceof TFolder, entries);
-    if (!pair) return;
-    window.setTimeout(() => {
-      const from = this.app.vault.getAbstractFileByPath(pair.from);
-      if (!from || this.app.vault.getAbstractFileByPath(pair.to)) return;
-      this.app.fileManager.renameFile(from, pair.to).catch((error: unknown) => {
-        new Notice(
-          t("notebooks.notice.renameFailed", { path: pair.from, reason: errorMessage(error) }),
-          8000,
-        );
-      });
-    }, 0);
   }
 
   /**

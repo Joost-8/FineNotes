@@ -1,7 +1,8 @@
 /**
  * The notebook tools the AI can use while answering in Ask: read pages,
- * search the notebook, add a text box, a table, a page or a practice page,
- * go to a page, put a drawing on a page, mark an area or pin a comment, and
+ * search the notebook, add a text box, a table, pages or a practice page,
+ * go to a page, put a drawing on a page, mark and comment on what stands
+ * there (`ask-page-calls.ts`), and
  * organise the notebook (titles, contents and its whole outline, bookmarks,
  * page order), and take back what it changed. Claude calls them by itself in the middle of an answer
  * (tool use, Anthropic Messages API); FineNotes runs each call and sends the
@@ -20,13 +21,21 @@
 
 import { t, tn } from "../i18n/translate";
 import { ASK_MAX_PAGES } from "./ai-chat";
+import { APP_TOOLS, type AskAppCall, appCallStatus, parseAppCall } from "./ask-app-calls";
+import {
+  type AskPageCall,
+  PAGE_TOOLS,
+  fractionOf,
+  pageCallStatus,
+  parsePageCall,
+} from "./ask-page-calls";
 import { isRecord } from "./llm-request";
 import { MAX_NOTE_CHARS, MAX_READ_CHARS } from "./vault-context";
 import { MAX_OUTLINE_ENTRIES, type OutlineEntry } from "../model/outline-edit";
 import { READ_PDF_TAB_TOOL, type ReadPdfTabCall, parseReadPdfTab } from "./ask-pdf-tabs";
 
 /** Rounds of tool calls one question may take before the answer has to come. */
-export const ASK_MAX_TOOL_ROUNDS = 8;
+export const ASK_MAX_TOOL_ROUNDS = 40;
 
 /** Longest text a text box written by Claude may hold, characters. */
 const MAX_TEXT_BOX_CHARS = 4000;
@@ -184,18 +193,8 @@ export const ASK_TOOLS = [
       additionalProperties: false,
     },
   },
-  {
-    name: "add_page",
-    description:
-      "Add an empty page, on the same paper as the page before it, after the given page. The user " +
-      "can undo it. Returns the new page's number.",
-    input_schema: {
-      type: "object",
-      properties: { after: pageNumber },
-      required: ["after"],
-      additionalProperties: false,
-    },
-  },
+  ...PAGE_TOOLS,
+  ...APP_TOOLS,
   {
     name: "go_to_page",
     description: "Show the user a page: the notebook scrolls to it.",
@@ -376,41 +375,6 @@ export const ASK_TOOLS = [
       additionalProperties: false,
     },
   },
-  {
-    name: "mark_area",
-    description:
-      "Mark part of a page in ink, to point at something written there: a circle or a box " +
-      "around it, or a highlight over it. `x`, `y` are its top-left corner and `width`, `height` " +
-      "its size, as fractions of the page (0 to 1), read off the page's image. With `comment`, a " +
-      "comment is pinned beside the mark too.",
-    input_schema: {
-      type: "object",
-      properties: {
-        page: pageNumber,
-        x: fraction,
-        y: fraction,
-        width: fraction,
-        height: fraction,
-        shape: { type: "string", enum: ["circle", "box", "highlight"] },
-        comment: { type: "string" },
-      },
-      required: ["page", "x", "y", "width", "height", "shape"],
-      additionalProperties: false,
-    },
-  },
-  {
-    name: "add_comment",
-    description:
-      "Pin a comment to a spot on a page: a short note the user opens by tapping its marker " +
-      "(for example, where a step goes wrong). `x`, `y` are the spot, as fractions of the page " +
-      "(0 to 1). It does not change the writing.",
-    input_schema: {
-      type: "object",
-      properties: { page: pageNumber, x: fraction, y: fraction, text: { type: "string" } },
-      required: ["page", "x", "y", "text"],
-      additionalProperties: false,
-    },
-  },
 ] as const;
 
 /** A tool call, its input checked. */
@@ -423,7 +387,6 @@ export type AskToolCall =
   | { tool: "finenotes_help"; query: string }
   | { tool: "create_note"; title: string; text: string; replace: boolean }
   | { tool: "add_text_box"; page: number; text: string }
-  | { tool: "add_page"; after: number }
   | { tool: "go_to_page"; page: number }
   | { tool: "insert_drawing"; page: number; svg: string; title: string }
   | { tool: "set_page_title"; page: number; title: string }
@@ -443,22 +406,16 @@ export type AskToolCall =
       width?: number;
     }
   | { tool: "add_practice_page"; after: number; title: string; questions: string[] }
-  | {
-      tool: "mark_area";
-      page: number;
-      x: number;
-      y: number;
-      width: number;
-      height: number;
-      shape: "circle" | "box" | "highlight";
-      comment: string;
-    }
-  | { tool: "add_comment"; page: number; x: number; y: number; text: string }
+  | AskPageCall
+  | AskAppCall
   | ReadPdfTabCall;
 
+/** A tool as declared to the model. */
+export type AskToolDef = (typeof ASK_TOOLS)[number];
+
 /**
- * Whether a call only reads (or writes a note of its own beside the
- * notebook): it can run while a PDF's tab is shown. Every other call works
+ * Whether a call only reads (or works outside the notebook: a note or a
+ * notebook of its own, a setting): it can run while a PDF's tab is shown. Every other call works
  * on the notes, so the view goes to them first.
  */
 export function readsOnly(call: AskToolCall): boolean {
@@ -472,7 +429,15 @@ export function readsOnly(call: AskToolCall): boolean {
     case "read_outline":
     case "read_pdf_tab":
     case "create_note":
+    case "read_objects":
+    case "list_library":
+    case "create_notebook":
+    case "list_papers":
+    case "change_setting":
       return true;
+    case "add_pages":
+    case "set_paper":
+      return call.notebook !== undefined;
     default:
       return false;
   }
@@ -593,10 +558,6 @@ export function parseToolCall(
       }
       return { tool: "add_text_box", page: at, text: body.trim() };
     }
-    case "add_page": {
-      const after = page("after");
-      return typeof after === "string" ? { error: after } : { tool: "add_page", after };
-    }
     case "go_to_page": {
       const at = page("page");
       return typeof at === "string" ? { error: at } : { tool: "go_to_page", page: at };
@@ -704,30 +665,11 @@ export function parseToolCall(
       const title = typeof args.title === "string" ? args.title.trim() : "";
       return { tool: "add_practice_page", after, title, questions };
     }
-    case "mark_area": {
-      const at = page("page");
-      if (typeof at === "string") return { error: at };
-      const box = boxOf(args);
-      if (typeof box === "string") return { error: box };
-      const shape = args.shape;
-      if (shape !== "circle" && shape !== "box" && shape !== "highlight") {
-        return { error: '"shape" must be "circle", "box" or "highlight".' };
-      }
-      const comment = typeof args.comment === "string" ? args.comment.trim() : "";
-      return { tool: "mark_area", page: at, ...box, shape, comment };
-    }
-    case "add_comment": {
-      const at = page("page");
-      if (typeof at === "string") return { error: at };
-      const x = fractionOf(args.x);
-      const y = fractionOf(args.y);
-      if (x === null || y === null) return { error: '"x" and "y" must be numbers from 0 to 1.' };
-      const body = text("text");
-      if (!body) return { error: '"text" is empty.' };
-      return { tool: "add_comment", page: at, x, y, text: body.trim() };
-    }
     default:
-      return { error: `There is no tool called ${name}.` };
+      return (
+        parsePageCall(name, args, totalPages) ??
+        parseAppCall(name, args) ?? { error: `There is no tool called ${name}.` }
+      );
   }
 }
 
@@ -752,8 +694,6 @@ export function toolStatus(call: AskToolCall): string {
       return t("ai.tool.makingNote", { title: call.title });
     case "add_text_box":
       return t("ai.tool.writing", { page: call.page });
-    case "add_page":
-      return t("ai.tool.addingPage");
     case "go_to_page":
       return t("ai.tool.goingTo", { page: call.page });
     case "insert_drawing":
@@ -778,10 +718,13 @@ export function toolStatus(call: AskToolCall): string {
       return t("ai.tool.makingTable", { page: call.page });
     case "add_practice_page":
       return t("ai.tool.makingPractice");
-    case "mark_area":
-      return t("ai.tool.marking", { page: call.page });
-    case "add_comment":
-      return t("ai.tool.commenting", { page: call.page });
+    case "read_objects":
+    case "point_out":
+    case "add_pages":
+    case "set_paper":
+      return pageCallStatus(call);
+    default:
+      return appCallStatus(call);
   }
 }
 
@@ -834,28 +777,6 @@ function outlineCall(
   });
   if (wrong.length > 0) return { error: wrong.join("\n") };
   return { tool: "set_outline", entries, replace };
-}
-
-/** A number from 0 to 1 (a little past either edge is let in, at the edge); null when it is not one. */
-function fractionOf(value: unknown): number | null {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  if (value < -0.05 || value > 1.05) return null;
-  return Math.min(1, Math.max(0, value));
-}
-
-/** A box given as fractions of the page, kept on it; or what is wrong with it. */
-function boxOf(
-  args: Record<string, unknown>,
-): { x: number; y: number; width: number; height: number } | string {
-  const x = fractionOf(args.x);
-  const y = fractionOf(args.y);
-  const width = fractionOf(args.width);
-  const height = fractionOf(args.height);
-  if (x === null || y === null || width === null || height === null) {
-    return '"x", "y", "width" and "height" must be numbers from 0 to 1.';
-  }
-  if (width <= 0 || height <= 0) return "The area is empty: give it a width and a height.";
-  return { x, y, width: Math.min(width, 1 - x), height: Math.min(height, 1 - y) };
 }
 
 /** A path or link as the chat names it: the file's name without its extensions. */

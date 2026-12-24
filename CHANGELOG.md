@@ -8,9 +8,35 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
+- **Periwinkle**, a new palette in Settings › Look: between sky blue and lilac, for light and dark.
+- **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. The card says what is sent, and where. Nothing changes until you tap the tick, and Undo takes it back.
+- **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Undo takes back what it did, for the last ten times and until Obsidian restarts.
+- **What's in here?**, in a folder's menu on Home: Ask AI gives an overview of the notebooks in it, by subject, with the pages to open. It reads that folder and nothing else.
+- **Ask AI marks the exact word.** Asked to check your work, it underlines the wrong word or number itself, with a short comment beside it that covers no writing, instead of a rough spot on the page.
+- **Ask AI adds pages on any paper**, several at once, with a title and text on them: lined, squared, a cover, or one of your own templates, in the size and colour you ask for. It can change the paper of pages you have, too; what is on them stays.
+- **Ask AI makes a whole notebook**: its cover, its pages and what is on them, in one go. The chat has a button that puts it in the trash again as long as you changed nothing in it, and it can add to it afterwards.
+- **Answers show the pages they use.** Under an answer stand small pictures of the pages it rests on, cut around the spot it means; tap one, or the words in the answer, to go there.
+- **Ask AI on Home.** The sparkles on Home open a chat over all your notebooks and notes: ask what is where, be shown the page, or have a notebook made. It asks you once before it reads them all, unless Ask AI can read is already set to the whole vault, and reads nothing when that is set to this notebook only.
+- **Ask AI can change a setting for you.** It shows the value now and the new one, changes it only after your yes, and can take it back.
+- **The Ask AI window folds away** to a small pill, and grows a little for a long answer.
+- **Flashcards.** Every notebook can have them: ⋯ › Flashcards. Write a question and its answer, and FineNotes asks it again just before you would forget it. Home shows how many cards are due today. The cards are a Markdown file beside the notebook, in the form the Spaced Repetition plugin reads. A note of your own that happens to be called "… flashcards" is left alone.
+- **Make with AI**: flashcards, a study guide or both from the pages you choose, with your own AI service. You check the cards before they are saved; the study guide goes on new pages after your last one.
+
+### Changed
+
+- **Home opens as the first tab**, before your notebooks, instead of after them.
+- **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
+- **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
+- **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. Each thing lands whole on the page it is dropped on.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
+- **An arrow between two shapes goes along to another page** when you move both shapes there. It used to disappear.
+- **Redo after a lasso over joined pages** moves or deletes everything again, also what came from the page beside it.
 
 ## [3.2.0] - 2026-12-22
 

@@ -31,6 +31,7 @@ function viewOn(paths: string[]) {
   // The plugin's isInkFile, by name only: these fakes have no frontmatter.
   const host = {
     isInkFile: (file: FakeFile) => /.(notebook|page|practice|ink).md$/i.test(file.name),
+    flashcards: { filesOf: () => [], subscribe: () => () => {}, load: async () => {} },
   };
   const view = new LibraryView(new WorkspaceLeaf(app) as never, host as never);
   return { vault, app, view, inside: view as unknown as Inside };

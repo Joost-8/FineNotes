@@ -109,7 +109,7 @@ An area's agent edits only these files plus src/i18n/en/<area>.ts.
 ## view (13)
 
 - src/model/contents.ts
-- src/view/comment-modal.ts
+- src/view/comment-layer.ts
 - src/view/contents-title-modal.ts
 - src/view/ink-text-modal.ts
 - src/view/ink-view.ts
@@ -145,3 +145,11 @@ An area's agent edits only these files plus src/i18n/en/<area>.ts.
 - src/ui/shortcuts-modal.ts
 - src/ui/whats-new-modal.ts
 - src/view/model-downloads.ts
+
+## flashcards (5)
+
+- src/view/flashcard-maker.ts
+- src/view/flashcards-home.ts
+- src/view/flashcards-modal.ts
+- src/view/flashcards.ts
+- src/view/study-guide-pages.ts

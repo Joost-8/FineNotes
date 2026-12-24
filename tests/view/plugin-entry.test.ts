@@ -572,6 +572,7 @@ describe("registration", () => {
         "export-pdf",
         "fit-board-drawing",
         "fit-reset-view",
+        "flashcards",
         "go-to-board",
         "handwrite-here",
         "handwrite-here-choose",

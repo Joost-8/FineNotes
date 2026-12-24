@@ -12,6 +12,7 @@
  * them (`ink-view.ts`).
  */
 
+import { isReviewLog } from "../model/flashcard-files";
 import { isFolderNotebook } from "../model/folder-notebook";
 import { type LibraryBook, searchLibrary } from "../search/library-search";
 import { type PageText, queryTerms } from "../search/notebook-search";
@@ -61,6 +62,9 @@ export function scopeFolder(notebookPath: string): string {
   return folder;
 }
 
+/** Where lookups kept to `folder` start from when no notebook is open: `scopeFolder` of it is `folder`. */
+export const insideFolder = (folder: string): string => `${folder}/.`;
+
 /**
  * Whether Ask AI may look at `path` from the notebook at `notebookPath`.
  * Never the notebook itself (it has its own tools), hidden files and
@@ -69,7 +73,7 @@ export function scopeFolder(notebookPath: string): string {
 export function inScope(path: string, notebookPath: string, scope: AskVaultScope): boolean {
   if (scope === "off" || path === notebookPath) return false;
   if (path.split("/").some((part) => part.startsWith("."))) return false;
-  if (isTranscriptFile(path) || isSyncConflict(path)) return false;
+  if (isTranscriptFile(path) || isSyncConflict(path) || isReviewLog(path)) return false;
   if (scope === "vault") return true;
   const folder = scopeFolder(notebookPath);
   return folder === "" || path.startsWith(`${folder}/`);
@@ -364,6 +368,7 @@ export function freeNotePath(
 
 /** A new note's text: where it came from, as a property, then what the AI wrote. */
 export function newNoteText(text: string, notebookPath: string): string {
+  if (!notebookPath) return `${text.trim()}\n`;
   const name = stem(notebookPath.slice(notebookPath.lastIndexOf("/") + 1));
   const link = notebookPath.replace(/\.md$/i, "");
   const source = `"[[${link}|${name.replace(/"/g, "'")}]]"`;

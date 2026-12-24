@@ -133,6 +133,26 @@ export class History {
     return true;
   }
 
+  /**
+   * As {@link withdraw}, but a step made only to make way for `command`
+   * (`Command.joinsNext`) stays the newest one, still waiting for its use.
+   */
+  withdrawAlone(doc: InkDocument, command: Command): boolean {
+    let top = this.done[this.done.length - 1];
+    if (!top || baseOf(top) !== command) return false;
+    this.done.pop();
+    while (top instanceof AttachedStep) {
+      top.extra.invert(doc);
+      top = top.base;
+    }
+    if (top instanceof JoinedStep) {
+      top.base.invert(doc);
+      this.done.push(top.first);
+    } else top.invert(doc);
+    this.onChange?.();
+    return true;
+  }
+
   /** Whether `command` is the most recent one, so {@link withdraw} would take it back. */
   isLatest(command: Command): boolean {
     return this.done.length > 0 && baseOf(this.done[this.done.length - 1]) === command;

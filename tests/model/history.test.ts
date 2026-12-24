@@ -221,6 +221,29 @@ describe("History: taking back the latest steps", () => {
     expect(log).toEqual(["+a", "+b", "+c", "-c", "-b", "+c", "-c", "-a"]);
   });
 
+  it("withdrawAlone leaves the step that made way for the newest one", () => {
+    const { doc, log, history, step } = setup();
+    const first = Object.assign(step("first"), { joinsNext: true });
+    const copy = step("copy");
+    history.push(doc, first);
+    history.push(doc, copy);
+    history.attach(doc, step("extra"));
+    expect(history.withdrawAlone(doc, first)).toBe(false);
+    expect(history.withdrawAlone(doc, copy)).toBe(true);
+    expect(log).toEqual(["+first", "+copy", "+extra", "-extra", "-copy"]);
+    // It still waits for its use, and goes back with that.
+    expect(history.isLatest(first)).toBe(true);
+    history.push(doc, step("move"));
+    history.undo(doc);
+    expect(log.slice(5)).toEqual(["+move", "-move", "-first"]);
+    expect(history.canUndo()).toBe(false);
+    // Alone, a step just goes.
+    const lone = step("lone");
+    history.push(doc, lone);
+    expect(history.withdrawAlone(doc, lone)).toBe(true);
+    expect(history.canUndo()).toBe(false);
+  });
+
   it("withdrawTail takes back several newest commands, newest first, or none", () => {
     const { doc, log, history, step } = setup();
     const a = step("a");

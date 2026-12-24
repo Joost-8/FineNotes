@@ -56,9 +56,22 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "flashcards",
     area: "start",
     title: "Flashcards and spaced repetition",
-    words: "flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize",
-    what: "FineNotes has no flashcard or spaced-repetition feature.",
-    where: "Not in FineNotes.",
+    words:
+      "flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize, exam, learn, revise, due, cards a day",
+    what: 'Every notebook can have flashcards: a question and its answer, asked again just before you would forget it (spaced repetition). Study shows the question, then the answer, and Again, Hard, Good or Easy sets when the card comes back; Space and the keys 1 to 4 work too. A card remembers the page it was made on. Home shows how many cards are due today, and its ⋯ puts them off or hides them; Pause this notebook keeps a notebook\'s cards out of that. The cards are a Markdown file beside the notebook, "<Notebook> flashcards.md", which the Spaced Repetition plugin reads too. They go along when the notebook is renamed, moved or deleted.',
+    where:
+      "In a notebook: ⋯ › Flashcards. On Home: the line with today's cards. All notebooks, how many cards a day and the line on Home: the command Flashcards.",
+    commands: ["flashcards"],
+  },
+  {
+    id: "studyMake",
+    area: "start",
+    title: "Flashcards and a study guide made with AI",
+    words:
+      "make flashcards, generate cards, study guide, summary, summarize, exam preparation, revision, ai cards, practice questions",
+    what: "With your own AI service, FineNotes makes flashcards, a study guide or both from the pages you choose, at most 40 at a time, with your own instructions if you like. Pictures of the pages go to that service. You check the cards before any is saved: change them, or turn off what you do not want. The study guide goes on new pages after your last page, and one undo takes it away again.",
+    where:
+      "The AI button › Flashcards and study guide, or ⋯ › Flashcards › Make with AI. Needs a key: Settings › AI.",
   },
   {
     id: "reportBug",
@@ -161,8 +174,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Style and colours of FineNotes' bars and menus",
     words:
-      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, clay, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, sakura, lagoon, graphite, high contrast, appearance",
-    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
+      "style, theme, look, colours, palette, glass, material, fluent, line, paper, brutalist, soft, retro, island, clay, sketch, nord, catppuccin, dracula, rose pine, gruvbox, solarized, tokyo night, everforest, crimson, sakura, lagoon, periwinkle, graphite, high contrast, appearance",
+    what: "Style changes the look of FineNotes' own bars, menus and dialogs (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch); Colours gives them a palette (Match Obsidian, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Periwinkle, Graphite, High contrast). Pages, ink and the rest of Obsidian stay as they are.",
     where:
       "Settings › General › Style and Colours. Also in Customize toolbar, and the commands Look: next style / Look: next colours.",
     settings: ["lookStyle", "lookPalette"],
@@ -498,7 +511,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Ask AI can read (other notes)",
     words: "ask ai reach, vault access, read other notes, context, folder, whole vault, privacy ai",
-    what: "Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent.",
+    what: "Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent. Ask AI on Home reads all notebooks and asks for that separately, once.",
     where: "Settings › AI › Ask AI can read. Also the folder button at the top of the Ask AI chat.",
     settings: ["askVaultScope"],
   },
@@ -2275,7 +2288,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Comments on a page",
     words: "comment, annotation, note pin, resolve comment, feedback",
-    what: "Pin a comment to a spot; a marker shows on the page and a tap opens it with Resolve/Reopen, Delete and Save. The AI can leave comments too.",
+    what: "Pin a comment to a spot; a marker shows on the page and a tap opens a card beside it with Done (or Reopen), Edit and Delete. A tap elsewhere closes the card and keeps what you typed; its cross throws it away. The AI can leave comments too.",
     where: 'Finger hold › "…" › "Comment"; or selection "…" › Turn into › "Comment".',
   },
   {
@@ -3263,7 +3276,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Looks: style and colours of FineNotes' bars",
     words: "theme, look, style, colours, palette, Nord, Dracula, Catppuccin, glass, material, skin",
-    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Graphite, High contrast). Pages and ink stay as they are.",
+    what: "Restyles FineNotes' own bars, menus and dialogs: Style (Default, Glass, Material, Fluent, Line, Brutalist, Soft, Retro, Island, Clay, Sketch) and Colours (Obsidian's, Nord, Catppuccin, Dracula, Rosé Pine, Gruvbox, Solarized, Tokyo Night, Everforest, Crimson, Sakura, Lagoon, Periwinkle, Graphite, High contrast). Pages and ink stay as they are.",
     where:
       'Settings › General › Style / Colours; command palette "Look: next style", "Look: next colours"',
     settings: ["lookStyle", "lookPalette"],
@@ -3384,6 +3397,35 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     settings: ["penGestures"],
   },
   {
+    id: "suggestName",
+    area: "notebooks",
+    title: "Suggest a name for an imported notebook",
+    words: "suggest name, rename import, name a scan, AI name, title for imported PDF",
+    what: 'After an import, the notebook\'s card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. The card says that the text of those pages and your folder names are sent, and to which service. Nothing changes until you tap the tick; the cross drops it, and Undo in the message takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.',
+    where:
+      "Home › the card of a notebook you just imported › Suggest name. Needs an AI service (Settings › AI).",
+  },
+  {
+    id: "putInOrder",
+    area: "notebooks",
+    title: "Put notebooks in order with AI",
+    words:
+      "put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up",
+    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later: it goes back up to ten times, and only until Obsidian restarts.",
+    where:
+      "Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).",
+  },
+  {
+    id: "folderOverview",
+    area: "notebooks",
+    title: "What's in here? (an overview of a folder)",
+    words:
+      "what's in here, folder overview, summarise folder, summarize folder, summary of notebooks, what is in this folder",
+    what: "Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on. That chat reads this folder and its subfolders only; a new chat looks through all notebooks.",
+    where:
+      "Home › right-click a folder (or its ⌄) › What's in here?. Needs an AI service (Settings › AI).",
+  },
+  {
     id: "aiMenu",
     area: "ai",
     title: "The AI menu (sparkles button)",
@@ -3480,9 +3522,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "ai",
     title: "Ask before sending anything (one-time consent)",
     words: "privacy, consent, permission, send to cloud, data, what is sent, gdpr, offline",
-    what: 'The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately.',
+    what: 'The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately. Ask AI on Home asks a question of its own before it reads all your notebooks.',
     where: "Appears automatically the first time you use Ask, transcription or similar.",
-    settings: ["cloudConsentGiven", "customConsentGiven"],
+    settings: [
+      "cloudConsentGiven",
+      "customConsentGiven",
+      "homeCloudConsentGiven",
+      "homeCustomConsentGiven",
+    ],
   },
   {
     id: "askAi",
@@ -3490,7 +3537,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Ask AI about your notes (chat)",
     words:
       "ask ai, chat, chatgpt, claude, question, explain, summarize, summarise, tutor, help me study, ai chat, ask about my notes, conversation",
-    what: 'A chat about the notebook. Pick pages (up to 10) or attach files, then ask. Answers are rendered as Markdown with Copy and "Insert as text box" buttons. Before the first question, suggestions appear, such as "Summarise this page", "Explain this step by step", "Check my work for mistakes" and "Quiz me on this page". A chat starts with no page picked. Closing the window keeps the chat, the draft and the picked pages while the notebook stays open.',
+    what: 'A chat about the notebook. Pick pages (up to 10) or attach files, then ask. Answers are rendered as Markdown with Copy and "Insert as text box" buttons. Before the first question, suggestions appear, such as "Summarise this page", "Explain this step by step", "Check my work for mistakes" and "Quiz me on this page". A chat starts with no page picked. An answer comes in as it is written where the app can receive it that way. Closing the window keeps the chat, the draft and the picked pages while the notebook stays open.',
     where:
       'Toolbar › AI › "Ask…". Send with the round arrow button or Return; Shift+Return adds a new line.',
     notes:
@@ -3552,7 +3599,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "ai",
     title: "Show Ask AI as a sidebar or a window",
     words: "sidebar, side panel, window, dock, layout, beside the page, move, resize, drag",
-    what: "The chat can be a window over the notebook or a sidebar on the left of the page, which pushes the page aside and closes the page sidebar. The window is moved by its title bar and sized from its bottom-right corner, and opens where it was left on this device. The choice is remembered. In a text note, Ask AI is always the window.",
+    what: "The chat can be a window over the notebook or a sidebar on the left of the page, which pushes the page aside and closes the page sidebar. The window is moved by its title bar and sized from its bottom-right corner, and opens where it was left on this device. The minus on its bar folds it to a pill; a tap on the pill opens it. The choice is remembered. In a text note, Ask AI is always the window.",
     where: 'Ask › "Show in the sidebar" / "Show as a window" button in the chat\'s top bar.',
     settings: ["askLayout"],
   },
@@ -3601,9 +3648,45 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Ask AI edits the notebook (tools)",
     words:
       "ai writes, ai draws, add page, make table, title page, bookmark, move page, comment, highlight, circle, contents, agent, do it for me",
-    what: "While answering, the AI can act on the notebook and says what it is doing: add a text box, add a page, go to a page, draw a picture (SVG), title a page, add a contents heading, bookmark or unbookmark a page, move a page, make a table, mark part of a page (circle, box or highlight, optionally with a comment), pin a comment, and add a practice page of exam-style questions (up to 8). Each change is one undo step.",
+    what: "While answering, the AI can act on the notebook and says what it is doing: add a text box, add pages on any paper (lined, squared, a cover, or one of your own templates; in any size or colour), change the paper of pages, go to a page, draw a picture (SVG), title a page, add a contents heading, bookmark or unbookmark a page, move a page, make a table, mark the exact word or thing it means (underline, circle, box or highlight, optionally with a comment), and add a practice page of exam-style questions (up to 8). Each change is one undo step.",
     where: 'Ask › just ask ("make a table of…", "circle my mistake").',
     notes: "needs a model with tool calling (a custom endpoint may not support it).",
+  },
+  {
+    id: "askHome",
+    area: "ai",
+    title: "Ask AI on Home, over all your notebooks",
+    words:
+      "ask all notebooks, search all notes, home chat, which notebook, find in my notes, library chat",
+    what: 'A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. Before it reads them for the first time it asks "Let Ask AI read all your notebooks?", once for cloud services and once for your own server; it does not ask when "Ask AI can read" is "The whole vault", and reads nothing when that is "This notebook only".',
+    where: "Home › the sparkles button beside the search (shown once an AI service is set up).",
+    notes: 'needs a key. Its chats are kept in an "AI chats" folder at the top of your files.',
+  },
+  {
+    id: "askPageCards",
+    area: "ai",
+    title: "The pages an answer uses, as cards",
+    words: "source, where does it say, page link, reference, citation, picture of the page",
+    what: "Under an answer stand small pictures of the pages it rests on, cut around the spot it means, with that spot marked. Tap a picture, or the linked words in the answer, to go to that page; a page of another notebook opens in a tab.",
+    where: "Ask › under an answer.",
+  },
+  {
+    id: "askCreateNotebook",
+    area: "ai",
+    title: "Ask AI makes a whole notebook",
+    words: "create notebook, new notebook, planner, make me a notebook, template notebook",
+    what: 'Ask for a notebook and the AI makes it with its cover, its pages and what is on them, and can add to it later in the same chat while you have not changed or opened it. The button beside "Made the notebook" in the chat puts it in the trash, and brings it back.',
+    where: 'Ask › e.g. "make a notebook with a page for each week". In a notebook or on Home.',
+    notes: "needs a key.",
+  },
+  {
+    id: "askChangeSetting",
+    area: "ai",
+    title: "Ask AI changes a setting",
+    words: "change setting, turn on, turn off, dark pages, switch, preferences",
+    what: 'Ask for something a setting does and the chat shows the value now and the new one, with "Change" and "Don\'t change". Nothing changes before you choose, and the button beside it takes it back. Only settings about how FineNotes looks and writes: never keys, sync, folders or what the AI may read.',
+    where: 'Ask › e.g. "make the pages dark".',
+    notes: "needs a key.",
   },
   {
     id: "askCreateNote",

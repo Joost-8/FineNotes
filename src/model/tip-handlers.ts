@@ -279,6 +279,23 @@ export const TIP_HANDLERS = {
     "src/view/more-tools-drop.ts#carryTarget",
   ],
   rulerDial: ["src/canvas/ruler-badge.ts#badgeAngle", "src/canvas/ruler-turn.ts#turnAboutMiddle"],
+  flashcards: [
+    "src/view/flashcards-modal.ts#FlashcardsModal",
+    "src/model/flashcards/schedule.ts#nextMemory",
+  ],
+  lassoPages: [
+    "src/canvas/spread-selection.ts#gatherSelection",
+    "src/canvas/spread-selection.ts#moveSpread",
+  ],
+  commentCard: ["src/view/comment-layer.ts#CommentLayer"],
+  cornerSize: ["src/view/corner-grip.ts#CornerGrip"],
+  askWord: ["src/recognition/ask-point.ts#markStroke"],
+  homeAsk: ["src/view/home-ask.ts#HomeAsk"],
+  recentTab: [
+    "src/view/empty-tab-home-button.ts#EmptyTabHomeButton",
+    "src/view/home-leaf.ts#newHomeLeaf",
+  ],
+  putInOrder: ["src/view/library-ai.ts#LibraryAi"],
 } as const satisfies Readonly<Record<string, readonly [string, ...string[]]>>;
 
 /** A tip's id: only one with its code named here can be made (`tip` in tips.ts). */

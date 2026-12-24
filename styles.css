@@ -7879,7 +7879,6 @@ button.goodobsidian-cover-swatch.clickable-icon {
 }
 
 .goodobsidian-tr-window.is-minimised .goodobsidian-tr-window-body,
-.goodobsidian-tr-window.is-minimised .goodobsidian-tr-window-grip,
 .goodobsidian-tr-window.is-minimised
   button.clickable-icon.goodobsidian-tr-window-button:not(.is-close) {
   display: none;
@@ -9067,6 +9066,7 @@ textarea.goodobsidian-chat-input.is-scrolling {
 textarea.goodobsidian-chat-input:focus,
 textarea.goodobsidian-chat-input:focus-visible {
   border: none;
+  outline: none; /* the field around it shows the focus */
   box-shadow: none;
 }
 
@@ -15026,6 +15026,68 @@ button.goodobsidian-learn-button.is-learning {
   margin-left: -8px;
 }
 
+.goodobsidian-chat-figure .goodobsidian-chat-actions {
+  gap: 8px;
+  margin-left: 0;
+}
+
+/* Folded away: the bar as a pill, as the graph window's. */
+.goodobsidian-ask-window.is-minimised {
+  border-radius: var(--gob-radius-pill);
+}
+
+.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-body,
+.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-reach,
+.goodobsidian-ask-window.is-minimised
+  button.clickable-icon.goodobsidian-ask-window-button:not(.is-close) {
+  display: none;
+}
+
+.goodobsidian-library-ask.is-hidden {
+  display: none;
+}
+
+/* The pages an answer rests on, as cards under it. */
+.goodobsidian-chat-page-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.goodobsidian-chat-page-card.clickable-icon {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 160px;
+  height: auto;
+  padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--gob-radius-m);
+}
+
+.goodobsidian-chat-page-card canvas {
+  width: 148px;
+  height: 88px;
+  border-radius: var(--gob-radius-s, 4px);
+  background: #fff;
+}
+
+.goodobsidian-chat-page-card-label,
+.goodobsidian-chat-page-card-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goodobsidian-chat-page-card-name {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 /* The text size slider's readout, beside "Size" (toolbar.ts renderTextSizes). */
 .goodobsidian-text-size-readout {
   color: var(--text-normal);
@@ -15088,9 +15150,10 @@ button.goodobsidian-learn-button.is-learning {
   --icon-size: 16px;
 }
 
-/* Comments pinned to a page (`syncCommentMarkers`, ink-surface.ts): a bubble
+/* Comments pinned to a page (comment-layer.ts): a bubble
    sitting just above the point it is pinned to, the AI's in the accent
-   colour, faded once resolved. The layer takes no presses; its markers do. */
+   colour, a small grey tick once done. The layer takes no presses; its
+   markers do, and the whole 30 px of a done one. */
 .goodobsidian-comment-markers {
   position: absolute;
   inset: 0;
@@ -15125,7 +15188,12 @@ button.goodobsidian-comment-marker.is-ai.clickable-icon {
 }
 
 button.goodobsidian-comment-marker.is-resolved.clickable-icon {
-  opacity: 0.45;
+  padding: 10px 10px 0 0;
+  border: none;
+  background:
+    radial-gradient(circle at 10px 20px, #8e8e93 9.5px, transparent 10px),
+    linear-gradient(#8e8e93, #8e8e93) 0 100% / 10px 10px no-repeat;
+  box-shadow: none;
 }
 
 button.goodobsidian-comment-marker.clickable-icon:hover {
@@ -15136,6 +15204,11 @@ button.goodobsidian-comment-marker.clickable-icon:hover {
 .goodobsidian-comment-marker svg {
   width: 16px;
   height: 16px;
+}
+
+.goodobsidian-comment-marker.is-resolved svg {
+  width: 12px;
+  height: 12px;
 }
 
 /* Named regions a note can embed (`region-frames.ts`, discussion #167),
@@ -15459,21 +15532,6 @@ button.goodobsidian-calc-card-icon.clickable-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-/* The comment dialog: Delete on the left, Resolve and Save on the right. */
-.goodobsidian-comment-field {
-  min-height: 96px;
-}
-
-.goodobsidian-comment-actions {
-  justify-content: flex-end;
-}
-
-.goodobsidian-dialog button.goodobsidian-comment-delete.clickable-icon {
-  margin-right: auto;
-  padding: 0 var(--size-4-3);
-  color: var(--text-error);
 }
 
 /* My templates (template-picker.ts renderPapers): two cards to bring papers
@@ -17135,34 +17193,6 @@ button.clickable-icon.goodobsidian-tr-window-button {
   display: none;
 }
 
-/* The corner to resize from: a 28 px target over the graph's corner. */
-.goodobsidian-graph-window-grip,
-.goodobsidian-eq-window-grip,
-.goodobsidian-calc-window-grip,
-.goodobsidian-zoombox-window-grip,
-.goodobsidian-tr-window-grip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--text-faint);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.goodobsidian-graph-window-grip svg,
-.goodobsidian-eq-window-grip svg,
-.goodobsidian-calc-window-grip svg,
-.goodobsidian-zoombox-window-grip svg,
-.goodobsidian-tr-window-grip svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* Minimised: only the bar, as a pill. */
 .goodobsidian-graph-window.is-minimised {
   border-radius: var(--gob-radius-pill);
@@ -17170,7 +17200,6 @@ button.clickable-icon.goodobsidian-tr-window-button {
 
 /* A tap on the pill opens it again; only Close stays as a button. */
 .goodobsidian-graph-window.is-minimised .goodobsidian-graph-window-body,
-.goodobsidian-graph-window.is-minimised .goodobsidian-graph-window-grip,
 .goodobsidian-graph-window.is-minimised
   button.clickable-icon.goodobsidian-graph-window-button:not(.is-close) {
   display: none;
@@ -20284,6 +20313,166 @@ button.goodobsidian-library-star:active {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* "Suggest name" under an imported notebook's caption, its answer, and the round
+   yes and no it shares with Put in order's dialog. */
+.goodobsidian-library-suggest {
+  margin-top: 2px;
+  font-size: 11.5px;
+  cursor: default;
+}
+.goodobsidian-library-suggest-said {
+  color: var(--text-muted);
+}
+.goodobsidian-library-suggest button.goodobsidian-library-suggest-ask {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding: 2px 6px;
+  margin-left: -6px;
+  color: var(--text-accent);
+  font-size: inherit;
+  font-weight: 600;
+  text-align: start;
+  white-space: normal;
+}
+.goodobsidian-library-suggest button.goodobsidian-library-suggest-ask.is-failed {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.goodobsidian-library-suggest-ask svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+.goodobsidian-library-suggest-name {
+  color: var(--text-accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.goodobsidian-library-suggest-folder {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.goodobsidian-library-suggest-name + .goodobsidian-library-suggest-folder {
+  margin-top: 1px;
+}
+.goodobsidian-library-suggest-answer {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+button.goodobsidian-order-answer.clickable-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--gob-well);
+  color: var(--text-muted);
+}
+button.goodobsidian-order-answer.is-yes.clickable-icon {
+  background: color-mix(in srgb, var(--interactive-accent) 15%, transparent);
+  color: var(--text-accent);
+}
+button.goodobsidian-order-answer.is-no.is-on.clickable-icon {
+  background: var(--text-muted);
+  color: var(--background-primary);
+}
+button.goodobsidian-order-answer.is-yes.is-on.clickable-icon {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+.goodobsidian-order-answer svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Put in order's dialog: what is looked at, the wait, the list. */
+.modal.goodobsidian-order-modal {
+  width: min(560px, 94vw);
+}
+.goodobsidian-order-modal .modal-content {
+  margin-top: 8px;
+}
+.goodobsidian-order-message,
+.goodobsidian-order-book {
+  padding: 12px;
+  border-radius: var(--gob-well-radius);
+  background: var(--gob-well);
+}
+.goodobsidian-order-message {
+  margin-bottom: 12px;
+  white-space: pre-line;
+}
+.goodobsidian-order-about,
+.goodobsidian-order-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.goodobsidian-order-icon {
+  display: flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.goodobsidian-order-about .goodobsidian-order-icon {
+  color: var(--text-accent);
+}
+.goodobsidian-order-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.goodobsidian-order-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.goodobsidian-order-note.is-page {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goodobsidian-order-explain {
+  color: var(--text-muted);
+}
+.goodobsidian-order-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0;
+}
+.goodobsidian-order-spinner {
+  display: flex;
+  color: var(--text-accent);
+  animation: goodobsidian-spin 1s linear infinite;
+}
+.goodobsidian-order-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(60vh, 620px);
+  overflow-y: auto;
+}
+.goodobsidian-order-row {
+  padding: 5px 0;
+}
+.goodobsidian-order-words {
+  flex: 1;
+  min-width: 0;
+}
+.goodobsidian-order-what {
+  color: var(--text-accent);
+  overflow-wrap: anywhere;
+}
+.goodobsidian-order-row.is-refused .goodobsidian-order-what {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
 .goodobsidian-library-progress {
   height: 3px;
   margin-top: 6px;
@@ -23082,6 +23271,108 @@ body.finenotes-palette-lagoon
   --mono-rgb-100: 232, 245, 243;
   --mono-rgb-0: 29, 44, 44;
   --color-base-35: color-mix(in srgb, #e8f5f3 12%, #1d2c2c);
+}
+body.theme-light .goodobsidian-look-preview.is-palette-periwinkle,
+body.finenotes-palette-periwinkle.theme-light
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ) {
+  --background-primary: #ffffff;
+  --background-primary-alt: color-mix(in srgb, #1f1c3a 4%, #ffffff);
+  --background-secondary: #f0f1fe;
+  --background-secondary-alt: #dfe2fb;
+  --background-modifier-border: #d5d8f4;
+  --background-modifier-border-hover: color-mix(in srgb, #1f1c3a 20%, #d5d8f4);
+  --background-modifier-border-focus: #322c85;
+  --background-modifier-hover: color-mix(in srgb, #1f1c3a 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #322c85 15%, transparent);
+  --background-modifier-form-field: #ffffff;
+  --modal-background: #ffffff;
+  --modal-border-color: #d5d8f4;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #ffffff;
+  --interactive-hover: color-mix(in srgb, #1f1c3a 7%, #ffffff);
+  --interactive-accent: #322c85;
+  --interactive-accent-hover: color-mix(in srgb, #1f1c3a 10%, #322c85);
+  --interactive-accent-hsl: 244, 50%, 35%;
+  --color-accent: #322c85;
+  --text-normal: #1f1c3a;
+  --text-muted: #55527a;
+  --text-faint: color-mix(in srgb, #55527a 70%, #f0f1fe);
+  --text-accent: #322c85;
+  --text-on-accent: #ffffff;
+  --text-error: #c62f2f;
+  --color-red: #c62f2f;
+  --icon-color: #55527a;
+  --icon-color-hover: #1f1c3a;
+  --icon-color-active: #322c85;
+  --mono-rgb-100: 31, 28, 58;
+  --mono-rgb-0: 255, 255, 255;
+  --color-base-35: color-mix(in srgb, #1f1c3a 12%, #ffffff);
+}
+body.theme-dark .goodobsidian-look-preview.is-palette-periwinkle,
+body.finenotes-palette-periwinkle.theme-dark
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  ),
+body.finenotes-palette-periwinkle
+  :is(
+    .workspace-leaf-content[data-type="goodobsidian-view"],
+    .workspace-leaf-content[data-type="finenotes-library"],
+    .workspace-leaf-content[data-type="finenotes-note"],
+    .goodobsidian-inline-overlay,
+    .modal[class*="goodobsidian-"],
+    .modal[class*="finenotes-"],
+    body > [class*="goodobsidian-"],
+    body > [class*="finenotes-"]
+  )
+  .theme-dark {
+  --background-primary: #282541;
+  --background-primary-alt: color-mix(in srgb, #f5f5ff 4%, #282541);
+  --background-secondary: #1f1d30;
+  --background-secondary-alt: #151322;
+  --background-modifier-border: #3b3860;
+  --background-modifier-border-hover: color-mix(in srgb, #f5f5ff 20%, #3b3860);
+  --background-modifier-border-focus: #bcc1ff;
+  --background-modifier-hover: color-mix(in srgb, #f5f5ff 7%, transparent);
+  --background-modifier-active-hover: color-mix(in srgb, #bcc1ff 15%, transparent);
+  --background-modifier-form-field: #282541;
+  --modal-background: #282541;
+  --modal-border-color: #3b3860;
+  --background-modifier-cover: color-mix(in srgb, black 35%, transparent);
+  --interactive-normal: #282541;
+  --interactive-hover: color-mix(in srgb, #f5f5ff 7%, #282541);
+  --interactive-accent: #bcc1ff;
+  --interactive-accent-hover: color-mix(in srgb, #f5f5ff 10%, #bcc1ff);
+  --interactive-accent-hsl: 236, 100%, 87%;
+  --color-accent: #bcc1ff;
+  --text-normal: #f5f5ff;
+  --text-muted: #b9b9dc;
+  --text-faint: color-mix(in srgb, #b9b9dc 70%, #1f1d30);
+  --text-accent: #bcc1ff;
+  --text-on-accent: #1b192b;
+  --text-error: #ef7676;
+  --color-red: #ef7676;
+  --icon-color: #b9b9dc;
+  --icon-color-hover: #f5f5ff;
+  --icon-color-active: #bcc1ff;
+  --mono-rgb-100: 245, 245, 255;
+  --mono-rgb-0: 40, 37, 65;
+  --color-base-35: color-mix(in srgb, #f5f5ff 12%, #282541);
 }
 body.theme-light .goodobsidian-look-preview.is-palette-graphite,
 body.finenotes-palette-graphite.theme-light
@@ -28635,25 +28926,6 @@ button.clickable-icon.goodobsidian-ask-window-button {
   display: none;
 }
 
-.goodobsidian-ask-window-grip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--text-faint);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.goodobsidian-ask-window-grip svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* A text note's export (src/view/note-export.ts): its pages export in their
    own order, so a ticked page shows a tick, never its place. */
 .goodobsidian-export-grid.is-choosing.is-unordered
@@ -29337,6 +29609,419 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   }
 }
 
+/* Flashcards: the cards window (studying, writing, Make with AI) and Home's line. */
+body:not(.is-phone) .modal.goodobsidian-cards {
+  width: min(680px, 92vw);
+  max-height: min(860px, 90vh);
+}
+
+.goodobsidian-cards .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  /* Room for a field's focus ring at the edges. */
+  padding: 4px;
+}
+
+.goodobsidian-cards-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.goodobsidian-cards-actions.is-foot {
+  position: sticky;
+  bottom: -4px;
+  z-index: 1;
+  padding: 10px 0;
+  background: var(--background-primary);
+}
+
+button.goodobsidian-cards-button.clickable-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: auto;
+  min-height: var(--gob-touch);
+  padding: 6px 16px;
+  border-radius: var(--gob-radius-m);
+  background: var(--gob-well);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-medium, 500);
+}
+
+.goodobsidian-dialog button.goodobsidian-cards-button.mod-cta.clickable-icon {
+  padding: 6px 18px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+button.goodobsidian-cards-button.clickable-icon:disabled {
+  opacity: 0.4;
+}
+
+.goodobsidian-cards-actions.is-small button.goodobsidian-cards-button.clickable-icon {
+  padding: 6px 10px;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.goodobsidian-cards-icon {
+  display: inline-flex;
+  flex: none;
+  color: inherit;
+}
+
+.goodobsidian-cards-icon .svg-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.goodobsidian-cards-note {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal, 400);
+}
+
+.goodobsidian-cards-message {
+  padding: 10px 14px;
+  border-radius: var(--gob-radius-m);
+  background: var(--gob-accent-tint);
+}
+
+.goodobsidian-cards-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 12px;
+  text-align: center;
+}
+
+.goodobsidian-cards-empty .goodobsidian-cards-note {
+  max-width: 380px;
+}
+
+.goodobsidian-cards-empty .goodobsidian-cards-actions {
+  justify-content: center;
+}
+
+.goodobsidian-cards-emptyicon {
+  color: var(--interactive-accent);
+}
+
+.goodobsidian-cards-emptyicon .svg-icon {
+  width: 36px;
+  height: 36px;
+}
+
+.goodobsidian-cards-emptyicon.is-working {
+  animation: goodobsidian-cards-turn 1.1s linear infinite;
+}
+
+@keyframes goodobsidian-cards-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goodobsidian-cards-emptyicon.is-working {
+    animation: none;
+  }
+}
+
+.goodobsidian-cards-emptytitle {
+  font-size: var(--font-ui-larger);
+  font-weight: var(--font-semibold, 600);
+}
+
+/* The notebooks, or a notebook's cards, in one group with lines between. */
+.goodobsidian-cards-list {
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-group-bg);
+}
+
+.goodobsidian-cards-list > :not(:first-child) {
+  border-top: var(--gob-hairline);
+}
+
+.goodobsidian-cards-card,
+button.goodobsidian-cards-deck.clickable-icon {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 8px 8px 8px 14px;
+  border-radius: 0;
+  color: var(--text-normal);
+  text-align: start;
+}
+
+.goodobsidian-cards-words,
+button.goodobsidian-cards-words.clickable-icon {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: var(--gob-touch);
+  padding: 0;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: start;
+  white-space: normal;
+}
+
+.goodobsidian-cards-front,
+.goodobsidian-cards-back {
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-medium);
+}
+
+.goodobsidian-cards-front {
+  font-weight: var(--font-medium, 500);
+}
+
+.goodobsidian-cards-back {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.goodobsidian-cards-card .goodobsidian-cards-front,
+.goodobsidian-cards-card .goodobsidian-cards-back {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.goodobsidian-cards-side {
+  flex: none;
+  text-align: end;
+}
+
+.goodobsidian-cards-when {
+  flex: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.goodobsidian-cards-when.is-waiting {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold, 600);
+}
+
+button.goodobsidian-cards-page.clickable-icon {
+  height: auto;
+  min-height: 28px;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+
+button.goodobsidian-cards-bin.clickable-icon,
+button.goodobsidian-cards-more.clickable-icon {
+  flex: none;
+  width: var(--gob-touch);
+  height: var(--gob-touch);
+  padding: 0;
+}
+
+.goodobsidian-cards-options {
+  padding: 6px 14px 12px;
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-group-bg);
+}
+
+.goodobsidian-cards .goodobsidian-switch-row {
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+}
+
+.goodobsidian-cards-perday {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.goodobsidian-cards-perday .goodobsidian-segmented {
+  flex: 0 1 300px;
+}
+
+/* A field: its name over it. */
+.goodobsidian-cards-field,
+.goodobsidian-cards-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.goodobsidian-cards-field > span,
+.goodobsidian-cards-partname {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold, 600);
+}
+
+.goodobsidian-cards-field textarea {
+  width: 100%;
+  resize: vertical;
+  /* 16 px: under it iOS zooms into the field. */
+  font-size: 16px;
+}
+
+.goodobsidian-cards-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goodobsidian-cards-range input {
+  width: 72px;
+  height: var(--gob-touch);
+  font-size: 16px;
+  text-align: center;
+}
+
+/* A card the AI made, to check before it is saved. */
+.goodobsidian-cards-made {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 6px;
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-group-bg);
+}
+
+.goodobsidian-cards-made.is-off .goodobsidian-cards-field {
+  opacity: 0.45;
+}
+
+.goodobsidian-cards-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-group-bg);
+}
+
+/* Studying. */
+.goodobsidian-cards-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.goodobsidian-cards-progress progress {
+  flex: 1;
+  accent-color: var(--interactive-accent);
+}
+
+.goodobsidian-cards-face {
+  min-height: 220px;
+  padding: 20px 22px;
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-group-bg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.goodobsidian-cards-asked,
+.goodobsidian-cards-answer {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.goodobsidian-cards-asked {
+  font-weight: var(--font-semibold, 600);
+}
+
+.goodobsidian-cards-answer {
+  border-top: var(--gob-hairline);
+}
+
+.goodobsidian-dialog button.goodobsidian-cards-show.mod-cta.clickable-icon {
+  min-height: 56px;
+}
+
+.goodobsidian-cards-grades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+button.goodobsidian-cards-grade.clickable-icon {
+  --cards-hue: var(--color-red);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  height: auto;
+  min-height: 60px;
+  padding: 6px 4px;
+  border: 1px solid color-mix(in srgb, var(--cards-hue) 45%, transparent);
+  border-radius: var(--gob-card-radius);
+  background: color-mix(in srgb, var(--cards-hue) 14%, transparent);
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+
+button.goodobsidian-cards-grade.clickable-icon[data-grade="2"] {
+  --cards-hue: var(--color-orange);
+}
+
+button.goodobsidian-cards-grade.clickable-icon[data-grade="3"] {
+  --cards-hue: var(--color-green);
+}
+
+button.goodobsidian-cards-grade.clickable-icon[data-grade="4"] {
+  --cards-hue: var(--color-blue);
+}
+
+/* Home's line. */
+.goodobsidian-cards-home {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding: 2px 4px 2px 14px;
+  border: var(--gob-hairline);
+  border-radius: var(--gob-card-radius);
+  background: var(--gob-card-bg);
+}
+
+.goodobsidian-cards-home.is-hidden {
+  display: none;
+}
+
+.goodobsidian-cards-home > .goodobsidian-cards-icon {
+  color: var(--interactive-accent);
+}
+
+.goodobsidian-cards-home .goodobsidian-cards-words {
+  min-height: 0;
+}
+
+.goodobsidian-cards-home button.goodobsidian-cards-button.clickable-icon {
+  background: transparent;
+  color: var(--text-accent);
+}
+
 /* Desktop Obsidian sets --corner-shape: superellipse(1.33) on buttons; keep
    circles and pills round. */
 :is(
@@ -29370,7 +30055,155 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   button.goodobsidian-chatpanel-close.clickable-icon,
   button.goodobsidian-sticker-tab.clickable-icon,
   button.goodobsidian-library-star,
+  button.goodobsidian-order-answer.clickable-icon,
   button.goodobsidian-home-card-arrow.clickable-icon
 ) {
   corner-shape: round;
+}
+
+/* The curved line outside a window's corner that sizes it (corner-grip.ts).
+   Its clip-path, set there, is where it can be taken hold of. */
+.goodobsidian-corner-grip {
+  position: absolute;
+  z-index: 20;
+  width: 52px;
+  height: 52px;
+  outline: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.goodobsidian-corner-grip.is-front {
+  z-index: 21;
+}
+
+.goodobsidian-corner-grip.is-hidden {
+  display: none;
+}
+
+.goodobsidian-corner-grip path {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-linecap: round;
+  stroke-width: 4px;
+}
+
+.goodobsidian-corner-grip:is(.is-held, :hover, :focus-visible) path {
+  stroke: var(--interactive-accent);
+}
+
+.goodobsidian-corner-grip.is-held path {
+  stroke-width: 5.5px;
+}
+
+/* Let go of, a window glides to the size it rests at. */
+@media (prefers-reduced-motion: no-preference) {
+  .goodobsidian-window-settling.goodobsidian-window-settling {
+    transition: 200ms ease-out;
+    transition-property: left, top, width, height;
+  }
+}
+
+/* A comment's card (comment-layer.ts): beside its marker, over a page that
+   stays free. `translate` is where it stands; `scale` is only its way in. */
+.goodobsidian-comment-card {
+  position: absolute;
+  z-index: 19;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: min(290px, calc(100% - 16px));
+  padding: 8px;
+  border: 1px solid var(--gob-line);
+  border-radius: var(--gob-pop-radius);
+  background: var(--gob-pop-bg);
+  box-shadow: var(--gob-shadow-sheet);
+}
+
+.goodobsidian-comment-card.is-hidden,
+.goodobsidian-comment-buttons.is-hidden {
+  display: none;
+}
+
+.goodobsidian-comment-card textarea.goodobsidian-comment-words {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  max-height: calc(8 * 1.4em + 18px);
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--gob-well-radius);
+  background: none;
+  box-shadow: none;
+  outline: none;
+  color: var(--text-normal);
+  font-size: 16px;
+  line-height: 1.4;
+  resize: none;
+}
+
+.goodobsidian-comment-card.is-new textarea.goodobsidian-comment-words {
+  min-height: calc(3 * 1.4em + 18px);
+}
+
+.goodobsidian-comment-card.is-editing textarea.goodobsidian-comment-words {
+  border-color: var(--gob-line);
+  background: var(--gob-well);
+}
+
+.goodobsidian-comment-card.is-resolved textarea.goodobsidian-comment-words {
+  color: var(--text-muted);
+}
+
+.goodobsidian-comment-buttons {
+  display: flex;
+  align-items: center;
+  height: 44px;
+}
+
+.goodobsidian-comment-card button.goodobsidian-comment-button.clickable-icon {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.goodobsidian-comment-card button.goodobsidian-comment-button.is-main.clickable-icon {
+  gap: 6px;
+  width: auto;
+  height: 34px;
+  margin-right: auto;
+  padding: 0 12px;
+  border-radius: var(--gob-radius-pill);
+  background: color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+  color: var(--interactive-accent);
+  font-weight: var(--font-semibold, 600);
+}
+
+.goodobsidian-comment-card button.goodobsidian-comment-button:disabled {
+  opacity: 0.45;
+}
+
+.goodobsidian-comment-icon {
+  display: flex;
+  --icon-size: 18px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .goodobsidian-comment-card {
+    animation: goodobsidian-comment-in 0.2s cubic-bezier(0.21, 1.02, 0.73, 1);
+  }
+
+  .goodobsidian-comment-card.is-gliding {
+    transition: translate 0.25s ease-out;
+  }
+}
+
+@keyframes goodobsidian-comment-in {
+  from {
+    opacity: 0;
+    scale: 0.85;
+  }
 }

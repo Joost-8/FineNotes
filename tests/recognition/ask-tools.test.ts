@@ -48,7 +48,6 @@ describe("ask tools", () => {
     expect(parseToolCall("go_to_page", { page: "2" }, 9)).toMatchObject({
       error: expect.any(String),
     });
-    expect(parseToolCall("add_page", { after: 3 }, 9)).toEqual({ tool: "add_page", after: 3 });
   });
 
   it("checks text boxes, searches and drawings", () => {
@@ -136,39 +135,6 @@ describe("ask tools", () => {
     expect(
       parseToolCall("add_practice_page", { after: 1, questions: [" Q1 ", "", 3, "Q2"] }, 1),
     ).toEqual({ tool: "add_practice_page", after: 1, title: "", questions: ["Q1", "Q2"] });
-    // A little past the edge is let in, at the edge; the area is kept on the page.
-    expect(
-      parseToolCall(
-        "mark_area",
-        { page: 1, x: 0.9, y: -0.02, width: 0.5, height: 0.1, shape: "circle", comment: " Why? " },
-        1,
-      ),
-    ).toEqual({
-      tool: "mark_area",
-      page: 1,
-      x: 0.9,
-      y: 0,
-      width: expect.closeTo(0.1, 6),
-      height: 0.1,
-      shape: "circle",
-      comment: "Why?",
-    });
-    expect(
-      parseToolCall("mark_area", { page: 1, x: 0, y: 0, width: 0, height: 0.1, shape: "box" }, 1),
-    ).toMatchObject({ error: expect.stringMatching(/empty/) });
-    expect(
-      parseToolCall("mark_area", { page: 1, x: 0, y: 0, width: 1, height: 1, shape: "star" }, 1),
-    ).toMatchObject({ error: expect.stringMatching(/shape/) });
-    expect(parseToolCall("add_comment", { page: 1, x: 0.5, y: 0.5, text: "Check" }, 1)).toEqual({
-      tool: "add_comment",
-      page: 1,
-      x: 0.5,
-      y: 0.5,
-      text: "Check",
-    });
-    expect(parseToolCall("add_comment", { page: 1, x: 2, y: 0.5, text: "x" }, 1)).toMatchObject({
-      error: expect.any(String),
-    });
   });
 
   it("says what is happening, and how search results read", () => {

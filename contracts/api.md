@@ -1541,3 +1541,59 @@ interface PageRegion {
   `requires`, so they open the notebook and read everything else as before
   (checked against 2.9.1's own decoder). They drop `regions` when they save,
   losing only the names and frames, never ink.
+
+## Flashcards (2026-12-24)
+
+The form is shared with other readers of these files, so it is binding.
+
+**The cards:** `<Notebook> flashcards.md` beside the notebook (`model/flashcard-files.ts`,
+`model/flashcards/deck.ts`).
+
+```text
+---
+flashcards-paused: true
+---
+#flashcards/Physics
+
+What is force?
+?
+Mass times acceleration <!--card:ab12cd34 page:ef56ab78.1-->
+```
+
+- **Which files count.** The name alone says nothing: a file is a card file when it holds a
+  `<!--card:` mark, or when its notebook is beside it and it has the `#flashcards` tag (in the
+  text or the properties), `flashcards-paused` or a `<!--SR:` mark (`isCardFile`). Any other file
+  with that name is the user's own note: never counted, changed, renamed or deleted with a notebook.
+- Cards whose notebook is gone are not due; the file stays.
+- The Spaced Repetition plugin's form. `flashcards-paused` is there only while paused; other
+  properties stay. The tag is written once, in a new file.
+- An empty line ends a card, except inside a code block. `Question::Answer` on one line is read
+  and becomes the long form when edited. `??` and `:::` (asked both ways by that plugin) are read
+  as one card, question to answer; an edit writes `??`, so they stay asked both ways there.
+- `card:` is the id (8 of a-z and 0-9), `page:` the id of the page it was made on: letters,
+  digits, `_` and `.` (`p3`, or `<device>.<counter>` in a notebook kept as page files). A card whose
+  page is not there is still a card. The mark goes at the end of the answer's last line: that
+  plugin drops a line that starts with `<!--` and the next one.
+- A card without a mark has an id from its words: FNV-1a 64 of `front\n?\nback`, as `w` and 16
+  hex digits. The second card with an id in a file is `<id>-2`.
+- An edit replaces its own card's lines in the file as it is on disk now; all else stays.
+- Rename, move and delete take the file along; on a delete it stays while
+  another notebook of that name in the folder (`X.notebook.md` and `X.page.md`) has it. A copy of a notebook starts without cards.
+
+**The answers:** `FineNotes assets/Flashcards/<device id>.reviews.jsonl`, and the same lines in
+its twin `<device id>.reviews.md` (`model/flashcards/reviews.ts`, `view/review-logs.ts`). Obsidian
+Sync does not carry `.jsonl` files unless told to; it always carries notes. A device adds lines to
+its own two files only, and reads both kinds of every device. At each answer either file gets the
+lines only the other has, so a log without a twin gets one and a write cut short loses nothing.
+
+```text
+{"card":"ab12cd34","at":1797654362000,"grade":3}
+{"card":"ab12cd34","at":1797654362000,"undo":true}
+```
+
+`grade`: 1 Again, 2 Hard, 3 Good, 4 Easy. The same answer twice counts once; an unreadable line
+is passed over.
+
+**When a card is due:** FSRS-6 with its default weights, 90 % wanted, whole days, no random
+spread (`model/flashcards/schedule.ts`). A day starts at 04:00 local time. Nothing about the
+schedule is stored.

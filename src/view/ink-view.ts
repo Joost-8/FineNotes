@@ -24,6 +24,7 @@ import { SetFurniture, furnitureText } from "../model/furniture";
 import { SetPageTab, nextTabColor } from "../model/page-tabs";
 import { SAVED_STICKERS_COLLECTION } from "./sticker-modal";
 import { lookPaletteOf, lookStyleOf } from "../model/look";
+import { isReviewLog } from "../model/flashcard-files";
 import { stickerFolderFor, templateFolderFor } from "../model/vault-folders";
 import { readShapeToolStyle } from "../model/shape-style";
 import { DEFAULT_FILL_COLOR, readFillGap } from "../model/fill-region";
@@ -68,7 +69,6 @@ import {
   type Bounds,
   type BesidePdf,
   type InkDocument,
-  type PageComment,
   type Page,
   type Ruling,
   type TextBoxElement,
@@ -154,23 +154,9 @@ import {
   buildAskToolsPrompt,
 } from "../recognition/ai-chat";
 import { type AskToolCall, readsOnly, searchResultText } from "../recognition/ask-tools";
-import {
-  VAULT_OFF_TEXT,
-  askVaultScopeOf,
-  docText,
-  freeNotePath,
-  inScope,
-  linkedNotesText,
-  newNoteFolder,
-  newNoteText,
-  noteFileName,
-  readSlice,
-  resolveNotePath,
-  scopeText,
-  vaultSearchText,
-} from "../recognition/vault-context";
-import { VaultContextSource } from "./vault-context-source";
-import { askAbilitiesPrompt, helpEntries, helpText } from "../recognition/finenotes-help";
+import { askVaultScopeOf } from "../recognition/vault-context";
+import { askAbilitiesPrompt } from "../recognition/finenotes-help";
+import { DEEDS_NOT_HERE } from "../recognition/ask-deeds";
 import { generatedImageName } from "../recognition/ai-image";
 import { nextElementId, textBoxBelow, textBoxFrame } from "../recognition/ai-placement";
 import {
@@ -239,7 +225,7 @@ import {
   syncMarks,
 } from "../model/beside-pdfs";
 import type { SurfaceSession } from "./surface-session";
-import { idsAfter, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
+import { idsAfter, textBoxIdsOf } from "./id-sequence";
 import {
   SNIPPET_FLIP_MS,
   type SnippetHover,
@@ -342,8 +328,6 @@ import { AddEquation, EditEquation, makeEquation, nextEquationId } from "../mode
 import { measureEquation, onEquationTypesetter } from "../canvas/equation-paint";
 import { EquationEditor } from "./equation-editor";
 import type { GraphSpec } from "../model/graph";
-import { type Stroke } from "../model/document";
-import { AddStrokeToPage } from "../model/page-commands";
 import {
   MARGIN_DEFAULT_PERCENT,
   NO_MARGIN,
@@ -372,16 +356,6 @@ import { AddTable } from "../model/table-commands";
 import { setCellText } from "../model/table";
 import { nextTableId } from "../model/table";
 import { makeTable } from "../model/table";
-import { presetGeometry } from "../ink/shape-geometry";
-import { CommentModal } from "./comment-modal";
-import {
-  AddComment,
-  MAX_COMMENT_LENGTH,
-  RemoveComment,
-  SetCommentResolved,
-  SetCommentText,
-  nextCommentId,
-} from "../model/comments";
 import { type AskAiHost, AskChatPanel } from "./ask-ai-modal";
 import { AskChatWindow } from "./ask-window";
 import { listChats, readAttachment, trashChat, writeChat } from "./ask-chats-io";
@@ -602,7 +576,11 @@ import {
   pushRecentColor,
   recentColorsOf,
 } from "../model/colors";
+import { AskLibraryTools } from "./ask-library-tools";
+import { AskPageCards } from "./ask-page-cards";
+import { AskPageTools } from "./ask-page-tools";
 import { copyPaperFor } from "./paper-copy";
+import { type InkWordRead, type PageLook, printedLines } from "../recognition/ask-sight";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
@@ -675,12 +653,14 @@ import {
   shownPaperTheme,
 } from "../settings-data";
 import { penCursorStyleFor } from "./pen-cursor";
-import { english, t, tn } from "../i18n/translate";
+import { t, tn } from "../i18n/translate";
 import { errorMessage } from "../util/errors";
 import { writeSystemText } from "./system-clipboard";
 import { obsidianOpenUri } from "../model/home-link";
 import { familiesIn } from "../model/font-catalogue";
+import type { StudyNotebook } from "./flashcards";
 import { vaultFonts } from "./font-store";
+import { addStudyGuide } from "./study-guide-pages";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
 import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
 import { rotatePage } from "./page-rotate";
@@ -1036,10 +1016,6 @@ export class InkView extends TextFileView {
     null;
   /** The chats showing Ask AI's changes, told when the notebook changes. */
   private readonly askChangeListeners = new Set<() => void>();
-  /** The vault as Ask AI reads it, kept for a few seconds across tool calls. */
-  private vaultSource: VaultContextSource | null = null;
-  /** Notes Ask wrote while this notebook is open, by lower-case title: the only ones it may rewrite. */
-  private readonly askNotes = new Map<string, string>();
   /** Ask in its sidebar, beside the page (the other layout is a window). */
   private chatPanel: AskChatPanel | null = null;
   /** Ask as a window floating over the notebook (the layout `window`). */
@@ -1170,6 +1146,23 @@ export class InkView extends TextFileView {
           ? null
           : (await import("./save-worker-client")).startSaveWorker(),
     );
+    this.askLibrary = new AskLibraryTools({
+      app: this.app,
+      plugin: this.plugin,
+      notebook: () => this.file?.path ?? "",
+      scope: () => askVaultScopeOf(this.settings.askVaultScope),
+      permit: (question) => this.askSession?.permit(question) ?? Promise.resolve(false),
+    });
+    this.askCards = new AskPageCards(this.app, this.plugin, {
+      path: () => this.file?.path ?? "",
+      page: (n) => this.doc.pages[n - 1],
+      sources: () => this.previewSources(),
+      find: (page, spot) => this.askPages.find(page, spot),
+      show: (n, search) => {
+        this.showTab(NOTES_TAB);
+        this.setEphemeralState({ pageIndex: n - 1, search, highlightPage: true });
+      },
+    });
     this.companion = this.companionSession();
     this.showHud = plugin.settings.debugHud;
     this.doc = this.blankNotebook();
@@ -1892,6 +1885,7 @@ export class InkView extends TextFileView {
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {
+    this.surface?.leaveComments();
     // Leaving the scratch page any other way ends the try without going back.
     this.tryHint?.destroy();
     this.tryHint = null;
@@ -1961,6 +1955,14 @@ export class InkView extends TextFileView {
       return;
     }
     await this.saver.save();
+  }
+
+  /** Saves what is not in the files yet; whether they hold all of it, so they may be moved. */
+  async allSaved(): Promise<boolean> {
+    const stuck = (): boolean => this.guard.locked || this.devicePagesSyncing();
+    if (stuck()) return false;
+    if (this.unsaved || this.saver.busy) await this.saveNow(false, true);
+    return !this.unsaved && !stuck();
   }
 
   /**
@@ -3335,6 +3337,7 @@ export class InkView extends TextFileView {
       "transcribe-device": () => this.audio?.transcribeOnDeviceFromMenu(),
       "transcribe-device-cancel": () => this.plugin.speech.cancel(),
       ask: () => this.openAsk(),
+      "make-cards": () => this.plugin.flashcards.openMake(this.studyNotebook()),
       "generate-image": () => this.openGenerateImage(),
       settings: () => this.plugin.openSettingsTab(),
     };
@@ -3465,7 +3468,7 @@ export class InkView extends TextFileView {
         get: () => askVaultScopeOf(this.settings.askVaultScope),
         set: (scope) => {
           this.settings.askVaultScope = scope;
-          this.vaultSource = null;
+          this.askLibrary.reset();
           void this.plugin.saveSettings();
         },
       },
@@ -3492,13 +3495,19 @@ export class InkView extends TextFileView {
         return this.insertAnswer(text);
       },
       changes: {
-        state: (id) => (this.surface ? this.askChanges.state(this.notesDocument(), id) : null),
-        toggle: (id) => this.toggleAskChange(id),
+        state: (id) =>
+          id < 0
+            ? this.askLibrary.deeds.state(id)
+            : this.surface
+              ? this.askChanges.state(this.notesDocument(), id)
+              : null,
+        toggle: (id) => (id < 0 ? void this.toggleAskDeed(id) : this.toggleAskChange(id)),
         onChange: (listener) => {
           this.askChangeListeners.add(listener);
           return () => this.askChangeListeners.delete(listener);
         },
       },
+      pages: this.askCards,
       insertDrawing: async (svg) => {
         this.showTab(NOTES_TAB);
         const bytes = new TextEncoder().encode(svg);
@@ -3541,7 +3550,7 @@ export class InkView extends TextFileView {
             this.collectAskPages(
               numbers.map((n) => n - 1).filter((i) => i >= 0 && i < this.doc.pages.length),
             ),
-          ask: (turns, onStatus) => this.askWithTools(turns, onStatus),
+          ask: (turns, onStatus, onText) => this.askWithTools(turns, onStatus, onText),
           save: (chat, path) => writeChat(this.app, chat, path, this.chatsFolder()),
           unsave: (path) => trashChat(this.app, path),
           readFile: (path) => readAttachment(this.app, path),
@@ -3573,6 +3582,7 @@ export class InkView extends TextFileView {
   private async askWithTools(
     turns: readonly ChatTurn[],
     onStatus: (status: string) => void,
+    onText: (text: string) => void,
   ): Promise<AskAnswer> {
     const config = this.plugin.textAiConfig();
     const system = buildAskSystemPrompt();
@@ -3596,108 +3606,11 @@ export class InkView extends TextFileView {
       totalPages: () => this.doc.pages.length,
       run: (call) => this.runAskToolAsAi(call, turn.answer),
       onStatus,
+      onText,
     }).finally(finish);
     if (config.vendor !== "custom") return withTools;
     // A self-hosted server may not do tools: then it answers from what was sent.
     return withTools.catch(() => askAi(config, system, sent));
-  }
-
-  /** `search_vault` and `read_note`: the other notes the settings let Ask AI read, as text. */
-  private async runVaultTool(
-    call: Extract<AskToolCall, { tool: "search_vault" | "read_note" | "linked_notes" }>,
-  ): Promise<AskToolOutcome> {
-    const scope = askVaultScopeOf(this.settings.askVaultScope);
-    const notebook = this.file?.path ?? "";
-    if (scope === "off" || !notebook) return { text: VAULT_OFF_TEXT, isError: true };
-    if (call.tool === "linked_notes") {
-      const { resolvedLinks: links, unresolvedLinks: loose } = this.app.metadataCache;
-      const outgoing = Object.keys(links[notebook] ?? {});
-      // [[Week 4]] does not resolve to Week 4.notebook.md, but it is a link to it all the same.
-      const name = this.file?.basename.replace(/\.(notebook|page|ink)$/i, "").toLowerCase() ?? "";
-      const incoming = [
-        ...Object.keys(links).filter((from) => links[from]?.[notebook] !== undefined),
-        ...Object.keys(loose).filter((from) =>
-          Object.keys(loose[from] ?? {}).some(
-            (target) => target.split("/").pop()?.toLowerCase() === name,
-          ),
-        ),
-      ];
-      const readable = (path: string): boolean =>
-        /\.(md|pdf)$/i.test(path) && inScope(path, notebook, scope);
-      return {
-        text: linkedNotesText(
-          call.direction === "from" ? [] : outgoing,
-          call.direction === "to" ? [] : incoming,
-          readable,
-        ),
-      };
-    }
-    this.vaultSource ??= new VaultContextSource(this.app, (file) => this.plugin.isInkFile(file));
-    const docs = await this.vaultSource.docs(notebook, scope);
-    if (call.tool === "search_vault") {
-      return { text: vaultSearchText(docs, call.query, scopeText(notebook, scope)) };
-    }
-    const found = resolveNotePath(
-      call.path,
-      docs.map((doc) => doc.path),
-    );
-    if ("error" in found) {
-      const own = resolveNotePath(call.path, [notebook]);
-      return {
-        text:
-          "path" in own
-            ? "That is this notebook: use read_pages or search_notebook for it."
-            : found.error,
-        isError: true,
-      };
-    }
-    const doc = docs.find((d) => d.path === found.path);
-    if (!doc) return { text: `${found.path} cannot be read now.`, isError: true };
-    return { text: readSlice(doc.path, doc.kind, docText(doc), call.from) };
-  }
-
-  /**
-   * `create_note`: a new Markdown note beside the notebook, which the
-   * answer links to. Never someone's note: a taken name gets a number, and
-   * `replace` rewrites only a note Ask itself wrote while this notebook is
-   * open (`askNotes`), to correct it.
-   */
-  private async createAskNote(
-    title: string,
-    text: string,
-    replace: boolean,
-  ): Promise<AskToolOutcome> {
-    const notebook = this.file?.path ?? "";
-    const vault = this.app.vault;
-    const name = noteFileName(title);
-    const link = (path: string, base: string): string => `[[${path.replace(/\.md$/, "")}|${base}]]`;
-    if (replace) {
-      const own = this.askNotes.get(name.toLowerCase());
-      const file = own ? vault.getFileByPath(own) : null;
-      if (!file) {
-        return {
-          text: `You wrote no note called “${name}” in this chat, so there is nothing to rewrite: notes you did not write are never changed.`,
-          isError: true,
-        };
-      }
-      await vault.modify(file, newNoteText(text, notebook));
-      return {
-        text: `Rewrote ${file.path}. Link to it in your answer as ${link(file.path, file.basename)}.`,
-        done: t("view.ask.doneNoteFixed", { name: file.basename }),
-      };
-    }
-    const path = freeNotePath(
-      newNoteFolder(notebook),
-      name,
-      (p) => vault.getAbstractFileByPath(p) !== null,
-    );
-    const file = await vault.create(path, newNoteText(text, notebook));
-    this.askNotes.set(name.toLowerCase(), file.path);
-    // Not opened: that would take the tab, or the focus, from the notebook the chat is about.
-    return {
-      text: `Wrote the new note ${file.path}. Link to it in your answer as ${link(file.path, file.basename)}. To correct it, call create_note again with this title and replace: true.`,
-      done: t("view.ask.doneNote", { name: file.basename }),
-    };
   }
 
   /**
@@ -3720,7 +3633,9 @@ export class InkView extends TextFileView {
     this.askCall = context;
     let outcome: AskToolOutcome;
     try {
-      outcome = await this.runAskTool(call);
+      outcome = AskLibraryTools.takes(call)
+        ? await this.askLibrary.run(call, answer)
+        : await this.runAskTool(call);
     } finally {
       if (this.askCall === context) this.askCall = null;
     }
@@ -3751,6 +3666,13 @@ export class InkView extends TextFileView {
 
   private notifyAskChanges(): void {
     for (const listener of [...this.askChangeListeners]) listener();
+  }
+
+  /** Take back what Ask AI did outside this notebook (a notebook, a setting), or do it again. */
+  private async toggleAskDeed(id: number): Promise<void> {
+    const wrong = await this.askLibrary.deeds.toggle(id);
+    if (wrong) new Notice(wrong, 8000);
+    this.notifyAskChanges();
   }
 
   /**
@@ -3873,6 +3795,68 @@ export class InkView extends TextFileView {
     return { text: outlineText(doc, pdfs) };
   }
 
+  /** What needs no notebook: the vault, notes and notebooks of its own, settings (`ask-library-tools.ts`). */
+  private readonly askLibrary: AskLibraryTools;
+
+  /** The pages Ask AI's answers link to, as cards that open them (`ask-page-cards.ts`). */
+  private readonly askCards: AskPageCards;
+
+  /** Pointing at words by id, and pages on any paper (`ask-page-tools.ts`). */
+  private readonly askPages = new AskPageTools({
+    app: this.app,
+    document: () => (this.surface ? this.notesDocument() : null),
+    refused: () =>
+      !this.surface || this.isProtected()
+        ? { text: "The notebook cannot be changed right now.", isError: true }
+        : null,
+    fixed: () => (this.isPractice ? "practice" : this.isSinglePage ? "single" : null),
+    look: (page) => this.lookForAi(page),
+    hidden: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
+    templates: () => this.templateNames(),
+    papers: () => this.paperLibrary()?.list() ?? Promise.resolve([]),
+    paperPlace: () => ({
+      pages: this.doc.pages,
+      notePath: this.file?.path ?? "",
+      folder: this.attachmentFolder("images"),
+    }),
+    apply: (command) => {
+      this.asAi(() => this.surface?.applyCommand(command));
+      this.requestSave();
+    },
+    show: (index) => this.surface?.goToPage(index, true),
+  });
+
+  /** What `page` says and where: its handwriting as this device reads it, and its PDF's print. */
+  private async lookForAi(page: Page): Promise<PageLook> {
+    let words: ReadWord[] = [];
+    let lines: InkWordRead[] = [];
+    const hash = pageContentHash(page);
+    let kept = this.pageReadings.get(page.id);
+    if (kept?.hash !== hash) kept = undefined;
+    if (!kept && this.settings.handwritingOnDevice !== false && page.strokes.length > 0) {
+      try {
+        const context = await this.readingContext(page);
+        const reading = await this.plugin.handwriting.readPage(page.strokes, true, context);
+        kept = this.keepReading(page, hash, reading);
+      } catch {
+        // No model, or the page could not be read: its lines have ids, and their words numbers.
+      }
+    }
+    if (kept) {
+      words = kept.words;
+      lines = kept.readLines.map((line) => ({
+        text: line.text,
+        strokeIds: line.words.flatMap((word) => [...word]),
+      }));
+    }
+    const { backdrop } = page;
+    const print =
+      backdrop.kind === "pdf" && this.pdfText
+        ? printedLines(await this.pdfText.layout(backdrop, page.geometry))
+        : [];
+    return { words, lines, print };
+  }
+
   /** Run one of the AI's notebook tools (`ask-tools.ts`). */
   private async runAskTool(call: AskToolCall): Promise<AskToolOutcome> {
     const surface = this.surface;
@@ -3902,18 +3886,8 @@ export class InkView extends TextFileView {
           ),
         };
       }
-      case "search_vault":
-      case "read_note":
-      case "linked_notes":
-        return this.runVaultTool(call);
       case "read_pdf_tab":
         return readPdfTab(this.pdfTabReader(), call);
-      case "create_note":
-        return this.createAskNote(call.title, call.text, call.replace);
-      case "finenotes_help":
-        return {
-          text: helpText(call.query, helpEntries(call.query, english)),
-        };
       case "add_text_box": {
         const refused = editRefused();
         if (refused || !surface) return refused ?? { text: "", isError: true };
@@ -3940,20 +3914,6 @@ export class InkView extends TextFileView {
           done: t("view.ask.doneTextBox", { page: call.page }),
         };
       }
-      case "add_page": {
-        const refused = editRefused();
-        if (refused) return refused;
-        if (this.isSinglePage) {
-          return { text: "This note is a single page; it cannot have more.", isError: true };
-        }
-        const before = this.doc.pages.length;
-        this.asAi(() => this.addPage(call.after - 1, true));
-        if (this.doc.pages.length === before) return { text: "No page was added.", isError: true };
-        return {
-          text: `Added page ${call.after + 1} after page ${call.after}. Pages after it moved up by one.`,
-          done: t("view.ask.doneAddPage", { page: call.after + 1 }),
-        };
-      }
       case "go_to_page":
         surface?.goToPage(call.page - 1, true);
         return {
@@ -3962,6 +3922,11 @@ export class InkView extends TextFileView {
         };
       case "read_outline":
         return this.readOutlineForAi();
+      case "read_objects":
+      case "point_out":
+      case "add_pages":
+      case "set_paper":
+        return this.askPages.run(call);
       case "insert_drawing": {
         const refused = editRefused();
         if (refused) return refused;
@@ -4139,56 +4104,6 @@ export class InkView extends TextFileView {
           done: t("view.ask.donePractice", { page: insert.index + 1 }),
         };
       }
-      case "mark_area": {
-        const page = pageAt(call.page);
-        if (!page) break;
-        const { width, height } = page.geometry;
-        const x0 = call.x * width;
-        const y0 = call.y * height;
-        const x1 = (call.x + call.width) * width;
-        const y1 = (call.y + call.height) * height;
-        const parts: Command[] = [
-          new AddStrokeToPage(page.id, markStroke(doc, call.shape, x0, y0, x1, y1)),
-        ];
-        if (call.comment) {
-          parts.push(new AddComment(page.id, this.aiComment(doc, page, x1, y0, call.comment)));
-        }
-        apply(new CompositeCommand(t("view.ask.markLabel"), parts));
-        const what =
-          call.shape === "highlight" ? "Highlighted" : call.shape === "box" ? "Boxed" : "Circled";
-        return {
-          text: `${what} that part of page ${call.page}${call.comment ? ", with the comment beside it" : ""}.`,
-          done: t(
-            call.comment
-              ? call.shape === "highlight"
-                ? "view.ask.doneHighlightedComment"
-                : call.shape === "box"
-                  ? "view.ask.doneBoxedComment"
-                  : "view.ask.doneCircledComment"
-              : call.shape === "highlight"
-                ? "view.ask.doneHighlighted"
-                : call.shape === "box"
-                  ? "view.ask.doneBoxed"
-                  : "view.ask.doneCircled",
-            { page: call.page },
-          ),
-        };
-      }
-      case "add_comment": {
-        const page = pageAt(call.page);
-        if (!page) break;
-        const { width, height } = page.geometry;
-        apply(
-          new AddComment(
-            page.id,
-            this.aiComment(doc, page, call.x * width, call.y * height, call.text),
-          ),
-        );
-        return {
-          text: `Pinned the comment on page ${call.page}; the user opens it by tapping its marker.`,
-          done: t("view.ask.doneComment", { page: call.page }),
-        };
-      }
       default:
         return { text: "That tool is not here.", isError: true };
     }
@@ -4205,10 +4120,12 @@ export class InkView extends TextFileView {
       return { text: "The notebook cannot be changed right now.", isError: true };
     }
     const doc = surface.document;
-    const ids =
-      asked.length > 0
-        ? asked
-        : this.askChanges.latestApplied(doc, this.askTurn?.answer ?? Infinity);
+    const before = this.askTurn?.answer ?? Infinity;
+    const ids = asked.length > 0 ? asked : this.askChanges.latestApplied(doc, before);
+    const latest = Math.max(0, ...ids.map((id) => this.askChanges.entry(id)?.answer ?? 0));
+    if (asked.length === 0 && this.askLibrary.deeds.latestAnswer(before) > latest) {
+      return { text: DEEDS_NOT_HERE, isError: true };
+    }
     if (ids.length === 0) {
       return {
         text: "None of your changes to this notebook in this chat is still in place: there is nothing to take back.",
@@ -4247,18 +4164,6 @@ export class InkView extends TextFileView {
     return {
       text: `Took back change${taken.length === 1 ? "" : "s"} ${what}. The user's own edits are untouched; undo brings ${taken.length === 1 ? "it" : "them"} back.`,
       done: tn("view.ask.doneUndid", taken.length, { list: what }),
-    };
-  }
-
-  /** A comment by the AI at page point (`x`, `y`), kept on the page. */
-  private aiComment(doc: InkDocument, page: Page, x: number, y: number, text: string): PageComment {
-    return {
-      id: nextCommentId(doc),
-      x: Math.min(Math.max(0, x), page.geometry.width),
-      y: Math.min(Math.max(0, y), page.geometry.height),
-      text: text.slice(0, MAX_COMMENT_LENGTH),
-      author: "ai",
-      created: Date.now(),
     };
   }
 
@@ -4369,44 +4274,37 @@ export class InkView extends TextFileView {
     return { images, pageNumbers, totalPages: this.doc.pages.length };
   }
 
-  /** Pin a comment to page `index` at `at`, one undoable step. Resolves to it, or null. */
-  private addComment(
-    index: number,
-    at: { x: number; y: number },
-    text: string,
-    author: "you" | "ai",
-  ): PageComment | null {
-    const surface = this.surface;
-    const page = surface?.document.pages[index];
-    if (!surface || !page || this.isProtected() || !text.trim()) return null;
-    const comment: PageComment = {
-      id: nextCommentId(surface.document),
-      x: Math.min(Math.max(0, at.x), page.geometry.width),
-      y: Math.min(Math.max(0, at.y), page.geometry.height),
-      text: text.trim().slice(0, MAX_COMMENT_LENGTH),
-      author,
-      created: Date.now(),
+  /** This notebook, for the flashcards window and Make with AI. */
+  studyNotebook(): StudyNotebook {
+    const file = this.file;
+    // Not closed, nor showing another notebook by now.
+    const here = (): boolean => file !== null && this.file === file && this.surface !== null;
+    return {
+      path: () => (here() ? (file?.path ?? null) : null),
+      pageIds: () => (here() ? this.doc.pages.map((page) => page.id) : []),
+      current: () => (this.onPdfTab ? 0 : (this.surface?.currentPage ?? 0)),
+      goToPage: (index) => {
+        this.showTab(NOTES_TAB);
+        this.surface?.goToPage(index);
+      },
+      pictures: (indexes) => this.collectAskPages(indexes),
+      takesPages: () => !this.isPractice && !this.isSinglePage && !isReadOnly(this.doc),
+      addGuide: (guide) => {
+        const surface = this.surface;
+        if (!here() || !surface || this.isPractice || this.isSinglePage || this.isProtected())
+          return null;
+        this.showTab(NOTES_TAB);
+        const index = addStudyGuide(guide, {
+          document: this.doc,
+          templateNames: this.templateNames(),
+          textHeight: (box) => this.textHeight(box),
+          apply: (command) => surface.applyCommand(command),
+          group: (commands, label) => surface.groupSteps(commands, label),
+        });
+        this.requestSave();
+        return index;
+      },
     };
-    surface.applyCommand(new AddComment(page.id, comment));
-    this.requestSave();
-    return comment;
-  }
-
-  /** A comment's marker was tapped: read it, edit it, resolve or delete it. */
-  private openComment(index: number, comment: PageComment): void {
-    const surface = this.surface;
-    const page = surface?.document.pages[index];
-    if (!surface || !page) return;
-    const apply = (command: Command): void => {
-      if (this.isProtected()) return;
-      surface.applyCommand(command);
-      this.requestSave();
-    };
-    new CommentModal(this.app, comment, index + 1, {
-      save: (text) => apply(new SetCommentText(page.id, comment, text)),
-      resolve: (resolved) => apply(new SetCommentResolved(page.id, comment, resolved)),
-      remove: () => apply(new RemoveComment(page.id, comment)),
-    }).open();
   }
 
   /**
@@ -5686,13 +5584,7 @@ export class InkView extends TextFileView {
           this.sidebar?.invalidate();
           return true;
         },
-        onTapComment: (index, comment) => this.openComment(index, comment),
-        onAddComment: (index, at) => {
-          if (this.isProtected() || this.refuseOnPdfTab()) return;
-          new CommentModal(this.app, null, index + 1, {
-            save: (text) => this.addComment(index, at, text, "you"),
-          }).open();
-        },
+        canComment: () => !this.isProtected() && !this.refuseOnPdfTab(),
         onSuggestedLink: (index, strokeIds, target) => this.linkInk(index, strokeIds, null, target),
         onHistoryChange: (canUndo, canRedo) => {
           this.toolbar?.setHistoryState(canUndo, canRedo);
@@ -6246,7 +6138,11 @@ export class InkView extends TextFileView {
         this.sidebar?.setDocument(this.doc);
       },
       readOnly: () => isReadOnly(this.surface?.document ?? this.doc),
-      setReadOnly: (on) => apply(new SetReadOnly(on)),
+      setReadOnly: (on) => {
+        // Words still being typed in a comment go in first: afterwards nothing may.
+        this.surface?.leaveComments();
+        apply(new SetReadOnly(on));
+      },
       info: () => this.notebookInfo(),
       rename: (name) => this.renameNotebook(name),
       // The first page as the sidebar shows it: the cover with its title.
@@ -8234,7 +8130,7 @@ export class InkView extends TextFileView {
     const from = this.file?.path ?? "";
     return this.app.vault
       .getMarkdownFiles()
-      .filter((file) => file.path !== from)
+      .filter((file) => file.path !== from && !isReviewLog(file.path))
       .sort((a, b) => b.stat.mtime - a.stat.mtime)
       .map((file) => ({
         path: file.path,
@@ -9125,6 +9021,9 @@ export class InkView extends TextFileView {
           this.showingBoard || this.isPractice || this.onPdfTab
             ? undefined
             : () => this.startPresenting(),
+        flashcards: this.isPractice
+          ? undefined
+          : () => this.plugin.flashcards.open(this.studyNotebook()),
         showShortcuts: () => this.toggleShortcuts(),
         shortcutsKey: () =>
           Platform.isMobile
@@ -10512,50 +10411,6 @@ export class InkView extends TextFileView {
     this.doc.recognizedHash = undefined;
     this.requestSave();
   }
-}
-
-/**
- * The ink of an AI's mark around page box (`x0`, `y0`)-(`x1`, `y1`): a red
- * circle that leaves the box inside it, a red box a little outside it, or a
- * yellow highlighter stroke across it as tall as it. A snapped shape, so it
- * draws as clean geometry and the eraser and lasso take it as any other.
- */
-function markStroke(
-  doc: InkDocument,
-  shape: "circle" | "box" | "highlight",
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): Stroke {
-  const id = idsAfter("s", doc, strokeIdsOf(doc)).next();
-  if (shape === "highlight") {
-    const cy = (y0 + y1) / 2;
-    return {
-      id,
-      color: "#ffd43b",
-      size: Math.max(8, y1 - y0),
-      tool: "highlighter",
-      pts: [x0, cy, 0.5, x1, cy, 0.5],
-      shape: "line",
-    };
-  }
-  // A circle through the box's corners would cut them: grow it by √2 about
-  // its middle, so the ellipse goes round what it marks.
-  const grow = shape === "circle" ? Math.SQRT2 : 1.08;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  const hw = ((x1 - x0) / 2) * grow + 4;
-  const hh = ((y1 - y0) / 2) * grow + 4;
-  const preset = shape === "circle" ? "ellipse" : "rect";
-  return {
-    id,
-    color: "#e03131",
-    size: 3,
-    tool: "pen",
-    pts: presetGeometry(preset, { x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh }, 0.5),
-    shape: preset,
-  };
 }
 
 /** Whether an event's target is a field the user types in, which takes its own drops. */
