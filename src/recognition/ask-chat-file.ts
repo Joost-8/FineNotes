@@ -122,7 +122,8 @@ export function buildChatFile(chat: SavedChat): string {
   const front = [
     "---",
     `${CHAT_MARK}: 1`,
-    `notebook: ${JSON.stringify(`[[${link}]]`)}`,
+    // A chat on Home is about no notebook.
+    ...(link ? [`notebook: ${JSON.stringify(`[[${link}]]`)}`] : []),
     `total-pages: ${chat.totalPages}`,
     `created: ${JSON.stringify(chat.created)}`,
     "---",

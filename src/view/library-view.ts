@@ -91,6 +91,8 @@ import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
 import type { LibraryAi } from "./library-ai";
+import type { AskChatWindow } from "./ask-window";
+import type { HomeAsk } from "./home-ask";
 import { HomeDrag } from "./home-drag";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
@@ -209,6 +211,8 @@ export interface LibraryHost {
   setFolderStyles(styles: FolderStyles): void;
   /** Open a notebook and start its "Export as PDF". */
   exportPdf(file: TFile): Promise<void>;
+  /** The chat over all notebooks (home-ask.ts), and whether a service is set up for it. */
+  ask?: { offered(): boolean; chat(): HomeAsk };
   /** Whether a file is an ink note: a notebook, a single page, a board, or a pre-0.2 `.ink.md`. */
   isInkFile(file: TFile): boolean;
   /** The AI on the library (library-ai.ts). */
@@ -321,6 +325,8 @@ export class LibraryView extends ItemView {
   private barEl!: HTMLElement;
   private pullEl!: HTMLElement;
   private updateEl!: HTMLElement;
+  private askButton: HTMLElement | null = null;
+  private askWindow: AskChatWindow | null = null;
   /** Where a check the user asked for stands (`model/update-button.ts`). */
   private checkPhase: CheckPhase = "idle";
   private checkTimer = 0;
@@ -494,6 +500,15 @@ export class LibraryView extends ItemView {
     });
     setIcon(sort, "arrow-up-down");
     sort.addEventListener("click", (event) => this.openSortMenu(event));
+
+    if (this.host.ask) {
+      this.askButton = head.createEl("button", {
+        cls: "clickable-icon goodobsidian-library-ask",
+        attr: { type: "button", "aria-label": t("ai.ask.homeButton") },
+      });
+      setIcon(this.askButton, "sparkles");
+      this.askButton.addEventListener("click", () => this.toggleAsk());
+    }
 
     const tips = head.createEl("button", {
       cls: "clickable-icon",
@@ -779,7 +794,17 @@ export class LibraryView extends ItemView {
       });
   }
 
+  /** Open Home's chat, or close it. */
+  toggleAsk(open = !this.askWindow?.isOpen): void {
+    if (!open) this.askWindow?.close();
+    else if (this.host.ask) {
+      this.askWindow ??= this.host.ask.chat().window(this.contentEl);
+      this.askWindow.open();
+    }
+  }
+
   override async onClose(): Promise<void> {
+    this.askWindow?.close();
     window.clearTimeout(this.checkTimer);
     this.drag?.destroy();
     this.drag = null;
@@ -1103,6 +1128,7 @@ export class LibraryView extends ItemView {
     this.before = animate ? new Set() : this.painted;
     this.painted = new Set();
     this.cards.clear();
+    this.askButton?.toggleClass("is-hidden", !this.host.ask?.offered());
     const searching = this.query.trim() !== "";
     // With the rail the path is on the left; the title is the open folder's name alone.
     const names = crumbs(this.folder).map((c) => c.name);
@@ -3077,6 +3103,16 @@ export class LibraryView extends ItemView {
     this.show(menu, event);
   }
 
+  /** "What's in here?" on a folder: a new chat, with an overview of it asked. */
+  private whatsInHere(folder: string): void {
+    const { ai, ask } = this.host;
+    if (!ai || !ask) return;
+    const asked = ai.overviewAsked(folder);
+    this.toggleAsk(true);
+    if (!ask.chat().about(asked, () => ai.overview(folder, asked)))
+      new Notice(t("notebooks.overview.busy"));
+  }
+
   /** "Put in order…", when an AI service is set up. */
   private orderItem(menu: Menu, scope: OrderScope): void {
     const { ai } = this.host;
@@ -3114,13 +3150,12 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(target)),
     );
-    const { ai } = this.host;
-    if (ai?.overviewOffered()) {
+    if (this.host.ask && this.host.ai?.overviewOffered()) {
       menu.addItem((item) =>
         item
           .setTitle(t("notebooks.overview.menu"))
           .setIcon("folder-search")
-          .onClick(() => ai.whatsInHere(target.path)),
+          .onClick(() => this.whatsInHere(target.path)),
       );
     }
     this.orderItem(menu, { folder: target.path });

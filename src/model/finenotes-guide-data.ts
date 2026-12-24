@@ -3403,6 +3403,16 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).",
   },
   {
+    id: "folderOverview",
+    area: "notebooks",
+    title: "What's in here? (an overview of a folder)",
+    words:
+      "what's in here, folder overview, summarise folder, summarize folder, summary of notebooks, what is in this folder",
+    what: "Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on.",
+    where:
+      "Home › right-click a folder (or its ⌄) › What's in here?. Needs an AI service (Settings › AI).",
+  },
+  {
     id: "aiMenu",
     area: "ai",
     title: "The AI menu (sparkles button)",

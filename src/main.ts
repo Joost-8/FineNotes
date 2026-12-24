@@ -27,6 +27,8 @@ import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
 import { DEFAULT_FILL_COLOR, type FillGap, readFillGap } from "./model/fill-region";
 import { LibraryAi } from "./view/library-ai";
+import { keepNotebookPaired } from "./view/notebook-pair";
+import { HomeAsk } from "./view/home-ask";
 import { EmptyTabHomeButton } from "./view/empty-tab-home-button";
 import { FileExplorerNotebookButton } from "./view/file-explorer-notebook-button";
 import { ExplorerFolderNotebooks } from "./view/explorer-folder-notebooks";
@@ -38,12 +40,7 @@ import { NeatenService } from "./view/neaten";
 import type { NeatnessControl } from "./view/neatness-row";
 import { neatnessOf } from "./recognition/writer/neatness";
 import { WriteInHand } from "./view/write-in-hand";
-import {
-  followPairRename,
-  isNotebookOwnFolder,
-  outsideNotebookFolder,
-  sharesItsFolder,
-} from "./model/folder-notebook";
+import { isNotebookOwnFolder, outsideNotebookFolder } from "./model/folder-notebook";
 import { DEFAULT_SHAPE_COLOR, parseHexColor, recentColorsOf } from "./model/colors";
 import {
   type TapeMode,
@@ -153,6 +150,7 @@ import {
   type TranscribeVendorChoice,
   resolveImageVendor,
   resolveTranscribeVendor,
+  textAvailability,
 } from "./recognition/ai-menu-model";
 import { DEFAULT_IMAGE_MODELS, canGenerateImages } from "./recognition/ai-image";
 import {
@@ -462,6 +460,8 @@ export default class GoodObsidianPlugin extends Plugin {
 
   /** The AI on the library: Suggest name, Put in order, What's in here? (library-ai.ts). */
   readonly libraryAi = new LibraryAi(this);
+  /** The chat over all notebooks, on Home (home-ask.ts); made when it is first opened. */
+  private homeAsk: HomeAsk | null = null;
 
   private readonly emptyTabHome = new EmptyTabHomeButton((leaf) => void this.openLibrary(leaf));
 
@@ -787,6 +787,10 @@ export default class GoodObsidianPlugin extends Plugin {
       VIEW_TYPE_LIBRARY,
       (leaf) =>
         new LibraryView(leaf, {
+          ask: {
+            offered: () => textAvailability(this.aiSetup()).enabled,
+            chat: () => (this.homeAsk ??= new HomeAsk(this.app, this)),
+          },
           newNotebook: (folder) => this.openNewNotebookDialog(folder),
           newNote: (folder) => void this.createTextNote(folder),
           newBoard: (folder) => this.openNewNotebookDialog(folder, "endless"),
@@ -969,7 +973,8 @@ export default class GoodObsidianPlugin extends Plugin {
         foldersChanged(file);
         // A companion PDF's own staging renames are not the user's moves.
         if (!this.companionPdfs.isInternal(oldPath)) this.fileMoves.renamed(file, oldPath);
-        this.keepFolderNotebookPaired(file, oldPath);
+        if (this.settings.folderNotebooks)
+          keepNotebookPaired(this.app, file, oldPath, (one) => this.isInkFile(one));
         void this.followPagesFolder(file, oldPath);
         followNoteFiles(this.app, file, oldPath);
         moveOutlineSeen(this.app, oldPath, file.path);
@@ -2461,9 +2466,12 @@ export default class GoodObsidianPlugin extends Plugin {
       setSetting: async (key, on) => {
         if (key.startsWith(PEN_GESTURE_PREFIX)) {
           const name = key.slice(PEN_GESTURE_PREFIX.length);
-          this.savePenGestures({ ...penGesturesOf(this.settings.penGestures), [name]: on });
+          this.savePenGestures({
+            ...penGesturesOf(this.settings.penGestures),
+            [name]: on === true,
+          });
           for (const view of this.openNotebooks()) view.syncPenPreferences();
-        } else if (key === "simpleLook") this.setSimpleLook(on);
+        } else if (key === "simpleLook") this.setSimpleLook(on === true);
         else await this.settingTab?.setControlValue(key, on);
       },
       tryFeature: (feature) => void this.tryFeature(feature),
@@ -3988,37 +3996,6 @@ export default class GoodObsidianPlugin extends Plugin {
     } catch (error) {
       console.error("FineNotes: could not follow a notebook's pages", error);
     }
-  }
-
-  /**
-   * A notebook and its own folder keep one name: renaming either renames
-   * the other (`followPairRename`). Run after Obsidian's own rename has
-   * finished, through `fileManager.renameFile` so links follow too.
-   */
-  private keepFolderNotebookPaired(file: TAbstractFile, oldPath: string): void {
-    if (!this.settings.folderNotebooks) return;
-    const folder = file instanceof TFolder ? file : file.parent;
-    if (!folder) return;
-    const entries = folder.children.map((child) => ({
-      name: child.name,
-      folder: child instanceof TFolder,
-    }));
-    const pair = followPairRename(oldPath, file.path, file instanceof TFolder, entries);
-    if (!pair) return;
-    // A folder with more notebooks in it is the user's: it keeps its name.
-    const books = this.app.vault.getMarkdownFiles().filter((one) => this.isInkFile(one));
-    const paths = books.map((one) => one.path).filter((one) => !one.endsWith(PRACTICE_FILE_SUFFIX));
-    if (file instanceof TFile && sharesItsFolder(file.path, paths)) return;
-    window.setTimeout(() => {
-      const from = this.app.vault.getAbstractFileByPath(pair.from);
-      if (!from || this.app.vault.getAbstractFileByPath(pair.to)) return;
-      this.app.fileManager.renameFile(from, pair.to).catch((error: unknown) => {
-        new Notice(
-          t("notebooks.notice.renameFailed", { path: pair.from, reason: errorMessage(error) }),
-          8000,
-        );
-      });
-    }, 0);
   }
 
   /**

@@ -21,6 +21,7 @@ import {
 import { type AiVendorConfig, askAi, targetLabel } from "../recognition/ai-client";
 import { type AiSetup, textAvailability } from "../recognition/ai-menu-model";
 import { OVERVIEW_NOTEBOOKS, overviewQuestion } from "../recognition/folder-overview";
+import { askVaultScopeOf } from "../recognition/vault-context";
 import { ImportSuggest } from "./import-suggest";
 import { OrderFiles, type OrderScope } from "./library-order-files";
 import { notebookStatOf } from "./library-pages";
@@ -31,26 +32,18 @@ import { PutInOrderModal } from "./put-in-order-modal";
 /** What the plugin (main.ts) gives. */
 export interface LibraryAiPlugin {
   readonly app: App;
-  readonly settings: AssetFolderSettings & { paperWidth: number; folderNotebooks: boolean };
+  readonly settings: AssetFolderSettings & {
+    paperWidth: number;
+    folderNotebooks: boolean;
+    askVaultScope?: unknown;
+  };
   textAiConfig(): AiVendorConfig;
   aiSetup(): AiSetup;
   confirmAiSend(config: AiVendorConfig, action: string, what: string): Promise<boolean>;
   isInkFile(file: TFile): boolean;
 }
 
-/**
- * The chat on Home, asked about one folder: it shows `asked` and sends what
- * `material` gives; null: no notebook there that the AI may see.
- */
-export type HomeChat = (
-  folder: string,
-  asked: string,
-  material: () => Promise<string | null>,
-) => void;
-
 export class LibraryAi {
-  /** Set by the chat on Home; without one, "What's in here?" shows nowhere. */
-  homeChat: HomeChat | null = null;
   readonly suggest: ImportSuggest;
   readonly order: PutInOrder;
   private readonly files: OrderFiles;
@@ -121,16 +114,14 @@ export class LibraryAi {
     new PutInOrderModal(this.plugin.app, this.order).open();
   }
 
-  /** Whether a folder's menu has "What's in here?". */
+  /** Whether "What's in here?" may read a folder: not when Ask AI is kept to the open notebook. */
   overviewOffered(): boolean {
-    return this.homeChat !== null && this.offered();
+    return this.offered() && askVaultScopeOf(this.plugin.settings.askVaultScope) !== "off";
   }
 
-  /** "What's in here?" on a folder: a chat about it, with the overview asked. */
-  whatsInHere(folder: string): void {
-    const name = folder.slice(folder.lastIndexOf("/") + 1);
-    const asked = t("notebooks.overview.asked", { folder: name });
-    this.homeChat?.(folder, asked, () => this.overview(folder, asked));
+  /** The question "What's in here?" as the chat shows it. */
+  overviewAsked(folder: string): string {
+    return t("notebooks.overview.asked", { folder: folder.slice(folder.lastIndexOf("/") + 1) });
   }
 
   /**

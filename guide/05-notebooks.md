@@ -846,3 +846,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later.
 - **Where:** Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).
 - **Words:** put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up
+
+### What's in here? (an overview of a folder)
+
+- **Id:** `folderOverview`
+- **What:** Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on.
+- **Where:** Home › right-click a folder (or its ⌄) › What's in here?. Needs an AI service (Settings › AI).
+- **Words:** what's in here, folder overview, summarise folder, summarize folder, summary of notebooks, what is in this folder

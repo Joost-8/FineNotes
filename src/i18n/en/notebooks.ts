@@ -1828,6 +1828,7 @@ export const notebooks = {
   // Put in order, and Suggest name on a card (put-in-order.ts, import-suggest.ts).
   "notebooks.overview.menu": "What's in here?",
   "notebooks.overview.asked": "What's in “{folder}”?",
+  "notebooks.overview.busy": "Ask AI is still answering. Try again when it is done.",
   "notebooks.order.title": "Put in order",
   "notebooks.order.menu": "Put in order…",
   "notebooks.order.titleOf": "Put in order: {name}",

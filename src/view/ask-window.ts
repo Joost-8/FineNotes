@@ -14,12 +14,16 @@ import { AskChat, type AskAiHost } from "./ask-ai-modal";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { FloatingWindow } from "./floating-window";
 
+/** The most the window makes itself taller for a long answer, px: what is behind it stays in view. */
+const ASK_GROW_MAX = 120;
 /** Where the window's place is kept on this device. */
 const PLACE_KEY = "finenotes-ask-window";
 
 export class AskChatWindow {
   private frame: FloatingWindow | null = null;
   private chat: AskChat | null = null;
+  /** How much taller it made itself for its answers, px. */
+  private grown = 0;
 
   constructor(
     private readonly app: App,
@@ -49,6 +53,7 @@ export class AskChatWindow {
       title: t("ai.ask.title"),
       label: t("ai.ask.title"),
       min: ASK_WINDOW_MIN,
+      minimise: true,
       firstPlace: defaultAskWindowPlace,
       place: () => parseAskWindowPlace(app.loadLocalStorage(PLACE_KEY)),
       savePlace: (place) => app.saveLocalStorage(PLACE_KEY, JSON.stringify(place)),
@@ -62,6 +67,7 @@ export class AskChatWindow {
     const reach = createSpan({ cls: "goodobsidian-ask-window-reach" });
     title?.after(reach);
     this.frame = frame;
+    this.grown = 0;
     const switchLayout = this.callbacks.switchLayout;
     this.chat = new AskChat(app, this.callbacks.host(), {
       el: frame.el,
@@ -69,6 +75,12 @@ export class AskChatWindow {
       content: frame.body,
       keyboard: new DialogKeyboard(frame.el, { pad: true }),
       layout: "window",
+      grow: (px) => {
+        const more = Math.min(px, ASK_GROW_MAX - this.grown);
+        if (more <= 0) return;
+        this.grown += more;
+        frame.growBy(more);
+      },
       switchLayout: () => {
         this.close();
         switchLayout?.();

@@ -52,7 +52,18 @@ import {
   pageRanges,
   sizeLabel,
 } from "../recognition/ask-attachments";
-import { type AskSession, pagesPhrase, shownText } from "../recognition/ask-session";
+import {
+  linkInChat,
+  linksForChat,
+  pageCards,
+  withoutPageLinks,
+} from "../recognition/ask-page-links";
+import {
+  type AskPermit,
+  type AskSession,
+  pagesPhrase,
+  shownText,
+} from "../recognition/ask-session";
 import { type AskUsage, usageMark } from "../recognition/ask-usage";
 import type { ChangeState } from "../model/change-set";
 import { ASK_VAULT_SCOPES, type AskVaultScope } from "../recognition/vault-context";
@@ -65,6 +76,8 @@ const REACH_ICON: Readonly<Record<AskVaultScope, string>> = {
 };
 import { bytesToBase64 } from "../recognition/audio-request";
 import { attachableFiles, readAttachment } from "./ask-chats-io";
+import { type PageCards, showPageCards } from "./ask-page-cards";
+import { PartialAnswer } from "./ask-partial-answer";
 import { DialogKeyboard } from "./dialog-keyboard";
 import { onEnterKey } from "./enter-key";
 import { keyboardHeight } from "./keyboard";
@@ -87,8 +100,8 @@ export interface AskAiHost {
   pageHasContent: (page: number) => boolean;
   /** Paint page `page` (1-based) into `canvas`, `cssWidth` wide. */
   paintThumbnail: (canvas: HTMLCanvasElement, page: number, cssWidth: number) => Promise<void>;
-  /** Place `text` on the page being read; true when it was placed. */
-  insert: (text: string) => boolean;
+  /** Place `text` on the page being read; true when it was placed. None where there is no page. */
+  insert?: (text: string) => boolean;
   /**
    * Ask AI's changes to the notebook, by number (`model/change-ledger`):
    * where each stands, taking one back or making it again, and a call when
@@ -99,8 +112,10 @@ export interface AskAiHost {
     toggle: (id: number) => void;
     onChange: (listener: () => void) => () => void;
   };
+  /** The pages an answer links to, as cards under it (`ask-page-cards.ts`). */
+  pages?: PageCards;
   /** Place an SVG drawing from an answer on the page being read. */
-  insertDrawing: (svg: string) => Promise<boolean>;
+  insertDrawing?: (svg: string) => Promise<boolean>;
   /**
    * The whole notebook as one PDF to attach, for a notebook with more pages
    * than a question can send as pictures; `onProgress` counts pages made.
@@ -229,6 +244,8 @@ export class AskChat {
   private outstandingKey = "";
   /** What the empty thread's suggestions are for. */
   private emptyFor: SuggestionKind | null = null;
+  /** The answer being written, while its words come in. */
+  private partial: PartialAnswer | null = null;
   /** Each action row that changed the notebook, by its change's number. */
   private readonly changeRows = new Map<number, { item: HTMLElement; button: HTMLButtonElement }>();
   private unsubscribeChanges: (() => void) | null = null;
@@ -344,6 +361,8 @@ export class AskChat {
     this.unsubscribeChanges?.();
     this.unsubscribeChanges = null;
     this.keyboard.end();
+    this.partial?.stop();
+    this.partial = null;
     this.component?.unload();
     this.component = null;
     this.frame.content.empty();
@@ -927,6 +946,18 @@ export class AskChat {
       this.shownTexts = [];
     }
     const added = texts.length > this.shownTexts.length;
+    const outstanding = session.outstanding;
+    const key = outstanding
+      ? `${outstanding.question}|${outstanding.status}|${outstanding.error ?? ""}|${outstanding.permit?.title ?? ""}|${outstanding.partial ? "text" : ""}`
+      : "";
+    // Only more words of the answer: they go in where it is, and nothing else is drawn again.
+    if (!added && this.partial && outstanding?.partial && key === this.outstandingKey) {
+      this.partial.show(outstanding.partial);
+      return;
+    }
+    const streamed = this.partial !== null;
+    this.partial?.stop();
+    this.partial = null;
     // New turns go before the outstanding question, which is redrawn below.
     this.outstandingEl?.remove();
     this.outstandingEl = null;
@@ -960,18 +991,18 @@ export class AskChat {
       this.emptyFor = null;
     }
 
-    const outstanding = session.outstanding;
-    const key = outstanding
-      ? `${outstanding.question}|${outstanding.status}|${outstanding.error ?? ""}`
-      : "";
     if (outstanding) {
       const row = thread.createDiv({ cls: "goodobsidian-chat-outstanding" });
       this.questionRow(row, outstanding.question);
-      if (outstanding.error === undefined) this.pendingRow(row, outstanding.status);
-      else this.errorRow(row, outstanding.question, outstanding.error);
+      if (outstanding.permit) this.permitRow(row, outstanding.permit);
+      else if (outstanding.error === undefined) {
+        this.pendingRow(row, outstanding.status, outstanding.partial);
+      } else this.errorRow(row, outstanding.question, outstanding.error);
       this.outstandingEl = row;
     }
-    if (added && lastAnswer) this.scrollToAnswer(lastAnswer);
+    this.frame.grow?.(thread.scrollHeight - thread.clientHeight);
+    // One read while it was written stays where it is being read.
+    if (added && lastAnswer && !streamed) this.scrollToAnswer(lastAnswer);
     else if (key !== this.outstandingKey && outstanding) this.scrollToEnd();
     this.outstandingKey = key;
   }
@@ -1057,12 +1088,48 @@ export class AskChat {
   }
 
   /** Three bouncing dots, and what is happening when there is something to say. */
-  private pendingRow(parent: HTMLElement, status: string): void {
+  private pendingRow(parent: HTMLElement, status: string, partial?: string): void {
     const { body } = this.aiRow(parent);
+    if (partial && this.component) {
+      const text = body.createDiv({ cls: "goodobsidian-chat-markdown markdown-rendered" });
+      this.partial = new PartialAnswer(this.app, this.component, text, this.host.sourcePath, () => {
+        const thread = this.threadEl;
+        if (!thread) return;
+        this.frame.grow?.(thread.scrollHeight - thread.clientHeight);
+        // Its start stays in view: a long answer is read from the top.
+        const start = (this.outstandingEl ?? parent).offsetTop - 8;
+        if (thread.scrollTop < start) {
+          thread.scrollTop = Math.min(start, thread.scrollHeight - thread.clientHeight);
+        }
+      });
+      this.partial.show(partial);
+      if (!status) return;
+    }
     const typing = body.createDiv({ cls: "goodobsidian-chat-typing" });
     typing.setAttribute("aria-label", t("ai.ask.thinking"));
     for (let i = 0; i < 3; i++) typing.createSpan({ cls: "goodobsidian-chat-dot" });
     body.createDiv({ cls: "goodobsidian-chat-status", text: status });
+  }
+
+  /** What Ask AI wants to change, with the value now and the new one: nothing happens before the yes. */
+  private permitRow(parent: HTMLElement, permit: AskPermit): void {
+    const { body } = this.aiRow(parent);
+    const card = body.createDiv({ cls: "goodobsidian-chat-figure" });
+    card.setAttribute("role", "group");
+    card.setAttribute("aria-label", permit.title);
+    card.createDiv({ cls: "goodobsidian-chat-empty-title", text: permit.title });
+    card.createDiv({ text: t("ai.ask.permitChange", { from: permit.from, to: permit.to }) });
+    if (permit.line) {
+      card.createDiv({ cls: "goodobsidian-chat-status", text: permit.line });
+    }
+    const buttons = card.createDiv({ cls: "goodobsidian-chat-actions" });
+    const button = (cls: string, text: string, yes: boolean): void => {
+      buttons
+        .createEl("button", { cls, text })
+        .addEventListener("click", () => this.session.allow(yes));
+    };
+    button("mod-cta", t("ai.ask.permitYes"), true);
+    button("", t("ai.ask.permitNo"), false);
   }
 
   private errorRow(parent: HTMLElement, question: string, message: string): void {
@@ -1104,19 +1171,31 @@ export class AskChat {
       });
     }
     const text = body.createDiv({ cls: "goodobsidian-chat-markdown markdown-rendered" });
+    const pages = this.host.pages;
+    const { markdown: shown, links } = linksForChat(markdown);
+    const plain = withoutPageLinks(markdown);
     if (this.component) {
       void MarkdownRenderer.render(
         this.app,
-        markdown,
+        pages ? shown : plain,
         text,
         this.host.sourcePath,
         this.component,
       ).then(() => this.showDrawings(text));
     } else {
-      text.setText(markdown);
+      text.setText(plain);
     }
+    if (pages) showPageCards(body, pageCards(markdown), pages);
     // A note the answer links to (one it read, or one it wrote) opens in a tab beside the notebook.
     text.addEventListener("click", (event) => {
+      const any = (event.target as HTMLElement | null)?.closest("a");
+      const to = any?.getAttribute("data-href") ?? any?.getAttribute("href") ?? "";
+      const page = links[linkInChat(to)];
+      if (page) {
+        event.preventDefault();
+        pages?.open(page);
+        return;
+      }
       // A handbook link (finenotes_help) opens its tip or switch here, not through the system.
       const own = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
         'a[href^="obsidian://finenotes"]',
@@ -1140,20 +1219,22 @@ export class AskChat {
     setIcon(copy.createSpan(), "copy");
     copy.createSpan({ text: t("common.copy") });
     copy.addEventListener("click", () => {
-      void writeSystemText(markdown).then(
+      void writeSystemText(plain).then(
         () => new Notice(t("ai.ask.copied")),
         () => new Notice(t("ai.ask.clipboardFailed")),
       );
     });
 
-    const insert = actions.createEl("button", { cls: "goodobsidian-chat-action clickable-icon" });
-    setIcon(insert.createSpan(), "text-cursor-input");
-    insert.createSpan({ text: t("ai.ask.insertText") });
-    insert.addEventListener("click", () => {
-      if (this.host.insert(markdownToPlainText(markdown))) {
-        new Notice(t("ai.ask.insertedText"));
-      }
-    });
+    if (this.host.insert) {
+      const insert = actions.createEl("button", { cls: "goodobsidian-chat-action clickable-icon" });
+      setIcon(insert.createSpan(), "text-cursor-input");
+      insert.createSpan({ text: t("ai.ask.insertText") });
+      insert.addEventListener("click", () => {
+        if (this.host.insert?.(markdownToPlainText(plain))) {
+          new Notice(t("ai.ask.insertedText"));
+        }
+      });
+    }
 
     // What the answer cost, as a mark: the numbers behind it in its tooltip.
     const mark = this.host.showCost?.()
@@ -1193,13 +1274,14 @@ export class AskChat {
           src: `data:image/svg+xml;base64,${bytesToBase64(new TextEncoder().encode(svg))}`,
         },
       });
+      if (!this.host.insertDrawing) continue;
       const insert = figure.createEl("button", {
         cls: "goodobsidian-chat-action clickable-icon",
       });
       setIcon(insert.createSpan(), "image-plus");
       insert.createSpan({ text: t("ai.ask.insertDrawing") });
       insert.addEventListener("click", () => {
-        void this.host.insertDrawing(svg).then((placed) => {
+        void this.host.insertDrawing?.(svg).then((placed) => {
           if (placed) new Notice(t("ai.ask.insertedDrawing"));
         });
       });
@@ -1236,6 +1318,8 @@ export interface AskChatFrame {
   content: HTMLElement;
   keyboard: DialogKeyboard;
   layout: AskLayout;
+  /** Its text is `px` taller than there is room for: grow when it can. */
+  grow?: (px: number) => void;
   /** Show the same chat in the other layout. */
   switchLayout: () => void;
 }
