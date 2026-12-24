@@ -184,6 +184,8 @@ export const ai = {
   "ai.tool.makingPractice": "Making a practice page…",
   "ai.tool.marking": "Marking page {page}…",
   "ai.client.brokeOff": "the answer broke off",
+  "ai.client.stoppedAfter":
+    "What is listed above was done. The rest of the answer did not come: {message}",
   "ai.tool.listingLibrary": "Looking through your notebooks…",
   "ai.tool.makingNotebook": "Making the notebook “{title}”…",
   "ai.tool.lookingAtPapers": "Looking at your papers…",
@@ -191,8 +193,18 @@ export const ai = {
   "ai.ask.homeButton": "Ask AI about your notebooks",
   "ai.ask.homeConsentWhat":
     "your question, and what Ask AI looks up for it in your notebooks and notes, as text",
+  "ai.ask.folderConsentAction": "An overview of the folder “{folder}”",
+  "ai.ask.folderConsentWhat":
+    "the names of its notebooks, the first words of their pages, and what Ask AI looks up in that folder for your next questions, as text,",
   "ai.ask.homeLine": "Reads your notebooks and notes as text. Goes to {target}.",
+  "ai.ask.homeLineFolder": "Reads only what is in “{folder}”, as text. Goes to {target}.",
   "ai.ask.homeLineOff": "May not read your notebooks (Settings › AI). Goes to {target}.",
+  "ai.ask.homeReadTitle": "Let Ask AI read all your notebooks?",
+  "ai.ask.homeReadCloud":
+    "Ask AI on Home reads all your notebooks and notes in this vault and sends what it needs to {target}, using your API key. FineNotes asks this once. “Ask AI can read” in Settings › AI stays as it is for the Ask AI inside a notebook.",
+  "ai.ask.homeReadCustom":
+    "Ask AI on Home reads all your notebooks and notes in this vault and sends what it needs to {target}. Where it goes from there is up to whoever runs that server. FineNotes asks this once. “Ask AI can read” in Settings › AI stays as it is for the Ask AI inside a notebook.",
+  "ai.ask.homeReadYes": "Read and send",
   "ai.ask.homeEmpty": "Ask about all your notebooks",
   "ai.ask.homeEmptyOff": "Ask a question",
   "ai.ask.homeNothing": "there is nothing here that Ask AI can read",

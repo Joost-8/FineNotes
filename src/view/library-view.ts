@@ -3125,7 +3125,7 @@ export class LibraryView extends ItemView {
     if (!ai || !ask) return;
     const asked = ai.overviewAsked(folder);
     this.toggleAsk(true);
-    if (!ask.chat().about(asked, () => ai.overview(folder, asked)))
+    if (!ask.chat().about(folder, asked, () => ai.overview(folder, asked)))
       new Notice(t("notebooks.overview.busy"));
   }
 

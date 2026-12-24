@@ -1864,7 +1864,7 @@ export const notebooks = {
   "notebooks.order.lastEdited": "The {count} notebooks edited last",
   "notebooks.order.none": "No notebooks here that the AI may see",
   "notebooks.order.explain":
-    "The AI suggests better names, folders and page titles. You say yes or no to each one, and you can undo all of it.",
+    "The AI suggests better names, folders and page titles. You say yes or no to each one. Undo takes a run back, until Obsidian restarts.",
   "notebooks.order.pageTitles": "Titles for pages too",
   "notebooks.order.sends":
     "Sends the names of these notebooks and of your folders, and the first words of each page, to {target}.",
@@ -1899,6 +1899,9 @@ export const notebooks = {
   "notebooks.order.folderNotMade": "The folder {folder} could not be made.",
   "notebooks.order.folderGone": "The folder {folder} is not there any more.",
   "notebooks.suggest.name": "Suggest name",
+  "notebooks.suggest.sends": "Sends its first pages' text and your folder names to {target}",
+  "notebooks.suggest.sendsWhat":
+    "the notebook's name, the text of its first pages and the names of your folders",
   "notebooks.suggest.names": "Suggest {count} names",
   "notebooks.suggest.looking": "Looking…",
   "notebooks.suggest.nothing": "No better name found",

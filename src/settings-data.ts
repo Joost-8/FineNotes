@@ -272,6 +272,10 @@ export interface GoodObsidianSettings {
   cloudConsentGiven: boolean;
   /** The same agreement, given separately for the custom endpoint. */
   customConsentGiven: boolean;
+  /** Ask AI on Home may read the whole vault for a cloud service (`home-ask-consent.ts`). */
+  homeCloudConsentGiven: boolean;
+  /** The same agreement, given separately for the custom endpoint. */
+  homeCustomConsentGiven: boolean;
   /** Transcribe a page by itself once the ink has rested. */
   autoRecognize: boolean;
 
@@ -720,6 +724,8 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   askShowCost: false,
   cloudConsentGiven: false,
   customConsentGiven: false,
+  homeCloudConsentGiven: false,
+  homeCustomConsentGiven: false,
   autoRecognize: false,
   textStyle: { ...DEFAULT_TEXT_STYLE },
   textToolPinned: false,

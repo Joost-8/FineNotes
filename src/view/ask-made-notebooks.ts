@@ -19,7 +19,7 @@ import { type PaperWish, spanOf } from "../recognition/ask-paper";
 import { NO_LOOK, ToldWords, listObjects, objectsText } from "../recognition/ask-sight";
 import { errorMessage } from "../util/errors";
 import { giveOwnPapers, ownPaperMissing } from "./ask-page-tools";
-import { devicePagesFolderFor } from "./device-pages-files";
+import { filesOfNotebook, madeNotebookState } from "./ask-made-state";
 import { LibraryActions } from "./library-actions";
 import { editClosedNotebook, notebookIsOpen, readClosedNotebook } from "./notebook-transaction";
 import type { PaperEntry } from "../model/paper-library";
@@ -52,8 +52,8 @@ export interface MadeNotebooksHost {
 
 interface Made {
   path: string;
-  /** Its pages as Ask AI left them, as text. */
-  left: string;
+  /** The notebook as Ask AI left it (`ask-made-state.ts`); null when it could not be read then. */
+  left: string | null;
   /** Which of its states that is: an edit is taken back only from the state it made. */
   state: object;
 }
@@ -123,7 +123,7 @@ export class AskMadeNotebooks {
     if (!file) return failed("The notebook could not be made.");
     const entry: Made = {
       path: file.path,
-      left: pagesText(await this.read(file)),
+      left: await this.state(file).catch(() => null),
       state: {},
     };
     this.made.push(entry);
@@ -132,17 +132,30 @@ export class AskMadeNotebooks {
       answer,
       async () => {
         const now = this.file(entry);
-        if (now && (await this.notReady(entry, now))) return t("view.ask.undoNotebookUsed");
         if (!now) return t("view.ask.notebookGone");
-        gone = await this.keep(now);
-        await new LibraryActions(host.app, host.isNotebook, () => Promise.resolve(true)).trash([
-          { path: now.path, folder: false },
-        ]);
+        const kept = await this.keep(now);
+        // Looked at last, so that nothing written meanwhile goes with it. One that cannot
+        // be read whole throws here, and stays.
+        if (await this.notReady(entry, now)) return t("view.ask.undoNotebookUsed");
+        gone = kept;
+        const { app, isNotebook } = host;
+        const actions = new LibraryActions(app, isNotebook, () => Promise.resolve(true));
+        try {
+          await actions.trash([{ path: now.path, folder: false }]);
+        } catch (error) {
+          // Half of it may be gone: what went comes back.
+          await this.restore(kept);
+          const back = this.file(entry);
+          entry.left = back && (await this.state(back).catch(() => null));
+          throw error;
+        }
         return null;
       },
       async () => {
         if (this.file(entry)) return t("view.ask.redoNotebookTaken");
         await this.restore(gone);
+        const back = this.file(entry);
+        entry.left = back && (await this.state(back).catch(() => null));
         return null;
       },
     );
@@ -241,13 +254,19 @@ export class AskMadeNotebooks {
     return readClosedNotebook(this.host.app, file, this.host.paperWidth());
   }
 
-  /** Why Ask AI may not work in it now, or null. */
+  private state(file: TFile): Promise<string> {
+    const { app, isNotebook, paperWidth } = this.host;
+    return madeNotebookState(app, file, isNotebook, paperWidth());
+  }
+
+  /** Why Ask AI may not work in it now, or null; throws when it cannot be read. */
   private async notReady(entry: Made, file: TFile): Promise<string | null> {
     if (notebookIsOpen(this.host.app, file)) {
       return `${entry.path} is open: the user can ask there, in that notebook's own Ask AI.`;
     }
-    const now = pagesText(await this.read(file));
-    return now === entry.left
+    const now = await this.state(file);
+    // Opened while it was read: theirs too.
+    return now === entry.left && !notebookIsOpen(this.host.app, file)
       ? null
       : `The user has changed ${entry.path} since you made it, so it is theirs: leave it as it is.`;
   }
@@ -319,7 +338,8 @@ export class AskMadeNotebooks {
     try {
       const { app } = this.host;
       const out = await editClosedNotebook(app, file, this.host.paperWidth(), mutate);
-      entry.left = pagesText(await this.read(file));
+      // The edit is in: when it cannot be read back, nothing more is done in it.
+      entry.left = await this.state(file).catch(() => null);
       return out;
     } catch (error) {
       return errorMessage(error);
@@ -327,25 +347,24 @@ export class AskMadeNotebooks {
   }
 
   /** Every file of the notebook, to put back when its undo is undone. */
-  private async keep(file: TFile): Promise<{ path: string; bytes: ArrayBuffer }[]> {
-    const { app } = this.host;
-    const unit = new LibraryActions(app, this.host.isNotebook).unit(file.path);
-    const pages = devicePagesFolderFor(app, file);
-    const files =
-      unit !== file.path
-        ? app.vault.getFiles().filter((f) => f.path.startsWith(`${unit}/`))
-        : [file, ...(pages?.children ?? []).filter((f): f is TFile => f instanceof TFile)];
+  private keep(file: TFile): Promise<{ path: string; bytes: ArrayBuffer }[]> {
+    const { app, isNotebook } = this.host;
     return Promise.all(
-      files.map(async (f) => ({ path: f.path, bytes: await app.vault.readBinary(f) })),
+      filesOfNotebook(app, file, isNotebook).files.map(async (f) => ({
+        path: f.path,
+        bytes: await app.vault.readBinary(f),
+      })),
     );
   }
 
+  /** Puts back those of `files` that are not there. */
   private async restore(files: readonly { path: string; bytes: ArrayBuffer }[]): Promise<void> {
     const { vault } = this.host.app;
     // The notebook's own note last: its pages are there when it is first read.
     for (const { path, bytes } of [...files].sort(
       (a, b) => Number(this.has(a.path)) - Number(this.has(b.path)),
     )) {
+      if (vault.getAbstractFileByPath(path)) continue;
       const parts = path.split("/").slice(0, -1);
       for (let n = 1; n <= parts.length; n++) {
         const folder = parts.slice(0, n).join("/");
@@ -356,9 +375,4 @@ export class AskMadeNotebooks {
       await vault.createBinary(path, bytes);
     }
   }
-}
-
-/** A notebook's pages as text, to see whether anything changed. */
-function pagesText(doc: InkDocument): string {
-  return JSON.stringify(doc.pages);
 }

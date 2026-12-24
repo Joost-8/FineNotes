@@ -511,7 +511,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "settings",
     title: "Ask AI can read (other notes)",
     words: "ask ai reach, vault access, read other notes, context, folder, whole vault, privacy ai",
-    what: "Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent.",
+    what: "Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent. Ask AI on Home reads all notebooks and asks for that separately, once.",
     where: "Settings › AI › Ask AI can read. Also the folder button at the top of the Ask AI chat.",
     settings: ["askVaultScope"],
   },
@@ -3401,7 +3401,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Suggest a name for an imported notebook",
     words: "suggest name, rename import, name a scan, AI name, title for imported PDF",
-    what: 'After an import, the notebook\'s card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. Nothing changes until you tap the tick; the cross drops it, and Undo takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.',
+    what: 'After an import, the notebook\'s card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. The card says that the text of those pages and your folder names are sent, and to which service. Nothing changes until you tap the tick; the cross drops it, and Undo in the message takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.',
     where:
       "Home › the card of a notebook you just imported › Suggest name. Needs an AI service (Settings › AI).",
   },
@@ -3411,7 +3411,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Put notebooks in order with AI",
     words:
       "put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up",
-    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later.",
+    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later: it goes back up to ten times, and only until Obsidian restarts.",
     where:
       "Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).",
   },
@@ -3421,7 +3421,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "What's in here? (an overview of a folder)",
     words:
       "what's in here, folder overview, summarise folder, summarize folder, summary of notebooks, what is in this folder",
-    what: "Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on.",
+    what: "Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on. That chat reads this folder and its subfolders only; a new chat looks through all notebooks.",
     where:
       "Home › right-click a folder (or its ⌄) › What's in here?. Needs an AI service (Settings › AI).",
   },
@@ -3522,9 +3522,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "ai",
     title: "Ask before sending anything (one-time consent)",
     words: "privacy, consent, permission, send to cloud, data, what is sent, gdpr, offline",
-    what: 'The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately.',
+    what: 'The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately. Ask AI on Home asks a question of its own before it reads all your notebooks.',
     where: "Appears automatically the first time you use Ask, transcription or similar.",
-    settings: ["cloudConsentGiven", "customConsentGiven"],
+    settings: [
+      "cloudConsentGiven",
+      "customConsentGiven",
+      "homeCloudConsentGiven",
+      "homeCustomConsentGiven",
+    ],
   },
   {
     id: "askAi",
@@ -3653,7 +3658,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Ask AI on Home, over all your notebooks",
     words:
       "ask all notebooks, search all notes, home chat, which notebook, find in my notes, library chat",
-    what: 'A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. It reads nothing when "Ask AI can read" is "This notebook only".',
+    what: 'A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. Before it reads them for the first time it asks "Let Ask AI read all your notebooks?", once for cloud services and once for your own server; it does not ask when "Ask AI can read" is "The whole vault", and reads nothing when that is "This notebook only".',
     where: "Home › the sparkles button beside the search (shown once an AI service is set up).",
     notes: 'needs a key. Its chats are kept in an "AI chats" folder at the top of your files.',
   },

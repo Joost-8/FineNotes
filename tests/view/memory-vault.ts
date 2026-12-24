@@ -113,6 +113,13 @@ export function memoryVault(paths: string[]) {
       },
       cachedRead: async (f: TFile) => texts.get(f.path) ?? "",
       read: async (f: TFile) => texts.get(f.path) ?? "",
+      readBinary: async (f: TFile) => new TextEncoder().encode(texts.get(f.path) ?? "").buffer,
+      createBinary: async (path: string, bytes: ArrayBuffer) => {
+        if (nodes.has(path)) throw new Error(`exists: ${path}`);
+        const made = file(path, new TextDecoder().decode(bytes));
+        emit("create", made);
+        return made;
+      },
     },
     fileManager: {
       renameFile: async (node: Node, to: string) => {

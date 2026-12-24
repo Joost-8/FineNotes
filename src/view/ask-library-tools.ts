@@ -27,6 +27,7 @@ import {
   docText,
   freeNotePath,
   inScope,
+  insideFolder,
   isSyncConflict,
   isTranscriptFile,
   linkedNotesText,
@@ -76,6 +77,8 @@ export interface AskLibraryHost {
   /** The open notebook's path; "" on Home. */
   notebook: () => string;
   scope: () => AskVaultScope;
+  /** The folder a chat without a notebook keeps to, when it is about one. */
+  within?: () => string | null;
   /** Asks the user in the chat; false when they say no. */
   permit: (question: AskPermit) => Promise<boolean>;
 }
@@ -165,6 +168,12 @@ export class AskLibraryTools {
     return file !== null && this.host.plugin.isInkFile(file);
   }
 
+  /** What the lookups' reach is reckoned from: the open notebook, or the folder the chat is about. */
+  private from(): string {
+    const within = this.host.within?.() ?? null;
+    return within === null ? this.host.notebook() : insideFolder(within);
+  }
+
   /** `search_vault`, `read_note` and `linked_notes`: the notes the settings let Ask AI read, as text. */
   private async readVault(
     call: Extract<AskToolCall, { tool: "search_vault" | "read_note" | "linked_notes" }>,
@@ -181,9 +190,10 @@ export class AskLibraryTools {
       (file) => this.host.plugin.isInkFile(file),
       (file) => readClosedNotebook(app, file, this.host.plugin.settings.paperWidth),
     );
-    const docs = await this.source.docs(notebook, scope);
+    const from = this.from();
+    const docs = await this.source.docs(from, scope);
     if (call.tool === "search_vault") {
-      return { text: vaultSearchText(docs, call.query, scopeText(notebook, scope)) };
+      return { text: vaultSearchText(docs, call.query, scopeText(from, scope)) };
     }
     const found = resolveNotePath(
       call.path,
@@ -266,10 +276,11 @@ export class AskLibraryTools {
     const scope = this.host.scope();
     const notebook = this.host.notebook();
     if (scope === "off") return failed(VAULT_OFF_TEXT);
-    const top = scope === "vault" ? "" : scopeFolder(notebook);
+    const from = this.from();
+    const top = scope === "vault" ? "" : scopeFolder(from);
     const path = asked || top;
     if (top && path !== top && !path.startsWith(`${top}/`)) {
-      return failed(`You may read only ${scopeText(notebook, scope)}.`);
+      return failed(`You may read only ${scopeText(from, scope)}.`);
     }
     const folder = path ? vault.getFolderByPath(path) : vault.getRoot();
     if (!folder) return failed(`There is no folder “${path}”.`);

@@ -406,6 +406,39 @@ export interface AskAnswer {
   usage?: AskUsage;
 }
 
+/** What an answer has done so far, filled in as it goes. */
+type AskProgress = Required<Pick<AskAnswer, "actions" | "notes" | "changes">> & {
+  usage?: AskUsage;
+};
+
+type AskWithToolsOptions = Parameters<typeof answerWithTools>[3];
+
+/**
+ * {@link answerWithTools}, and when it fails after something was done, that
+ * as the answer, with why the rest did not come: what was done stays in the
+ * chat with its undo, and the model knows of it. It throws only while
+ * nothing was done, so asking again never does a thing twice.
+ */
+export async function askAiWithTools(
+  config: AiVendorConfig,
+  system: string,
+  turns: readonly ChatTurn[],
+  options: AskWithToolsOptions,
+): Promise<AskAnswer> {
+  const sofar: AskProgress = { actions: [], notes: [], changes: [] };
+  try {
+    return await answerWithTools(config, system, turns, options, sofar);
+  } catch (error) {
+    if (sofar.actions.length === 0) throw error;
+    const vars = { message: errorMessage(error) };
+    return {
+      ...sofar,
+      text: `${sofar.notes.join("\n")}\n\n${english("ai.client.stoppedAfter", vars)}`,
+      shown: t("ai.client.stoppedAfter", vars),
+    };
+  }
+}
+
 /**
  * One answer with the notebook tools (`ask-tools.ts`), from any vendor in
  * its own format (`ask-tool-dialects.ts`): the
@@ -418,7 +451,7 @@ export interface AskAnswer {
  * reply passed back exactly as it came (its thinking and tool calls
  * included) and the results after it.
  */
-export async function askAiWithTools(
+async function answerWithTools(
   config: AiVendorConfig,
   system: string,
   turns: readonly ChatTurn[],
@@ -431,6 +464,7 @@ export async function askAiWithTools(
     /** The tools it has; every one of the notebook's unless given. The same all through a chat. */
     tools?: readonly AskToolDef[];
   },
+  sofar: AskProgress,
 ): Promise<AskAnswer> {
   assertConfigured(config);
   const tools = options.tools ?? ASK_TOOLS;
@@ -450,9 +484,7 @@ export async function askAiWithTools(
   const dialect = TOOL_DIALECTS[VENDORS[config.vendor].dialect];
   const label = targetLabel(config);
   const more: unknown[] = [];
-  const actions: string[] = [];
-  const notes: string[] = [];
-  const changes: Array<number | null> = [];
+  const { actions, notes, changes } = sofar;
   let usage = emptyUsage(config.vendor, model.trim() || defaultModelFor(config.vendor));
   for (let round = 0; ; round++) {
     // Out of rounds: answer now, with what has been found.
@@ -476,6 +508,7 @@ export async function askAiWithTools(
       json = await sendVendorRequest(config, send);
     }
     usage = addReplyUsage(usage, VENDORS[config.vendor].dialect, json);
+    sofar.usage = usage;
     const refusal = extractRefusal(config.vendor, json);
     if (refusal) throw new Error(t("ai.client.refusal", { label, reason: refusal }));
     const uses = dialect.calls(json);

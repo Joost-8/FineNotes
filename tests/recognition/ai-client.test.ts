@@ -201,6 +201,42 @@ describe("askAiWithTools", () => {
     ]);
   });
 
+  it("keeps what was done when a later round fails, with why it stopped", async () => {
+    const add = {
+      content: [
+        { type: "tool_use", id: "t2", name: "add_text_box", input: { page: 3, text: "Note" } },
+      ],
+      stop_reason: "tool_use",
+    };
+    const ask = (run: () => Promise<{ text: string; done?: string; change?: number }>) =>
+      askAiWithTools(anthropic, "", question, {
+        totalPages: () => 9,
+        run,
+        onStatus: () => undefined,
+      });
+    const replies = () => {
+      const all = [response(200, add), response(500, { error: { message: "overloaded" } })];
+      answer = () => Promise.resolve(all.shift() as RequestUrlResponse);
+    };
+    replies();
+    const result = await ask(() =>
+      Promise.resolve({ text: "Added t1.", done: "Added a text box on page 3", change: 7 }),
+    );
+    expect(result).toMatchObject({
+      actions: ["Added a text box on page 3"],
+      notes: ["Added t1."],
+      changes: [7],
+    });
+    expect(result.shown).toMatch(/^What is listed above was done\. .*overloaded/);
+    // The model is told too, so going on does not do it again.
+    expect(result.text).toContain("Added t1.");
+    // Nothing done: it fails, and may be asked again whole.
+    replies();
+    await expect(ask(() => Promise.resolve({ text: "Page 3 of 9." }))).rejects.toThrow(
+      "overloaded",
+    );
+  });
+
   it("makes Claude answer once the rounds run out", async () => {
     answer = () => {
       const last = sent.length > ASK_MAX_TOOL_ROUNDS;

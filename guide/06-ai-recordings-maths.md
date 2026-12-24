@@ -72,10 +72,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Ask before sending anything (one-time consent)
 
 - **Id:** `aiConsent`
-- **What:** The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately.
+- **What:** The first AI action that would send pages, audio or a question asks "Send to a cloud AI service?" (or the self-hosted variant). After you agree once per vault, later AI actions you start send without asking. Nothing is sent unless you start it. Cloud services and your own endpoint are agreed to separately. Ask AI on Home asks a question of its own before it reads all your notebooks.
 - **Where:** Appears automatically the first time you use Ask, transcription or similar.
 - **Words:** privacy, consent, permission, send to cloud, data, what is sent, gdpr, offline
-- **Settings:** `cloudConsentGiven`, `customConsentGiven`
+- **Settings:** `cloudConsentGiven`, `customConsentGiven`, `homeCloudConsentGiven`, `homeCustomConsentGiven`
 
 ### Ask AI about your notes (chat)
 
@@ -177,7 +177,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Ask AI on Home, over all your notebooks
 
 - **Id:** `askHome`
-- **What:** A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. It reads nothing when "Ask AI can read" is "This notebook only".
+- **What:** A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. Before it reads them for the first time it asks "Let Ask AI read all your notebooks?", once for cloud services and once for your own server; it does not ask when "Ask AI can read" is "The whole vault", and reads nothing when that is "This notebook only".
 - **Where:** Home › the sparkles button beside the search (shown once an AI service is set up).
 - **Notes:** needs a key. Its chats are kept in an "AI chats" folder at the top of your files.
 - **Words:** ask all notebooks, search all notes, home chat, which notebook, find in my notes, library chat

@@ -116,7 +116,7 @@ export class ImportSuggest {
     const files = this.offer(file);
     if (files.length > 1) return this.openOrder(files);
     if (this.stateOf(file).kind === "asking") return;
-    const ask = await this.ai.agree(t("notebooks.suggest.name"));
+    const ask = await this.ai.agree(t("notebooks.suggest.name"), t("notebooks.suggest.sendsWhat"));
     if (!ask) return;
     this.set(file, { kind: "asking" });
     try {
@@ -205,6 +205,12 @@ export class ImportSuggest {
           : t("notebooks.suggest.name"),
     });
     button.addEventListener("click", () => void this.ask(file));
+    // For several, the dialog that opens says it.
+    if (count > 1) return;
+    el.createDiv({
+      cls: "goodobsidian-library-suggest-said",
+      text: t("notebooks.suggest.sends", { target: this.ai.target() }),
+    });
   }
 
   private paintSuggested(el: HTMLElement, file: string, one: OneNotebook): void {

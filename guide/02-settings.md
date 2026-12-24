@@ -296,7 +296,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Ask AI can read (other notes)
 
 - **Id:** `settingAskReach`
-- **What:** Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent.
+- **What:** Which other notes Ask AI may search and read: This notebook only, This notebook's folder (default, with its subfolders), or The whole vault. Search runs on the device; only what it reads is sent. Ask AI on Home reads all notebooks and asks for that separately, once.
 - **Where:** Settings › AI › Ask AI can read. Also the folder button at the top of the Ask AI chat.
 - **Words:** ask ai reach, vault access, read other notes, context, folder, whole vault, privacy ai
 - **Settings:** `askVaultScope`
