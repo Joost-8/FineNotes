@@ -10,6 +10,7 @@ import { VIEW_TYPE_INK } from "../constants";
 import { t } from "../i18n/translate";
 import type GoodObsidianPlugin from "../main";
 import type { InkDocument, Page } from "../model/document";
+import { nearbyTarget, relinkDocument } from "../model/moved-files";
 import { stripInkSuffix } from "../model/new-notebook";
 import type { PageLink } from "../recognition/ask-page-links";
 import { type Area, NO_LOOK, ToldWords, findSpot, listObjects } from "../recognition/ask-sight";
@@ -162,7 +163,13 @@ export class AskPageCards implements PageCards {
   private document(file: TFile): Promise<InkDocument> {
     const kept = this.read.get(file.path);
     if (kept && Date.now() - kept.at < KEEP_MS) return kept.doc;
-    const doc = readClosedNotebook(this.app, file, this.plugin.settings.paperWidth);
+    const { vault } = this.app;
+    const exists = (path: string): boolean => vault.getAbstractFileByPath(path) !== null;
+    const doc = readClosedNotebook(this.app, file, this.plugin.settings.paperWidth).then((read) => {
+      // Just moved with its files: its pages may still name the PDF where it was. Only for the picture.
+      relinkDocument(read, (path) => nearbyTarget(file.path, exists, path));
+      return read;
+    });
     this.read.set(file.path, { at: Date.now(), doc });
     window.setTimeout(() => {
       if (this.read.get(file.path)?.doc === doc) this.read.delete(file.path);
