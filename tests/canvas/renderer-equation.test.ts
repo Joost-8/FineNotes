@@ -142,6 +142,32 @@ describe("an equation on a page", () => {
     expect(log.lines.some((l) => l.startsWith("wet fillText"))).toBe(true);
   });
 
+  it("shares the layer with a dragged copy of a note, whose text comes with it", () => {
+    const doc = emptyDocument(400);
+    const r = renderer();
+    r.renderDocument(doc, false);
+    const note = { id: "c1", path: "", x: 10, y: 10, w: 200, h: 200, sticky: { color: "#fff59d" } };
+    const text = {
+      id: "c2",
+      x: 20,
+      y: 20,
+      w: 150,
+      text: "carried",
+      fontSize: 16,
+      color: "#000000",
+    };
+    const words = () => log.lines.some((l) => l.includes("carried"));
+    const draw = (texts?: Array<typeof text & { onSticky: string }>) => {
+      log.lines.length = 0;
+      const none = undefined;
+      r.renderSelectionDraft(0, [], [note], 5, 5, false, none, none, [], [], false, [], texts);
+    };
+    draw();
+    expect(words()).toBe(false);
+    draw([{ ...text, onSticky: "c1" }]);
+    expect(words()).toBe(true);
+  });
+
   it("is painted in a night page's colours", () => {
     const ctx = log.canvas("night").getContext("2d")!;
     paintEquation(ctx, page().equations![0], true);

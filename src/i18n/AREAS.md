@@ -109,7 +109,7 @@ An area's agent edits only these files plus src/i18n/en/<area>.ts.
 ## view (13)
 
 - src/model/contents.ts
-- src/view/comment-modal.ts
+- src/view/comment-layer.ts
 - src/view/contents-title-modal.ts
 - src/view/ink-text-modal.ts
 - src/view/ink-view.ts

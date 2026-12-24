@@ -22,6 +22,11 @@ extracted from the matching section of this file by `release.yml`.
 - **The Ask AI window folds away** to a small pill, and grows a little for a long answer.
 - **Flashcards.** Every notebook can have them: ⋯ › Flashcards. Write a question and its answer, and FineNotes asks it again just before you would forget it. Home shows how many cards are due today. The cards are a Markdown file beside the notebook, in the form the Spaced Repetition plugin reads.
 - **Make with AI**: flashcards, a study guide or both from the pages you choose, with your own AI service. You check the cards before they are saved; the study guide goes on new pages after your last one.
+### Changed
+
+- **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
+- **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
+- **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. Each thing lands whole on the page it is dropped on.
 
 ### Fixed
 

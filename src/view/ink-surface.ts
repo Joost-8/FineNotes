@@ -81,6 +81,7 @@ import {
   tableLayoutOf,
 } from "../canvas/renderer";
 import { GraphExplorer } from "./graph-explore";
+import { CommentLayer } from "./comment-layer";
 import { FloatingWindow } from "./floating-window";
 import { type PageFilter, filterSteps, pageStepFrom } from "../model/page-step";
 import { pageTabs } from "../model/page-tabs";
@@ -474,7 +475,6 @@ import {
   pdfFrameOf,
   strokeBounds,
   strokeCount,
-  type PageComment,
 } from "../model/document";
 import {
   type TextLayout,
@@ -569,7 +569,6 @@ import {
   ScaleElements,
   TranslateElements,
   copyElements,
-  elementsOnPage,
   isEmptySelection,
   reorientPoint,
   reorientPoints,
@@ -739,6 +738,22 @@ import {
   turnFrame,
   turnPoint,
 } from "../canvas/selection-turn";
+import {
+  type GroupSelection,
+  type PagePart,
+  type SpreadMotion,
+  gatherSelection,
+  isSpread,
+  loopOn,
+  mapParts,
+  moveSpread,
+  pagesUnderLoop,
+  partOffset,
+  partsCommand,
+  partsOf,
+  selectionOf,
+  selectionStillOn,
+} from "../canvas/spread-selection";
 import {
   type BarrelAction,
   type PressContext,
@@ -1407,10 +1422,8 @@ export interface InkSurfaceCallbacks {
   onOpenLink?: (target: string) => void;
   /** A tap on a page whose PDF stayed locked: true when it asks for the password again. */
   onTapLockedPdf?: (path: string) => boolean;
-  /** A comment's marker was tapped (`anchor` is the marker). */
-  onTapComment?: (index: number, comment: PageComment, anchor: HTMLElement) => void;
-  /** The press menu's Comment: pin a new comment at page point `at` of page `index`. */
-  onAddComment?: (index: number, at: { x: number; y: number }) => void;
+  /** Comments open and can be added; asked before a new one, it says why when not. */
+  canComment?: () => boolean;
   /**
    * A finger tapped a `[[link]]` written by hand and found on the device:
    * the host offers to link those strokes to `target`.
@@ -1914,11 +1927,6 @@ const NO_GRAPHS: ReadonlySet<GraphElement> = new Set();
 const NO_EQUATIONS: ReadonlySet<EquationElement> = new Set();
 const NO_CONNECTORS: ReadonlySet<string> = new Set();
 
-/** A lasso selection: strokes, images and text boxes on one page, held by identity. */
-interface GroupSelection extends ElementLists {
-  pageId: string;
-}
-
 /**
  * A lasso selection being dragged by its frame, from pointerdown to lift:
  * moved by its body, resized by a corner handle, or turned by its knob. The
@@ -1968,6 +1976,8 @@ interface GroupDrag {
   screen?: Pt;
   /** The connectors joined to the selection's shapes, drawn on the wet layer while it moves. */
   connectors?: Set<string>;
+  /** Of a selection over several pages: all of it in its home page's space, to draw it by. */
+  gathered?: ElementLists;
   /**
    * What a move lines up with (`canvas/align-snap.ts`): the bounds of the
    * page's shapes and objects outside the selection, found once when the
@@ -2941,11 +2951,8 @@ export class InkSurface {
   /** A lock badge on each locked picture, shown only while the lasso is the tool. */
   private readonly lockBadgesEl: HTMLElement;
   private readonly lockBadges: HTMLElement[] = [];
-  /** A marker on each comment pinned to a page; a tap opens it (`onTapComment`). */
-  private readonly commentMarkersEl: HTMLElement;
-  private readonly commentMarkers: HTMLButtonElement[] = [];
-  /** What each marker in the pool stands for now: its page and comment. */
-  private commentTargets: Array<{ index: number; comment: PageComment }> = [];
+  /** The comments' markers, and the card a tap on one opens. */
+  private readonly comments: CommentLayer;
   /** The named regions' frames, shown while the lasso is the tool (discussion #167). */
   private readonly regionFrames: RegionFrames;
   /** The by-line lasso's insert-space markers: a column per block of lines per page. */
@@ -3403,9 +3410,7 @@ export class InkSurface {
     // A lock badge on each locked picture, under the selection chrome. The
     // badges take no presses: a tap-and-hold on the picture reaches the page.
     this.lockBadgesEl = this.paperEl.createDiv({ cls: "goodobsidian-lock-badges is-hidden" });
-    this.commentMarkersEl = this.paperEl.createDiv({
-      cls: "goodobsidian-comment-markers is-hidden",
-    });
+    this.comments = this.createComments();
     // A chip on each snippet from a PDF's slide; a tap on it opens the slide.
     this.slideDots = new SlideDots(
       this.paperEl,
@@ -3889,6 +3894,7 @@ export class InkSurface {
    * host's to remove.
    */
   destroy(): void {
+    this.comments.destroy();
     this.clearLaser();
     this.heldInput?.destroy();
     this.heldInput = null;
@@ -4138,6 +4144,7 @@ export class InkSurface {
 
   /** End everything under way that belongs to the session shown, before a swap. */
   private interruptForSwap(): void {
+    this.leaveComments();
     // A lasso round nothing is of the page going away (a snippet's drag outlives it).
     this.dropEmptyLasso();
     this.clearLaser();
@@ -6915,6 +6922,7 @@ export class InkSurface {
         ? (this.cssW - paperWidth) / 2
         : -x;
     this.paperEl.setCssStyles({ transform: `translate(${this.offsetX}px, ${-y}px)` });
+    this.comments?.moved();
     // A board's insert-space column stays at the view's edge as it scrolls.
     if (this.board && this.toolState.tool === "select") this.syncSpaceHandles();
     this.viewport = { scrollY: y / scale, scale, width: this.pageLayout.width };
@@ -10135,6 +10143,7 @@ export class InkSurface {
    * finding the page — and then the tool in use takes the gesture over.
    */
   private penDown(sample: PointerSample): void {
+    this.comments.close();
     if (this.gestureTool() !== "select") this.flushPendingLasso();
     this.dropEmptyLasso();
     this.penAt = sample;
@@ -13465,8 +13474,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * page, or with the pages joined every page, so a shape can run over the
    * join (and is stored on each page it reaches, as ink is).
    */
-  private shapeRoom(box: PageBox): Bounds {
-    const boxes = this.joined && !this.board ? this.pageLayout.boxes : [box];
+  private shapeRoom(box: PageBox, allPages = this.joined && !this.board): Bounds {
+    const boxes = allPages ? shownBoxes(this.pageLayout) : [box];
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
@@ -14600,7 +14609,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return;
     this.clearSelection();
     this.deselectImage();
-    const room = this.joined && !this.board ? this.shapeRoom(box) : undefined;
+    const room = this.lassoRoom(box);
     const path = new LassoPath(box, LASSO_SPACING_PX / this.gestureScale, undefined, room);
     path.add(local);
     let mode = lassoModeFor(this.toolState);
@@ -14977,8 +14986,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return span ? spanOutline(lasso.lines[span.block], span) : [];
     }
     if (lasso.mode !== "rect") return lasso.path.points;
-    const room = this.joined && !this.board ? this.shapeRoom(lasso.box) : undefined;
-    return rectLoop(lasso.origin, lasso.to, lasso.box, room);
+    return rectLoop(lasso.origin, lasso.to, lasso.box, this.lassoRoom(lasso.box));
+  }
+
+  /** Where a loop begun on `box` may go: over every page, but a PDF tab's area stays on its own. */
+  private lassoRoom(box: PageBox): Bounds | undefined {
+    if (this.board || (this.snippetsOn && !this.joined)) return undefined;
+    return this.shapeRoom(box, true);
   }
 
   /**
@@ -15223,7 +15237,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.selectInside(lasso.box, loop, lasso.mode);
     const made = this.liveSelection();
     const picked = made ? this.groupBounds(made) : null;
-    if (made && picked && b) this.selectionArea = { pageId: made.pageId, loop: { ...b }, picked };
+    if (
+      made &&
+      made.pageId === this.pageAt(lasso.box.index)?.id &&
+      !isSpread(made) &&
+      picked &&
+      b
+    ) {
+      this.selectionArea = { pageId: made.pageId, loop: this.onSheet(lasso.box, b), picked };
+    }
     if (!made) {
       // A lone picture or sticky note is selected as a picture, with its own bar.
       if (this.liveImageSelection()) return;
@@ -15231,7 +15253,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.showEmptyLasso(lasso.box, lasso.mode === "rect" ? loop : smoothPath(loop), lasso.to);
       return;
     }
-    if (lasso.mode !== "rect") this.keepOutline(smoothPath(this.lassoLoop(lasso)));
+    if (lasso.mode !== "rect") {
+      const home = this.boxForPage(made.pageId) ?? lasso.box;
+      this.keepOutline(smoothPath(loopOn(loop, lasso.box, home)));
+    }
+  }
+
+  /** `b` as far as it lies on the page: what a picture of a loop that ran past the edge takes. */
+  private onSheet(box: PageBox, b: Bounds): Bounds {
+    if (this.joined || this.board) return { ...b };
+    return {
+      minX: clamp(b.minX, 0, box.width),
+      minY: clamp(b.minY, 0, box.height),
+      maxX: clamp(b.maxX, 0, box.width),
+      maxY: clamp(b.maxY, 0, box.height),
+    };
   }
 
   /**
@@ -15243,8 +15279,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private showEmptyLasso(box: PageBox, loop: readonly number[], end: Pt): void {
     this.dropEmptyLasso();
-    const bounds = polygonOf(loop)?.bounds;
-    if (!bounds || loop.length < 6) return;
+    const reach = polygonOf(loop)?.bounds;
+    if (!reach || loop.length < 6) return;
+    const bounds = this.onSheet(box, reach);
     const scale = this.unitScale;
     const el = this.selectionUiEl.createDiv({ cls: "goodobsidian-empty-lasso" });
     const svg = activeDocument.createElementNS(SVG_NS, "svg");
@@ -15524,38 +15561,45 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncSelectionOverlay();
   }
 
-  /** Select what the lasso encloses on its page, as far as its switches allow. */
+  /** Select what the lasso encloses, on every page it reaches, as far as its switches allow. */
   private selectInside(box: PageBox, loop: readonly number[], mode?: LassoMode): void {
     const page = this.pageAt(box.index);
+    const area = polygonOf(loop)?.bounds;
     if (!page) return;
     // A new selection: what an earlier one picked up and left unused goes back.
     this.clearSelection();
     const lists = this.lassoed(page, loop);
-    let picked: MoveToPage | null = null;
-    // With the pages joined a loop may reach over the join: what it encloses
-    // on the page beside this one comes onto this page (nothing moves on
-    // screen), as part of whatever the selection does next.
-    if (this.joined && !this.board && !this.callbacks.isLocked?.(true)) {
-      for (const other of this.eraseTargets(box)) {
-        if (other === box) continue;
-        const otherPage = this.pageAt(other.index);
-        if (!otherPage) continue;
-        const moved = loop.map((v, i) => v + (i % 2 === 0 ? box.x - other.x : box.y - other.y));
-        const found = this.lassoed(otherPage, moved);
-        if (isEmptySelection(found)) continue;
-        picked = this.pickUpOverJoin(other, otherPage, box, page, found);
-        lists.strokes.push(...picked.movedOf("strokes"));
-        lists.images.push(...picked.movedOf("images"));
-        lists.textBoxes.push(...picked.movedOf("textBoxes"));
-        (lists.tables ??= []).push(...picked.movedOf("tables"));
-        (lists.graphs ??= []).push(...picked.movedOf("graphs"));
-        (lists.equations ??= []).push(...picked.movedOf("equations"));
-      }
+    const boxes =
+      this.board || !area ? [] : pagesUnderLoop(this.pageLayout.boxes, box, area, this.joined);
+    const found = boxes.flatMap((other) => {
+      const otherPage = this.pageAt(other.index);
+      const there = otherPage && this.lassoed(otherPage, loopOn(loop, box, other));
+      return there && !isEmptySelection(there) ? [{ box: other, page: otherPage, there }] : [];
+    });
+    // With the pages apart, each thing stays on its own page.
+    if (!this.joined || this.callbacks.isLocked?.(true)) {
+      const parts = [{ pageId: page.id, ...lists }];
+      for (const each of found) parts.push({ pageId: each.page.id, ...each.there });
+      this.selectParts(parts, { mode });
+      return;
+    }
+    // Joined, what it encloses on the other pages comes onto this one
+    // (nothing moves on screen), as part of whatever the selection does next.
+    const picked = found.map((each) =>
+      this.pickUpOverJoin(each.box, each.page, box, page, each.there),
+    );
+    for (const move of picked) {
+      lists.strokes.push(...move.movedOf("strokes"));
+      lists.images.push(...move.movedOf("images"));
+      lists.textBoxes.push(...move.movedOf("textBoxes"));
+      (lists.tables ??= []).push(...move.movedOf("tables"));
+      (lists.graphs ??= []).push(...move.movedOf("graphs"));
+      (lists.equations ??= []).push(...move.movedOf("equations"));
     }
     this.select(page.id, lists, { mode });
     // Kept to take back if the selection goes unused (`dropPickUp`).
-    if (picked && (this.selection || this.imageSel)) this.pickUp = picked;
-    else if (picked) this.dropPickUpOf(picked);
+    if (this.selection || this.imageSel) this.pickUp = picked;
+    else this.dropPickUpOf(picked);
   }
 
   /**
@@ -15590,28 +15634,30 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return move;
   }
 
-  /** The last pick-up over a join, while it may still be taken back unused. */
-  private pickUp: MoveToPage | null = null;
+  /** The last pick-up over joins, a move for each page, while it may still be taken back unused. */
+  private pickUp: readonly MoveToPage[] | null = null;
 
   /**
    * The selection was let go: if nothing was done with what a lasso picked
    * up over a join, put it back on its page, leaving no step behind.
    */
   private dropPickUp(): void {
-    const move = this.pickUp;
+    const moves = this.pickUp;
     this.pickUp = null;
-    if (move) this.dropPickUpOf(move);
+    if (moves) this.dropPickUpOf(moves);
   }
 
-  /** Take back pick-up `move` if it is still the newest step, unused. */
-  private dropPickUpOf(move: MoveToPage): void {
-    if (!this.history.isLatest(move)) return;
-    if (!this.history.withdraw(this.doc, move)) return;
-    this.strokeIndex.refreshPages(this.doc.pages, [move.fromPageId, move.toPageId]);
+  /** Take back pick-up `moves` if they are still the newest step (they joined into one), unused. */
+  private dropPickUpOf(moves: readonly MoveToPage[]): void {
+    const last = moves[moves.length - 1];
+    if (!last || !this.history.isLatest(last)) return;
+    if (!this.history.withdraw(this.doc, last)) return;
+    const pages = [last.toPageId, ...moves.map((move) => move.fromPageId)];
+    this.strokeIndex.refreshPages(this.doc.pages, pages);
     this.renderer?.invalidateAll();
     this.syncTextBoxes();
     this.mirroredStep = this.history.latest;
-    this.changed([move.fromPageId, move.toPageId]);
+    this.changed(pages);
   }
 
   /**
@@ -16019,6 +16065,36 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncSelectionOverlay();
   }
 
+  /** Select what a loop found on several pages; on one page only, as `select` does. */
+  private selectParts(found: readonly PagePart[], start: HandlesStart = {}): void {
+    const sel = selectionOf(
+      found.map((part) => {
+        const images = part.images.filter((image) => image.locked !== true);
+        const page = images.some((image) => image.sticky)
+          ? this.doc.pages.find((candidate) => candidate.id === part.pageId)
+          : undefined;
+        if (!page) return { ...part, images };
+        // A sticky note never goes anywhere without its ink and its text.
+        const strokes = withNoteInk(page, { strokes: part.strokes, images });
+        return { ...part, images, strokes, textBoxes: withNoteText(page, { ...part, images }) };
+      }),
+    );
+    this.clearSelection();
+    this.deselectImage();
+    if (!sel) return;
+    if (!isSpread(sel)) return this.select(sel.pageId, sel, start);
+    if (this.toolState.tool === "select") this.selectionToolUsed = true;
+    // What is being typed in stops being edited before it can be moved.
+    const editing = this.editingTextView();
+    const live = editing ? this.liveTextBox(editing.pageId, editing.id) : undefined;
+    if (live && sel.textBoxes.includes(live)) this.blurTextBox();
+    if (this.cellEdit && (sel.tables ?? []).includes(this.cellEdit.table)) this.endCellEdit(true);
+    this.selection = sel;
+    this.selectionCorners = startsWithHandles({ lone: false, connector: false, ...start });
+    this.shapePointsOn = false;
+    this.syncSelectionOverlay();
+  }
+
   /** A Beautify is asking or writing on this surface (`beautifySelection`). */
   private beautifying = false;
 
@@ -16030,9 +16106,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private liveSelection(): GroupSelection | null {
     const sel = this.selection;
     if (!sel) return null;
-    const page = this.doc.pages.find((candidate) => candidate.id === sel.pageId);
-    const on = page ? elementsOnPage(page, sel) : null;
-    this.selection = on && !isEmptySelection(on) ? { pageId: sel.pageId, ...on } : null;
+    this.selection = selectionStillOn(this.doc, sel);
     return this.selection;
   }
 
@@ -16086,6 +16160,17 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Bounds of everything in a selection that shows, page space. */
   private groupBounds(sel: GroupSelection): Bounds | null {
+    if (!sel.parts) return this.partBounds(sel);
+    const { boxes } = this.pageLayout;
+    return sel.parts.reduce<Bounds | null>((all, part) => {
+      const b = this.partBounds(part);
+      const off = partOffset(boxes, sel, part.pageId);
+      return unionBounds(all, b && shiftBounds(b, off.x, off.y));
+    }, null);
+  }
+
+  /** The bounds of what one page holds of a selection, in that page's space. */
+  private partBounds(sel: PagePart): Bounds | null {
     const shown = shownOf(sel);
     return selectionBounds(shown.strokes, shown.images, [
       ...shown.textBoxes.map((textBox) => this.textBoxCoverOf(sel.pageId, textBox)),
@@ -16105,8 +16190,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const drag = this.groupDrag;
     if (
       drag?.lifted &&
-      drag.selection.pageId === pageId &&
-      drag.selection.textBoxes.includes(textBox) &&
+      this.draggedPart(drag, pageId)?.textBoxes.includes(textBox) &&
       textBox.onSticky === undefined
     ) {
       r += drag.fingers?.motion.angle ?? drag.turn?.angle ?? 0;
@@ -16114,12 +16198,30 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return Number.isFinite(r) ? r : 0;
   }
 
+  /** What page `pageId` holds of a selection being dragged. */
+  private draggedPart(drag: GroupDrag, pageId: string): PagePart | undefined {
+    return partsOf(drag.selection).find((part) => part.pageId === pageId);
+  }
+
+  /** A drag's resize or turn, about its point in page `pageId`'s space. */
+  private dragOn(drag: GroupDrag, pageId: string) {
+    const off = partOffset(this.pageLayout.boxes, drag.selection, pageId);
+    const here = (p: Pt): Pt => ({ x: p.x - off.x, y: p.y - off.y });
+    const { scale, turn } = drag;
+    const fingers = drag.fingers?.motion;
+    return {
+      fingers: fingers && { ...fingers, anchor: here(fingers.anchor) },
+      turn: turn && { angle: turn.angle, centre: here(turn.centre) },
+      scale: scale && { k: scale.k, anchor: here(scale.anchor) },
+    };
+  }
+
   /** How far a lasso drag has carried an element of `pageId`, page px; zero otherwise. */
   private dragShift(pageId: string, textBox: TextBoxElement): Pt {
     const drag = this.groupDrag;
-    if (!drag?.lifted || drag.selection.pageId !== pageId) return { x: 0, y: 0 };
-    if (!drag.selection.textBoxes.includes(textBox)) return { x: 0, y: 0 };
-    const fingers = drag.fingers?.motion;
+    if (!drag?.lifted) return { x: 0, y: 0 };
+    if (!this.draggedPart(drag, pageId)?.textBoxes.includes(textBox)) return { x: 0, y: 0 };
+    const { fingers, turn, scale } = this.dragOn(drag, pageId);
     // A box turns with the selection, about its corner (`rotation`); a
     // note's text keeps to its note, which stays upright: only its middle
     // goes round.
@@ -16133,7 +16235,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const mid = turnPoint(fingers, { x: f.x + f.w / 2, y: f.y + f.h / 2 });
       return { x: mid.x - f.w / 2 - f.x, y: mid.y - f.h / 2 - f.y };
     }
-    const turn = drag.turn;
     if (turn) {
       const f = this.textBoxFrameOf(pageId, textBox);
       const motion: Reorientation = { kind: "rotate", angle: turn.angle };
@@ -16145,7 +16246,6 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const to = reorientPoint(motion, turn.centre.x, turn.centre.y, c.x, c.y);
       return { x: to.x - c.x, y: to.y - c.y };
     }
-    const scale = drag.scale;
     if (!scale) return { x: drag.dx, y: drag.dy };
     // A resize carries the box's corner away from the anchor (its size is a transform).
     return {
@@ -16287,7 +16387,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // Clear of the corner handles on the frame, as of a picture's.
       clearAbove = clearBelow = this.framePad + IMAGE_CHROME_CLEAR_PX;
       const own = { elements: group, bounds: () => this.groupBounds(group) };
-      this.actionBar.setActions(this.linkable(this.groupActions(group), group.pageId, own));
+      const actions = this.groupActions(group);
+      this.actionBar.setActions(
+        isSpread(group)
+          ? actions.filter((action) => SPREAD_ACTIONS.has(action.id))
+          : this.linkable(actions, group.pageId, own),
+      );
     } else if (image) {
       // The picture and its rotate knob, wherever a turn has put the knob.
       bounds = this.imageChromeBounds(image.image);
@@ -16859,8 +16964,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => void this.saveSelectionAsSticker(),
       });
     }
-    const comment = this.callbacks.onAddComment;
-    if (menu.comment && heading && index >= 0 && comment) {
+    if (menu.comment && heading && index >= 0 && this.callbacks.canComment) {
       actions.push({
         id: "comment",
         icon: "message-square-plus",
@@ -16871,7 +16975,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
           // Pinned at the selection's top-right corner, beside what it is about.
           const at = { x: heading.maxX, y: heading.minY };
           this.clearSelection();
-          comment(index, at);
+          this.addComment(sel.pageId, at);
         },
       });
     }
@@ -17450,11 +17554,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         label: t("surface.selectionBar.comment"),
         group: "press-text",
         // In the bar's "…" menu, so the bar keeps to its three words.
-        enabled: this.callbacks.onAddComment !== undefined,
-        run: () => {
-          const box = this.boxForPage(press.pageId);
-          if (box) this.callbacks.onAddComment?.(box.index, press.at);
-        },
+        enabled: this.callbacks.canComment !== undefined,
+        run: () => this.addComment(press.pageId, press.at),
       },
       {
         id: "select-page",
@@ -17608,7 +17709,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   selectedInk(): { index: number; strokeIds: string[] } | null {
     const sel = this.liveSelection();
-    if (!sel || sel.strokes.length === 0) return null;
+    if (!sel || sel.strokes.length === 0 || isSpread(sel)) return null;
     const index = this.doc.pages.findIndex((page) => page.id === sel.pageId);
     if (index < 0) return null;
     return { index, strokeIds: sel.strokes.map((stroke) => stroke.id) };
@@ -17666,24 +17767,36 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const live = this.liveSelection();
     if (!live) return false;
     const sel = this.withShapeLabels(live);
-    const box = this.boxForPage(sel.pageId);
-    const bounds = this.groupBounds(sel);
-    const elements: PageElements = {
-      strokes: sel.strokes,
-      images: sel.images.filter((image) => image.locked !== true),
-      textBoxes: sel.textBoxes,
-      tables: sel.tables,
-      graphs: sel.graphs,
-      equations: sel.equations,
-    };
+    const command = partsCommand(
+      sel,
+      (part) =>
+        new RemoveElements(
+          part.pageId,
+          { ...part, images: part.images.filter((image) => image.locked !== true) },
+          label,
+        ),
+    );
+    if (!command) return false;
+    const pages = partsOf(sel).map((part) => part.pageId);
+    this.repaintParts(sel);
+    // Used now: what was picked up over a join is not put back first.
+    this.pickUp = null;
     this.clearSelection();
-    this.history.push(this.doc, new RemoveElements(sel.pageId, elements, label));
-    if (box && bounds) this.renderer?.invalidateRegion(box.index, bounds);
-    this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
+    this.history.push(this.doc, command);
+    this.strokeIndex.refreshPages(this.doc.pages, pages);
     this.renderDry();
     this.syncTextBoxes();
-    this.changed([sel.pageId]);
+    this.changed(pages);
     return true;
+  }
+
+  /** Repaint the tiles under a selection, where it is now, on every page it is on. */
+  private repaintParts(sel: GroupSelection): void {
+    for (const part of partsOf(sel)) {
+      const box = this.boxForPage(part.pageId);
+      const bounds = box && this.partBounds(part);
+      if (box && bounds) this.renderer?.invalidateRegion(box.index, bounds);
+    }
   }
 
   // --- Cut, Copy and Paste (0.5) ---------------------------------------------
@@ -17712,13 +17825,16 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (group) {
       const bounds = this.groupBounds(group);
       if (!bounds) return false;
+      const whole = isSpread(group)
+        ? gatherSelection(this.pageLayout.boxes, group, looseIds())
+        : group;
       const copied = {
-        strokes: group.strokes,
-        images: group.images.filter((image) => image.locked !== true),
-        textBoxes: group.textBoxes,
-        tables: group.tables,
-        graphs: group.graphs,
-        equations: group.equations,
+        strokes: whole.strokes,
+        images: whole.images.filter((image) => image.locked !== true),
+        textBoxes: whole.textBoxes,
+        tables: whole.tables,
+        graphs: whole.graphs,
+        equations: whole.equations,
       };
       clipboard.put(copied, bounds);
       if (copyGroupToSystem) {
@@ -17737,9 +17853,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
           void clearSystemClipboard();
         } else {
           copySelectionPngToSystemClipboard(clipboard, version, () =>
-            this.selectionPicture({ ...group, images: copied.images }, null).then(
-              (shot) => shot?.blob ?? null,
-            ),
+            this.selectionPicture(
+              isSpread(group) ? group : { ...group, images: copied.images },
+              null,
+            ).then((shot) => shot?.blob ?? null),
           );
         }
       }
@@ -18010,6 +18127,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * gives them, so both pictures frame it alike.
    */
   private selectionPatch(sel: GroupSelection): { pageIndex: number; bounds: Bounds } | null {
+    if (isSpread(sel)) return null;
     const pageIndex = this.doc.pages.findIndex((page) => page.id === sel.pageId);
     const bounds = selectionPatchBounds(
       this.selectionArea,
@@ -18034,17 +18152,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const pad = STICKER_PAD;
     const width = Math.max(1, bounds.maxX - bounds.minX + 2 * pad);
     const height = Math.max(1, bounds.maxY - bounds.minY + 2 * pad);
-    // Each picture its own id: a note's ink is drawn on the note it names.
-    let pictures = 0;
-    const ids = {
-      stroke: () => "s",
-      image: () => `i${pictures++}`,
-      textBox: () => "t",
-      table: () => "g",
-      graph: () => "f",
-      equation: () => "q",
-    };
-    const moved = copyElements(sel, ids, pad - bounds.minX, pad - bounds.minY);
+    const { boxes } = this.pageLayout;
+    const moved = gatherSelection(boxes, sel, looseIds(), pad - bounds.minX, pad - bounds.minY);
     const page: Page = { ...blankPage("sticker", { width, height }), ...moved };
     const canvas = createEl("canvas");
     // Sharp at three times its size, but no side past 2048 px.
@@ -18841,50 +18950,39 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * A marker on every comment, at the point it was pinned to: a speech
-   * bubble, the AI's with a spark, faded once resolved. Pooled buttons in
-   * the paper, so they scroll with it; `onTap` takes finger, Pencil and
-   * mouse alike, and keeps the pen from writing under the marker.
-   */
+  /** The comments of this document, their edits steps of its history. */
+  private createComments(): CommentLayer {
+    return new CommentLayer({
+      surfaceEl: this.surfaceEl,
+      scrollEl: this.scrollEl,
+      paperEl: this.paperEl,
+      doc: () => this.doc,
+      locked: (quiet) => this.callbacks.isLocked?.(quiet) === true,
+      edit: (pageId, command) => {
+        this.history.push(this.doc, command);
+        this.changed([pageId]);
+      },
+      isLatest: (command) => this.history.isLatest(command),
+      undo: () => this.undo(),
+      opens: () => this.callbacks.canComment !== undefined,
+    });
+  }
+
+  /** Words typed in a comment's card are kept, and the card goes: the notebook is left. */
+  leaveComments(): void {
+    this.comments.leave();
+  }
+
+  /** A new comment at page point `at`, typed in its card. */
+  private addComment(pageId: string, at: Pt): void {
+    if (this.callbacks.canComment?.()) this.comments.add(pageId, at);
+  }
+
   private syncCommentMarkers(): void {
     // Not built yet (the first change can come from the constructor's load).
-    if (!this.commentMarkersEl || !this.pageLayout) return;
+    if (!this.comments || !this.pageLayout) return;
     const scale = this.unitScale;
-    const targets: Array<{ index: number; comment: PageComment }> = [];
-    for (const box of this.pageLayout.boxes) {
-      const page = this.pageAt(box.index);
-      for (const comment of page?.comments ?? []) {
-        const i = targets.length;
-        targets.push({ index: box.index, comment });
-        let marker = this.commentMarkers[i];
-        if (!marker) {
-          marker = this.commentMarkersEl.createEl("button", {
-            cls: "goodobsidian-comment-marker clickable-icon",
-          });
-          iconInto(marker, "message-square", "•");
-          // The pool slot, not the comment: what it stands for is read at tap time.
-          onTap(marker, () => {
-            const target = this.commentTargets[i];
-            if (target) this.callbacks.onTapComment?.(target.index, target.comment, marker);
-          });
-          this.commentMarkers.push(marker);
-        }
-        marker.removeClass("is-hidden");
-        marker.toggleClass("is-ai", comment.author === "ai");
-        marker.toggleClass("is-resolved", comment.resolved === true);
-        marker.setAttribute("aria-label", t("surface.comment.marker", { text: comment.text }));
-        marker.setCssStyles({
-          left: `${(box.x + comment.x) * scale}px`,
-          top: `${(box.y + comment.y) * scale}px`,
-        });
-      }
-    }
-    this.commentTargets = targets;
-    for (let i = targets.length; i < this.commentMarkers.length; i++) {
-      this.commentMarkers[i].addClass("is-hidden");
-    }
-    this.commentMarkersEl.toggleClass("is-hidden", targets.length === 0);
+    this.comments.sync(this.pageLayout.boxes, (index) => this.pageAt(index), scale);
     // Snippets' link dots move with the same layouts and edits.
     this.slideDots.sync(
       this.pageLayout.boxes,
@@ -19128,55 +19226,70 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private copyInPlace(own: GroupSelection): { command: Command; own: GroupSelection } | null {
     if (this.callbacks.isLocked?.()) return null;
-    const sel = this.withShapeLabels(own);
-    const copies = copyElements(sel, this.freshIds(), 0, 0);
-    const command = new AddElements(sel.pageId, copies);
-    this.history.push(this.doc, command);
-    this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
-    const copied: GroupSelection = {
-      pageId: own.pageId,
-      ...copies,
-      textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
-    };
-    this.selection = copied;
+    const made = this.addCopies(own, () => ({ dx: 0, dy: 0 }));
+    if (!made) return null;
+    this.selection = made.own;
     this.syncTextBoxes();
+    return made;
+  }
+
+  /**
+   * Copy a selection, its shapes' labels too, each part on its own page moved
+   * by what `by` says, as one step. What is to be selected (`own`) leaves the
+   * labels out: they follow their shapes.
+   */
+  private addCopies(
+    own: GroupSelection,
+    by: (part: PagePart) => { dx: number; dy: number },
+  ): { command: Command; own: GroupSelection } | null {
+    const ids = this.freshIds();
+    const kept: PagePart[] = [];
+    const command = partsCommand(this.withShapeLabels(own), (part) => {
+      const { dx, dy } = by(part);
+      const copies = copyElements(part, ids, dx, dy);
+      const { pageId } = part;
+      const texts = partsOf(own).find((each) => each.pageId === pageId)?.textBoxes.length;
+      kept.push({ pageId, ...copies, textBoxes: copies.textBoxes.slice(0, texts) });
+      return new AddElements(pageId, copies);
+    });
+    const copied = selectionOf(kept);
+    if (!command || !copied) return null;
+    this.history.push(this.doc, command);
+    this.strokeIndex.refreshPages(
+      this.doc.pages,
+      kept.map((part) => part.pageId),
+    );
     return { command, own: copied };
   }
 
   /** An Alt drag that never moved: its copy goes again, and the original is selected. */
   private dropCopy(copied: { command: Command; original: GroupSelection }): void {
-    if (!this.history.withdraw(this.doc, copied.command)) return;
-    this.strokeIndex.refreshPages(this.doc.pages, [copied.original.pageId]);
+    // What was picked up over a join for the original stays with it.
+    if (!this.history.withdrawAlone(this.doc, copied.command)) return;
+    this.strokeIndex.refreshPages(
+      this.doc.pages,
+      partsOf(copied.original).map((part) => part.pageId),
+    );
     this.selection = copied.original;
     this.syncTextBoxes();
   }
 
   private duplicateSelection(): void {
     const own = this.liveSelection();
-    const box = own ? this.boxForPage(own.pageId) : null;
-    const bounds = own ? this.groupBounds(own) : null;
-    if (!own || !box || !bounds || this.callbacks.isLocked?.()) return;
-    // Appended labels follow their shapes without joining the visible selection.
-    const sel = this.withShapeLabels(own);
-    const d = clampGroupDelta(bounds, DUPLICATE_OFFSET, DUPLICATE_OFFSET, box);
-    const copies = copyElements(sel, this.freshIds(), d.dx, d.dy);
-    this.history.push(this.doc, new AddElements(sel.pageId, copies));
-    this.renderer?.invalidateRegion(box.index, shiftBounds(bounds, d.dx, d.dy));
-    this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
+    if (!own || this.callbacks.isLocked?.()) return;
+    const made = this.addCopies(own, (part) => {
+      const bounds = this.partBounds(part);
+      const box = this.boxForPage(part.pageId);
+      if (!bounds || !box) return { dx: DUPLICATE_OFFSET, dy: DUPLICATE_OFFSET };
+      return clampGroupDelta(bounds, DUPLICATE_OFFSET, DUPLICATE_OFFSET, box);
+    });
+    if (!made) return;
+    this.repaintParts(this.withShapeLabels(made.own));
     this.renderDry();
     this.syncTextBoxes();
     const kept = this.selectionCorners;
-    this.select(
-      sel.pageId,
-      sel === own
-        ? copies
-        : {
-            ...copies,
-            textBoxes: copies.textBoxes.slice(0, own.textBoxes.length),
-          },
-      { kept },
-    );
-    this.changed([sel.pageId]);
+    this.selectParts(partsOf(made.own), { kept });
+    this.changed(partsOf(made.own).map((part) => part.pageId));
   }
 
   /**
@@ -19373,40 +19486,37 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Give the selected strokes one line width (`RewidthStrokes`), as one undo step. */
   private rewidthSelection(size: number): void {
-    const sel = this.liveSelection();
-    if (!sel || sel.strokes.length === 0 || this.callbacks.isLocked?.()) return;
-    const before = selectionBounds(sel.strokes, [], []);
-    const command = new RewidthStrokes(sel.pageId, sel.strokes, size);
-    this.history.push(this.doc, command);
-    const box = this.boxForPage(sel.pageId);
-    const after = selectionBounds(sel.strokes, [], []);
-    const dirty = before && after ? unionBounds(before, after) : (before ?? after);
-    if (box && dirty) this.renderer?.invalidateRegion(box.index, dirty);
-    this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
-    this.renderDry();
-    this.syncSelectionOverlay();
-    this.syncActionBar();
-    this.changed([sel.pageId]);
+    this.changeStrokes((part) => new RewidthStrokes(part.pageId, part.strokes, size));
   }
 
   /** Restyle the selected shapes (`RestyleShapes`), as one undo step. */
   private restyleSelection(style: ShapeStyle): void {
+    this.changeStrokes((part) => new RestyleShapes(part.pageId, part.strokes, style));
+  }
+
+  /** Change how the selected strokes look, each page's by `edit`, as one undo step. */
+  private changeStrokes(edit: (part: PagePart) => Command): void {
     const sel = this.liveSelection();
     if (!sel || sel.strokes.length === 0 || this.callbacks.isLocked?.()) return;
-    const before = selectionBounds(sel.strokes, [], []);
-    const command = new RestyleShapes(sel.pageId, sel.strokes, style);
+    const command = partsCommand(sel, (part) => (part.strokes.length > 0 ? edit(part) : null));
+    if (!command) return;
+    const ink = (part: PagePart): Bounds | null => selectionBounds(part.strokes, [], []);
+    const parts = partsOf(sel);
+    const before = parts.map(ink);
     this.history.push(this.doc, command);
-    const box = this.boxForPage(sel.pageId);
-    const after = selectionBounds(sel.strokes, [], []);
-    const dirty = before && after ? unionBounds(before, after) : (before ?? after);
-    // A fill, dash or corner is not part of a stroke's cached outline: re-rasterise.
-    if (box && dirty) this.renderer?.invalidateRegion(box.index, dirty);
+    parts.forEach((part, i) => {
+      const box = this.boxForPage(part.pageId);
+      const dirty = unionBounds(before[i], ink(part));
+      // A fill, dash or corner is not part of a stroke's cached outline: re-rasterise.
+      if (box && dirty) this.renderer?.invalidateRegion(box.index, dirty);
+    });
     // An arrow given heads became a line: its points changed.
-    this.strokeIndex.refreshPages(this.doc.pages, [sel.pageId]);
+    const pages = parts.map((part) => part.pageId);
+    this.strokeIndex.refreshPages(this.doc.pages, pages);
     this.renderDry();
     this.syncSelectionOverlay();
     this.syncActionBar();
-    this.changed([sel.pageId]);
+    this.changed(pages);
   }
 
   /** Give every selected stroke one colour, as one undo step. */
@@ -19419,20 +19529,22 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (this.callbacks.isLocked?.()) return;
     const all = [...strokes, ...equations];
     if (all.every((element) => element.color === color)) return;
-    const parts: Command[] = [];
-    if (strokes.length > 0) parts.push(new RecolorStrokes(sel.pageId, strokes, color));
-    if (equations.length > 0) parts.push(new RecolorEquations(sel.pageId, equations, color));
-    this.history.push(
-      this.doc,
-      parts.length === 1 ? parts[0] : new CompositeCommand(parts[0].label, parts),
-    );
-    const box = this.boxForPage(sel.pageId);
-    const bounds = selectionBounds(strokes, [], equations.map(graphFrame));
+    const command = partsCommand(sel, (part) => {
+      const { pageId } = part;
+      const ink = shownOf(part).strokes;
+      const typed = part.equations ?? [];
+      const each: Command[] = [];
+      if (ink.length > 0) each.push(new RecolorStrokes(pageId, ink, color));
+      if (typed.length > 0) each.push(new RecolorEquations(pageId, typed, color));
+      return each.length > 1 ? new CompositeCommand(each[0].label, each) : (each[0] ?? null);
+    });
+    if (!command) return;
+    this.history.push(this.doc, command);
     // A colour is not part of a stroke's cached outline: re-rasterise.
-    if (box && bounds) this.renderer?.invalidateRegion(box.index, bounds);
+    this.repaintParts(sel);
     this.renderDry();
     this.syncActionBar();
-    this.changed([sel.pageId]);
+    this.changed(partsOf(sel).map((part) => part.pageId));
   }
 
   /**
@@ -19687,7 +19799,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       this.syncImageOverlay();
     }
     this.renderGroupDraft();
-    this.placeDraggedTextBoxes(drag, box);
+    this.placeDraggedTextBoxes(drag);
     this.syncSelectionOverlay();
     // The page angle it has come to, by the fingers.
     const at = this.pagePoint(box, info.centerX, info.centerY);
@@ -19782,6 +19894,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * anything else (taken as drawn).
    */
   private pageAngleOf(sel: GroupSelection): number {
+    if (isSpread(sel)) return 0;
     const only = selectedCount(sel) === 1;
     const lone = sel.strokes[0];
     if (only && sel.strokes.length === 1 && lone.shape !== undefined) {
@@ -19886,12 +19999,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       const dx = at.x - own.x - drag.from.x;
       const dy = at.y - own.y - drag.from.y;
       // Joined, the pages are one sheet: it may lie over the join, as ink may.
+      // Spread over pages set apart, each part finds its own page on the drop (`moveSpread`).
+      const spread = isSpread(drag.selection);
       let d =
-        this.joined && !this.board
-          ? joinedDelta(drag.bounds, dx, dy, own, paperBox(boxes))
+        (this.joined || spread) && !this.board
+          ? joinedDelta(drag.bounds, dx, dy, own, paperBox(shownBoxes(this.pageLayout)))
           : crossPageDelta(drag.bounds, dx, dy, own, target);
       // On its own page it lines up with what is there, as in Goodnotes.
-      const aligned = target === own ? this.alignGroupDrag(drag, d.dx, d.dy) : null;
+      const aligned = target === own && !spread ? this.alignGroupDrag(drag, d.dx, d.dy) : null;
       if (aligned) d = aligned;
       this.showAlignGuides(aligned ? own : null, aligned);
       drag.dx = d.dx;
@@ -19914,7 +20029,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const box = drag.placeBox;
     if (!box) return;
     drag.placeBox = null;
-    this.placeDraggedTextBoxes(drag, box);
+    this.placeDraggedTextBoxes(drag);
     this.syncSelectionOverlay();
   }
 
@@ -20089,7 +20204,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private liftSelection(drag: GroupDrag, box: PageBox): void {
     drag.lifted = true;
-    this.settleDraggedNoteText(drag.selection.pageId, noteIdsOf(drag.selection.images));
+    const parts = partsOf(drag.selection);
+    for (const part of parts) this.settleDraggedNoteText(part.pageId, noteIdsOf(part.images));
+    if (isSpread(drag.selection)) {
+      drag.gathered = gatherSelection(this.pageLayout.boxes, drag.selection, looseIds());
+    }
     // Their mirrors over the join go too, or the old place would show there.
     const mirrors = this.selectionMirrors(drag.selection);
     this.renderer?.setHiddenStrokes(
@@ -20102,12 +20221,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       new Set([...(drag.selection.equations ?? []), ...mirrors.equations]),
     );
     // Its connectors leave the tiles too, and follow it on the wet layer.
-    drag.connectors = this.connectorIdsOf(drag.selection.pageId, drag.selection.strokes);
+    drag.connectors = new Set(
+      parts.flatMap((part) => [...this.connectorIdsOf(part.pageId, part.strokes)]),
+    );
     if (drag.connectors.size > 0) {
       this.renderer?.setHiddenConnectors(drag.connectors);
-      this.invalidateConnectors(drag.selection.pageId, drag.connectors);
+      for (const part of parts) this.invalidateConnectors(part.pageId, drag.connectors);
     }
-    this.renderer?.invalidateRegion(box.index, drag.bounds);
+    if (isSpread(drag.selection)) this.repaintParts(drag.selection);
+    else this.renderer?.invalidateRegion(box.index, drag.bounds);
     this.invalidateMirrorRegions(mirrors.regions);
     this.renderDry();
   }
@@ -20171,7 +20293,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const drag = this.groupDrag;
     const box = drag ? this.boxForPage(drag.selection.pageId) : null;
     if (!drag?.lifted || !box) return;
-    const { strokes, images } = drag.selection;
+    // Over several pages it is drawn as one, whole, wherever it is carried.
+    const spread = drag.gathered !== undefined;
+    const drawn = drag.gathered ?? drag.selection;
+    const { strokes, images } = drawn;
     const fingers = drag.fingers?.motion;
     if (fingers) {
       // A turn about the middle, after the move a finger made first.
@@ -20185,10 +20310,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         this.inkPressure,
         undefined,
         { x: anchor.x, y: anchor.y, angle },
-        drag.selection.tables ?? [],
-        drag.selection.graphs ?? [],
-        true,
-        drag.selection.equations ?? [],
+        drawn.tables ?? [],
+        drawn.graphs ?? [],
+        !spread,
+        drawn.equations ?? [],
+        drag.gathered?.textBoxes,
       );
       return;
     }
@@ -20204,13 +20330,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       drag.turn
         ? { x: drag.turn.centre.x, y: drag.turn.centre.y, angle: drag.turn.angle }
         : undefined,
-      drag.selection.tables ?? [],
-      drag.selection.graphs ?? [],
+      drawn.tables ?? [],
+      drawn.graphs ?? [],
       // A move is carried over the desk and onto other pages, not cut at its own page's edge.
-      scale !== null || drag.turn !== null,
-      drag.selection.equations ?? [],
+      !spread && (scale !== null || drag.turn !== null),
+      drawn.equations ?? [],
+      drag.gathered?.textBoxes,
     );
-    this.renderDraggedConnectors(drag, box);
+    for (const part of partsOf(drag.selection)) this.renderDraggedConnectors(drag, part);
     this.requestZoomPaint();
   }
 
@@ -20219,25 +20346,29 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * lift. A resize scales each box by a transform meanwhile, so its text
    * is not laid out again on every frame.
    */
-  private placeDraggedTextBoxes(drag: GroupDrag, box: PageBox): void {
+  private placeDraggedTextBoxes(drag: GroupDrag): void {
     const scale = this.unitScale;
     const k = drag.scale?.k;
-    const draggedNotes = noteIdsOf(drag.selection.images);
-    for (const textBox of drag.selection.textBoxes) {
-      if (textBox.onSticky !== undefined && draggedNotes?.has(textBox.onSticky)) continue;
-      const key = `${drag.selection.pageId}:${textBox.id}`;
-      const view = this.textBoxInputs.get(key);
-      const shift = this.dragShift(drag.selection.pageId, textBox);
-      // A turn turns the box too, about its corner, which `shift` carried round.
-      const turn = this.shownTurn(drag.selection.pageId, textBox, key);
-      view?.root.setCssStyles({
-        left: `${Math.round((box.x + textBox.x + shift.x) * scale)}px`,
-        top: `${Math.round((box.y + textBox.y + shift.y) * scale)}px`,
-        rotate: turnCss(turn),
-        ...(k === undefined
-          ? { transformOrigin: turn !== 0 ? "0 0" : "" }
-          : { transform: `scale(${k})`, transformOrigin: "0 0" }),
-      });
+    for (const { pageId, images, textBoxes } of partsOf(drag.selection)) {
+      const box = this.boxForPage(pageId);
+      if (!box) continue;
+      const draggedNotes = noteIdsOf(images);
+      for (const textBox of textBoxes) {
+        if (textBox.onSticky !== undefined && draggedNotes?.has(textBox.onSticky)) continue;
+        const key = `${pageId}:${textBox.id}`;
+        const view = this.textBoxInputs.get(key);
+        const shift = this.dragShift(pageId, textBox);
+        // A turn turns the box too, about its corner, which `shift` carried round.
+        const turn = this.shownTurn(pageId, textBox, key);
+        view?.root.setCssStyles({
+          left: `${Math.round((box.x + textBox.x + shift.x) * scale)}px`,
+          top: `${Math.round((box.y + textBox.y + shift.y) * scale)}px`,
+          rotate: turnCss(turn),
+          ...(k === undefined
+            ? { transformOrigin: turn !== 0 ? "0 0" : "" }
+            : { transform: `scale(${k})`, transformOrigin: "0 0" }),
+        });
+      }
     }
   }
 
@@ -20307,7 +20438,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (drag.connectors && drag.connectors.size > 0) {
       this.renderer?.setHiddenConnectors(NO_CONNECTORS);
       // Back into the tiles where they are; a move repaints where they were too (`changed`).
-      this.invalidateConnectors(drag.selection.pageId, drag.connectors);
+      for (const part of partsOf(drag.selection)) {
+        this.invalidateConnectors(part.pageId, drag.connectors);
+      }
     }
     this.renderer?.clearWet();
     // Mirrors hidden for the drag show again; moved, they are rebuilt (`syncMirrors`).
@@ -20317,15 +20450,21 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const scale = drag.scale;
     const fingers = drag.fingers?.motion;
     if (scale) {
-      for (const textBox of drag.selection.textBoxes) {
-        this.textBoxInputs
-          .get(`${pageId}:${textBox.id}`)
-          ?.root.setCssStyles({ transform: "", transformOrigin: "" });
+      for (const part of partsOf(drag.selection)) {
+        for (const textBox of part.textBoxes) {
+          this.textBoxInputs
+            .get(`${part.pageId}:${textBox.id}`)
+            ?.root.setCssStyles({ transform: "", transformOrigin: "" });
+        }
       }
     }
     const turn = drag.turn;
     // On the lift a turn that ended close to a page step lands on it exactly.
     if (commit && turn) turn.angle = turn.snap.settled();
+    if (isSpread(drag.selection)) {
+      this.dropSpread(drag, commit);
+      return;
+    }
     // Dropped on another page (that is still there): it moves to that page.
     const onto =
       !fingers &&
@@ -20392,6 +20531,78 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncSelectionOverlay();
     // Joined, its mirrors may change on any page the move reached (`syncMirrors`).
     if (moved) this.changed(onto ? (this.joined ? undefined : [pageId, onto.id]) : [pageId]);
+  }
+
+  /** Finish the drag of a selection over several pages: where each part lands, `moveSpread` says. */
+  private dropSpread(drag: GroupDrag, commit: boolean): void {
+    const { dx, dy, scale, turn } = drag;
+    const fingers = drag.fingers?.motion;
+    let motion: SpreadMotion = { kind: "move", dx, dy };
+    let still = dx === 0 && dy === 0;
+    if (fingers) {
+      motion = { kind: "turn", motion: fingers };
+      still = isStill(fingers);
+    } else if (turn) {
+      motion = { kind: "turn", motion: { anchor: turn.centre, angle: turn.angle, dx: 0, dy: 0 } };
+      still = turn.angle === 0;
+    } else if (scale) {
+      motion = { kind: "scale", x: scale.anchor.x, y: scale.anchor.y, k: scale.k };
+      still = scale.k === 1;
+    }
+    this.selectionFrameEl.setCssStyles({ transform: "" });
+    const moved = commit && !still && this.transformSpread(drag.selection, motion, drag.copied);
+    if (moved) return;
+    // An Alt drag let go where it began: no copy after all.
+    if (drag.copied) this.dropCopy(drag.copied);
+    this.repaintParts(drag.selection);
+    this.renderDry();
+    this.syncTextBoxes();
+    this.syncSelectionOverlay();
+  }
+
+  /**
+   * Move, resize, turn or mirror a selection over several pages as one undo
+   * step, joined to `copied` after an Alt drag. Whether anything changed.
+   */
+  private transformSpread(
+    sel: GroupSelection,
+    motion: SpreadMotion,
+    copied?: { command: Command },
+  ): boolean {
+    const own = this.selection;
+    const steps: Command[] = [];
+    const joins = copied !== undefined && this.history.isLatest(copied.command);
+    this.repaintParts(sel);
+    const place = {
+      boxes: shownBoxes(this.pageLayout),
+      boundsOf: (part: PagePart) => this.partBounds(part),
+      heightsOf: (part: PagePart) => this.measuredHeights(part),
+    };
+    const now = moveSpread(sel, motion, place, (command) => {
+      steps.push(command);
+      if (!joins || !this.history.attach(this.doc, command)) this.history.push(this.doc, command);
+      // Text is measured on the screen: at its new size, before it is given its place.
+      if (motion.kind === "scale") this.syncTextBoxes();
+    });
+    if (steps.length === 0) return false;
+    if (!joins) this.history.group(steps, spreadLabel(motion));
+    const pages = [sel, ...(now ? [now] : [])].flatMap((s) => partsOf(s).map((p) => p.pageId));
+    this.strokeIndex.refreshPages(this.doc.pages, pages);
+    if (now) this.repaintParts(now);
+    // A shape's label moves along, but is not selected by it.
+    const kept = new Set(own?.textBoxes);
+    const picked = (part: PagePart): PagePart => ({
+      ...part,
+      textBoxes: part.textBoxes.filter((textBox) => kept.has(textBox)),
+    });
+    this.selection = now && mapParts(now, picked);
+    // Each part may have landed a little apart from the others: the loop no longer fits.
+    this.selectionOutline = null;
+    this.renderDry();
+    this.syncTextBoxes();
+    this.syncSelectionOverlay();
+    this.changed(pages);
+    return true;
   }
 
   /**
@@ -20477,7 +20688,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const before = this.groupBounds(sel);
     const box = this.boxForPage(sel.pageId);
     if (!before || !box) return;
-    const after = this.reorientSelection(sel, before, { kind: "flip", axis }, boundsCentre(before));
+    const centre = boundsCentre(before);
+    if (isSpread(sel)) {
+      this.transformSpread(this.withShapeLabels(sel), { kind: "flip", axis, ...centre });
+      return;
+    }
+    const after = this.reorientSelection(sel, before, { kind: "flip", axis }, centre);
     this.renderer?.invalidateRegion(box.index, unionBounds(before, after) ?? before);
     this.renderDry();
     this.syncTextBoxes();
@@ -20497,7 +20713,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const sel = this.liveSelection();
     const page = sel && this.doc.pages.find((candidate) => candidate.id === sel.pageId);
     // One at a time: a second, while the first asks or writes, would lose its lasso to the first.
-    if (!sel || !page || this.groupDrag || this.callbacks.isLocked?.() || this.beautifying) return;
+    if (
+      !sel ||
+      !page ||
+      isSpread(sel) ||
+      this.groupDrag ||
+      this.callbacks.isLocked?.() ||
+      this.beautifying
+    )
+      return;
     const run = this.callbacks.onNeaten;
     // A held word is rewritten or left alone, never tidied with its line.
     const untouched = (): void => {
@@ -20569,6 +20793,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       untouched();
       return;
     }
+    this.pickUp = null;
     this.clearSelection();
     this.history.push(this.doc, command);
     this.strokeIndex.refreshPages(this.doc.pages, [page.id]);
@@ -20585,7 +20810,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private tidySelection(): void {
     const sel = this.liveSelection();
-    if (!sel || this.groupDrag || this.callbacks.isLocked?.()) return;
+    if (!sel || isSpread(sel) || this.groupDrag || this.callbacks.isLocked?.()) return;
     if (!this.tidyStrokes(sel.pageId, sel.strokes)) return;
     // The loop was drawn round the ink as it stood; the frame now follows the tidied ink.
     this.selectionOutline = null;
@@ -21194,18 +21419,20 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * drawn on the wet layer over its draft, routed from where the drag has
    * its shapes (moved, resized or turned as the draft is).
    */
-  private renderDraggedConnectors(drag: GroupDrag, box: PageBox): void {
+  private renderDraggedConnectors(drag: GroupDrag, part: PagePart): void {
     const ids = drag.connectors;
-    const page = this.doc.pages[box.index];
+    const box = this.boxForPage(part.pageId);
+    const page = box && this.doc.pages[box.index];
     if (!ids || ids.size === 0 || !page) return;
+    const { turn, scale } = this.dragOn(drag, part.pageId);
     const moved = new Map<string, readonly number[]>();
-    for (const stroke of drag.selection.strokes) {
+    for (const stroke of part.strokes) {
       let pts: number[];
-      if (drag.turn) {
-        const motion: Reorientation = { kind: "rotate", angle: drag.turn.angle };
-        pts = reorientPoints(stroke.pts, motion, drag.turn.centre.x, drag.turn.centre.y);
-      } else if (drag.scale) {
-        pts = scalePoints(stroke.pts, drag.scale.anchor.x, drag.scale.anchor.y, drag.scale.k);
+      if (turn) {
+        const motion: Reorientation = { kind: "rotate", angle: turn.angle };
+        pts = reorientPoints(stroke.pts, motion, turn.centre.x, turn.centre.y);
+      } else if (scale) {
+        pts = scalePoints(stroke.pts, scale.anchor.x, scale.anchor.y, scale.k);
       } else {
         pts = translatePoints(stroke.pts, drag.dx, drag.dy);
       }
@@ -23608,6 +23835,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Only text typed on a shape belongs to it. A lasso can take the writing inside too. */
   private withShapeLabels(sel: GroupSelection): GroupSelection {
+    if (sel.parts) return mapParts(sel, (part) => this.withShapeLabels(part)) ?? sel;
     if (!sel.strokes.length || !sel.strokes.every(takesLabel)) return sel;
     const page = this.doc.pages.find((candidate) => candidate.id === sel.pageId);
     if (!page?.textBoxes.length) return sel;
@@ -23991,7 +24219,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * The one table a selection holds when nothing else but the ink written
    * in it is picked up with it (as a tap on a table selects it), else `null`.
    */
-  private loneTable(sel: ElementLists): TableElement | null {
+  private loneTable(sel: ElementLists & { parts?: unknown }): TableElement | null {
+    if (sel.parts) return null;
     const tables = sel.tables ?? [];
     const others =
       sel.images.length +
@@ -25060,6 +25289,39 @@ function selectedCount(sel: ElementLists): number {
     (sel.graphs?.length ?? 0) +
     (sel.equations?.length ?? 0)
   );
+}
+
+/** What a selection over several pages can do: what does not need all of it on one page. */
+const SPREAD_ACTIONS: ReadonlySet<string> = new Set([
+  "cut",
+  "copy",
+  "duplicate",
+  "paste",
+  "screenshot",
+  "colour",
+  "copy-style",
+  "line",
+  "flip-x",
+  "flip-y",
+  "corners",
+  "delete",
+]);
+
+/** What undoing a motion of a selection over several pages says. */
+function spreadLabel(motion: SpreadMotion): string {
+  if (motion.kind === "scale") return t("surface.command.resizeSelection");
+  if (motion.kind === "turn") return t("surface.command.rotateSelection");
+  if (motion.kind === "move") return t("surface.command.moveSelection");
+  return motion.axis === "x"
+    ? t("surface.command.flipHorizontal")
+    : t("surface.command.flipVertical");
+}
+
+/** Ids for copies that go in no notebook: a note's ink still names its own note. */
+function looseIds(): IdSource {
+  let n = 0;
+  const next = (): string => `c${n++}`;
+  return { stroke: next, image: next, textBox: next, table: next, graph: next, equation: next };
 }
 
 /** Whether a selection holds a table, a graph or an equation: elements with a frame of their own. */
