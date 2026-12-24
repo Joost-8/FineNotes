@@ -37,7 +37,7 @@ import {
 import type { Command } from "../model/commands";
 import { type Bounds, type InkDocument, type PageComment, pageById } from "../model/document";
 import { DialogKeyboard } from "./dialog-keyboard";
-import { docOf, winOf } from "./host-window";
+import { docOf, onWindowMoved, winOf } from "./host-window";
 import { keyboardHeight } from "./keyboard";
 import { onTap } from "./selection-bar";
 
@@ -546,10 +546,17 @@ export class CommentLayer {
     const hidden = (): void => {
       if (this.card?.editing && docOf(surfaceEl).visibilityState === "hidden") this.close();
     };
-    const doc = docOf(surfaceEl);
+    // The document of the window the notebook is in, which may change.
+    let doc = docOf(surfaceEl);
+    const listen = (): void => {
+      doc.removeEventListener("visibilitychange", hidden, true);
+      doc = docOf(surfaceEl);
+      doc.addEventListener("visibilitychange", hidden, true);
+    };
     scrollEl.addEventListener("pointerdown", down, true);
     scrollEl.addEventListener("pointerup", up, true);
-    doc.addEventListener("visibilitychange", hidden, true);
+    listen();
+    this.dispose.push(onWindowMoved(surfaceEl, listen));
     this.dispose.push(() => {
       scrollEl.removeEventListener("pointerdown", down, true);
       scrollEl.removeEventListener("pointerup", up, true);

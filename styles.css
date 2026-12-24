@@ -15038,7 +15038,6 @@ button.goodobsidian-learn-button.is-learning {
 
 .goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-body,
 .goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-reach,
-.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-grip,
 .goodobsidian-ask-window.is-minimised
   button.clickable-icon.goodobsidian-ask-window-button:not(.is-close) {
   display: none;

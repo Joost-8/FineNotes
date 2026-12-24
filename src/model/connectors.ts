@@ -8,7 +8,8 @@
  * of its shapes is erased or deleted: it simply stops being drawn and is
  * not saved, and the undo that brings the shape back brings the arrow back.
  * So no erase, cut or delete command needs to know about connectors, and
- * each stays one undo step.
+ * each stays one undo step. Only a move to another page does: a connector
+ * goes along with its two shapes ({@link carryConnectors}).
  *
  * Pure: no DOM, no Obsidian.
  */
@@ -309,6 +310,47 @@ export function remapConnectors(
     });
   }
   return out;
+}
+
+/**
+ * Shapes went from page `from` to page `to`, shifted by (dx, dy): the
+ * connectors whose two shapes both went (`strokeIds`, old id to new) go too.
+ * One with a single shape gone stays behind, not drawn and not saved, and an
+ * undo that brings the shape back has it whole again.
+ *
+ * The connectors stay the same objects, so later steps that hold one still
+ * find it, and the lists are replaced, never edited. Returns what takes it
+ * all back, or `null` when none went.
+ */
+export function carryConnectors(
+  from: Page,
+  to: Page,
+  strokeIds: ReadonlyMap<string, string>,
+  dx: number,
+  dy: number,
+): (() => void) | null {
+  const list = from.connectors ?? [];
+  const going = list.filter((c) => strokeIds.has(c.from.stroke) && strokeIds.has(c.to.stroke));
+  if (going.length === 0) return null;
+  const there = to.connectors;
+  const before = going.map((c) => ({ from: c.from, to: c.to, bends: c.bends }));
+  for (const c of going) {
+    c.from = { ...c.from, stroke: strokeIds.get(c.from.stroke) ?? c.from.stroke };
+    c.to = { ...c.to, stroke: strokeIds.get(c.to.stroke) ?? c.to.stroke };
+    if (c.bends) c.bends = c.bends.map((v, i) => v + (i % 2 === 0 ? dx : dy));
+  }
+  from.connectors = list.filter((c) => !going.includes(c));
+  to.connectors = [...(there ?? []), ...going];
+  return () => {
+    going.forEach((c, i) => {
+      c.from = before[i].from;
+      c.to = before[i].to;
+      if (before[i].bends) c.bends = before[i].bends;
+    });
+    from.connectors = list;
+    if (there) to.connectors = there;
+    else delete to.connectors;
+  };
 }
 
 /**

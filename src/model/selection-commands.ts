@@ -32,6 +32,7 @@ import {
   relinkNoteInk,
   releaseText,
 } from "./sticky-notes";
+import { carryConnectors } from "./connectors";
 import { isBucketFill } from "./fill-region";
 import { scaleTable, tableFloorSize } from "./table";
 import { restoreTable } from "./table-commands";
@@ -787,7 +788,7 @@ export class RemoveElements implements Command {
  * The same objects move (ids are unique in the notebook, so they stay
  * valid) and land above everything on the target, as a duplicate does.
  * What the page said about them comes along: a link or a task whose strokes
- * all move goes with them; one only partly moved keeps the strokes that
+ * all move goes with them, as does an arrow whose two shapes do; one only partly moved keeps the strokes that
  * stay. Ink keeps its time — `t0` counts from its page's `epoch`, so it is
  * re-based on the target's, and dropped where it would fall before it —
  * and ink whose sticky note stays behind is plain ink from then on. Undo
@@ -808,6 +809,8 @@ export class MoveElementsToPage implements Command {
     saved: Array<[object, object]>;
     /** Both pages' own fields as they were (`links`, `tasks`, `epoch`, `tables`, …). */
     pages: Array<[Page, Page]>;
+    /** Puts the arrows that came along back on their page. */
+    uncarry: (() => void) | null;
   } | null = null;
 
   constructor(
@@ -882,7 +885,10 @@ export class MoveElementsToPage implements Command {
       else delete from.tasks;
       if (tasks.go.length > 0) to.tasks = [...(to.tasks ?? []), ...tasks.go];
     }
-    this.moved = { removed, saved, pages };
+    const same = new Map([...ids].map((id) => [id, id]));
+    const uncarry = carryConnectors(from, to, same, dx, dy);
+    if (from.connectors?.length === 0) delete from.connectors;
+    this.moved = { removed, saved, pages, uncarry };
   }
 
   invert(doc: InkDocument): void {
@@ -891,6 +897,7 @@ export class MoveElementsToPage implements Command {
     const to = pageById(doc, this.targetId);
     if (!moved || !from || !to) return;
     const { removed } = moved;
+    moved.uncarry?.();
     const items = <T>(list: ReadonlyArray<Removed<T>>): T[] => list.map((each) => each.item);
     removeFrom(to.strokes, items(removed.strokes));
     removeFrom(to.images, items(removed.images));
@@ -938,7 +945,7 @@ function carryGroups<T extends { strokes: string[] }>(
 }
 
 /** Put an object's own fields back as `was` had them, in `was`'s key order. */
-function restoreFields(target: object, was: object): void {
+export function restoreFields(target: object, was: object): void {
   const record = target as Record<string, unknown>;
   for (const key of Object.keys(record)) delete record[key];
   Object.assign(record, was);

@@ -2288,7 +2288,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Comments on a page",
     words: "comment, annotation, note pin, resolve comment, feedback",
-    what: "Pin a comment to a spot; a marker shows on the page and a tap opens it with Resolve/Reopen, Delete and Save. The AI can leave comments too.",
+    what: "Pin a comment to a spot; a marker shows on the page and a tap opens a card beside it with Done (or Reopen), Edit and Delete. A tap elsewhere closes the card and keeps what you typed; its cross throws it away. The AI can leave comments too.",
     where: 'Finger hold › "…" › "Comment"; or selection "…" › Turn into › "Comment".',
   },
   {

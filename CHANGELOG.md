@@ -35,6 +35,8 @@ extracted from the matching section of this file by `release.yml`.
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
+- **An arrow between two shapes goes along to another page** when you move both shapes there. It used to disappear.
+- **Redo after a lasso over joined pages** moves or deletes everything again, also what came from the page beside it.
 
 ## [3.2.0] - 2026-12-22
 
