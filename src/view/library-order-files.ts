@@ -12,7 +12,7 @@ import { t } from "../i18n/translate";
 import { SetPageTitle } from "../model/contents";
 import { isSharedPagesId, notebookIdOfText } from "../model/device-pages";
 import type { Page } from "../model/document";
-import { baseName, isFolderNotebook, parentPath } from "../model/folder-notebook";
+import { baseName, isFolderNotebook, parentPath, sharesItsFolder } from "../model/folder-notebook";
 import { OWN_FOLDERS, inkFileSuffix, stripInkSuffix } from "../model/new-notebook";
 import {
   type OrderLibrary,
@@ -28,8 +28,9 @@ import { editClosedNotebook, notebookIsOpen } from "./notebook-transaction";
 export type OrderScope = { notebooks: readonly string[] } | { folder: string };
 
 export interface OrderItem {
-  /** The notebook's own file. */
+  /** The notebook's own file: its path when it was found, and the file itself, wherever it goes. */
   file: string;
+  at: TFile;
   /** Its path as the user thinks of it: `Folder/Name`. */
   path: string;
   /** The file lies loose in the folder, not in a folder of its own. */
@@ -67,18 +68,31 @@ const within = (path: string, folder: string): boolean =>
 function* above(path: string): Generator<string> {
   for (let at = parentPath(path); at !== ""; at = parentPath(at)) yield at;
 }
-const titleOf = (file: string): string => stripInkSuffix(baseName(file));
+/** A notebook's name without its ending; an older one can be a plain `.md`. */
+export function titleOf(file: string): string {
+  const name = baseName(file);
+  return inkFileSuffix(name) ? stripInkSuffix(name) : name.replace(/\.md$/i, "");
+}
 
 /** Steps done on the files, with what their Undo needs. */
 export interface OrderRun {
-  /** Each notebook's file now, and whether it lies loose. */
-  at: string[];
+  /** Each notebook's file, where these steps left it last, and whether it lies loose. */
+  readonly files: readonly TFile[];
+  readonly at: string[];
   readonly loose: readonly boolean[];
   /** The ids of the pages read, by notebook: a page can have moved since. */
   readonly ids: ReadonlyMap<number, readonly string[]>;
   /** Folders that could not be made: nothing goes in what stands there instead. */
   readonly refused: Set<string>;
 }
+
+/** Why a step was not done; `over`: trying again would not help. */
+export interface OrderFailure {
+  why: string;
+  over: boolean;
+}
+
+class Over extends Error {}
 
 export class OrderFiles {
   constructor(private readonly host: OrderFilesHost) {}
@@ -88,7 +102,8 @@ export class OrderFiles {
     const { app } = this.host;
     const root = "folder" in scope ? scope.folder : "";
     const wanted = "notebooks" in scope ? new Set(scope.notebooks) : null;
-    const files = app.vault.getFiles().map((file) => file.path);
+    const found = new Map(app.vault.getFiles().map((file) => [file.path, file]));
+    const files = [...found.keys()];
     const notebooks = files.filter((path) => this.host.isNotebook(path));
     const held = new Map<string, number>();
     for (const path of notebooks)
@@ -111,7 +126,8 @@ export class OrderFiles {
       // Where notebooks without a folder of their own keep their pages and pictures.
       return !held.has(path) && OWN_FOLDERS.some((sub) => orderKey(sub) === orderKey(name));
     };
-    const closed: string[] = [];
+    // Also those that are not there yet: nothing may be made in their place.
+    const closed = shut.filter((path) => path !== "" && within(path, root));
     const closedFolders = new Set<string>();
     const folders = [root];
     const all = app.vault
@@ -126,7 +142,7 @@ export class OrderFiles {
       if (closedFolders.has(parentPath(path))) closedFolders.add(path);
       else if (plumbing(path)) {
         closedFolders.add(path);
-        if (within(path, root)) closed.push(path);
+        if (within(path, root) && !closed.includes(path)) closed.push(path);
       } else if (path !== root && within(path, root)) folders.push(path);
     }
     const items: OrderItem[] = [];
@@ -139,7 +155,7 @@ export class OrderFiles {
       if (closedFolders.has(loose ? folder : parentPath(folder))) continue;
       const path = loose ? (book ? join(folder, titleOf(file)) : file) : folder;
       if (book && (wanted?.has(file) ?? true))
-        items.push({ file, path, loose, edited: this.host.edited(file) });
+        items.push({ file, at: found.get(file)!, path, loose, edited: this.host.edited(file) });
       else closed.push(path);
     }
     items.sort((a, b) => b.edited - a.edited);
@@ -154,53 +170,99 @@ export class OrderFiles {
   }
 
   /**
-   * Puts the tabs that show these notebooks aside while they are changed,
-   * which saves what is in them: an open notebook that saves its pages between
-   * two renames leaves files at the place it just came from. What comes back
-   * opens the tabs again, each where its notebook is by then.
+   * Puts the tabs that show these notebooks aside while they are changed: an
+   * open notebook that saves its pages between two renames leaves files at the
+   * place it just came from. One that cannot save all it holds is not touched
+   * (`busy`): what is only in its view goes by its path. `reopen` shows the
+   * notebooks again, each where it is by then, in the tabs still empty.
    */
-  async setAside(run: OrderRun, books: readonly number[]): Promise<() => Promise<void>> {
+  async setAside(
+    run: OrderRun,
+    books: readonly number[],
+  ): Promise<{ busy: ReadonlySet<number>; reopen: () => Promise<void> }> {
     const { workspace, vault } = this.host.app;
-    const aside: { leaf: WorkspaceLeaf; book: number; was: ViewState }[] = [];
+    const tabs: { leaf: WorkspaceLeaf; book: number; was: ViewState }[] = [];
     for (const leaf of workspace.getLeavesOfType(VIEW_TYPE_INK)) {
       const was = leaf.getViewState();
       // By its state too: a tab not shown since the app started has no view yet.
       const file = (leaf.view as { file?: TFile | null }).file?.path ?? was.state?.file;
-      const book = books.find((one) => run.at[one] === file);
-      if (book !== undefined) aside.push({ leaf, book, was });
+      const book = books.find((one) => run.files[one].path === file);
+      if (book !== undefined) tabs.push({ leaf, book, was });
     }
-    for (const { leaf } of aside) await leaf.setViewState({ type: "empty" });
-    return async () => {
+    const busy = new Set<number>();
+    const aside: typeof tabs = [];
+    for (const tab of tabs) {
+      if (busy.has(tab.book)) continue;
+      const { leaf } = tab;
+      const view = leaf.view as { allSaved?: () => Promise<boolean> };
+      try {
+        if (view.allSaved && !(await view.allSaved())) {
+          busy.add(tab.book);
+          continue;
+        }
+        aside.push(tab);
+        await leaf.setViewState({ type: "empty" });
+      } catch (error) {
+        console.error("FineNotes: could not put a notebook's tab aside", error);
+        busy.add(tab.book);
+      }
+    }
+    const reopen = async (): Promise<void> => {
       for (const { leaf, book, was } of aside) {
-        const file = run.at[book];
-        if (vault.getFileByPath(file))
-          await leaf.setViewState({ ...was, state: { ...was.state, file } });
+        const file = run.files[book];
+        // Closed meanwhile, or the user opened something else in it.
+        if (!workspace.getLeavesOfType("empty").includes(leaf)) continue;
+        if (vault.getFileByPath(file.path) !== file) continue;
+        try {
+          const state = { ...was.state, file: file.path };
+          await leaf.setViewState({ ...was, active: false, state });
+        } catch (error) {
+          console.error("FineNotes: could not show a notebook again", error);
+        }
       }
     };
+    return { busy, reopen };
   }
 
   /** Does one step; what went wrong, or null. A step that went wrong changed nothing. */
-  async run(step: OrderStep, run: OrderRun): Promise<string | null> {
+  async run(step: OrderStep, run: OrderRun): Promise<OrderFailure | null> {
+    const again = (why: string | null): OrderFailure | null =>
+      why === null ? null : { why, over: false };
     try {
       switch (step.kind) {
         case "makeFolder":
-          return await this.makeFolder(step.path, run);
+          return again(await this.makeFolder(step.path, run));
         case "removeFolder":
-          return await this.removeFolder(step.path);
+          await this.removeFolder(step.path);
+          break;
         case "rename":
-          return await this.changed(step.book, run, (file) =>
-            run.loose[step.book]
-              ? this.renameLoose(file, step.name)
-              : this.renameWithFolder(file, step.name),
+          await this.change(
+            step.book,
+            run,
+            (file) =>
+              run.loose[step.book]
+                ? this.renameLoose(file, step.name)
+                : this.renameWithFolder(file, step.name),
+            (path) =>
+              titleOf(path) === step.name &&
+              (run.loose[step.book] || baseName(parentPath(path)) === step.name),
           );
+          break;
         case "move":
-          return await this.changed(step.book, run, (file) => this.move(file, step.folder, run));
+          await this.change(
+            step.book,
+            run,
+            (file) => this.move(file, step.folder, run),
+            (path) => parentPath(run.loose[step.book] ? path : parentPath(path)) === step.folder,
+          );
+          break;
         case "titles":
         case "untitle":
-          return await this.setTitles(step.book, step.titles, step.kind === "untitle", run);
+          await this.setTitles(step.book, step.titles, step.kind === "untitle", run);
       }
+      return null;
     } catch (error) {
-      return errorMessage(error);
+      return { why: errorMessage(error), over: error instanceof Over };
     }
   }
 
@@ -238,48 +300,70 @@ export class OrderFiles {
   }
 
   /** Only when it is empty: something put in it since keeps it. */
-  private async removeFolder(path: string): Promise<string | null> {
+  private async removeFolder(path: string): Promise<void> {
     const folder = this.host.app.vault.getFolderByPath(path);
     if (folder && folder.children.length === 0) await this.host.app.fileManager.trashFile(folder);
-    return null;
   }
 
-  /** Runs `change` on the notebook's file as it was planned, and keeps where it is after. */
-  private async changed(
+  /** The notebook's file, as long as it is there: another one at its path is not it. */
+  private fileOf(book: number, run: OrderRun): TFile {
+    const file = run.files[book];
+    if (this.host.app.vault.getFileByPath(file.path) !== file)
+      throw new Over(t("notebooks.order.gone", { name: titleOf(run.at[book]) }));
+    return file;
+  }
+
+  /** Runs `change` on the notebook where it was left, and keeps where it is after. */
+  private async change(
     book: number,
     run: OrderRun,
-    change: (file: string) => Promise<string>,
-  ): Promise<string | null> {
-    const file = run.at[book];
-    const name = titleOf(file);
-    if (!this.host.app.vault.getFileByPath(file)) return t("notebooks.order.gone", { name });
+    change: (path: string) => Promise<void>,
+    done: (path: string) => boolean,
+  ): Promise<void> {
+    const file = this.fileOf(book, run);
+    const { path } = file;
+    const name = titleOf(path);
+    // The user gave it another name or place since: that one stays.
+    if (path !== run.at[book]) throw new Over(t("notebooks.order.changedSince", { name }));
     // It moves alone, or with its own folder, as planned: never with a folder that is the user's.
-    if (this.isLoose(file) !== run.loose[book]) return t("notebooks.order.notChanged", { name });
-    run.at[book] = await change(file);
-    return null;
+    if (this.isLoose(path) !== run.loose[book])
+      throw new Error(t("notebooks.order.notChanged", { name }));
+    try {
+      await change(path);
+    } catch (error) {
+      // What went wrong came after it had moved (a link that was not updated).
+      if (file.path === path || !done(file.path)) throw error;
+      console.error("FineNotes: a notebook was moved, but not all after it was done", error);
+    } finally {
+      run.at[book] = file.path;
+    }
   }
 
   private isLoose(file: string): boolean {
     if (!isFolderNotebook(file)) return true;
-    const folder = `${parentPath(file)}/`;
-    return this.host.app.vault
-      .getFiles()
-      .some(({ path }) => path !== file && path.startsWith(folder) && this.host.isNotebook(path));
+    const files = this.host.app.vault.getFiles().map(({ path }) => path);
+    return sharesItsFolder(
+      file,
+      files.filter((path) => this.host.isNotebook(path)),
+    );
   }
 
-  private async renameLoose(file: string, name: string): Promise<string> {
-    const to = join(parentPath(file), `${name}${inkFileSuffix(baseName(file)) ?? ""}`);
-    await this.rename(file, to);
-    return to;
+  private async renameLoose(file: string, name: string): Promise<void> {
+    await this.rename(file, this.renamed(file, name));
+  }
+
+  private renamed(file: string, name: string): string {
+    return join(parentPath(file), `${name}${inkFileSuffix(baseName(file)) ?? ".md"}`);
   }
 
   /** The notebook first, as Home does; its folder follows by itself, or here. */
-  private async renameWithFolder(file: string, name: string): Promise<string> {
+  private async renameWithFolder(file: string, name: string): Promise<void> {
     const { vault } = this.host.app;
     const folder = parentPath(file);
     const toFolder = join(parentPath(folder), name);
     if (this.has(toFolder, folder)) throw new Error(t("notebooks.home.existsThere", { name }));
-    const between = await this.renameLoose(file, name);
+    const between = this.renamed(file, name);
+    await this.rename(file, between);
     const to = `${toFolder}/${baseName(between)}`;
     const there = (): boolean => vault.getFileByPath(to) !== null;
     // Obsidian's own rename has ended before the folder's begins, a moment later.
@@ -287,28 +371,25 @@ export class OrderFiles {
       for (const until = Date.now() + FOLLOW_MS; !there() && Date.now() < until;)
         await new Promise((resolve) => window.setTimeout(resolve, 25));
     }
-    if (there()) return to;
+    if (there()) return;
     try {
       await this.rename(folder, toFolder);
     } catch (error) {
-      if (there()) return to;
+      if (there()) return;
       // Half done is not done: the notebook gets the name of its folder back.
       await this.rename(between, file);
       throw error;
     }
-    return to;
   }
 
-  private async move(file: string, to: string, run: OrderRun): Promise<string> {
+  private async move(file: string, to: string, run: OrderRun): Promise<void> {
     if (run.refused.has(to) || (to !== "" && !this.host.app.vault.getFolderByPath(to)))
       throw new Error(t("notebooks.order.folderGone", { folder: to }));
     const loose = this.isLoose(file);
     const unit = loose ? file : parentPath(file);
     const target = join(to, baseName(unit));
     await this.rename(unit, target);
-    if (!loose) return `${target}/${baseName(file)}`;
-    await this.pagesFollow(file, target);
-    return target;
+    if (loose) await this.pagesFollow(file, target);
   }
 
   /** The page files of a loose notebook go with it; waited for, as a later step may read them. */
@@ -325,12 +406,11 @@ export class OrderFiles {
     titles: readonly OrderTitle[],
     off: boolean,
     run: OrderRun,
-  ): Promise<string | null> {
+  ): Promise<void> {
     const { app } = this.host;
-    const file = app.vault.getFileByPath(run.at[book]);
-    const name = titleOf(run.at[book]);
-    if (!file) return t("notebooks.order.gone", { name });
-    if (notebookIsOpen(app, file)) return t("notebooks.order.open", { name });
+    const file = this.fileOf(book, run);
+    const name = titleOf(file.path);
+    if (notebookIsOpen(app, file)) throw new Error(t("notebooks.order.open", { name }));
     const ids = run.ids.get(book) ?? [];
     const wanted = new Map<string, string>();
     for (const { page, title } of titles) {
@@ -352,9 +432,8 @@ export class OrderFiles {
         },
         new Set(wanted.keys()),
       );
-      return null;
     } catch {
-      return t("notebooks.order.notChanged", { name });
+      throw new Error(t("notebooks.order.notChanged", { name }));
     }
   }
 }

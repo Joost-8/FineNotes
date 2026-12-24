@@ -1963,6 +1963,14 @@ export class InkView extends TextFileView {
     await this.saver.save();
   }
 
+  /** Saves what is not in the files yet; whether they hold all of it, so they may be moved. */
+  async allSaved(): Promise<boolean> {
+    const stuck = (): boolean => this.guard.locked || this.devicePagesSyncing();
+    if (stuck()) return false;
+    if (this.unsaved || this.saver.busy) await this.saveNow(false, true);
+    return !this.unsaved && !stuck();
+  }
+
   /**
    * "Hide pen options while writing", until the pen lifts: once the pen
    * has rested {@link PEN_OPTIONS_RETURN_MS}, the options a stroke tucked

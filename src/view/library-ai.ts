@@ -61,10 +61,13 @@ export class LibraryAi {
     this.ai = {
       offered: () => textAvailability(plugin.aiSetup()).enabled,
       target: () => targetLabel(plugin.textAiConfig()),
-      agree: (action) =>
-        plugin.confirmAiSend(plugin.textAiConfig(), action, t("notebooks.order.sendsWhat")),
-      ask: async (system, question) =>
-        (await askAi(plugin.textAiConfig(), system, [{ role: "user", text: question }])).text,
+      agree: async (action) => {
+        const config = plugin.textAiConfig();
+        if (!(await plugin.confirmAiSend(config, action, t("notebooks.order.sendsWhat"))))
+          return null;
+        return async (system, question) =>
+          (await askAi(config, system, [{ role: "user", text: question }])).text;
+      },
     };
     this.files = new OrderFiles({
       app,

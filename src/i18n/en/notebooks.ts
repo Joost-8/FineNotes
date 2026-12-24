@@ -1865,6 +1865,8 @@ export const notebooks = {
   "notebooks.order.unreadable": "{target} gave an answer that could not be read.",
   "notebooks.order.gone": "{name} is not there any more.",
   "notebooks.order.open": "{name} is open now. Close it and try again.",
+  "notebooks.order.changedSince": "{name} was renamed or moved since, so it stays there.",
+  "notebooks.order.busy": "{name} is open and not all of it is saved yet. Try again in a moment.",
   "notebooks.order.notChanged": "{name} could not be changed.",
   "notebooks.order.folderNotMade": "The folder {folder} could not be made.",
   "notebooks.order.folderGone": "The folder {folder} is not there any more.",

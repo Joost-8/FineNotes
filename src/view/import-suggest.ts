@@ -116,10 +116,11 @@ export class ImportSuggest {
     const files = this.offer(file);
     if (files.length > 1) return this.openOrder(files);
     if (this.stateOf(file).kind === "asking") return;
-    if (!(await this.ai.agree(t("notebooks.suggest.name")))) return;
+    const ask = await this.ai.agree(t("notebooks.suggest.name"));
+    if (!ask) return;
     this.set(file, { kind: "asking" });
     try {
-      const one = await this.order().one(file);
+      const one = await this.order().one(file, ask);
       // Opened, renamed or answered meanwhile.
       if (this.offer(file).length === 0) return void this.states.delete(file);
       if (one.rows.length > 0) return this.set(file, { kind: "suggested", one });
@@ -137,9 +138,11 @@ export class ImportSuggest {
     this.set(file, { kind: "asking" });
     const { one } = state;
     const order = this.order();
-    const { changes, failed } = await order.applyOne(one);
+    const { failed, run } = await order
+      .applyOne(one)
+      .catch((error: unknown) => ({ failed: [errorMessage(error)], run: null }));
     const why = failed.length > 0 ? failed.join("\n") : null;
-    if (changes === 0) return this.set(file, { kind: "failed", why: why ?? "" });
+    if (!run) return this.set(file, { kind: "failed", why: why ?? "" });
     this.drop([file]);
     const said =
       why ??
@@ -148,7 +151,7 @@ export class ImportSuggest {
             folder: baseName(one.folder) || t("notebooks.home.all"),
           })
         : t("notebooks.suggest.renamed", { name: one.name ?? "" }));
-    undoNotice(said, () => void order.undo());
+    undoNotice(said, () => void order.undo(run));
   }
 
   /** The line under "43 pages · just now" on a card; it follows its state by itself. */

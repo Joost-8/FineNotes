@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 import type { App } from "obsidian";
-import { followPairRename } from "../../src/model/folder-notebook";
+import { followPairRename, sharesItsFolder } from "../../src/model/folder-notebook";
 import { blankPage, emptyDocument } from "../../src/model/document";
 import { buildInkFile, parseInkFile } from "../../src/model/serialize";
 import { ImportSuggest } from "../../src/view/import-suggest";
@@ -15,12 +15,15 @@ import { PutInOrder } from "../../src/view/put-in-order";
 import { TFile, TFolder, type ViewState, notices, resetFakes } from "./fake-obsidian";
 import { MemoryFolder, memoryVault } from "./memory-vault";
 
-const isNotebook = (path: string) => /\.(notebook|page|board)\.md$/.test(path);
+const isNotebook = (path: string) => /\.(notebook|page|board)\.md$|^Old/.test(path);
 
 interface Options {
   texts?: Record<string, string[]>;
   pairs?: boolean;
   open?: () => string[];
+  /** What closing a tab does, and whether its notebook says all is saved. */
+  closing?: () => Promise<void>;
+  saved?: () => boolean;
 }
 
 function setUp(paths: string[], replies: (string | Error)[], options: Options = {}) {
@@ -41,6 +44,8 @@ function setUp(paths: string[], replies: (string | Error)[], options: Options = 
       })),
     );
     if (!pair) return;
+    const books = app.vault.getFiles().map((file) => file.path);
+    if (item instanceof TFile && sharesItsFolder(item.path, books.filter(isNotebook))) return;
     setTimeout(() => {
       const node = app.vault.getAbstractFileByPath(pair.from);
       if (node && !app.vault.getAbstractFileByPath(pair.to))
@@ -49,15 +54,29 @@ function setUp(paths: string[], replies: (string | Error)[], options: Options = 
   });
   const store = new Map<string, unknown>();
   const shown: ViewState[] = [];
+  const leaves = (options.open?.() ?? []).map((path) => {
+    const leaf = {
+      type: "goodobsidian-view",
+      view: {
+        file: app.vault.getFileByPath(path),
+        allSaved: () => Promise.resolve(options.saved?.() ?? true),
+      },
+      getViewState: () => ({
+        type: leaf.type,
+        active: true,
+        state: { file: leaf.view.file?.path, page: 3 },
+      }),
+      setViewState: async (state: ViewState) => {
+        if (state.type === "empty") await options.closing?.();
+        leaf.type = state.type;
+        leaf.view.file = app.vault.getFileByPath(String(state.state?.file));
+        shown.push(state);
+      },
+    };
+    return leaf;
+  });
   Object.assign(app, {
-    workspace: {
-      getLeavesOfType: () =>
-        (options.open?.() ?? []).map((path) => ({
-          view: { file: { path } },
-          getViewState: () => ({ type: "goodobsidian-view", state: { file: path, page: 3 } }),
-          setViewState: (state: ViewState) => Promise.resolve(void shown.push(state)),
-        })),
-    },
+    workspace: { getLeavesOfType: (type: string) => leaves.filter((leaf) => leaf.type === type) },
     loadLocalStorage: (key: string) => store.get(key) ?? null,
     saveLocalStorage: (key: string, value: unknown) => store.set(key, value),
   });
@@ -72,16 +91,18 @@ function setUp(paths: string[], replies: (string | Error)[], options: Options = 
   });
   const questions: string[] = [];
   const ai = {
-    offered: () => true,
-    target: () => "The service",
-    agree: () => Promise.resolve(true),
-    ask: (_system: string, question: string) => {
+    ask: (_system: string, question: string): Promise<string> => {
       questions.push(question);
       const reply = replies.shift();
       return reply instanceof Error ? Promise.reject(reply) : Promise.resolve(reply ?? "[]");
     },
+    offered: () => true,
+    target: () => "The service",
+    agree: () => Promise.resolve(ai.ask),
   };
   const undos: string[] = [];
+  /** The Undo buttons of the notices, in order. */
+  const taps: (() => void)[] = [];
   const dropped: string[] = [];
   const order = new PutInOrder(
     files,
@@ -94,14 +115,32 @@ function setUp(paths: string[], replies: (string | Error)[], options: Options = 
       dispose: () => undefined,
     }),
     (gone) => dropped.push(...gone),
-    (text) => undos.push(text),
+    (text, undo) => {
+      undos.push(text);
+      taps.push(undo);
+    },
   );
   const all = () =>
     app.vault
       .getAllLoadedFiles()
       .map((node) => (node instanceof TFolder ? `${node.path}/` : node.path))
       .sort();
-  return { app, vault, files, order, ai, all, renames, questions, trashed, undos, dropped, shown };
+  return {
+    app,
+    vault,
+    files,
+    order,
+    ai,
+    all,
+    renames,
+    questions,
+    trashed,
+    undos,
+    taps,
+    leaves,
+    dropped,
+    shown,
+  };
 }
 
 const PATHS = [
@@ -225,7 +264,11 @@ describe("the changes", () => {
     await order.apply();
     expect(shown).toEqual([
       { type: "empty" },
-      { type: "goodobsidian-view", state: { file: "Uni/Maths/Limits.notebook.md", page: 3 } },
+      {
+        type: "goodobsidian-view",
+        active: false,
+        state: { file: "Uni/Maths/Limits.notebook.md", page: 3 },
+      },
     ]);
   });
 
@@ -277,6 +320,171 @@ describe("the changes", () => {
   });
 });
 
+describe("what is the user's", () => {
+  const rename = (name: string) => JSON.stringify([{ notebook: 1, name }]);
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it("a folder with more notebooks keeps its name when the one named after it gets another", async () => {
+    const paths = ["Math/Math.notebook.md", "Math/B.notebook.md", "Math/paper.pdf"];
+    const { order, all } = await suggested(
+      paths,
+      JSON.stringify([{ notebook: 2, name: "Algebra" }]),
+      { pairs: true },
+    );
+    const before = all();
+    order.yesToTheRest();
+    expect(await order.apply()).toBe(true);
+    await tick();
+    expect(all()).toEqual(
+      ["Math/", "Math/Algebra.notebook.md", "Math/B.notebook.md", "Math/paper.pdf"].sort(),
+    );
+    await order.undo();
+    await tick();
+    expect(all()).toEqual(before);
+  });
+
+  it("an older notebook that is a plain .md stays one", async () => {
+    const { order, all } = await suggested(["Old notes.md"], rename("Algebra"));
+    expect(order.books[0].path).toBe("Old notes");
+    order.yesToTheRest();
+    await order.apply();
+    expect(all()).toEqual(["Algebra.md"]);
+    await order.undo();
+    expect(all()).toEqual(["Old notes.md"]);
+  });
+
+  it("Undo leaves a notebook renamed since, and another one that has its old place", async () => {
+    const { app, order, all } = await suggested(["A.notebook.md"], rename("Algebra"));
+    order.yesToTheRest();
+    await order.apply();
+    const file = app.vault.getAbstractFileByPath("Algebra.notebook.md")!;
+    await app.fileManager.renameFile(file, "Mine.notebook.md");
+    await app.vault.create("Algebra.notebook.md", "another");
+    await order.undo();
+    expect(all()).toEqual(["Algebra.notebook.md", "Mine.notebook.md"]);
+    expect(order.message).toBe("Mine was renamed or moved since, so it stays there.");
+    // Trying again would not help.
+    expect(order.undoable).toBe(0);
+  });
+
+  it("another notebook that took the place of the one looked at is not changed", async () => {
+    const { app, order, all } = await suggested(["A.notebook.md"], rename("Algebra"));
+    await app.fileManager.trashFile(app.vault.getAbstractFileByPath("A.notebook.md")!);
+    await app.vault.create("A.notebook.md", "another");
+    order.yesToTheRest();
+    expect(await order.apply()).toBe(false);
+    expect(all()).toEqual(["A.notebook.md"]);
+  });
+
+  it("nothing goes in a closed folder that is not there yet", async () => {
+    const { order } = await suggested(
+      ["A.notebook.md"],
+      '[{"notebook":1,"folder":"fineNotes Inbox/x"}]',
+    );
+    expect(order.rows).toEqual([]);
+  });
+
+  it("a tab the user put something else in is left to it", async () => {
+    const { app, order, leaves, shown } = await suggested(PATHS, REPLY, {
+      open: () => ["Uni/scan2.notebook.md"],
+    });
+    const { renameFile } = app.fileManager;
+    app.fileManager.renameFile = (node, to) => {
+      leaves[0].type = "markdown";
+      return renameFile(node, to);
+    };
+    order.yesToTheRest();
+    await order.apply();
+    expect(shown).toEqual([{ type: "empty" }]);
+  });
+});
+
+describe("when something goes wrong", () => {
+  it("a tab that cannot close keeps its notebook as it is, and the rest is done", async () => {
+    const { order, all } = await suggested(PATHS, REPLY, {
+      open: () => ["Uni/scan2.notebook.md"],
+      closing: () => Promise.reject(new Error("no")),
+    });
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    order.yesToTheRest();
+    expect(await order.apply()).toBe(false);
+    expect(order.stage).toBe("choosing");
+    expect(all()).toContain("Uni/scan2.notebook.md");
+    expect(all()).toContain("Uni/Algorithms/Shortest paths/Shortest paths.notebook.md");
+  });
+
+  it("a rename that fails after the file moved counts as done, and can be undone", async () => {
+    const { app, order, all } = await suggested(["A.notebook.md"], '[{"notebook":1,"name":"B"}]');
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { renameFile } = app.fileManager;
+    app.fileManager.renameFile = async (node, to) => {
+      await renameFile(node, to);
+      throw new Error("links not updated");
+    };
+    order.yesToTheRest();
+    expect(await order.apply()).toBe(true);
+    expect(all()).toEqual(["B.notebook.md"]);
+    await order.undo();
+    expect(all()).toEqual(["A.notebook.md"]);
+  });
+
+  it("a new folder goes again when no notebook came in it, and older runs stay undoable", async () => {
+    const { app, order, all } = setUp(
+      ["A.notebook.md", "B.notebook.md"],
+      ['[{"notebook":1,"name":"C"}]', '[{"notebook":1,"folder":"New"}]'],
+    );
+    const go = async () => {
+      order.start({ folder: "" });
+      await order.suggest();
+      order.yesToTheRest();
+      return order.apply();
+    };
+    expect(await go()).toBe(true);
+    const { renameFile } = app.fileManager;
+    app.fileManager.renameFile = () => Promise.reject(new Error("busy"));
+    expect(await go()).toBe(false);
+    app.fileManager.renameFile = renameFile;
+    expect(all()).toEqual(["B.notebook.md", "C.notebook.md"]);
+    expect(order.undoable).toBe(1);
+    await order.undo();
+    expect(all()).toEqual(["A.notebook.md", "B.notebook.md"]);
+  });
+
+  it("a notice undoes its own run, once; one that is gone does not block the others", async () => {
+    const { app, order, all, taps } = setUp(
+      ["A.notebook.md", "B.notebook.md"],
+      ['[{"notebook":1,"name":"A2"}]', '[{"notebook":2,"name":"B2"}]'],
+    );
+    for (let i = 0; i < 2; i++) {
+      order.start({ folder: "" });
+      await order.suggest();
+      order.yesToTheRest();
+      await order.apply();
+    }
+    taps[0]();
+    taps[0]();
+    await order.undo(undefined);
+    expect(all()).toEqual(["A.notebook.md", "B.notebook.md"]);
+    expect(order.undoable).toBe(0);
+    // Again, and now the last one's notebook goes.
+    for (const [name, to] of [
+      ["A", "A3"],
+      ["B", "B3"],
+    ] as const) {
+      await order.applyOne({
+        ...(await order.one(`${name}.notebook.md`, () =>
+          Promise.resolve(JSON.stringify([{ notebook: 1, name: to }])),
+        )),
+      });
+    }
+    await app.fileManager.trashFile(app.vault.getAbstractFileByPath("B3.notebook.md")!);
+    await order.undo();
+    expect(order.message).toBe("B3 is not there any more.");
+    await order.undo();
+    expect(all()).toEqual(["A.notebook.md"]);
+  });
+});
+
 describe("page titles", () => {
   const FILE = "Notes.notebook.md";
   const titlesReply =
@@ -318,11 +526,14 @@ describe("page titles", () => {
     expect(await titles()).toEqual(["Mine", "Graphs"]);
   });
 
-  it("does not write in a notebook that is open", async () => {
-    const { order, titles } = await withPages({ open: () => [FILE] });
+  it("does not write in an open notebook that cannot save what it holds", async () => {
+    const { order, titles, shown } = await withPages({ open: () => [FILE], saved: () => false });
     expect(await order.apply()).toBe(false);
-    expect(order.message).toBe("Notes is open now. Close it and try again.");
+    expect(order.message).toBe(
+      "Notes is open and not all of it is saved yet. Try again in a moment.",
+    );
     expect(await titles()).toEqual([null, null]);
+    expect(shown).toEqual([]);
   });
 });
 

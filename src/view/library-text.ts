@@ -7,6 +7,7 @@
 
 import type { App, TFile } from "obsidian";
 import type { PdfBackdrop } from "../model/document";
+import { nearbyTarget } from "../model/moved-files";
 import { type IndexedPage, type PageExtras, assemblePages } from "../search/library-search";
 import {
   folderNotebookSidecarPath,
@@ -92,12 +93,18 @@ export class LibraryText {
    * PDF nobody opened yet, the printed text of up to `readPdf` pages is read.
    */
   async pages(file: TFile, readPdf: number): Promise<TextPage[] | null> {
-    const { text } = await this.notebooks.readEntry(
+    const { text: read } = await this.notebooks.readEntry(
       file,
       notebookStatOf(this.app, file).mtime,
       false,
     );
-    if (!text) return null;
+    if (!read) return null;
+    // Just moved with its files: its pages may still name the PDF where it was.
+    const exists = (path: string): boolean => this.app.vault.getAbstractFileByPath(path) !== null;
+    const text = read.map((page) => {
+      const moved = page.pdf && nearbyTarget(file.path, exists, page.pdf.path);
+      return page.pdf && moved ? { ...page, pdf: { ...page.pdf, path: moved } } : page;
+    });
     this.extras ??= loadSearchExtras(vaultKeyOf(this.app));
     const lookup = pageLookup(this.app, file.path, await this.extras);
     const sidecar = await this.sidecar(file.path);

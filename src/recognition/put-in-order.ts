@@ -343,11 +343,15 @@ export function planOrder(
   const known = [...library.folders, library.within, ...books.map((book) => parentPath(book.path))];
   for (const folder of known)
     for (let at = folder; at !== ""; at = parentPath(at)) there.add(orderKey(at));
+  // One new folder can be named twice, with other capitals: the first counts.
+  const spelling = new Map(library.folders.map((folder) => [orderKey(folder), folder]));
+  const spelled = (folder: string): string => spelling.get(orderKey(folder)) ?? folder;
   for (const row of yes) {
     if (row.kind !== "folder") continue;
     let path = "";
     for (const part of row.folder.split("/").filter((name) => name !== "")) {
-      path = join(path, part);
+      path = spelled(join(path, part));
+      spelling.set(orderKey(path), path);
       if (there.has(orderKey(path))) continue;
       there.add(orderKey(path));
       count(path, 1);
@@ -374,7 +378,7 @@ export function planOrder(
       if (row.book !== i) continue;
       if (row.kind === "title") titles.push({ page: row.page, title: row.title });
       else if (row.kind === "name") wanted ??= row.name;
-      else if (to === at && orderKey(row.folder) !== orderKey(at)) to = row.folder;
+      else if (to === at && orderKey(row.folder) !== orderKey(at)) to = spelled(row.folder);
     }
     if (titles.length > 0) steps.push({ kind: "titles", book: i, titles });
     if (wanted === undefined && to === at) continue;

@@ -843,6 +843,6 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Put notebooks in order with AI
 
 - **Id:** `putInOrder`
-- **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later. Page titles are not changed in a notebook that is open.
+- **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later.
 - **Where:** Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).
 - **Words:** put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up

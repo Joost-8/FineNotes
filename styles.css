@@ -20367,6 +20367,9 @@ button.goodobsidian-order-answer.is-yes.is-on.clickable-icon {
 .modal.goodobsidian-order-modal {
   width: min(560px, 94vw);
 }
+.goodobsidian-order-modal .modal-content {
+  margin-top: 8px;
+}
 .goodobsidian-order-message,
 .goodobsidian-order-book {
   padding: 12px;

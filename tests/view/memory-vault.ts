@@ -124,7 +124,11 @@ export function memoryVault(paths: string[]) {
           const old = nodes.get(path)!;
           nodes.delete(path);
           const at = to + path.slice(from.length);
-          const copy = old instanceof MemoryFolder ? new MemoryFolder(at) : new TFile(at);
+          // The same objects, as in Obsidian: what holds one follows its file.
+          const copy: Node = Object.assign(
+            old,
+            old instanceof MemoryFolder ? new MemoryFolder(at) : new TFile(at),
+          );
           nodes.set(at, copy);
           if (texts.has(path)) texts.set(at, texts.get(path)!);
           moved.push([copy, path]);

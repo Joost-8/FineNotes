@@ -42,6 +42,7 @@ import {
   followPairRename,
   isNotebookOwnFolder,
   outsideNotebookFolder,
+  sharesItsFolder,
 } from "./model/folder-notebook";
 import { DEFAULT_SHAPE_COLOR, parseHexColor, recentColorsOf } from "./model/colors";
 import {
@@ -4004,6 +4005,10 @@ export default class GoodObsidianPlugin extends Plugin {
     }));
     const pair = followPairRename(oldPath, file.path, file instanceof TFolder, entries);
     if (!pair) return;
+    // A folder with more notebooks in it is the user's: it keeps its name.
+    const books = this.app.vault.getMarkdownFiles().filter((one) => this.isInkFile(one));
+    const paths = books.map((one) => one.path).filter((one) => !one.endsWith(PRACTICE_FILE_SUFFIX));
+    if (file instanceof TFile && sharesItsFolder(file.path, paths)) return;
     window.setTimeout(() => {
       const from = this.app.vault.getAbstractFileByPath(pair.from);
       if (!from || this.app.vault.getAbstractFileByPath(pair.to)) return;

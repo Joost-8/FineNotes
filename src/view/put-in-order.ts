@@ -11,7 +11,6 @@
 import { Notice } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import { baseName } from "../model/folder-notebook";
-import { stripInkSuffix } from "../model/new-notebook";
 import {
   NOTEBOOKS_AT_ONCE,
   ORDER_SYSTEM,
@@ -27,12 +26,13 @@ import {
   undoOrder,
 } from "../recognition/put-in-order";
 import { errorMessage } from "../util/errors";
-import type {
-  OrderFiles,
-  OrderFound,
-  OrderItem,
-  OrderRun,
-  OrderScope,
+import {
+  type OrderFiles,
+  type OrderFound,
+  type OrderItem,
+  type OrderRun,
+  type OrderScope,
+  titleOf,
 } from "./library-order-files";
 import type { TextPage } from "./library-text";
 
@@ -51,10 +51,12 @@ export interface LibraryAsk {
   offered(): boolean;
   /** Its name, as the user knows it. */
   target(): string;
-  /** The one-time consent before anything is sent. */
-  agree(action: string): Promise<boolean>;
-  ask(system: string, question: string): Promise<string>;
+  /** The one-time consent before anything is sent; the service agreed to, or null. */
+  agree(action: string): Promise<AskService | null>;
 }
+
+/** Sends one question to the service the user agreed to, also when another is chosen since. */
+export type AskService = (system: string, question: string) => Promise<string>;
 
 /** Reads notebooks' pages; let go after a request. */
 export interface PageReader {
@@ -79,12 +81,18 @@ export interface OneNotebook {
   readonly rows: OrderRow[];
 }
 
+/** What came of a run: `run` is what {@link PutInOrder.undo} takes back, if there is anything. */
+export interface Outcome {
+  changes: number;
+  failed: string[];
+  run: Done | null;
+}
+
 /** What was done, with what is still to take back. */
-interface Done extends OrderRun {
+export interface Done extends OrderRun {
   back: OrderStep[];
 }
 
-const titleOf = (file: string): string => stripInkSuffix(baseName(file));
 const countOf = (steps: readonly OrderStep[]): number =>
   steps.reduce((sum, step) => sum + changesIn(step), 0);
 
@@ -187,7 +195,8 @@ export class PutInOrder {
 
   async suggest(): Promise<void> {
     if (this.stage !== "choosing" || !this.ai.offered()) return;
-    if (!(await this.ai.agree(t("notebooks.order.title")))) return;
+    const ask = await this.ai.agree(t("notebooks.order.title"));
+    if (!ask) return;
     if (this.stage !== "choosing") return;
     this.look();
     const { items, library } = this.found;
@@ -223,7 +232,10 @@ export class PutInOrder {
           );
         }
         if (stopped) break;
-        const rows = await Promise.race([this.request(this.books, part, known, titles), halted]);
+        const rows = await Promise.race([
+          this.request(ask, this.books, part, known, titles),
+          halted,
+        ]);
         if (!rows) break;
         for (const row of rows) {
           if (row.kind === "folder" && !known.folders.includes(row.folder))
@@ -253,19 +265,20 @@ export class PutInOrder {
   }
 
   private async request(
+    ask: AskService,
     books: readonly OrderBook[],
     asked: readonly number[],
     library: OrderLibrary,
     titles: boolean,
   ): Promise<OrderRow[]> {
-    const reply = await this.ai.ask(ORDER_SYSTEM, orderQuestion(books, asked, library, titles));
+    const reply = await ask(ORDER_SYSTEM, orderQuestion(books, asked, library, titles));
     const rows = readOrderReply(reply, books, asked, library);
     if (!rows) throw new Error(t("notebooks.order.unreadable", { target: this.ai.target() }));
     return titles ? rows : rows.filter((row) => row.kind !== "title");
   }
 
   /** What the AI suggests for the name and folder of one notebook; consent is the caller's. */
-  async one(file: string): Promise<OneNotebook> {
+  async one(file: string, ask: AskService): Promise<OneNotebook> {
     const found = this.files.find({ notebooks: [file] }, 1);
     const item = found.items[0];
     if (!item) throw new Error(t("notebooks.order.gone", { name: titleOf(file) }));
@@ -273,7 +286,7 @@ export class PutInOrder {
     try {
       const pages = numbered((await reader.pages(item, READ_PDF_PAGES)) ?? []);
       const books = [{ path: item.path, loose: item.loose, pages }];
-      const rows = await this.request(books, [0], found.library, false);
+      const rows = await this.request(ask, books, [0], found.library, false);
       let name: string | null = null;
       let folder: string | null = null;
       for (const row of rows) {
@@ -324,18 +337,24 @@ export class PutInOrder {
     this.changed();
     const { found, books, ids } = this;
     this.answered(found.items.map((item) => item.file));
-    const { changes, failed } = await this.carryOut(chosen, books, found, ids);
-    this.rows = [];
-    this.stage = "choosing";
-    this.look();
-    if (failed.length > 0) this.message = failed.join("\n");
-    else this.offerUndo(tn("notebooks.order.made", changes), () => void this.undo());
-    this.changed();
-    return failed.length === 0;
+    try {
+      const { changes, failed, run } = await this.carryOut(chosen, books, found, ids);
+      if (failed.length > 0) this.message = failed.join("\n");
+      else if (run) this.offerUndo(tn("notebooks.order.made", changes), () => void this.undo(run));
+      return failed.length === 0;
+    } catch (error) {
+      this.message = errorMessage(error);
+      return false;
+    } finally {
+      this.rows = [];
+      this.stage = "choosing";
+      this.look();
+      this.changed();
+    }
   }
 
   /** Does all that was suggested for one notebook: how much was done, and what went wrong. */
-  async applyOne(one: OneNotebook): Promise<{ changes: number; failed: string[] }> {
+  async applyOne(one: OneNotebook): Promise<Outcome> {
     const done = await this.carryOut(one.rows, one.books, one.found, new Map());
     this.changed();
     return done;
@@ -352,7 +371,7 @@ export class PutInOrder {
     books: readonly OrderBook[],
     found: OrderFound,
     ids: ReadonlyMap<number, readonly string[]>,
-  ): Promise<{ changes: number; failed: string[] }> {
+  ): Promise<Outcome> {
     return this.inTurn(async () => {
       // As it is now: files can have come or gone while the list was open.
       const files = found.items.map((item) => item.file);
@@ -360,9 +379,9 @@ export class PutInOrder {
       const there = new Map(now.items.map((item) => [item.file, item]));
       // Not there, or its folder became its own or stopped being that: planned for something else.
       const gone = new Set(
-        found.items.flatMap(({ file, loose, path }, i) => {
+        found.items.flatMap(({ file, at, loose, path }, i) => {
           const item = there.get(file);
-          return item && item.loose === loose && item.path === path ? [] : [i];
+          return item && item.at === at && item.loose === loose && item.path === path ? [] : [i];
         }),
       );
       const steps = planOrder(
@@ -374,6 +393,7 @@ export class PutInOrder {
         .filter((book) => gone.has(book))
         .map((book) => t("notebooks.order.gone", { name: titleOf(files[book]) }));
       const run: OrderRun = {
+        files: found.items.map((item) => item.at),
         at: files,
         loose: books.map((book) => book.loose),
         ids,
@@ -381,13 +401,23 @@ export class PutInOrder {
       };
       const done: OrderStep[] = [];
       await this.each(steps, run, failed, (step) => done.push(step));
-      if (done.length > 0)
-        this.runs = [...this.runs, { ...run, back: undoOrder(books, done) }].slice(-MOST_RUNS);
-      return { changes: countOf(done), failed };
+      const changes = countOf(done);
+      const back = undoOrder(books, done);
+      if (changes === 0) {
+        // Only folders were made, for notebooks that did not come: they go again.
+        for (const step of back) await this.files.run(step, run);
+        return { changes, failed, run: null };
+      }
+      const made: Done = { ...run, back };
+      this.runs = [...this.runs, made].slice(-MOST_RUNS);
+      return { changes, failed, run: made };
     });
   }
 
-  /** Runs `steps`; those of a notebook that failed once are left. Which were left or failed. */
+  /**
+   * Runs `steps`; those of a notebook that failed once are left. Gives which
+   * were left and can be tried again.
+   */
   private async each(
     steps: readonly OrderStep[],
     run: OrderRun,
@@ -395,44 +425,59 @@ export class PutInOrder {
     did: (step: OrderStep) => void = () => undefined,
   ): Promise<OrderStep[]> {
     const left: OrderStep[] = [];
-    const skip = new Set<number>();
-    const books = new Set(steps.flatMap((step) => bookOf(step) ?? []));
-    const reopen = await this.files.setAside(run, [...books]);
-    for (const step of steps) {
-      const book = bookOf(step);
-      // A folder that was made stays while something may still be in it.
-      const early = step.kind === "removeFolder" && left.length > 0;
-      if (early || (book !== null && skip.has(book))) {
-        left.push(step);
-        continue;
-      }
-      const why = await this.files.run(step, run);
-      if (why === null) {
-        did(step);
-        continue;
-      }
-      left.push(step);
+    const say = (why: string): void => {
       if (!failed.includes(why)) failed.push(why);
-      if (book !== null) skip.add(book);
+    };
+    /** Notebooks no more is done to, and whether for good. */
+    const skip = new Map<number, boolean>();
+    const books = new Set(steps.flatMap((step) => bookOf(step) ?? []));
+    const { busy, reopen } = await this.files.setAside(run, [...books]);
+    try {
+      for (const book of busy) {
+        skip.set(book, false);
+        say(t("notebooks.order.busy", { name: titleOf(run.at[book]) }));
+      }
+      for (const step of steps) {
+        const book = bookOf(step);
+        const over = book === null ? undefined : skip.get(book);
+        // A folder that was made stays while something may still be in it.
+        if (over === false || (step.kind === "removeFolder" && left.length > 0)) {
+          left.push(step);
+          continue;
+        }
+        // Titles are taken back wherever the notebook is by now.
+        if (over && step.kind !== "untitle") continue;
+        const failure = await this.files.run(step, run);
+        if (!failure) {
+          did(step);
+          continue;
+        }
+        if (!failure.over) left.push(step);
+        say(failure.why);
+        if (book !== null) skip.set(book, failure.over);
+      }
+    } finally {
+      await reopen();
     }
-    await reopen().catch(() => undefined);
     return left;
   }
 
-  /** Takes back all the last run did; what cannot be now is said, and stays for another try. */
-  undo(): Promise<void> {
+  /**
+   * Takes back all `run` did (the last one, when none is given), once. What
+   * cannot be now is said, and stays for another try if that can help.
+   */
+  undo(which?: Done): Promise<void> {
     return this.inTurn(async () => {
-      const run = this.runs.pop();
-      if (!run) return;
+      const run = which ?? this.runs.at(-1);
+      if (!run || !this.runs.includes(run)) return;
       const failed: string[] = [];
       run.back = await this.each(run.back, run, failed);
-      if (run.back.length > 0) {
-        this.runs.push(run);
-        this.message = failed.join("\n");
-        this.offerUndo(this.message, () => void this.undo());
+      this.message = failed.length > 0 ? failed.join("\n") : null;
+      if (countOf(run.back) > 0) {
+        this.offerUndo(failed.join("\n"), () => void this.undo(run));
       } else {
-        this.message = null;
-        new Notice(t("notebooks.order.restored"));
+        this.runs = this.runs.filter((one) => one !== run);
+        new Notice(this.message ?? t("notebooks.order.restored"));
       }
       if (this.stage === "choosing") this.look();
       this.changed();

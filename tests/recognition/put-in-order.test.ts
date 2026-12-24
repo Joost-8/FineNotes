@@ -115,6 +115,17 @@ function thereAndBack(books: OrderBook[], lib: OrderLibrary, yes: OrderRow[], on
   return after;
 }
 
+describe("the steps", () => {
+  it("make a new folder once when it is spelled in two ways", () => {
+    const books = [book("A"), book("B")];
+    const yes = [folder(0, "Algo"), folder(1, "algo")];
+    expect(planOrder(books, library([]), yes).filter(({ kind }) => kind === "makeFolder")).toEqual([
+      { kind: "makeFolder", path: "Algo" },
+    ]);
+    expect(thereAndBack(books, library([]), yes)).toEqual(["Algo/A", "Algo/B"]);
+  });
+});
+
 describe("the reply", () => {
   it("gives names, folders and titles that can be done, and drops the rest", () => {
     const books = [

@@ -3398,7 +3398,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Put notebooks in order with AI",
     words:
       "put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up",
-    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later. Page titles are not changed in a notebook that is open.",
+    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later.",
     where:
       "Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).",
   },
