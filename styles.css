@@ -29374,3 +29374,60 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 ) {
   corner-shape: round;
 }
+
+/* iOS/iPadOS quick image picker trio and narrow inline toolbar layout. */
+.goodobsidian-toolbar
+  :is(.goodobsidian-ios-photos, .goodobsidian-ios-image-chevron, .goodobsidian-ios-camera) {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.goodobsidian-toolbar
+  .goodobsidian-bar-group
+  > button.goodobsidian-tool.goodobsidian-ios-image-chevron {
+  min-width: 26px;
+  width: 26px;
+  padding-inline: 0;
+}
+
+.goodobsidian-toolbar button.goodobsidian-ios-image-chevron .svg-icon {
+  width: var(--gob-caret-size, 12px);
+  height: var(--gob-caret-size, 12px);
+  opacity: 0.85;
+}
+
+.goodobsidian-inline-toolbar-host {
+  container: goodobsidian-inline-toolbar / inline-size;
+}
+
+@container goodobsidian-inline-toolbar (max-width: 550px) {
+  .goodobsidian-inline-toolbar-host > .goodobsidian-toolbar {
+    --gob-gap: 2px;
+    gap: 2px;
+    padding-inline: 6px;
+  }
+
+  .goodobsidian-inline-toolbar-host > .goodobsidian-toolbar .goodobsidian-bar-doc > button {
+    min-width: 36px;
+  }
+}
+
+@container goodobsidian-inline-toolbar (max-width: 520px) {
+  .goodobsidian-inline-toolbar-host > .goodobsidian-toolbar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .goodobsidian-inline-toolbar-host > .goodobsidian-toolbar .goodobsidian-bar-group.is-tools {
+    position: static;
+    width: max-content;
+    margin: 0;
+    transform: none;
+  }
+
+  .goodobsidian-inline-toolbar-host > .goodobsidian-toolbar .goodobsidian-bar-doc {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}

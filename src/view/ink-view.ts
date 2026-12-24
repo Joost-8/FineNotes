@@ -1892,6 +1892,7 @@ export class InkView extends TextFileView {
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {
+    this.toolbar?.cancelIosImages?.();
     // Leaving the scratch page any other way ends the try without going back.
     this.tryHint?.destroy();
     this.tryHint = null;
@@ -2138,6 +2139,7 @@ export class InkView extends TextFileView {
   private guides: GuideBinding | null = null;
 
   override async onClose(): Promise<void> {
+    this.toolbar?.cancelIosImages?.(true);
     this.syncTabMarks();
     this.syncCtrl?.flushJournalNow(this.file?.path ?? null, this.doc);
     this.linkUpdates.lookNow();
@@ -5277,6 +5279,17 @@ export class InkView extends TextFileView {
         onTextToolChange: (style, pinned, dragSize) =>
           this.plugin.saveTextTool(style, pinned, dragSize),
         onInsertImage: (anchor) => this.openImageMenu(anchor),
+        iosImageContext: () => {
+          if (this.refuseOnPdfTab() || this.isProtected() || !this.file || !this.surface)
+            return null;
+          this.imageMenu?.popover.close();
+          this.imageMenu = null;
+          return {
+            ...this.imageMenuContext(),
+            scan: this.isBoard ? undefined : () => this.scanDocument(),
+            generate: () => this.openGenerateImage(),
+          };
+        },
         onStickers: () => {
           if (!this.isProtected() && this.file)
             this.plugin.openStickerPicker(this.imageMenuContext());
@@ -9711,6 +9724,10 @@ export class InkView extends TextFileView {
    * one (see image-menu.ts) appears here without this view knowing of it.
    */
   private openImageMenu(anchor: HTMLElement, pdf = false): void {
+    if (!pdf && Platform.isIosApp === true && this.toolbar?.pickIosPhotos) {
+      this.toolbar.pickIosPhotos();
+      return;
+    }
     if (this.refuseOnPdfTab()) return;
     const open = this.imageMenu;
     this.imageMenu = null;

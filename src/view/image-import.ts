@@ -338,7 +338,9 @@ export function pickImageFiles(
   capture: boolean,
   accept = "image/*",
   multiple = !capture,
+  signal?: AbortSignal,
 ): Promise<File[]> {
+  if (signal?.aborted) return Promise.resolve([]);
   const input = host.createEl("input", {
     cls: "goodobsidian-file-input",
     attr: { type: "file", accept, "aria-hidden": "true", tabindex: "-1" },
@@ -350,6 +352,7 @@ export function pickImageFiles(
     const finish = (files: File[]): void => {
       if (settled) return;
       settled = true;
+      signal?.removeEventListener("abort", abort);
       input.remove();
       resolve(files);
     };
@@ -357,6 +360,8 @@ export function pickImageFiles(
     // `cancel` is recent (Safari 16.4); without it a dismissed picker leaves
     // the hidden input behind until the view closes, which is harmless.
     input.addEventListener("cancel", () => finish([]));
+    const abort = (): void => finish([]);
+    signal?.addEventListener("abort", abort, { once: true });
     input.click();
   });
 }

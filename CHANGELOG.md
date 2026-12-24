@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Quick image picker on iPhone and iPad.** The toolbar now shows a one-tap **Photos** button, a **▾** menu (**From vault**, **Scan document**, **Generate with AI** when configured, and **Choose files** via the native Files picker), and a one-tap **Camera** button. On Obsidian Mobile 1.16+, Photos and Choose files use the native floating pickers with automatic fallback to the standard file picker. Desktop and Android are unchanged.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

@@ -129,6 +129,7 @@ import {
 } from "../model/cover-tape";
 import { magnifierTap, zoomButtonState } from "../model/zoom-box";
 import { Notice, Platform, setIcon } from "obsidian";
+import * as iosImages from "./ios-image-actions";
 import { t } from "../i18n/translate";
 
 import { deviceFamilies, hasFamily } from "./device-fonts";
@@ -903,6 +904,7 @@ export interface ToolbarCallbacks {
   // --- 0.5 (contracts/api.md v7).
   /** Open the image menu (Photos, camera, files, vault, scan, AI); `anchor` is the button. */
   onInsertImage?: (anchor: HTMLElement) => void;
+  iosImageContext?: () => iosImages.IosImageContext | null;
   /** Import whole or selected PDF pages. */
   onInsertPdf?: (anchor: HTMLElement) => void;
   /** Open the AI menu (transcribe, ask, generate an image); `anchor` is the button. */
@@ -1442,6 +1444,9 @@ export class Toolbar {
    * of the style new boxes get. `null` while no box has focus.
    */
   private textTarget: TextStyle | null = null;
+  private iosImages?: iosImages.IosImageButtons;
+  pickIosPhotos?: () => void;
+  cancelIosImages?: (closing?: boolean) => void;
   private readonly disposers: Array<() => void> = [];
 
   /** The active tool remains active when its options are tucked away. */
@@ -1755,7 +1760,18 @@ export class Toolbar {
       label: string,
       handler: ((anchor: HTMLElement) => void) | undefined,
     ): HTMLButtonElement => item(id, this.foldButton(tools, rank, icon, label, handler), handler);
-    action("image", FOLD_RANK.image, "image", t("toolbar.insertImage"), cb.onInsertImage);
+    const ui = (this.iosImages = iosImages.tryMountIosImageButtons(
+      cb.iosImageContext,
+      this.options.allowedItems,
+      (label, fn) => item("image", this.barButton(tools, "image", label, fn), fn),
+      (off, icon, label, fn) => this.foldButton(tools, FOLD_RANK.addPage + off, icon, label, fn),
+      (label, btn, fn) => this.fold(FOLD_RANK.addPage + 0.4, btn, "image", label, fn),
+    ));
+    if (ui) {
+      this.pickIosPhotos = () => void ui.actions.pick("photos");
+      this.cancelIosImages = (closing) => (closing ? ui.actions.destroy() : ui.actions.cancel());
+      this.disposers.push(() => ui.actions.destroy());
+    } else action("image", FOLD_RANK.image, "image", t("toolbar.insertImage"), cb.onInsertImage);
     this.insertPdfButton = action(
       "pdf",
       FOLD_RANK.pdf,
@@ -2040,7 +2056,8 @@ export class Toolbar {
       ...inZone(start).filter(notTool),
     ];
     const placed = new Set(order);
-    return [...order, ...this.foldable.filter((item) => !placed.has(item)).sort(byRank)];
+    const all = [...order, ...this.foldable.filter((item) => !placed.has(item)).sort(byRank)];
+    return this.iosImages ? iosImages.reorderIosImageFolds(all, this.iosImages, byRank) : all;
   }
 
   /**
@@ -2481,6 +2498,12 @@ export class Toolbar {
       }
     }
     for (const [id, button] of this.barItems) button.toggleClass("is-unlisted", !onBar.has(id));
+    iosImages.placeIosImageButtons(
+      this.iosImages,
+      this.zoneEls.middle,
+      this.accessoriesButton,
+      layout.middle.includes("image"),
+    );
     if (this.pdfTab) this.syncPdfTabOff();
     // A practice sheet's button sits just before ⋯, wherever ⋯ is.
     const learn = this.learnButton;
@@ -8430,6 +8453,7 @@ export class Toolbar {
    */
   private syncPdfTabOff(): void {
     const on = this.pdfTab;
+    iosImages.syncIosImagePdfOff(this.iosImages, on && hiddenOnPdfTab("image"));
     for (const [id, button] of this.barItems)
       button.toggleClass("is-pdf-tab-off", on && hiddenOnPdfTab(id));
     this.accessoriesButton?.toggleClass(
