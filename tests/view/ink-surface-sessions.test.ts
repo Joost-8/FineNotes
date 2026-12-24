@@ -76,6 +76,7 @@ function rig(doc: InkDocument) {
   const surface: State = Object.assign(Object.create(InkSurface.prototype) as object, {
     boardLayers: new BoardLayers(),
     doc,
+    comments: { close: () => undefined, leave: () => undefined, sync: () => undefined },
     history,
     strokeIds,
     textBoxIds,
