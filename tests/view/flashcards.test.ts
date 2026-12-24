@@ -85,6 +85,24 @@ describe("which files hold flashcards", () => {
     expect(files()).toEqual(["Forces/Forces flashcards.md", "Forces/Forces.notebook.md"]);
   });
 
+  it("tries again when their folder moves under it", async () => {
+    const { app, files } = setUp({
+      "Physics/Physics.notebook.md": "",
+      [`Physics/${DECK}`]: made(),
+    });
+    const rename = app.fileManager.renameFile;
+    app.fileManager.renameFile = async (item, to) => {
+      const folder = app.vault.getAbstractFileByPath("Physics");
+      // As the notebook's folder, whose own move got there first.
+      if (item.path.endsWith(DECK) && folder) await rename(folder, "Forces");
+      return rename(item, to);
+    };
+    const note = app.vault.getFileByPath("Physics/Physics.notebook.md")!;
+    await app.fileManager.renameFile(note, "Physics/Forces.notebook.md");
+    await settle();
+    expect(files()).toEqual(["Forces/Forces flashcards.md", "Forces/Forces.notebook.md"]);
+  });
+
   it("goes along to another folder", async () => {
     const { app, files } = setUp({ "Physics.notebook.md": "", [DECK]: made() });
     await app.vault.createFolder("School");

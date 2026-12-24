@@ -407,25 +407,35 @@ export class Flashcards {
       this.makers.set(file.path, maker);
     }
     if (!(file instanceof TFile) || !this.plugin.isInkFile(file)) return;
-    const to = file.path;
-    // After the rename under way is done: a folder's own brings the card file by itself.
-    window.setTimeout(() => {
-      const { vault } = this.app;
-      const move = carriedDeck(oldPath, to, (path) => vault.getAbstractFileByPath(path) !== null);
-      const deck = move && vault.getFileByPath(move.from);
-      if (!deck) return;
-      vault
-        .cachedRead(deck)
-        .then((text) => {
-          if (!isCardFile(text, true)) return undefined;
-          // To where the notebook is by now: its folder may have got a new name while this was read.
-          const target = deckNamedAfter(file.path);
-          return target === deck.path ? undefined : this.app.fileManager.renameFile(deck, target);
-        })
-        .catch((error: unknown) => {
-          console.error("FineNotes: the flashcards did not follow their notebook", error);
-        });
-    }, 0);
+    const { vault } = this.app;
+    const move = carriedDeck(oldPath, file.path, (at) => vault.getAbstractFileByPath(at) !== null);
+    const deck = move && vault.getFileByPath(move.from);
+    if (deck) void this.carry(deck, file);
+  }
+
+  /**
+   * Gives the card file the name and folder of its notebook. The notebook's
+   * own folder may be getting its new name at this very moment, and either
+   * move can miss the other: looked at again until the two are together.
+   */
+  private async carry(deck: TFile, note: TFile): Promise<void> {
+    const { vault, fileManager } = this.app;
+    let failed: unknown;
+    for (const wait of [0, 100, 500, 2000]) {
+      await new Promise((done) => window.setTimeout(done, wait));
+      const target = deckNamedAfter(note.path);
+      if (deck.path === target || vault.getFileByPath(deck.path) !== deck) return;
+      const taken = vault.getAbstractFileByPath(target);
+      if (taken && taken !== deck && target.toLowerCase() !== deck.path.toLowerCase()) return;
+      try {
+        if (!isCardFile(await vault.cachedRead(deck), true)) return;
+        await fileManager.renameFile(deck, deckNamedAfter(note.path));
+        failed = undefined;
+      } catch (error) {
+        failed = error;
+      }
+    }
+    if (failed) console.error("FineNotes: the flashcards did not follow their notebook", failed);
   }
 
   // --- Home ---------------------------------------------------------------------------------
