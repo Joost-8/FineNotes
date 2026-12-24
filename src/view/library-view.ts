@@ -87,6 +87,8 @@ import { type FeatureHost, askRow, featureList } from "./feature-rows";
 import { coverUrlNow, loadCover, loadEntries, saveCover, saveEntries } from "./home-cache";
 import { acquirePdfWorker, releasePdfWorker } from "./pdf-worker";
 import { thumbnailRasterScale } from "./page-sidebar";
+import type { Flashcards } from "./flashcards";
+import { flashcardsLine } from "./flashcards-home";
 import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
@@ -170,6 +172,7 @@ export interface LibraryHost {
   /** What a found feature's row can do (feature-rows.ts). */
   features: FeatureHost;
   homeCard(): HomeCard | null;
+  flashcards: Flashcards;
   dismissHomeCard(kind: HomeCardKind): void;
   simpleLook(): boolean;
   setSimpleLook(on: boolean): void;
@@ -1168,6 +1171,7 @@ export class LibraryView extends ItemView {
     if (this.previewPath !== null && !all.some((e) => e.path === this.previewPath))
       this.hidePreview();
     if (cardShown) this.paintHomeCard();
+    if (this.folder === "" && !searching) flashcardsLine(this.bodyEl, this.host.flashcards);
     if (all.length === 0) {
       const empty = this.bodyEl.createDiv({ cls: "goodobsidian-library-empty" });
       empty.createDiv({ text: t("notebooks.home.empty") });

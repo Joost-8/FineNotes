@@ -82,6 +82,7 @@ export const COMMAND_NAMES: Readonly<Record<string, string>> = {
   "create-notebook-with-last-settings": "Create notebook with last settings",
   "insert-new-notebook": "Insert a new notebook here",
   "open-library": "Open the notebook library",
+  flashcards: "Flashcards",
   "show-notebooks-sidebar": "Show notebooks in the sidebar",
   "show-tips": "Show the tips",
   "report-bug": "Report a bug",

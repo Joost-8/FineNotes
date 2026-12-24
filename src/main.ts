@@ -323,6 +323,7 @@ export interface TransferReceipt {
   undo: () => Promise<void>;
 }
 import { FileMoveTracker } from "./view/file-moves";
+import { Flashcards } from "./view/flashcards";
 import { measurePdfPages } from "./view/pdf-pages";
 import { setUpPdfPasswords } from "./view/pdf-password-modal";
 import { pdfLabel, pdfPasswords } from "./view/pdf-password";
@@ -662,6 +663,9 @@ export default class GoodObsidianPlugin extends Plugin {
     };
   }
 
+  /** Every notebook's flashcards. */
+  flashcards!: Flashcards;
+
   /** Notes keep pointing at the PDFs, pictures and recordings that move (#14). */
   readonly fileMoves = new FileMoveTracker(this.app, {
     isInkFile: (file) => file instanceof TFile && this.isInkFile(file),
@@ -744,6 +748,7 @@ export default class GoodObsidianPlugin extends Plugin {
     });
     // Fonts fetched for text boxes leave the document with the plugin.
     this.register(disposeVaultFonts);
+    this.flashcards = new Flashcards(this);
     this.registerView(VIEW_TYPE_INK, (leaf) => new InkView(leaf, this));
     this.registerView(
       VIEW_TYPE_NOTE,
@@ -800,6 +805,7 @@ export default class GoodObsidianPlugin extends Plugin {
           openTips: (page) => this.openTips(page),
           features: this.featureHost(),
           homeCard: () => this.homeCard(),
+          flashcards: this.flashcards,
           dismissHomeCard: (kind) => this.dismissHomeCard(kind),
           simpleLook: () => this.settings.simpleLook,
           setSimpleLook: (on) => this.setSimpleLook(on),
@@ -1171,6 +1177,11 @@ export default class GoodObsidianPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "flashcards",
+      name: t("flashcards.title"),
+      callback: () => this.flashcards.open(null),
+    });
     this.addCommand({
       id: "open-library",
       name: t("notebooks.command.openLibrary"),

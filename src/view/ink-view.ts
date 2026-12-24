@@ -667,7 +667,9 @@ import { errorMessage } from "../util/errors";
 import { writeSystemText } from "./system-clipboard";
 import { obsidianOpenUri } from "../model/home-link";
 import { familiesIn } from "../model/font-catalogue";
+import type { StudyNotebook } from "./flashcards";
 import { vaultFonts } from "./font-store";
+import { addStudyGuide } from "./study-guide-pages";
 import { docOf, isElement, onWindowMoved, winOf } from "./host-window";
 import { draggedVaultFiles, obsidianDragging } from "./obsidian-drag";
 import { rotatePage } from "./page-rotate";
@@ -3343,6 +3345,7 @@ export class InkView extends TextFileView {
       "transcribe-device": () => this.audio?.transcribeOnDeviceFromMenu(),
       "transcribe-device-cancel": () => this.plugin.speech.cancel(),
       ask: () => this.openAsk(),
+      "make-cards": () => this.plugin.flashcards.openMake(this.studyNotebook()),
       "generate-image": () => this.openGenerateImage(),
       settings: () => this.plugin.openSettingsTab(),
     };
@@ -4277,6 +4280,39 @@ export class InkView extends TextFileView {
       pageNumbers.push(index + 1);
     }
     return { images, pageNumbers, totalPages: this.doc.pages.length };
+  }
+
+  /** This notebook, for the flashcards window and Make with AI. */
+  studyNotebook(): StudyNotebook {
+    const file = this.file;
+    // Not closed, nor showing another notebook by now.
+    const here = (): boolean => file !== null && this.file === file && this.surface !== null;
+    return {
+      path: () => (here() ? (file?.path ?? null) : null),
+      pageIds: () => (here() ? this.doc.pages.map((page) => page.id) : []),
+      current: () => (this.onPdfTab ? 0 : (this.surface?.currentPage ?? 0)),
+      goToPage: (index) => {
+        this.showTab(NOTES_TAB);
+        this.surface?.goToPage(index);
+      },
+      pictures: (indexes) => this.collectAskPages(indexes),
+      takesPages: () => !this.isPractice && !this.isSinglePage && !isReadOnly(this.doc),
+      addGuide: (guide) => {
+        const surface = this.surface;
+        if (!here() || !surface || this.isPractice || this.isSinglePage || this.isProtected())
+          return null;
+        this.showTab(NOTES_TAB);
+        const index = addStudyGuide(guide, {
+          document: this.doc,
+          templateNames: this.templateNames(),
+          textHeight: (box) => this.textHeight(box),
+          apply: (command) => surface.applyCommand(command),
+          group: (commands, label) => surface.groupSteps(commands, label),
+        });
+        this.requestSave();
+        return index;
+      },
+    };
   }
 
   /** Pin a comment to page `index` at `at`, one undoable step. Resolves to it, or null. */
@@ -9035,6 +9071,9 @@ export class InkView extends TextFileView {
           this.showingBoard || this.isPractice || this.onPdfTab
             ? undefined
             : () => this.startPresenting(),
+        flashcards: this.isPractice
+          ? undefined
+          : () => this.plugin.flashcards.open(this.studyNotebook()),
         showShortcuts: () => this.toggleShortcuts(),
         shortcutsKey: () =>
           Platform.isMobile
