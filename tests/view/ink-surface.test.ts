@@ -3964,6 +3964,9 @@ describe("the lasso on a PDF's tab", () => {
       groupBounds: () => ({ minX: 20, minY: 20, maxX: 60, maxY: 40 }),
       dropSelection: () => calls.push("drop"),
       showEmptyLasso: () => calls.push("area"),
+      pageAt: () => ({ id: "p1" }),
+      boxForPage: () => null,
+      joined: true,
     });
     Object.defineProperty(surface, "fixedPages", { value: onTab });
     Object.defineProperty(surface, "gestureScale", { value: 1 });
@@ -4401,6 +4404,7 @@ describe("lasso rejoin and frame-coalesced redraw", () => {
       lasso: null,
       lassoGate: new LassoRejoinGate(),
       activePage: null,
+      pageLayout: { boxes: [box] },
       joined: false,
       board: false,
       debug: false,
@@ -4575,6 +4579,7 @@ describe("sticky note text during drag (#531)", () => {
       ]),
       dragShift: () => ({ x: 10, y: 15 }),
       shownTurn: () => 0,
+      boxForPage: () => ({ x: 0, y: 0 }),
     });
     const drag = {
       selection: {

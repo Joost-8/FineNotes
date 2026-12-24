@@ -738,6 +738,8 @@ interface ShadowSprite {
 interface WetReplay {
   pageIndex: number;
   paint: (ctx: CanvasRenderingContext2D, scale: number) => void;
+  /** Drawn past its sheet too, over the gap to the next. */
+  loose?: boolean;
 }
 
 interface Layer {
@@ -1039,7 +1041,7 @@ export class Renderer {
     if (!replay || !box) return;
     const ctx = this.wet.ctx;
     this.toLayoutSpace(ctx);
-    this.enterWetPage(ctx, box);
+    this.enterWetPage(ctx, box, replay.loose);
     replay.paint(ctx, this.safeScale);
     ctx.restore();
   }
@@ -1632,10 +1634,11 @@ export class Renderer {
    * Enter a page's local coordinate space for ink being drawn: clipped to
    * the sheet, or with joined pages to all of them, so a stroke shows on
    * the next page as it crosses the join (and is stored there on lift).
+   * `loose`: not clipped to a sheet set apart (a loop runs on over the next).
    */
-  private enterWetPage(ctx: CanvasRenderingContext2D, box: PageBox): void {
+  private enterWetPage(ctx: CanvasRenderingContext2D, box: PageBox, loose = false): void {
     if (this.layout.joined !== true) {
-      this.enterPage(ctx, box);
+      this.enterPage(ctx, box, !loose);
       return;
     }
     ctx.save();
@@ -3314,7 +3317,8 @@ export class Renderer {
     this.wipe(ctx);
     if (!box || loop.length < 4) return;
     this.toLayoutSpace(ctx);
-    this.enterWetPage(ctx, box);
+    // A loop may run on over the pages beside it; joined, it keeps to the sheets.
+    this.enterWetPage(ctx, box, true);
     const paint = (c: CanvasRenderingContext2D, scale: number): void => {
       c.beginPath();
       c.moveTo(loop[0], loop[1]);
@@ -3326,7 +3330,7 @@ export class Renderer {
     };
     paint(ctx, this.safeScale);
     ctx.restore();
-    this.wetReplay = { pageIndex, paint };
+    this.wetReplay = { pageIndex, paint, loose: true };
     this.setWetVisible(true);
   }
 
