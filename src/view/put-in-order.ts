@@ -51,8 +51,8 @@ export interface LibraryAsk {
   offered(): boolean;
   /** Its name, as the user knows it. */
   target(): string;
-  /** The one-time consent before anything is sent; the service agreed to, or null. */
-  agree(action: string): Promise<AskService | null>;
+  /** The one-time consent before `action` sends `what`; the service agreed to, or null. */
+  agree(action: string, what: string): Promise<AskService | null>;
 }
 
 /** Sends one question to the service the user agreed to, also when another is chosen since. */
@@ -195,7 +195,7 @@ export class PutInOrder {
 
   async suggest(): Promise<void> {
     if (this.stage !== "choosing" || !this.ai.offered()) return;
-    const ask = await this.ai.agree(t("notebooks.order.title"));
+    const ask = await this.ai.agree(t("notebooks.order.title"), t("notebooks.order.sendsWhat"));
     if (!ask) return;
     if (this.stage !== "choosing") return;
     this.look();

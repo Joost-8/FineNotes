@@ -836,20 +836,20 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Suggest a name for an imported notebook
 
 - **Id:** `suggestName`
-- **What:** After an import, the notebook's card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. Nothing changes until you tap the tick; the cross drops it, and Undo takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.
+- **What:** After an import, the notebook's card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. The card says that the text of those pages and your folder names are sent, and to which service. Nothing changes until you tap the tick; the cross drops it, and Undo in the message takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.
 - **Where:** Home › the card of a notebook you just imported › Suggest name. Needs an AI service (Settings › AI).
 - **Words:** suggest name, rename import, name a scan, AI name, title for imported PDF
 
 ### Put notebooks in order with AI
 
 - **Id:** `putInOrder`
-- **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later.
+- **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later: it goes back up to ten times, and only until Obsidian restarts.
 - **Where:** Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).
 - **Words:** put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up
 
 ### What's in here? (an overview of a folder)
 
 - **Id:** `folderOverview`
-- **What:** Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on.
+- **What:** Ask AI looks at the start of the pages in the folder's notebooks, the last edited first, and gives an overview by subject, with a line on each notebook and links to the pages. It opens a new chat on Home, where you can ask on. That chat reads this folder and its subfolders only; a new chat looks through all notebooks.
 - **Where:** Home › right-click a folder (or its ⌄) › What's in here?. Needs an AI service (Settings › AI).
 - **Words:** what's in here, folder overview, summarise folder, summarize folder, summary of notebooks, what is in this folder

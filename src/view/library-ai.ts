@@ -54,10 +54,9 @@ export class LibraryAi {
     this.ai = {
       offered: () => textAvailability(plugin.aiSetup()).enabled,
       target: () => targetLabel(plugin.textAiConfig()),
-      agree: async (action) => {
+      agree: async (action, what) => {
         const config = plugin.textAiConfig();
-        if (!(await plugin.confirmAiSend(config, action, t("notebooks.order.sendsWhat"))))
-          return null;
+        if (!(await plugin.confirmAiSend(config, action, what))) return null;
         return async (system, question) =>
           (await askAi(config, system, [{ role: "user", text: question }])).text;
       },

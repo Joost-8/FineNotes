@@ -61,6 +61,9 @@ export function scopeFolder(notebookPath: string): string {
   return folder;
 }
 
+/** Where lookups kept to `folder` start from when no notebook is open: `scopeFolder` of it is `folder`. */
+export const insideFolder = (folder: string): string => `${folder}/.`;
+
 /**
  * Whether Ask AI may look at `path` from the notebook at `notebookPath`.
  * Never the notebook itself (it has its own tools), hidden files and

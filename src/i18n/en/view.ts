@@ -185,6 +185,8 @@ export const view = {
   "view.ask.doneNotebook": "Made the notebook {name}",
   "view.ask.doneSetting": "Changed “{name}” to {value}",
   "view.ask.undoNotebookUsed": "Can't do this: the notebook is open, or was changed since.",
+  "view.ask.undoFailed": "Could not undo this: {message}",
+  "view.ask.redoFailed": "Could not redo this: {message}",
   "view.ask.undoLaterFirst":
     "Can't do this: something was done in that notebook after it. Undo that first.",
   "view.ask.notebookGone": "Can't do this: the notebook is not there any more.",

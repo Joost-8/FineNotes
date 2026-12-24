@@ -304,7 +304,7 @@ export const settings = {
   "settings.ai.more.other": "Ask's page; pictures: service, model and key",
   "settings.askVaultScope.name": "Ask AI can read",
   "settings.askVaultScope.info":
-    "Besides the open notebook, Ask AI can search your other notes, notebooks and PDFs and read the ones it needs, as text. The search runs on this device; only what it finds and reads is sent with your question. This notebook's folder (the default) keeps it to the folder the notebook is in and its subfolders.",
+    "Besides the open notebook, Ask AI can search your other notes, notebooks and PDFs and read the ones it needs, as text. The search runs on this device; only what it finds and reads is sent with your question. This notebook's folder (the default) keeps it to the folder the notebook is in and its subfolders. Ask AI on Home reads all your notebooks and notes, so it asks you once itself unless this is The whole vault; with This notebook only it reads none.",
   "settings.askShowCost.name": "Show what each answer cost",
   "settings.askShowCost.info":
     "Under each Ask AI answer, an estimate of what it cost, from the tokens the service reported: list prices for Claude models, OpenRouter's own figure, and a token count for other models. Nothing for a server of your own.",
@@ -494,7 +494,7 @@ export const settings = {
   "settings.openRouter.line": "Gets a key from the browser, no copying.",
   "settings.recognition.line": "What the Recognize handwriting command uses.",
   "settings.autoRecognize.line": "Once you leave a page you wrote on, or after 5 minutes.",
-  "settings.askVaultScope.line": "Other notes it may search and read for context.",
+  "settings.askVaultScope.line": "Besides the open notebook. Ask AI on Home asks you separately.",
   "settings.askShowCost.line": "An estimate under each answer, from its tokens.",
   "settings.openRouterSkipCompressed.line":
     "Skips providers that run cheaper, less accurate copies.",

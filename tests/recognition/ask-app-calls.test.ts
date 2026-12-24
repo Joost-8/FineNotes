@@ -116,6 +116,20 @@ describe("deeds", () => {
     await deeds.toggle(id);
     expect(deeds.state(id)).toBe("applied");
   });
+
+  it("says why an undo or redo failed, and can be tried again", async () => {
+    const deeds = new AskDeeds();
+    let broken = true;
+    const step = () => (broken ? Promise.reject(new Error("disk full")) : Promise.resolve(null));
+    const id = deeds.record(1, step, step);
+    expect(await deeds.toggle(id)).toBe("Could not undo this: disk full");
+    expect(deeds.state(id)).toBe("applied");
+    broken = false;
+    expect(await deeds.toggle(id)).toBeNull();
+    broken = true;
+    expect(await deeds.toggle(id)).toBe("Could not redo this: disk full");
+    expect(deeds.state(id)).toBe("undone");
+  });
 });
 
 describe("Home", () => {
@@ -123,8 +137,15 @@ describe("Home", () => {
     const names = HOME_TOOLS.map((tool) => tool.name);
     expect(names).toHaveLength(11);
     expect(names).not.toContain("point_out");
-    expect(homeScope("folder")).toBe("vault");
-    expect(homeScope("off")).toBe("off");
+    // The notebook's folder says nothing about all notebooks: that needs its own yes.
+    expect(homeScope("folder", false)).toBe("off");
+    expect(homeScope("folder", true)).toBe("vault");
+    expect(homeScope("vault", false)).toBe("vault");
+    expect(homeScope("off", true)).toBe("off");
+    // A chat about one folder stays in it, whatever was agreed to.
+    expect(homeScope("vault", true, "Physics")).toBe("folder");
+    expect(homeScope("off", true, "Physics")).toBe("off");
+    expect(homeSystemPrompt("folder", "Physics")).toContain("folder “Physics”");
     expect(homeSystemPrompt("off")).toContain("has not let you read");
     expect(homeSystemPrompt("vault")).toContain("search_vault");
   });

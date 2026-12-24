@@ -7,6 +7,9 @@
  * PURE: no DOM, no Obsidian.
  */
 
+import { t } from "../i18n/translate";
+import { errorMessage } from "../util/errors";
+
 /** What `undo_changes` says when the latest thing done was one of these. */
 export const DEEDS_NOT_HERE =
   "Your latest changes were outside this notebook's pages (a notebook you made, a setting): undo_changes does not reach those. Tell the user to use the undo button beside them in this chat. To take back an earlier change to the pages, give its number.";
@@ -46,6 +49,11 @@ export class AskDeeds {
       const wrong = await (deed.undone ? deed.redo() : deed.undo());
       if (wrong === null) deed.undone = !deed.undone;
       return wrong;
+    } catch (error) {
+      // As it was: it can be tried again.
+      return t(deed.undone ? "view.ask.redoFailed" : "view.ask.undoFailed", {
+        message: errorMessage(error),
+      });
     } finally {
       this.busy = false;
     }
