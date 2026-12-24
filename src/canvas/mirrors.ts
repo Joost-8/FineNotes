@@ -21,6 +21,7 @@
  */
 
 import type { Command } from "../model/commands";
+import { carryConnectors } from "../model/connectors";
 import {
   type Bounds,
   type EquationElement,
@@ -36,6 +37,7 @@ import {
 import { inkReach, inkReachesPage, movePagePts } from "./page-join";
 import type { DocumentLayout, PageBox } from "./page-layout";
 import { HEAD_MAX } from "./shape-decor";
+import { restoreFields } from "../model/selection-commands";
 import { isFolded } from "../model/sticky-notes";
 import { t } from "../i18n/translate";
 
@@ -459,7 +461,8 @@ export type ElementIds = Partial<Record<MirrorKind, readonly string[]>>;
  * selection, which lives on one page, holds all of it. Nothing moves on
  * screen; the mirrors are rebuilt afterwards (`planMirrors`). An element
  * whose id the page already uses gets a fresh one, and the ink on a moved
- * sticky note follows its note's new id. It joins the next step
+ * sticky note follows its note's new id, as an arrow follows its two shapes.
+ * A redo puts the same copies back, which the steps after it hold. It joins the next step
  * (`joinsNext`), so one undo takes back the move and what the selection did.
  */
 export class MoveToPage implements Command {
@@ -473,6 +476,10 @@ export class MoveToPage implements Command {
     to: MirrorElement;
   }> = [];
   private created: MirrorKind[] = [];
+  /** The copy made of each original, kept over an undo. */
+  private readonly copies = new Map<MirrorElement, MirrorElement>();
+  /** Puts the arrows that came along back on their page. */
+  private uncarry: (() => void) | null = null;
 
   constructor(
     readonly fromPageId: string,
@@ -490,10 +497,12 @@ export class MoveToPage implements Command {
   apply(doc: InkDocument): void {
     this.moved = [];
     this.created = [];
+    this.uncarry = null;
     const source = doc.pages.find((page) => page.id === this.fromPageId);
     const target = doc.pages.find((page) => page.id === this.toPageId);
     if (!source || !target || source === target) return;
     const renamed = new Map<string, string>();
+    const strokeIds = new Map<string, string>();
     const notes = new Set<string>();
     // Notes first: the ink and text on a moved note go with it, under its new id.
     for (const kind of MIRROR_KINDS) {
@@ -516,13 +525,14 @@ export class MoveToPage implements Command {
         const element = list[i];
         if (!wanted.has(element.id) || isMirror(element)) continue;
         list.splice(i, 1);
-        const copy = movedElement(kind, element, this.from, this.to);
+        const copy = this.copyOf(kind, element);
         if (kind === "images" && (element as ImageElement).sticky) notes.add(element.id);
         if (taken.has(copy.id)) {
           copy.id = freshId(copy.id, taken);
           if (kind === "images") renamed.set(element.id, copy.id);
         }
         taken.add(copy.id);
+        if (kind === "strokes") strokeIds.set(element.id, copy.id);
         if (kind === "strokes" || kind === "textBoxes") {
           const on = copy as Stroke | TextBoxElement;
           if (on.onSticky !== undefined) on.onSticky = renamed.get(on.onSticky) ?? on.onSticky;
@@ -531,12 +541,25 @@ export class MoveToPage implements Command {
       }
       for (const m of this.moved) if (m.kind === kind) into.push(m.to);
     }
+    const { from, to } = this;
+    this.uncarry = carryConnectors(source, target, strokeIds, from.x - to.x, from.y - to.y);
+  }
+
+  /** The copy of `element` in the new page's space: the one made before, as if new, on a redo. */
+  private copyOf(kind: MirrorKind, element: MirrorElement): MirrorElement {
+    const fresh = movedElement(kind, element, this.from, this.to);
+    const made = this.copies.get(element);
+    if (made) restoreFields(made, fresh);
+    else this.copies.set(element, fresh);
+    return made ?? fresh;
   }
 
   invert(doc: InkDocument): void {
     const source = doc.pages.find((page) => page.id === this.fromPageId);
     const target = doc.pages.find((page) => page.id === this.toPageId);
     if (!source || !target) return;
+    this.uncarry?.();
+    this.uncarry = null;
     const record = target as unknown as Record<MirrorKind, MirrorElement[] | undefined>;
     const sourceRecord = source as unknown as Record<MirrorKind, MirrorElement[] | undefined>;
     for (const m of this.moved) {
