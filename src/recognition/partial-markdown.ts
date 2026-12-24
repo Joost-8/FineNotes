@@ -15,7 +15,7 @@ export function showableMarkdown(text: string): string {
   let at = 0;
   // Where the last code block ended.
   let after = 0;
-  for (const line of text.split(/(?<=\n)/)) {
+  for (const line of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
     const trimmed = line.trim();
     if (!fence) {
       if (/^(```|~~~)/.test(trimmed)) fence = { at, line };

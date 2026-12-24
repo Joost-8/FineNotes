@@ -18,7 +18,7 @@ import {
   parseNewPages,
   parsePaper,
 } from "./ask-paper";
-import { POINT_MARKS, type PointMark, type PointSpot } from "./ask-point";
+import { POINT_MARKS, type PointSpot } from "./ask-point";
 import { isRecord } from "./llm-request";
 
 /** Most spots one `point_out` marks. */
@@ -204,7 +204,7 @@ function spotOf(item: unknown): PointSpot | string {
     return `"comment" is too long (at most ${MAX_SPOT_COMMENT} characters).`;
   }
   const asked = args.mark ?? (id ? "underline" : "none");
-  const mark = POINT_MARKS.find((m) => m === asked) as PointMark | undefined;
+  const mark = POINT_MARKS.find((m) => m === asked);
   if (!mark) return `"mark" must be one of ${POINT_MARKS.join(", ")}.`;
   if (mark === "none" && !comment) return 'give a "comment" or a "mark".';
   if (id) return { id, mark, comment };
