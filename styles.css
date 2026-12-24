@@ -7879,7 +7879,6 @@ button.goodobsidian-cover-swatch.clickable-icon {
 }
 
 .goodobsidian-tr-window.is-minimised .goodobsidian-tr-window-body,
-.goodobsidian-tr-window.is-minimised .goodobsidian-tr-window-grip,
 .goodobsidian-tr-window.is-minimised
   button.clickable-icon.goodobsidian-tr-window-button:not(.is-close) {
   display: none;
@@ -17135,34 +17134,6 @@ button.clickable-icon.goodobsidian-tr-window-button {
   display: none;
 }
 
-/* The corner to resize from: a 28 px target over the graph's corner. */
-.goodobsidian-graph-window-grip,
-.goodobsidian-eq-window-grip,
-.goodobsidian-calc-window-grip,
-.goodobsidian-zoombox-window-grip,
-.goodobsidian-tr-window-grip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--text-faint);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.goodobsidian-graph-window-grip svg,
-.goodobsidian-eq-window-grip svg,
-.goodobsidian-calc-window-grip svg,
-.goodobsidian-zoombox-window-grip svg,
-.goodobsidian-tr-window-grip svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* Minimised: only the bar, as a pill. */
 .goodobsidian-graph-window.is-minimised {
   border-radius: var(--gob-radius-pill);
@@ -17170,7 +17141,6 @@ button.clickable-icon.goodobsidian-tr-window-button {
 
 /* A tap on the pill opens it again; only Close stays as a button. */
 .goodobsidian-graph-window.is-minimised .goodobsidian-graph-window-body,
-.goodobsidian-graph-window.is-minimised .goodobsidian-graph-window-grip,
 .goodobsidian-graph-window.is-minimised
   button.clickable-icon.goodobsidian-graph-window-button:not(.is-close) {
   display: none;
@@ -28635,25 +28605,6 @@ button.clickable-icon.goodobsidian-ask-window-button {
   display: none;
 }
 
-.goodobsidian-ask-window-grip {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  color: var(--text-faint);
-  cursor: nwse-resize;
-  touch-action: none;
-}
-
-.goodobsidian-ask-window-grip svg {
-  width: 14px;
-  height: 14px;
-}
-
 /* A text note's export (src/view/note-export.ts): its pages export in their
    own order, so a ticked page shows a tick, never its place. */
 .goodobsidian-export-grid.is-choosing.is-unordered
@@ -29373,4 +29324,49 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
   button.goodobsidian-home-card-arrow.clickable-icon
 ) {
   corner-shape: round;
+}
+
+/* The curved line outside a window's corner that sizes it (corner-grip.ts).
+   Its clip-path, set there, is where it can be taken hold of. */
+.goodobsidian-corner-grip {
+  position: absolute;
+  z-index: 20;
+  width: 52px;
+  height: 52px;
+  outline: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.goodobsidian-corner-grip.is-front {
+  z-index: 21;
+}
+
+.goodobsidian-corner-grip.is-hidden {
+  display: none;
+}
+
+.goodobsidian-corner-grip path {
+  fill: none;
+  stroke: var(--text-faint);
+  stroke-linecap: round;
+  stroke-width: 4px;
+}
+
+.goodobsidian-corner-grip:is(.is-held, :hover, :focus-visible) path {
+  stroke: var(--interactive-accent);
+}
+
+.goodobsidian-corner-grip.is-held path {
+  stroke-width: 5.5px;
+}
+
+/* Let go of, a window glides to the size it rests at. */
+@media (prefers-reduced-motion: no-preference) {
+  .goodobsidian-window-settling.goodobsidian-window-settling {
+    transition: 200ms ease-out;
+    transition-property: left, top, width, height;
+  }
 }
