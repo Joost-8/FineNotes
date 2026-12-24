@@ -15,6 +15,7 @@ import { t, tn } from "../i18n/translate";
 import { freeName } from "./library-style";
 import { NOTEBOOK_FILE_SUFFIX } from "../constants";
 import { OWN_FOLDERS, OWN_FOLDER_PAGES, inkFileSuffix, stripInkSuffix } from "./new-notebook";
+import { deckOf, isDeckFile } from "./flashcard-files";
 import { devicePagesFolderOfFile, isSharedPagesId, readDeviceFileName } from "./device-pages";
 
 /** Whether `path` lies below `folder`. */
@@ -89,6 +90,11 @@ export function notebookOwnedFiles(
     ),
   );
   for (const path of files) if (sidecars.has(path.toLowerCase())) owned.add(path);
+  // Its flashcards, which may not be there yet.
+  const there = new Set(files);
+  const decks = files.filter(isDeckFile);
+  for (const deck of notebooks.map((note) => deckOf(note, decks)))
+    if (there.has(deck)) owned.add(deck);
   if (owner.size === 0) return owned;
   for (const path of files) {
     for (let at = parentPath(path); at !== ""; at = parentPath(at)) {
@@ -180,6 +186,8 @@ export function trashPlan(
   const doomed = new Set<string>([...others, ...lost]);
   for (const note of notebooks) {
     doomed.add(note);
+    const deck = deckOf(note, files);
+    if (files.includes(deck)) doomed.add(deck);
     const unit = notebookUnit(note, files, isNotebook);
     if (unit === note) continue;
     roots.push(unit);

@@ -56,9 +56,22 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "flashcards",
     area: "start",
     title: "Flashcards and spaced repetition",
-    words: "flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize",
-    what: "FineNotes has no flashcard or spaced-repetition feature.",
-    where: "Not in FineNotes.",
+    words:
+      "flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize, exam, learn, revise, due, cards a day",
+    what: 'Every notebook can have flashcards: a question and its answer, asked again just before you would forget it (spaced repetition). Study shows the question, then the answer, and Again, Hard, Good or Easy sets when the card comes back; Space and the keys 1 to 4 work too. A card remembers the page it was made on. Home shows how many cards are due today, and its ⋯ puts them off or hides them; Pause this notebook keeps a notebook\'s cards out of that. The cards are a Markdown file beside the notebook, "<Notebook> flashcards.md", which the Spaced Repetition plugin reads too. They go along when the notebook is renamed, moved or deleted.',
+    where:
+      "In a notebook: ⋯ › Flashcards. On Home: the line with today's cards. All notebooks, how many cards a day and the line on Home: the command Flashcards.",
+    commands: ["flashcards"],
+  },
+  {
+    id: "studyMake",
+    area: "start",
+    title: "Flashcards and a study guide made with AI",
+    words:
+      "make flashcards, generate cards, study guide, summary, summarize, exam preparation, revision, ai cards, practice questions",
+    what: "With your own AI service, FineNotes makes flashcards, a study guide or both from the pages you choose, at most 40 at a time, with your own instructions if you like. Pictures of the pages go to that service. You check the cards before any is saved: change them, or turn off what you do not want. The study guide goes on new pages after your last page, and one undo takes it away again.",
+    where:
+      "The AI button › Flashcards and study guide, or ⋯ › Flashcards › Make with AI. Needs a key: Settings › AI.",
   },
   {
     id: "reportBug",

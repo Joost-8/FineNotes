@@ -275,6 +275,25 @@ export async function transcribePageImage(
   return reply.text;
 }
 
+// --- One question, for text to work with -------------------------------------------
+
+/**
+ * The answer to one question, and whether it was cut off at the output limit:
+ * for a feature that reads the text itself (flashcards, a study guide).
+ */
+export async function askOnce(
+  config: AiVendorConfig,
+  system: string,
+  question: ChatTurn,
+): Promise<{ text: string; cutOff: boolean }> {
+  const { json, text, cutOff } = await sendChat(config, system, [question]);
+  const label = targetLabel(config);
+  const refusal = extractRefusal(config.vendor, json);
+  if (refusal) throw new Error(t("ai.client.refusal", { label, reason: refusal }));
+  if (!text) throw new Error(t("ai.client.noAnswer", { label }));
+  return { text, cutOff };
+}
+
 // --- Ask ------------------------------------------------------------------------
 
 /** One answer in a conversation about notebook pages. */

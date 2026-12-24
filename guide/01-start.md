@@ -42,9 +42,17 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Flashcards and spaced repetition
 
 - **Id:** `flashcards`
-- **What:** FineNotes has no flashcard or spaced-repetition feature.
-- **Where:** Not in FineNotes.
-- **Words:** flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize
+- **What:** Every notebook can have flashcards: a question and its answer, asked again just before you would forget it (spaced repetition). Study shows the question, then the answer, and Again, Hard, Good or Easy sets when the card comes back; Space and the keys 1 to 4 work too. A card remembers the page it was made on. Home shows how many cards are due today, and its ⋯ puts them off or hides them; Pause this notebook keeps a notebook's cards out of that. The cards are a Markdown file beside the notebook, "<Notebook> flashcards.md", which the Spaced Repetition plugin reads too. They go along when the notebook is renamed, moved or deleted.
+- **Where:** In a notebook: ⋯ › Flashcards. On Home: the line with today's cards. All notebooks, how many cards a day and the line on Home: the command Flashcards.
+- **Words:** flashcards, flash cards, spaced repetition, anki, quiz, study cards, memorize, exam, learn, revise, due, cards a day
+- **Commands:** `flashcards`
+
+### Flashcards and a study guide made with AI
+
+- **Id:** `studyMake`
+- **What:** With your own AI service, FineNotes makes flashcards, a study guide or both from the pages you choose, at most 40 at a time, with your own instructions if you like. Pictures of the pages go to that service. You check the cards before any is saved: change them, or turn off what you do not want. The study guide goes on new pages after your last page, and one undo takes it away again.
+- **Where:** The AI button › Flashcards and study guide, or ⋯ › Flashcards › Make with AI. Needs a key: Settings › AI.
+- **Words:** make flashcards, generate cards, study guide, summary, summarize, exam preparation, revision, ai cards, practice questions
 
 ### Report a bug or ask for a feature
 

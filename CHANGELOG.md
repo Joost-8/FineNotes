@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Flashcards.** Every notebook can have them: ⋯ › Flashcards. Write a question and its answer, and FineNotes asks it again just before you would forget it. Home shows how many cards are due today. The cards are a Markdown file beside the notebook, in the form the Spaced Repetition plugin reads.
+- **Make with AI**: flashcards, a study guide or both from the pages you choose, with your own AI service. You check the cards before they are saved; the study guide goes on new pages after your last one.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

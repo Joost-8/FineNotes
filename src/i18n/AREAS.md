@@ -145,3 +145,11 @@ An area's agent edits only these files plus src/i18n/en/<area>.ts.
 - src/ui/shortcuts-modal.ts
 - src/ui/whats-new-modal.ts
 - src/view/model-downloads.ts
+
+## flashcards (5)
+
+- src/view/flashcard-maker.ts
+- src/view/flashcards-home.ts
+- src/view/flashcards-modal.ts
+- src/view/flashcards.ts
+- src/view/study-guide-pages.ts
