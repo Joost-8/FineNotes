@@ -9067,6 +9067,7 @@ textarea.goodobsidian-chat-input.is-scrolling {
 textarea.goodobsidian-chat-input:focus,
 textarea.goodobsidian-chat-input:focus-visible {
   border: none;
+  outline: none; /* the field around it shows the focus */
   box-shadow: none;
 }
 
@@ -15024,6 +15025,24 @@ button.goodobsidian-learn-button.is-learning {
 
 .goodobsidian-chat-figure .goodobsidian-chat-action {
   margin-left: -8px;
+}
+
+.goodobsidian-chat-figure .goodobsidian-chat-actions {
+  gap: 8px;
+  margin-left: 0;
+}
+
+/* Folded away: the bar as a pill, as the graph window's. */
+.goodobsidian-ask-window.is-minimised {
+  border-radius: var(--gob-radius-pill);
+}
+
+.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-body,
+.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-reach,
+.goodobsidian-ask-window.is-minimised .goodobsidian-ask-window-grip,
+.goodobsidian-ask-window.is-minimised
+  button.clickable-icon.goodobsidian-ask-window-button:not(.is-close) {
+  display: none;
 }
 
 .goodobsidian-library-ask.is-hidden {

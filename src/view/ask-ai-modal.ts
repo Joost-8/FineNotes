@@ -1117,7 +1117,7 @@ export class AskChat {
     const card = body.createDiv({ cls: "goodobsidian-chat-figure" });
     card.setAttribute("role", "group");
     card.setAttribute("aria-label", permit.title);
-    card.createDiv({ cls: "goodobsidian-chat-empty-title", text: permit.title });
+    card.createEl("strong", { text: permit.title });
     card.createDiv({ text: t("ai.ask.permitChange", { from: permit.from, to: permit.to }) });
     if (permit.line) {
       card.createDiv({ cls: "goodobsidian-chat-status", text: permit.line });
