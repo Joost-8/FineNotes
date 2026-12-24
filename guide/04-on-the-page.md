@@ -543,7 +543,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Comments on a page
 
 - **Id:** `comments`
-- **What:** Pin a comment to a spot; a marker shows on the page and a tap opens it with Resolve/Reopen, Delete and Save. The AI can leave comments too.
+- **What:** Pin a comment to a spot; a marker shows on the page and a tap opens a card beside it with Done (or Reopen), Edit and Delete. A tap elsewhere closes the card and keeps what you typed; its cross throws it away. The AI can leave comments too.
 - **Where:** Finger hold › "…" › "Comment"; or selection "…" › Turn into › "Comment".
 - **Words:** comment, annotation, note pin, resolve comment, feedback
 
