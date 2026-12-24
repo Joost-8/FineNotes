@@ -41,6 +41,29 @@ export interface PaperPlace {
   folder: string | undefined;
 }
 
+const ownPapersIn = (wishes: readonly PaperWish[]): PaperWish[] =>
+  wishes.filter((wish) => wish.own !== undefined && !wish.given);
+
+function ownPaper(papers: readonly PaperEntry[], wish: PaperWish): PaperEntry | undefined {
+  const plain = (name: string): string => name.trim().toLowerCase();
+  return papers.find((paper) => plain(paper.name) === plain(wish.own ?? ""));
+}
+
+const noSuchPaper = (wish: PaperWish): string =>
+  `There is no paper called “${wish.own ?? ""}”. See add_pages and list_papers.`;
+
+/** The first paper of `wishes` that the user does not have, said so; null when all are there. */
+export async function ownPaperMissing(
+  list: () => Promise<PaperEntry[]>,
+  wishes: readonly PaperWish[],
+): Promise<string | null> {
+  const named = ownPapersIn(wishes);
+  if (named.length === 0) return null;
+  const papers = await list();
+  const missing = named.find((wish) => !ownPaper(papers, wish));
+  return missing ? noSuchPaper(missing) : null;
+}
+
 /**
  * Find each paper of the user's own that `wishes` name, and give the
  * notebook its copy; resolves to what is wrong, or null.
@@ -51,16 +74,14 @@ export async function giveOwnPapers(
   wishes: readonly PaperWish[],
   place: PaperPlace,
 ): Promise<string | null> {
-  const named = wishes.filter((wish) => wish.own !== undefined && !wish.given);
+  const named = ownPapersIn(wishes);
   if (named.length === 0) return null;
   const papers = await list();
-  const plain = (name: string): string => name.trim().toLowerCase();
   // All are looked up before anything is copied.
-  const found = named.map((wish) => papers.find((p) => plain(p.name) === plain(wish.own ?? "")));
+  const found = named.map((wish) => ownPaper(papers, wish));
   for (const [i, wish] of named.entries()) {
     const entry = found[i];
-    if (!entry)
-      return `There is no paper called “${wish.own ?? ""}”. See add_pages and list_papers.`;
+    if (!entry) return noSuchPaper(wish);
     if (entry.design) {
       wish.given = {
         backdrop: designBackdrop(entry.design),

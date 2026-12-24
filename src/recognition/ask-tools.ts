@@ -21,6 +21,7 @@
 
 import { t, tn } from "../i18n/translate";
 import { ASK_MAX_PAGES } from "./ai-chat";
+import { APP_TOOLS, type AskAppCall, appCallStatus, parseAppCall } from "./ask-app-calls";
 import {
   type AskPageCall,
   PAGE_TOOLS,
@@ -34,7 +35,7 @@ import { MAX_OUTLINE_ENTRIES, type OutlineEntry } from "../model/outline-edit";
 import { READ_PDF_TAB_TOOL, type ReadPdfTabCall, parseReadPdfTab } from "./ask-pdf-tabs";
 
 /** Rounds of tool calls one question may take before the answer has to come. */
-export const ASK_MAX_TOOL_ROUNDS = 8;
+export const ASK_MAX_TOOL_ROUNDS = 40;
 
 /** Longest text a text box written by Claude may hold, characters. */
 const MAX_TEXT_BOX_CHARS = 4000;
@@ -193,6 +194,7 @@ export const ASK_TOOLS = [
     },
   },
   ...PAGE_TOOLS,
+  ...APP_TOOLS,
   {
     name: "go_to_page",
     description: "Show the user a page: the notebook scrolls to it.",
@@ -405,11 +407,15 @@ export type AskToolCall =
     }
   | { tool: "add_practice_page"; after: number; title: string; questions: string[] }
   | AskPageCall
+  | AskAppCall
   | ReadPdfTabCall;
 
+/** A tool as declared to the model. */
+export type AskToolDef = (typeof ASK_TOOLS)[number];
+
 /**
- * Whether a call only reads (or writes a note of its own beside the
- * notebook): it can run while a PDF's tab is shown. Every other call works
+ * Whether a call only reads (or works outside the notebook: a note or a
+ * notebook of its own, a setting): it can run while a PDF's tab is shown. Every other call works
  * on the notes, so the view goes to them first.
  */
 export function readsOnly(call: AskToolCall): boolean {
@@ -424,6 +430,10 @@ export function readsOnly(call: AskToolCall): boolean {
     case "read_pdf_tab":
     case "create_note":
     case "read_objects":
+    case "list_library":
+    case "create_notebook":
+    case "list_papers":
+    case "change_setting":
       return true;
     case "add_pages":
     case "set_paper":
@@ -656,7 +666,10 @@ export function parseToolCall(
       return { tool: "add_practice_page", after, title, questions };
     }
     default:
-      return parsePageCall(name, args, totalPages) ?? { error: `There is no tool called ${name}.` };
+      return (
+        parsePageCall(name, args, totalPages) ??
+        parseAppCall(name, args) ?? { error: `There is no tool called ${name}.` }
+      );
   }
 }
 
@@ -710,6 +723,8 @@ export function toolStatus(call: AskToolCall): string {
     case "add_pages":
     case "set_paper":
       return pageCallStatus(call);
+    default:
+      return appCallStatus(call);
   }
 }
 

@@ -55,6 +55,8 @@ export interface AskSessionDeps {
   ask: (
     turns: readonly ChatTurn[],
     onStatus: (status: string) => void,
+    /** The answer's words so far, where they come in as they are written. */
+    onText: (text: string) => void,
   ) => Promise<{
     text: string;
     shown?: string;
@@ -73,6 +75,15 @@ export interface AskSessionDeps {
   now: () => Date;
 }
 
+/** What Ask AI asks before it changes something of the user's: a setting, with its value now and the new one. */
+export interface AskPermit {
+  title: string;
+  from: string;
+  to: string;
+  /** What it does, in a line. */
+  line?: string;
+}
+
 /** A question sent and not yet answered, or one that failed. */
 export interface AskOutstanding {
   question: string;
@@ -80,6 +91,10 @@ export interface AskOutstanding {
   status: string;
   /** Set when it failed. */
   error?: string;
+  /** The answer as far as it is written. */
+  partial?: string;
+  /** What the user has to say yes or no to first. */
+  permit?: AskPermit;
 }
 
 export class AskSession {
@@ -114,6 +129,7 @@ export class AskSession {
   /** Bumped by every new chat, so an answer to an old one is dropped. */
   private generation = 0;
   private readonly listeners = new Set<() => void>();
+  private answerPermit: ((yes: boolean) => void) | null = null;
 
   constructor(
     private readonly deps: AskSessionDeps,
@@ -331,11 +347,16 @@ export class AskSession {
         this.changed();
       }
       if (files.length) turn = { ...turn, files };
-      const answer = await this.deps.ask([...history, turn], (status) => {
+      const on = (news: Partial<AskOutstanding>): void => {
         if (stale() || !this.outstanding || this.outstanding.error !== undefined) return;
-        this.outstanding = { ...this.outstanding, status };
+        this.outstanding = { ...this.outstanding, ...news };
         this.changed();
-      });
+      };
+      const answer = await this.deps.ask(
+        [...history, turn],
+        (status) => on({ status }),
+        (partial) => on({ partial, status: "" }),
+      );
       if (stale()) return;
       const actions = answer.actions ?? [];
       // An answer is never empty in the history: the API refuses an empty turn.
@@ -376,6 +397,27 @@ export class AskSession {
       this.outstanding = { question: text, status: "", error: errorMessage(error) };
       this.changed();
     }
+  }
+
+  /** Ask the user, in the chat, before something is changed; resolves to their answer. */
+  permit(question: AskPermit): Promise<boolean> {
+    if (!this.busy || !this.outstanding) return Promise.resolve(false);
+    this.outstanding = { ...this.outstanding, permit: question };
+    this.changed();
+    return new Promise((resolve) => (this.answerPermit = resolve));
+  }
+
+  /** The user's yes or no to {@link permit}. */
+  allow(yes: boolean): void {
+    const answer = this.answerPermit;
+    if (!answer) return;
+    this.answerPermit = null;
+    if (this.outstanding) {
+      const { permit: _asked, ...rest } = this.outstanding;
+      this.outstanding = rest;
+    }
+    answer(yes);
+    this.changed();
   }
 
   /** Forget a failed question (its Try again resends it). */
@@ -507,7 +549,8 @@ function hasData(file: ChatFile): boolean {
  */
 export function changesLine(changes: readonly (number | null)[], notes: readonly string[]): string {
   const items = changes.flatMap((id, i) =>
-    id === null ? [] : [`change ${id}: ${(notes[i] ?? "").trim() || "a change"}`],
+    // Below zero: done outside the notebook, taken back only from the chat (`ask-deeds.ts`).
+    id === null || id < 0 ? [] : [`change ${id}: ${(notes[i] ?? "").trim() || "a change"}`],
   );
   if (items.length === 0) return "";
   return `\n\n[Your changes to the notebook in this answer, ${items.join("; ")}]`;

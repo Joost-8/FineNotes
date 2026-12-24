@@ -11,7 +11,8 @@
 
 import type { RequestUrlResponse } from "obsidian";
 import { english, t } from "../i18n/translate";
-import { postBytes, postJson } from "./http";
+import { ConnectionError, canStream, postBytes, postJson, postStreaming } from "./http";
+import { LlmStream, streamRefused, streamedRequest } from "./llm-stream";
 import { errorMessage } from "../util/errors";
 import {
   type LlmVendor,
@@ -32,7 +33,14 @@ import {
   buildAiTranslatePrompt,
   parseAiTranslation,
 } from "../translate/ai-translate";
-import { ASK_MAX_TOOL_ROUNDS, type AskToolCall, parseToolCall, toolStatus } from "./ask-tools";
+import {
+  ASK_MAX_TOOL_ROUNDS,
+  ASK_TOOLS,
+  type AskToolCall,
+  type AskToolDef,
+  parseToolCall,
+  toolStatus,
+} from "./ask-tools";
 import { TOOL_DIALECTS, type ToolResult } from "./ask-tool-dialects";
 import { type AskUsage, addReplyUsage, emptyUsage } from "./ask-usage";
 import {
@@ -311,6 +319,44 @@ function cutOffAnswer(text: string): { text: string; shown: string } {
 
 // --- Ask, with the notebook's tools ----------------------------------------------
 
+/**
+ * A request whose answer comes in as it is written: `onText` has the words
+ * so far, and the whole reply comes back as one without a stream would. A
+ * service that does not know streams is asked again without.
+ */
+async function sendStreamed(
+  vendor: LlmVendor,
+  url: string,
+  headers: Record<string, string>,
+  body: Record<string, unknown>,
+  onText: (text: string) => void,
+): Promise<RequestUrlResponse> {
+  const asked = streamedRequest(vendor, url, body);
+  const stream = new LlmStream(vendor);
+  const response = await postStreaming(asked.url, headers, asked.body, (bytes) => {
+    if (stream.feed(bytes)) onText(stream.text());
+  });
+  if (response.status < 200 || response.status >= 300) {
+    let why: unknown;
+    try {
+      why = response.json;
+    } catch {
+      why = undefined; // not JSON: the status is all there is to go on
+    }
+    return streamRefused(vendor, response.status, why) ? postJson(url, headers, body) : response;
+  }
+  const end = stream.finish();
+  if (end === "none") return response;
+  if (end === "broken") throw new ConnectionError(t("ai.client.brokeOff"));
+  return {
+    status: end.status,
+    headers: response.headers,
+    arrayBuffer: response.arrayBuffer,
+    text: response.text,
+    json: end.body,
+  };
+}
+
 /** What running one tool call gave back, for the model and for the chat. */
 export interface AskToolOutcome {
   /** For the model: what happened, or what was found. */
@@ -361,9 +407,14 @@ export async function askAiWithTools(
     totalPages: () => number;
     run: (call: AskToolCall) => Promise<AskToolOutcome>;
     onStatus: (status: string) => void;
+    /** The answer's words so far, where the host can hand them over as they come. */
+    onText?: (text: string) => void;
+    /** The tools it has; every one of the notebook's unless given. The same all through a chat. */
+    tools?: readonly AskToolDef[];
   },
 ): Promise<AskAnswer> {
   assertConfigured(config);
+  const tools = options.tools ?? ASK_TOOLS;
   const requestFor = (model: string) =>
     buildChatRequest({
       vendor: config.vendor,
@@ -386,12 +437,13 @@ export async function askAiWithTools(
   let usage = emptyUsage(config.vendor, model.trim() || defaultModelFor(config.vendor));
   for (let round = 0; ; round++) {
     // Out of rounds: answer now, with what has been found.
-    const send = () =>
-      postJson(
-        base.url,
-        base.headers,
-        dialect.body(base.body as Record<string, unknown>, more, round >= ASK_MAX_TOOL_ROUNDS),
-      );
+    const send = () => {
+      const last = round >= ASK_MAX_TOOL_ROUNDS;
+      const body = dialect.body(base.body as Record<string, unknown>, more, last, tools);
+      return options.onText && canStream()
+        ? sendStreamed(config.vendor, base.url, base.headers, body, options.onText)
+        : postJson(base.url, base.headers, body);
+    };
     let json: unknown;
     try {
       json = await sendVendorRequest(config, send);
@@ -420,7 +472,9 @@ export async function askAiWithTools(
     more.push(...dialect.reply(json));
     const results: ToolResult[] = [];
     for (const use of uses) {
-      const call = parseToolCall(use.name, use.input, options.totalPages());
+      const call = tools.some((tool) => tool.name === use.name)
+        ? parseToolCall(use.name, use.input, options.totalPages())
+        : { error: `There is no tool called ${use.name}.` };
       let outcome: AskToolOutcome;
       if ("error" in call) {
         outcome = { text: call.error, isError: true };

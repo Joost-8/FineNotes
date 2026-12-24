@@ -26,6 +26,7 @@ import { StickerModal } from "./view/sticker-modal";
 import { stickerFileName, stickerSvg } from "./model/stickers";
 import { type ShapeToolStyle, readShapeToolStyle } from "./model/shape-style";
 import { DEFAULT_FILL_COLOR, type FillGap, readFillGap } from "./model/fill-region";
+import { HomeAsk } from "./view/home-ask";
 import { EmptyTabHomeButton } from "./view/empty-tab-home-button";
 import { FileExplorerNotebookButton } from "./view/file-explorer-notebook-button";
 import { ExplorerFolderNotebooks } from "./view/explorer-folder-notebooks";
@@ -151,6 +152,7 @@ import {
   type TranscribeVendorChoice,
   resolveImageVendor,
   resolveTranscribeVendor,
+  textAvailability,
 } from "./recognition/ai-menu-model";
 import { DEFAULT_IMAGE_MODELS, canGenerateImages } from "./recognition/ai-image";
 import {
@@ -457,6 +459,9 @@ export default class GoodObsidianPlugin extends Plugin {
       void tab.setViewState({ type: VIEW_TYPE_INK, active: true, state: { file: file.path } });
     },
   });
+
+  /** The chat over all notebooks, on Home (home-ask.ts); made when it is first opened. */
+  private homeAsk: HomeAsk | null = null;
 
   private readonly emptyTabHome = new EmptyTabHomeButton((leaf) => void this.openLibrary(leaf));
 
@@ -782,6 +787,10 @@ export default class GoodObsidianPlugin extends Plugin {
       VIEW_TYPE_LIBRARY,
       (leaf) =>
         new LibraryView(leaf, {
+          ask: {
+            offered: () => textAvailability(this.aiSetup()).enabled,
+            chat: () => (this.homeAsk ??= new HomeAsk(this.app, this)),
+          },
           newNotebook: (folder) => this.openNewNotebookDialog(folder),
           newNote: (folder) => void this.createTextNote(folder),
           newBoard: (folder) => this.openNewNotebookDialog(folder, "endless"),
@@ -2455,9 +2464,12 @@ export default class GoodObsidianPlugin extends Plugin {
       setSetting: async (key, on) => {
         if (key.startsWith(PEN_GESTURE_PREFIX)) {
           const name = key.slice(PEN_GESTURE_PREFIX.length);
-          this.savePenGestures({ ...penGesturesOf(this.settings.penGestures), [name]: on });
+          this.savePenGestures({
+            ...penGesturesOf(this.settings.penGestures),
+            [name]: on === true,
+          });
           for (const view of this.openNotebooks()) view.syncPenPreferences();
-        } else if (key === "simpleLook") this.setSimpleLook(on);
+        } else if (key === "simpleLook") this.setSimpleLook(on === true);
         else await this.settingTab?.setControlValue(key, on);
       },
       tryFeature: (feature) => void this.tryFeature(feature),

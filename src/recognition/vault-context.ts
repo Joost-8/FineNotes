@@ -364,6 +364,7 @@ export function freeNotePath(
 
 /** A new note's text: where it came from, as a property, then what the AI wrote. */
 export function newNoteText(text: string, notebookPath: string): string {
+  if (!notebookPath) return `${text.trim()}\n`;
   const name = stem(notebookPath.slice(notebookPath.lastIndexOf("/") + 1));
   const link = notebookPath.replace(/\.md$/i, "");
   const source = `"[[${link}|${name.replace(/"/g, "'")}]]"`;

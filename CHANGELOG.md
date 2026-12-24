@@ -12,6 +12,11 @@ extracted from the matching section of this file by `release.yml`.
 
 - **Ask AI marks the exact word.** Asked to check your work, it underlines the wrong word or number itself, with a short comment beside it that covers no writing, instead of a rough spot on the page.
 - **Ask AI adds pages on any paper**, several at once, with a title and text on them: lined, squared, a cover, or one of your own templates, in the size and colour you ask for. It can change the paper of pages you have, too; what is on them stays.
+- **Ask AI makes a whole notebook**: its cover, its pages and what is on them, in one go. The chat has a button that puts it in the trash again, and it can add to it afterwards.
+- **Answers show the pages they use.** Under an answer stand small pictures of the pages it rests on, cut around the spot it means; tap one, or the words in the answer, to go there.
+- **Ask AI on Home.** The sparkles on Home open a chat over all your notebooks and notes: ask what is where, be shown the page, or have a notebook made. It reads nothing when Ask AI can read is set to this notebook only.
+- **Ask AI can change a setting for you.** It shows the value now and the new one, changes it only after your yes, and can take it back.
+- **The Ask AI window folds away** to a small pill, and grows a little for a long answer.
 
 ### Fixed
 

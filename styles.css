@@ -15026,6 +15026,51 @@ button.goodobsidian-learn-button.is-learning {
   margin-left: -8px;
 }
 
+.goodobsidian-library-ask.is-hidden {
+  display: none;
+}
+
+/* The pages an answer rests on, as cards under it. */
+.goodobsidian-chat-page-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.goodobsidian-chat-page-card.clickable-icon {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 160px;
+  height: auto;
+  padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--gob-radius-m);
+}
+
+.goodobsidian-chat-page-card canvas {
+  width: 148px;
+  height: 88px;
+  border-radius: var(--gob-radius-s, 4px);
+  background: #fff;
+}
+
+.goodobsidian-chat-page-card-label,
+.goodobsidian-chat-page-card-name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.goodobsidian-chat-page-card-name {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
 /* The text size slider's readout, beside "Size" (toolbar.ts renderTextSizes). */
 .goodobsidian-text-size-readout {
   color: var(--text-normal);

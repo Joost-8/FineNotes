@@ -522,3 +522,40 @@ describe("AskSession on a board: what is on screen, with every question", () => 
     expect(asked[0].at(-1)?.text).toBe("Hm?");
   });
 });
+
+describe("AskSession while it answers", () => {
+  it("shows the words so far, and asks before something is changed", async () => {
+    const answer = deferred<{ text: string }>();
+    const answers: boolean[] = [];
+    let say: (text: string) => void = () => undefined;
+    const { deps } = setup({
+      ask: (_turns, _status, onText) => {
+        say = onText;
+        return answer.promise;
+      },
+    });
+    const session = open(deps);
+    expect(await session.permit({ title: "T", from: "a", to: "b" })).toBe(false);
+    session.allow(true);
+    const sent = session.send("Q");
+    await vi.waitFor(() => expect(session.outstanding?.status).toBe(""));
+    say("Half");
+    expect(session.outstanding).toMatchObject({ partial: "Half", status: "" });
+    for (const yes of [true, false]) {
+      const asked = session.permit({ title: "T", from: "a", to: "b" });
+      expect(session.outstanding?.permit?.title).toBe("T");
+      session.allow(yes);
+      answers.push(await asked);
+      expect(session.outstanding?.permit).toBeUndefined();
+    }
+    expect(answers).toEqual([true, false]);
+    answer.resolve({ text: "Whole" });
+    await sent;
+    expect([session.outstanding, session.turns[1].text]).toEqual([null, "Whole"]);
+  });
+
+  it("tells the model no number for what only the chat can take back", () => {
+    expect(changesLine([-1], ["Made a notebook."])).toBe("");
+    expect(changesLine([-1, 4], ["Made.", "Added."])).toContain("change 4");
+  });
+});
