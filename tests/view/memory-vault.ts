@@ -124,6 +124,8 @@ export function memoryVault(paths: string[]) {
     fileManager: {
       renameFile: async (node: Node, to: string) => {
         if (nodes.has(to)) throw new Error(`exists: ${to}`);
+        const into = to.slice(0, Math.max(0, to.lastIndexOf("/")));
+        if (into !== "" && !nodes.has(into)) throw new Error(`no such folder: ${into}`);
         const from = node.path;
         detach(node);
         const moved: [Node, string][] = [];

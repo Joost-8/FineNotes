@@ -67,6 +67,35 @@ describe("which files hold flashcards", () => {
     expect(files()).toEqual(["Forces flashcards.md", "Forces.notebook.md"]);
   });
 
+  it("follows its notebook when their folder is renamed while the file is read", async () => {
+    const { app, files } = setUp({
+      "Physics/Physics.notebook.md": "",
+      [`Physics/${DECK}`]: made(),
+    });
+    const read = app.vault.cachedRead.bind(app.vault);
+    app.vault.cachedRead = async (file) => {
+      const text = await read(file);
+      const folder = app.vault.getAbstractFileByPath("Physics");
+      if (folder && file.path.endsWith(DECK)) await app.fileManager.renameFile(folder, "Forces");
+      return text;
+    };
+    const note = app.vault.getFileByPath("Physics/Physics.notebook.md")!;
+    await app.fileManager.renameFile(note, "Physics/Forces.notebook.md");
+    await settle();
+    expect(files()).toEqual(["Forces/Forces flashcards.md", "Forces/Forces.notebook.md"]);
+  });
+
+  it("goes along to another folder", async () => {
+    const { app, files } = setUp({ "Physics.notebook.md": "", [DECK]: made() });
+    await app.vault.createFolder("School");
+    await app.fileManager.renameFile(
+      app.vault.getFileByPath("Physics.notebook.md")!,
+      "School/Physics.notebook.md",
+    );
+    await settle();
+    expect(files()).toEqual([`School/${DECK}`, "School/Physics.notebook.md"]);
+  });
+
   it("asks no cards of a notebook deleted elsewhere, and asks them when it is back", async () => {
     const { store, app, files } = setUp({ "Physics.notebook.md": "", [DECK]: made() });
     const told = vi.fn();

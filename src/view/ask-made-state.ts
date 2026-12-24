@@ -8,6 +8,7 @@
 import { type App, TFile, TFolder } from "obsidian";
 import { classifyFolderEntry } from "../model/device-pages";
 import type { InkDocument } from "../model/document";
+import { isDeckFile } from "../model/flashcard-files";
 import { parentPath } from "../model/folder-notebook";
 import { trashPlan } from "../model/library-files";
 import { parseInkFile } from "../model/serialize";
@@ -37,7 +38,10 @@ export function filesOfNotebook(
     }
   };
   if (unit !== file.path) take(unit);
-  for (const path of trashPlan([{ path: file.path, folder: false }], all, isNotebook).trash) {
+  // By name alone: a note of the user's own with a card file's name is one to notice, too.
+  const decks = all.filter(isDeckFile);
+  const plan = trashPlan([{ path: file.path, folder: false }], all, isNotebook, decks);
+  for (const path of plan.trash) {
     take(path);
   }
   const pages = devicePagesFolderFor(app, file);

@@ -9,6 +9,7 @@ import { type App, Notice, type Plugin, type TAbstractFile, TFile } from "obsidi
 import { t } from "../i18n/translate";
 import {
   carriedDeck,
+  deckNamedAfter,
   deckOf,
   deckTitle,
   isDeckFile,
@@ -415,9 +416,12 @@ export class Flashcards {
       if (!deck) return;
       vault
         .cachedRead(deck)
-        .then((text) =>
-          isCardFile(text, true) ? this.app.fileManager.renameFile(deck, move.to) : undefined,
-        )
+        .then((text) => {
+          if (!isCardFile(text, true)) return undefined;
+          // To where the notebook is by now: its folder may have got a new name while this was read.
+          const target = deckNamedAfter(file.path);
+          return target === deck.path ? undefined : this.app.fileManager.renameFile(deck, target);
+        })
         .catch((error: unknown) => {
           console.error("FineNotes: the flashcards did not follow their notebook", error);
         });

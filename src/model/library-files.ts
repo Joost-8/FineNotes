@@ -166,7 +166,7 @@ export function trashPlan(
   picked: readonly Picked[],
   files: readonly string[],
   isNotebook: (path: string) => boolean,
-  decks: readonly string[] = [],
+  decks: readonly string[],
 ): TrashPlan {
   const notebooks = new Set<string>();
   const others = new Set<string>();
