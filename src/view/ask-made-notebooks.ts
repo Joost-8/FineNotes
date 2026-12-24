@@ -9,6 +9,7 @@
 import { type App, TFile, TFolder } from "obsidian";
 import { t, tn } from "../i18n/translate";
 import type { AttachmentFolders, InkDocument, Page } from "../model/document";
+import { deckNamedAfter, isDeckFile } from "../model/flashcard-files";
 import { type NotebookChoices, buildNewDocument, stripInkSuffix } from "../model/new-notebook";
 import type { AskToolOutcome } from "../recognition/ai-client";
 import type { NotebookWish } from "../recognition/ask-app-calls";
@@ -56,12 +57,16 @@ interface Made {
   left: string | null;
   /** Which of its states that is: an edit is taken back only from the state it made. */
   state: object;
+  /** A card file with its name that was there before it: the user's own, which outlives it. */
+  cards: TFile | null;
 }
 
 /** A page of the call's `pages`, on other paper than the page before it. */
 function hasPaper(wish: PaperWish): boolean {
   return [wish.paper, wish.own, wish.color, wish.size, wish.landscape].some((v) => v !== undefined);
 }
+
+const samePath = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
 export class AskMadeNotebooks {
   private readonly made: Made[] = [];
@@ -90,6 +95,7 @@ export class AskMadeNotebooks {
       coverColor: wish.coverColor ?? base.coverColor,
     };
     const notes: string[] = [];
+    const decks = new Set(host.app.vault.getFiles().filter(({ path }) => isDeckFile(path)));
     let count = 1;
     const file = await host.create(
       wish.title,
@@ -125,6 +131,7 @@ export class AskMadeNotebooks {
       path: file.path,
       left: await this.state(file).catch(() => null),
       state: {},
+      cards: [...decks].find(({ path }) => samePath(path, deckNamedAfter(file.path))) ?? null,
     };
     this.made.push(entry);
     let gone: { path: string; bytes: ArrayBuffer }[] = [];
@@ -141,7 +148,7 @@ export class AskMadeNotebooks {
         const { app, isNotebook } = host;
         const actions = new LibraryActions(app, isNotebook, () => Promise.resolve(true));
         try {
-          await actions.trash([{ path: now.path, folder: false }]);
+          await actions.trash([{ path: now.path, folder: false }], entry.cards?.path);
         } catch (error) {
           // Half of it may be gone: what went comes back.
           await this.restore(kept);

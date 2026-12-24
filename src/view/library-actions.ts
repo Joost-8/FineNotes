@@ -150,11 +150,14 @@ export class LibraryActions {
     });
   }
 
-  /** Ask once, naming what goes and what stays, then put it in the trash. Whether anything went. */
-  async trash(picked: readonly Picked[]): Promise<boolean> {
+  /**
+   * Ask once, naming what goes and what stays, then put it in the trash.
+   * `keep`: a card file that stays whatever goes. Whether anything went.
+   */
+  async trash(picked: readonly Picked[], keep?: string): Promise<boolean> {
     const files = this.files();
     const decks = [...(await readCardFiles(this.app, this.isNotebook))].flatMap(([path, text]) =>
-      text === null ? [] : [path],
+      text === null || path === keep ? [] : [path],
     );
     const first = trashPlan(picked, files, this.isNotebook, decks);
     if (first.trash.length === 0) return false;

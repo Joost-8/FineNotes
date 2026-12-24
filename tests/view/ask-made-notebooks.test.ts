@@ -23,8 +23,9 @@ const isNotebook = (path: string) => /\.notebook\.md$/i.test(path);
 let made = 0;
 
 /** A chat that made the notebook "Week 5", in a folder of its own or not. */
-async function setUp(own = true) {
-  const vault = memoryVault(["Other/Keep.md"]);
+async function setUp(own = true, before: Record<string, string> = {}) {
+  const vault = memoryVault(["Other/Keep.md", ...Object.keys(before)]);
+  for (const [at, text] of Object.entries(before)) vault.write(at, text);
   const open: unknown[] = [];
   const store = new Map<string, unknown>();
   const app = Object.assign(vault.app, {
@@ -225,6 +226,16 @@ describe("a notebook without a folder of its own", () => {
     await s.app.vault.create("Beside.md", "mine");
     expect(await s.deeds.toggle(s.change)).toBeNull();
     expect(s.files()).toEqual(["Beside.md", "Other/Keep.md"]);
+  });
+
+  it("leaves flashcards that were there before it", async () => {
+    const cards = "#flashcards/Week-5\n\nQ\n?\nA <!--card:card0001-->\n";
+    const s = await setUp(false, { "Week 5 flashcards.md": cards });
+    expect(await s.deeds.toggle(s.change)).toBeNull();
+    expect(s.files()).toEqual(["Other/Keep.md", "Week 5 flashcards.md"]);
+    expect(await s.deeds.toggle(s.change)).toBeNull();
+    expect(s.text("Week 5 flashcards.md")).toBe(cards);
+    expect(s.files()).toContain(s.path);
   });
 
   it("stays when flashcards were made for it, which would go with it", async () => {

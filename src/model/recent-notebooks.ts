@@ -2,6 +2,8 @@
  * The notebooks an empty tab offers: the ones touched last, edited or read,
  * whichever is later. Pure; `empty-tab-home-button.ts` draws them.
  */
+import { PRACTICE_FILE_SUFFIX } from "../constants";
+import { INBOX_FOLDER } from "./inbox";
 import type { LastPages } from "./last-page";
 import { isHidden } from "./library-hidden";
 import { notebookName } from "./notebook-info";
@@ -16,6 +18,10 @@ export interface RecentNotebook {
   open: boolean;
 }
 
+/** As on Home: no handwriting practice sheets, and nothing still in the inbox. */
+const listed = (path: string): boolean =>
+  !path.toLowerCase().endsWith(PRACTICE_FILE_SUFFIX) && !path.startsWith(`${INBOX_FOLDER}/`);
+
 export function recentNotebooks(
   notebooks: readonly { path: string; edited: number }[],
   read: LastPages,
@@ -26,7 +32,7 @@ export function recentNotebooks(
   const last = (one: { path: string; edited: number }): number =>
     Math.max(one.edited, read[one.path]?.at ?? 0);
   return notebooks
-    .filter(({ path }) => !isHidden(hidden, path))
+    .filter(({ path }) => listed(path) && !isHidden(hidden, path))
     .map((one) => ({ path: one.path, name: notebookName(one.path), at: last(one) }))
     .sort((a, b) => b.at - a.at || a.name.localeCompare(b.name))
     .slice(0, count)

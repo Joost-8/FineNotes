@@ -36,14 +36,15 @@ export function recentOnDevice(
   return recentNotebooks(notebooks, loadLastPages(app), open, hidden);
 }
 
-/** To the tab it has, and the empty one goes; else in the empty tab. */
-export async function openRecent(app: App, path: string, empty: WorkspaceLeaf): Promise<void> {
+/** To the tab it has, and the empty one goes; else in the empty tab. False when it is gone. */
+export async function openRecent(app: App, path: string, empty: WorkspaceLeaf): Promise<boolean> {
   const open = leafOf(app, path);
   if (open) {
     await app.workspace.revealLeaf(open);
     empty.detach();
-    return;
+    return true;
   }
   const file = app.vault.getFileByPath(path);
   if (file) await empty.openFile(file);
+  return file !== null;
 }

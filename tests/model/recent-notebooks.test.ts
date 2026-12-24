@@ -25,6 +25,14 @@ describe("recentNotebooks", () => {
     expect(names(recentNotebooks(books, {}, new Set(), ["Maths"]))).toEqual(["Physics", "Old"]);
   });
 
+  it("leaves out practice sheets and the inbox, as Home does", () => {
+    const more = [
+      { path: "My sheet.practice.md", edited: 90 },
+      { path: "FineNotes inbox/New.notebook.md", edited: 80 },
+    ];
+    expect(names(recentNotebooks([...books, ...more], {}, new Set()))[0]).toBe("Physics");
+  });
+
   it("stops at the count, and ties go by name", () => {
     const same = ["c", "a", "b"].map((n) => ({ path: `${n}.notebook.md`, edited: 5 }));
     expect(names(recentNotebooks(same, {}, new Set(), [], 2))).toEqual(["a", "b"]);

@@ -469,7 +469,11 @@ export default class GoodObsidianPlugin extends Plugin {
   private readonly emptyTabHome = new EmptyTabHomeButton(
     (leaf) => void this.openLibrary(leaf),
     () => recentOnDevice(this.app, (file) => this.isInkFile(file), this.settings.libraryHidden),
-    (path, leaf) => void openRecent(this.app, path, leaf),
+    (path, leaf) =>
+      // Renamed or deleted since it was drawn: the list is drawn again.
+      void openRecent(this.app, path, leaf).then((there) => {
+        if (!there) this.syncExplorerNotebookButton();
+      }),
   );
 
   private syncExplorerNotebookButton(): void {

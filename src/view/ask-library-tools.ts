@@ -9,6 +9,7 @@
 import { type App, TFile, TFolder } from "obsidian";
 import { english, t } from "../i18n/translate";
 import type GoodObsidianPlugin from "../main";
+import { isReviewLog } from "../model/flashcard-files";
 import { isNotebookOwnFolder } from "../model/folder-notebook";
 import { dialogChoices, stripInkSuffix } from "../model/new-notebook";
 import type { PaperEntry } from "../model/paper-library";
@@ -297,7 +298,11 @@ export class AskLibraryTools {
         if (this.isNotebook(child.path)) {
           const open = child.path === notebook ? " (the open one)" : "";
           lines.push([1, `Notebook: ${child.path}${open}`]);
-        } else if (child.extension === "md" && !isTranscriptFile(child.path)) {
+        } else if (
+          child.extension === "md" &&
+          !isTranscriptFile(child.path) &&
+          !isReviewLog(child.path)
+        ) {
           lines.push([2, `Note: ${child.path}`]);
         } else if (child.extension === "pdf") lines.push([3, `PDF: ${child.path}`]);
       }
