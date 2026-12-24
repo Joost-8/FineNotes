@@ -1229,6 +1229,30 @@ export const notebooks = {
   "notebooks.tips.spotLink.title": "Link to one spot",
   "notebooks.tips.spotLink.body":
     "Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.",
+  "notebooks.tips.flashcards.title": "Learn with flashcards",
+  "notebooks.tips.flashcards.body":
+    "⋯ › Flashcards: write a question and its answer, and it is asked again just before you would forget it.",
+  "notebooks.tips.askWord.title": "Have your work checked",
+  "notebooks.tips.askWord.body":
+    "Ask AI to check your work: it underlines the wrong word or number, with a short comment beside it.",
+  "notebooks.tips.homeAsk.title": "Ask all your notebooks",
+  "notebooks.tips.homeAsk.body":
+    "The sparkles on Home open Ask AI: ask what is where, and tap the page it shows. It needs your own AI service.",
+  "notebooks.tips.putInOrder.title": "Put notebooks in order",
+  "notebooks.tips.putInOrder.body":
+    "In a folder's menu on Home, Put in order suggests names and folders. You say yes or no to each.",
+  "notebooks.tips.lassoPages.title": "Lasso over two pages",
+  "notebooks.tips.lassoPages.body":
+    "Draw the lasso from one page onto the next: all it goes round moves together, and one undo brings it back.",
+  "notebooks.tips.commentCard.title": "Comments on the page",
+  "notebooks.tips.commentCard.body":
+    "Tap a comment's marker and it opens beside it. The page still scrolls and takes the pen.",
+  "notebooks.tips.cornerSize.title": "Size a window",
+  "notebooks.tips.cornerSize.body":
+    "Drag the curved line at the corner of the calculator, Translate or Ask AI. Tap it twice for the usual size.",
+  "notebooks.tips.recentTab.title": "Your last notebooks",
+  "notebooks.tips.recentTab.body":
+    "A new tab in Obsidian lists the notebooks you used last. A tick marks one that is open already.",
   "notebooks.tips.noteLasso.title": "Change a drawing",
   "notebooks.tips.noteLasso.body":
     "In a text note, the pen's palette has a lasso: circle some ink to move, size, recolour or copy it.",

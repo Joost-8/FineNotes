@@ -744,6 +744,9 @@ const ICONS = {
   audioLines: "M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3",
   chevronDown: "M6 9l6 6 6-6",
   list: "M3 6h.01M8 6h13M3 12h.01M8 12h13M3 18h.01M8 18h13",
+  plus: "M5 12h14M12 5v14",
+  house: "M3 10.5 12 3l9 7.5V21H3zM9 21v-8h6v8",
+  sparkle: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   rotateCcw: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5",
 } as const;
 
@@ -907,6 +910,174 @@ const WOBBLY_RING =
 const FOUND: Motion = { opacity: shownFrom(0.48) };
 
 const SCENES = {
+  flashcards: () =>
+    sc(
+      0.62,
+      desk(),
+      box(74, 34, 172, 92, "page", 10, { y: movedTo(-6, 0.05, 0.15) }),
+      frame(82, 28, 172, 92, "soft", 10),
+      // The question, a tap, and the answer under it.
+      typed("What divides?", 128, 48, 80, "ink"),
+      group(
+        { opacity: shownFrom(0.36) },
+        line("M106 72H230", "rule"),
+        typed("The cell", 144, 84, 48, "accent"),
+      ),
+      taps(168, 96, [0.3]),
+      group(
+        { opacity: shownFrom(0.42) },
+        (["red", "mark", "green", "blue"] as const).map((tone, i) =>
+          box(78 + i * 42, 142, 36, 20, tone, 7),
+        ),
+      ),
+      taps(180, 152, [0.7]),
+      icon("check", 180, 152, "page", 16, { opacity: shownFrom(0.74) }),
+    ),
+  lassoPages: () =>
+    sc(
+      0.5,
+      desk(),
+      box(70, -30, 180, 112, "page", 4),
+      box(70, 94, 180, 120, "page", 4),
+      group(
+        { x: movedTo(34, 0.56, 0.8) },
+        word(104, 48, 58, 3, 14),
+        word(104, 116, 58, 7, 14),
+        group({ opacity: shownFrom(0.44) }, selection(94, 26, 80, 98)),
+      ),
+      {
+        kind: "path",
+        d: ellipsePath(133, 75, 56, 62),
+        tone: "accent",
+        width: 2,
+        dashed: true,
+        pen: [0.08, 0.4],
+        motion: { opacity: between(0.08, 0.42) },
+      },
+    ),
+  commentCard: () =>
+    sc(
+      0.6,
+      desk(),
+      box(40, 8, 240, 180, "page", 6),
+      word(60, 40, 90, 4, 14),
+      word(60, 72, 70, 9, 14),
+      icon("speech", 166, 48, "accent", 20),
+      taps(166, 48, [0.14]),
+      group(
+        { opacity: shownFrom(0.2) },
+        box(182, 40, 88, 64, "page", 9),
+        frame(182, 40, 88, 64, "soft", 9),
+        typed("Check", 192, 48, 34, "ink", { opacity: shownFrom(0.32) }),
+        typed("the sign", 192, 66, 46, "ink", { opacity: shownFrom(0.42) }),
+      ),
+    ),
+  cornerSize: () =>
+    sc(
+      0.2,
+      desk(),
+      ruledPaper(),
+      group(
+        { opacity: shownUntil(0.5) },
+        box(70, 28, 100, 84, "page", 10),
+        frame(70, 28, 100, 84, "soft", 10),
+        typed("12 + 30", 84, 40, 48, "print"),
+        typed("42", 84, 62, 16, "accent"),
+        line("M160 118A16 16 0 0 0 176 102", "accent", 3),
+      ),
+      group(
+        { opacity: shownFrom(0.5) },
+        box(70, 28, 164, 124, "page", 10),
+        frame(70, 28, 164, 124, "soft", 10),
+        typed("12 + 30", 84, 40, 48, "print"),
+        typed("42", 84, 62, 16, "accent"),
+        textBars(84, 92, 3, 130),
+        line("M224 158A16 16 0 0 0 240 142", "accent", 3),
+      ),
+      dot(173, 115, 9, "accent", { x: movedTo(64, 0.3, 0.6), y: movedTo(40, 0.3, 0.6) }),
+    ),
+  askWord: () =>
+    sc(
+      0.7,
+      desk(),
+      box(30, 10, 260, 160, "page", 6),
+      word(54, 44, 60, 2, 14),
+      word(126, 44, 44, 6, 14),
+      word(182, 44, 62, 8, 14),
+      word(54, 82, 90, 5, 14),
+      icon("sparkle", 262, 30, "accent", 20, { opacity: shownFrom(0.08) }),
+      taps(262, 30, [0.14]),
+      line("M124 51H172", "red", 3, { draw: drawnBetween(0.34, 0.46) }),
+      group(
+        { opacity: shownFrom(0.52) },
+        box(110, 108, 108, 34, "page", 8),
+        frame(110, 108, 108, 34, "accent", 8),
+        typed("Not this one", 124, 116, 72, "ink"),
+      ),
+    ),
+  homeAsk: () =>
+    sc(
+      0.72,
+      desk(),
+      [0, 1, 2].map((i) =>
+        box(28 + i * 46, 60, 38, 52, (["blue", "green", "accent"] as const)[i], 5),
+      ),
+      icon("sparkle", 150, 28, "accent", 22),
+      taps(150, 28, [0.12]),
+      group(
+        { opacity: shownFrom(0.2) },
+        box(176, 20, 124, 142, "page", 12),
+        frame(176, 20, 124, 142, "soft", 12),
+        box(204, 30, 86, 22, "desk", 8),
+        typed("Mitosis?", 218, 33, 50, "ink"),
+      ),
+      group({ opacity: shownFrom(0.46) }, textBars(188, 62, 2, 98)),
+      group({ opacity: shownFrom(0.6) }, miniPage(190, 92)),
+      taps(206, 116, [0.82]),
+    ),
+  recentTab: () =>
+    sc(
+      0.5,
+      desk(),
+      box(0, 0, 320, 34, "soft", 0),
+      box(12, 8, 34, 26, "page", 6),
+      icon("house", 29, 21, "accent", 16),
+      icon("plus", 66, 21, "ink", 16),
+      taps(66, 21, [0.12]),
+      group(
+        { opacity: shownFrom(0.2) },
+        ["Biology", "Maths", "Physics"]
+          .map((name, i) => [
+            box(96, 54 + i * 36, 128, 28, "page", 14),
+            icon("pen", 114, 68 + i * 36, "accent", 14),
+            typed(name, 130, 61 + i * 36, 48, "ink"),
+          ])
+          .flat(),
+        icon("check", 206, 104, "accent", 14),
+      ),
+      taps(160, 68, [0.66]),
+    ),
+  putInOrder: () =>
+    sc(
+      0.8,
+      desk(),
+      [0, 1, 2].map((i) =>
+        group(
+          { opacity: shownUntil(0.56) },
+          box(52, 26 + i * 44, 216, 34, "page", 8),
+          typed("Scan", 66, 36 + i * 44, 28, "print"),
+          icon("check", 246, 43 + i * 44, "green", 16, { opacity: shownFrom(0.2 + i * 0.1) }),
+        ),
+      ),
+      [0, 1, 2].map((i) =>
+        group(
+          { opacity: shownFrom(0.6) },
+          box(52, 26 + i * 44, 216, 34, "page", 8),
+          icon("folder", 72, 43 + i * 44, "accent", 18),
+          typed(["Biology", "Maths", "Physics"][i], 92, 36 + i * 44, 48, "ink"),
+        ),
+      ),
+    ),
   hold: () => ({
     rest: 0.75,
     shapes: [
