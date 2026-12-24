@@ -6193,7 +6193,11 @@ export class InkView extends TextFileView {
         this.sidebar?.setDocument(this.doc);
       },
       readOnly: () => isReadOnly(this.surface?.document ?? this.doc),
-      setReadOnly: (on) => apply(new SetReadOnly(on)),
+      setReadOnly: (on) => {
+        // Words still being typed in a comment go in first: afterwards nothing may.
+        this.surface?.leaveComments();
+        apply(new SetReadOnly(on));
+      },
       info: () => this.notebookInfo(),
       rename: (name) => this.renameNotebook(name),
       // The first page as the sidebar shows it: the cover with its title.

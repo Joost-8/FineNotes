@@ -341,7 +341,7 @@ export function drawPlacedImage(
  * leaving out those whose ids are in `skip` (shown by their textarea).
  */
 function noteTextOn(
-  page: Page,
+  page: { textBoxes: readonly TextBoxElement[] },
   note: ImageElement,
   skip: ReadonlySet<string> = EMPTY_IDS,
 ): TextBoxElement[] {
@@ -3360,6 +3360,7 @@ export class Renderer {
     graphs: readonly GraphElement[] = [],
     clip = true,
     equations: readonly EquationElement[] = [],
+    noteText?: readonly TextBoxElement[],
   ): void {
     const box = this.layout.boxes[pageIndex];
     const ctx = this.wet.ctx;
@@ -3477,7 +3478,8 @@ export class Renderer {
     };
     const draw = (stroke: Stroke, shade: InkShade): void => drawOn(ctx, stroke, shade);
     const notes = noteIdsOf(images);
-    const onPage = this.doc?.pages[pageIndex];
+    // Copies (of a selection over several pages) bring their notes' text with them.
+    const onPage = noteText ? { textBoxes: noteText } : this.doc?.pages[pageIndex];
     const pictures = (front: boolean): void => {
       for (const image of images) {
         if ((image.front === true) !== front) continue;

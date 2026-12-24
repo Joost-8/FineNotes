@@ -19264,7 +19264,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** An Alt drag that never moved: its copy goes again, and the original is selected. */
   private dropCopy(copied: { command: Command; original: GroupSelection }): void {
-    if (!this.history.withdraw(this.doc, copied.command)) return;
+    // What was picked up over a join for the original stays with it.
+    if (!this.history.withdrawAlone(this.doc, copied.command)) return;
     this.strokeIndex.refreshPages(
       this.doc.pages,
       partsOf(copied.original).map((part) => part.pageId),
@@ -20313,6 +20314,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         drawn.graphs ?? [],
         !spread,
         drawn.equations ?? [],
+        drag.gathered?.textBoxes,
       );
       return;
     }
@@ -20333,6 +20335,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       // A move is carried over the desk and onto other pages, not cut at its own page's edge.
       !spread && (scale !== null || drag.turn !== null),
       drawn.equations ?? [],
+      drag.gathered?.textBoxes,
     );
     for (const part of partsOf(drag.selection)) this.renderDraggedConnectors(drag, part);
     this.requestZoomPaint();
@@ -20578,6 +20581,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const now = moveSpread(sel, motion, place, (command) => {
       steps.push(command);
       if (!joins || !this.history.attach(this.doc, command)) this.history.push(this.doc, command);
+      // Text is measured on the screen: at its new size, before it is given its place.
+      if (motion.kind === "scale") this.syncTextBoxes();
     });
     if (steps.length === 0) return false;
     if (!joins) this.history.group(steps, spreadLabel(motion));

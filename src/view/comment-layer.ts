@@ -16,7 +16,7 @@
  *   words away. A file read again under it leaves the words in the card.
  */
 
-import { setIcon } from "obsidian";
+import { Notice, setIcon } from "obsidian";
 import type { PageBox } from "../canvas/page-layout";
 import { t } from "../i18n/translate";
 import {
@@ -358,6 +358,8 @@ export class CommentLayer {
    * now the card stays, with its words.
    */
   close(): void {
+    // The file may have been read again while nothing was laid out.
+    this.followEdits();
     const { card } = this;
     if (!card) return;
     const text = card.field.value.trim();
@@ -380,9 +382,14 @@ export class CommentLayer {
     );
   }
 
-  /** The notebook is left: words typed are kept, and the card goes whatever happens. */
+  /**
+   * The notebook is left: words typed are kept, and the card goes whatever
+   * happens. Where nothing can be written now, the words stay on the screen.
+   */
   leave(): void {
     this.close();
+    const text = this.card?.field.value.trim();
+    if (text) new Notice(t("surface.comment.notSaved", { text }), 0);
     this.drop();
     this.hideDeleted();
   }
