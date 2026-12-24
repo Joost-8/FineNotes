@@ -1167,6 +1167,11 @@ export default class GoodObsidianPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "flashcards",
+      name: t("flashcards.title"),
+      callback: () => this.flashcards.open(null),
+    });
+    this.addCommand({
       id: "open-library",
       name: t("notebooks.command.openLibrary"),
       callback: () => void this.openLibrary(),

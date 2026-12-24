@@ -128,11 +128,6 @@ export class Flashcards {
       }),
     );
     plugin.register(() => window.clearTimeout(this.timer));
-    plugin.addCommand({
-      id: "flashcards",
-      name: t("flashcards.title"),
-      callback: () => this.open(null),
-    });
   }
 
   /** Called after anything changed; returns how to stop. */
