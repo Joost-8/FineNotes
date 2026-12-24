@@ -68,7 +68,6 @@ import {
   type Bounds,
   type BesidePdf,
   type InkDocument,
-  type PageComment,
   type Page,
   type Ruling,
   type TextBoxElement,
