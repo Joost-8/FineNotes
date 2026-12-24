@@ -12,9 +12,6 @@ extracted from the matching section of this file by `release.yml`.
 
 - **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
 - **Periwinkle**, a new palette in Settings › Look: between sky blue and lilac, for light and dark.
-- **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. Nothing changes until you tap the tick, and Undo takes it back.
-- **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Everything it does can be undone.
-- **What's in here?**, in a folder's menu on Home: Ask AI gives an overview of the notebooks in it, by subject, with the pages to open.
 - **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. The card says what is sent, and where. Nothing changes until you tap the tick, and Undo takes it back.
 - **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Undo takes back what it did, for the last ten times and until Obsidian restarts.
 - **What's in here?**, in a folder's menu on Home: Ask AI gives an overview of the notebooks in it, by subject, with the pages to open. It reads that folder and nothing else.
