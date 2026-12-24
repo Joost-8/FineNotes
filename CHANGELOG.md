@@ -20,7 +20,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Ask AI on Home.** The sparkles on Home open a chat over all your notebooks and notes: ask what is where, be shown the page, or have a notebook made. It reads nothing when Ask AI can read is set to this notebook only.
 - **Ask AI can change a setting for you.** It shows the value now and the new one, changes it only after your yes, and can take it back.
 - **The Ask AI window folds away** to a small pill, and grows a little for a long answer.
-- **Flashcards.** Every notebook can have them: ⋯ › Flashcards. Write a question and its answer, and FineNotes asks it again just before you would forget it. Home shows how many cards are due today. The cards are a Markdown file beside the notebook, in the form the Spaced Repetition plugin reads.
+- **Flashcards.** Every notebook can have them: ⋯ › Flashcards. Write a question and its answer, and FineNotes asks it again just before you would forget it. Home shows how many cards are due today. The cards are a Markdown file beside the notebook, in the form the Spaced Repetition plugin reads. A note of your own that happens to be called "… flashcards" is left alone.
 - **Make with AI**: flashcards, a study guide or both from the pages you choose, with your own AI service. You check the cards before they are saved; the study guide goes on new pages after your last one.
 
 ### Changed

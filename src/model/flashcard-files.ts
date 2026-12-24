@@ -16,6 +16,7 @@ export const REVIEWS_FOLDER = `${ASSETS_FOLDER}/Flashcards`;
 
 const join = (folder: string, name: string): string => (folder === "" ? name : `${folder}/${name}`);
 
+/** Whether it has a card file's name; what it holds decides (`isCardFile`, `flashcards/deck.ts`). */
 export function isDeckFile(path: string): boolean {
   const name = baseName(path);
   return (
@@ -26,11 +27,17 @@ export function isDeckFile(path: string): boolean {
 }
 
 export function isReviewLog(path: string): boolean {
-  return parentPath(path) === REVIEWS_FOLDER && path.endsWith(".jsonl");
+  return parentPath(path) === REVIEWS_FOLDER && /\.(?:jsonl|reviews\.md)$/.test(path);
 }
 
-export const reviewLogOf = (deviceId: string): string =>
-  `${REVIEWS_FOLDER}/${deviceId}.reviews.jsonl`;
+/**
+ * A device's log, and its twin with the same lines as a note: Obsidian Sync
+ * does not carry `.jsonl` files unless it is told to, and always carries notes.
+ */
+export const reviewLogsOf = (deviceId: string): [jsonl: string, twin: string] => [
+  `${REVIEWS_FOLDER}/${deviceId}.reviews.jsonl`,
+  `${REVIEWS_FOLDER}/${deviceId}.reviews.md`,
+];
 
 /** "Physics flashcards.md" is of "Physics". */
 export const deckTitle = (deck: string): string => baseName(deck).slice(0, -DECK_SUFFIX.length);
@@ -61,6 +68,22 @@ export function notebookOf(deck: string, notebooks: readonly string[]): string |
   const named = beside.find((path) => notebookTitle(path).toLowerCase() === want);
   if (named !== undefined) return named;
   return beside.length === 1 && isFolderNotebook(beside[0]) ? beside[0] : null;
+}
+
+/**
+ * Whether the card file `deck` goes when the notebooks `going` do: no other
+ * notebook has it (`X.notebook.md` and `X.page.md` in one folder share one).
+ */
+export function deckGoes(
+  deck: string,
+  notebooks: readonly string[],
+  going: ReadonlySet<string>,
+  decks: readonly string[],
+): boolean {
+  return !notebooks.some(
+    (note) =>
+      !going.has(note) && parentPath(note) === parentPath(deck) && deckOf(note, decks) === deck,
+  );
 }
 
 /**

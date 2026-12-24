@@ -61,6 +61,18 @@ export function addStudyGuide(guide: string, to: GuidePages): number | null {
   return first;
 }
 
+const FENCE = /^\s*(?:`{3,}|~{3,})/;
+/** The fence of the line that opens a code block, which also ends it. */
+const fenceOf = (line: string): string => FENCE.exec(line)?.[0] ?? "";
+
+/** The line that opened the code block we are in after `line`, null outside one. */
+function openAfter(open: string | null, line: string): string | null {
+  if (open === null) return FENCE.test(line) ? line : null;
+  const end = line.trim();
+  const fence = fenceOf(open).trim();
+  return end.startsWith(fence) && [...end].every((c) => c === fence[0]) ? null : open;
+}
+
 /** The words of the next page, after `opening`: what `fits`, taken from `rest`. */
 export function takePage(
   rest: string[],
@@ -73,9 +85,32 @@ export function takePage(
   if (taken.length === opening.length && rest.length > 0) {
     // Longer than a page: as many of its lines as fit, at least one.
     const lines = rest[0].split("\n");
-    do taken.push(...lines.splice(0, 1));
-    while (lines.length > 0 && fits(words([...taken, lines[0]])));
-    rest.splice(0, 1, ...(lines.length > 0 ? [lines.join("\n")] : []));
+    /** The line that opened the code block the page is in, null outside one. */
+    let open: string | null = null;
+    const closed = (after: string | null): string[] => (after === null ? [] : [fenceOf(after)]);
+    let count = 0;
+    do {
+      const line = lines.shift() ?? "";
+      taken.push(line);
+      open = openAfter(open, line);
+      count++;
+    } while (
+      lines.length > 0 &&
+      // A code block that opens the page has a line of its code there, and its own end.
+      ((open !== null && (count === 1 || openAfter(open, lines[0]) === null)) ||
+        fits(words([...taken, lines[0], ...closed(openAfter(open, lines[0]))])))
+    );
+    if (open !== null && taken.at(-1) === open && count > 1) {
+      // Nothing of the block fits any more: it starts on the next page.
+      lines.unshift(taken.pop() ?? "");
+      open = null;
+    } else if (open !== null && lines.length > 0) {
+      // Cut in the middle: closed here, opened again there.
+      taken.push(...closed(open));
+      lines.unshift(open);
+    }
+    const more = lines.some((line) => line.trim() !== "");
+    rest.splice(0, 1, ...(more ? [lines.join("\n")] : []));
   }
   return words(taken);
 }

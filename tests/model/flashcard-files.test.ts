@@ -6,8 +6,9 @@ import {
   isDeckFile,
   isReviewLog,
   notebookOf,
-  reviewLogOf,
+  reviewLogsOf,
 } from "../../src/model/flashcard-files";
+import { inScope } from "../../src/recognition/vault-context";
 import { notebookOwnedFiles, trashPlan } from "../../src/model/library-files";
 
 const isNotebook = (path: string): boolean => /\.(notebook|page)\.md$/.test(path);
@@ -64,11 +65,13 @@ describe("a notebook's card file", () => {
       "Bio/Bio.notebook.md",
       "Bio/Old flashcards.md",
     ];
-    expect([...notebookOwnedFiles(files, isNotebook)].sort()).toEqual([
+    const decks = files.filter(isDeckFile);
+    expect([...notebookOwnedFiles(files, isNotebook, decks)].sort()).toEqual([
       "Bio/Old flashcards.md",
       "Uni/Physics flashcards.md",
     ]);
-    const plan = (path: string) => trashPlan([{ path, folder: false }], files, isNotebook).trash;
+    const plan = (path: string) =>
+      trashPlan([{ path, folder: false }], files, isNotebook, decks).trash;
     expect(plan("Uni/Physics.notebook.md").sort()).toEqual([
       "Uni/Physics flashcards.md",
       "Uni/Physics.notebook.md",
@@ -77,8 +80,18 @@ describe("a notebook's card file", () => {
   });
 
   it("has its answers in a log for each device", () => {
-    expect(reviewLogOf("ab12cd34")).toBe("FineNotes assets/Flashcards/ab12cd34.reviews.jsonl");
-    expect(isReviewLog(reviewLogOf("x"))).toBe(true);
+    expect(reviewLogsOf("ab12cd34")).toEqual([
+      "FineNotes assets/Flashcards/ab12cd34.reviews.jsonl",
+      "FineNotes assets/Flashcards/ab12cd34.reviews.md",
+    ]);
+    for (const path of reviewLogsOf("x")) {
+      expect(isReviewLog(path)).toBe(true);
+      expect(isDeckFile(path)).toBe(false);
+      expect(isNotebook(path)).toBe(false);
+      // Ask AI's search leaves them out.
+      expect(inScope(path, "Physics.notebook.md", "vault")).toBe(false);
+    }
+    expect(isReviewLog("FineNotes assets/Flashcards/My notes.md")).toBe(false);
     expect(isReviewLog("notes/x.reviews.jsonl")).toBe(false);
   });
 });

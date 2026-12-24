@@ -1586,6 +1586,8 @@ export const notebooks = {
   "notebooks.home.deleteListMany": "{list} will be deleted, with their files.",
   /** Files that are not notebooks: nothing goes with them. */
   "notebooks.home.deleteListPlain": "{list} will be deleted.",
+  /** After one of the sentences above, when notebooks that go have flashcards. */
+  "notebooks.home.deleteCards": "The flashcards go too.",
   "notebooks.home.deleteEmptyFolders": "The empty folders will be deleted.",
   "notebooks.home.keptFiles.one": "{count} other file stays where it is.",
   "notebooks.home.keptFiles.other": "{count} other files stay where they are.",

@@ -26,6 +26,7 @@ import {
   trashPlan,
   trashQuestion,
 } from "../model/library-files";
+import { readCardFiles } from "./card-files";
 import { ConfirmModal } from "../ui/confirm-modal";
 
 /** Asks before a Delete; the dialog unless a test gives its own answer. */
@@ -152,14 +153,17 @@ export class LibraryActions {
   /** Ask once, naming what goes and what stays, then put it in the trash. Whether anything went. */
   async trash(picked: readonly Picked[]): Promise<boolean> {
     const files = this.files();
-    const first = trashPlan(picked, files, this.isNotebook);
+    const decks = [...(await readCardFiles(this.app, this.isNotebook))].flatMap(([path, text]) =>
+      text === null ? [] : [path],
+    );
+    const first = trashPlan(picked, files, this.isNotebook, decks);
     if (first.trash.length === 0) return false;
     // Pages in the folder for pages go with their notebook: not among what "stays".
     const pages = await this.sharedPagesOf(first.notebooks);
     const others = files.filter(
       (path) => !pages.includes(parentPath(path)) && !pages.includes(path),
     );
-    const plan = pages.length > 0 ? trashPlan(picked, others, this.isNotebook) : first;
+    const plan = pages.length > 0 ? trashPlan(picked, others, this.isNotebook, decks) : first;
     if (!(await this.ask(trashQuestion(plan)))) return false;
     for (const path of [...pages, ...plan.trash]) {
       const item = this.app.vault.getAbstractFileByPath(path);

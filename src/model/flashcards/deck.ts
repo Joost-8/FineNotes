@@ -48,6 +48,8 @@ const PAUSED = "flashcards-paused";
 /** A card and the lines it takes up (`first` up to, not with, `end`). */
 interface Found {
   card: Flashcard;
+  /** Asked both ways by the Spaced Repetition plugin (`??`, `:::`): stays so when edited. */
+  reversed: boolean;
   first: number;
   end: number;
   /** The Spaced Repetition plugin's marks, kept when the card is edited. */
@@ -84,7 +86,12 @@ export function editCard(text: string, id: string, front: string, back: string):
   const lines = split(text);
   const found = find(lines).find((f) => f.card.id === id);
   if (!found) return null;
-  return replace(text, lines, found, written({ ...found.card, front, back }, found.sr));
+  return replace(
+    text,
+    lines,
+    found,
+    written({ ...found.card, front, back }, found.sr, found.reversed),
+  );
 }
 
 /** `text` without the card; null when it is not there any more. */
@@ -107,6 +114,26 @@ export function setPaused(text: string, paused: boolean): string {
     lines.unshift("---", `${PAUSED}: true`, "---");
   }
   return finish(text, lines);
+}
+
+/**
+ * Whether a file named like a card file is one, by what it holds: a card
+ * made here, or, beside its notebook (`hasNotebook`), what says it is for
+ * cards. Any other file with that name is a note of the user's own.
+ */
+export function isCardFile(text: string, hasNotebook: boolean): boolean {
+  if (/<!--card:\w/.test(text)) return true;
+  if (!hasNotebook) return false;
+  if (text.includes(SR_MARK)) return true;
+  const lines = split(text);
+  const body = bodyStart(lines);
+  if (/(?:^|\s)#flashcards(?![\w-])/i.test(lines.slice(body).join("\n"))) return true;
+  let inTags = false;
+  return lines.slice(0, body).some((line) => {
+    if (property(line, PAUSED) !== null) return true;
+    if (/^\S/.test(line) && !line.startsWith("-")) inTags = /^tags?:/i.test(line);
+    return inTags && /(?:^|[\s,["'#])flashcards(?![\w-])/i.test(line.replace(/^tags?:/i, " "));
+  });
 }
 
 // --- Reading -------------------------------------------------------------------
@@ -181,14 +208,23 @@ function find(lines: readonly string[]): Found[] {
     }
     if (separator >= 0) {
       const front = lines.slice(first, separator).join("\n");
-      add(cardOf(front, lines.slice(separator + 1, i).join("\n"), first, i, []));
+      add(
+        cardOf(
+          front,
+          lines.slice(separator + 1, i).join("\n"),
+          first,
+          i,
+          [],
+          trimmed(lines[separator]) === "??",
+        ),
+      );
       continue;
     }
     for (const at of inline) {
       // That plugin's mark on the next line is the card's.
       const end = lines[at + 1]?.startsWith(SR_MARK) ? at + 2 : at + 1;
       const parts = inlineParts(lines[at]);
-      if (parts) add(cardOf(parts[0], parts[1], at, end, lines.slice(at + 1, end)));
+      if (parts) add(cardOf(parts[0], parts[1], at, end, lines.slice(at + 1, end), parts[2]));
     }
   }
   tellApart(found);
@@ -205,13 +241,13 @@ function tellApart(found: readonly Found[]): void {
   }
 }
 
-/** `Question::Answer` (or `:::`, asked both ways there, one way here). */
-function inlineParts(line: string): [front: string, back: string] | null {
+/** `Question::Answer` (or `:::`, `reversed`: asked both ways there, one way here). */
+function inlineParts(line: string): [front: string, back: string, reversed: boolean] | null {
   const at = line.indexOf("::");
   if (at < 0 || line.slice(0, at).split("`").length % 2 === 0) return null;
   const front = trimmed(line.slice(0, at));
   const back = trimmed(line.slice(at).replace(/^:+/, ""));
-  return front !== "" && back !== "" ? [front, back] : null;
+  return front !== "" && back !== "" ? [front, back, line.startsWith(":::", at)] : null;
 }
 
 function cardOf(
@@ -220,6 +256,7 @@ function cardOf(
   first: number,
   end: number,
   after: readonly string[],
+  reversed: boolean,
 ): Found | null {
   const sr = [...after];
   let text = backText;
@@ -246,7 +283,7 @@ function cardOf(
   if (front === "" || (back === "" && id === undefined)) return null;
   const card: Flashcard = { id: id ?? wordsId(front, back), front, back };
   if (page !== undefined) card.page = page;
-  return { card, first, end, sr };
+  return { card, reversed, first, end, sr };
 }
 
 /** The first `<!--…-->` starting with `start`, and the text without it. */
@@ -274,16 +311,17 @@ function wordsId(front: string, back: string): string {
 // --- Writing -------------------------------------------------------------------
 
 /** The card's lines. */
-function written(card: Flashcard, sr: readonly string[]): string[] {
+function written(card: Flashcard, sr: readonly string[], reversed = false): string[] {
   const back = safe(card.back);
-  const page = card.page !== undefined && /^\w+$/.test(card.page) ? ` page:${card.page}` : "";
+  // A notebook kept as page files has ids like `ab12cd34.1`.
+  const page = card.page !== undefined && /^[\w.]+$/.test(card.page) ? ` page:${card.page}` : "";
   const mark = ` ${MARK}${card.id}${page}-->`;
   const last = back.length - 1;
   // After a code block, on its own line: a space first, so that line does not
   // start with `<!--`.
   if (last >= 0 && fenceOf(back[last]) === null) back[last] += mark;
   else back.push(mark);
-  return [...safe(card.front), "?", ...back, ...sr];
+  return [...safe(card.front), reversed ? "??" : "?", ...back, ...sr];
 }
 
 /**

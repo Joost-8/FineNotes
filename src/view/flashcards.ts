@@ -8,7 +8,6 @@
 import { type App, Notice, type Plugin, type TAbstractFile, TFile } from "obsidian";
 import { t } from "../i18n/translate";
 import {
-  REVIEWS_FOLDER,
   carriedDeck,
   deckOf,
   deckTitle,
@@ -16,13 +15,14 @@ import {
   isReviewLog,
   notebookOf,
   notebookTitle,
-  reviewLogOf,
 } from "../model/flashcard-files";
 import { randomId } from "../model/device-pages-writer";
+import { inkFileSuffix } from "../model/new-notebook";
 import {
   type Flashcard,
   addCard,
   editCard,
+  isCardFile,
   readDeck,
   removeCard,
   setPaused,
@@ -34,10 +34,10 @@ import type { AiVendorConfig } from "../recognition/ai-client";
 import type { KeySlot } from "../recognition/audio-request";
 import type { ChatImage } from "../recognition/ai-chat";
 import { errorMessage } from "../util/errors";
-import { deviceIdOf } from "./device-pages-session";
+import { readCardFiles } from "./card-files";
 import { FlashcardMaker, type MakeKind } from "./flashcard-maker";
 import { FlashcardsModal } from "./flashcards-modal";
-import { ensureFolder } from "./note-files";
+import { ReviewLogs } from "./review-logs";
 
 /** An open notebook, as the cards window and Make with AI use it. */
 export interface StudyNotebook {
@@ -72,6 +72,8 @@ export interface FlashcardsPlugin extends Plugin {
 export interface CardSet {
   path: string;
   title: string;
+  /** Its notebook is gone: the file stays, but its cards are not due. */
+  orphan: boolean;
   cards: Flashcard[];
   paused: boolean;
 }
@@ -90,11 +92,8 @@ const CHOICES_KEY = "finenotes-flashcards";
 /** How long file changes gather before the cards are read again. */
 const REREAD_MS = 400;
 
-const setOf = (path: string, text: string): CardSet => ({
-  path,
-  title: deckTitle(path),
-  ...readDeck(text),
-});
+const byPath = (a: CardSet, b: CardSet): number =>
+  a.path.localeCompare(b.path, undefined, { numeric: true });
 
 export class Flashcards {
   decks: CardSet[] = [];
@@ -108,22 +107,28 @@ export class Flashcards {
   private reading: Promise<void> | null = null;
   private stale = true;
   private timer = 0;
-  /** The writes to the log, one after another. */
-  private logging: Promise<void> = Promise.resolve();
+  private readonly logs: ReviewLogs;
 
   constructor(readonly plugin: FlashcardsPlugin) {
     this.app = plugin.app;
+    this.logs = new ReviewLogs(this.app);
     const { vault } = this.app;
-    const touched = (file: TAbstractFile, oldPath?: string): void => {
+    const touched = (file: TAbstractFile, oldPath = file.path): void => {
       const ours = (path: string): boolean => isDeckFile(path) || isReviewLog(path);
-      if (ours(file.path) || (oldPath !== undefined && ours(oldPath))) this.reread();
+      if (ours(file.path) || ours(oldPath)) this.reread();
     };
-    plugin.registerEvent(vault.on("create", (file) => touched(file)));
+    // A notebook that comes or goes takes its cards in or out of what is due.
+    const listed = (file: TAbstractFile, oldPath = file.path): void => {
+      const notebook = file instanceof TFile && this.plugin.isInkFile(file);
+      if (notebook || inkFileSuffix(oldPath)) this.reread();
+      else touched(file, oldPath);
+    };
+    plugin.registerEvent(vault.on("create", (file) => listed(file)));
     plugin.registerEvent(vault.on("modify", (file) => touched(file)));
-    plugin.registerEvent(vault.on("delete", (file) => touched(file)));
+    plugin.registerEvent(vault.on("delete", (file) => listed(file)));
     plugin.registerEvent(
       vault.on("rename", (file, oldPath) => {
-        touched(file, oldPath);
+        listed(file, oldPath);
         this.follow(file, oldPath);
       }),
     );
@@ -178,39 +183,64 @@ export class Flashcards {
   private async read(): Promise<void> {
     const { vault } = this.app;
     let began: number;
-    let decks: CardSet[];
+    let texts: Map<string, string | null>;
     let logs: string[];
     do {
-      await this.logging;
+      await this.logs.settled();
       began = this.changes;
-      const files = vault.getFiles();
-      const texts = (wanted: (path: string) => boolean): Promise<[string, string][]> =>
-        Promise.all(
-          files
-            .filter((file) => wanted(file.path))
-            .map(async (file): Promise<[string, string]> => [
-              file.path,
-              // Gone or unreadable meanwhile: read again when it is back.
-              await vault.cachedRead(file).catch(() => ""),
-            ]),
-        );
-      decks = (await texts(isDeckFile)).map(([path, text]) => setOf(path, text));
-      logs = (await texts(isReviewLog)).map(([, text]) => text);
+      texts = await readCardFiles(this.app, (path) => this.isNotebook(path));
+      logs = await Promise.all(
+        vault
+          .getFiles()
+          .filter((file) => isReviewLog(file.path))
+          // Gone or unreadable meanwhile: read again when it is back.
+          .map((file) => vault.cachedRead(file).catch(() => "")),
+      );
     } while (this.changes !== began);
-    this.decks = decks.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
-    this.reviews = Reviews.read(logs);
+    const notebooks = this.notebooks();
+    const decks = [...texts].flatMap(([path, text]) =>
+      text === null ? [] : [this.setOf(path, text, notebooks)],
+    );
+    const reviews = Reviews.read([...logs, this.logs.unsaved()]);
+    // Mostly what was just written here: painting the same again would take a tap away.
+    const same =
+      this.loaded &&
+      reviews.key() === this.reviews.key() &&
+      JSON.stringify(decks.sort(byPath)) === JSON.stringify(this.decks);
+    this.decks = decks.sort(byPath);
+    this.reviews = reviews;
     this.stale = false;
     this.loaded = true;
-    this.changed();
+    if (!same) this.changed();
+  }
+
+  private isNotebook(path: string): boolean {
+    const file = this.app.vault.getFileByPath(path);
+    return file !== null && this.plugin.isInkFile(file);
+  }
+
+  private notebooks(): string[] {
+    const files = this.app.vault.getFiles().filter((file) => this.plugin.isInkFile(file));
+    return files.map((file) => file.path);
+  }
+
+  private setOf(path: string, text: string, notebooks = this.notebooks()): CardSet {
+    const orphan = notebookOf(path, notebooks) === null;
+    return { path, title: deckTitle(path), orphan, ...readDeck(text) };
+  }
+
+  /** The paths among `files` that hold flashcards; until they are read, those with the name for it. */
+  filesOf(files: readonly TFile[]): string[] {
+    const named = files.map((file) => file.path).filter(isDeckFile);
+    if (!this.loaded) return named;
+    const known = new Set(this.decks.map((deck) => deck.path));
+    return named.filter((path) => known.has(path));
   }
 
   // --- Asking -------------------------------------------------------------------------
 
   private deckPath(note: string): string {
-    return deckOf(
-      note,
-      this.app.vault.getFiles().flatMap((file) => (isDeckFile(file.path) ? [file.path] : [])),
-    );
+    return deckOf(note, this.filesOf(this.app.vault.getFiles()));
   }
 
   setOfNote(note: string): CardSet | null {
@@ -226,9 +256,11 @@ export class Flashcards {
     return null;
   }
 
-  /** Today's cards of every notebook that is not paused, within the daily limit. */
+  /** Today's cards of every notebook that is there and not paused, within the daily limit. */
   today(): string[] {
-    const cards = this.decks.filter((deck) => !deck.paused).flatMap((deck) => deck.cards);
+    const cards = this.decks
+      .filter((deck) => !deck.paused && !deck.orphan)
+      .flatMap((deck) => deck.cards);
     const ids = [...new Set(cards.map((card) => card.id))];
     return this.reviews.queue(ids, nowOf(new Date()), this.choices.perDay).cards;
   }
@@ -243,11 +275,7 @@ export class Flashcards {
 
   /** The file of the notebook a card file belongs to. */
   notebookFile(deck: CardSet): TFile | null {
-    const notes = this.app.vault.getFiles().filter((file) => this.plugin.isInkFile(file));
-    const path = notebookOf(
-      deck.path,
-      notes.map((file) => file.path),
-    );
+    const path = notebookOf(deck.path, this.notebooks());
     return path === null ? null : this.app.vault.getFileByPath(path);
   }
 
@@ -270,15 +298,22 @@ export class Flashcards {
 
   /**
    * Changes a card file as it is on disk now, so an edit made elsewhere since
-   * it was read is kept. False when it could not, after saying why.
+   * it was read is kept. A note of the user's own with that name is left as it
+   * is. False when it could not, after saying why.
    */
   private async change(path: string, edit: (text: string) => string | null): Promise<boolean> {
     const { vault } = this.app;
+    const name = path.slice(path.lastIndexOf("/") + 1);
     let next: string | null = null;
+    let foreign = false;
     try {
       const file = vault.getFileByPath(path);
       if (file) {
-        await vault.process(file, (text) => (next = edit(text)) ?? text);
+        await vault.process(file, (text) => {
+          foreign = text.trim() !== "" && !isCardFile(text, true);
+          next = foreign ? null : edit(text);
+          return next ?? text;
+        });
       } else {
         next = edit("");
         if (next !== null) await vault.create(path, next);
@@ -288,11 +323,13 @@ export class Flashcards {
       return false;
     }
     if (next === null) {
-      new Notice(t("flashcards.gone", { file: path.slice(path.lastIndexOf("/") + 1) }));
+      new Notice(t(foreign ? "flashcards.ownNote" : "flashcards.gone", { file: name }));
       return false;
     }
     this.changes++;
-    this.decks = [...this.decks.filter((deck) => deck.path !== path), setOf(path, next)];
+    this.decks = [...this.decks.filter((deck) => deck.path !== path), this.setOf(path, next)].sort(
+      byPath,
+    );
     this.changed();
     return true;
   }
@@ -342,24 +379,7 @@ export class Flashcards {
   /** Adds a line to this device's own log. */
   private log(line: string): void {
     this.changes++;
-    const { vault } = this.app;
-    const path = reviewLogOf(deviceIdOf(this.app));
-    this.logging = this.logging
-      .then(async () => {
-        const file = vault.getFileByPath(path);
-        if (!file) {
-          await ensureFolder(this.app, REVIEWS_FOLDER);
-          await vault.create(path, line);
-          return;
-        }
-        // A line cut short (the app was stopped in the middle): the next starts anew.
-        await vault.process(file, (text) =>
-          text === "" || text.endsWith("\n") ? text + line : `${text}\n${line}`,
-        );
-      })
-      .catch((error: unknown) => {
-        new Notice(t("flashcards.answerNotSaved", { why: errorMessage(error, "") }));
-      });
+    this.logs.add(line);
     this.changed();
   }
 
@@ -393,9 +413,14 @@ export class Flashcards {
       const move = carriedDeck(oldPath, to, (path) => vault.getAbstractFileByPath(path) !== null);
       const deck = move && vault.getFileByPath(move.from);
       if (!deck) return;
-      this.app.fileManager.renameFile(deck, move.to).catch((error: unknown) => {
-        console.error("FineNotes: the flashcards did not follow their notebook", error);
-      });
+      vault
+        .cachedRead(deck)
+        .then((text) =>
+          isCardFile(text, true) ? this.app.fileManager.renameFile(deck, move.to) : undefined,
+        )
+        .catch((error: unknown) => {
+          console.error("FineNotes: the flashcards did not follow their notebook", error);
+        });
     }, 0);
   }
 

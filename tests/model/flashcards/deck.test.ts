@@ -3,10 +3,14 @@ import {
   type Flashcard,
   addCard,
   editCard,
+  isCardFile,
   readDeck,
   removeCard,
   setPaused,
 } from "../../../src/model/flashcards/deck";
+import { emptyDocument } from "../../../src/model/document";
+import { DotClock, attachDotClock } from "../../../src/model/dot-ids";
+import { nextPageId } from "../../../src/model/page-commands";
 
 const card = (id: string, front: string, back: string, page?: string): Flashcard => ({
   id,
@@ -118,7 +122,7 @@ describe("a card file", () => {
 
     // A card on one line becomes one with lines of its own, its neighbour untouched.
     const two = editCard(text, cards[2].id, "Two", "II") ?? "";
-    expect(two).toContain("One::1\n\nTwo\n?\nII <!--card:");
+    expect(two).toContain("One::1\n\nTwo\n??\nII <!--card:");
     expect(two).toContain("-->\n<!--SR:!2026-12-21,3,250!2026-12-21,3,250-->\n\nUse `a::b` here\n");
     expect(readDeck(two).cards).toHaveLength(3);
   });
@@ -150,12 +154,58 @@ describe("a card file", () => {
     expect(readDeck(addCard(paused, "N", card("b2", "B", "2"))).paused).toBe(true);
   });
 
+  it("is told from a note of the user's own by what it holds", () => {
+    const made = addCard("", "N", card("a1", "Q", "A"));
+    expect(isCardFile(made, false)).toBe(true);
+    const emptied = removeCard(made, "a1") ?? "";
+    expect(isCardFile(emptied, true)).toBe(true);
+    expect(isCardFile(emptied, false)).toBe(false);
+    const forCards = [
+      "---\ntags: [exam, flashcards]\n---\nQ::A",
+      "---\ntags:\n  - exam\n- flashcards/Physics\n---\n",
+      "---\nflashcards-paused: true\n---\n",
+      "Q::A #flashcards",
+      "Q::A\n<!--SR:!2026-12-21,3,250-->",
+    ];
+    for (const text of forCards) expect(isCardFile(text, true), text).toBe(true);
+    const own = [
+      "",
+      "tags:: #x\nTime:: 10:30\nstd::vector",
+      "---\ntags: [exam]\ntitle: flashcards\n---\nWhat I think of flashcards",
+      "#flashcards-shop",
+    ];
+    for (const text of own) expect(isCardFile(text, true), text).toBe(false);
+  });
+
   it("keeps Windows line ends", () => {
     const text = "#flashcards\r\n\r\nQ\r\n?\r\nA\r\n";
     const { id } = readDeck(text).cards[0];
     const out = editCard(text, id, "Q", "B\nC") ?? "";
     expect(out).toBe(`#flashcards\r\n\r\nQ\r\n?\r\nB\r\nC <!--card:${id}-->\r\n`);
     expect(readDeck(out).cards[0].back).toBe("B\nC");
+  });
+
+  it("keeps the page of a notebook kept as page files", () => {
+    const doc = emptyDocument();
+    attachDotClock(doc, new DotClock("ab12cd34"));
+    const page = nextPageId(doc);
+    expect(page).toBe("ab12cd34.1");
+    const made = card("a1", "Q", "A", page);
+    const text = addCard("", "N", made);
+    expect(readDeck(text).cards).toEqual([made]);
+    expect(readDeck(editCard(text, "a1", "Q", "B") ?? "").cards[0].page).toBe(page);
+  });
+
+  it.each([
+    ["Q\n??\nA\n<!--SR:!2026-12-21,3,250!2026-12-21,3,250-->\n", "??"],
+    ["Q:::A\n", "??"],
+    ["Q\n?\nA\n", "?"],
+    ["Q::A\n", "?"],
+  ])("keeps the ways a card is asked when it is edited: %j", (text, separator) => {
+    const [{ id }] = readDeck(text).cards;
+    const edited = editCard(text, id, "Q", "B") ?? "";
+    expect(edited).toContain(`Q\n${separator}\nB <!--card:${id}-->`);
+    expect(readDeck(edited).cards).toHaveLength(1);
   });
 
   it("closes a code block left open before a new card", () => {

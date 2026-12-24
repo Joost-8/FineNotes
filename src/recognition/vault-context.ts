@@ -12,6 +12,7 @@
  * them (`ink-view.ts`).
  */
 
+import { isReviewLog } from "../model/flashcard-files";
 import { isFolderNotebook } from "../model/folder-notebook";
 import { type LibraryBook, searchLibrary } from "../search/library-search";
 import { type PageText, queryTerms } from "../search/notebook-search";
@@ -69,7 +70,7 @@ export function scopeFolder(notebookPath: string): string {
 export function inScope(path: string, notebookPath: string, scope: AskVaultScope): boolean {
   if (scope === "off" || path === notebookPath) return false;
   if (path.split("/").some((part) => part.startsWith("."))) return false;
-  if (isTranscriptFile(path) || isSyncConflict(path)) return false;
+  if (isTranscriptFile(path) || isSyncConflict(path) || isReviewLog(path)) return false;
   if (scope === "vault") return true;
   const folder = scopeFolder(notebookPath);
   return folder === "" || path.startsWith(`${folder}/`);

@@ -206,14 +206,16 @@ export class FlashcardsModal extends Modal {
         cls: "goodobsidian-cards-note",
         text: twice && folder !== "" ? `${count} · ${folder}` : count,
       });
-      const waiting = deck.paused ? 0 : this.store.waiting(deck).length;
+      const waiting = deck.paused || deck.orphan ? 0 : this.store.waiting(deck).length;
       row.createSpan({
         cls: `goodobsidian-cards-when${waiting > 0 ? " is-waiting" : ""}`,
         text: deck.paused
           ? t("flashcards.paused")
-          : waiting > 0
-            ? t("flashcards.toStudy", { count: waiting })
-            : t("flashcards.doneToday"),
+          : deck.orphan
+            ? t("flashcards.orphan")
+            : waiting > 0
+              ? t("flashcards.toStudy", { count: waiting })
+              : t("flashcards.doneToday"),
       });
       setIcon(row.createSpan({ cls: "goodobsidian-cards-icon" }), "chevron-right");
       row.addEventListener("click", () => {

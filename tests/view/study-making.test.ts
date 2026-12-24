@@ -29,4 +29,25 @@ describe("a study guide's page", () => {
     expect(takePage(rest, [], () => false)).toBe("c");
     expect(rest).toEqual([]);
   });
+
+  /** All pages of `piece`, at most `most` lines on each. */
+  const pages = (piece: string, fits: (text: string) => boolean): string[] => {
+    const rest = [piece];
+    const out: string[] = [];
+    while (rest.length > 0 && out.length < 20) out.push(takePage(rest, [], fits));
+    return out;
+  };
+
+  it("closes a code block at the end of a page and opens it again on the next", () => {
+    expect(pages("```js\na\nb\nc\nd\n```", lines(4))).toEqual([
+      "```js\na\nb\n```",
+      "```js\nc\nd\n```",
+    ]);
+    // Even where nothing fits, each page has a line of the code.
+    expect(pages("```js\na\nb\n```", () => false)).toEqual(["```js\na\n```", "```js\nb\n```"]);
+  });
+
+  it("leaves no empty code block under a heading", () => {
+    expect(pages("## T\nx\n```\na\nb\n```\n", lines(4))).toEqual(["## T\nx", "```\na\nb\n```"]);
+  });
 });
