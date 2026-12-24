@@ -164,7 +164,10 @@ export const ai = {
   "ai.tool.searchingVault": "Searching your notes for “{query}”…",
   "ai.tool.readingNote": "Reading {name}…",
   "ai.tool.writing": "Writing on page {page}…",
-  "ai.tool.addingPage": "Adding a page…",
+  "ai.tool.addingPages.one": "Adding a page…",
+  "ai.tool.addingPages.other": "Adding {count} pages…",
+  "ai.tool.changingPaper": "Changing the paper…",
+  "ai.tool.lookingAtPage": "Looking at what is on page {page}…",
   "ai.tool.goingTo": "Going to page {page}…",
   "ai.tool.drawing": "Drawing on page {page}…",
   "ai.tool.titling": "Titling page {page}…",
@@ -180,7 +183,6 @@ export const ai = {
   "ai.tool.makingTable": "Making a table on page {page}…",
   "ai.tool.makingPractice": "Making a practice page…",
   "ai.tool.marking": "Marking page {page}…",
-  "ai.tool.commenting": "Commenting on page {page}…",
 
   // --- Talking to an AI service: errors a person reads ---------------------
   "ai.vendor.openrouter": "OpenRouter (any model)",

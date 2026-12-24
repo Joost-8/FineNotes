@@ -239,7 +239,7 @@ import {
   syncMarks,
 } from "../model/beside-pdfs";
 import type { SurfaceSession } from "./surface-session";
-import { idsAfter, strokeIdsOf, textBoxIdsOf } from "./id-sequence";
+import { idsAfter, textBoxIdsOf } from "./id-sequence";
 import {
   SNIPPET_FLIP_MS,
   type SnippetHover,
@@ -342,8 +342,6 @@ import { AddEquation, EditEquation, makeEquation, nextEquationId } from "../mode
 import { measureEquation, onEquationTypesetter } from "../canvas/equation-paint";
 import { EquationEditor } from "./equation-editor";
 import type { GraphSpec } from "../model/graph";
-import { type Stroke } from "../model/document";
-import { AddStrokeToPage } from "../model/page-commands";
 import {
   MARGIN_DEFAULT_PERCENT,
   NO_MARGIN,
@@ -372,7 +370,6 @@ import { AddTable } from "../model/table-commands";
 import { setCellText } from "../model/table";
 import { nextTableId } from "../model/table";
 import { makeTable } from "../model/table";
-import { presetGeometry } from "../ink/shape-geometry";
 import { CommentModal } from "./comment-modal";
 import {
   AddComment,
@@ -602,7 +599,9 @@ import {
   pushRecentColor,
   recentColorsOf,
 } from "../model/colors";
+import { AskPageTools } from "./ask-page-tools";
 import { copyPaperFor } from "./paper-copy";
+import { type InkWordRead, type PageLook, printedLines } from "../recognition/ask-sight";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
@@ -3873,6 +3872,62 @@ export class InkView extends TextFileView {
     return { text: outlineText(doc, pdfs) };
   }
 
+  /** Pointing at words by id, and pages on any paper (`ask-page-tools.ts`). */
+  private readonly askPages = new AskPageTools({
+    app: this.app,
+    document: () => (this.surface ? this.notesDocument() : null),
+    refused: () =>
+      !this.surface || this.isProtected()
+        ? { text: "The notebook cannot be changed right now.", isError: true }
+        : null,
+    fixed: () => (this.isPractice ? "practice" : this.isSinglePage ? "single" : null),
+    look: (page) => this.lookForAi(page),
+    hidden: (page) => this.surface?.boardLayers.hiddenOf(page) ?? new Set(),
+    templates: () => this.templateNames(),
+    papers: () => this.paperLibrary()?.list() ?? Promise.resolve([]),
+    paperPlace: () => ({
+      pages: this.doc.pages,
+      notePath: this.file?.path ?? "",
+      folder: this.attachmentFolder("images"),
+    }),
+    apply: (command) => {
+      this.asAi(() => this.surface?.applyCommand(command));
+      this.requestSave();
+    },
+    show: (index) => this.surface?.goToPage(index, true),
+  });
+
+  /** What `page` says and where: its handwriting as this device reads it, and its PDF's print. */
+  private async lookForAi(page: Page): Promise<PageLook> {
+    let words: ReadWord[] = [];
+    let lines: InkWordRead[] = [];
+    const hash = pageContentHash(page);
+    let kept = this.pageReadings.get(page.id);
+    if (kept?.hash !== hash) kept = undefined;
+    if (!kept && this.settings.handwritingOnDevice !== false && page.strokes.length > 0) {
+      try {
+        const context = await this.readingContext(page);
+        const reading = await this.plugin.handwriting.readPage(page.strokes, true, context);
+        kept = this.keepReading(page, hash, reading);
+      } catch {
+        // No model, or the page could not be read: its lines have ids, and their words numbers.
+      }
+    }
+    if (kept) {
+      words = kept.words;
+      lines = kept.readLines.map((line) => ({
+        text: line.text,
+        strokeIds: line.words.flatMap((word) => [...word]),
+      }));
+    }
+    const { backdrop } = page;
+    const print =
+      backdrop.kind === "pdf" && this.pdfText
+        ? printedLines(await this.pdfText.layout(backdrop, page.geometry))
+        : [];
+    return { words, lines, print };
+  }
+
   /** Run one of the AI's notebook tools (`ask-tools.ts`). */
   private async runAskTool(call: AskToolCall): Promise<AskToolOutcome> {
     const surface = this.surface;
@@ -3940,20 +3995,6 @@ export class InkView extends TextFileView {
           done: t("view.ask.doneTextBox", { page: call.page }),
         };
       }
-      case "add_page": {
-        const refused = editRefused();
-        if (refused) return refused;
-        if (this.isSinglePage) {
-          return { text: "This note is a single page; it cannot have more.", isError: true };
-        }
-        const before = this.doc.pages.length;
-        this.asAi(() => this.addPage(call.after - 1, true));
-        if (this.doc.pages.length === before) return { text: "No page was added.", isError: true };
-        return {
-          text: `Added page ${call.after + 1} after page ${call.after}. Pages after it moved up by one.`,
-          done: t("view.ask.doneAddPage", { page: call.after + 1 }),
-        };
-      }
       case "go_to_page":
         surface?.goToPage(call.page - 1, true);
         return {
@@ -3962,6 +4003,11 @@ export class InkView extends TextFileView {
         };
       case "read_outline":
         return this.readOutlineForAi();
+      case "read_objects":
+      case "point_out":
+      case "add_pages":
+      case "set_paper":
+        return this.askPages.run(call);
       case "insert_drawing": {
         const refused = editRefused();
         if (refused) return refused;
@@ -4139,56 +4185,6 @@ export class InkView extends TextFileView {
           done: t("view.ask.donePractice", { page: insert.index + 1 }),
         };
       }
-      case "mark_area": {
-        const page = pageAt(call.page);
-        if (!page) break;
-        const { width, height } = page.geometry;
-        const x0 = call.x * width;
-        const y0 = call.y * height;
-        const x1 = (call.x + call.width) * width;
-        const y1 = (call.y + call.height) * height;
-        const parts: Command[] = [
-          new AddStrokeToPage(page.id, markStroke(doc, call.shape, x0, y0, x1, y1)),
-        ];
-        if (call.comment) {
-          parts.push(new AddComment(page.id, this.aiComment(doc, page, x1, y0, call.comment)));
-        }
-        apply(new CompositeCommand(t("view.ask.markLabel"), parts));
-        const what =
-          call.shape === "highlight" ? "Highlighted" : call.shape === "box" ? "Boxed" : "Circled";
-        return {
-          text: `${what} that part of page ${call.page}${call.comment ? ", with the comment beside it" : ""}.`,
-          done: t(
-            call.comment
-              ? call.shape === "highlight"
-                ? "view.ask.doneHighlightedComment"
-                : call.shape === "box"
-                  ? "view.ask.doneBoxedComment"
-                  : "view.ask.doneCircledComment"
-              : call.shape === "highlight"
-                ? "view.ask.doneHighlighted"
-                : call.shape === "box"
-                  ? "view.ask.doneBoxed"
-                  : "view.ask.doneCircled",
-            { page: call.page },
-          ),
-        };
-      }
-      case "add_comment": {
-        const page = pageAt(call.page);
-        if (!page) break;
-        const { width, height } = page.geometry;
-        apply(
-          new AddComment(
-            page.id,
-            this.aiComment(doc, page, call.x * width, call.y * height, call.text),
-          ),
-        );
-        return {
-          text: `Pinned the comment on page ${call.page}; the user opens it by tapping its marker.`,
-          done: t("view.ask.doneComment", { page: call.page }),
-        };
-      }
       default:
         return { text: "That tool is not here.", isError: true };
     }
@@ -4247,18 +4243,6 @@ export class InkView extends TextFileView {
     return {
       text: `Took back change${taken.length === 1 ? "" : "s"} ${what}. The user's own edits are untouched; undo brings ${taken.length === 1 ? "it" : "them"} back.`,
       done: tn("view.ask.doneUndid", taken.length, { list: what }),
-    };
-  }
-
-  /** A comment by the AI at page point (`x`, `y`), kept on the page. */
-  private aiComment(doc: InkDocument, page: Page, x: number, y: number, text: string): PageComment {
-    return {
-      id: nextCommentId(doc),
-      x: Math.min(Math.max(0, x), page.geometry.width),
-      y: Math.min(Math.max(0, y), page.geometry.height),
-      text: text.slice(0, MAX_COMMENT_LENGTH),
-      author: "ai",
-      created: Date.now(),
     };
   }
 
@@ -10512,50 +10496,6 @@ export class InkView extends TextFileView {
     this.doc.recognizedHash = undefined;
     this.requestSave();
   }
-}
-
-/**
- * The ink of an AI's mark around page box (`x0`, `y0`)-(`x1`, `y1`): a red
- * circle that leaves the box inside it, a red box a little outside it, or a
- * yellow highlighter stroke across it as tall as it. A snapped shape, so it
- * draws as clean geometry and the eraser and lasso take it as any other.
- */
-function markStroke(
-  doc: InkDocument,
-  shape: "circle" | "box" | "highlight",
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): Stroke {
-  const id = idsAfter("s", doc, strokeIdsOf(doc)).next();
-  if (shape === "highlight") {
-    const cy = (y0 + y1) / 2;
-    return {
-      id,
-      color: "#ffd43b",
-      size: Math.max(8, y1 - y0),
-      tool: "highlighter",
-      pts: [x0, cy, 0.5, x1, cy, 0.5],
-      shape: "line",
-    };
-  }
-  // A circle through the box's corners would cut them: grow it by √2 about
-  // its middle, so the ellipse goes round what it marks.
-  const grow = shape === "circle" ? Math.SQRT2 : 1.08;
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  const hw = ((x1 - x0) / 2) * grow + 4;
-  const hh = ((y1 - y0) / 2) * grow + 4;
-  const preset = shape === "circle" ? "ellipse" : "rect";
-  return {
-    id,
-    color: "#e03131",
-    size: 3,
-    tool: "pen",
-    pts: presetGeometry(preset, { x: cx - hw, y: cy - hh }, { x: cx + hw, y: cy + hh }, 0.5),
-    shape: preset,
-  };
 }
 
 /** Whether an event's target is a field the user types in, which takes its own drops. */

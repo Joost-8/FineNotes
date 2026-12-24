@@ -1051,7 +1051,7 @@ export interface InkLink {
  */
 /**
  * A comment pinned to a point on a page, by the user or by the AI (Ask's
- * `add_comment` tool): a short note about what is written there, shown as
+ * `point_out` tool): a short note about what is written there, shown as
  * a marker on the page that opens to its text. It is not ink: it is never
  * drawn into the page, its thumbnails or its exports.
  */

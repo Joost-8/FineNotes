@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Ask AI marks the exact word.** Asked to check your work, it underlines the wrong word or number itself, with a short comment beside it that covers no writing, instead of a rough spot on the page.
+- **Ask AI adds pages on any paper**, several at once, with a title and text on them: lined, squared, a cover, or one of your own templates, in the size and colour you ask for. It can change the paper of pages you have, too; what is on them stays.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
