@@ -37,15 +37,11 @@ export const view = {
 
   // Comment dialog
   "view.comment.title": "Comment",
-  "view.comment.newTitle": "New comment on page {page}",
   "view.comment.fromAi": "From the AI",
-  "view.comment.yours": "Yours",
-  "view.comment.page": "page {page}",
-  "view.comment.resolved": "Resolved",
   "view.comment.placeholder": "What is this about?",
   "view.comment.reopen": "Reopen",
-  "view.comment.resolve": "Resolve",
   "view.comment.add": "Add",
+  "view.comment.edit": "Edit",
 
   // Turn ink into text
   "view.inkText.correct": "Correct",

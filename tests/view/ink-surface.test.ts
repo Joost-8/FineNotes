@@ -81,7 +81,13 @@ describe("freehand snapping modes", () => {
  * key watch every surface is made with (no Cmd or Ctrl seen yet).
  */
 function surfaceWith(state: State): State {
-  const made = { commandKeys: new CommandKeyWatch(), boardLayers: new BoardLayers() };
+  const made = {
+    commandKeys: new CommandKeyWatch(),
+    boardLayers: new BoardLayers(),
+    comments: { close: () => undefined, moved: () => undefined, sync: () => undefined },
+    slideDots: { sync: () => undefined },
+    arrivingMarks: { sync: () => undefined },
+  };
   return Object.assign(Object.create(InkSurface.prototype) as object, made, state) as State;
 }
 
@@ -1895,10 +1901,11 @@ describe("Add to contents on a selection", () => {
       doc: documentOf(p),
       palette: [],
       toolState: {},
+      comments: { add: (...args: unknown[]) => comments.push(args) },
       callbacks: {
         onAddSection: () => undefined,
         onLinkStrokes: () => undefined,
-        onAddComment: (...args: unknown[]) => comments.push(args),
+        canComment: () => true,
       },
       groupBounds: () => ({ minX: 100, minY: 105, maxX: 300, maxY: 125 }),
       pasteAction: () => ({ id: "paste", icon: "", label: "Paste", group: "edit" }),
@@ -1935,7 +1942,7 @@ describe("Add to contents on a selection", () => {
     expect(inMenu.filter((id) => bar.includes(id))).toEqual([]);
     // A comment is pinned at the selection's top-right corner.
     actions.find((a) => a.id === "comment")?.run?.();
-    expect(comments).toEqual([[0, { x: 300, y: 105 }]]);
+    expect(comments).toEqual([["p1", { x: 300, y: 105 }]]);
   });
 
   it("is not offered when the host takes no sections", () => {

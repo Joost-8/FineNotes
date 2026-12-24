@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
+- **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

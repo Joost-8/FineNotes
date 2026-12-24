@@ -373,15 +373,7 @@ import { setCellText } from "../model/table";
 import { nextTableId } from "../model/table";
 import { makeTable } from "../model/table";
 import { presetGeometry } from "../ink/shape-geometry";
-import { CommentModal } from "./comment-modal";
-import {
-  AddComment,
-  MAX_COMMENT_LENGTH,
-  RemoveComment,
-  SetCommentResolved,
-  SetCommentText,
-  nextCommentId,
-} from "../model/comments";
+import { AddComment, MAX_COMMENT_LENGTH, nextCommentId } from "../model/comments";
 import { type AskAiHost, AskChatPanel } from "./ask-ai-modal";
 import { AskChatWindow } from "./ask-window";
 import { listChats, readAttachment, trashChat, writeChat } from "./ask-chats-io";
@@ -1892,6 +1884,7 @@ export class InkView extends TextFileView {
   }
 
   override async onUnloadFile(file: TFile): Promise<void> {
+    this.surface?.leaveComments();
     // Leaving the scratch page any other way ends the try without going back.
     this.tryHint?.destroy();
     this.tryHint = null;
@@ -4369,46 +4362,6 @@ export class InkView extends TextFileView {
     return { images, pageNumbers, totalPages: this.doc.pages.length };
   }
 
-  /** Pin a comment to page `index` at `at`, one undoable step. Resolves to it, or null. */
-  private addComment(
-    index: number,
-    at: { x: number; y: number },
-    text: string,
-    author: "you" | "ai",
-  ): PageComment | null {
-    const surface = this.surface;
-    const page = surface?.document.pages[index];
-    if (!surface || !page || this.isProtected() || !text.trim()) return null;
-    const comment: PageComment = {
-      id: nextCommentId(surface.document),
-      x: Math.min(Math.max(0, at.x), page.geometry.width),
-      y: Math.min(Math.max(0, at.y), page.geometry.height),
-      text: text.trim().slice(0, MAX_COMMENT_LENGTH),
-      author,
-      created: Date.now(),
-    };
-    surface.applyCommand(new AddComment(page.id, comment));
-    this.requestSave();
-    return comment;
-  }
-
-  /** A comment's marker was tapped: read it, edit it, resolve or delete it. */
-  private openComment(index: number, comment: PageComment): void {
-    const surface = this.surface;
-    const page = surface?.document.pages[index];
-    if (!surface || !page) return;
-    const apply = (command: Command): void => {
-      if (this.isProtected()) return;
-      surface.applyCommand(command);
-      this.requestSave();
-    };
-    new CommentModal(this.app, comment, index + 1, {
-      save: (text) => apply(new SetCommentText(page.id, comment, text)),
-      resolve: (resolved) => apply(new SetCommentResolved(page.id, comment, resolved)),
-      remove: () => apply(new RemoveComment(page.id, comment)),
-    }).open();
-  }
-
   /**
    * An answer as a text box near the top of what is in view on the current
    * page; `below` (a pasted transcript) puts it under what is drawn there.
@@ -5686,13 +5639,7 @@ export class InkView extends TextFileView {
           this.sidebar?.invalidate();
           return true;
         },
-        onTapComment: (index, comment) => this.openComment(index, comment),
-        onAddComment: (index, at) => {
-          if (this.isProtected() || this.refuseOnPdfTab()) return;
-          new CommentModal(this.app, null, index + 1, {
-            save: (text) => this.addComment(index, at, text, "you"),
-          }).open();
-        },
+        canComment: () => !this.isProtected() && !this.refuseOnPdfTab(),
         onSuggestedLink: (index, strokeIds, target) => this.linkInk(index, strokeIds, null, target),
         onHistoryChange: (canUndo, canRedo) => {
           this.toolbar?.setHistoryState(canUndo, canRedo);

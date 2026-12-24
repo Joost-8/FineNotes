@@ -13,6 +13,7 @@ export default defineConfig({
         "src/changelog.ts",
         "src/model/width-scale.ts",
         "src/model/window-size.ts",
+        "src/model/comment-card.ts",
         "src/model/recovery-merge.ts",
         "src/model/repair-ids.ts",
         "src/model/layers.ts",

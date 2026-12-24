@@ -81,6 +81,7 @@ import {
   tableLayoutOf,
 } from "../canvas/renderer";
 import { GraphExplorer } from "./graph-explore";
+import { CommentLayer } from "./comment-layer";
 import { FloatingWindow } from "./floating-window";
 import { type PageFilter, filterSteps, pageStepFrom } from "../model/page-step";
 import { pageTabs } from "../model/page-tabs";
@@ -474,7 +475,6 @@ import {
   pdfFrameOf,
   strokeBounds,
   strokeCount,
-  type PageComment,
 } from "../model/document";
 import {
   type TextLayout,
@@ -1407,10 +1407,8 @@ export interface InkSurfaceCallbacks {
   onOpenLink?: (target: string) => void;
   /** A tap on a page whose PDF stayed locked: true when it asks for the password again. */
   onTapLockedPdf?: (path: string) => boolean;
-  /** A comment's marker was tapped (`anchor` is the marker). */
-  onTapComment?: (index: number, comment: PageComment, anchor: HTMLElement) => void;
-  /** The press menu's Comment: pin a new comment at page point `at` of page `index`. */
-  onAddComment?: (index: number, at: { x: number; y: number }) => void;
+  /** Comments open and can be added; asked before a new one, it says why when not. */
+  canComment?: () => boolean;
   /**
    * A finger tapped a `[[link]]` written by hand and found on the device:
    * the host offers to link those strokes to `target`.
@@ -2941,11 +2939,8 @@ export class InkSurface {
   /** A lock badge on each locked picture, shown only while the lasso is the tool. */
   private readonly lockBadgesEl: HTMLElement;
   private readonly lockBadges: HTMLElement[] = [];
-  /** A marker on each comment pinned to a page; a tap opens it (`onTapComment`). */
-  private readonly commentMarkersEl: HTMLElement;
-  private readonly commentMarkers: HTMLButtonElement[] = [];
-  /** What each marker in the pool stands for now: its page and comment. */
-  private commentTargets: Array<{ index: number; comment: PageComment }> = [];
+  /** The comments' markers, and the card a tap on one opens. */
+  private readonly comments: CommentLayer;
   /** The named regions' frames, shown while the lasso is the tool (discussion #167). */
   private readonly regionFrames: RegionFrames;
   /** The by-line lasso's insert-space markers: a column per block of lines per page. */
@@ -3403,9 +3398,7 @@ export class InkSurface {
     // A lock badge on each locked picture, under the selection chrome. The
     // badges take no presses: a tap-and-hold on the picture reaches the page.
     this.lockBadgesEl = this.paperEl.createDiv({ cls: "goodobsidian-lock-badges is-hidden" });
-    this.commentMarkersEl = this.paperEl.createDiv({
-      cls: "goodobsidian-comment-markers is-hidden",
-    });
+    this.comments = this.createComments();
     // A chip on each snippet from a PDF's slide; a tap on it opens the slide.
     this.slideDots = new SlideDots(
       this.paperEl,
@@ -3889,6 +3882,7 @@ export class InkSurface {
    * host's to remove.
    */
   destroy(): void {
+    this.comments.destroy();
     this.clearLaser();
     this.heldInput?.destroy();
     this.heldInput = null;
@@ -4138,6 +4132,7 @@ export class InkSurface {
 
   /** End everything under way that belongs to the session shown, before a swap. */
   private interruptForSwap(): void {
+    this.leaveComments();
     // A lasso round nothing is of the page going away (a snippet's drag outlives it).
     this.dropEmptyLasso();
     this.clearLaser();
@@ -6915,6 +6910,7 @@ export class InkSurface {
         ? (this.cssW - paperWidth) / 2
         : -x;
     this.paperEl.setCssStyles({ transform: `translate(${this.offsetX}px, ${-y}px)` });
+    this.comments?.moved();
     // A board's insert-space column stays at the view's edge as it scrolls.
     if (this.board && this.toolState.tool === "select") this.syncSpaceHandles();
     this.viewport = { scrollY: y / scale, scale, width: this.pageLayout.width };
@@ -10135,6 +10131,7 @@ export class InkSurface {
    * finding the page — and then the tool in use takes the gesture over.
    */
   private penDown(sample: PointerSample): void {
+    this.comments.close();
     if (this.gestureTool() !== "select") this.flushPendingLasso();
     this.dropEmptyLasso();
     this.penAt = sample;
@@ -16859,8 +16856,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => void this.saveSelectionAsSticker(),
       });
     }
-    const comment = this.callbacks.onAddComment;
-    if (menu.comment && heading && index >= 0 && comment) {
+    if (menu.comment && heading && index >= 0 && this.callbacks.canComment) {
       actions.push({
         id: "comment",
         icon: "message-square-plus",
@@ -16871,7 +16867,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
           // Pinned at the selection's top-right corner, beside what it is about.
           const at = { x: heading.maxX, y: heading.minY };
           this.clearSelection();
-          comment(index, at);
+          this.addComment(sel.pageId, at);
         },
       });
     }
@@ -17450,11 +17446,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         label: t("surface.selectionBar.comment"),
         group: "press-text",
         // In the bar's "…" menu, so the bar keeps to its three words.
-        enabled: this.callbacks.onAddComment !== undefined,
-        run: () => {
-          const box = this.boxForPage(press.pageId);
-          if (box) this.callbacks.onAddComment?.(box.index, press.at);
-        },
+        enabled: this.callbacks.canComment !== undefined,
+        run: () => this.addComment(press.pageId, press.at),
       },
       {
         id: "select-page",
@@ -18841,50 +18834,39 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
-  /**
-   * A marker on every comment, at the point it was pinned to: a speech
-   * bubble, the AI's with a spark, faded once resolved. Pooled buttons in
-   * the paper, so they scroll with it; `onTap` takes finger, Pencil and
-   * mouse alike, and keeps the pen from writing under the marker.
-   */
+  /** The comments of this document, their edits steps of its history. */
+  private createComments(): CommentLayer {
+    return new CommentLayer({
+      surfaceEl: this.surfaceEl,
+      scrollEl: this.scrollEl,
+      paperEl: this.paperEl,
+      doc: () => this.doc,
+      locked: (quiet) => this.callbacks.isLocked?.(quiet) === true,
+      edit: (pageId, command) => {
+        this.history.push(this.doc, command);
+        this.changed([pageId]);
+      },
+      isLatest: (command) => this.history.isLatest(command),
+      undo: () => this.undo(),
+      opens: () => this.callbacks.canComment !== undefined,
+    });
+  }
+
+  /** Words typed in a comment's card are kept, and the card goes: the notebook is left. */
+  leaveComments(): void {
+    this.comments.leave();
+  }
+
+  /** A new comment at page point `at`, typed in its card. */
+  private addComment(pageId: string, at: Pt): void {
+    if (this.callbacks.canComment?.()) this.comments.add(pageId, at);
+  }
+
   private syncCommentMarkers(): void {
     // Not built yet (the first change can come from the constructor's load).
-    if (!this.commentMarkersEl || !this.pageLayout) return;
+    if (!this.comments || !this.pageLayout) return;
     const scale = this.unitScale;
-    const targets: Array<{ index: number; comment: PageComment }> = [];
-    for (const box of this.pageLayout.boxes) {
-      const page = this.pageAt(box.index);
-      for (const comment of page?.comments ?? []) {
-        const i = targets.length;
-        targets.push({ index: box.index, comment });
-        let marker = this.commentMarkers[i];
-        if (!marker) {
-          marker = this.commentMarkersEl.createEl("button", {
-            cls: "goodobsidian-comment-marker clickable-icon",
-          });
-          iconInto(marker, "message-square", "•");
-          // The pool slot, not the comment: what it stands for is read at tap time.
-          onTap(marker, () => {
-            const target = this.commentTargets[i];
-            if (target) this.callbacks.onTapComment?.(target.index, target.comment, marker);
-          });
-          this.commentMarkers.push(marker);
-        }
-        marker.removeClass("is-hidden");
-        marker.toggleClass("is-ai", comment.author === "ai");
-        marker.toggleClass("is-resolved", comment.resolved === true);
-        marker.setAttribute("aria-label", t("surface.comment.marker", { text: comment.text }));
-        marker.setCssStyles({
-          left: `${(box.x + comment.x) * scale}px`,
-          top: `${(box.y + comment.y) * scale}px`,
-        });
-      }
-    }
-    this.commentTargets = targets;
-    for (let i = targets.length; i < this.commentMarkers.length; i++) {
-      this.commentMarkers[i].addClass("is-hidden");
-    }
-    this.commentMarkersEl.toggleClass("is-hidden", targets.length === 0);
+    this.comments.sync(this.pageLayout.boxes, (index) => this.pageAt(index), scale);
     // Snippets' link dots move with the same layouts and edits.
     this.slideDots.sync(
       this.pageLayout.boxes,

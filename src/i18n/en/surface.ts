@@ -404,6 +404,7 @@ export const surface = {
   "surface.shapeStyle.filledArrowheads": "Filled arrowheads",
   "surface.command.scribbleToErase": "Scribble to erase",
   "surface.comment.marker": "Comment: {text}",
+  "surface.comment.deleted": "Comment deleted",
   "surface.command.highlightText": "Highlight text",
   "surface.shareCategory.planner": "Planner",
   "surface.shareCategory.study": "Study",
