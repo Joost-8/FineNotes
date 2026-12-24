@@ -43,6 +43,7 @@ import { AskMadeNotebooks } from "./ask-made-notebooks";
 import { papersText } from "./ask-page-tools";
 import { changeSetting, settingNow, settingValueName } from "./ask-setting-values";
 import { VaultPaperLibrary, templateNamesIn } from "./paper-library-host";
+import { readClosedNotebook } from "./notebook-transaction";
 import { VaultContextSource } from "./vault-context-source";
 
 /** Most lines `list_library` gives. */
@@ -175,7 +176,11 @@ export class AskLibraryTools {
     if (call.tool === "linked_notes") {
       return { text: this.links(notebook, call.direction, scope) };
     }
-    this.source ??= new VaultContextSource(app, (file) => this.host.plugin.isInkFile(file));
+    this.source ??= new VaultContextSource(
+      app,
+      (file) => this.host.plugin.isInkFile(file),
+      (file) => readClosedNotebook(app, file, this.host.plugin.settings.paperWidth),
+    );
     const docs = await this.source.docs(notebook, scope);
     if (call.tool === "search_vault") {
       return { text: vaultSearchText(docs, call.query, scopeText(notebook, scope)) };

@@ -3490,7 +3490,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Ask AI about your notes (chat)",
     words:
       "ask ai, chat, chatgpt, claude, question, explain, summarize, summarise, tutor, help me study, ai chat, ask about my notes, conversation",
-    what: 'A chat about the notebook. Pick pages (up to 10) or attach files, then ask. Answers are rendered as Markdown with Copy and "Insert as text box" buttons. Before the first question, suggestions appear, such as "Summarise this page", "Explain this step by step", "Check my work for mistakes" and "Quiz me on this page". A chat starts with no page picked. Closing the window keeps the chat, the draft and the picked pages while the notebook stays open.',
+    what: 'A chat about the notebook. Pick pages (up to 10) or attach files, then ask. Answers are rendered as Markdown with Copy and "Insert as text box" buttons. Before the first question, suggestions appear, such as "Summarise this page", "Explain this step by step", "Check my work for mistakes" and "Quiz me on this page". A chat starts with no page picked. An answer comes in as it is written where the app can receive it that way. Closing the window keeps the chat, the draft and the picked pages while the notebook stays open.',
     where:
       'Toolbar › AI › "Ask…". Send with the round arrow button or Return; Shift+Return adds a new line.',
     notes:
@@ -3552,7 +3552,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "ai",
     title: "Show Ask AI as a sidebar or a window",
     words: "sidebar, side panel, window, dock, layout, beside the page, move, resize, drag",
-    what: "The chat can be a window over the notebook or a sidebar on the left of the page, which pushes the page aside and closes the page sidebar. The window is moved by its title bar and sized from its bottom-right corner, and opens where it was left on this device. The choice is remembered. In a text note, Ask AI is always the window.",
+    what: "The chat can be a window over the notebook or a sidebar on the left of the page, which pushes the page aside and closes the page sidebar. The window is moved by its title bar and sized from its bottom-right corner, and opens where it was left on this device. The minus on its bar folds it to a pill; a tap on the pill opens it. The choice is remembered. In a text note, Ask AI is always the window.",
     where: 'Ask › "Show in the sidebar" / "Show as a window" button in the chat\'s top bar.',
     settings: ["askLayout"],
   },
@@ -3601,9 +3601,45 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Ask AI edits the notebook (tools)",
     words:
       "ai writes, ai draws, add page, make table, title page, bookmark, move page, comment, highlight, circle, contents, agent, do it for me",
-    what: "While answering, the AI can act on the notebook and says what it is doing: add a text box, add a page, go to a page, draw a picture (SVG), title a page, add a contents heading, bookmark or unbookmark a page, move a page, make a table, mark part of a page (circle, box or highlight, optionally with a comment), pin a comment, and add a practice page of exam-style questions (up to 8). Each change is one undo step.",
+    what: "While answering, the AI can act on the notebook and says what it is doing: add a text box, add pages on any paper (lined, squared, a cover, or one of your own templates; in any size or colour), change the paper of pages, go to a page, draw a picture (SVG), title a page, add a contents heading, bookmark or unbookmark a page, move a page, make a table, mark the exact word or thing it means (underline, circle, box or highlight, optionally with a comment), and add a practice page of exam-style questions (up to 8). Each change is one undo step.",
     where: 'Ask › just ask ("make a table of…", "circle my mistake").',
     notes: "needs a model with tool calling (a custom endpoint may not support it).",
+  },
+  {
+    id: "askHome",
+    area: "ai",
+    title: "Ask AI on Home, over all your notebooks",
+    words:
+      "ask all notebooks, search all notes, home chat, which notebook, find in my notes, library chat",
+    what: 'A chat on Home over all your notebooks, notes and PDFs. Ask where something is or what your notes say about it, or have a notebook made. It reads them as text and does not see the pages; handwriting that has not been read yet is not in that text. It reads nothing when "Ask AI can read" is "This notebook only".',
+    where: "Home › the sparkles button beside the search (shown once an AI service is set up).",
+    notes: 'needs a key. Its chats are kept in an "AI chats" folder at the top of your files.',
+  },
+  {
+    id: "askPageCards",
+    area: "ai",
+    title: "The pages an answer uses, as cards",
+    words: "source, where does it say, page link, reference, citation, picture of the page",
+    what: "Under an answer stand small pictures of the pages it rests on, cut around the spot it means, with that spot marked. Tap a picture, or the linked words in the answer, to go to that page; a page of another notebook opens in a tab.",
+    where: "Ask › under an answer.",
+  },
+  {
+    id: "askCreateNotebook",
+    area: "ai",
+    title: "Ask AI makes a whole notebook",
+    words: "create notebook, new notebook, planner, make me a notebook, template notebook",
+    what: 'Ask for a notebook and the AI makes it with its cover, its pages and what is on them, and can add to it later in the same chat while you have not changed or opened it. The button beside "Made the notebook" in the chat puts it in the trash, and brings it back.',
+    where: 'Ask › e.g. "make a notebook with a page for each week". In a notebook or on Home.',
+    notes: "needs a key.",
+  },
+  {
+    id: "askChangeSetting",
+    area: "ai",
+    title: "Ask AI changes a setting",
+    words: "change setting, turn on, turn off, dark pages, switch, preferences",
+    what: 'Ask for something a setting does and the chat shows the value now and the new one, with "Change" and "Don\'t change". Nothing changes before you choose, and the button beside it takes it back. Only settings about how FineNotes looks and writes: never keys, sync, folders or what the AI may read.',
+    where: 'Ask › e.g. "make the pages dark".',
+    notes: "needs a key.",
   },
   {
     id: "askCreateNote",
