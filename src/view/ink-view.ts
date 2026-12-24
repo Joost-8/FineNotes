@@ -1153,6 +1153,23 @@ export class InkView extends TextFileView {
           ? null
           : (await import("./save-worker-client")).startSaveWorker(),
     );
+    this.askLibrary = new AskLibraryTools({
+      app: this.app,
+      plugin: this.plugin,
+      notebook: () => this.file?.path ?? "",
+      scope: () => askVaultScopeOf(this.settings.askVaultScope),
+      permit: (question) => this.askSession?.permit(question) ?? Promise.resolve(false),
+    });
+    this.askCards = new AskPageCards(this.app, this.plugin, {
+      path: () => this.file?.path ?? "",
+      page: (n) => this.doc.pages[n - 1],
+      sources: () => this.previewSources(),
+      find: (page, spot) => this.askPages.find(page, spot),
+      show: (n, search) => {
+        this.showTab(NOTES_TAB);
+        this.setEphemeralState({ pageIndex: n - 1, search, highlightPage: true });
+      },
+    });
     this.companion = this.companionSession();
     this.showHud = plugin.settings.debugHud;
     this.doc = this.blankNotebook();
@@ -3784,25 +3801,10 @@ export class InkView extends TextFileView {
   }
 
   /** What needs no notebook: the vault, notes and notebooks of its own, settings (`ask-library-tools.ts`). */
-  private readonly askLibrary = new AskLibraryTools({
-    app: this.app,
-    plugin: this.plugin,
-    notebook: () => this.file?.path ?? "",
-    scope: () => askVaultScopeOf(this.settings.askVaultScope),
-    permit: (question) => this.askSession?.permit(question) ?? Promise.resolve(false),
-  });
+  private readonly askLibrary: AskLibraryTools;
 
   /** The pages Ask AI's answers link to, as cards that open them (`ask-page-cards.ts`). */
-  private readonly askCards = new AskPageCards(this.app, this.plugin, {
-    path: () => this.file?.path ?? "",
-    page: (n) => this.doc.pages[n - 1],
-    sources: () => this.previewSources(),
-    find: (page, spot) => this.askPages.find(page, spot),
-    show: (n, search) => {
-      this.showTab(NOTES_TAB);
-      this.setEphemeralState({ pageIndex: n - 1, search, highlightPage: true });
-    },
-  });
+  private readonly askCards: AskPageCards;
 
   /** Pointing at words by id, and pages on any paper (`ask-page-tools.ts`). */
   private readonly askPages = new AskPageTools({
