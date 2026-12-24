@@ -65,6 +65,15 @@ import {
   saveImageAttachment,
 } from "./image-import";
 import { copyPictureToSystemClipboard } from "./picture-clipboard";
+import { mimeForExtension } from "../canvas/image-raster";
+import type { ImageElement } from "../model/document";
+import { measureImage } from "./image-import";
+import { generatedImageName } from "../recognition/ai-image";
+import { generateImage, targetLabel } from "../recognition/ai-client";
+import { GenerateImageModal } from "./generate-image-modal";
+import type { ImageMenuContext } from "./image-menu";
+import type { IosImageContext } from "./ios-image-actions";
+import { ScanSheet } from "./scan-sheet";
 import { VaultBackdropRenderer } from "./backdrop-renderer";
 import { VaultImageCache } from "./image-cache";
 import { sizeObserver } from "./host-window";
@@ -669,6 +678,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
             if (file) void this.pastePicture(file);
           });
         },
+        iosImageContext: () => this.iosImageContext(),
         onPillPlaced: () => this.syncFauxHeader(),
         onLayout: (edited) => {
           const full = normalizeLayout(storedLayout(), savedPenIds);
@@ -1283,40 +1293,148 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     handle.addEventListener("pointercancel", onUp);
   }
 
+  private iosImageContext(): IosImageContext | null {
+    if (!this.surface || this.closing || this.closed) return null;
+    const { app, notebookFile, slotEl, plugin } = this.req;
+    const ctx: IosImageContext = {
+      app,
+      notePath: notebookFile.path,
+      host: slotEl.ownerDocument.body,
+      insertBytes: (bytes, mime, name) =>
+        this.insertInlineImage(() => Promise.resolve(bytes), mime, name),
+      insertVaultFile: (path) =>
+        this.placeInlineImage(async () => {
+          const file = app.vault.getFileByPath(path);
+          if (!file) return null;
+          const size = await measureImage(
+            await app.vault.readBinary(file),
+            mimeForExtension(file.extension) ?? "",
+          );
+          return { path, ...size };
+        }),
+      scan: () => {
+        const sheet = new ScanSheet(app, {
+          multiPage: false,
+          insert: async ([scan]) =>
+            !!scan &&
+            !!(await this.placeInlineImage(async () => {
+              const file = await saveImageAttachment(
+                app,
+                scan,
+                t("notebooks.imageMenu.scan"),
+                notebookFile.path,
+                this.imageFolder,
+              );
+              return { path: file.path, width: scan.width, height: scan.height };
+            })),
+        });
+        sheet.open();
+        sheet.pickPhoto(true);
+      },
+      generate: () => this.openInlineImageGeneration(plugin, ctx),
+    };
+    return ctx;
+  }
+
+  private openInlineImageGeneration(plugin: GoodObsidianPlugin, ctx: ImageMenuContext): void {
+    const config = plugin.imageAiConfig();
+    if (!config) return;
+    const target = { vendor: config.vendor, baseUrl: "" };
+    new GenerateImageModal(ctx.app, {
+      target: targetLabel(target),
+      pageNumber: 1,
+      aspect: plugin.settings.imageAspect,
+      generate: async (prompt, aspect) => {
+        plugin.settings.imageAspect = aspect;
+        void plugin.saveSettings();
+        if (
+          !(await plugin.confirmAiSend(
+            target,
+            t("view.image.consentTitle"),
+            t("view.image.consentWhat"),
+          ))
+        ) {
+          return false;
+        }
+        const { bytes, mimeType } = await generateImage(config, prompt, aspect);
+        const buffer = bytes.buffer.slice(
+          bytes.byteOffset,
+          bytes.byteOffset + bytes.byteLength,
+        ) as ArrayBuffer;
+        const placed = await ctx.insertBytes(
+          buffer,
+          mimeType,
+          generatedImageName(prompt, new Date(), mimeType),
+        );
+        if (placed) new Notice(t("view.image.saved", { path: placed.path }));
+        return placed !== null;
+      },
+    }).open();
+  }
+
   private async pastePicture(file: File, at?: { x: number; y: number }): Promise<void> {
-    const surface = this.surface;
-    const doc = this.doc;
-    const page = doc?.pages[0];
-    if (!surface || !doc || !page || this.closing || this.closed) return;
-    try {
-      const prepared = await prepareImageBytes(await file.arrayBuffer(), file.type);
-      if (this.surface !== surface || this.closing) return;
+    await this.insertInlineImage(
+      () => file.arrayBuffer(),
+      file.type,
+      file.name || "Pasted image",
+      at,
+    );
+  }
+
+  private insertInlineImage(
+    read: () => Promise<ArrayBuffer>,
+    mime: string,
+    name: string,
+    at?: { x: number; y: number },
+  ): Promise<ImageElement | null> {
+    return this.placeInlineImage(async (isCurrent) => {
+      const prepared = await prepareImageBytes(await read(), mime);
+      if (!isCurrent()) return null;
       const attachment = await saveImageAttachment(
         this.req.app,
         prepared,
-        file.name || "Pasted image",
+        name,
         this.req.notebookFile.path,
         this.imageFolder,
       );
-      if (this.surface !== surface || this.closing) return;
+      return { path: attachment.path, width: prepared.width, height: prepared.height };
+    }, at);
+  }
+
+  private async placeInlineImage(
+    load: (
+      isCurrent: () => boolean,
+    ) => Promise<{ path: string; width: number; height: number } | null>,
+    at?: { x: number; y: number },
+  ): Promise<ImageElement | null> {
+    const surface = this.surface;
+    const doc = this.doc;
+    const page = doc?.pages[0];
+    if (!surface || !doc || !page || this.closing || this.closed) return null;
+    const isCurrent = () => this.surface === surface && !this.closing && !this.closed;
+    try {
+      const attachment = await load(isCurrent);
+      if (!attachment || !isCurrent()) return null;
       const region = at
         ? { minX: at.x - 1, minY: at.y - 1, maxX: at.x + 1, maxY: at.y + 1 }
         : surface.visibleRegion(0);
       const image = newImageElement(
         doc,
         attachment.path,
-        placeImageBox(prepared, page.geometry, region),
+        placeImageBox(attachment, page.geometry, region),
       );
       surface.applyCommand(new InsertImage(page.id, image));
       surface.selectImage(page.id, image.id);
       this.revision++;
       this.scheduleSave();
+      return image;
     } catch (err) {
       new Notice(
         t("notebooks.handwrite.errAddImage", {
           error: err instanceof Error ? err.message : String(err),
         }),
       );
+      return null;
     }
   }
 
@@ -1385,6 +1503,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
 
   close(force = false): Promise<boolean> {
     if (this.closing) return this.closing;
+    this.toolbar?.cancelIosImages?.();
     this.closing = (async () => {
       await this.applying;
       // A drag still open: its new height is part of what is saved.

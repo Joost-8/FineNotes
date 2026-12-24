@@ -173,10 +173,10 @@ const lastSwatch = new Map<string, string>();
  * Every available entry, in menu order. A registered entry with a built-in's
  * id replaces that built-in.
  */
-export function imageMenuEntries(): ImageMenuEntry[] {
+export function imageMenuEntries(canScan?: boolean): ImageMenuEntry[] {
   const builtIns = BUILT_IN_IMAGE_ENTRIES.filter((entry) => !extras.has(entry.id));
   return [...builtIns, ...extras.values()]
-    .filter((entry) => entry.isAvailable?.() ?? true)
+    .filter((entry) => (entry.id === "scan" ? canScan : undefined) ?? entry.isAvailable?.() ?? true)
     .sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
 }
 

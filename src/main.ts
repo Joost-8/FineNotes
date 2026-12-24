@@ -334,6 +334,7 @@ import { VaultPdfSuggestModal } from "./view/pdf-import-modal";
 import { type PdfNotebookPick, askPdfNotebook } from "./view/pdf-notebook-ask";
 import type { AttachmentFolders, InkDocument, Page, ScrollDirection } from "./model/document";
 import { type ImageMenuContext, registerImageMenuEntry } from "./view/image-menu";
+import { disposeNativeAttachCoordinator } from "./view/native-attach-image-picker";
 import type { InkSurface } from "./view/ink-surface";
 import { GrapeFiles } from "./view/grape-files";
 import { wireGrapeNews } from "./view/grape-news-card";
@@ -1001,6 +1002,7 @@ export default class GoodObsidianPlugin extends Plugin {
       this.translator.dispose();
       this.ocr.dispose();
       this.models.dispose();
+      disposeNativeAttachCoordinator(window);
     });
     // Translation models already downloaded show in Settings › Models on this device.
     this.app.workspace.onLayoutReady(() => void this.translator.registerStored());
