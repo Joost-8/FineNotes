@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. Nothing changes until you tap the tick, and Undo takes it back.
+- **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Everything it does can be undone.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

@@ -3384,6 +3384,25 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     settings: ["penGestures"],
   },
   {
+    id: "suggestName",
+    area: "notebooks",
+    title: "Suggest a name for an imported notebook",
+    words: "suggest name, rename import, name a scan, AI name, title for imported PDF",
+    what: 'After an import, the notebook\'s card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. Nothing changes until you tap the tick; the cross drops it, and Undo takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.',
+    where:
+      "Home › the card of a notebook you just imported › Suggest name. Needs an AI service (Settings › AI).",
+  },
+  {
+    id: "putInOrder",
+    area: "notebooks",
+    title: "Put notebooks in order with AI",
+    words:
+      "put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up",
+    what: "The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later. Page titles are not changed in a notebook that is open.",
+    where:
+      "Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).",
+  },
+  {
     id: "aiMenu",
     area: "ai",
     title: "The AI menu (sparkles button)",

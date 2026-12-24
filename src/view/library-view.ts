@@ -3114,6 +3114,15 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(target)),
     );
+    const { ai } = this.host;
+    if (ai?.overviewOffered()) {
+      menu.addItem((item) =>
+        item
+          .setTitle(t("notebooks.overview.menu"))
+          .setIcon("folder-search")
+          .onClick(() => ai.whatsInHere(target.path)),
+      );
+    }
     this.orderItem(menu, { folder: target.path });
     this.hideItem(menu, target.path);
     menu.addSeparator();

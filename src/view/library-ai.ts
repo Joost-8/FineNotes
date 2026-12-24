@@ -38,7 +38,19 @@ export interface LibraryAiPlugin {
   isInkFile(file: TFile): boolean;
 }
 
+/**
+ * The chat on Home, asked about one folder: it shows `asked` and sends what
+ * `material` gives; null: no notebook there that the AI may see.
+ */
+export type HomeChat = (
+  folder: string,
+  asked: string,
+  material: () => Promise<string | null>,
+) => void;
+
 export class LibraryAi {
+  /** Set by the chat on Home; without one, "What's in here?" shows nowhere. */
+  homeChat: HomeChat | null = null;
   readonly suggest: ImportSuggest;
   readonly order: PutInOrder;
   private readonly files: OrderFiles;
@@ -104,6 +116,18 @@ export class LibraryAi {
   putInOrder(scope: OrderScope): void {
     this.order.start(scope);
     new PutInOrderModal(this.plugin.app, this.order).open();
+  }
+
+  /** Whether a folder's menu has "What's in here?". */
+  overviewOffered(): boolean {
+    return this.homeChat !== null && this.offered();
+  }
+
+  /** "What's in here?" on a folder: a chat about it, with the overview asked. */
+  whatsInHere(folder: string): void {
+    const name = folder.slice(folder.lastIndexOf("/") + 1);
+    const asked = t("notebooks.overview.asked", { folder: name });
+    this.homeChat?.(folder, asked, () => this.overview(folder, asked));
   }
 
   /**

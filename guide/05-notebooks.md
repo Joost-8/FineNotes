@@ -832,3 +832,17 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Where:** Any drawing in a text note. The switches are the notebooks': in a notebook, pen's options › Pen settings › Pen gestures, where Scribble to erase and Make shapes can each be turned off for both.
 - **Words:** scribble, erase by scribbling, hold to snap, clean shape, pen gestures
 - **Settings:** `penGestures`
+
+### Suggest a name for an imported notebook
+
+- **Id:** `suggestName`
+- **What:** After an import, the notebook's card on Home has "Suggest name". The AI looks at the first pages and suggests a name, and a folder when one fits. Nothing changes until you tap the tick; the cross drops it, and Undo takes a yes back. With several notebooks imported at once, the line opens Put in order for all of them. The line goes away once you open the notebook, or after a day.
+- **Where:** Home › the card of a notebook you just imported › Suggest name. Needs an AI service (Settings › AI).
+- **Words:** suggest name, rename import, name a scan, AI name, title for imported PDF
+
+### Put notebooks in order with AI
+
+- **Id:** `putInOrder`
+- **What:** The AI reads the names and the first words of the pages, and suggests better names, folders and page titles. You say yes or no to each one, or yes to all; only what got a yes is done. Undo is in the message after it, and in the same dialog later. Page titles are not changed in a notebook that is open.
+- **Where:** Home › right-click a notebook or a folder (or its ⌄) › Put in order…. Needs an AI service (Settings › AI).
+- **Words:** put in order, organise, organize, tidy library, sort notebooks, rename notebooks, page titles, AI folders, clean up
