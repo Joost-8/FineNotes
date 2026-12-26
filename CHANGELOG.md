@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Every colour in the pen's row can be moved and deleted**, the first one too (discussion #523). Each pen has its own row, so the highlighter can do without black while the fountain pen keeps it. Only the last colour left stays.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

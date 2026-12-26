@@ -1251,7 +1251,7 @@ export const notebooks = {
     "Settings › Writing: choose what a tap and a double tap do, such as undo or the eraser.",
   "notebooks.tips.colourOrder.title": "Put colours in order",
   "notebooks.tips.colourOrder.body":
-    "Hold a colour you added to the pen's row and drag it along. The others make room.",
+    "Hold a colour in the pen's row and drag it along. The others make room.",
   "notebooks.tips.homePreview.title": "Peek at a notebook",
   "notebooks.tips.homePreview.body":
     "On Home, one tap on a cover shows a preview of its pages. A second tap opens it.",

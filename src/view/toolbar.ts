@@ -188,21 +188,19 @@ import {
   swoosh,
   widthMarkThickness,
 } from "./pen-glyphs";
+import { DEFAULT_SHAPE_COLOR, contrastMark, pushRecentColor, sameColor } from "../model/colors";
 import {
-  DEFAULT_SHAPE_COLOR,
   PEN_ROW_MAX,
   colorAfterRemoving,
-  contrastMark,
-  penColorRow,
-  reorderPenColors,
   pickPenColor,
-  pushRecentColor,
+  readPenRow,
   removablePenColor,
   removePenColor,
-  reservedPenColors,
-  sameColor,
-} from "../model/colors";
-import { reservedSwatchSwap } from "../model/reserved-swatch";
+  reorderPenColors,
+  settingsSwatchSwap,
+  storePenRow,
+  swapInInks,
+} from "../model/pen-row";
 import { bindSwatchDrag } from "./swatch-drag";
 import { shownColor } from "../canvas/backdrop";
 import { nightHighlighter } from "../canvas/night";
@@ -738,7 +736,7 @@ export interface ToolbarState {
   shapeColor?: string;
   /** Custom colours picked lately, newest first, for every colour picker. */
   recentColors?: string[];
-  /** The pen row's picked slots, after the reserved ones. `undefined`: the built-in palette. */
+  /** The pen row as `model/pen-row.ts` stores it. `undefined`: the built-in palette. */
   penColors?: string[];
   /**
    * Each pen type's own colour and row, kept while another pen type is in
@@ -999,7 +997,7 @@ export interface ToolbarCallbacks {
   onPickFromPage?: (done: (color: string | null) => void) => void;
   /** The pen row's picked slots changed. Hosts persist them. */
   onPenColors?: (colors: string[]) => void;
-  /** A colour picked over a reserved swatch: Default colour, then the custom ones (#353). */
+  /** A colour picked over one of the settings' own: Default colour, then the custom ones (#353). */
   onReservedColors?: (defined: string[]) => void;
   /** The pen types were put in another order in the pen's row; the host keeps it. */
   onPenTypeOrder?: (order: PenType[]) => void;
@@ -1082,8 +1080,8 @@ export interface ToolbarOptions {
   /** The pen width the width popover's reset returns to; default the middle preset. */
   defaultSize?: number;
   /**
-   * Colours the settings define (the default ink, the custom palette): each
-   * keeps a slot at the front of the pen's colour row.
+   * Colours the settings define (the default ink, the custom palette): they
+   * join every pen's colour row, at its front until moved or deleted there.
    */
   reservedColors?: readonly string[];
   /** Where the options pill rests (`pill-dock-model.ts`); under the tool bar by default. */
@@ -3918,25 +3916,17 @@ export class Toolbar {
 
   /**
    * Write with `color`, and keep it in the row: a colour not there yet takes
-   * the slot of `replace` (the swatch its picker opened from) or the first
-   * picked slot, and stays until another pick needs the room.
+   * the slot of `replace` (the swatch its picker opened from) or joins the end.
    */
   private setPenColor(color: string, replace?: string): void {
     const row = this.quickColors();
-    const swap = reservedSwatchSwap(row, this.options.reservedColors, color, replace);
-    if (swap) {
+    const swap = settingsSwatchSwap(row, this.options.reservedColors, color, replace);
+    if (swap && replace) {
       this.options.reservedColors = swap.defined;
-      this.state.penColors = swap.picked;
-      this.callbacks.onPenColors?.(swap.picked);
+      this.state.penInks = swapInInks(this.state.penInks ?? {}, replace, color);
+      this.keepPenRow(swap.row);
       this.callbacks.onReservedColors?.(swap.defined);
-    } else {
-      const picked = pickPenColor(row, this.reservedColors().length, color, replace);
-      const before = this.state.penColors;
-      if (!before || picked.join() !== before.join()) {
-        this.state.penColors = picked;
-        this.callbacks.onPenColors?.(picked);
-      }
-    }
+    } else this.keepPenRow(pickPenColor(row, color, replace));
     this.state.color = color;
     this.callbacks.onColorChange(color);
     this.keepPenInk();
@@ -3944,14 +3934,22 @@ export class Toolbar {
     this.syncActive();
   }
 
+  /** The pen in hand's row is now `row`; hosts save it when it changed. */
+  private keepPenRow(row: readonly string[]): void {
+    const stored = storePenRow(this.options.reservedColors ?? [], row);
+    if (this.state.penColors?.join() === stored.join()) return;
+    this.state.penColors = stored;
+    this.callbacks.onPenColors?.(stored);
+  }
+
   /**
    * One of the pen's colours. A tap on the colour already chosen opens the
    * picker on it (the ▾ in the swatch says so), as GoodNotes does, and what
-   * it picks takes that swatch's place; any other colour is just picked. A
-   * colour the user added can be deleted there, or dragged (`dragSwatch`).
+   * it picks takes that swatch's place; any other colour is just picked. Any
+   * but the last one left can be deleted there, or dragged (`dragSwatch`).
    */
   private penSwatch(parent: HTMLElement, color: string, colors: readonly string[]): void {
-    const removable = removablePenColor(colors, this.reservedColors().length, color);
+    const removable = removablePenColor(colors, color);
     const swatch = this.swatchButton(parent, color, () => {
       if (sameColor(color, this.state.color)) {
         this.toggleColorPopover(
@@ -3967,7 +3965,7 @@ export class Toolbar {
     this.colorSwatches.set(color, swatch);
   }
 
-  /** A colour the user added: hold it, then drag it along the row, or off `bar` to remove it. */
+  /** A colour of the row: hold it, then drag it along the row, or off `bar` to remove it. */
   private dragSwatch(swatch: HTMLElement, color: string, bar: () => HTMLElement): void {
     swatch.dataset.penColor = color;
     const row = (): HTMLElement => swatch.parentElement ?? bar();
@@ -3982,9 +3980,7 @@ export class Toolbar {
 
   /** The row's colours dragged into the order `shown`; they are the pen type's own. */
   private movePenColors(shown: readonly string[]): void {
-    const picked = reorderPenColors(this.quickColors(), this.reservedColors().length, shown);
-    this.state.penColors = picked;
-    this.callbacks.onPenColors?.(picked);
+    this.keepPenRow(reorderPenColors(this.quickColors(), shown));
     this.keepPenInk();
     const listed = this.popoverKind === "pen-colors";
     // The colour stays in view where it was let go, not scrolled off to the chosen one.
@@ -4033,7 +4029,7 @@ export class Toolbar {
     for (const color of colors) {
       const swatch = this.swatchButton(grid, color, () => {
         if (sameColor(color, this.state.color)) {
-          const removable = removablePenColor(colors, this.reservedColors().length, color);
+          const removable = removablePenColor(colors, color);
           this.toggleColorPopover(
             "pen-color",
             anchor,
@@ -4047,7 +4043,7 @@ export class Toolbar {
         }
       });
       swatch.toggleClass("is-active", sameColor(color, this.state.color));
-      if (removablePenColor(colors, this.reservedColors().length, color)) {
+      if (removablePenColor(colors, color)) {
         this.dragSwatch(swatch, color, () => this.popover ?? grid);
       }
     }
@@ -4070,13 +4066,10 @@ export class Toolbar {
    */
   private removePenColor(color: string): void {
     const row = this.quickColors();
-    const reserved = this.reservedColors().length;
-    if (!removablePenColor(row, reserved, color)) return;
+    if (!removablePenColor(row, color)) return;
     if (this.popoverKind === "pen-color") this.closePopover();
-    const picked = removePenColor(row, reserved, color);
     const listed = this.popoverKind === "pen-colors";
-    this.state.penColors = picked;
-    this.callbacks.onPenColors?.(picked);
+    this.keepPenRow(removePenColor(row, color));
     if (sameColor(color, this.state.color)) {
       const next = colorAfterRemoving(row, color);
       if (next) {
@@ -6379,21 +6372,15 @@ export class Toolbar {
     this.setEraserSize(slot !== null ? this.state.eraserPresets[slot] : DEFAULT_ERASER_SIZE);
   }
 
-  /** The settings' own colours, which keep their slots in the pen's row. */
-  private reservedColors(): string[] {
-    return reservedPenColors(this.options.reservedColors ?? []);
-  }
-
   /**
-   * The pen's colour row: the reserved colours, then the picked ones, topped
-   * up from the palette (white left out: it is for dark paper, in the picker).
-   * A live colour chosen elsewhere shows in the first picked slot.
+   * The pen's colour row, topped up from the palette until it is edited
+   * (white left out: it is for dark paper, in the picker). A live colour
+   * chosen elsewhere shows at its end.
    */
   private quickColors(): string[] {
-    const reserved = this.reservedColors();
     const fill = this.palette.filter((color) => color.toLowerCase() !== "#ffffff");
-    const row = penColorRow(reserved, this.state.penColors, fill);
-    return [...reserved, ...pickPenColor(row, reserved.length, this.state.color)];
+    const row = readPenRow(this.options.reservedColors ?? [], this.state.penColors, fill);
+    return pickPenColor(row, this.state.color);
   }
 
   private chevron(label: string, onClick: (button: HTMLButtonElement) => void): HTMLButtonElement {

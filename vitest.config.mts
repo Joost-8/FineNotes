@@ -52,7 +52,7 @@ export default defineConfig({
         "src/view/beautify-ask.ts",
         "src/view/pdf-password-book.ts",
         "src/model/sponsors.ts",
-        "src/model/reserved-swatch.ts",
+        "src/model/pen-row.ts",
         "src/model/cover-picture.ts",
         "src/model/cover-image.ts",
         "src/model/add-cover.ts",

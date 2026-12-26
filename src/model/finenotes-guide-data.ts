@@ -682,7 +682,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Remove a colour from the row",
     words: "delete colour, remove swatch, drag colour away",
-    what: 'A colour you added can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker. The settings\' own colours (default ink, custom palette) cannot be removed this way.',
+    what: 'Any colour can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker; the last one left stays. Each pen has its own row.',
     where:
       "Toolbar › Pen › pen options pill › hold a swatch and drag it off; or tap chosen swatch › Delete",
     settings: ["penColors"],
@@ -693,7 +693,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Reorder the pen's colours",
     words: "move colour, rearrange swatches, sort colours, colour order, favourite colour first",
-    what: "Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.",
+    what: "Hold any colour and drag it along the row to put it elsewhere; each pen keeps its own order. A colour added in the settings (default ink, custom palette) joins the front.",
     where: "Toolbar › Pen › pen options pill › hold a swatch and drag it along the row",
     settings: ["penColors"],
   },
