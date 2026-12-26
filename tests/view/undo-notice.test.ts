@@ -132,4 +132,46 @@ describe("the undo notice", () => {
     run(s, "multiTap", 2, 1);
     expect(setTool).toHaveBeenCalledTimes(3);
   });
+
+  it("a one-finger double tap does what is chosen, and fits the page unless one is (#522)", () => {
+    const s = surface(null, null);
+    let action: string | undefined;
+    let on: boolean | null = true;
+    let pen: number | null = null;
+    const zoom = vi.fn();
+    Object.assign(s, {
+      zoomOnDoubleTap: zoom,
+      lastPen: () => pen,
+      callbacks: {
+        oneFingerDoubleTap: () => action,
+        toggleStylusOnly: () => on,
+        isLocked: () => true,
+      },
+    });
+    const twice = (): void => {
+      s.plainTap = { x: 5, y: 5, t: performance.now() - 200 };
+      run(s, "onFingerTap", 10, 10);
+      expect(s.plainTap).toBeNull();
+    };
+    twice();
+    expect(zoom).toHaveBeenCalledWith(10, 10);
+    // Read-only holds back what changes the notebook, not the mode.
+    action = "undo";
+    twice();
+    expect(s.flashReadout).not.toHaveBeenCalled();
+    action = "stylus";
+    twice();
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Stylus only: on");
+    on = false;
+    twice();
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Stylus only: off");
+    on = null;
+    twice();
+    expect(s.flashReadout).toHaveBeenLastCalledWith("Stylus only is not on the toolbar here");
+    // The hand settling after the pen changes nothing.
+    pen = performance.now();
+    twice();
+    expect(s.flashReadout).toHaveBeenCalledTimes(3);
+    expect(zoom).toHaveBeenCalledTimes(1);
+  });
 });

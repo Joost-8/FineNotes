@@ -1246,9 +1246,9 @@ export const notebooks = {
   "notebooks.tips.pdfPick.title": "Pick a PDF's pages",
   "notebooks.tips.pdfPick.body":
     "Import PDF › Selected pages shows every page. Tap the ones you want, in the order you want them.",
-  "notebooks.tips.fingerTaps.title": "Your own two-finger tap",
+  "notebooks.tips.fingerTaps.title": "Your own finger taps",
   "notebooks.tips.fingerTaps.body":
-    "Settings › Writing: choose what a tap and a double tap do, such as undo or the eraser.",
+    "Settings › Writing: choose what taps with one and two fingers do, such as undo or the eraser.",
   "notebooks.tips.colourOrder.title": "Put colours in order",
   "notebooks.tips.colourOrder.body":
     "Hold a colour you added to the pen's row and drag it along. The others make room.",

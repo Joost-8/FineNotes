@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Added
+
+- **Choose what a one-finger double tap does** (discussion #522): Settings › Writing › One-finger double tap offers the same choices as the two-finger taps, and Stylus only on/off. It fits the page to the width, as before, until you change it. Set to Stylus only, the same double tap also turns the mode off again; all other touches stay ignored while it is on.
+
 ### Fixed
 
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.

@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   type FingerTaps,
   fingerTapActionOf,
+  oneFingerTapActionOf,
+  oneFingerTapCounts,
   storedDoubleTap,
   tapActionOf,
   tapModeOf,
@@ -49,5 +51,22 @@ describe("finger tap actions", () => {
     expect(storedDoubleTap({ fingerTapUndo: false })).toBe("none");
     expect(storedDoubleTap({ fingerTapUndo: false, twoFingerDoubleTap: "eraser" })).toBe("eraser");
     expect(fingerTapActionOf("spin", "none")).toBe("none");
+  });
+
+  it("fits the page on a one-finger double tap unless told otherwise", () => {
+    expect(oneFingerTapActionOf(undefined)).toBe("fit");
+    expect(oneFingerTapActionOf("spin")).toBe("fit");
+    expect(oneFingerTapActionOf("stylus")).toBe("stylus");
+    expect(oneFingerTapActionOf("eraser")).toBe("eraser");
+    // Two fingers never switch Stylus only: a writing hand comes down as two touches.
+    expect(fingerTapActionOf("stylus", "none")).toBe("none");
+  });
+
+  it("takes no one-finger double tap but a fit from a hand settling after the pen", () => {
+    expect(oneFingerTapCounts("fit", 1000, 900)).toBe(true);
+    expect(oneFingerTapCounts("eraser", 1000, 900)).toBe(false);
+    expect(oneFingerTapCounts("eraser", 1000, 1100)).toBe(false);
+    expect(oneFingerTapCounts("eraser", 1600, 900)).toBe(true);
+    expect(oneFingerTapCounts("undo", 1000, null)).toBe(true);
   });
 });

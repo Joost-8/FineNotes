@@ -155,7 +155,10 @@ export const TIP_HANDLERS = {
   noteMove: ["src/view/note-editor.ts#gripAt", "src/model/note-move.ts#moveGroup"],
   addCover: [`${VIEW}#addCover`, "src/model/add-cover.ts#canAddCover"],
   pdfPick: ["src/view/pdf-page-choice.ts#PdfPageChoice"],
-  fingerTaps: ["src/input/finger-tap-action.ts#tapActionOf", "src/settings-data.ts#twoFingerTap"],
+  fingerTaps: [
+    "src/input/finger-tap-action.ts#tapActionOf",
+    "src/settings-data.ts#oneFingerDoubleTap",
+  ],
   colourOrder: ["src/view/swatch-drag.ts#bindSwatchDrag", `${TOOLBAR}#movePenColors`],
   linkTo: [`${VIEW}#linkInk`],
   inkLink: [`${VIEW}#offerHandwrittenLinks`, `${SURFACE}#openLinkAt`],

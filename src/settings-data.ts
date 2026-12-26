@@ -36,7 +36,7 @@ import { NEATNESS_DEFAULT } from "./recognition/writer/neatness";
 import { DEFAULT_PEN_GESTURES, type PenGestures } from "./ink/pen-gestures";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { ExportFormat, ExportMargins } from "./export/export-choice";
-import type { FingerTapAction } from "./input/finger-tap-action";
+import type { FingerTapAction, OneFingerTapAction } from "./input/finger-tap-action";
 import type { StylusClickAction } from "./input/stylus-click";
 import { type SavedPen, defaultSavedPens } from "./model/saved-pens";
 import {
@@ -411,6 +411,8 @@ export interface GoodObsidianSettings {
   twoFingerTap: FingerTapAction;
   /** What a double tap with two fingers does; three fingers redo. */
   twoFingerDoubleTap: FingerTapAction;
+  /** What a double tap with one finger does, where nothing on the page takes the taps. */
+  oneFingerDoubleTap: OneFingerTapAction;
   /** Read handwriting on this device: search, titles and links from ink. */
   handwritingOnDevice: boolean;
   /**
@@ -753,6 +755,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   keepOptionsAcrossTools: false,
   twoFingerTap: "none",
   twoFingerDoubleTap: "undo",
+  oneFingerDoubleTap: "fit",
   handwritingOnDevice: true,
   replayInk: true,
   checkHandwrittenWords: false,

@@ -72,6 +72,17 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `twoFingerTap`, `twoFingerDoubleTap`
 - **Tip:** `undo`
 
+### One-finger double tap
+
+- **Id:** `settingOneFingerDoubleTap`
+- **What:** What a double tap with one finger does: Fit to width (default), Nothing, Undo, Redo, Last tool, Pen, Highlighter, Eraser, Lasso, Text, Shapes, Hand or Stylus only on/off. Fit to width zooms to the page's width and back to the whole page. With a tool or Stylus only chosen, the same double tap goes back. It counts where nothing on the page takes the tap, such as a link or a picture.
+- **Where:** Settings › Writing › One-finger double tap
+- **Notes:** While Stylus only is on, the double tap that turns it off needs one finger alone, with no hand on the screen and the pen away for a second and a half. Every other touch stays ignored. While "Draw with finger" is on, one finger writes, so it does nothing. Undo, Redo and the tools do nothing while the notebook is read-only.
+- **Words:** one finger double tap, double tap action, change double tap, double tap eraser, stylus only gesture, turn off stylus only, toggle palm rejection, quick switch tool
+- **Seen as:** double tap zooms by accident, double tap does not zoom any more, cannot turn stylus only off with a tap
+- **Settings:** `oneFingerDoubleTap`
+- **Tip:** `fingerTaps`
+
 ### Lasso takes what it touches
 
 - **Id:** `settingLassoTouches`

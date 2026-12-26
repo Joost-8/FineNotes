@@ -5587,6 +5587,8 @@ export class InkView extends TextFileView {
           once: this.settings.twoFingerTap,
           twice: this.settings.twoFingerDoubleTap,
         }),
+        oneFingerDoubleTap: () => this.settings.oneFingerDoubleTap,
+        toggleStylusOnly: () => this.plugin.toggleStylusOnly(),
         lassoAnyPart: () => this.settings.lassoTouches !== false,
         onlyStylusMode: () => this.plugin.stylusOnly,
         fingerDrawing: () => this.plugin.fingerDrawing,

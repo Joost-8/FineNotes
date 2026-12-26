@@ -69,7 +69,12 @@ import {
   WorkspaceLeaf,
   normalizePath,
 } from "obsidian";
-import { fingerTapActionOf, storedDoubleTap, tapsToUndo } from "./input/finger-tap-action";
+import {
+  fingerTapActionOf,
+  oneFingerTapActionOf,
+  storedDoubleTap,
+  tapsToUndo,
+} from "./input/finger-tap-action";
 import { disposeVaultFonts } from "./view/font-store";
 import { type OsFacts, bugFormDevice, bugReportUrl, osName } from "./model/bug-report";
 import { readOsFacts } from "./view/os-facts";
@@ -1469,6 +1474,7 @@ export default class GoodObsidianPlugin extends Plugin {
     setPagesRoot(this.settings.pagesFolder);
     this.settings.twoFingerTap = fingerTapActionOf(this.settings.twoFingerTap, "none");
     this.settings.twoFingerDoubleTap = storedDoubleTap({ ...saved });
+    this.settings.oneFingerDoubleTap = oneFingerTapActionOf(this.settings.oneFingerDoubleTap);
     loadSnapSettings(this.settings, saved ?? {});
     this.settings.laserDefaultColor = laserDefaultColorOf(this.settings.laserDefaultColor);
     Object.assign(this.settings, cleanHandwriteSettings(this.settings));
@@ -2915,6 +2921,13 @@ export default class GoodObsidianPlugin extends Plugin {
     if (on) this.setFingerDrawing(false);
     await this.saveSettings();
     for (const view of this.openNotebooks()) view.setOnlyStylusMode(on);
+  }
+
+  /** Switch Stylus only from `was`: whether it is on now, or null where it may not be turned on. */
+  toggleStylusOnly(was = this.stylusOnly): boolean | null {
+    if (!was && isItemOff(this.toolbarLayoutNow(), "stylus")) return null;
+    void this.setOnlyStylusMode(!was);
+    return !was;
   }
 
   /**

@@ -90,11 +90,11 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Double tap to fill the screen
 
 - **Id:** `doubleTapFit`
-- **What:** Double tap the page with one finger: the page zooms to the width of the pane; double tap again to see the whole page. On a board it goes to 100% and back to the whole drawing.
+- **What:** Double tap the page with one finger: the page zooms to the width of the pane; double tap again to see the whole page. On a board it goes to 100% and back to the whole drawing. Settings › Writing › One-finger double tap can give it another job.
 - **Where:** One-finger double tap on the page where nothing else takes the tap.
 - **Notes:** touch only
 - **Words:** double tap zoom, fit width, fill screen, zoom to page, see whole page
-- **Settings:** `holdFitWidth`
+- **Settings:** `holdFitWidth`, `oneFingerDoubleTap`
 - **Commands:** `fit-reset-view`
 - **Tip:** `fillScreen`
 

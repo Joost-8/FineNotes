@@ -1,12 +1,13 @@
 /**
- * What a tap and a double tap with two fingers do (discussion #522): undo,
- * or take a tool in hand, as the two dropdowns in Settings › Writing say.
- * Three fingers redo, with as many taps as undo takes.
+ * What a tap and a double tap with two fingers do, and a double tap with one
+ * (discussion #522): undo, or take a tool in hand, as the dropdowns in
+ * Settings › Writing say. Three fingers redo, with as many taps as undo takes.
  *
  * Pure: no DOM, no Obsidian.
  */
 
 import type { ActiveTool } from "../view/toolbar";
+import { SURE_TAP_PEN_QUIET_MS } from "./multi-finger-tap";
 
 /** What a two-finger tap does, as the settings store it. */
 export const FINGER_TAP_ACTIONS = [
@@ -25,6 +26,16 @@ export const FINGER_TAP_ACTIONS = [
 
 export type FingerTapAction = (typeof FINGER_TAP_ACTIONS)[number];
 
+/**
+ * What a one-finger double tap does: fit the page (as ever, and the default),
+ * switch Stylus only, or what two fingers can. Stylus only is not in the
+ * two-finger lists: a writing hand comes down as two touches or more, so in
+ * that mode only a lone finger can be told from it (`stylus-only-tap.ts`).
+ */
+export const ONE_FINGER_TAP_ACTIONS = ["fit", ...FINGER_TAP_ACTIONS, "stylus"] as const;
+
+export type OneFingerTapAction = (typeof ONE_FINGER_TAP_ACTIONS)[number];
+
 /** The two choices: one tap, and a double one. */
 export interface FingerTaps {
   once: FingerTapAction;
@@ -36,6 +47,26 @@ export function fingerTapActionOf(value: unknown, fallback: FingerTapAction): Fi
   return (FINGER_TAP_ACTIONS as readonly unknown[]).includes(value)
     ? (value as FingerTapAction)
     : fallback;
+}
+
+/** The stored one-finger choice; anything unknown is the page fit it always was. */
+export function oneFingerTapActionOf(value: unknown): OneFingerTapAction {
+  return (ONE_FINGER_TAP_ACTIONS as readonly unknown[]).includes(value)
+    ? (value as OneFingerTapAction)
+    : "fit";
+}
+
+/**
+ * Whether a one-finger double tap counts, its first tap lifted at `t` and a
+ * pen last on the glass at `pen`. Fitting the page costs nothing when it was
+ * not meant; anything else must not come from the writing hand settling.
+ */
+export function oneFingerTapCounts(
+  action: OneFingerTapAction,
+  t: number,
+  pen: number | null,
+): boolean {
+  return action === "fit" || pen === null || t - pen >= SURE_TAP_PEN_QUIET_MS;
 }
 
 /**
@@ -73,13 +104,16 @@ export function tapsToUndo(taps: FingerTaps): 0 | 1 | 2 {
   return taps.twice === "undo" ? 2 : 0;
 }
 
+/** The choices that take a tool in hand. */
+export type ToolTapAction = Exclude<FingerTapAction, "none" | "undo" | "redo">;
+
 /**
  * The tool a tap puts in hand: its own, or from that one the tool used
  * `before` it, so the same tap goes there and back. With no tool before, the
  * pen or highlighter in use.
  */
 export function tapTool(
-  action: Exclude<FingerTapAction, "none" | "undo" | "redo">,
+  action: ToolTapAction,
   current: ActiveTool,
   before: ActiveTool | null,
   drawing: ActiveTool,
