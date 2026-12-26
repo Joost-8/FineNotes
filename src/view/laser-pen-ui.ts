@@ -83,7 +83,8 @@ export function savedPenSample(
   doc: Document = activeDocument,
 ): SVGElement {
   if (isLaserPen(pen)) return laserSample(pen.color, pen.size, boxW, boxH, doc);
-  return penSample(pen.type, pen.color, sampleThickness(pen), boxW, boxH, highlighterAlpha, doc);
+  const thick = sampleThickness(pen);
+  return penSample(pen.type, pen.color, thick, boxW, boxH, highlighterAlpha, doc, pen.dash);
 }
 
 /**

@@ -1413,6 +1413,27 @@ tip?: "chisel";
   save there drops the field. That is a change of look, not of content, so
   it is not worth holding the notebook read-only for.
 
+## Dashed and dotted pens (2026-12-26)
+
+A pen stroke without `shape` may carry `dash` too, and one more field:
+
+```ts
+/** Where in its dash pattern an erased piece starts, page px. */
+dashFrom?: number;
+```
+
+- **Pattern** (`src/ink/dash.ts`): dashes 2 on, 3 off; dots 0.05 on, 2.15
+  off, in nib widths (`size`), measured along the traced line. Pressure and
+  the calligraphy nib change how thick a dash is, never where it is. The
+  Pencil's tilt is not stored on a dashed stroke.
+- **`dashFrom`** is set only on what an eraser leaves, so the dashes stay
+  where they were. Read back only with a `dash` and no `shape`, wrapped into
+  one pattern length; anything that is no finite number reads as 0.
+- **Not on** a highlighter or tape stroke: a `dash` there is ignored.
+- **No label:** an older FineNotes draws dashed handwriting solid and keeps
+  `dash`; a save there drops `dashFrom`, which can shift the dashes of an
+  erased piece.
+
 ## Cover tape (2026-10-30)
 
 `Stroke.tool` gains a third value, `"tape"` (`src/model/cover-tape.ts`): an

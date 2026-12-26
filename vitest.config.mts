@@ -95,6 +95,8 @@ export default defineConfig({
         "src/view/note-dom.ts",
         "src/import/**/*.ts",
         "src/ink/freehand.ts",
+        "src/ink/dash.ts",
+        "src/canvas/dash-paint.ts",
         "src/ink/run-window.ts",
         "src/ink/predicted-tail.ts",
         "src/ink/chisel.ts",

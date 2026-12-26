@@ -14,7 +14,9 @@
 import { SIZES } from "../constants";
 import { t } from "../i18n/translate";
 import { parseHexColor } from "./colors";
+import type { ShapeDash } from "./document";
 import { FINE_PEN_MIN, MAX_PEN_WIDTH, chosenWidth } from "./pen-widths";
+import { readDash } from "./shape-style";
 import { scaleFor, widthNumber } from "./width-scale";
 import {
   LASER_DEFAULT_WIDTH,
@@ -71,6 +73,8 @@ export interface SavedPen {
   color: string;
   /** Page px before the type's multiplier; a laser's core width in screen px. */
   size: number;
+  /** Its line is dashed or dotted; absent: solid. Never a highlighter's or a laser's. */
+  dash?: ShapeDash;
   /** A laser's only: whether its trail holds before fading (`saved-laser.ts`). */
   hold?: boolean;
   /**
@@ -137,7 +141,14 @@ export function savedPenOf(value: unknown): SavedPen | null {
   if (!isPenType(type) || typeof color !== "string" || !isPenWidth(size)) return null;
   const hex = parseHexColor(color);
   if (!hex) return null;
-  return isPenId(id) ? { type, color: hex, size, id } : { type, color: hex, size };
+  const line = type === "highlighter" ? undefined : readDash((value as { dash?: unknown }).dash);
+  return {
+    type,
+    color: hex,
+    size,
+    ...(line ? { dash: line } : {}),
+    ...(isPenId(id) ? { id } : {}),
+  };
 }
 
 /** Whether `value` can name a saved pen: short, and only letters and digits. */
@@ -152,7 +163,7 @@ export function isPenId(value: unknown): value is string {
  * pins point at nothing on one of them).
  */
 export function penIdFor(pen: SavedPen, index: number): string {
-  const text = `${pen.type}|${pen.color.toLowerCase()}|${pen.size}|${index}`;
+  const text = `${pen.type}|${pen.color.toLowerCase()}|${pen.size}|${index}${pen.dash ? `|${pen.dash}` : ""}`;
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);
@@ -198,12 +209,13 @@ export function savedPensOf(value: unknown): SavedPen[] {
   return pens;
 }
 
-/** Whether two pens draw the same: type, colour (any case) and width. */
+/** Whether two pens draw the same: type, colour (any case), width and line. */
 export function samePen(a: SavedPen, b: SavedPen): boolean {
   return (
     a.type === b.type &&
     a.color.toLowerCase() === b.color.toLowerCase() &&
     Math.abs(a.size - b.size) < 0.005 &&
+    a.dash === b.dash &&
     (!isLaserPen(a) || !isLaserPen(b) || laserHolds(a) === laserHolds(b))
   );
 }
@@ -251,13 +263,17 @@ export function penWidthNumber(tool: string, size: number): string {
   return widthNumber(scaleFor(tool), chosenWidth(size, floor));
 }
 
-/** What a pen is called in a list, by its width's number: "Highlighter, width 6". */
+/** What a pen is called in a list, by its width's number: "Highlighter, width 6", "Ball pen, width 3, Dashed line". */
 export function savedPenLabel(pen: SavedPen): string {
   if (pen.type === LASER_PEN) return savedLaserLabel(pen);
-  return t("toolbar.savedPen.label", {
+  const label = t("toolbar.savedPen.label", {
     name: SAVED_PEN_NAMES[pen.type],
     number: penWidthNumber(pen.type, pen.size),
   });
+  if (!pen.dash) return label;
+  const line =
+    pen.dash === "dot" ? t("surface.shapeStyle.dottedLine") : t("surface.shapeStyle.dashedLine");
+  return `${label}, ${line}`;
 }
 
 /**
@@ -299,17 +315,20 @@ export function sampleThickness(pen: SavedPen): number {
  * `pen` as a pen of type `type`. A highlighter keeps at least its thinnest
  * preset, so the width the dialog shows is the width it is saved with. A
  * laser's width is screen px, a pen's page px: across the two, each starts
- * at its default, and only a laser keeps `hold`.
+ * at its default, and only a laser keeps `hold`. Neither a highlighter nor
+ * a laser is dashed.
  */
 export function withPenType(pen: SavedPen, type: SavedPenType | typeof LASER_PEN): SavedPen {
-  const { hold, ...rest } = pen;
+  const { hold, dash, ...rest } = pen;
   if (type === LASER_PEN) {
     const size = isLaserPen(pen) ? pen.size : LASER_DEFAULT_WIDTH;
     return { ...rest, type, size, hold: hold ?? true };
   }
   const from = isLaserPen(pen) ? NEW_PEN.size : pen.size;
-  const size = type === "highlighter" ? Math.max(HIGHLIGHTER_MIN_WIDTH, from) : from;
-  return { ...rest, type, size };
+  if (type === "highlighter") {
+    return { ...rest, type, size: Math.max(HIGHLIGHTER_MIN_WIDTH, from) };
+  }
+  return { ...rest, type, size: from, ...(dash ? { dash } : {}) };
 }
 
 /** The index of another saved pen than the one at `except` that draws as `pen` does, or -1. */

@@ -8,6 +8,7 @@
 
 import type { ArrowHeads, InkTip, ShapeDash, ShapeKind, Stroke, Tool } from "../model/document";
 import { canFill, canRound } from "../model/shape-style";
+import { inkDashOf } from "../ink/dash";
 import { type PenOptions, penOptions } from "../ink/freehand";
 
 /** A stroke's look without its points: what the wet layer draws a stroke in progress with. */
@@ -28,6 +29,10 @@ export interface StrokeStyle {
   tip?: InkTip;
   /** A stored stroke's Pencil altitude per point (`Stroke.tilt`); absent: upright. */
   tilt?: readonly number[];
+  /** Handwriting drawn dashed or dotted (`Stroke.dash`); a shape's is in `decor`. */
+  dash?: ShapeDash;
+  /** How far into the dashes it starts (`Stroke.dashFrom`). */
+  dashFrom?: number;
 }
 
 /** What a shape is drawn with beyond its colour and width (`model/shape-style`). */
@@ -84,6 +89,8 @@ export function styleOf(stroke: Stroke, pressure: boolean): StrokeStyle {
     ...(stroke.nib !== undefined ? { nib: stroke.nib } : {}),
     ...(stroke.tip !== undefined ? { tip: stroke.tip } : {}),
     ...(stroke.tilt !== undefined ? { tilt: stroke.tilt } : {}),
+    ...(stroke.dash !== undefined ? { dash: stroke.dash } : {}),
+    ...(stroke.dashFrom !== undefined ? { dashFrom: stroke.dashFrom } : {}),
   };
 }
 
@@ -99,6 +106,10 @@ export function penFor(style: {
   usePressure: boolean;
   nib?: number;
   tip?: InkTip;
+  shape?: unknown;
+  dash?: ShapeDash;
+  dashFrom?: number;
 }): PenOptions {
-  return penOptions(style.size, pressureFor(style.tool, style.usePressure), style.nib, style.tip);
+  const pressure = pressureFor(style.tool, style.usePressure);
+  return penOptions(style.size, pressure, style.nib, style.tip, inkDashOf(style));
 }

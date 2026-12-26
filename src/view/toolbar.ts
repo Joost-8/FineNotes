@@ -58,7 +58,9 @@
  *   "3 / 18" readout are chrome-level, because discrete pages are the fix.
  */
 
-import { penGlyph } from "./pen-glyph-svg";
+import { iconOrText } from "./icon-or-text";
+import { dashTiles, lineTile, penDashTiles, penWidthMark } from "./line-style";
+import { paintSwoosh, penGlyph } from "./pen-glyph-svg";
 import { PEN_CURSOR_STYLES, type PenCursorStyle, drawsPenHoverCursor } from "./pen-cursor";
 import { rulerGlyph } from "./ruler-glyphs";
 import {
@@ -148,7 +150,13 @@ import {
   isShapeMode,
   starPoints,
 } from "../ink/shape-geometry";
-import { TEXT_ALIGNS, TEXT_FONTS, TEXT_FONT_STACKS, type TextAlign } from "../model/document";
+import {
+  TEXT_ALIGNS,
+  TEXT_FONTS,
+  TEXT_FONT_STACKS,
+  type ShapeDash,
+  type TextAlign,
+} from "../model/document";
 import {
   DEFAULT_LINE_HEIGHT,
   DEFAULT_TEXT_STYLE,
@@ -177,7 +185,14 @@ import {
 import type { ListKind } from "../model/text-list";
 import { keyboardHeight } from "./keyboard";
 import { applySwatchRim, renderColorPicker } from "./color-picker";
-import { type PenInk, type PenInks, penInkFor, switchPenInk, withPenInk } from "../model/pen-inks";
+import {
+  type PenInk,
+  type PenInks,
+  penDashOf,
+  penInkFor,
+  switchPenInk,
+  withPenInk,
+} from "../model/pen-inks";
 import {
   SWOOSH_HEIGHT,
   SWOOSH_WIDTH,
@@ -186,7 +201,6 @@ import {
   inkNeedsRim,
   sampleStroke,
   swoosh,
-  widthMarkThickness,
 } from "./pen-glyphs";
 import { DEFAULT_SHAPE_COLOR, contrastMark, pushRecentColor, sameColor } from "../model/colors";
 import {
@@ -530,7 +544,14 @@ const STARTS_TUCKED: ReadonlySet<ActiveTool> = new Set<ActiveTool>(["pen"]);
 
 /** The pen a toolbar state writes with, as a saved pen would hold it. */
 export function penOfState(state: ToolbarState): InkPen {
-  return { type: penTypeFor(state).id, color: state.color, size: state.size };
+  const type = penTypeFor(state).id;
+  const dash = penDashOf(state.penInks, type);
+  return { type, color: state.color, size: state.size, ...(dash ? { dash } : {}) };
+}
+
+/** The dashes or dots the pen in hand writes with; undefined for a solid line and any other tool. */
+export function lineDashOf(state: ToolbarState): ShapeDash | undefined {
+  return state.tool === "pen" ? penDashOf(state.penInks, penTypeFor(state).id) : undefined;
 }
 
 /**
@@ -2554,7 +2575,7 @@ export class Toolbar {
     if (type) {
       if (type === this.activePenType().id) return penOfState(this.state);
       const ink = penInkFor(this.state.penInks ?? {}, type, this.inkInHand());
-      return { type, color: ink.color, size: ink.size ?? this.state.size };
+      return { type, color: ink.color, size: ink.size ?? this.state.size, dash: ink.dash };
     }
     const id = slotSavedId(slot);
     return id === null ? null : this.savedPenOf(id);
@@ -2594,20 +2615,16 @@ export class Toolbar {
       ? pen.size
       : strokeWidthFor({ ...this.state, tool: spec.tool, penType: spec.id, size: pen.size });
     const dark = activeDocument.body.hasClass("theme-dark");
-    const key = `${spec.id}|${color}|${width}|${dark}|${saved}|${label}`;
+    const key = `${spec.id}|${color}|${width}|${dark}|${saved}|${label}|${pen.dash ?? ""}`;
     if (button.getAttribute("data-face") === key) return;
     button.setAttribute("data-face", key);
     button.empty();
     const glyph = savedPenGlyph(pen, color);
     glyph.classList.add("goodobsidian-tool-pen-glyph");
     button.append(glyph);
-    const mark = button.createSpan({ cls: "goodobsidian-tool-pen-width" });
-    mark.toggleClass("is-highlighter", spec.tool === "highlighter");
-    mark.toggleClass("is-rimmed", inkNeedsRim(color, dark));
-    mark.setCssProps({
-      "--gob-ink": color,
-      "--gob-ink-width": `${widthMarkThickness(width)}px`,
-    });
+    const highlighter = spec.tool === "highlighter";
+    const rimmed = inkNeedsRim(color, dark);
+    penWidthMark(button, { color, width, highlighter, rimmed, dash: pen.dash });
     // A little pin at its top right: a pen pinned to the bar, not the pen
     // menu's own button (FineNotes#211).
     iconOrText(button.createSpan({ cls: "goodobsidian-pen-slot-star" }), "pin", "");
@@ -2669,7 +2686,8 @@ export class Toolbar {
     const spec = this.penButtonSpec();
     if (spec.id === this.activePenType().id) return null;
     const ink = penInkFor(this.state.penInks ?? {}, spec.id, this.inkInHand());
-    return { type: spec.id, color: ink.color, size: ink.size ?? this.state.size };
+    const size = ink.size ?? this.state.size;
+    return { type: spec.id, color: ink.color, size, dash: ink.dash };
   }
 
   /**
@@ -3223,20 +3241,17 @@ export class Toolbar {
       size: own ? own.size : (ink?.size ?? this.state.size),
     });
     const dark = activeDocument.body.hasClass("theme-dark");
-    const key = `${spec.id}|${color}|${width}|${dark}`;
+    const dash = own ? own.dash : (ink ?? penOfState(this.state)).dash;
+    const key = `${spec.id}|${color}|${width}|${dark}|${dash ?? ""}`;
     if (key === this.penPreviewKey) return;
     this.penPreviewKey = key;
     button.empty();
     const glyph = penGlyph(spec.id, color);
     glyph.classList.add("goodobsidian-tool-pen-glyph");
     button.append(glyph);
-    const mark = button.createSpan({ cls: "goodobsidian-tool-pen-width" });
-    mark.toggleClass("is-highlighter", spec.tool === "highlighter");
-    mark.toggleClass("is-rimmed", inkNeedsRim(color, dark));
-    mark.setCssProps({
-      "--gob-ink": color,
-      "--gob-ink-width": `${widthMarkThickness(width)}px`,
-    });
+    const highlighter = spec.tool === "highlighter";
+    const rimmed = inkNeedsRim(color, dark);
+    penWidthMark(button, { color, width, highlighter, rimmed, dash });
     button.setAttribute("aria-label", t("toolbar.tip.penType", { name: spec.label }));
   }
 
@@ -3510,6 +3525,7 @@ export class Toolbar {
 
     this.optionsEl.createDiv({ cls: "goodobsidian-sep goodobsidian-pen-break" });
 
+    const dash = this.lineDash();
     if (oneWidth) {
       const width = this.state.size;
       const button = widthButton(
@@ -3518,6 +3534,7 @@ export class Toolbar {
         active.id,
         this.widthMarks([width]).get(width),
         () => this.toggleWidthList(button),
+        dash,
       );
       button.setAttribute(
         "aria-label",
@@ -3539,6 +3556,7 @@ export class Toolbar {
             this.pickWidthPreset(slot);
             this.syncActive();
           },
+          dash,
         );
         this.widthButtons.set(slot, button);
         this.widthButtonSizes.set(slot, width);
@@ -4182,7 +4200,20 @@ export class Toolbar {
   /** The pen in hand's ink, as a pen type keeps it. */
   private inkInHand(): PenInk {
     const { color, penColors, size } = this.state;
-    return { color, ...(penColors ? { colors: penColors } : {}), size };
+    const { dash } = penOfState(this.state);
+    return { color, ...(penColors ? { colors: penColors } : {}), size, ...(dash ? { dash } : {}) };
+  }
+
+  /** The dashes the pen in hand writes with; a practice sheet is always written solid. */
+  private lineDash(): ShapeDash | undefined {
+    return this.practice ? undefined : lineDashOf(this.state);
+  }
+
+  /** The pen type in hand writes solid, dashed or dotted from now on. */
+  private setPenDash(dash: ShapeDash | undefined): void {
+    const ink = { ...this.inkInHand(), dash };
+    this.state.penInks = withPenInk(this.state.penInks ?? {}, this.activePenType().id, ink);
+    this.keepPenInk();
   }
 
   /**
@@ -4798,7 +4829,7 @@ export class Toolbar {
     this.state.size = pen.size;
     this.callbacks.onColorChange(pen.color);
     this.callbacks.onSizeChange(pen.size);
-    this.keepPenInk();
+    this.setPenDash(pen.dash);
     this.buildOptions();
     this.syncActive();
   }
@@ -5118,36 +5149,11 @@ export class Toolbar {
     };
 
     const tiles = body.createDiv({ cls: "goodobsidian-shape-tiles" });
-    const tile = (
-      icon: string,
-      label: string,
-      on: boolean,
-      patch: Partial<ShapeToolStyle>,
-      enabled = true,
-    ): void => {
-      const button = tiles.createEl("button", {
-        cls: "goodobsidian-shape-tile clickable-icon",
-        attr: { "aria-label": label, "aria-pressed": String(on), title: label },
-      });
-      iconOrText(button.createSpan({ cls: "goodobsidian-shape-tile-icon" }), icon, label);
-      button.createSpan({ cls: "goodobsidian-shape-tile-label", text: label });
-      button.toggleClass("is-active", on);
-      button.disabled = !enabled;
-      button.addEventListener("click", () => set(patch));
-    };
-    tile("ban", t("surface.shapeStyle.noLine"), noLine, { noLine: true }, filled);
-    tile("minus", t("surface.shapeStyle.solidLine"), !noLine && !style.dash, {
-      dash: undefined,
-      noLine: undefined,
-    });
-    tile("square-dashed", t("surface.shapeStyle.dashedLine"), !noLine && style.dash === "dash", {
-      dash: "dash",
-      noLine: undefined,
-    });
-    tile("ellipsis", t("surface.shapeStyle.dottedLine"), !noLine && style.dash === "dot", {
-      dash: "dot",
-      noLine: undefined,
-    });
+    const none = (): void => set({ noLine: true });
+    lineTile(tiles, "ban", t("surface.shapeStyle.noLine"), noLine, none, filled);
+    dashTiles(tiles, noLine ? null : (style.dash ?? "solid"), (dash) =>
+      set({ dash, noLine: undefined }),
+    );
 
     const current = strokeWidthFor(this.state);
     const { input, readout } = this.panelSlider(body, t("toolbar.width.title"), 0);
@@ -6444,7 +6450,9 @@ export class Toolbar {
       const pen = this.activePenType().id;
       for (const [slot, preset] of presets) {
         const width = widths[slot];
-        preset.querySelector("svg")?.replaceWith(widthGlyph(marks.get(width), pen));
+        preset
+          .querySelector("svg")
+          ?.replaceWith(widthGlyph(marks.get(width), pen, this.lineDash()));
         const number = this.widthNumber(width);
         preset.setAttribute("aria-label", t("toolbar.width.value", { number }));
         preset.setAttribute("title", number);
@@ -6463,7 +6471,8 @@ export class Toolbar {
           : this.state.color;
       // A shape's outline is one even line, whatever pen is chosen.
       const pen = this.state.tool === "shape" ? "ball" : this.activePenType().id;
-      preview(strokeWidthFor(this.state) * this.previewScales().pen, this.shown(color), pen);
+      const wide = strokeWidthFor(this.state) * this.previewScales().pen;
+      preview(wide, this.shown(color), pen, this.lineDash());
     };
     // A new width for the chosen preset, from the slider or the field.
     const edit = (width: number): void => {
@@ -6492,6 +6501,16 @@ export class Toolbar {
       );
       presets.set(slot, preset);
     });
+    // Solid, dashed or dotted, each pen type its own: a highlight has no gaps,
+    // a shape has its own line panel, and a practice sheet is written solid.
+    if (this.state.tool === "pen" && !this.practice) {
+      const pick = (dash: ShapeDash | undefined): void => {
+        this.setPenDash(dash);
+        show();
+        settle();
+      };
+      penDashTiles(body, () => this.lineDash(), pick);
+    }
     // The zoom changed under the open popover: its marks follow the ink.
     this.sizeMarksRender = show;
     // Live while dragging; the pill's widths follow once the thumb is let go.
@@ -6574,7 +6593,7 @@ export class Toolbar {
     const widths = this.widthMarks([...this.widthButtonSizes.values()]);
     for (const [slot, button] of this.widthButtons) {
       const width = this.widthButtonSizes.get(slot) ?? NaN;
-      button.querySelector("svg")?.replaceWith(widthGlyph(widths.get(width), pen));
+      button.querySelector("svg")?.replaceWith(widthGlyph(widths.get(width), pen, this.lineDash()));
     }
     const presets = this.eraserPresets();
     const sizes = this.eraserMarks(presets, PILL_ERASER_BOX);
@@ -8890,7 +8909,7 @@ function paperUnder(strip: HTMLElement, paint?: PaperPainter): () => void {
 function strokePreview(
   parent: HTMLElement,
   paint?: PaperPainter,
-): (screenWidth: number, color: string, pen: string) => void {
+): (screenWidth: number, color: string, pen: string, dash?: ShapeDash) => void {
   const strip = parent.createDiv({ cls: "goodobsidian-size-preview" });
   strip.setAttribute("aria-hidden", "true");
   const paper = paperUnder(strip, paint);
@@ -8900,26 +8919,13 @@ function strokePreview(
   path.setAttribute("stroke-linejoin", "round");
   svg.append(path);
   strip.append(svg);
-  return (screenWidth, color, pen) => {
+  return (screenWidth, color, pen, dash) => {
     // Measured each time: the popover is laid out by then. The fallback is
     // the stylesheet's strip in a popover that has not been laid out yet.
     const width = strip.clientWidth || 240;
     const height = strip.clientHeight || 44;
     paper();
-    const shape = sampleStroke(pen, screenWidth, width, height);
-    path.setAttribute("d", shape.d);
-    if (shape.strokeWidth === undefined) {
-      path.setAttribute("fill", color);
-      path.removeAttribute("stroke");
-      path.removeAttribute("stroke-width");
-    } else {
-      path.setAttribute("fill", "none");
-      path.setAttribute("stroke", color);
-      path.setAttribute("stroke-width", shape.strokeWidth.toFixed(2));
-      path.setAttribute("stroke-linecap", shape.cap ?? "round");
-    }
-    if (shape.opacity === undefined) path.removeAttribute("opacity");
-    else path.setAttribute("opacity", String(shape.opacity));
+    paintSwoosh(path, sampleStroke(pen, screenWidth, width, height, dash), color);
     strip.toggleClass("is-highlighter", pen === "highlighter");
     // White ink would vanish on white paper: show it on dark paper instead.
     strip.toggleClass("is-light-ink", sameColor(color, "#ffffff"));
@@ -9080,9 +9086,10 @@ function widthButton(
   pen: string,
   mark: SizeMark | undefined,
   onPick: () => void,
+  dash?: ShapeDash,
 ): HTMLButtonElement {
   const button = parent.createEl("button", { cls: "goodobsidian-width" });
-  button.append(widthGlyph(mark, pen));
+  button.append(widthGlyph(mark, pen, dash));
   button.setAttribute("aria-label", t("toolbar.width.value", { number }));
   button.setAttribute("title", number);
   button.addEventListener("click", onPick);
@@ -9093,24 +9100,14 @@ function widthButton(
  * A stroke-width control drawn as a level bar `thickness` screen px thick,
  * its ends in the pen's character (`swoosh` in pen-glyphs.ts).
  */
-function widthGlyph(mark: SizeMark | undefined, pen: string): SVGElement {
+function widthGlyph(mark: SizeMark | undefined, pen: string, dash?: ShapeDash): SVGElement {
   const svg = activeDocument.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${SWOOSH_WIDTH} ${SWOOSH_HEIGHT}`);
   svg.setAttribute("width", String(SWOOSH_WIDTH));
   svg.setAttribute("height", String(SWOOSH_HEIGHT));
   svg.setAttribute("aria-hidden", "true");
-  const shape = swoosh(pen, mark?.size ?? NaN);
   const path = activeDocument.createElementNS(SVG_NS, "path");
-  path.setAttribute("d", shape.d);
-  if (shape.strokeWidth === undefined) {
-    path.setAttribute("fill", "currentColor");
-  } else {
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", String(shape.strokeWidth));
-    path.setAttribute("stroke-linecap", shape.cap ?? "round");
-  }
-  if (shape.opacity !== undefined) path.setAttribute("opacity", String(shape.opacity));
+  paintSwoosh(path, swoosh(pen, mark?.size ?? NaN, dash), "currentColor");
   svg.append(path);
   return svg;
 }
@@ -9267,6 +9264,7 @@ function flagPatch(
  * `<svg>` child, or an empty one); in that case we fall back to a short text
  * label so the button stays usable." (research/FEASIBILITY.md §2.4.)
  */
+
 /**
  * The eraser mode's icon into `el`, in Lucide's style (24-unit grid, the
  * stroke width the surrounding icons use): Lucide's eraser for Standard;
@@ -9320,14 +9318,4 @@ function eraserModeIcon(el: HTMLElement, mode: EraserMode, label: string): void 
     eraser("translate(10.5 10.5) scale(0.56)");
   }
   el.appendChild(svg);
-}
-
-function iconOrText(el: HTMLElement, icon: string, label: string): void {
-  setIcon(el, icon);
-  const svg = el.querySelector("svg");
-  if (!svg || svg.childElementCount === 0) {
-    el.empty();
-    el.setText(label.slice(0, 2));
-    el.addClass("goodobsidian-icon-fallback");
-  }
 }
