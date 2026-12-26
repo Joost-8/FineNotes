@@ -997,7 +997,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Put colours in order
 
 - **Id:** `colourOrder`
-- **What:** Hold a colour you added to the pen's row and drag it along. The others make room.
+- **What:** Hold a colour in the pen's row and drag it along. The others make room.
 - **In the guide:** none
 
 ### Move a tool's bar

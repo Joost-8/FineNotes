@@ -80,7 +80,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Remove a colour from the row
 
 - **Id:** `penRemoveColour`
-- **What:** A colour you added can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker. The settings' own colours (default ink, custom palette) cannot be removed this way.
+- **What:** Any colour can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker; the last one left stays. Each pen has its own row.
 - **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it off; or tap chosen swatch › Delete
 - **Words:** delete colour, remove swatch, drag colour away
 - **Settings:** `penColors`
@@ -89,7 +89,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Reorder the pen's colours
 
 - **Id:** `penReorderColours`
-- **What:** Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.
+- **What:** Hold any colour and drag it along the row to put it elsewhere; each pen keeps its own order. A colour added in the settings (default ink, custom palette) joins the front.
 - **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it along the row
 - **Words:** move colour, rearrange swatches, sort colours, colour order, favourite colour first
 - **Settings:** `penColors`

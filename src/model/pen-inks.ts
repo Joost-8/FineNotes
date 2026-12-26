@@ -8,13 +8,14 @@
  * them (`penInks`).
  */
 
-import { PEN_ROW_MAX, parseHexColor } from "./colors";
+import { parseHexColor } from "./colors";
+import { storedRowOf } from "./pen-row";
 import { SAVED_PEN_TYPES, type SavedPenType } from "./saved-pens";
 
 /** A pen type's ink: the colour in hand, its pill row's picked colours, and its width. */
 export interface PenInk {
   color: string;
-  /** The row's picked slots (`ToolbarState.penColors`); absent: the built-in palette. */
+  /** The row as `pen-row.ts` stores it (`ToolbarState.penColors`); absent: the built-in palette. */
   colors?: string[];
   /**
    * The width chosen for it (`ToolbarState.size`, before the pen type's own
@@ -30,9 +31,6 @@ export type PenInks = Partial<Record<SavedPenType, PenInk>>;
 /** A highlighter that was never used starts yellow, as in GoodNotes. */
 export const FIRST_HIGHLIGHTER_COLOR = "#fab005";
 
-/** The most colours a row keeps: as many as the pill's row can hold. */
-const MAX_ROW = PEN_ROW_MAX;
-
 /** A width a file can hold: a finite positive number; anything else is none. */
 function sizeOf(raw: unknown): number | undefined {
   return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? raw : undefined;
@@ -43,17 +41,6 @@ function copyInk(ink: PenInk, color = ink.color): PenInk {
   const out: PenInk = { color };
   if (ink.colors) out.colors = [...ink.colors];
   if (ink.size !== undefined) out.size = ink.size;
-  return out;
-}
-
-function colorsOf(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const out: string[] = [];
-  for (const value of raw) {
-    const color = typeof value === "string" ? parseHexColor(value) : null;
-    if (color && !out.includes(color)) out.push(color);
-    if (out.length === MAX_ROW) break;
-  }
   return out;
 }
 
@@ -74,8 +61,7 @@ export function penInksOf(raw: unknown): PenInks {
     const parsed = typeof color === "string" ? parseHexColor(color) : null;
     if (!parsed) continue;
     const ink: PenInk = { color: parsed };
-    const row = colorsOf(colors);
-    if (row) ink.colors = row;
+    if (Array.isArray(colors)) ink.colors = storedRowOf(colors);
     const width = sizeOf(size);
     if (width !== undefined) ink.size = width;
     out[type] = ink;
