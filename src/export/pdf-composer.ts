@@ -2,13 +2,18 @@
  * PDF composition with pdf-lib: a PDF backdrop's page stays PDF content, with
  * the annotations laid over it; any other page is a JPEG, or (vector ink) a
  * layered page — a JPEG of what lies under the ink, the ink as vector paths
- * (`./vector-ink`), and a transparent PNG of what lies over it.
+ * (`./vector-ink`), and a transparent PNG of what lies over it. Typed text
+ * goes over all of it once more, unseen, to be selected and searched, with
+ * its web links (`./text-layer`).
  */
 import { t } from "../i18n/translate";
 import {
   BlendMode,
+  type PDFContext,
   PDFDocument,
   PDFName,
+  type PDFObject,
+  PDFString,
   type PDFPage,
   type PDFRef,
   degrees,
@@ -17,7 +22,9 @@ import {
 } from "pdf-lib";
 import { type Page, pdfFrameOf } from "../model/document";
 import { turnOf } from "../model/page-turn";
+import { PdfTextFont } from "./pdf-text-font";
 import { POINTS_PER_PAGE_PX, type PdfImagePage } from "./pdf-writer";
+import type { LayerLink, LayerRun, TextLayer } from "./text-layer";
 import type { VectorInk } from "./vector-ink";
 
 /**
@@ -44,9 +51,10 @@ export interface PdfAnnotationRaster {
   multiply?: boolean;
 }
 
-/** One layer of a page, bottom first: a raster, or the page's ink as vectors. */
+/** One layer of a page, bottom first: a raster, the page's ink as vectors, or its unseen text. */
 export type PdfLayer =
   | PdfAnnotationRaster
+  | { text: TextLayer }
   | { jpeg: Uint8Array }
   | {
       ink: VectorInk;
@@ -62,6 +70,8 @@ export class PdfComposer {
   private readonly embedded = new Map<string, PDFEmbeddedPage>();
   /** Resource names this composer has given, so none repeats on a page. */
   private names = 0;
+  /** The unseen text's font, made with the first text. */
+  private textFont: PdfTextFont | null = null;
 
   private constructor(
     private readonly output: PDFDocument,
@@ -83,10 +93,11 @@ export class PdfComposer {
     return new PdfComposer(output, readPdf, !!subject);
   }
 
-  async addImage(page: PdfImagePage): Promise<void> {
+  async addImage(page: PdfImagePage, text?: TextLayer): Promise<void> {
     const target = this.output.addPage([page.widthPt, page.heightPt]);
     const image = await this.output.embedJpg(page.jpeg);
     target.drawImage(image, { width: page.widthPt, height: page.heightPt });
+    if (text) this.addText(target, page.heightPt, text);
   }
 
   /** A page of `widthPt` × `heightPt` points made of `layers`, bottom first, each filling it. */
@@ -190,6 +201,8 @@ export class PdfComposer {
   }
 
   save(): Promise<Uint8Array> {
+    this.textFont?.finish();
+    this.textFont = null;
     return this.output.save({ useObjectStreams: !this.clearInfo });
   }
 
@@ -203,6 +216,7 @@ export class PdfComposer {
    * which would put a later raster under the ink.
    */
   private async drawLayer(target: PDFPage, w: number, h: number, layer: PdfLayer): Promise<void> {
+    if ("text" in layer) return this.addText(target, h, layer.text);
     const context = this.output.context;
     const ops: string[] = ["q"];
     if ("ink" in layer) {
@@ -267,4 +281,64 @@ export class PdfComposer {
     ops.push("Q");
     target.node.addContentStream(context.register(context.flateStream(ops.join("\n"))));
   }
+
+  /** Lay `text` over the page unseen, and its links where they are shown. */
+  private addText(target: PDFPage, h: number, text: TextLayer): void {
+    const context = this.output.context;
+    const font = (this.textFont ??= new PdfTextFont(context));
+    const own = this.name("Txt");
+    target.node.setFontDictionary(PDFName.of(own), font.ref);
+    // Rendering mode 3: neither filled nor outlined.
+    const ops = ["q", "BT", "3 Tr"];
+    for (const run of text.runs) ops.push(...runOps(run, own, font, h));
+    ops.push("ET", "Q");
+    target.node.addContentStream(context.register(context.flateStream(ops.join("\n"))));
+    for (const link of text.links) {
+      target.node.addAnnot(context.register(linkAnnotation(context, link, h)));
+    }
+  }
+}
+
+/** A number as an operand: five decimals, never an exponent. */
+function operand(n: number): string {
+  return String(Number(n.toFixed(5)) || 0);
+}
+
+/** One run of unseen text, stretched to exactly the width it is painted at. */
+function runOps(run: LayerRun, name: string, font: PdfTextFont, h: number): string[] {
+  const { size, chars } = run;
+  if (!(size > 0)) return [];
+  const { hex, width } = font.encode(chars.map((c) => ({ text: c.text, width: c.width / size })));
+  if (!(width > 0)) return [];
+  const painted = chars.reduce((sum, c) => sum + c.width, 0) / size;
+  const [a, b, c, d, e, f] = run.toPage;
+  // Page px have y down, points y up: both the page and the letters turn over.
+  const m = [a, -b, -c, d, e * POINTS_PER_PAGE_PX, h - f * POINTS_PER_PAGE_PX];
+  return [
+    `/${name} ${operand(size * POINTS_PER_PAGE_PX)} Tf`,
+    `${operand((painted / width) * 100)} Tz`,
+    `${m.map(operand).join(" ")} Tm`,
+    `${hex} Tj`,
+  ];
+}
+
+/** A web link over its words; turned words give their own corners inside the upright box. */
+function linkAnnotation(context: PDFContext, link: LayerLink, h: number): PDFObject {
+  const points = link.corners.map((p) => ({
+    x: p.x * POINTS_PER_PAGE_PX,
+    y: h - p.y * POINTS_PER_PAGE_PX,
+  }));
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  const [tl, tr, br, bl] = points;
+  const upright = Math.abs(tl.y - tr.y) < 0.01 && Math.abs(tl.x - bl.x) < 0.01;
+  return context.obj({
+    Type: "Annot",
+    Subtype: "Link",
+    Rect: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
+    Border: [0, 0, 0],
+    // The order readers use, not the one the PDF standard describes.
+    ...(upright ? {} : { QuadPoints: [tl, tr, bl, br].flatMap((p) => [p.x, p.y]) }),
+    A: { Type: "Action", S: "URI", URI: PDFString.of(link.url.replace(/[\\()]/g, "\\$&")) },
+  });
 }
