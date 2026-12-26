@@ -184,6 +184,56 @@ describe("pageTextLayer", () => {
     expect(layer.links).toEqual([]);
   });
 
+  it("keeps justified right-to-left words where each is painted, so a tape hides its own", () => {
+    // Four two-letter words, 98 wide: three on the first line, the first painted leftmost.
+    const [a, b, c, d] = ["\u05d0\u05d1", "\u05d2\u05d3", "\u05d4\u05d5", "\u05d6\u05d7"];
+    const text = [a, b, c, d].join(" ");
+    const hebrew = page(box(text, { w: 98, align: "justify" }));
+    const back = (word: string): string => Array.from(word).reverse().join("");
+    expect(words(hebrew)[0]).toBe([a, b, c].map(back).join(" "));
+    hebrew.strokes = [tape(100, 126, 214)];
+    expect(words(hebrew)[0].trim()).toBe([b, c].map(back).join(" "));
+  });
+
+  it("gives no link whose address a tape partly hides", () => {
+    const covered = page(box("https://a.nl/answer42"));
+    covered.strokes = [tape(234, 320, 214)];
+    const layer = pageTextLayer(covered, ctx);
+    expect(layer.runs.map(wordsOf)).toEqual(["https://a.nl/"]);
+    expect(layer.links).toEqual([]);
+  });
+
+  it("leaves out table text under a filled table, or under a note on a higher layer", () => {
+    const table = (id: string, more: object = {}): TableElement =>
+      ({
+        id,
+        x: 100,
+        y: 200,
+        cols: [200],
+        rows: [40],
+        cells: [[id]],
+        color: "#000000",
+        size: 1,
+        fontSize: 20,
+        textColor: "#000000",
+        ...more,
+      }) as unknown as TableElement;
+    const stacked = { ...page(), tables: [table("low"), table("top", { fill: "#ffffff" })] };
+    expect(words(stacked)).toEqual(["top"]);
+    const layers = [
+      { id: "l1", name: "1", at: "a" },
+      { id: "l2", name: "2", at: "b" },
+    ] as unknown as Page["layers"];
+    const board = (on: string): Page => ({
+      ...page(),
+      layers,
+      tables: [table("low", { layer: "l1" })],
+      images: [note({ layer: on })],
+    });
+    expect(words(board("l2"))).toEqual([]);
+    expect(words(board("l1"))).toEqual(["low"]);
+  });
+
   it("leaves out what a later filled box covers, not a see-through one or an earlier one", () => {
     const over = (fill: string): TextBoxElement => box("", { id: "o", y: 190, h: 60, fill });
     expect(words(page(box("under"), over("#ffffff")))).toEqual([]);

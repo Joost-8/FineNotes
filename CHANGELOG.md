@@ -10,7 +10,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Added
 
-- **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Text under a cover tape stays out of the PDF.
+- **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Typed text under a cover tape stays out of the PDF.
 
 ### Fixed
 

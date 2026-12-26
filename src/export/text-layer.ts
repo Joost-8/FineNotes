@@ -9,16 +9,17 @@
  * `markdown-layout.ts`, `table-layout.ts`), measured with the same canvas
  * fonts, so the text lies on the words it belongs to.
  *
- * Only what can be seen is written: text under a cover tape, a sticky note
- * or a filled box, cut off by its own box, or in a folded note is left out,
- * or a search in the PDF would tell what the tape hides.
+ * Only what can be seen is written: text under a cover tape, a sticky note,
+ * a filled box or a filled table, cut off by its own box, or in a folded
+ * note is left out, or a search in the PDF would tell what the tape hides.
+ * Pictures and ink do not count as covers: either may be see-through.
  *
  * PURE: no DOM, no Obsidian; the caller hands in the measuring context.
  */
 
 import { layoutMarkdownBox } from "../canvas/markdown-layout";
 import { markdownFont, markdownMeasure } from "../canvas/markdown-paint";
-import { cellStyle, layoutTable } from "../canvas/table-layout";
+import { cellFill, cellStyle, layoutTable } from "../canvas/table-layout";
 import {
   type TextBoxLayout,
   baselineOffset,
@@ -27,6 +28,7 @@ import {
 } from "../canvas/text-layout";
 import { isTape, tapePolygon } from "../model/cover-tape";
 import type { ImageElement, Page, TableElement, TextBoxElement } from "../model/document";
+import { paintLayers } from "../model/layers";
 import { externalUrl, isExternalTarget } from "../model/links";
 import { splitFill } from "../model/shape-style";
 import {
@@ -81,7 +83,7 @@ interface Glyph extends LayerChar {
   target?: string;
 }
 
-/** A line of glyphs in its element's own space, before anything is left out. */
+/** A line of glyphs in its element's own space, as seen from left to right, nothing left out yet. */
 interface Line {
   glyphs: Glyph[];
   x: number;
@@ -256,10 +258,13 @@ function plainLines(
       at = Math.max(at, text.indexOf(run.text, at));
       let offset = at;
       for (const char of Array.from(run.text)) offset += char.length;
-      for (const glyph of widths.glyphs(run.text, font)) {
-        glyphs.push({ ...glyph, target: targets[at] });
+      const word = widths.glyphs(run.text, font);
+      for (const glyph of word) {
+        glyph.target = targets[at];
         at += glyph.text.length;
       }
+      // Each run is painted by itself: justified words keep their places, whatever their script.
+      glyphs.push(...visualOrder(word));
       at = offset;
       const next = line.runs[r + 1];
       if (!next) return;
@@ -302,7 +307,7 @@ function markdownLines(widths: CharWidths, box: TextBoxElement): { lines: Line[]
       const { target } = run;
       const glyphs = widths.glyphs(run.text, markdownFont(box, run.font));
       if (target !== undefined) for (const glyph of glyphs) glyph.target = target;
-      add(glyphs, run.x, line.top, line.height, line.size);
+      add(visualOrder(glyphs), run.x, line.top, line.height, line.size);
     }
   }
   return { lines, height: layout.height };
@@ -342,25 +347,34 @@ function boxPieces(
   const toPage = compose(outer, turnedAbout(box.x, box.y, box.rotation));
   const frame = cornersOf(toPage, box.x, box.y, box.w, height);
   const out: Piece[] = [];
-  if (box.fill && splitFill(box.fill).alpha === 1) out.push({ cover: frame });
+  if (isOpaque(box.fill)) out.push({ cover: frame });
   out.push({ block: { lines, toPage, clips: clip ? [frame, clip] : [frame] } });
   return out;
 }
 
-/** A table's cells, row by row, each clipped to itself. */
+/** Whether nothing shows through a fill. */
+function isOpaque(fill: string | undefined): boolean {
+  return fill !== undefined && splitFill(fill).alpha === 1;
+}
+
+/** A table's fill, then its cells, row by row, each clipped to itself. */
 function tablePieces(widths: CharWidths, table: TableElement): Piece[] {
   const layout = layoutTable(table, (bold) => {
     const font = canvasFont({ ...cellStyle(table, 1), bold }, table.fontSize);
     return (text) => widths.width(text, font);
   });
-  return layout.cells.flatMap((row, r) =>
+  const { x, w, colX, colW, rowY, rowH } = layout;
+  const fills = rowY.flatMap((y, r): Piece[] =>
+    isOpaque(cellFill(table, r)) ? [{ cover: cornersOf(IDENTITY, x, y, w, rowH[r]) }] : [],
+  );
+  const cells = layout.cells.flatMap((row, r) =>
     row.map((cell, c): Piece => {
-      const { colX, colW, rowY, rowH } = layout;
       const frame = cornersOf(IDENTITY, colX[c], rowY[r], colW[c], rowH[r]);
       const lines = plainLines(widths, cellStyle(table, r, c), table.cells[r]?.[c] ?? "", cell, []);
       return { block: { lines, toPage: IDENTITY, clips: [frame] } };
     }),
   );
+  return [...fills, ...cells];
 }
 
 /** A sticky note: its paper over what is under it, then the text typed on it. */
@@ -381,13 +395,16 @@ function notePieces(widths: CharWidths, page: Page, note: ImageElement): Piece[]
 /** The page's text and what covers it, in the order `renderPageThumbnail` paints them. */
 function piecesOf(page: Page, ctx: TextContext): Piece[] {
   const widths = new CharWidths(ctx);
-  const notes = (front: boolean): Piece[] =>
-    page.images
+  const notes = (sheet: Page, front: boolean): Piece[] =>
+    sheet.images
       .filter((image) => image.sticky && (image.front === true) === front)
       .flatMap((note) => notePieces(widths, page, note));
-  const out = notes(false);
-  for (const table of page.tables ?? []) out.push(...tablePieces(widths, table));
-  out.push(...notes(true));
+  const out: Piece[] = [];
+  for (const sheet of paintLayers(page, new Set())) {
+    out.push(...notes(sheet, false));
+    for (const table of sheet.tables ?? []) out.push(...tablePieces(widths, table));
+  }
+  out.push(...notes(page, true));
   for (const box of page.textBoxes) {
     if (!noteOfText(page, box)) out.push(...boxPieces(widths, box, IDENTITY, null));
   }
@@ -432,10 +449,12 @@ export function pageTextLayer(page: Page, ctx: TextContext): TextLayer {
     const covers = pieces.slice(index + 1).flatMap((p) => ("cover" in p ? [p.cover] : []));
     const clips = [...piece.block.clips, sheet];
     const runs: LayerRun[] = [];
-    const links: LayerLink[] = [];
+    const links: Array<LayerLink & { target: string }> = [];
+    // A link partly under a cover is left out: its address would tell what is hidden.
+    const hidden = new Set<string>();
     for (const line of lines) {
       let x = line.x;
-      const placed = visualOrder(line.glyphs).map((glyph): Placed => {
+      const placed = line.glyphs.map((glyph): Placed => {
         const at = x;
         x += glyph.width;
         return { glyph, x: at };
@@ -444,7 +463,9 @@ export function pageTextLayer(page: Page, ctx: TextContext): TextLayer {
         placed.filter(({ glyph, x: left }) => {
           const middle = line.baseline - line.size * LETTER_MIDDLE;
           const p = applyAffine(toPage, left + glyph.width / 2, middle);
-          return clips.every((c) => inside(c, p)) && !covers.some((c) => inside(c, p));
+          const covered = covers.some((c) => inside(c, p));
+          if (covered && glyph.target !== undefined) hidden.add(glyph.target);
+          return !covered && clips.every((c) => inside(c, p));
         }),
       );
       for (const part of groups(placed, (p) => (seen.has(p) ? "seen" : undefined))) {
@@ -456,14 +477,18 @@ export function pageTextLayer(page: Page, ctx: TextContext): TextLayer {
         });
       }
       for (const part of groups(placed, (p) => (seen.has(p) ? p.glyph.target : undefined))) {
-        const url = linkUrl(part[0].glyph.target ?? "");
+        const target = part[0].glyph.target ?? "";
+        const url = linkUrl(target);
         if (!url) continue;
         const from = part[0].x;
         const width = part.reduce((sum, p) => sum + p.glyph.width, 0);
-        links.push({ url, corners: cornersOf(toPage, from, line.top, width, line.height) });
+        const corners = cornersOf(toPage, from, line.top, width, line.height);
+        links.push({ target, url, corners });
       }
     }
-    if (runs.length > 0) blocks.push({ runs, links });
+    if (runs.length === 0) return;
+    const open = links.filter((link) => !hidden.has(link.target));
+    blocks.push({ runs, links: open.map(({ url, corners }) => ({ url, corners })) });
   });
   // Readers select and copy in the order the text is written: from the top down.
   const start = (block: TextLayer): Affine => block.runs[0].toPage;
