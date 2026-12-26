@@ -11,6 +11,11 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Typed text under a cover tape stays out of the PDF.
+- **Dashed and dotted pens** (discussion #604). ⌄ after the pen's widths now has Solid, Dashed and Dotted line. Each pen type keeps its own, and so does a saved pen. Rub out the middle of a dashed line and the dashes on both sides stay where they were.
+
+### Changed
+
+- **Every colour in the pen's row can be moved and deleted**, the first one too (discussion #523). Each pen has its own row, so the highlighter can do without black while the fountain pen keeps it. Only the last colour left stays.
 
 ### Fixed
 

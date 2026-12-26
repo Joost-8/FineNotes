@@ -9,6 +9,7 @@
  */
 
 import { relativeLuminance } from "../model/cover";
+import type { ShapeDash } from "../model/document";
 
 /** The pen types a glyph exists for (`PenTypeSpec.id`). */
 export type GlyphPen = "fountain" | "ball" | "brush" | "calligraphy" | "highlighter";
@@ -156,6 +157,8 @@ export interface Swoosh {
   /** Stroked at this width (ballpoint, highlighter); absent for a filled outline. */
   strokeWidth?: number;
   cap?: "round" | "butt";
+  /** Cut into dashes or dots, as an SVG `stroke-dasharray`. */
+  dash?: string;
   opacity?: number;
 }
 
@@ -221,6 +224,19 @@ const n = (value: number): string => String(Math.round(value * 100) / 100);
 function centre(curve: Curve): string {
   const [P0, P1, P2, P3] = curve.map((p) => `${n(p[0])} ${n(p[1])}`);
   return `M${P0}C${P1} ${P2} ${P3}`;
+}
+
+/**
+ * A dashed or dotted pen's line, `shape` being its solid one `length` long,
+ * as an SVG `stroke-dasharray`: the page's own dashes (`ink/dash.ts`) while
+ * at least two fit, else as many shorter ones, so a broad pen's mark still
+ * reads as dashed.
+ */
+function dashed(shape: Swoosh, dash: ShapeDash, length: number): Swoosh {
+  const w = shape.strokeWidth ?? 1;
+  if (dash === "dot") return { ...shape, cap: "round", dash: `0.05 ${n(2.15 * w)}` };
+  if (5 * w <= length * 0.6) return { ...shape, cap: "round", dash: `${n(2 * w)} ${n(3 * w)}` };
+  return { ...shape, cap: "butt", dash: `${n(length * 0.28)} ${n(length * 0.08)}` };
 }
 
 /** A filled outline around `curve`, `half(t)` wide on each side. */
@@ -315,7 +331,12 @@ function barProfile(pen: string): (t: number) => number {
  * highlighter (Joost, 2026-11-08: "B, bars with ends"). Its full height is
  * the stroke's width on screen, up to {@link WIDTH_MARK_LIMIT}.
  */
-export function swoosh(pen: string, thickness: number): Swoosh {
+export function swoosh(pen: string, thickness: number, dash?: ShapeDash): Swoosh {
+  // Dashes are cut from one even line: a tapered one has too little to cut.
+  if (dash) {
+    const line = swoosh("ball", thickness);
+    return dashed(line, dash, WIDTH_BAR - (line.strokeWidth ?? 0));
+  }
   const w = glyphThickness(thickness);
   const r = w / 2;
   switch (pen) {
@@ -364,6 +385,7 @@ export function sampleStroke(
   thickness: number,
   width: number,
   height: number,
+  dash?: ShapeDash,
 ): Swoosh {
   const thick = Number.isFinite(thickness) && thickness > 0 ? thickness : 1;
   // Room for the caps at either end, and for the stroke above and below.
@@ -379,6 +401,7 @@ export function sampleStroke(
     [left + span * 0.65, top + rise * 1.35],
     [left + span, top + rise * 0.25],
   ];
+  if (dash) return dashed(penStroke("ball", curve, thick, 1), dash, span);
   return penStroke(pen, curve, thick, PREVIEW_HIGHLIGHTER_OPACITY);
 }
 

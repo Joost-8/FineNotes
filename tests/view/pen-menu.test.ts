@@ -126,6 +126,38 @@ describe("saved pens on the toolbar (FineNotes#24, #25)", () => {
     expect(state.color).toBe("#fab005");
   });
 
+  it("deletes the first colour from the highlighter's row alone (#523)", async () => {
+    const { bar, state } = await toolbar("highlighter");
+    const rows = bar as unknown as {
+      quickColors: () => string[];
+      removePenColor: (color: string) => void;
+      movePenColors: (shown: string[]) => void;
+      choosePenType: (spec: unknown) => void;
+      setPenColor: (color: string, replace?: string) => void;
+    };
+    Object.assign(bar, {
+      palette: ["#1a1a1a", "#e03131", "#1971c2"],
+      options: { reservedColors: ["#1a1a1a"] },
+    });
+    state.penType = "highlighter";
+    state.color = "#1a1a1a";
+    rows.removePenColor("#1a1a1a");
+    // The pen goes on with the next colour, and black does not come back.
+    expect(state.color).toBe("#e03131");
+    expect(rows.quickColors()).toEqual(["#e03131", "#1971c2"]);
+    rows.removePenColor("#e03131");
+    rows.removePenColor("#1971c2");
+    expect(rows.quickColors()).toEqual(["#1971c2"]);
+    rows.choosePenType(penRowTypes({} as never).find((spec) => spec.id === "fountain"));
+    state.penColors = ["#e03131"];
+    expect(rows.quickColors().slice(0, 2)).toEqual(["#1a1a1a", "#e03131"]);
+    rows.movePenColors(["#e03131", "#1a1a1a"]);
+    expect(rows.quickColors().slice(0, 2)).toEqual(["#e03131", "#1a1a1a"]);
+    // Picking over black changes the default colour, in the place black was moved to.
+    rows.setPenColor("#00ff00", "#1a1a1a");
+    expect(rows.quickColors().slice(0, 2)).toEqual(["#e03131", "#00ff00"]);
+  });
+
   it("repaints the pen row's icons in each pen's colour", async () => {
     const { bar, state } = await toolbar("pen");
     const replaced: string[] = [];

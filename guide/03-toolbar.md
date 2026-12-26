@@ -18,7 +18,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Pen types (Fountain, Ball, Brush, Calligraphy, Highlighter)
 
 - **Id:** `penTypes`
-- **What:** The pen's pill starts with a row of pen types, each drawn in its own ink. Tap one to switch; each type remembers its own colour and width. Tap the type already in hand to open the pen menu. Fountain and Brush can vary with pressure; Calligraphy is a 40° flat nib (width follows direction); Highlighter is a see-through wide nib.
+- **What:** The pen's pill starts with a row of pen types, each drawn in its own ink. Tap one to switch; each type remembers its own colour, width and line (solid, dashed or dotted). Tap the type already in hand to open the pen menu. Fountain and Brush can vary with pressure; Calligraphy is a 40° flat nib (width follows direction); Highlighter is a see-through wide nib.
 - **Where:** Toolbar › Pen › pen options pill › pen type row
 - **Words:** pen type, fountain pen, ball pen, ballpoint, brush pen, calligraphy pen, nib, highlighter, marker, change pen
 - **Settings:** `penInks`, `penTypeOrder`, `pressureWidth`, `pencilTilt`
@@ -53,10 +53,10 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Width popover (ten widths on a slider, typed width, reset)
 
 - **Id:** `penWidthPopover`
-- **What:** The ⌄ after the widths opens "Stroke width": a slider over ten widths, 1 (thinnest) to 10 (thickest), with a live preview on the page's own paper, the number as a field, the three presets, and a reset that restores the default widths. Changing the slider changes the preset in use. Typing 4.5 gives a width between two numbers, and up to 13 a broader one.
+- **What:** The ⌄ after the widths opens "Stroke width": a slider over ten widths, 1 (thinnest) to 10 (thickest), with a live preview on the page's own paper, the number as a field, the three presets, and a reset that restores the default widths. Under them, Solid, Dashed or Dotted line, kept per pen type (not for the highlighter, whose ink has no gaps). Changing the slider changes the preset in use. Typing 4.5 gives a width between two numbers, and up to 13 a broader one.
 - **Where:** Toolbar › Pen › pen options pill › ⌄ after widths ("More widths") › Stroke width
-- **Words:** exact width, millimetres, mm, width number, 1 to 10, more widths, width slider, reset widths, custom width
-- **Settings:** `widthPresets`
+- **Words:** exact width, millimetres, mm, width number, 1 to 10, more widths, width slider, reset widths, custom width, dashed line, dotted line, dashes, dots, line style
+- **Settings:** `widthPresets`, `penInks`
 - **Tip:** `widthMm`
 
 ### Pen colour row
@@ -80,7 +80,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Remove a colour from the row
 
 - **Id:** `penRemoveColour`
-- **What:** A colour you added can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker. The settings' own colours (default ink, custom palette) cannot be removed this way.
+- **What:** Any colour can be dragged off the pill to remove it, or deleted with "Delete" in its colour picker; the last one left stays. Each pen has its own row.
 - **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it off; or tap chosen swatch › Delete
 - **Words:** delete colour, remove swatch, drag colour away
 - **Settings:** `penColors`
@@ -89,7 +89,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Reorder the pen's colours
 
 - **Id:** `penReorderColours`
-- **What:** Hold a colour you added and drag it along the row to put it elsewhere; each pen keeps its own order. The settings' own colours (default ink, custom palette) stay first.
+- **What:** Hold any colour and drag it along the row to put it elsewhere; each pen keeps its own order. A colour added in the settings (default ink, custom palette) joins the front.
 - **Where:** Toolbar › Pen › pen options pill › hold a swatch and drag it along the row
 - **Words:** move colour, rearrange swatches, sort colours, colour order, favourite colour first
 - **Settings:** `penColors`
@@ -125,7 +125,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Saved pens (star)
 
 - **Id:** `savedPens`
-- **What:** The star at the end of the pen pill lists up to 8 saved pens (type, colour, width), each with its number key 1–8. Tap one to write with it; hold and drag to reorder (keys follow). Each row has a pin (put this pen on the toolbar as its own button) and a trash (tap twice to delete). Below: "New pen" (opens the pen dialog starting from the pen in hand) or "Saved pens are full (8)", and "Edit saved pens" (opens settings).
+- **What:** The star at the end of the pen pill lists up to 8 saved pens (type, colour, width, line), each with its number key 1–8. Tap one to write with it; hold and drag to reorder (keys follow). Each row has a pin (put this pen on the toolbar as its own button) and a trash (tap twice to delete). Below: "New pen" (opens the pen dialog starting from the pen in hand) or "Saved pens are full (8)", and "Edit saved pens" (opens settings).
 - **Where:** Toolbar › Pen › pen options pill › ★ Saved pens; keys 1–8
 - **Words:** saved pens, favourite pens, favorites, presets, star, pen presets, 1-8, number keys
 - **Settings:** `savedPens`

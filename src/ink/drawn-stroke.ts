@@ -18,6 +18,7 @@ export interface DrawnStyle {
   tool: Stroke["tool"];
   nib?: number;
   tip?: Stroke["tip"];
+  dash?: Stroke["dash"];
 }
 
 export function drawnStroke(
@@ -27,9 +28,11 @@ export function drawnStroke(
   recorded: { samples?: Stroke["samples"] | null; tilt?: number[] | null } = {},
   shape?: Partial<Stroke>,
 ): Stroke {
-  const { color, size, tool, nib, tip } = style;
+  const { color, size, tool, nib, tip, dash } = style;
   const { samples, tilt } = recorded;
-  const tilted = !shape && tilt != null && tilt.length * 3 === pts.length && tiltShapes(tilt);
+  // Tilt does not widen a dashed line (`ink/freehand`).
+  const tilted =
+    !shape && !dash && tilt != null && tilt.length * 3 === pts.length && tiltShapes(tilt);
   return {
     id,
     color,
@@ -41,6 +44,8 @@ export function drawnStroke(
     ...(nib !== undefined && !shape ? { nib } : {}),
     // A straight line keeps the highlighter's tip: it is a highlight all the same (FineNotes#544).
     ...(tip !== undefined && (!shape || shape.shape === "line") ? { tip } : {}),
+    // A shape the pen snapped is dashed as the pen is.
+    ...(dash !== undefined ? { dash } : {}),
     ...(tilted ? { tilt } : {}),
   };
 }
