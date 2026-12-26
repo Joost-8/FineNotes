@@ -2615,7 +2615,8 @@ export class Toolbar {
       ? pen.size
       : strokeWidthFor({ ...this.state, tool: spec.tool, penType: spec.id, size: pen.size });
     const dark = activeDocument.body.hasClass("theme-dark");
-    const key = `${spec.id}|${color}|${width}|${dark}|${saved}|${label}|${pen.dash ?? ""}`;
+    const dash = this.practice ? undefined : pen.dash;
+    const key = `${spec.id}|${color}|${width}|${dark}|${saved}|${label}|${dash ?? ""}`;
     if (button.getAttribute("data-face") === key) return;
     button.setAttribute("data-face", key);
     button.empty();
@@ -2624,7 +2625,7 @@ export class Toolbar {
     button.append(glyph);
     const highlighter = spec.tool === "highlighter";
     const rimmed = inkNeedsRim(color, dark);
-    penWidthMark(button, { color, width, highlighter, rimmed, dash: pen.dash });
+    penWidthMark(button, { color, width, highlighter, rimmed, dash });
     // A little pin at its top right: a pen pinned to the bar, not the pen
     // menu's own button (FineNotes#211).
     iconOrText(button.createSpan({ cls: "goodobsidian-pen-slot-star" }), "pin", "");
@@ -3241,7 +3242,8 @@ export class Toolbar {
       size: own ? own.size : (ink?.size ?? this.state.size),
     });
     const dark = activeDocument.body.hasClass("theme-dark");
-    const dash = own ? own.dash : (ink ?? penOfState(this.state)).dash;
+    const pen = own ?? ink ?? penOfState(this.state);
+    const dash = this.practice ? undefined : pen.dash;
     const key = `${spec.id}|${color}|${width}|${dark}|${dash ?? ""}`;
     if (key === this.penPreviewKey) return;
     this.penPreviewKey = key;

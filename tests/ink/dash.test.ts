@@ -181,6 +181,26 @@ describe("what the eraser leaves", () => {
     });
   }
 
+  it("keeps the dashes in place over hundreds of even dabs along the line", () => {
+    const pts: number[] = [];
+    for (let x = 0; x <= 400; x += 2.3) pts.push(x, 50, 0.5);
+    const whole = stroke({ pts });
+    const marks = inked(runsOf(whole));
+    let left = [whole];
+    for (let x = 0; x <= 245; x += 0.7) {
+      left = left.flatMap((s) => eraseCircleFromStroke(s, x, 50, 5, () => "p") ?? [s]);
+    }
+    expect(left).toHaveLength(1);
+    const after = inked(runsOf(left[0]));
+    expect(after.length).toBeGreaterThan(5);
+    for (const mark of after) expect(near(mark, marks)).toBeLessThan(0.05);
+  });
+
+  it("measures a line whose last point is there twice, and keeps the ink at its end", () => {
+    const pts = [0, 0, 0.5, 10, 0, 0.5, 20, 0, 0.5, 20, 0, 0.5];
+    expect(tracedLengths(pts).at(-1)).toBeCloseTo(20, 6);
+  });
+
   it("starts the first piece as the stroke did, and stores no phase for it", () => {
     const [first, second] = eraseCircleFromStroke(stroke(), 100, 50, 25, () => "p")!;
     expect(first).not.toHaveProperty("dashFrom");
@@ -207,6 +227,12 @@ describe("what the eraser leaves", () => {
         expect(piece).not.toHaveProperty("dashFrom");
       }
     }
+  });
+
+  it("greys nothing in a gap", () => {
+    // Size 3 from x = 10: ink to 16, gap to 25.
+    const s = stroke({ pts: [10, 0, 0.5, 100, 0, 0.5] });
+    expect(erasedPieces(s, [{ minX: 20, maxX: 22, minY: -5, maxY: 5 }])).toEqual([]);
   });
 
   it("greys the erased part's own dashes", () => {

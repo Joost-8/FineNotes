@@ -90,7 +90,9 @@ export function dashStarts(
     const phase = wrap((drawn.offset + start.at) / w, period);
     const length = own[own.length - 1] / w;
     if (phase > on && phase + length < period) return null;
-    return round(phase) % period;
+    // Not rounded: an eraser cuts what it left again at every dab, and equal
+    // steps would round the same way each time, sliding the dashes along.
+    return phase;
   });
 }
 

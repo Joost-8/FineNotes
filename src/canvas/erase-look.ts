@@ -112,8 +112,10 @@ export function erasedPieces(stroke: Stroke, rects: readonly EraseRect[]): Strok
     if (pts) stretches.push(pts);
   }
   const starts = dashStarts(stroke, stretches);
-  return stretches.map((pts, i) => {
+  return stretches.flatMap((pts, i) => {
     const start = starts?.[i];
+    // Wholly in a gap between dashes: there is no ink to grey.
+    if (start === null) return [];
     const piece: Stroke = {
       id: `${stroke.id}~erasing${i}`,
       color: stroke.color,

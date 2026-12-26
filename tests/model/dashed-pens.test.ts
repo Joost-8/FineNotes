@@ -24,6 +24,7 @@ import {
 import { vectorInk } from "../../src/export/vector-ink";
 import { inkDashOf } from "../../src/ink/dash";
 import { ScaleElements } from "../../src/model/selection-commands";
+import { neatenCommandFor } from "../../src/model/neaten-commands";
 import { eraseCircleFromStroke } from "../../src/ink/stroke-eraser";
 
 function line(extra: Partial<Stroke> = {}): Stroke {
@@ -78,7 +79,7 @@ describe("on disk", () => {
   it("brings an erased piece back as it was drawn", () => {
     const piece = eraseCircleFromStroke(line({ dash: "dash" }), 60, 13, 10, () => "p")![1];
     expect(piece.dashFrom).toBeGreaterThan(0);
-    expect(roundTrip(piece)[0].dashFrom).toBe(piece.dashFrom);
+    expect(roundTrip(piece)[0].dashFrom).toBeCloseTo(piece.dashFrom!, 2);
   });
 });
 
@@ -167,6 +168,18 @@ describe("a saved pen", () => {
     expect(withPenType(dashed, "brush").dash).toBe("dash");
     expect(withPenType(dashed, "highlighter")).not.toHaveProperty("dash");
     expect(withPenType(dashed, "laser")).not.toHaveProperty("dash");
+  });
+});
+
+describe("Beautify", () => {
+  it("starts each stroke it writes with ink, whatever piece it took the pen from", () => {
+    const pen = line({ dash: "dash", dashFrom: 3.5 });
+    const doc = docWith(pen);
+    const written = { removed: ["s1"], added: [{ pts: [5, 5, 0.5], line: 0 }], moved: new Map() };
+    neatenCommandFor(doc.pages[0].id, [pen], written, [pen], () => "new1")!.apply(doc);
+    expect(doc.pages[0].strokes).toHaveLength(1);
+    expect(doc.pages[0].strokes[0].dash).toBe("dash");
+    expect(doc.pages[0].strokes[0]).not.toHaveProperty("dashFrom");
   });
 });
 

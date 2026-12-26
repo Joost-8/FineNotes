@@ -453,8 +453,13 @@ export function tracedLengths(pts: readonly number[]): number[] {
     if (i > 0) out.push(tracer.traced);
   }
   if (n > 0) {
-    const a = (n - 2) * POINT_STRIDE;
-    const last = n > 1 ? Math.hypot(pts[a + 3] - pts[a], pts[a + 4] - pts[a + 1]) / 2 : 0;
+    // What the line still has to go: from the last midpoint to its end. A lift
+    // where the last move ended repeats that point, which the tracer skips.
+    const end = (n - 1) * POINT_STRIDE;
+    let last = 0;
+    for (let a = end - POINT_STRIDE; a >= 0 && last < SAME_POINT / 2; a -= POINT_STRIDE) {
+      last = Math.hypot(pts[end] - pts[a], pts[end + 1] - pts[a + 1]) / 2;
+    }
     out.push(tracer.traced + last);
   }
   return out;
