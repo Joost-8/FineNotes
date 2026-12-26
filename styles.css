@@ -28955,9 +28955,9 @@ button.goodobsidian-ns-companion-folder.clickable-icon {
 .goodobsidian-inline-stage.is-finger-scroll .goodobsidian-scroll {
   touch-action: pan-y;
 }
-/* One page in a note: no page number or scroll marks; show zoom readout only in Zoom and pan. */
+/* One page in a note: no page number or scroll marks; the zoom shows only in Zoom and pan, words always. */
 .goodobsidian-inline-stage .goodobsidian-pageindicator,
-.goodobsidian-inline-stage:not(.is-zoom-pan) .goodobsidian-zoomreadout,
+.goodobsidian-inline-stage:not(.is-zoom-pan) .goodobsidian-zoomreadout:not(.is-word),
 .goodobsidian-inline-stage .goodobsidian-scrollthumb {
   display: none;
 }

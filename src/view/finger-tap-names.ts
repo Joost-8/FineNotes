@@ -1,7 +1,7 @@
-/** The names of what a two-finger tap can do: its dropdowns', and the readout's once it did. */
+/** The names of what a finger tap can do: its dropdowns', and the readout's once it did. */
 
 import { t } from "../i18n/translate";
-import type { FingerTapAction } from "../input/finger-tap-action";
+import type { FingerTapAction, OneFingerTapAction } from "../input/finger-tap-action";
 import type { ActiveTool } from "./toolbar";
 
 /** What a tap or double tap with two fingers can do, as its dropdown names it (discussion #522). */
@@ -18,6 +18,15 @@ export function fingerTapNames(): Record<FingerTapAction, string> {
     text: t("toolbar.tool.text"),
     shape: t("toolbar.tool.shapes"),
     pan: t("toolbar.tool.hand"),
+  };
+}
+
+/** What a double tap with one finger can do: the same, the page fit before it and Stylus only after. */
+export function oneFingerTapNames(): Record<OneFingerTapAction, string> {
+  return {
+    fit: t("settings.fingerTap.fit"),
+    ...fingerTapNames(),
+    stylus: t("settings.fingerTap.stylus"),
   };
 }
 

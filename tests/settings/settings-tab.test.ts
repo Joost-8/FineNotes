@@ -522,6 +522,7 @@ describe("the rows", () => {
       ...DEFAULT_PEN_NAMES.map((name) => ["writing", "Pens", name, "render"]),
       ["writing", "Gestures", "Two-finger double tap", "dropdown:twoFingerDoubleTap"],
       ["writing", "Gestures", "Two-finger tap", "dropdown:twoFingerTap"],
+      ["writing", "Gestures", "One-finger double tap", "dropdown:oneFingerDoubleTap"],
       ["writing", "Gestures", "Lasso takes what it touches", "toggle:lassoTouches"],
       ["writing", "Gestures", "Drag to size text boxes", "toggle:textDragSize"],
       ["writing", "Stylus", "Stylus side button", "render"],

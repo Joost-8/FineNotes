@@ -166,7 +166,7 @@ import { relativeLuminance } from "./model/cover";
 import { SavedPenModal } from "./view/saved-pen-modal";
 import type { BarrelAction } from "./input/pen-modifiers";
 import type { StylusClickAction } from "./input/stylus-click";
-import { fingerTapNames } from "./view/finger-tap-names";
+import { fingerTapNames, oneFingerTapNames } from "./view/finger-tap-names";
 import { learnWindow } from "./recognition/hwr/learn-window-model";
 import { lookPaletteNames, lookPaletteOf, lookStyleNames, lookStyleOf } from "./model/look";
 import { EINK_CHOICES, type EinkChoice, parseEinkChoice } from "./model/eink";
@@ -1279,6 +1279,16 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
               ["undo", "gesture", "fingers", "single tap", "tool", "eraser", "switch"],
             ),
             "fingerTap",
+          ),
+          this.art(
+            dropdown(
+              "oneFingerDoubleTap",
+              t("settings.fingerTap.oneFingerName"),
+              t("settings.fingerTap.oneFingerLine"),
+              oneFingerTapNames(),
+              ["gesture", "finger", "double tap", "fit", "zoom", "tool", "eraser", "stylus only"],
+            ),
+            "oneFingerTap",
           ),
           this.art(
             toggle(

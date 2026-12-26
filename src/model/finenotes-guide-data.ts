@@ -227,6 +227,20 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "undo",
   },
   {
+    id: "settingOneFingerDoubleTap",
+    area: "settings",
+    title: "One-finger double tap",
+    words:
+      "one finger double tap, double tap action, change double tap, double tap eraser, stylus only gesture, turn off stylus only, toggle palm rejection, quick switch tool",
+    what: "What a double tap with one finger does: Fit to width (default), Nothing, Undo, Redo, Last tool, Pen, Highlighter, Eraser, Lasso, Text, Shapes, Hand or Stylus only on/off. Fit to width zooms to the page's width and back to the whole page. With a tool or Stylus only chosen, the same double tap goes back. It counts where nothing on the page takes the tap, such as a link or a picture.",
+    where: "Settings › Writing › One-finger double tap",
+    notes:
+      'Switching Stylus only needs the pen away from the screen for a second and a half; turning it off also needs one finger alone, with no hand on the screen. Every other touch stays ignored. While "Draw with finger" is on, one finger writes, so it does nothing. Undo, Redo and the tools do nothing while the notebook is read-only.',
+    seen: "double tap zooms by accident, double tap does not zoom any more, cannot turn stylus only off with a tap",
+    settings: ["oneFingerDoubleTap"],
+    feature: "fingerTaps",
+  },
+  {
     id: "settingLassoTouches",
     area: "settings",
     title: "Lasso takes what it touches",
@@ -1755,10 +1769,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Double tap to fill the screen",
     words: "double tap zoom, fit width, fill screen, zoom to page, see whole page",
-    what: "Double tap the page with one finger: the page zooms to the width of the pane; double tap again to see the whole page. On a board it goes to 100% and back to the whole drawing.",
+    what: "Double tap the page with one finger: the page zooms to the width of the pane; double tap again to see the whole page. On a board it goes to 100% and back to the whole drawing. Settings › Writing › One-finger double tap can give it another job.",
     where: "One-finger double tap on the page where nothing else takes the tap.",
     notes: "touch only",
-    settings: ["holdFitWidth"],
+    settings: ["holdFitWidth", "oneFingerDoubleTap"],
     commands: ["fit-reset-view"],
     feature: "fillScreen",
   },

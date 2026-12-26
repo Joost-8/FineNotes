@@ -710,12 +710,8 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           });
         },
         onOnlyStylusMode: (on) => {
-          this.onlyStylus = on;
           void plugin.setOnlyStylusMode(on);
-          if (on) this.toolbar?.setFingerDrawing(false);
-          this.toolbar?.setOnlyStylusMode(on);
-          this.surface?.onlyStylusChanged();
-          this.syncFingerScroll();
+          this.showOnlyStylus(on);
         },
       },
       {
@@ -840,6 +836,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           once: plugin.settings.twoFingerTap,
           twice: plugin.settings.twoFingerDoubleTap,
         }),
+        oneFingerDoubleTap: () => plugin.settings.oneFingerDoubleTap,
+        toggleStylusOnly: () => {
+          const on = plugin.toggleStylusOnly(this.onlyStylus);
+          if (on !== null) this.showOnlyStylus(on);
+          return on;
+        },
         lassoAnyPart: () => plugin.settings.lassoTouches !== false,
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,
@@ -981,6 +983,15 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       app.workspace.offref(ref);
       keymap.popScope(scope);
     });
+  }
+
+  /** Stylus only was switched in this block: its bar, page and scrolling follow. */
+  private showOnlyStylus(on: boolean): void {
+    this.onlyStylus = on;
+    if (on) this.toolbar?.setFingerDrawing(false);
+    this.toolbar?.setOnlyStylusMode(on);
+    this.surface?.onlyStylusChanged();
+    this.syncFingerScroll();
   }
 
   /** Toggle in-place zoom and pan inside the inline block's viewport. */

@@ -309,6 +309,7 @@ export default defineConfig({
         "src/input/finger-gesture.ts",
         "src/input/multi-finger-tap.ts",
         "src/input/finger-tap-action.ts",
+        "src/input/stylus-only-tap.ts",
         "src/input/finger-hold.ts",
         "src/input/repeat-samples.ts",
         "src/view/paste-choice.ts",
