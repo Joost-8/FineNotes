@@ -13,6 +13,7 @@
  */
 
 import { type Stroke, POINT_STRIDE } from "../model/document";
+import { dashStarts } from "./dash";
 import { tiltAlong, widestTiltFactor } from "./tilt";
 
 /**
@@ -360,7 +361,9 @@ export function eraseRectsFromStroke(
  * whole-stroke eraser takes a stroke within half of it too.
  */
 export function inkWidth(stroke: Stroke): number {
-  return stroke.shape === undefined ? stroke.size * widestTiltFactor(stroke.tilt) : stroke.size;
+  // Tilt widens neither a shape nor a dashed line (`ink/freehand`).
+  const plain = stroke.shape === undefined && stroke.dash === undefined;
+  return plain ? stroke.size * widestTiltFactor(stroke.tilt) : stroke.size;
 }
 
 /**
@@ -374,13 +377,20 @@ function piecesOf(stroke: Stroke, pieces: number[][], nextId: () => string): Str
   const tilted =
     tilt !== undefined && tilt.length * POINT_STRIDE === stroke.pts.length && !stroke.shape;
   let segment = 0;
-  return pieces.map((pts) => {
+  // A dashed stroke's pieces keep their dashes where they were; one that lies
+  // wholly in a gap would be ink nobody can see.
+  const starts = dashStarts(stroke, pieces);
+  const kept = starts ? pieces.filter((_, i) => starts[i] !== null) : pieces;
+  const from = starts?.filter((start) => start !== null);
+  return kept.map((pts, i) => {
     const piece = pieceOf(stroke, pts, nextId);
     const along = tilted ? tiltAlong(stroke.pts, tilt, pts, segment) : null;
     if (along) {
       piece.tilt = along.tilt;
       segment = along.segment;
     }
+    const start = from?.[i];
+    if (start) piece.dashFrom = start;
     return piece;
   });
 }

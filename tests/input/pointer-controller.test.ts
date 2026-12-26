@@ -911,6 +911,46 @@ describe("pen and fingers together", () => {
     expect(rig.take()).toEqual(["panStart 1,2 t=14"]);
   });
 
+  it("Stylus-only mode hears one gesture of a finger, where it is wanted: the double tap that ends it", () => {
+    const tapTwice = (wanted: boolean, penAt?: number): string[] => {
+      const el = new StandInElement();
+      const log: string[] = [];
+      const heard = (name: string) => () => log.push(name);
+      const controller = new PointerController(
+        el as unknown as HTMLElement,
+        toSurface,
+        {
+          onStart: heard("start"),
+          onMove: heard("move"),
+          onEnd: heard("end"),
+          onCancel: heard("cancel"),
+          onPanStart: heard("panStart"),
+          onPanEnd: heard("panEnd"),
+          onMultiTap: heard("multiTap"),
+          onStylusOnlyTap: (x, y) => log.push(`stylusTap ${x},${y}`),
+        },
+        { onlyStylus: () => true, stylusOnlyTap: () => wanted },
+      );
+      controller.attach();
+      const fire = (phase: Phase, id: number, type: string, x: number, t: number): void =>
+        el.listeners.get(phase)?.(eventFor(id, type, { x, y: 7, t }));
+      if (penAt !== undefined) fire("pointermove", 1, "pen", 0, penAt);
+      for (const [id, t] of [
+        [10, 3000],
+        [11, 3200],
+      ]) {
+        fire("pointerdown", id, "touch", 5, t);
+        fire("pointermove", id, "touch", 6, t + 20);
+        fire("pointerup", id, "touch", 6, t + 50);
+      }
+      return log;
+    };
+    expect(tapTwice(true)).toEqual(["stylusTap 5,7"]);
+    expect(tapTwice(false)).toEqual([]);
+    // A pen that hovered just before is in the hand that touched.
+    expect(tapTwice(true, 2500)).toEqual([]);
+  });
+
   it("lets a touch on an allowed page target reach the finger handler in Stylus-only mode", () => {
     const el = new StandInElement();
     const log: string[] = [];

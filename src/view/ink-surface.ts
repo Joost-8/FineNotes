@@ -773,8 +773,15 @@ import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
-import { type FingerTaps, tapActionOf, tapModeOf, tapTool } from "../input/finger-tap-action";
-import { toolName } from "./finger-tap-names";
+import {
+  type FingerTaps,
+  type OneFingerTapAction,
+  oneFingerTapCounts,
+  tapActionOf,
+  tapModeOf,
+} from "../input/finger-tap-action";
+import { runFingerTap } from "./finger-tap-run";
+import { isButtonLike, isEditable, onSelectionMenu, onTextBox } from "./page-targets";
 import {
   type ActiveTool,
   type ToolbarState,
@@ -783,6 +790,7 @@ import {
   eraserSizeFor,
   lassoFilterFor,
   lassoModeFor,
+  lineDashOf,
   penTypeFor,
   shapeModeFor,
   strokeWidthFor,
@@ -1324,6 +1332,10 @@ export interface InkSurfaceCallbacks {
   textDragSize?: () => boolean;
   /** What a two-finger tap and double tap do; unset, a double tap undoes. Read live. */
   fingerTaps?: () => FingerTaps;
+  /** What a one-finger double tap does; unset, it fits the page. Read live. */
+  oneFingerDoubleTap?: () => OneFingerTapAction;
+  /** Switch Stylus only: whether it is on now, null when it cannot be switched on. */
+  toggleStylusOnly?: () => boolean | null;
   /** "Lasso takes what it touches" (settings, on unless it says false): any part of a stroke inside takes it. Read live. */
   lassoAnyPart?: () => boolean;
   /**
@@ -2996,7 +3008,7 @@ export class InkSurface {
   /** Whether a host set an image painter: without one, pictures are neither drawn nor pasted. */
   private imagesShown = false;
   /** A finger went down and could still turn out to be a tap. */
-  private fingerTap: { x: number; y: number; t: number } | null = null;
+  private fingerTap: { x: number; y: number; t: number; contact: number } | null = null;
   /** What paints page backdrops (`setBackdropPainter`), for `paintPaperSample` too. */
   private backdropPainter: BackdropPainter | null = null;
   /** Where a waiting sticky note goes on the next tap (`armStickyNote`). */
@@ -3008,7 +3020,7 @@ export class InkSurface {
   private noteTextOpen: string | null = null;
   /** The note text boxes (by id) their textareas show, and the tiles leave out. */
   private noteTextOnDom: ReadonlySet<string> = new Set();
-  /** The last finger tap that nothing took, waiting for a second (`zoomOnDoubleTap`). */
+  /** The last finger tap that nothing took, waiting for a second (`onFingerTap`). */
   private plainTap: PlainTap | null = null;
   /** The same finger, watched for a hold that opens the press menu (`finger-hold.ts`). */
   private readonly fingerHold = new FingerHold();
@@ -3618,6 +3630,11 @@ export class InkSurface {
         rawMoves: writesFrameless(Platform),
         multiTapMode: (fingers) => tapModeOf(this.fingerTaps(), fingers),
         lastPenTouch: () => this.lastPen("lastPenTouch"),
+        lastPenSeen: () => this.lastPenAt(),
+        stylusOnlyTap: ({ target }) =>
+          this.callbacks.oneFingerDoubleTap?.() === "stylus" &&
+          this.touchCount === 0 && // As the touch events count them, before this one.
+          !this.onPageControl(target),
       },
     );
     input.attach();
@@ -6980,10 +6997,11 @@ export class InkSurface {
       // Past the point where letting go opens the overview, the pill says so
       // with the overview's symbol instead of a percentage.
       if (!this.pinchOverviewArmed) {
-        this.zoomReadoutEl.removeClass("is-overview");
+        this.zoomReadoutEl.removeClasses(["is-overview", "is-word"]);
         this.zoomReadoutEl.setText(`${zoomPercent(this.scale)}%`);
       } else if (!this.zoomReadoutEl.hasClass("is-overview")) {
         this.zoomReadoutEl.empty();
+        this.zoomReadoutEl.removeClass("is-word");
         setIcon(this.zoomReadoutEl, "layout-grid");
         this.zoomReadoutEl.addClass("is-overview");
       }
@@ -9541,6 +9559,7 @@ export class InkSurface {
     const nib = this.toolState.tool === "pen" ? penTypeFor(this.toolState).nib : undefined;
     // The highlighter's flat chisel tip, when it is the one chosen.
     const tip = this.toolState.tool === "highlighter" ? this.highlightTip() : undefined;
+    const dash = this.practice ? undefined : lineDashOf(this.toolState);
     return {
       color: this.strokeColor(),
       size: this.strokeSize(),
@@ -9548,6 +9567,7 @@ export class InkSurface {
       usePressure: pressureEnabled,
       ...(nib !== undefined ? { nib } : {}),
       ...(tip !== undefined ? { tip } : {}),
+      ...(dash ? { dash } : {}),
     };
   }
 
@@ -9577,6 +9597,7 @@ export class InkSurface {
       tool: style.tool,
       pts,
       shape: kind,
+      ...(style.dash ? { dash: style.dash } : {}),
       ...decor,
     });
     this.renderer?.renderWet(pageIndex, shape.pts, {
@@ -9795,7 +9816,7 @@ export class InkSurface {
         this.fingerTap =
           this.penPanning || this.scroller.isAnimating || this.rowSettle || this.handHeld
             ? null
-            : { x, y, t };
+            : { x, y, t, contact: 0 };
         if (this.fingerTap && !this.lasso) {
           this.readTextUnder(x, y);
           this.fingerHold.begin(x, y, t);
@@ -9907,7 +9928,7 @@ export class InkSurface {
         this.turnHeldPage(edgeTurn);
       }
       this.requestFrame();
-      if (tap && t - tap.t <= FINGER_TAP_MS) this.onFingerTap(tap.x, tap.y);
+      if (tap && t - tap.t <= FINGER_TAP_MS) this.onFingerTap(tap.x, tap.y, tap.contact);
     },
     // Only a landing pen voids a finger gesture.
     onPanCancel: () => {
@@ -10018,7 +10039,10 @@ export class InkSurface {
       this.requestFrame();
     },
     onMultiTap: (fingers, count) => this.multiTap(fingers, count),
+    onStylusOnlyTap: () => this.fingerAction("stylus"),
     onFingerContact: (width, height) => {
+      const tap = this.fingerTap;
+      if (tap) tap.contact = Math.max(tap.contact, width || 0, height || 0);
       if (this.fingerHold.active) this.fingerHold.noteContact(width, height);
     },
     // WebKit's own long press may end a finger held still before the press
@@ -10048,6 +10072,13 @@ export class InkSurface {
     },
   };
 
+  /** Whether a touch landed on something over the page: a text box, a button, a selection's frame. */
+  private onPageControl(target: EventTarget | null): boolean {
+    const node = target as Node | null;
+    const framed = this.selectionUiEl.contains(node) || this.imageUiEl.contains(node);
+    return framed || onTextBox(target) || isButtonLike(target);
+  }
+
   private fingerTaps(): FingerTaps {
     return this.callbacks.fingerTaps?.() ?? { once: "none", twice: "undo" };
   }
@@ -10058,41 +10089,36 @@ export class InkSurface {
    * in the readout pill, as a zoom's percentage does.
    */
   private multiTap(fingers: number, count: number): void {
-    const action = tapActionOf(this.fingerTaps(), fingers, count);
-    if (action === "none" || this.callbacks.isLocked?.() === true) return;
-    if (action !== "undo" && action !== "redo") {
-      const from = this.toolState.tool;
-      const before = this.toolBefore && !this.toolRefused(this.toolBefore) ? this.toolBefore : null;
-      const tool = tapTool(action, from, before, this.drawingTool);
-      if (this.toolRefused(tool)) {
-        this.flashReadout(t("surface.readout.toolNotHere", { tool: toolName(tool) ?? "" }));
-        return;
-      }
-      if (tool !== from) this.putToolInHand(tool);
-      const name = toolName(this.toolState.tool);
-      if (name && this.toolState.tool !== from) this.flashReadout(name);
-      return;
-    }
-    const redo = action === "redo";
-    const can = redo ? this.history.canRedo() : this.history.canUndo();
-    // A step names itself in the readout (`stepHistory`).
-    if (!can)
-      this.flashReadout(
-        redo ? t("surface.readout.nothingToRedo") : t("surface.readout.nothingToUndo"),
-      );
-    else if (redo) {
-      this.redo();
-      this.callbacks.onUse?.("redo.gesture");
-    } else {
-      this.undo();
-      this.callbacks.onUse?.("undo.gesture");
-    }
+    this.fingerAction(tapActionOf(this.fingerTaps(), fingers, count));
+  }
+
+  /** Carry out a tap's action; `x`, `y` (client px) is where a page fit was asked for. */
+  private fingerAction(action: OneFingerTapAction, x = 0, y = 0): void {
+    runFingerTap(action, {
+      locked: () => this.callbacks.isLocked?.() === true,
+      tool: () => this.toolState.tool,
+      before: () => this.toolBefore,
+      drawing: () => this.drawingTool,
+      refused: (tool) => this.toolRefused(tool) !== null,
+      take: (tool) => this.putToolInHand(tool),
+      step: (redo) => {
+        if (!(redo ? this.history.canRedo() : this.history.canUndo())) return false;
+        if (redo) this.redo();
+        else this.undo();
+        this.callbacks.onUse?.(redo ? "redo.gesture" : "undo.gesture");
+        return true;
+      },
+      toggleStylusOnly: () => this.callbacks.toggleStylusOnly?.() ?? null,
+      fit: () => this.zoomOnDoubleTap(x, y),
+      say: (text) => this.flashReadout(text),
+    });
   }
 
   /** Show a word in the readout pill for `holdMs`, faded on the zoom readout's clock. */
   private flashReadout(text: string, holdMs = READOUT_WORD_HOLD_MS): void {
     this.zoomReadoutEl.removeClass("is-overview");
     this.zoomReadoutEl.setText(text);
+    this.zoomReadoutEl.addClass("is-word");
     this.zoomReadoutEl.removeClass("is-idle");
     this.chromeUntil.zoom = now() + holdMs;
     if (!this.chromeTimer) this.chromeTimer = window.setTimeout(this.fadeChrome, holdMs);
@@ -22165,16 +22191,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * (`fingerPicksShape`, `fingerPicksPicture`) — fingers never draw. While audio replay is open, a tap on ink goes to
    * it first, whatever the tool.
    */
-  private onFingerTap(clientX: number, clientY: number): void {
+  private onFingerTap(clientX: number, clientY: number, contact = 0): void {
     if (this.lasso || this.imageDrag || this.groupDrag) return;
     if (this.stickyPlace && this.placeStickyAt(clientX, clientY)) return;
     if (this.fingerOpensFoldedNote(clientX, clientY)) return;
-    // A second tap close after one that did nothing zooms (`zoomOnDoubleTap`).
-    const plain = { x: clientX, y: clientY, t: now() };
-    const paired = pairsAsDoubleTap(this.plainTap, plain);
+    // A second tap close after one that did nothing: a double tap (`fingerAction`).
+    const plain = { x: clientX, y: clientY, t: now(), contact };
+    const first = this.plainTap;
     this.plainTap = null;
-    if (paired) {
-      this.zoomOnDoubleTap(clientX, clientY);
+    if (first && pairsAsDoubleTap(first, plain)) {
+      const action = this.callbacks.oneFingerDoubleTap?.() ?? "fit";
+      const pen = { touch: this.lastPen("lastPenTouch"), seen: this.lastPenAt() };
+      if (oneFingerTapCounts(action, first, plain, pen))
+        this.fingerAction(action, clientX, clientY);
       return;
     }
     // While a cell is typed in, a finger tap in another cell of that table types there.
@@ -25263,10 +25292,6 @@ function keepsTextEditing(target: EventTarget | null): boolean {
   return (target as Element | null)?.closest?.("[data-goodobsidian-keeps-text]") != null;
 }
 
-function onTextBox(target: EventTarget | null): boolean {
-  return (target as Element | null)?.closest(".goodobsidian-page-textbox") != null;
-}
-
 /** Everything on a page the lasso could pick up: a locked picture stays put. */
 function selectablesOf(page: Page): ElementLists {
   return {
@@ -25331,24 +25356,6 @@ function hasFramed(sel: ElementLists): boolean {
     (sel.graphs?.length ?? 0) > 0 ||
     (sel.equations?.length ?? 0) > 0
   );
-}
-
-function onSelectionMenu(target: EventTarget | null): boolean {
-  return (target as Element | null)?.closest(".goodobsidian-selection-menu") != null;
-}
-
-/** Whether an event's target takes typing of its own: a field, or anything editable. */
-/** A control space presses (a toolbar or menu button). */
-function isButtonLike(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || typeof el.closest !== "function") return false;
-  return el.closest("button, [role='button'], a[href]") !== null;
-}
-
-function isEditable(target: EventTarget | null): boolean {
-  const el = target as HTMLElement | null;
-  if (!el || typeof el.tagName !== "string") return false;
-  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
 }
 
 /** `setIcon`, with a text fallback for mobile builds where an icon comes up blank. */

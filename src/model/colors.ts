@@ -160,12 +160,6 @@ export function pushRecentColor(recent: readonly string[], color: string): strin
   return [hex, ...kept].slice(0, MAX_RECENT_COLORS);
 }
 
-/** Colours the pen's row holds before it is first edited (it shows six at a time; styles.css). */
-export const PEN_ROW_SIZE = 5;
-
-/** The most colours a pen type's row holds, reserved ones included; more scroll. */
-export const PEN_ROW_MAX = 24;
-
 /** Readable colours as `#rrggbb`, each once, in order; anything else dropped. */
 export function uniqueColors(colors: readonly unknown[]): string[] {
   const out: string[] = [];
@@ -174,111 +168,6 @@ export function uniqueColors(colors: readonly unknown[]): string[] {
     if (hex && !out.includes(hex)) out.push(hex);
   }
   return out;
-}
-
-/**
- * The colours the settings define keep their own slots at the front of the
- * pen's row: the default ink colour, then the custom palette colours. At most
- * one less than the row, so a picked colour always has a slot to go to.
- */
-export function reservedPenColors(defined: readonly unknown[]): string[] {
-  return uniqueColors(defined).slice(0, PEN_ROW_SIZE - 1);
-}
-
-/**
- * The pen's row: the reserved colours, then the ones the user keeps, at most
- * {@link PEN_ROW_MAX}. A row never edited (`picked` absent) is topped up
- * from `fill` (the built-in palette) to {@link PEN_ROW_SIZE}; a stored row
- * is the user's own and is not, so a colour they removed stays removed.
- * Rows stored before the row grew were always full, so they read the same.
- */
-export function penColorRow(
-  reserved: readonly string[],
-  picked: readonly unknown[] | undefined,
-  fill: readonly string[],
-): string[] {
-  const row = reservedPenColors(reserved);
-  const stored = Array.isArray(picked) ? picked : null;
-  const limit = stored ? PEN_ROW_MAX : PEN_ROW_SIZE;
-  for (const color of uniqueColors(stored ?? fill)) {
-    if (row.length >= limit) break;
-    if (!row.includes(color)) row.push(color);
-  }
-  return row;
-}
-
-/**
- * The picked slots of `row` (its first `reservedCount` are reserved) once
- * `color` is chosen. A colour already in the row changes nothing, so a pick
- * stays where it is. `replace` is the swatch whose picker chose it: a picked
- * slot is changed in place, as GoodNotes edits the swatch it opened from.
- * Otherwise the new colour joins the end of the row, as GoodNotes' "+" adds
- * one, unless the row is full.
- */
-export function pickPenColor(
-  row: readonly string[],
-  reservedCount: number,
-  color: string,
-  replace?: string,
-): string[] {
-  const free = row.slice(reservedCount);
-  const hex = parseHexColor(color);
-  if (!hex || row.includes(hex)) return free;
-  const at = replace ? free.indexOf(parseHexColor(replace) ?? "") : -1;
-  if (at >= 0) {
-    free[at] = hex;
-    return free;
-  }
-  return row.length < PEN_ROW_MAX ? [...free, hex] : free;
-}
-
-/**
- * The picked slots of `row` without `color`. A reserved colour comes from
- * the settings and would only come back, so it stays.
- */
-export function removePenColor(
-  row: readonly string[],
-  reservedCount: number,
-  color: string,
-): string[] {
-  const free = row.slice(reservedCount);
-  return free.filter((c) => !sameColor(c, color));
-}
-
-/**
- * The picked slots of `row` with the colours `shown` put in that order, each
- * in a slot one of them held: a pill too short for the whole row shows some
- * of it, and the colours it does not show stay where they are. A reserved
- * colour, or one not in the row, is passed over.
- */
-export function reorderPenColors(
-  row: readonly string[],
-  reservedCount: number,
-  shown: readonly string[],
-): string[] {
-  const free = row.slice(reservedCount);
-  const order = uniqueColors(shown).filter((c) => free.some((f) => sameColor(f, c)));
-  let next = 0;
-  return free.map((c) => (order.some((o) => sameColor(o, c)) ? order[next++] : c));
-}
-
-/** Whether `color` is one of `row`'s colours the user can remove. */
-export function removablePenColor(
-  row: readonly string[],
-  reservedCount: number,
-  color: string,
-): boolean {
-  return row.slice(reservedCount).some((c) => sameColor(c, color));
-}
-
-/**
- * The colour to write with once `color` leaves `row`: the swatch before it,
- * or after it when it was first; null when it was the only one.
- */
-export function colorAfterRemoving(row: readonly string[], color: string): string | null {
-  const at = row.findIndex((c) => sameColor(c, color));
-  if (at < 0) return null;
-  return row[at - 1] ?? row[at + 1] ?? null;
 }
 
 /** Stored recent colours, cleaned: readable, unique, at most {@link MAX_RECENT_COLORS}. */

@@ -165,7 +165,7 @@ export class FormatPainter {
     const mark = bar.createSpan({ cls: "goodobsidian-paint-mark" });
     mark.setAttribute("aria-hidden", "true");
     const width = Math.max(2, Math.min(MARK_MAX_PX, style.size));
-    const dash = style.shape?.dash;
+    const dash = style.shape ? style.shape.dash : style.dash;
     mark.setCssStyles({
       borderTop: `${width}px ${dash === "dot" ? "dotted" : dash === "dash" ? "dashed" : "solid"} ${style.color}`,
     });

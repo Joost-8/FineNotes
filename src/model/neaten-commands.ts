@@ -64,6 +64,7 @@ export function neatenCommandFor(
       tilt: _tilt,
       join: _join,
       shape: _shape,
+      dashFrom: _dashFrom,
       ...kind
     } = pen;
     const stroke: Stroke = { ...kind, id: nextId(), pts: [...s.pts] };

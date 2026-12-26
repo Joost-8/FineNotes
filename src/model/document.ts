@@ -121,8 +121,17 @@ export interface Stroke {
    * a piece the eraser cut from a filled shape is not filled.
    */
   fill?: string;
-  /** A shape's outline drawn dashed or dotted; absent is solid. */
+  /**
+   * A shape's outline, or a pen's handwriting (`ink/dash.ts`), drawn dashed
+   * or dotted; absent is solid. A highlighter's line is always solid.
+   */
   dash?: ShapeDash;
+  /**
+   * How far into its dash pattern dashed handwriting starts, in nib widths:
+   * set on a piece the eraser left, so its dashes stay where they were.
+   * Absent: at the start of a dash.
+   */
+  dashFrom?: number;
   /**
    * A filled shape drawn without its outline (the line panel's None). Only
    * while it is filled and closed: a shape is never drawn as nothing.

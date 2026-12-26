@@ -51,6 +51,7 @@ import { RawStroke } from "./frameless";
 import { HoverWitness, isHovering, type HoverSummary } from "./air-button";
 import { HoverErase, type HoverStep, PenLog, type PenLogEvent } from "./hover-erase";
 import { MultiFingerTap, type TapReport } from "./multi-finger-tap";
+import { StylusOnlyTap } from "./stylus-only-tap";
 import { type PointerRole, roleOf } from "./palm-rejection";
 import type { PressInput } from "./pen-modifiers";
 import { freshSamples, type RawSample } from "./repeat-samples";
@@ -185,6 +186,8 @@ export interface PointerControllerCallbacks {
   onPinchEnd?(): void;
   /** A tap (`count` 1) or double tap (2) with two or more fingers (`multi-finger-tap.ts`). */
   onMultiTap?(fingers: number, count: 1 | 2): void;
+  /** In Stylus-only mode, the one-finger double tap that switches it (`stylus-only-tap.ts`). */
+  onStylusOnlyTap?(x: number, y: number): void;
   /** Every touch of two or more fingers and what it counted as, for the debug HUD. */
   onFingerTapReport?(report: TapReport): void;
   /** A finger reported its contact size, CSS px (on landing and as it moves). */
@@ -217,6 +220,11 @@ export interface PointerControllerOptions {
   route?: (event: PointerEvent, press: PressInput) => PressRoute;
   /** Stylus-only mode: every pointer but the pen is ignored on the page. */
   onlyStylus?: () => boolean;
+  /**
+   * In Stylus-only mode, this touch may be half of the one-finger double tap
+   * that switches the mode: it is set to, and the touch is on the page itself.
+   */
+  stylusOnlyTap?: (event: PointerEvent) => boolean;
   /** Hand a pen's predicted samples to `onPredict` (FineNotes#287, experimental). */
   predictInk?: () => boolean;
   /** Fingers draw (`finger-draw.ts`): one finger writes, two pan and pinch. Wins over Stylus-only. */
@@ -239,6 +247,8 @@ export interface PointerControllerOptions {
   multiTapMode?: (fingers: number) => TapMode;
   /** When a pen last touched any surface the writing hand rests beside (the Zoom box's too). */
   lastPenTouch?: () => number | null;
+  /** The same, hovering included. */
+  lastPenSeen?: () => number | null;
 }
 
 /** Not in TypeScript's list of events. */
@@ -257,6 +267,11 @@ const BARREL_BIT = 2;
 /** `buttons` bit of a pen's eraser end. */
 const ERASER_END_BIT = 32;
 type Phase = (typeof PHASES)[number];
+
+/** A contact's larger side, CSS px; 0 where the browser gives none. */
+function contactOf(event: PointerEvent): number {
+  return Math.max(event.width || 0, event.height || 0);
+}
 
 export class PointerController {
   /** The pointer drawing the open stroke; null between strokes. */
@@ -279,6 +294,8 @@ export class PointerController {
   private readonly fingers: FingerGesture;
   /** Watches every finger, the third included, for undo and redo taps. */
   private readonly taps: MultiFingerTap;
+  /** Watches the touches Stylus-only mode ignores, for the one that ends it. */
+  private readonly stylusTap: StylusOnlyTap;
   /** Hears the pen's side button clicked in the air, however it is reported. */
   private readonly clicks = new StylusClicks();
   /** Experimental bridge capturing Android WebView StylusTextSelector drags via selectionchange. */
@@ -319,6 +336,10 @@ export class PointerController {
         const timer = window.setTimeout(fn, ms);
         return () => window.clearTimeout(timer);
       },
+    );
+    this.stylusTap = new StylusOnlyTap(
+      (x, y) => listener.onStylusOnlyTap?.(x, y),
+      () => options.lastPenSeen?.() ?? this.penSeenAt,
     );
     this.handlers = {
       pointerdown: (event) => this.down(event),
@@ -807,7 +828,25 @@ export class PointerController {
       this.fingerDrawPressed(event);
       return;
     }
+    if (event.pointerType === "touch") this.ignoredTouch(event, onlyStylus);
     this.take(event, roleOf(event.pointerType, this.stroke !== null, onlyStylus), onlyStylus);
+  }
+
+  /** A finger landed: ignored by Stylus-only mode, it may still be tapping the mode off. */
+  private ignoredTouch(event: PointerEvent, onlyStylus: boolean): void {
+    if (!onlyStylus) {
+      this.stylusTap.forget();
+      return;
+    }
+    this.stylusTap.down({
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      t: event.timeStamp,
+      contact: contactOf(event),
+      primary: event.isPrimary,
+      wanted: this.options.stylusOnlyTap?.(event) === true,
+    });
   }
 
   /** A press, given its role: a stroke, a pan, a finger, or nothing. */
@@ -839,8 +878,7 @@ export class PointerController {
   private fingerDown(event: PointerEvent, at: PointerEvent): void {
     const { pointerId } = event;
     // Every finger counts towards a tap, also one the scroll gesture leaves out.
-    const contact = Math.max(event.width || 0, event.height || 0);
-    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp, contact);
+    this.taps.down(pointerId, at.clientX, at.clientY, at.timeStamp, contactOf(event));
     if (this.fingers.down(pointerId, at.clientX, at.clientY, at.timeStamp)) {
       // Capture, so a fast swipe that leaves the pane still scrolls it.
       this.element.setPointerCapture(pointerId);
@@ -958,6 +996,7 @@ export class PointerController {
       this.writeWaiting();
     }
     if (event.pointerId !== this.stroke) {
+      this.stylusTap.move(event.pointerId, event.clientX, event.clientY, contactOf(event));
       // Stylus-only mode: a finger already down when the mode came on must
       // not carry on moving the page; its lift still releases it.
       if (this.onlyStylus() && event.pointerType !== "pen") return;
@@ -1052,6 +1091,8 @@ export class PointerController {
     }
     if (id !== this.stroke) {
       // A cancelled finger counts as lifted (`multi-finger-tap.ts` says why).
+      if (cancelled) this.stylusTap.cancel(id);
+      else this.stylusTap.up(id, event.timeStamp);
       if (cancelled) this.taps.cancel(id, event.timeStamp);
       else this.taps.up(id, event.timeStamp);
       if (cancelled && event.pointerType === "touch")

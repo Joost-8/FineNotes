@@ -1,6 +1,29 @@
-import { PEN_ICON_BOX, inkNeedsRim, penIconParts, sampleStroke } from "./pen-glyphs";
+import type { ShapeDash } from "../model/document";
+import { PEN_ICON_BOX, type Swoosh, inkNeedsRim, penIconParts, sampleStroke } from "./pen-glyphs";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Give `path` a drawn stroke's look, in `color`: its outline filled, or its line stroked. */
+export function paintSwoosh(path: SVGElement, shape: Swoosh, color: string): void {
+  path.setAttribute("d", shape.d);
+  const line: Record<string, string | undefined> =
+    shape.strokeWidth === undefined
+      ? { fill: color }
+      : {
+          fill: "none",
+          stroke: color,
+          "stroke-width": String(Number(shape.strokeWidth.toFixed(2))),
+          "stroke-linecap": shape.cap ?? "round",
+          "stroke-dasharray": shape.dash,
+        };
+  line.opacity = shape.opacity === undefined ? undefined : String(shape.opacity);
+  const names = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-dasharray", "opacity"];
+  for (const name of names) {
+    const value = line[name];
+    if (value === undefined) path.removeAttribute(name);
+    else path.setAttribute(name, value);
+  }
+}
 
 /**
  * A pen's sample stroke as an SVG element `width` × `height` px: a wave in
@@ -16,24 +39,17 @@ export function penSample(
   height: number,
   highlighterOpacity: number,
   doc: Document = activeDocument,
+  dash?: ShapeDash,
 ): SVGElement {
   const svg = doc.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
   svg.setAttribute("width", String(width));
   svg.setAttribute("height", String(height));
   svg.setAttribute("aria-hidden", "true");
-  const shape = sampleStroke(pen, thickness, width, height);
+  const shape = sampleStroke(pen, thickness, width, height, dash);
   const path = doc.createElementNS(SVG_NS, "path");
-  path.setAttribute("d", shape.d);
   path.setAttribute("stroke-linejoin", "round");
-  if (shape.strokeWidth === undefined) {
-    path.setAttribute("fill", color);
-  } else {
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", color);
-    path.setAttribute("stroke-width", shape.strokeWidth.toFixed(2));
-    path.setAttribute("stroke-linecap", shape.cap ?? "round");
-  }
+  paintSwoosh(path, shape, color);
   if (pen === "highlighter") path.setAttribute("opacity", String(highlighterOpacity));
   svg.append(path);
   return svg;

@@ -19,7 +19,7 @@
 import { FALLBACK_PRESSURE, MIN_SAMPLE_DISTANCE } from "../constants";
 import { drawSyntheticRules, paperTheme } from "../canvas/backdrop";
 import { nightColor } from "../canvas/night";
-import { paintInk, penFor } from "../canvas/renderer";
+import { paintInk, penFor, styleOf } from "../canvas/renderer";
 import { inkRuns } from "../ink/freehand";
 import { StrokeBuilder } from "../ink/stroke-builder";
 import type { PenGestures } from "../ink/pen-gestures";
@@ -451,13 +451,7 @@ export class InkSection {
 
   private paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke): void {
     const highlighter = stroke.tool === "highlighter";
-    const pen = penFor({
-      size: stroke.size,
-      tool: stroke.tool,
-      usePressure: this.host.pressure(),
-      ...(stroke.nib !== undefined ? { nib: stroke.nib } : {}),
-      ...(stroke.tip !== undefined ? { tip: stroke.tip } : {}),
-    });
+    const pen = penFor(styleOf(stroke, this.host.pressure()));
     const runs = inkRuns(stroke.pts, pen, stroke.shape !== undefined, stroke.tilt);
     if (runs.length === 0) return;
     const dark = this.host.dark();

@@ -43,6 +43,7 @@ import { marginBackdrop, marginStrips } from "../model/page-margin";
 import { marginPaper, marginPhase } from "./margin-paper";
 import { DEFAULT_HIGHLIGHTER_ALPHA } from "../constants";
 import { LIGHT_PAPER, type PaperTheme, deskFor, inkShade, pageLook, shownColor } from "./backdrop";
+import { strokeDashed, strokeDashedStretches } from "./dash-paint";
 import { erasingLook } from "./erase-look";
 import {
   DAY_HIGHLIGHTER_BLEND,
@@ -51,7 +52,7 @@ import {
   nightColor,
   nightHighlighter,
 } from "./night";
-import { type InkRun, inkRuns, penOptions, traceRun } from "../ink/freehand";
+import { type InkRun, inkRuns, traceRun } from "../ink/freehand";
 import {
   type ShapeDecor,
   type StrokeStyle,
@@ -451,7 +452,8 @@ export function paintInk(
       return;
     }
     ctx.lineWidth = run.width;
-    ctx.stroke(path);
+    if (run.dash) strokeDashed(ctx, run, path);
+    else ctx.stroke(path);
   });
 }
 
@@ -492,6 +494,11 @@ function strokeStretchesDirect(
 ): void {
   const count = Math.floor(run.pts.length / 2);
   const whole = stretches.length === 2 && stretches[0] === 0 && stretches[1] === count - 1;
+  if (run.dash) {
+    ctx.lineWidth = run.width;
+    strokeDashedStretches(ctx, run, stretches);
+    return;
+  }
   ctx.beginPath();
   if (whole || run.closed) {
     traceRun(ctx, run);
@@ -701,7 +708,7 @@ interface ReachEntry {
 interface PathEntry {
   /**
    * What it was traced from besides the points array: the pressure setting,
-   * the nib, the tip, the point count and both end points. Compared field by field:
+   * the nib, the tip, the dashes, the point count and both end points. Compared field by field:
    * this runs for every stroke of a page on every tile painted, and building
    * a string key each time showed in the eraser's profile.
    */
@@ -709,6 +716,8 @@ interface PathEntry {
   size: number;
   nib: number | undefined;
   tip: InkTip | undefined;
+  dash: Stroke["dash"];
+  dashFrom: number | undefined;
   count: number;
   ends: readonly [number, number, number, number];
   /** The points array traced: a command that replaces it is always a change. */
@@ -3245,6 +3254,8 @@ export class Renderer {
       Object.is(cached.size, stroke.size) &&
       Object.is(cached.nib, stroke.nib) &&
       cached.tip === stroke.tip &&
+      cached.dash === stroke.dash &&
+      cached.dashFrom === stroke.dashFrom &&
       cached.count === n &&
       Object.is(cached.ends[0], pts[0]) &&
       Object.is(cached.ends[1], pts[1]) &&
@@ -3257,13 +3268,15 @@ export class Renderer {
     const bounds = this.strokeReach(stroke);
     if (n >= 3) {
       const shape = stroke.shape !== undefined;
-      runs = inkRuns(pts, penOptions(stroke.size, pressure, stroke.nib, stroke.tip), shape, tilt);
+      runs = inkRuns(pts, penFor(styleOf(stroke, usePressure)), shape, tilt);
     }
     const entry: PathEntry = {
       pressure,
       size: stroke.size,
       nib: stroke.nib,
       tip: stroke.tip,
+      dash: stroke.dash,
+      dashFrom: stroke.dashFrom,
       count: n,
       ends: [pts[0], pts[1], pts[n - 3], pts[n - 2]],
       pts,

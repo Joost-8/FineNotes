@@ -13,7 +13,7 @@
 
 import { DEFAULT_HIGHLIGHTER_ALPHA } from "../constants";
 import { drawSyntheticRules, paperTheme } from "../canvas/backdrop";
-import { paintInk, penFor } from "../canvas/renderer";
+import { paintInk, penFor, styleOf } from "../canvas/renderer";
 import { equationLayout, paintLayout } from "../canvas/equation-paint";
 import { paintGraph } from "../canvas/graph-paint";
 import type { MathLayout } from "../canvas/math-layout";
@@ -666,13 +666,7 @@ function drawInk(ctx: CanvasRenderingContext2D, block: InkBlock, options: NotePa
   }
   const paint = (stroke: Stroke): void => {
     const highlighter = stroke.tool === "highlighter";
-    const pen = penFor({
-      size: stroke.size,
-      tool: stroke.tool,
-      usePressure: options.usePressure ?? true,
-      ...(stroke.nib !== undefined ? { nib: stroke.nib } : {}),
-      ...(stroke.tip !== undefined ? { tip: stroke.tip } : {}),
-    });
+    const pen = penFor(styleOf(stroke, options.usePressure ?? true));
     const runs = inkRuns(stroke.pts, pen, stroke.shape !== undefined, stroke.tilt);
     if (runs.length === 0) return;
     ctx.globalAlpha = highlighter ? (options.highlighterAlpha ?? DEFAULT_HIGHLIGHTER_ALPHA) : 1;

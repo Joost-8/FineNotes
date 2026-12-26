@@ -15,6 +15,7 @@
  * PURE: no DOM, no Obsidian, no pdf-lib.
  */
 
+import { dashShows } from "../ink/dash";
 import { type InkRun, type PathSink, inkRuns, traceRun } from "../ink/freehand";
 import { type ShapeDecor, penFor, styleOf } from "../canvas/stroke-style";
 import { type OutlineOp, type Pt, dashPattern, shapeGeometry } from "../canvas/shape-decor";
@@ -320,7 +321,12 @@ function writeRuns(
     }
     state.setStroke(out, color);
     state.setWidth(out, run.width);
-    out.push(ops, "S");
+    if (!run.dash || run.pts.length < 4) {
+      if (!run.dash || dashShows(run.dash)) out.push(ops, "S");
+      continue;
+    }
+    const pattern = run.dash.pattern.map(pdfNumber).join(" ");
+    out.push(`[${pattern}] ${pdfNumber(run.dash.offset)} d`, ops, "S", "[] 0 d");
   }
 }
 

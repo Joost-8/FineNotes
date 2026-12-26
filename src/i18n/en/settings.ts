@@ -60,6 +60,11 @@ export const settings = {
   "settings.fingerTap.twiceLine": "Three fingers redo.",
   "settings.fingerTap.onceName": "Two-finger tap",
   "settings.fingerTap.onceLine": "With a tool chosen, the same tap again goes back.",
+  "settings.fingerTap.oneFingerName": "One-finger double tap",
+  "settings.fingerTap.oneFingerLine":
+    "With a tool or Stylus only chosen, the same double tap goes back.",
+  "settings.fingerTap.fit": "Fit to width",
+  "settings.fingerTap.stylus": "Stylus only on/off",
   "settings.fingerTap.none": "Nothing",
   "settings.fingerTap.last": "Last tool",
   "settings.textDragSize.name": "Drag to size text boxes",
