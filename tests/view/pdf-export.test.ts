@@ -41,6 +41,10 @@ beforeEach(() => {
   vi.stubGlobal("createEl", () => ({
     width: 0,
     height: 0,
+    getContext: () => ({
+      font: "",
+      measureText: (text: string) => ({ width: text.length * 8 }),
+    }),
     toBlob: (callback: (blob: Blob) => void, mime: string) =>
       callback(new Blob([mime === "image/png" ? png : jpg], { type: mime })),
   }));
@@ -91,6 +95,32 @@ describe("existing PDF export integration", () => {
         .mocked(renderPageThumbnail)
         .mock.calls.map((call) => call[1].strokes.map((stroke) => stroke.id)),
     ).toEqual([[], ["s1"], ["s2"], []]);
+  });
+  it("writes typed text and its links into every kind of page it exports (#609)", async () => {
+    const typed = (page: Page): Page => {
+      const text = "Задача [here](https://example.com/)";
+      page.textBoxes.push({ id: "t", x: 10, y: 10, w: 400, text, fontSize: 16, color: "#000" });
+      return page;
+    };
+    const layers = [{ id: "l1" }, { id: "l2" }] as Page["layers"];
+    const pages = [
+      typed(pdfPage()),
+      typed(blankPage("p2")),
+      typed({ ...blankPage("p3"), layers }),
+      blankPage("p4"),
+    ];
+    const linked = async (more: object): Promise<number[]> => {
+      const bytes = await exportPagesToPdf(
+        pages,
+        { ...sources, readPdf: source, vectorInk: true, ...more },
+        { title: "T" },
+      );
+      const doc = await PDFDocument.load(bytes);
+      return doc.getPages().map((page) => page.node.Annots()?.size() ?? 0);
+    };
+    expect(await linked({})).toEqual([1, 1, 1, 0]);
+    expect(await linked({ vectorInk: false })).toEqual([1, 1, 1, 0]);
+    expect(await linked({ withoutAnnotations: true })).toEqual([0, 0, 0, 0]);
   });
   it("keeps an unannotated PDF page entirely vector without rasterizing its backdrop", async () => {
     const bytes = await exportPagesToPdf(

@@ -8,13 +8,16 @@
  * them (`penInks`).
  */
 
-import { PEN_ROW_MAX, parseHexColor } from "./colors";
+import { parseHexColor } from "./colors";
+import { storedRowOf } from "./pen-row";
+import type { ShapeDash } from "./document";
+import { readDash } from "./shape-style";
 import { SAVED_PEN_TYPES, type SavedPenType } from "./saved-pens";
 
 /** A pen type's ink: the colour in hand, its pill row's picked colours, and its width. */
 export interface PenInk {
   color: string;
-  /** The row's picked slots (`ToolbarState.penColors`); absent: the built-in palette. */
+  /** The row as `pen-row.ts` stores it (`ToolbarState.penColors`); absent: the built-in palette. */
   colors?: string[];
   /**
    * The width chosen for it (`ToolbarState.size`, before the pen type's own
@@ -22,6 +25,8 @@ export interface PenInk {
    * pen: such a pen takes the width in hand.
    */
   size?: number;
+  /** The pen writes a dashed or dotted line (discussion #604); absent: solid. Never the highlighter's. */
+  dash?: ShapeDash;
 }
 
 /** Every pen type's ink, as far as it has been used. */
@@ -29,9 +34,6 @@ export type PenInks = Partial<Record<SavedPenType, PenInk>>;
 
 /** A highlighter that was never used starts yellow, as in GoodNotes. */
 export const FIRST_HIGHLIGHTER_COLOR = "#fab005";
-
-/** The most colours a row keeps: as many as the pill's row can hold. */
-const MAX_ROW = PEN_ROW_MAX;
 
 /** A width a file can hold: a finite positive number; anything else is none. */
 function sizeOf(raw: unknown): number | undefined {
@@ -43,17 +45,7 @@ function copyInk(ink: PenInk, color = ink.color): PenInk {
   const out: PenInk = { color };
   if (ink.colors) out.colors = [...ink.colors];
   if (ink.size !== undefined) out.size = ink.size;
-  return out;
-}
-
-function colorsOf(raw: unknown): string[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const out: string[] = [];
-  for (const value of raw) {
-    const color = typeof value === "string" ? parseHexColor(value) : null;
-    if (color && !out.includes(color)) out.push(color);
-    if (out.length === MAX_ROW) break;
-  }
+  if (ink.dash) out.dash = ink.dash;
   return out;
 }
 
@@ -70,14 +62,15 @@ export function penInksOf(raw: unknown): PenInks {
     if (!Object.prototype.hasOwnProperty.call(record, type)) continue;
     const entry = record[type];
     if (typeof entry !== "object" || entry === null) continue;
-    const { color, colors, size } = entry as Record<string, unknown>;
+    const { color, colors, size, dash } = entry as Record<string, unknown>;
     const parsed = typeof color === "string" ? parseHexColor(color) : null;
     if (!parsed) continue;
     const ink: PenInk = { color: parsed };
-    const row = colorsOf(colors);
-    if (row) ink.colors = row;
+    if (Array.isArray(colors)) ink.colors = storedRowOf(colors);
     const width = sizeOf(size);
     if (width !== undefined) ink.size = width;
+    const line = type === "highlighter" ? undefined : readDash(dash);
+    if (line) ink.dash = line;
     out[type] = ink;
   }
   return out;
@@ -91,7 +84,8 @@ export function withPenInk(inks: PenInks, type: SavedPenType, ink: PenInk): PenI
 /**
  * The ink `type` writes with: its own if it has been used, else `current`
  * (the pen in hand's), except that a highlighter starts yellow. An own ink
- * saved without a width takes the width in hand.
+ * saved without a width takes the width in hand. A pen never used is solid,
+ * whatever the pen in hand draws.
  */
 export function penInkFor(inks: PenInks, type: SavedPenType, current: PenInk): PenInk {
   const own = inks[type];
@@ -100,7 +94,13 @@ export function penInkFor(inks: PenInks, type: SavedPenType, current: PenInk): P
     if (ink.size === undefined && current.size !== undefined) ink.size = current.size;
     return ink;
   }
-  return copyInk(current, type === "highlighter" ? FIRST_HIGHLIGHTER_COLOR : current.color);
+  const { dash: _, ...solid } = current;
+  return copyInk(solid, type === "highlighter" ? FIRST_HIGHLIGHTER_COLOR : current.color);
+}
+
+/** The pen `type` writes a dashed line with, if it does: never the highlighter. */
+export function penDashOf(inks: PenInks | undefined, type: SavedPenType): ShapeDash | undefined {
+  return type === "highlighter" ? undefined : inks?.[type]?.dash;
 }
 
 /**

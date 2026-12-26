@@ -51,6 +51,7 @@ import {
   normalizeBorder,
 } from "./text-style";
 import { SAVE_LEVEL, deflateToBase64, inflateFromBase64 } from "./compress";
+import { readDashFrom } from "../ink/dash";
 import { readDash, readFill, readHeads, readRadius } from "./shape-style";
 import { readPalette } from "./palette";
 import { readPdfOutlineEntries } from "./pdf-outline-update";
@@ -205,6 +206,7 @@ interface StoredStroke {
   shape?: string;
   fill?: string;
   dash?: string;
+  dashFrom?: number;
   noLine?: true;
   radius?: number;
   heads?: { start?: string; end?: string };
@@ -315,6 +317,7 @@ function storeStroke(stroke: Stroke): StoredStroke {
     shape: stroke.shape || undefined,
     fill: stroke.fill,
     dash: stroke.dash,
+    dashFrom: stroke.shape ? undefined : readDashFrom(stroke.dashFrom, stroke.dash),
     noLine: stroke.noLine === true ? true : undefined,
     radius: stroke.radius,
     heads: stroke.heads ? { start: stroke.heads.start, end: stroke.heads.end } : undefined,
@@ -923,6 +926,8 @@ function readStroke(raw: unknown, position: number): Stroke | null {
   if (fill) stroke.fill = fill;
   const dash = readDash(raw.dash);
   if (dash) stroke.dash = dash;
+  const dashFrom = shape ? undefined : readDashFrom(raw.dashFrom, dash ?? undefined);
+  if (dashFrom !== undefined) stroke.dashFrom = dashFrom;
   if (raw.noLine === true) stroke.noLine = true;
   const radius = readRadius(raw.radius);
   if (radius) stroke.radius = radius;

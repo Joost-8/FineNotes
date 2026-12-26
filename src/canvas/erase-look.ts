@@ -10,6 +10,7 @@
  */
 
 import { CHISEL_ASPECT } from "../ink/chisel";
+import { dashStarts } from "../ink/dash";
 import { type EraseRect, insideSpans } from "../ink/stroke-eraser";
 import { POINT_STRIDE, type Stroke } from "../model/document";
 
@@ -110,7 +111,11 @@ export function erasedPieces(stroke: Stroke, rects: readonly EraseRect[]): Strok
     const pts = stretch.length > POINT_STRIDE ? trimmed(stretch, head, tail) : stretch;
     if (pts) stretches.push(pts);
   }
-  return stretches.map((pts, i) => {
+  const starts = dashStarts(stroke, stretches);
+  return stretches.flatMap((pts, i) => {
+    const start = starts?.[i];
+    // Wholly in a gap between dashes: there is no ink to grey.
+    if (start === null) return [];
     const piece: Stroke = {
       id: `${stroke.id}~erasing${i}`,
       color: stroke.color,
@@ -123,6 +128,7 @@ export function erasedPieces(stroke: Stroke, rects: readonly EraseRect[]): Strok
     if (stroke.tip !== undefined) piece.tip = stroke.tip;
     if (stroke.shape !== undefined) piece.shape = stroke.shape;
     if (stroke.dash !== undefined) piece.dash = stroke.dash;
+    if (start) piece.dashFrom = start;
     if (stroke.radius !== undefined) piece.radius = stroke.radius;
     return piece;
   });

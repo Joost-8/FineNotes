@@ -12,7 +12,7 @@
 
 import { type App, type TFile } from "obsidian";
 import { t } from "../i18n/translate";
-import { paintInk, penFor } from "../canvas/renderer";
+import { paintInk, penFor, styleOf } from "../canvas/renderer";
 import { drawSyntheticRules, paperTheme } from "../canvas/backdrop";
 import { inkRuns } from "../ink/freehand";
 import { INK_WIDTH, clampInkHeight, inkBottom, type TextNote } from "../model/text-note";
@@ -77,13 +77,7 @@ export function inkSectionImages(
       ...block.strokes.filter((s) => s.tool !== "highlighter"),
     ];
     for (const stroke of ordered) {
-      const pen = penFor({
-        size: stroke.size,
-        tool: stroke.tool,
-        usePressure: options.pressure,
-        ...(stroke.nib !== undefined ? { nib: stroke.nib } : {}),
-        ...(stroke.tip !== undefined ? { tip: stroke.tip } : {}),
-      });
+      const pen = penFor(styleOf(stroke, options.pressure));
       const runs = inkRuns(stroke.pts, pen, stroke.shape !== undefined, stroke.tilt);
       if (runs.length === 0) continue;
       ctx.globalAlpha = stroke.tool === "highlighter" ? options.highlighterAlpha : 1;

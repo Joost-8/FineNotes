@@ -775,6 +775,7 @@ import {
   eraserSizeFor,
   lassoFilterFor,
   lassoModeFor,
+  lineDashOf,
   penTypeFor,
   shapeModeFor,
   strokeWidthFor,
@@ -9550,6 +9551,7 @@ export class InkSurface {
     const nib = this.toolState.tool === "pen" ? penTypeFor(this.toolState).nib : undefined;
     // The highlighter's flat chisel tip, when it is the one chosen.
     const tip = this.toolState.tool === "highlighter" ? this.highlightTip() : undefined;
+    const dash = this.practice ? undefined : lineDashOf(this.toolState);
     return {
       color: this.strokeColor(),
       size: this.strokeSize(),
@@ -9557,6 +9559,7 @@ export class InkSurface {
       usePressure: pressureEnabled,
       ...(nib !== undefined ? { nib } : {}),
       ...(tip !== undefined ? { tip } : {}),
+      ...(dash ? { dash } : {}),
     };
   }
 
@@ -9586,6 +9589,7 @@ export class InkSurface {
       tool: style.tool,
       pts,
       shape: kind,
+      ...(style.dash ? { dash: style.dash } : {}),
       ...decor,
     });
     this.renderer?.renderWet(pageIndex, shape.pts, {

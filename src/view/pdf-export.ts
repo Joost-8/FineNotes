@@ -21,6 +21,7 @@ import { type PdfLayer, PdfComposer, PdfSourceEncrypted } from "../export/pdf-co
 import { type PaperTheme, inkShade, pageLook } from "../canvas/backdrop";
 import { type BackdropPainter, hasOverInk, renderPageThumbnail } from "../canvas/renderer";
 import { PdfCanvasRecorder } from "../export/pdf-canvas";
+import { type TextLayer, pageTextLayer } from "../export/text-layer";
 import { type VectorInk, vectorInk } from "../export/vector-ink";
 import { isNoteInk, noteIdsOf } from "../model/sticky-notes";
 import { marginBackdrop } from "../model/page-margin";
@@ -180,31 +181,36 @@ export async function exportPagesToPdf(
     // A board with layers goes out as a picture: one vector pass would draw
     // every layer's ink over every layer's pictures (#440).
     const asVector = vector && !hasLayers(original);
+    // The typed text once more, unseen, so it can be selected and its links open (#609).
+    const text = composer ? typedText(exportedPage(original, sources)) : undefined;
     if (composer && original.backdrop.kind === "pdf") {
       // Margins and plain paper reach a PDF page here; a picture page gets
       // them in paintForExport, which asks the furniture for the original.
       const page = exportedPage(original, sources);
       try {
         await composer.addPdf(page, () =>
-          asVector
-            ? renderVectorOverlay(page, sources)
-            : renderAnnotationLayers(page, sources, options),
+          withText(
+            asVector
+              ? renderVectorOverlay(page, sources)
+              : renderAnnotationLayers(page, sources, options),
+            text,
+          ),
         );
       } catch (error) {
         // A PDF locked with a password: its pages go out as pictures.
         if (!(error instanceof PdfSourceEncrypted)) throw error;
-        await composer.addImage(await renderPageJpeg(original, sources));
+        await composer.addImage(await renderPageJpeg(original, sources), text);
       }
     } else if (composer && asVector) {
       const page = exportedPage(original, sources);
       await composer.addLayered(
         page.geometry.width * POINTS_PER_PAGE_PX,
         page.geometry.height * POINTS_PER_PAGE_PX,
-        renderVectorPage(original, page, sources),
+        withText(renderVectorPage(original, page, sources), text),
       );
     } else {
       const rendered = await renderPageJpeg(original, sources);
-      if (composer) await composer.addImage(rendered);
+      if (composer) await composer.addImage(rendered, text);
       else out.push(rendered);
     }
   }
@@ -212,6 +218,28 @@ export async function exportPagesToPdf(
   options.onProgress?.(pages.length, pages.length);
   if (composer) return composer.save();
   return buildImagePdf(out, { title: options.title, created: new Date() });
+}
+
+/** The typed text `page` shows, measured as it is painted; nothing when it has none. */
+function typedText(page: Page): TextLayer | undefined {
+  if (page.textBoxes.length === 0 && !page.tables?.length) return undefined;
+  const canvas = createEl("canvas");
+  try {
+    const ctx = canvas.getContext("2d");
+    const layer = ctx ? pageTextLayer(page, ctx) : undefined;
+    return layer?.runs.length ? layer : undefined;
+  } finally {
+    releaseCanvas(canvas);
+  }
+}
+
+/** `layers`, then the page's unseen text over them. */
+async function* withText(
+  layers: AsyncIterable<PdfLayer>,
+  text: TextLayer | undefined,
+): AsyncGenerator<PdfLayer> {
+  yield* layers;
+  if (text) yield { text };
 }
 
 /** One page as a JPEG, sized for print, with its size in points. */
