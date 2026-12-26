@@ -1418,7 +1418,7 @@ tip?: "chisel";
 A pen stroke without `shape` may carry `dash` too, and one more field:
 
 ```ts
-/** Where in its dash pattern an erased piece starts, page px. */
+/** Where in its dash pattern an erased piece starts, nib widths. */
 dashFrom?: number;
 ```
 

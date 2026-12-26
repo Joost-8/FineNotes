@@ -22,6 +22,8 @@ import {
   withPenType,
 } from "../../src/model/saved-pens";
 import { vectorInk } from "../../src/export/vector-ink";
+import { inkDashOf } from "../../src/ink/dash";
+import { ScaleElements } from "../../src/model/selection-commands";
 import { eraseCircleFromStroke } from "../../src/ink/stroke-eraser";
 
 function line(extra: Partial<Stroke> = {}): Stroke {
@@ -77,6 +79,27 @@ describe("on disk", () => {
     const piece = eraseCircleFromStroke(line({ dash: "dash" }), 60, 13, 10, () => "p")![1];
     expect(piece.dashFrom).toBeGreaterThan(0);
     expect(roundTrip(piece)[0].dashFrom).toBe(piece.dashFrom);
+  });
+});
+
+describe("resized", () => {
+  it("grows an erased piece's dashes with it, each where it was", () => {
+    const piece = eraseCircleFromStroke(line({ dash: "dash" }), 60, 13, 10, () => "p")![1];
+    const doc = docWith(piece);
+    const before = inkDashOf(piece)!;
+    const grow = new ScaleElements(
+      doc.pages[0].id,
+      { strokes: [piece], images: [], textBoxes: [] },
+      0,
+      0,
+      3,
+    );
+    grow.apply(doc);
+    const after = inkDashOf(piece)!;
+    expect(after.pattern[0]).toBeCloseTo(before.pattern[0] * 3);
+    expect(after.offset).toBeCloseTo(before.offset * 3);
+    grow.invert(doc);
+    expect(inkDashOf(piece)).toEqual(before);
   });
 });
 
