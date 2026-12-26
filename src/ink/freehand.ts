@@ -45,6 +45,17 @@ export interface PenOptions {
    * rectangle as tall as the line is wide (`ink/chisel.ts`), not a disc.
    */
   chisel?: boolean;
+  /**
+   * The ink is broken into dashes or dots (`ink/dash.ts`). Tilt does not
+   * widen such a line: laid flat, its dots would run together.
+   */
+  dash?: InkDash;
+}
+
+/** Dashes along a line: ink and gap in page px, and how far into them it starts. */
+export interface InkDash {
+  pattern: readonly [number, number];
+  offset: number;
 }
 
 /** The narrowest a flat nib writes, as a share of its full width (moving along its edge). */
@@ -74,12 +85,14 @@ export function penOptions(
   pressure: boolean,
   nibDegrees?: number,
   tip?: InkTip,
+  dash?: InkDash,
 ): PenOptions {
   const pen: PenOptions = { size, thinning: pressure ? 0.6 : 0 };
   if (typeof nibDegrees === "number" && Number.isFinite(nibDegrees)) {
     pen.nib = (nibDegrees * Math.PI) / 180;
   }
   if (tip === "chisel") pen.chisel = true;
+  if (dash) pen.dash = dash;
   return pen;
 }
 
@@ -107,6 +120,8 @@ export interface InkRun {
   chisel?: boolean;
   /** With `chisel`, a straight line: its ends stand square to it (`flatBands`). */
   straight?: boolean;
+  /** Drawn dashed, from this far into the pattern at the run's first point. */
+  dash?: InkDash;
 }
 
 /**
@@ -155,7 +170,12 @@ export class InkTracer {
   private readonly chain: RunChain;
 
   constructor(private readonly pen: PenOptions) {
-    this.chain = new RunChain(pen.chisel === true);
+    this.chain = new RunChain(pen.chisel === true, pen.dash);
+  }
+
+  /** How long the settled line is, page px. */
+  get traced(): number {
+    return this.chain.length;
   }
 
   /** How many points have been pushed. */
@@ -250,7 +270,8 @@ function traceStep(
   widen: number,
 ): [Dab | null, Dab | null] {
   if (!Number.isFinite(x) || !Number.isFinite(y)) return [prev, last];
-  let r = radiusAt(pressure, pen) * (Number.isFinite(widen) && widen > 0 ? widen : 1);
+  let r = radiusAt(pressure, pen);
+  if (!pen.dash && Number.isFinite(widen) && widen > 0) r *= widen;
   // A flat nib: as wide as the direction it arrived from allows. The first
   // point has no direction yet and starts at the nib's middle width.
   if (pen.nib !== undefined) {
@@ -331,8 +352,17 @@ interface Dab {
 class RunChain {
   runs: InkRun[] = [];
 
-  /** `chisel`: every run is drawn by a flat chisel tip (`InkRun.chisel`). */
-  constructor(private readonly chisel = false) {}
+  /** The line's length so far. */
+  length = 0;
+
+  /**
+   * `chisel`: every run is drawn by a flat chisel tip (`InkRun.chisel`).
+   * `dash`: the line is dashed, each run from where the one before left off.
+   */
+  constructor(
+    private readonly chisel = false,
+    private readonly dash?: InkDash,
+  ) {}
   /** The open run's half width. */
   private r = 0;
   /** The last point added, and the half width the line had there. */
@@ -342,9 +372,10 @@ class RunChain {
 
   /** A chain that shares the settled runs and has its own copy of the open one. */
   copy(): RunChain {
-    const copy = new RunChain(this.chisel);
+    const copy = new RunChain(this.chisel, this.dash);
     const open = this.runs[this.runs.length - 1];
     copy.runs = open ? [...this.runs.slice(0, -1), { ...open, pts: [...open.pts] }] : [];
+    copy.length = this.length;
     copy.r = this.r;
     copy.lastX = this.lastX;
     copy.lastY = this.lastY;
@@ -383,6 +414,7 @@ class RunChain {
           this.runs.push(this.run(2 * pr, [fromX, fromY, px, py]));
           this.r = pr;
         }
+        this.length += Math.hypot(px - fromX, py - fromY);
         fromX = px;
         fromY = py;
       }
@@ -392,8 +424,12 @@ class RunChain {
     this.lastR = r;
   }
 
-  /** A new run of this chain's tip. */
+  /** A new run of this chain's tip, starting where the line ends now. */
   private run(width: number, pts: number[]): InkRun {
+    if (this.dash) {
+      const { pattern, offset } = this.dash;
+      return { width, pts, dash: { pattern, offset: offset + this.length } };
+    }
     return this.chisel ? { width, pts, chisel: true } : { width, pts };
   }
 
@@ -401,6 +437,32 @@ class RunChain {
   private step(): number {
     return Math.max(WIDTH_STEP_MIN, WIDTH_STEP * this.r);
   }
+}
+
+/**
+ * For each point of handwriting, how long the traced line is once it has
+ * arrived there, page px: up to halfway to the next point, which is as far as
+ * the curve is settled by it; the last is the whole line.
+ */
+export function tracedLengths(pts: readonly number[]): number[] {
+  const tracer = new InkTracer({ size: 1, thinning: 0 });
+  const out: number[] = [];
+  const n = Math.floor(pts.length / POINT_STRIDE);
+  for (let i = 0; i < n; i++) {
+    tracer.push(pts[i * POINT_STRIDE], pts[i * POINT_STRIDE + 1], 0.5);
+    if (i > 0) out.push(tracer.traced);
+  }
+  if (n > 0) {
+    // What the line still has to go: from the last midpoint to its end. A lift
+    // where the last move ended repeats that point, which the tracer skips.
+    const end = (n - 1) * POINT_STRIDE;
+    let last = 0;
+    for (let a = end - POINT_STRIDE; a >= 0 && last < SAME_POINT / 2; a -= POINT_STRIDE) {
+      last = Math.hypot(pts[end] - pts[a], pts[end + 1] - pts[a + 1]) / 2;
+    }
+    out.push(tracer.traced + last);
+  }
+  return out;
 }
 
 function midpoint(a: Dab, b: Dab): Dab {

@@ -16,7 +16,7 @@
  */
 
 import type { Command } from "./commands";
-import { type InkDocument, type Stroke, type Tool, pageById } from "./document";
+import { type InkDocument, type ShapeDash, type Stroke, type Tool, pageById } from "./document";
 import {
   type ShapeStyle,
   type StyleFields,
@@ -39,6 +39,8 @@ export interface InkStyle {
   tool: Tool;
   /** A calligraphy nib's angle, degrees; absent for a round nib. */
   nib?: number;
+  /** Handwriting written dashed or dotted; absent when solid, or taken from a shape. */
+  dash?: ShapeDash;
   /**
    * When it was taken from a shape: the shape's line style, and its fill
    * and corners where its kind has them. Absent when taken from handwriting.
@@ -51,6 +53,7 @@ export function inkStyleOf(stroke: Stroke): InkStyle {
   const style: InkStyle = { color: stroke.color, size: stroke.size, tool: stroke.tool };
   if (stroke.shape === undefined) {
     if (stroke.nib !== undefined) style.nib = stroke.nib;
+    if (stroke.dash !== undefined) style.dash = stroke.dash;
     return style;
   }
   const shape: ShapeStyle = { dash: stroke.dash ?? null };
@@ -67,6 +70,7 @@ function styleKey(style: InkStyle): string {
     style.size,
     style.tool,
     style.nib ?? null,
+    style.dash ?? null,
     style.shape ?? null,
   ]);
 }
@@ -107,7 +111,8 @@ function ownFillMode(fill: string, color: string): "soft" | "solid" | null {
 /**
  * Give `stroke` the look of `style`, in place, and say whether anything
  * changed. A shape takes the shape parts its kind has; a shape painted from
- * handwriting keeps its own line style, and a fill that was its own line
+ * handwriting keeps its own line style (and handwriting painted from a shape
+ * its own), and a fill that was its own line
  * colour follows the new colour. A nib is for handwriting only: a shape is
  * drawn at one width.
  */
@@ -123,6 +128,12 @@ export function paintInkStyle(stroke: Stroke, style: InkStyle): boolean {
   if (stroke.shape === undefined) {
     if (style.nib !== undefined) stroke.nib = style.nib;
     else delete stroke.nib;
+    if (!style.shape && stroke.dash !== style.dash) {
+      // A new line starts at a dash, not where a cut piece's old ones were.
+      delete stroke.dashFrom;
+      if (style.dash !== undefined) stroke.dash = style.dash;
+      else delete stroke.dash;
+    }
   } else if (style.shape) {
     applyShapeStyle(stroke, style.shape);
   } else if (ownFill) {
@@ -137,6 +148,7 @@ interface Saved {
   size: number;
   tool: Tool;
   nib?: number;
+  dashFrom?: number;
   shape: StyleFields;
 }
 
@@ -148,6 +160,7 @@ function savedOf(stroke: Stroke): Saved {
     shape: styleFieldsOf(stroke),
   };
   if (stroke.nib !== undefined) saved.nib = stroke.nib;
+  if (stroke.dashFrom !== undefined) saved.dashFrom = stroke.dashFrom;
   return saved;
 }
 
@@ -157,6 +170,8 @@ function restore(stroke: Stroke, saved: Saved): void {
   stroke.tool = saved.tool;
   if (saved.nib !== undefined) stroke.nib = saved.nib;
   else delete stroke.nib;
+  if (saved.dashFrom !== undefined) stroke.dashFrom = saved.dashFrom;
+  else delete stroke.dashFrom;
   restoreStyleFields(stroke, saved.shape);
 }
 

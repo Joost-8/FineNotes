@@ -10,6 +10,8 @@
 
 import { parseHexColor } from "./colors";
 import { storedRowOf } from "./pen-row";
+import type { ShapeDash } from "./document";
+import { readDash } from "./shape-style";
 import { SAVED_PEN_TYPES, type SavedPenType } from "./saved-pens";
 
 /** A pen type's ink: the colour in hand, its pill row's picked colours, and its width. */
@@ -23,6 +25,8 @@ export interface PenInk {
    * pen: such a pen takes the width in hand.
    */
   size?: number;
+  /** The pen writes a dashed or dotted line (discussion #604); absent: solid. Never the highlighter's. */
+  dash?: ShapeDash;
 }
 
 /** Every pen type's ink, as far as it has been used. */
@@ -41,6 +45,7 @@ function copyInk(ink: PenInk, color = ink.color): PenInk {
   const out: PenInk = { color };
   if (ink.colors) out.colors = [...ink.colors];
   if (ink.size !== undefined) out.size = ink.size;
+  if (ink.dash) out.dash = ink.dash;
   return out;
 }
 
@@ -57,13 +62,15 @@ export function penInksOf(raw: unknown): PenInks {
     if (!Object.prototype.hasOwnProperty.call(record, type)) continue;
     const entry = record[type];
     if (typeof entry !== "object" || entry === null) continue;
-    const { color, colors, size } = entry as Record<string, unknown>;
+    const { color, colors, size, dash } = entry as Record<string, unknown>;
     const parsed = typeof color === "string" ? parseHexColor(color) : null;
     if (!parsed) continue;
     const ink: PenInk = { color: parsed };
     if (Array.isArray(colors)) ink.colors = storedRowOf(colors);
     const width = sizeOf(size);
     if (width !== undefined) ink.size = width;
+    const line = type === "highlighter" ? undefined : readDash(dash);
+    if (line) ink.dash = line;
     out[type] = ink;
   }
   return out;
@@ -77,7 +84,8 @@ export function withPenInk(inks: PenInks, type: SavedPenType, ink: PenInk): PenI
 /**
  * The ink `type` writes with: its own if it has been used, else `current`
  * (the pen in hand's), except that a highlighter starts yellow. An own ink
- * saved without a width takes the width in hand.
+ * saved without a width takes the width in hand. A pen never used is solid,
+ * whatever the pen in hand draws.
  */
 export function penInkFor(inks: PenInks, type: SavedPenType, current: PenInk): PenInk {
   const own = inks[type];
@@ -86,7 +94,13 @@ export function penInkFor(inks: PenInks, type: SavedPenType, current: PenInk): P
     if (ink.size === undefined && current.size !== undefined) ink.size = current.size;
     return ink;
   }
-  return copyInk(current, type === "highlighter" ? FIRST_HIGHLIGHTER_COLOR : current.color);
+  const { dash: _, ...solid } = current;
+  return copyInk(solid, type === "highlighter" ? FIRST_HIGHLIGHTER_COLOR : current.color);
+}
+
+/** The pen `type` writes a dashed line with, if it does: never the highlighter. */
+export function penDashOf(inks: PenInks | undefined, type: SavedPenType): ShapeDash | undefined {
+  return type === "highlighter" ? undefined : inks?.[type]?.dash;
 }
 
 /**
