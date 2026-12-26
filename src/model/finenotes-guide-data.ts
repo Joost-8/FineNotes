@@ -235,7 +235,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     what: "What a double tap with one finger does: Fit to width (default), Nothing, Undo, Redo, Last tool, Pen, Highlighter, Eraser, Lasso, Text, Shapes, Hand or Stylus only on/off. Fit to width zooms to the page's width and back to the whole page. With a tool or Stylus only chosen, the same double tap goes back. It counts where nothing on the page takes the tap, such as a link or a picture.",
     where: "Settings › Writing › One-finger double tap",
     notes:
-      'While Stylus only is on, the double tap that turns it off needs one finger alone, with no hand on the screen and the pen away for a second and a half. Every other touch stays ignored. While "Draw with finger" is on, one finger writes, so it does nothing. Undo, Redo and the tools do nothing while the notebook is read-only.',
+      'Switching Stylus only needs the pen away from the screen for a second and a half; turning it off also needs one finger alone, with no hand on the screen. Every other touch stays ignored. While "Draw with finger" is on, one finger writes, so it does nothing. Undo, Redo and the tools do nothing while the notebook is read-only.',
     seen: "double tap zooms by accident, double tap does not zoom any more, cannot turn stylus only off with a tap",
     settings: ["oneFingerDoubleTap"],
     feature: "fingerTaps",

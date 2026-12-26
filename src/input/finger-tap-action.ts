@@ -7,7 +7,8 @@
  */
 
 import type { ActiveTool } from "../view/toolbar";
-import { SURE_TAP_PEN_QUIET_MS } from "./multi-finger-tap";
+import { PALM_CONTACT_PX, PEN_QUIET_MS } from "./finger-hold";
+import { type PlainTap, SURE_TAP_PEN_QUIET_MS } from "./multi-finger-tap";
 
 /** What a two-finger tap does, as the settings store it. */
 export const FINGER_TAP_ACTIONS = [
@@ -57,16 +58,24 @@ export function oneFingerTapActionOf(value: unknown): OneFingerTapAction {
 }
 
 /**
- * Whether a one-finger double tap counts, its first tap lifted at `t` and a
- * pen last on the glass at `pen`. Fitting the page costs nothing when it was
- * not meant; anything else must not come from the writing hand settling.
+ * Whether a one-finger double tap counts: `first` and `second` its taps as they
+ * lifted, `pen` when a pen was last on the glass and when it was last seen,
+ * hovering included. Fitting the page costs nothing when it was not meant;
+ * anything else must not come from the writing hand, so no palm and not just
+ * after the pen. Switching Stylus only waits as long as it does while the mode
+ * is on (`stylus-only-tap.ts`): a block being zoomed takes fingers in the mode.
  */
 export function oneFingerTapCounts(
   action: OneFingerTapAction,
-  t: number,
-  pen: number | null,
+  first: PlainTap,
+  second: PlainTap,
+  pen: { touch: number | null; seen: number | null },
 ): boolean {
-  return action === "fit" || pen === null || t - pen >= SURE_TAP_PEN_QUIET_MS;
+  if (action === "fit") return true;
+  if (Math.max(first.contact ?? 0, second.contact ?? 0) > PALM_CONTACT_PX) return false;
+  const [last, quiet] =
+    action === "stylus" ? [pen.seen, PEN_QUIET_MS] : [pen.touch, SURE_TAP_PEN_QUIET_MS];
+  return last === null || first.t - last >= quiet;
 }
 
 /**

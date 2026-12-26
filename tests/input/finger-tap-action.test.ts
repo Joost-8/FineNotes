@@ -63,10 +63,21 @@ describe("finger tap actions", () => {
   });
 
   it("takes no one-finger double tap but a fit from a hand settling after the pen", () => {
-    expect(oneFingerTapCounts("fit", 1000, 900)).toBe(true);
-    expect(oneFingerTapCounts("eraser", 1000, 900)).toBe(false);
-    expect(oneFingerTapCounts("eraser", 1000, 1100)).toBe(false);
-    expect(oneFingerTapCounts("eraser", 1600, 900)).toBe(true);
-    expect(oneFingerTapCounts("undo", 1000, null)).toBe(true);
+    const tap = (t: number, contact = 30) => ({ x: 0, y: 0, t, contact });
+    const counts = (
+      action: Parameters<typeof oneFingerTapCounts>[0],
+      touch: number | null,
+      seen = touch,
+      wide = 30,
+    ): boolean => oneFingerTapCounts(action, tap(5000), tap(5200, wide), { touch, seen });
+    expect(counts("fit", 4900, 4900, 200)).toBe(true);
+    expect(counts("undo", null)).toBe(true);
+    expect(counts("eraser", 4900)).toBe(false);
+    expect(counts("eraser", 5100)).toBe(false);
+    expect(counts("eraser", 4400, 4900)).toBe(true);
+    expect(counts("undo", null, null, 120)).toBe(false);
+    // Stylus only waits for a hovering pen too, and longer.
+    expect(counts("stylus", 3000, 4400)).toBe(false);
+    expect(counts("stylus", 3000, 3400)).toBe(true);
   });
 });

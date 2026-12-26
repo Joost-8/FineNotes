@@ -3000,7 +3000,7 @@ export class InkSurface {
   /** Whether a host set an image painter: without one, pictures are neither drawn nor pasted. */
   private imagesShown = false;
   /** A finger went down and could still turn out to be a tap. */
-  private fingerTap: { x: number; y: number; t: number } | null = null;
+  private fingerTap: { x: number; y: number; t: number; contact: number } | null = null;
   /** What paints page backdrops (`setBackdropPainter`), for `paintPaperSample` too. */
   private backdropPainter: BackdropPainter | null = null;
   /** Where a waiting sticky note goes on the next tap (`armStickyNote`). */
@@ -3626,7 +3626,9 @@ export class InkSurface {
         lastPenTouch: () => this.lastPen("lastPenTouch"),
         lastPenSeen: () => this.lastPenAt(),
         stylusOnlyTap: ({ target }) =>
-          this.callbacks.oneFingerDoubleTap?.() === "stylus" && !this.onPageControl(target),
+          this.callbacks.oneFingerDoubleTap?.() === "stylus" &&
+          this.touchCount === 0 && // As the touch events count them, before this one.
+          !this.onPageControl(target),
       },
     );
     input.attach();
@@ -6986,10 +6988,11 @@ export class InkSurface {
       // Past the point where letting go opens the overview, the pill says so
       // with the overview's symbol instead of a percentage.
       if (!this.pinchOverviewArmed) {
-        this.zoomReadoutEl.removeClass("is-overview");
+        this.zoomReadoutEl.removeClasses(["is-overview", "is-word"]);
         this.zoomReadoutEl.setText(`${zoomPercent(this.scale)}%`);
       } else if (!this.zoomReadoutEl.hasClass("is-overview")) {
         this.zoomReadoutEl.empty();
+        this.zoomReadoutEl.removeClass("is-word");
         setIcon(this.zoomReadoutEl, "layout-grid");
         this.zoomReadoutEl.addClass("is-overview");
       }
@@ -9801,7 +9804,7 @@ export class InkSurface {
         this.fingerTap =
           this.penPanning || this.scroller.isAnimating || this.rowSettle || this.handHeld
             ? null
-            : { x, y, t };
+            : { x, y, t, contact: 0 };
         if (this.fingerTap && !this.lasso) {
           this.readTextUnder(x, y);
           this.fingerHold.begin(x, y, t);
@@ -9913,7 +9916,7 @@ export class InkSurface {
         this.turnHeldPage(edgeTurn);
       }
       this.requestFrame();
-      if (tap && t - tap.t <= FINGER_TAP_MS) this.onFingerTap(tap.x, tap.y);
+      if (tap && t - tap.t <= FINGER_TAP_MS) this.onFingerTap(tap.x, tap.y, tap.contact);
     },
     // Only a landing pen voids a finger gesture.
     onPanCancel: () => {
@@ -10026,6 +10029,8 @@ export class InkSurface {
     onMultiTap: (fingers, count) => this.multiTap(fingers, count),
     onStylusOnlyTap: () => this.fingerAction("stylus"),
     onFingerContact: (width, height) => {
+      const tap = this.fingerTap;
+      if (tap) tap.contact = Math.max(tap.contact, width || 0, height || 0);
       if (this.fingerHold.active) this.fingerHold.noteContact(width, height);
     },
     // WebKit's own long press may end a finger held still before the press
@@ -10101,6 +10106,7 @@ export class InkSurface {
   private flashReadout(text: string, holdMs = READOUT_WORD_HOLD_MS): void {
     this.zoomReadoutEl.removeClass("is-overview");
     this.zoomReadoutEl.setText(text);
+    this.zoomReadoutEl.addClass("is-word");
     this.zoomReadoutEl.removeClass("is-idle");
     this.chromeUntil.zoom = now() + holdMs;
     if (!this.chromeTimer) this.chromeTimer = window.setTimeout(this.fadeChrome, holdMs);
@@ -21954,17 +21960,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * (`fingerPicksShape`, `fingerPicksPicture`) — fingers never draw. While audio replay is open, a tap on ink goes to
    * it first, whatever the tool.
    */
-  private onFingerTap(clientX: number, clientY: number): void {
+  private onFingerTap(clientX: number, clientY: number, contact = 0): void {
     if (this.lasso || this.imageDrag || this.groupDrag) return;
     if (this.stickyPlace && this.placeStickyAt(clientX, clientY)) return;
     if (this.fingerOpensFoldedNote(clientX, clientY)) return;
     // A second tap close after one that did nothing: a double tap (`fingerAction`).
-    const plain = { x: clientX, y: clientY, t: now() };
+    const plain = { x: clientX, y: clientY, t: now(), contact };
     const first = this.plainTap;
     this.plainTap = null;
     if (first && pairsAsDoubleTap(first, plain)) {
       const action = this.callbacks.oneFingerDoubleTap?.() ?? "fit";
-      if (oneFingerTapCounts(action, first.t, this.lastPen("lastPenTouch")))
+      const pen = { touch: this.lastPen("lastPenTouch"), seen: this.lastPenAt() };
+      if (oneFingerTapCounts(action, first, plain, pen))
         this.fingerAction(action, clientX, clientY);
       return;
     }

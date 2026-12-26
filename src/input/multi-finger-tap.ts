@@ -285,6 +285,8 @@ export interface PlainTap {
   x: number;
   y: number;
   t: number;
+  /** The contact's larger side, CSS px; 0 or absent where unknown. */
+  contact?: number;
 }
 
 /**

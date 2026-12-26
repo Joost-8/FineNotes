@@ -142,6 +142,7 @@ describe("the undo notice", () => {
     Object.assign(s, {
       zoomOnDoubleTap: zoom,
       lastPen: () => pen,
+      lastPenAt: () => pen,
       callbacks: {
         oneFingerDoubleTap: () => action,
         toggleStylusOnly: () => on,
@@ -168,7 +169,9 @@ describe("the undo notice", () => {
     on = null;
     twice();
     expect(s.flashReadout).toHaveBeenLastCalledWith("Stylus only is not on the toolbar here");
-    // The hand settling after the pen changes nothing.
+    // A palm's bump, or the hand settling after the pen, changes nothing.
+    s.plainTap = { x: 5, y: 5, t: performance.now() - 200 };
+    run(s, "onFingerTap", 10, 10, 120);
     pen = performance.now();
     twice();
     expect(s.flashReadout).toHaveBeenCalledTimes(3);
