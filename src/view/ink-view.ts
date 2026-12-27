@@ -9385,6 +9385,7 @@ export class InkView extends TextFileView {
       deviceScale: () => winOf(this.contentEl).devicePixelRatio || 1,
       usePressure: this.settings.pressureWidth,
       highlighterAlpha: this.settings.highlighterAlpha,
+      textHeight: (text) => this.textHeight(text),
       apply: (command) => {
         if (!this.surface || this.isProtected()) return;
         this.surface.applyCommand(command);

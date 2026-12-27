@@ -12,6 +12,7 @@ import { type BackdropPainter, renderPageThumbnail } from "../canvas/renderer";
 import type { InkDocument, Page, PageGeometry } from "../model/document";
 import {
   ResizeImportedPage,
+  type TextHeight,
   isImportedPage,
   otherPagesSize,
   resizeStep,
@@ -29,10 +30,10 @@ export interface CurrentPageHost {
 }
 
 /** `page` at `size`, as a copy; the page itself where that changes nothing. */
-function resizedCopy(page: Page, size: PageGeometry | null): Page {
+function resizedCopy(page: Page, size: PageGeometry | null, textHeight: TextHeight): Page {
   if (!size || !resizeStep(page, size)) return page;
   const copy = structuredClone(page);
-  new ResizeImportedPage(copy, size, marginSpacing(copy)).apply({
+  new ResizeImportedPage(copy, size, marginSpacing(copy), textHeight).apply({
     pages: [copy],
   } as unknown as InkDocument);
   return copy;
@@ -47,6 +48,8 @@ export function currentPageHost(
     deviceScale: () => number;
     usePressure: boolean;
     highlighterAlpha: number;
+    /** A text box's height as the page paints it (`canvas/renderer`'s `paintedTextHeight`). */
+    textHeight: TextHeight;
     apply: (command: ResizeImportedPage) => void;
   },
 ): CurrentPageHost | undefined {
@@ -56,7 +59,7 @@ export function currentPageHost(
     paint: (canvas, size, cssWidth) => {
       renderPageThumbnail(
         canvas,
-        resizedCopy(page, size),
+        resizedCopy(page, size, options.textHeight),
         options.painter,
         cssWidth,
         options.deviceScale(),
@@ -65,7 +68,7 @@ export function currentPageHost(
     },
     onResize: (size) => {
       if (resizeStep(page, size)) {
-        options.apply(new ResizeImportedPage(page, size, marginSpacing(page)));
+        options.apply(new ResizeImportedPage(page, size, marginSpacing(page), options.textHeight));
       }
     },
   };

@@ -20,6 +20,7 @@ function notebook() {
     deviceScale: () => 1,
     usePressure: false,
     highlighterAlpha: 0.4,
+    textHeight: () => 40,
     apply,
   });
   return { doc, scan, host, apply };

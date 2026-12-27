@@ -359,6 +359,52 @@ describe("ResizeImportedPage", () => {
     expect(widthsOnA4(note.doc, note.page, WIDE)).toEqual([1024, 1024, 1024, 1024]);
   });
 
+  it("does not shrink the import over text that is all on it, however long", () => {
+    const { doc, page } = slide();
+    page.textBoxes = [
+      { id: "t", x: 60, y: 610, w: 1100, ...line, fontSize: 40, text: "Long. ".repeat(300) },
+    ];
+    // As the view measures it: its lines wrap to just above the slide's foot.
+    const height = (box: { w: number }): number => 400 * (box.w / 1100);
+    const to = (size: Page["geometry"]): void =>
+      new ResizeImportedPage(page, size, null, height).apply(doc);
+    for (let i = 0; i < 3; i++) {
+      to(A4);
+      expect(hasOnlyStrips(page)).toBe(true);
+      to({ width: 1820, height: 1024 });
+      expect(page.backdrop.frame).toBeUndefined();
+    }
+  });
+
+  it("keeps text typed in a strip on the page by its measured height", () => {
+    const { doc, page } = slide();
+    resize(doc, page, A4);
+    page.textBoxes = [{ id: "t", x: 60, y: 1050, w: 500, ...line, text: "字".repeat(200) }];
+    const height = (box: { w: number }): number => 275 * (box.w / 500);
+    new ResizeImportedPage(page, WIDE, null, height).apply(doc);
+    const [text] = page.textBoxes;
+    expect(text.y + height(text)).toBeLessThanOrEqual(WIDE.height + 0.01);
+  });
+
+  it("does not shrink the import over a table beside its edge", () => {
+    const { doc, page } = slide();
+    page.geometry = { ...A4 };
+    page.tables = [
+      {
+        id: "a",
+        x: 444,
+        y: 100,
+        cols: [180, 180, 180],
+        rows: [40],
+        cells: [["a", "b", "c"]],
+        color: "#000",
+        size: 1,
+        fontSize: 18,
+      } as NonNullable<Page["tables"]>[number],
+    ];
+    expect(widthsOnA4(doc, page, sizeGeometry("a5", true))).toEqual([1024, 1024, 1024, 1024]);
+  });
+
   it("does not shrink the import again and again over a note written in a strip", () => {
     const { doc, page } = slide();
     resize(doc, page, A4);
