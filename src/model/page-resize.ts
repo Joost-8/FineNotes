@@ -28,12 +28,15 @@ import { isCoverRuling, pdfFrameOf } from "./document";
 import {
   MARGIN_HAIR as HAIR,
   type PageMargin,
-  marginFloor,
+  type Span,
+  listOf,
   marginOf,
   marginSpacingOf,
+  spanOf,
 } from "./page-margin";
+import { fitRoom } from "../canvas/text-layout";
 import { MAX_CONNECTOR_WIDTH } from "./connectors";
-import { isFolded } from "./sticky-notes";
+import { foldedFrame, isFolded } from "./sticky-notes";
 import { ScaleElements, TranslateElements } from "./selection-commands";
 import { tableScaleRange } from "./table";
 import {
@@ -69,22 +72,79 @@ export function isImportedPage(page: Pick<Page, "backdrop" | "board">): boolean 
   return page.backdrop.kind === "pdf" && page.board !== true;
 }
 
+/** What reaches less than this past the import's edge, a share of its longer side, is no writing in the strip. */
+const POKE = 0.01;
+
 /**
- * How far everything on `page` reaches into its margins, page px: what
- * {@link marginFloor} counts, and the points pinned there (comments, section
- * marks, regions).
+ * What a text box covers, for {@link reachOf}: turned with the page, and
+ * without the room `page-margin.ts` adds to its estimate, which does not
+ * scale with the page and would be taken for something written in a strip.
+ */
+function textSpan(box: TextBoxElement): Span | null {
+  const span = spanOf("textBoxes", box);
+  if (!span) return null;
+  const inset = 2 * (box.padding ?? 0);
+  const h = box.h && box.h > 0 ? box.h : (span.maxY - span.minY - 16 - inset) / 1.2 + inset;
+  const cos = Math.cos(box.rotation ?? 0);
+  const sin = Math.sin(box.rotation ?? 0);
+  const xs = [0, box.w * cos, -h * sin, box.w * cos - h * sin];
+  const ys = [0, box.w * sin, h * cos, box.w * sin + h * cos];
+  return {
+    minX: box.x + Math.min(...xs),
+    maxX: box.x + Math.max(...xs),
+    minY: box.y + Math.min(...ys),
+    maxY: box.y + Math.max(...ys),
+  };
+}
+
+/** What each thing seen on `page` covers, page px: a folded note its icon, and nothing for what is on it. */
+function spansOf(page: Page): Span[] {
+  const folded = new Set(page.images.filter(isFolded).map((note) => note.id));
+  const spans: Span[] = [];
+  const add = (span: Span | null): void => void (span && spans.push(span));
+  const box = (x: number, y: number, w = 0, h = 0): Span => ({
+    minX: x,
+    maxX: x + w,
+    minY: y,
+    maxY: y + h,
+  });
+  for (const stroke of page.strokes) {
+    if (!folded.has(stroke.onSticky ?? "")) add(spanOf("strokes", stroke));
+  }
+  for (const image of page.images) {
+    const icon = isFolded(image) ? foldedFrame(image) : null;
+    add(icon ? box(icon.x, icon.y, icon.w, icon.h) : spanOf("images", image));
+  }
+  for (const text of page.textBoxes) if (!folded.has(text.onSticky ?? "")) add(textSpan(text));
+  for (const kind of ["tables", "graphs", "equations"] as const) {
+    for (const element of listOf(page, kind)) add(spanOf(kind, element));
+  }
+  for (const { x, y } of page.comments ?? []) add(box(x, y));
+  for (const { x, y } of page.sections ?? []) add(box(x, y));
+  for (const { x, y, w, h } of page.regions ?? []) add(box(x, y, w, h));
+  return spans;
+}
+
+/**
+ * How far what is on `page` reaches into its margins, page px. Something on
+ * the import that pokes a hair over its edge ({@link POKE}) does not count.
  */
 function reachOf(page: Page, frame: Box): PageMargin {
-  const reach = { ...marginFloor(page) };
-  const take = (x0: number, y0: number, x1: number, y1: number): void => {
-    reach.left = Math.max(reach.left, frame.x - x0);
-    reach.top = Math.max(reach.top, frame.y - y0);
-    reach.right = Math.max(reach.right, x1 - frame.x - frame.width);
-    reach.bottom = Math.max(reach.bottom, y1 - frame.y - frame.height);
+  const reach = { left: 0, right: 0, top: 0, bottom: 0 };
+  const hair = POKE * Math.max(frame.width, frame.height);
+  const take = (side: keyof PageMargin, near: number, far: number): void => {
+    // `near` over the edge too: it lies wholly in the strip.
+    if (far > hair || near > 0) reach[side] = Math.max(reach[side], far);
   };
-  for (const { x, y } of page.comments ?? []) take(x, y, x, y);
-  for (const { x, y } of page.sections ?? []) take(x, y, x, y);
-  for (const { x, y, w, h } of page.regions ?? []) take(x, y, x + w, y + h);
+  const right = frame.x + frame.width;
+  const foot = frame.y + frame.height;
+  for (const { minX, maxX, minY, maxY } of spansOf(page)) {
+    take("left", frame.x - maxX, frame.x - minX);
+    take("right", minX - right, maxX - right);
+    take("top", frame.y - maxY, frame.y - minY);
+    // Ink running past the page's foot over a join belongs to the next page.
+    take("bottom", minY - foot, Math.min(maxY, page.geometry.height) - foot);
+  }
   return reach;
 }
 
@@ -105,9 +165,12 @@ export function resizeBox(page: Page): Box {
   const reach = reachOf(page, pdfFrameOf(page.backdrop, page.geometry));
   const x = Math.max(0, Math.min(margin.left - reach.left, margin.right - reach.right));
   const y = Math.max(0, Math.min(margin.top - reach.top, margin.bottom - reach.bottom));
-  // A change of size leaves strips along one axis only; room on all four sides is the user's own.
-  if (x > 0 && y > 0) return whole;
-  return { x, y, width: width - 2 * x, height: height - 2 * y };
+  // A change of size leaves strips along one axis: the wider. Room along the
+  // other is the user's own, or a rounding. Keeping the strips as well would
+  // make the import smaller at every change.
+  return x >= y
+    ? { x, y: 0, width: width - 2 * x, height }
+    : { x: 0, y, width, height: height - 2 * y };
 }
 
 /** Where everything on `page` goes on a page of `size`: scaled to fit, centred. */
@@ -186,14 +249,17 @@ interface Region {
 /**
  * After `box` was scaled by `k`: keep it as the loader would, and readable.
  * Text stops at its smallest size; its box is then wider than in proportion,
- * so it wraps at the same words, as far as `right` (the edge of the page, or
- * of the note it is on).
+ * so it wraps at the same words, as far as there is `room` for it, and as
+ * much taller where it has a height of its own, or its last lines are cut off.
  */
-function settleText(box: TextBoxElement, was: TextBoxElement, k: number, right: number): void {
-  if (box.onShape === undefined && !box.rotation && was.fontSize > 0) {
+function settleText(box: TextBoxElement, was: TextBoxElement, k: number, room: number): void {
+  if (box.onShape === undefined && was.fontSize > 0) {
     const by = box.fontSize / was.fontSize;
     // One decimal of a font size is not a limit reached.
-    if (by > k * 1.02) box.w = Math.max(box.w, Math.min(was.w * by, right - box.x));
+    if (by > k * 1.02) {
+      box.w = Math.max(box.w, Math.min(was.w * by, room));
+      if (box.h !== undefined && was.h !== undefined) box.h = Math.max(box.h, was.h * by);
+    }
   }
   if (!box.fit) box.w = Math.max(box.w, Math.min(was.w, MIN_TEXT_BOX_WIDTH));
   if (box.h !== undefined) box.h = Math.max(box.h, MIN_TEXT_BOX_HEIGHT);
@@ -204,6 +270,14 @@ function settleText(box: TextBoxElement, was: TextBoxElement, k: number, right: 
   // The room inside the box too, or its text would wrap at other words.
   if (box.padding) box.padding = Math.min(MAX_TEXT_PADDING, box.padding * k);
 }
+
+/** How wide `box` can be from its corner, along its own top edge, before it leaves `area`. */
+const roomIn = (box: TextBoxElement, area: Box): number =>
+  fitRoom(
+    { x: box.x - area.x, y: box.y - area.y, rotation: box.rotation },
+    area.width,
+    area.height,
+  );
 
 /** The size asked for, when it changes `page`; null where it is that size already. */
 export function resizeStep(page: Page, size: PageGeometry): PageGeometry | null {
@@ -254,6 +328,7 @@ export class ResizeImportedPage implements Command {
       connectors: [],
     };
     this.done = done;
+    const from = pdfFrameOf(page.backdrop, page.geometry);
     const backdrop = fittedBackdrop(page, size, fit, marginSpacingOf(page) ?? this.pitch);
 
     // A copy of a neighbour's element over a join is made again from its owner.
@@ -295,12 +370,22 @@ export class ResizeImportedPage implements Command {
       const none = { strokes: [], images: [], textBoxes: [] };
       run(moveBy(page.id, { ...none, tables: [table] }, by, x * (k - by) + dx, y * (k - by) + dy));
     }
+    const sheet = { x: 0, y: 0, width: size.width, height: size.height };
+    const onto = pdfFrameOf(backdrop, size);
     for (const { box, was } of boxes) {
       const note = page.images.find((image) => image.sticky && image.id === box.onSticky);
       // A folded note keeps its size, and so does what is on it.
       if (note && isFolded(note)) continue;
       if (box.padding) done.paddings.push({ box, padding: box.padding });
-      settleText(box, was, k, note && !note.rotation ? note.x + note.w : size.width);
+      // A note's text lies in the note's own space, before it is turned. Text
+      // on the import stays on it: in a strip it would count as written there.
+      const onImport = roomIn(was, from) >= was.w - HAIR;
+      settleText(
+        box,
+        was,
+        k,
+        note ? note.x + note.w - box.x : roomIn(box, onImport ? onto : sheet),
+      );
     }
     for (const item of [...(page.comments ?? []), ...(page.sections ?? [])]) {
       done.points.push({ item, x: item.x, y: item.y });

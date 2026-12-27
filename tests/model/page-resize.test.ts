@@ -308,6 +308,98 @@ describe("ResizeImportedPage", () => {
     expect(free.w).toBeCloseTo(400 * (12 / 16), 6);
   });
 
+  /** Back and forth between two sizes; the import's width on A4 each time. */
+  function widthsOnA4(doc: InkDocument, page: Page, other: Page["geometry"]): number[] {
+    return [1, 2, 3, 4].map(() => {
+      resize(doc, page, A4);
+      const width = page.backdrop.frame?.width ?? page.geometry.width;
+      expect(hasOnlyStrips(page) || !page.backdrop.frame).toBe(true);
+      resize(doc, page, other);
+      return Math.round(width);
+    });
+  }
+  const line = { text: "One line", color: "#000", fontSize: 22 };
+
+  it("does not shrink the import over what is at its edge", () => {
+    const slideSize = { width: 1820, height: 1024 };
+    const foot = slide();
+    foot.page.textBoxes = [{ id: "t", x: 100, y: 975, w: 400, ...line }];
+    expect(widthsOnA4(foot.doc, foot.page, slideSize)).toEqual([1024, 1024, 1024, 1024]);
+
+    const ink = slide();
+    ink.page.strokes = [
+      { id: "s", color: "#000", size: 6, tool: "pen", pts: [50, 900, 1, 60, 1022, 1] },
+    ];
+    expect(widthsOnA4(ink.doc, ink.page, slideSize)).toEqual([1024, 1024, 1024, 1024]);
+  });
+
+  it("does not shrink the import over small text or a folded note beside its edge", () => {
+    const small = slide();
+    small.page.geometry = { ...A4 };
+    resize(small.doc, small.page, WIDE);
+    resize(small.doc, small.page, A4);
+    small.page.textBoxes = [{ id: "t", x: 500, y: 300, w: 500, ...line, fontSize: 14 }];
+    resize(small.doc, small.page, WIDE);
+    expect(widthsOnA4(small.doc, small.page, WIDE)).toEqual([1024, 1024, 1024, 1024]);
+
+    const note = slide();
+    note.page.geometry = { ...A4 };
+    note.page.images = [
+      {
+        id: "n",
+        path: "",
+        x: 780,
+        y: 200,
+        w: 240,
+        h: 240,
+        sticky: { color: "#fe8", folded: true },
+      },
+    ] as unknown as Page["images"];
+    resize(note.doc, note.page, WIDE);
+    expect(widthsOnA4(note.doc, note.page, WIDE)).toEqual([1024, 1024, 1024, 1024]);
+  });
+
+  it("does not shrink the import again and again over a note written in a strip", () => {
+    const { doc, page } = slide();
+    resize(doc, page, A4);
+    page.strokes = [{ id: "s", color: "#000", size: 4, tool: "pen", pts: [300, 1200, 1] }];
+    for (let i = 0; i < 4; i++) {
+      resize(doc, page, { width: 1820, height: 1024 });
+      expect(page.strokes[0].pts[1]).toBeLessThan(1024);
+      resize(doc, page, A4);
+      expect(page.backdrop.frame?.width).toBeCloseTo(1024, 0);
+    }
+  });
+
+  it("makes a text box with its own height taller with its text", () => {
+    const { doc, page } = slide();
+    page.textBoxes = [{ id: "t", x: 100, y: 100, w: 400, h: 100, ...line, fontSize: 16 }];
+    resize(doc, page, A4);
+    expect(page.textBoxes[0]).toMatchObject({ fontSize: 12, w: 300, h: 75 });
+  });
+
+  it("keeps small text on a rotated page wrapping at the same words, and on its note", () => {
+    const { doc, page } = slide();
+    page.geometry = { ...A4 };
+    page.images = [
+      { id: "n", path: "", x: 100, y: 700, w: 240, h: 240, sticky: { color: "#fe8" } },
+    ] as unknown as Page["images"];
+    page.textBoxes = [
+      { id: "t", x: 100, y: 100, w: 400, ...line, fontSize: 14 },
+      { id: "u", x: 112, y: 712, w: 216, ...line, fontSize: 14, onSticky: "n" },
+    ];
+    new TurnPage(page.id).apply(doc);
+    const before = structuredClone(doc);
+    const history = new History();
+    history.push(doc, new ResizeImportedPage(page, A4));
+    const [free, noted] = page.textBoxes;
+    expect(free.w).toBeCloseTo(400 * (12 / 14), 4);
+    const [note] = page.images;
+    expect(noted.x + noted.w).toBeLessThanOrEqual(note.x + note.w + 0.01);
+    history.undo(doc);
+    expect(doc).toEqual(before);
+  });
+
   it("scales text in a shape with the shape", () => {
     const { doc, page } = slide();
     page.textBoxes = [
