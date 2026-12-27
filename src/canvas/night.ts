@@ -17,9 +17,17 @@
  * an orange: lightness 0.6–0.75 on white) in the dull middle of the night
  * band, and they read as dark red and olive. The curve lifts them, while
  * still mapping white to the paper and black to the ink and keeping every
- * colour's order: lighter by day is darker at night, without exception.
+ * colour's order: of one hue, lighter by day is darker at night.
  * Black starts at {@link INK_BLACK_L}, the default pen's soft black
  * (`#1a1a1a`): ink that dark is shown at the full night ink, not a grey.
+ * A strong colour that loses its strength up there is then drawn part of the
+ * way back down, toward the lightness its hue is most vivid at
+ * ({@link vividLightness}): inverted alone, a blue title came out pastel and a
+ * dark red pink. Part of the way, so navy is still told from blue, and ink
+ * still reads on a tinted note, which is lighter than the paper; the pens
+ * whose colour survives are not moved. It never goes under
+ * {@link VIVID_CONTRAST} against the paper, and a colour that is light by day
+ * (a yellow fill) is left dim, so the writing on it still reads.
  * So ink that matched its paper still matches it, which is the answer to
  * white ink: on white paper it is a correction ink, the colour of the
  * paper, and at night it is shown the colour of the dark paper.
@@ -28,7 +36,7 @@
  * exactly as it is, ink and all: it is a night page already, and inverting
  * it would turn its light writing dark on dark ({@link paperFlips}).
  *
- * PURE: no DOM, no Obsidian. The one canvas routine, {@link invertPdfArea},
+ * PURE: no DOM, no Obsidian. The canvas routine, {@link invertPdfArea},
  * only issues draw calls on a context it is handed.
  */
 
@@ -48,6 +56,17 @@ export const NIGHT_GAMMA = 0.6;
  * {@link NIGHT_INK_L}.
  */
 export const INK_BLACK_L = 0.22;
+
+/**
+ * WCAG contrast a strong colour keeps against {@link NIGHT_PAPER} when it is
+ * drawn back toward its vivid lightness: more than the 4.5 asked of text, as
+ * what it is written on may be a tinted box.
+ */
+export const VIVID_CONTRAST = 5.5;
+/** The OKLCH chroma a colour must lose to be drawn back the full {@link VIVID_PULL}. */
+const VIVID_LOSS = 0.1;
+/** How much of the way to its vivid lightness a colour is drawn back at most. */
+const VIVID_PULL = 0.7;
 
 /** Highlighter ink is multiplied into light paper, and screened onto dark. */
 export const DAY_HIGHLIGHTER_BLEND = "multiply";
@@ -166,8 +185,38 @@ function linearOf({ l, c, h }: Oklch): [number, number, number] {
   ];
 }
 
-function inGamut(rgb: readonly number[]): boolean {
-  return rgb.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
+/** The most chroma, up to the colour's own, the screen can show at its lightness and hue. */
+function shownChroma({ l, c, h }: Oklch): number {
+  // `linearOf` written out, and checked channel by channel: a page's table asks this for tens
+  // of thousands of colours at once, and arrays made that a visible wait.
+  const cos = Math.cos(h);
+  const sin = Math.sin(h);
+  const kl = 0.3963377774 * cos + 0.2158037573 * sin;
+  const km = -0.1055613458 * cos - 0.0638541728 * sin;
+  const ks = -0.0894841775 * cos - 1.291485548 * sin;
+  const fits = (chroma: number): boolean => {
+    const x = l + kl * chroma;
+    const y = l + km * chroma;
+    const z = l + ks * chroma;
+    const l_ = x * x * x;
+    const m_ = y * y * y;
+    const s_ = z * z * z;
+    const r = 4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_;
+    if (r < -1e-4 || r > 1.0001) return false;
+    const g = -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_;
+    if (g < -1e-4 || g > 1.0001) return false;
+    const b = -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_;
+    return b >= -1e-4 && b <= 1.0001;
+  };
+  if (fits(c)) return c;
+  let lo = 0;
+  let hi = c;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    if (fits(mid)) lo = mid;
+    else hi = mid;
+  }
+  return lo;
 }
 
 /**
@@ -175,18 +224,9 @@ function inGamut(rgb: readonly number[]): boolean {
  * loses chroma until it can, never lightness, which carries the contrast.
  */
 function fromOklch(color: Oklch, a: number): Rgba {
-  let rgb = linearOf(color);
-  if (!inGamut(rgb)) {
-    let lo = 0;
-    let hi = color.c;
-    for (let i = 0; i < 24; i++) {
-      const mid = (lo + hi) / 2;
-      if (inGamut(linearOf({ ...color, c: mid }))) lo = mid;
-      else hi = mid;
-    }
-    rgb = linearOf({ ...color, c: lo });
-  }
-  const [r, g, b] = rgb.map((v) => fromLinear(Math.max(0, Math.min(1, v))));
+  const [r, g, b] = linearOf({ ...color, c: shownChroma(color) }).map((v) =>
+    fromLinear(Math.max(0, Math.min(1, v))),
+  );
   return { r, g, b, a };
 }
 
@@ -207,6 +247,70 @@ export function lightnessOf(color: string): number | null {
 export function nightLightness(l: number): number {
   const t = Math.max(0, Math.min(1, (l - INK_BLACK_L) / (1 - INK_BLACK_L)));
   return NIGHT_PAPER_L + (NIGHT_INK_L - NIGHT_PAPER_L) * (1 - t) ** NIGHT_GAMMA;
+}
+
+/** WCAG contrast against the night paper of the strongest colour of this hue at lightness `l`. */
+function vividContrast(l: number, h: number): number {
+  const [r, g, b] = linearOf({ l, h, c: shownChroma({ l, h, c: 0.4 }) });
+  // OKLab's lightness of a grey is the cube root of its luminance.
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) / (NIGHT_PAPER_L ** 3 + 0.05);
+}
+
+const vivid = new Map<number, number>();
+const DEGREES = 180 / Math.PI;
+/** Degrees between the hues {@link vividLightness} works out; it reads between them. */
+const HUE_STEP = 5;
+
+function vividAtDegree(degree: number): number {
+  const known = vivid.get(degree);
+  if (known !== undefined) return known;
+  const h = degree / DEGREES;
+  // Chroma rises to one peak and falls: a ternary search finds it.
+  let lo = NIGHT_PAPER_L;
+  let hi = 1;
+  for (let i = 0; i < 14; i++) {
+    const a = lo + (hi - lo) / 3;
+    const b = hi - (hi - lo) / 3;
+    if (shownChroma({ l: a, h, c: 0.4 }) < shownChroma({ l: b, h, c: 0.4 })) lo = a;
+    else hi = b;
+  }
+  const peak = (lo + hi) / 2;
+  lo = NIGHT_PAPER_L;
+  hi = NIGHT_INK_L;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    if (vividContrast(mid, h) < VIVID_CONTRAST) lo = mid;
+    else hi = mid;
+  }
+  const value = Math.min(NIGHT_INK_L, Math.max(peak, hi));
+  vivid.set(degree, value);
+  return value;
+}
+
+/**
+ * The lightness a strong colour of hue `h` (radians) is shown at on dark
+ * paper: where the screen can show most of its colour, or, when that is too
+ * dark to read there (blue, violet, red), where it reaches
+ * {@link VIVID_CONTRAST}.
+ */
+export function vividLightness(h: number): number {
+  const degree = (((h * DEGREES) % 360) + 360) % 360;
+  const at = Math.floor(degree / HUE_STEP) * HUE_STEP;
+  const from = vividAtDegree(at % 360);
+  return from + ((vividAtDegree((at + HUE_STEP) % 360) - from) * (degree - at)) / HUE_STEP;
+}
+
+/**
+ * A day colour shown at night lightness `l`, drawn back toward
+ * {@link vividLightness} by as much as it would come out paler than by day.
+ * Only ever down: a colour already dimmer than that stays where it is.
+ */
+function shownAt(day: Oklch, l: number, alpha: number): Rgba {
+  // A smooth start: a scan's near-greys and a page's own tint are left alone.
+  const part = Math.min(1, (day.c - shownChroma({ ...day, l })) / VIVID_LOSS);
+  const share = VIVID_PULL * part * part * (3 - 2 * part);
+  const goal = share > 0 ? vividLightness(day.h) : l;
+  return fromOklch({ ...day, l: l > goal ? l + (goal - l) * share : l }, alpha);
 }
 
 /**
@@ -252,15 +356,15 @@ export function paperFlips(paper: string): boolean {
 /**
  * A stored colour as a night page shows it: lightness inverted onto the
  * night band, hue kept, alpha kept. A colour it cannot read is returned as
- * it is. Used for ink, text, text box fills, rulings, printed text, and the
- * paper itself.
+ * it is, and a strong colour is kept vivid ({@link shownAt}). Used for ink,
+ * text, text box fills, rulings, printed text, and the paper itself.
  */
 export function nightColor(color: string): string {
   return memo(shown, color, (c) => {
     const rgba = parseCssColor(c);
     if (!rgba) return c;
     const lch = toOklch(rgba);
-    return cssOf(fromOklch({ ...lch, l: nightLightness(lch.l) }, rgba.a));
+    return cssOf(shownAt(lch, nightLightness(lch.l), rgba.a));
   });
 }
 
@@ -377,10 +481,72 @@ export function drawWithin(
   );
 }
 
+/**
+ * A colour of a PDF page as a night page shows it. Its lightness is what
+ * {@link invertPdfArea} gives it, which keeps pale fills nearer the paper than
+ * {@link nightColor} does (a slide is full of text on tinted boxes), or, for
+ * a dark colour, what {@link nightLightness} gives it where that is dimmer; hue and
+ * strength are treated as ink's are ({@link shownAt}).
+ */
+export function nightPdfColor(color: string): string {
+  const rgba = parseCssColor(color);
+  return rgba ? cssOf(nightPdfRgba(rgba)) : color;
+}
+
+function nightPdfRgba(day: Rgba): Rgba {
+  // The blend chain in numbers: every channel moved by the same amount until
+  // luminosity is inverted, clipped back into range around that luminosity.
+  const lum = 0.3 * day.r + 0.59 * day.g + 0.11 * day.b;
+  const target = 1 - lum;
+  const by = target - lum;
+  const least = Math.min(day.r, day.g, day.b) + by;
+  const most = Math.max(day.r, day.g, day.b) + by;
+  let fit = 1;
+  if (least < 0) fit = target / (target - least);
+  else if (most > 1) fit = (1 - target) / (most - target);
+  const inBand = (v: number): number =>
+    PDF_FLOOR + (target + (v + by - target) * fit) * (PDF_TOP - PDF_FLOOR);
+  const inverted = { r: inBand(day.r), g: inBand(day.g), b: inBand(day.b), a: 1 };
+  const lch = toOklch(day);
+  // The blend puts a blue as light as a navy; ink's own curve tells them
+  // apart. It lets go above a middling lightness, where it would dim a green.
+  const cap = nightLightness(lch.l) + Math.max(0, lch.l - 0.5);
+  return shownAt(lch, Math.min(toOklch(inverted).l, cap), day.a);
+}
+
+/** Steps along each side of {@link nightPdfTable}. */
+export const PDF_TABLE_SIZE = 33;
+
+/**
+ * {@link nightPdfColor} for a whole page of pixels: a cube of RGBA bytes, red
+ * running fastest, then green, then blue, to be read with interpolation
+ * (`night-gl.ts`). Its corners, white paper and black text among them, are exact.
+ */
+export function nightPdfTable(size = PDF_TABLE_SIZE): Uint8Array {
+  const table = new Uint8Array(size ** 3 * 4);
+  let at = 0;
+  for (let b = 0; b < size; b++) {
+    for (let g = 0; g < size; g++) {
+      for (let r = 0; r < size; r++) {
+        const last = size - 1;
+        const shown = nightPdfRgba({ r: r / last, g: g / last, b: b / last, a: 1 });
+        table[at++] = Math.round(shown.r * 255);
+        table[at++] = Math.round(shown.g * 255);
+        table[at++] = Math.round(shown.b * 255);
+        table[at++] = 255;
+      }
+    }
+  }
+  return table;
+}
+
 /** A grey's sRGB channel, 0–1. */
 function greyChannel(color: string): number {
   return parseCssColor(color)?.r ?? 0;
 }
+/** The channel white paper and black text of a PDF page are shown at. */
+const PDF_FLOOR = greyChannel(NIGHT_PAPER);
+const PDF_TOP = greyChannel(NIGHT_INK);
 
 /**
  * Turn the PDF page just painted into the area `width` x `height` (white
@@ -394,6 +560,10 @@ function greyChannel(color: string): number {
  * 3. `multiply` then `screen` with greys squeeze black up to the night
  *    paper and white down to the night ink, as {@link nightColor} does.
  *
+ * It cannot keep a strong colour vivid, so a blue title comes out pale:
+ * `night-gl.ts` paints {@link nightPdfColor} itself, and this is what a
+ * device without WebGL 2 gets.
+ *
  * The caller has clipped to the page; the area must hold nothing but the
  * PDF yet (no ink, no pictures), since everything in it is inverted.
  */
@@ -403,10 +573,9 @@ export function invertPdfArea(
   height: number,
   draws: readonly PdfDraw[],
 ): void {
-  const floor = greyChannel(NIGHT_PAPER);
-  const top = greyChannel(NIGHT_INK);
+  const floor = PDF_FLOOR;
   // screen(x · m, f) = f + x · m · (1 − f): 0 → f, 1 → top.
-  const m = (top - floor) / (1 - floor);
+  const m = (PDF_TOP - floor) / (1 - floor);
   ctx.save();
   ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = "difference";

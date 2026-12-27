@@ -141,6 +141,7 @@ export default defineConfig({
         "src/canvas/text-box-handles.ts",
         "src/canvas/graph-painter.ts",
         "src/canvas/night.ts",
+        "src/canvas/night-gl.ts",
         "src/canvas/erase-look.ts",
         "src/canvas/tape-paint.ts",
         "src/canvas/cover-patterns.ts",

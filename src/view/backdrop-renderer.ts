@@ -23,6 +23,7 @@ import {
 } from "../canvas/backdrop";
 import { t } from "../i18n/translate";
 import { type PdfDraw, drawWithin, invertPdfArea } from "../canvas/night";
+import { nightPdfPass } from "../canvas/night-gl";
 import type { BackdropPainter } from "../canvas/renderer";
 import {
   type PdfRenderArea,
@@ -399,9 +400,9 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   /**
    * Synchronous paint for the scroll path. Never blocks.
    *
-   * With dark pages a PDF page is painted as it is, then inverted in place
-   * (`invertPdfArea`), unless the theme keeps PDFs. So the raster cache
-   * only ever holds the true page, whatever the setting: switching it
+   * With dark pages a PDF page is painted as it is, then turned to its night
+   * colours in place (`nightPdfPass`, or `invertPdfArea` without WebGL 2),
+   * unless the theme keeps PDFs. So the raster cache only ever holds the true page, whatever the setting: switching it
    * re-uses every raster, and no light raster can be shown for a dark one
    * or the other way round. The tiles holding the result are the
    * renderer's, which empties them when the theme changes.
@@ -525,8 +526,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
         });
       }
     }
+    if (invert) {
+      const shown = nightPdfPass.paint(ctx, geometry.width, geometry.height);
+      if (shown === "no") invertPdfArea(ctx, geometry.width, geometry.height, draws);
+      else if (shown === "again") this.paint(ctx, backdrop, geometry, weight, target);
+    }
     ctx.restore();
-    if (invert) invertPdfArea(ctx, geometry.width, geometry.height, draws);
   }
 
   /**
