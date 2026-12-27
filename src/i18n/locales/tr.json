@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Fotoğraf çek",
   "surface.imageMenu.fromVault": "Kasadan",
   "surface.imageMenu.fromLink": "Bağlantıdan",
+  "surface.imageMenu.linkTitle": "Bağlantıdan görsel",
+  "surface.imageMenu.linkSaved": "Görsel kasanıza kaydedilir.",
   "surface.imageMenu.linkInvalid": "https:// ile başlayan bir bağlantı yapıştırın",
   "surface.imageMenu.linkBusy": "Resim alınıyor…",
   "surface.imageMenu.linkNotPicture": "Bu bağlantı bir resim değil, web sayfası açıyor. Resmin kendisini açıp bağlantısını kopyalayın.",

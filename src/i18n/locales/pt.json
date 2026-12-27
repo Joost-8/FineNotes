@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Tirar fotografia",
   "surface.imageMenu.fromVault": "Do cofre",
   "surface.imageMenu.fromLink": "De uma ligação",
+  "surface.imageMenu.linkTitle": "Imagem de uma ligação",
+  "surface.imageMenu.linkSaved": "A imagem é guardada no seu cofre.",
   "surface.imageMenu.linkInvalid": "Cole uma ligação que comece por https://",
   "surface.imageMenu.linkBusy": "A obter a imagem…",
   "surface.imageMenu.linkNotPicture": "Essa ligação abre uma página Web, não uma imagem. Abra a própria imagem e copie a ligação dela.",

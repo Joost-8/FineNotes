@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Ota kuva",
   "surface.imageMenu.fromVault": "Holvista",
   "surface.imageMenu.fromLink": "Linkistä",
+  "surface.imageMenu.linkTitle": "Kuva linkistä",
+  "surface.imageMenu.linkSaved": "Kuva tallennetaan holviisi.",
   "surface.imageMenu.linkInvalid": "Liitä linkki, jonka alussa on https://",
   "surface.imageMenu.linkBusy": "Haetaan kuvaa…",
   "surface.imageMenu.linkNotPicture": "Linkki avaa verkkosivun, ei kuvaa. Avaa itse kuva ja kopioi sen linkki.",

@@ -2256,6 +2256,8 @@
   "surface.imageMenu.takePhoto": "Ambil foto",
   "surface.imageMenu.fromVault": "Daripada vault",
   "surface.imageMenu.fromLink": "Dari pautan",
+  "surface.imageMenu.linkTitle": "Imej dari pautan",
+  "surface.imageMenu.linkSaved": "Imej disimpan dalam vault anda.",
   "surface.imageMenu.linkInvalid": "Tampal pautan yang bermula dengan https://",
   "surface.imageMenu.linkBusy": "Mendapatkan gambar…",
   "surface.imageMenu.linkNotPicture": "Pautan itu membuka halaman web, bukan gambar. Buka gambar itu sendiri dan salin pautannya.",

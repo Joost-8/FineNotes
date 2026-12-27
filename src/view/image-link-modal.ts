@@ -77,7 +77,7 @@ export class ImageLinkModal extends Modal {
   override onOpen(): void {
     this.shown = true;
     this.modalEl.addClass("goodobsidian-dialog", "goodobsidian-contents-modal");
-    this.titleEl.setText(t("surface.command.insertImage"));
+    this.titleEl.setText(t("surface.imageMenu.linkTitle"));
     const body = this.contentEl;
     body.addClass("goodobsidian-ask");
     const row = body.createDiv({ cls: "goodobsidian-contents-field-row" });
@@ -103,6 +103,9 @@ export class ImageLinkModal extends Modal {
       status.setText(text);
       status.toggleClass("is-error", isError);
     };
+    // The one line under the field: what Insert does, until there is something else to say.
+    const hint = (): void => say(t("surface.imageMenu.linkSaved"), false);
+    hint();
     const actions = body.createDiv({ cls: "goodobsidian-ask-actions" });
     const cancel = actions.createEl("button", { text: t("common.cancel") });
     cancel.addEventListener("click", () => this.close());
@@ -139,7 +142,7 @@ export class ImageLinkModal extends Modal {
     done.addEventListener("click", () => void run());
     onEnterKey(field, () => void run());
     field.addEventListener("input", () => {
-      if (!busy) say("", false);
+      if (!busy) hint();
     });
     this.keyboard.watch(field, row);
     field.focus();

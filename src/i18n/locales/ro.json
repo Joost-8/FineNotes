@@ -2431,6 +2431,8 @@
   "surface.imageMenu.takePhoto": "Fă o fotografie",
   "surface.imageMenu.fromVault": "Din seif",
   "surface.imageMenu.fromLink": "Dintr-un link",
+  "surface.imageMenu.linkTitle": "Imagine dintr-un link",
+  "surface.imageMenu.linkSaved": "Imaginea se salvează în seiful tău.",
   "surface.imageMenu.linkInvalid": "Lipește un link care începe cu https://",
   "surface.imageMenu.linkBusy": "Se preia imaginea…",
   "surface.imageMenu.linkNotPicture": "Acest link deschide o pagină web, nu o imagine. Deschide imaginea în sine și copiază linkul ei.",

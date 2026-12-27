@@ -2255,6 +2255,8 @@
   "surface.imageMenu.takePhoto": "拍照",
   "surface.imageMenu.fromVault": "从库中选择",
   "surface.imageMenu.fromLink": "从链接",
+  "surface.imageMenu.linkTitle": "从链接插入图片",
+  "surface.imageMenu.linkSaved": "图片会保存在你的库中。",
   "surface.imageMenu.linkInvalid": "请粘贴以 https:// 开头的链接",
   "surface.imageMenu.linkBusy": "正在获取图片…",
   "surface.imageMenu.linkNotPicture": "此链接打开的是网页，不是图片。请打开图片本身并复制其链接。",

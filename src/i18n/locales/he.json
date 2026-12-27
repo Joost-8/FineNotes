@@ -2431,6 +2431,8 @@
   "surface.imageMenu.takePhoto": "צילום תמונה",
   "surface.imageMenu.fromVault": "מהכספת",
   "surface.imageMenu.fromLink": "מקישור",
+  "surface.imageMenu.linkTitle": "תמונה מקישור",
+  "surface.imageMenu.linkSaved": "התמונה נשמרת בכספת שלך.",
   "surface.imageMenu.linkInvalid": "הדביקו קישור שמתחיל ב-https://",
   "surface.imageMenu.linkBusy": "התמונה בטעינה…",
   "surface.imageMenu.linkNotPicture": "הקישור פותח דף אינטרנט, לא תמונה. פתחו את התמונה עצמה והעתיקו את הקישור שלה.",

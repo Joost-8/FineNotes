@@ -2255,6 +2255,8 @@
   "surface.imageMenu.takePhoto": "拍照",
   "surface.imageMenu.fromVault": "從保管庫",
   "surface.imageMenu.fromLink": "從連結",
+  "surface.imageMenu.linkTitle": "從連結插入圖片",
+  "surface.imageMenu.linkSaved": "圖片會儲存在你的保管庫中。",
   "surface.imageMenu.linkInvalid": "請貼上以 https:// 開頭的連結",
   "surface.imageMenu.linkBusy": "正在取得圖片…",
   "surface.imageMenu.linkNotPicture": "此連結開啟的是網頁，不是圖片。請開啟圖片本身並複製其連結。",

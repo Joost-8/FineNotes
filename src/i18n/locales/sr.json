@@ -2431,6 +2431,8 @@
   "surface.imageMenu.takePhoto": "Сликај",
   "surface.imageMenu.fromVault": "Из трезора",
   "surface.imageMenu.fromLink": "Са везе",
+  "surface.imageMenu.linkTitle": "Слика са везе",
+  "surface.imageMenu.linkSaved": "Слика се чува у вашем трезору.",
   "surface.imageMenu.linkInvalid": "Налепите везу која почиње са https://",
   "surface.imageMenu.linkBusy": "Преузимање слике…",
   "surface.imageMenu.linkNotPicture": "Та веза отвара веб-страницу, а не слику. Отворите саму слику и копирајте њену везу.",

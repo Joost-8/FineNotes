@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Scatta una foto",
   "surface.imageMenu.fromVault": "Dal vault",
   "surface.imageMenu.fromLink": "Da link",
+  "surface.imageMenu.linkTitle": "Immagine da link",
+  "surface.imageMenu.linkSaved": "L'immagine viene salvata nel tuo vault.",
   "surface.imageMenu.linkInvalid": "Incolla un link che inizia con https://",
   "surface.imageMenu.linkBusy": "Recupero dell'immagine…",
   "surface.imageMenu.linkNotPicture": "Quel link apre una pagina web, non un'immagine. Apri l'immagine stessa e copia il suo link.",

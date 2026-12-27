@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "फोटो खिच्नुहोस्",
   "surface.imageMenu.fromVault": "भल्टबाट",
   "surface.imageMenu.fromLink": "लिङ्कबाट",
+  "surface.imageMenu.linkTitle": "लिङ्कबाट तस्बिर",
+  "surface.imageMenu.linkSaved": "तस्बिर तपाईंको भल्टमा सुरक्षित हुन्छ।",
   "surface.imageMenu.linkInvalid": "https:// बाट सुरु हुने लिङ्क टाँस्नुहोस्",
   "surface.imageMenu.linkBusy": "तस्बिर ल्याउँदै…",
   "surface.imageMenu.linkNotPicture": "यो लिङ्कले तस्बिर होइन, वेब पृष्ठ खोल्छ। तस्बिर नै खोलेर त्यसको लिङ्क प्रतिलिपि गर्नुहोस्।",

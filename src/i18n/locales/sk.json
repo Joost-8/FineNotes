@@ -2519,6 +2519,8 @@
   "surface.imageMenu.takePhoto": "Odfotiť",
   "surface.imageMenu.fromVault": "Z trezora",
   "surface.imageMenu.fromLink": "Z odkazu",
+  "surface.imageMenu.linkTitle": "Obrázok z odkazu",
+  "surface.imageMenu.linkSaved": "Obrázok sa uloží do vášho trezora.",
   "surface.imageMenu.linkInvalid": "Vložte odkaz, ktorý sa začína na https://",
   "surface.imageMenu.linkBusy": "Načítava sa obrázok…",
   "surface.imageMenu.linkNotPicture": "Tento odkaz otvára webovú stránku, nie obrázok. Otvorte samotný obrázok a skopírujte jeho odkaz.",

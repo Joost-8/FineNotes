@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Prendre une photo",
   "surface.imageMenu.fromVault": "Depuis le coffre",
   "surface.imageMenu.fromLink": "Depuis un lien",
+  "surface.imageMenu.linkTitle": "Image depuis un lien",
+  "surface.imageMenu.linkSaved": "L'image est enregistrée dans votre coffre.",
   "surface.imageMenu.linkInvalid": "Collez un lien qui commence par https://",
   "surface.imageMenu.linkBusy": "Récupération de l'image…",
   "surface.imageMenu.linkNotPicture": "Ce lien ouvre une page web, pas une image. Ouvrez l'image elle-même et copiez son lien.",

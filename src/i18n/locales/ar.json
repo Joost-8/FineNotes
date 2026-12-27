@@ -2695,6 +2695,8 @@
   "surface.imageMenu.takePhoto": "التقاط صورة",
   "surface.imageMenu.fromVault": "من المخزن",
   "surface.imageMenu.fromLink": "من رابط",
+  "surface.imageMenu.linkTitle": "صورة من رابط",
+  "surface.imageMenu.linkSaved": "تُحفظ الصورة في مخزنك.",
   "surface.imageMenu.linkInvalid": "الصق رابطًا يبدأ بـ https://",
   "surface.imageMenu.linkBusy": "جارٍ جلب الصورة…",
   "surface.imageMenu.linkNotPicture": "هذا الرابط يفتح صفحة ويب وليس صورة. افتح الصورة نفسها وانسخ رابطها.",

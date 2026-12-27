@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Fotó készítése",
   "surface.imageMenu.fromVault": "A széfből",
   "surface.imageMenu.fromLink": "Hivatkozásból",
+  "surface.imageMenu.linkTitle": "Kép hivatkozásból",
+  "surface.imageMenu.linkSaved": "A kép a széfedbe kerül mentésre.",
   "surface.imageMenu.linkInvalid": "Illessz be egy https:// kezdetű hivatkozást",
   "surface.imageMenu.linkBusy": "A kép letöltése…",
   "surface.imageMenu.linkNotPicture": "Ez a hivatkozás weboldalt nyit meg, nem képet. Nyisd meg magát a képet, és másold ki a hivatkozását.",

@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Foto aufnehmen",
   "surface.imageMenu.fromVault": "Aus dem Tresor",
   "surface.imageMenu.fromLink": "Über Link",
+  "surface.imageMenu.linkTitle": "Bild über Link",
+  "surface.imageMenu.linkSaved": "Das Bild wird in deinem Tresor gespeichert.",
   "surface.imageMenu.linkInvalid": "Füge einen Link ein, der mit https:// beginnt",
   "surface.imageMenu.linkBusy": "Bild wird geladen …",
   "surface.imageMenu.linkNotPicture": "Dieser Link öffnet eine Webseite, kein Bild. Öffne das Bild selbst und kopiere seinen Link.",

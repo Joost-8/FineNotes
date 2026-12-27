@@ -2519,6 +2519,8 @@
   "surface.imageMenu.takePhoto": "Зрабіць фота",
   "surface.imageMenu.fromVault": "Са сховішча",
   "surface.imageMenu.fromLink": "Па спасылцы",
+  "surface.imageMenu.linkTitle": "Малюнак па спасылцы",
+  "surface.imageMenu.linkSaved": "Малюнак захоўваецца ў вашым сховішчы.",
   "surface.imageMenu.linkInvalid": "Устаўце спасылку, якая пачынаецца з https://",
   "surface.imageMenu.linkBusy": "Атрыманне выявы…",
   "surface.imageMenu.linkNotPicture": "Гэтая спасылка адкрывае вэб-старонку, а не выяву. Адкрыйце саму выяву і скапіюйце яе спасылку.",

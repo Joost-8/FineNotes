@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "گرفتن عکس",
   "surface.imageMenu.fromVault": "از مخزن",
   "surface.imageMenu.fromLink": "از پیوند",
+  "surface.imageMenu.linkTitle": "تصویر از پیوند",
+  "surface.imageMenu.linkSaved": "تصویر در مخزن شما ذخیره می‌شود.",
   "surface.imageMenu.linkInvalid": "پیوندی را بچسبانید که با https:// شروع شود",
   "surface.imageMenu.linkBusy": "در حال دریافت تصویر…",
   "surface.imageMenu.linkNotPicture": "این پیوند یک صفحهٔ وب را باز می‌کند، نه تصویر. خود تصویر را باز کنید و پیوندش را کپی کنید.",

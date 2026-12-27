@@ -2381,6 +2381,8 @@
   "surface.imageMenu.takePhoto": "Зробити фото",
   "surface.imageMenu.fromVault": "Зі сховища",
   "surface.imageMenu.fromLink": "За посиланням",
+  "surface.imageMenu.linkTitle": "Зображення за посиланням",
+  "surface.imageMenu.linkSaved": "Зображення зберігається у вашому сховищі.",
   "surface.imageMenu.linkInvalid": "Вставте посилання, яке починається з https://",
   "surface.imageMenu.linkBusy": "Отримання зображення…",
   "surface.imageMenu.linkNotPicture": "Це посилання відкриває вебсторінку, а не зображення. Відкрийте саме зображення та скопіюйте його посилання.",

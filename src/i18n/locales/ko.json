@@ -2255,6 +2255,8 @@
   "surface.imageMenu.takePhoto": "사진 찍기",
   "surface.imageMenu.fromVault": "보관함에서",
   "surface.imageMenu.fromLink": "링크에서",
+  "surface.imageMenu.linkTitle": "링크에서 이미지 삽입",
+  "surface.imageMenu.linkSaved": "이미지는 보관함에 저장됩니다.",
   "surface.imageMenu.linkInvalid": "https://로 시작하는 링크를 붙여넣으세요",
   "surface.imageMenu.linkBusy": "그림을 가져오는 중…",
   "surface.imageMenu.linkNotPicture": "이 링크는 그림이 아니라 웹 페이지를 엽니다. 그림 자체를 열고 그 링크를 복사하세요.",

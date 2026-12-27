@@ -2519,6 +2519,8 @@
   "surface.imageMenu.takePhoto": "Zrób zdjęcie",
   "surface.imageMenu.fromVault": "Ze skarbca",
   "surface.imageMenu.fromLink": "Z linku",
+  "surface.imageMenu.linkTitle": "Obraz z linku",
+  "surface.imageMenu.linkSaved": "Obraz zostanie zapisany w Twoim skarbcu.",
   "surface.imageMenu.linkInvalid": "Wklej link zaczynający się od https://",
   "surface.imageMenu.linkBusy": "Pobieranie obrazu…",
   "surface.imageMenu.linkNotPicture": "Ten link otwiera stronę internetową, a nie obraz. Otwórz sam obraz i skopiuj jego link.",

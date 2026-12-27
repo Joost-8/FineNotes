@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Bëj foto",
   "surface.imageMenu.fromVault": "Nga depoja",
   "surface.imageMenu.fromLink": "Nga një lidhje",
+  "surface.imageMenu.linkTitle": "Imazh nga një lidhje",
+  "surface.imageMenu.linkSaved": "Imazhi ruhet në depon tuaj.",
   "surface.imageMenu.linkInvalid": "Ngjit një lidhje që fillon me https://",
   "surface.imageMenu.linkBusy": "Po merret figura…",
   "surface.imageMenu.linkNotPicture": "Ajo lidhje hap një faqe uebi, jo një figurë. Hape vetë figurën dhe kopjo lidhjen e saj.",

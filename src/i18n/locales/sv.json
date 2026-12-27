@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Ta foto",
   "surface.imageMenu.fromVault": "Från valvet",
   "surface.imageMenu.fromLink": "Från länk",
+  "surface.imageMenu.linkTitle": "Bild från länk",
+  "surface.imageMenu.linkSaved": "Bilden sparas i ditt valv.",
   "surface.imageMenu.linkInvalid": "Klistra in en länk som börjar med https://",
   "surface.imageMenu.linkBusy": "Hämtar bilden…",
   "surface.imageMenu.linkNotPicture": "Länken öppnar en webbsida, inte en bild. Öppna själva bilden och kopiera dess länk.",

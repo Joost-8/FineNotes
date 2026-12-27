@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Tag foto",
   "surface.imageMenu.fromVault": "Fra vault",
   "surface.imageMenu.fromLink": "Fra link",
+  "surface.imageMenu.linkTitle": "Billede fra link",
+  "surface.imageMenu.linkSaved": "Billedet gemmes i din vault.",
   "surface.imageMenu.linkInvalid": "Indsæt et link, der starter med https://",
   "surface.imageMenu.linkBusy": "Henter billedet…",
   "surface.imageMenu.linkNotPicture": "Linket åbner en webside, ikke et billede. Åbn selve billedet, og kopiér dets link.",

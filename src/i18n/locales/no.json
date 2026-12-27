@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Ta bilde",
   "surface.imageMenu.fromVault": "Fra hvelvet",
   "surface.imageMenu.fromLink": "Fra lenke",
+  "surface.imageMenu.linkTitle": "Bilde fra lenke",
+  "surface.imageMenu.linkSaved": "Bildet lagres i hvelvet ditt.",
   "surface.imageMenu.linkInvalid": "Lim inn en lenke som begynner med https://",
   "surface.imageMenu.linkBusy": "Henter bildet…",
   "surface.imageMenu.linkNotPicture": "Lenken åpner en nettside, ikke et bilde. Åpne selve bildet og kopier lenken til det.",

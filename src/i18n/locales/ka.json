@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "გადაღება",
   "surface.imageMenu.fromVault": "საცავიდან",
   "surface.imageMenu.fromLink": "ბმულიდან",
+  "surface.imageMenu.linkTitle": "სურათი ბმულიდან",
+  "surface.imageMenu.linkSaved": "სურათი თქვენს საცავში ინახება.",
   "surface.imageMenu.linkInvalid": "ჩასვით ბმული, რომელიც იწყება https://-ით",
   "surface.imageMenu.linkBusy": "სურათის მიღება…",
   "surface.imageMenu.linkNotPicture": "ეს ბმული ვებგვერდს ხსნის და არა სურათს. გახსენით თავად სურათი და დააკოპირეთ მისი ბმული.",

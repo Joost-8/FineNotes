@@ -2255,6 +2255,8 @@
   "surface.imageMenu.takePhoto": "ถ่ายภาพ",
   "surface.imageMenu.fromVault": "จากคลัง",
   "surface.imageMenu.fromLink": "จากลิงก์",
+  "surface.imageMenu.linkTitle": "รูปภาพจากลิงก์",
+  "surface.imageMenu.linkSaved": "รูปภาพจะถูกบันทึกไว้ในคลังของคุณ",
   "surface.imageMenu.linkInvalid": "วางลิงก์ที่ขึ้นต้นด้วย https://",
   "surface.imageMenu.linkBusy": "กำลังดึงรูปภาพ…",
   "surface.imageMenu.linkNotPicture": "ลิงก์นี้เปิดหน้าเว็บ ไม่ใช่รูปภาพ เปิดตัวรูปภาพเองแล้วคัดลอกลิงก์ของรูปนั้น",

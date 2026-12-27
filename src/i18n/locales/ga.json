@@ -2607,6 +2607,8 @@
   "surface.imageMenu.takePhoto": "Tóg grianghraf",
   "surface.imageMenu.fromVault": "Ón stór",
   "surface.imageMenu.fromLink": "Ó nasc",
+  "surface.imageMenu.linkTitle": "Pictiúr ó nasc",
+  "surface.imageMenu.linkSaved": "Sábháiltear an pictiúr i do stór.",
   "surface.imageMenu.linkInvalid": "Greamaigh nasc a thosaíonn le https://",
   "surface.imageMenu.linkBusy": "An pictiúr á fháil…",
   "surface.imageMenu.linkNotPicture": "Osclaíonn an nasc sin leathanach gréasáin, ní pictiúr. Oscail an pictiúr féin agus cóipeáil a nasc.",

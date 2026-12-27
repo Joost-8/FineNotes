@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "ছবি তুলুন",
   "surface.imageMenu.fromVault": "ভল্ট থেকে",
   "surface.imageMenu.fromLink": "লিংক থেকে",
+  "surface.imageMenu.linkTitle": "লিংক থেকে ছবি",
+  "surface.imageMenu.linkSaved": "ছবিটি আপনার ভল্টে সংরক্ষণ করা হয়।",
   "surface.imageMenu.linkInvalid": "https:// দিয়ে শুরু হওয়া একটি লিংক পেস্ট করুন",
   "surface.imageMenu.linkBusy": "ছবিটি আনা হচ্ছে…",
   "surface.imageMenu.linkNotPicture": "এই লিংকটি ছবি নয়, একটি ওয়েব পাতা খোলে। ছবিটি খুলে তার লিংক কপি করুন।",

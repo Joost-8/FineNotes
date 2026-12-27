@@ -223,6 +223,8 @@ export const surface = {
   "surface.imageMenu.takePhoto": "Take photo",
   "surface.imageMenu.fromVault": "From vault",
   "surface.imageMenu.fromLink": "From link",
+  "surface.imageMenu.linkTitle": "Image from link",
+  "surface.imageMenu.linkSaved": "The image is saved in your vault.",
   "surface.imageMenu.linkInvalid": "Paste a link that starts with https://",
   "surface.imageMenu.linkBusy": "Getting the picture…",
   "surface.imageMenu.linkNotPicture":

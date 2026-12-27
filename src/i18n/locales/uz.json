@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Suratga olish",
   "surface.imageMenu.fromVault": "Ombordan",
   "surface.imageMenu.fromLink": "Havoladan",
+  "surface.imageMenu.linkTitle": "Havoladan rasm",
+  "surface.imageMenu.linkSaved": "Rasm omboringizga saqlanadi.",
   "surface.imageMenu.linkInvalid": "https:// bilan boshlanadigan havolani joylang",
   "surface.imageMenu.linkBusy": "Rasm olinmoqda…",
   "surface.imageMenu.linkNotPicture": "Bu havola rasm emas, veb-sahifa ochadi. Rasmning o‘zini ochib, havolasini nusxalang.",

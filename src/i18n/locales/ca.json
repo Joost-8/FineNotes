@@ -2343,6 +2343,8 @@
   "surface.imageMenu.takePhoto": "Fes una foto",
   "surface.imageMenu.fromVault": "De la caixa forta",
   "surface.imageMenu.fromLink": "Des d'un enllaç",
+  "surface.imageMenu.linkTitle": "Imatge des d'un enllaç",
+  "surface.imageMenu.linkSaved": "La imatge es desa a la teva caixa forta.",
   "surface.imageMenu.linkInvalid": "Enganxa un enllaç que comenci per https://",
   "surface.imageMenu.linkBusy": "S'està obtenint la imatge…",
   "surface.imageMenu.linkNotPicture": "Aquest enllaç obre una pàgina web, no una imatge. Obre la imatge mateixa i copia'n l'enllaç.",

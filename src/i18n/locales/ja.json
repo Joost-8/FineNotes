@@ -2255,6 +2255,8 @@
   "surface.imageMenu.takePhoto": "写真を撮る",
   "surface.imageMenu.fromVault": "保管庫から",
   "surface.imageMenu.fromLink": "リンクから",
+  "surface.imageMenu.linkTitle": "リンクから画像を挿入",
+  "surface.imageMenu.linkSaved": "画像は保管庫に保存されます。",
   "surface.imageMenu.linkInvalid": "https:// で始まるリンクを貼り付けてください",
   "surface.imageMenu.linkBusy": "画像を取得中…",
   "surface.imageMenu.linkNotPicture": "このリンクは画像ではなくウェブページを開きます。画像そのものを開いて、そのリンクをコピーしてください。",
