@@ -1,10 +1,11 @@
 /** Make with AI (flashcard-maker.ts): a run stays with the service that was agreed to. */
 import { describe, expect, it, vi } from "vitest";
+import type * as AiClient from "../../src/recognition/ai-client";
 
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const askOnce = vi.fn();
 vi.mock("../../src/recognition/ai-client", async (original) => ({
-  ...(await original<typeof import("../../src/recognition/ai-client")>()),
+  ...(await original<typeof AiClient>()),
   askOnce,
 }));
 
