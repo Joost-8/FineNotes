@@ -81,7 +81,13 @@ describe("freehand snapping modes", () => {
  * key watch every surface is made with (no Cmd or Ctrl seen yet).
  */
 function surfaceWith(state: State): State {
-  const made = { commandKeys: new CommandKeyWatch(), boardLayers: new BoardLayers() };
+  const made = {
+    commandKeys: new CommandKeyWatch(),
+    boardLayers: new BoardLayers(),
+    comments: { close: () => undefined, moved: () => undefined, sync: () => undefined },
+    slideDots: { sync: () => undefined },
+    arrivingMarks: { sync: () => undefined },
+  };
   return Object.assign(Object.create(InkSurface.prototype) as object, made, state) as State;
 }
 
@@ -1895,10 +1901,11 @@ describe("Add to contents on a selection", () => {
       doc: documentOf(p),
       palette: [],
       toolState: {},
+      comments: { add: (...args: unknown[]) => comments.push(args) },
       callbacks: {
         onAddSection: () => undefined,
         onLinkStrokes: () => undefined,
-        onAddComment: (...args: unknown[]) => comments.push(args),
+        canComment: () => true,
       },
       groupBounds: () => ({ minX: 100, minY: 105, maxX: 300, maxY: 125 }),
       pasteAction: () => ({ id: "paste", icon: "", label: "Paste", group: "edit" }),
@@ -1935,7 +1942,7 @@ describe("Add to contents on a selection", () => {
     expect(inMenu.filter((id) => bar.includes(id))).toEqual([]);
     // A comment is pinned at the selection's top-right corner.
     actions.find((a) => a.id === "comment")?.run?.();
-    expect(comments).toEqual([[0, { x: 300, y: 105 }]]);
+    expect(comments).toEqual([["p1", { x: 300, y: 105 }]]);
   });
 
   it("is not offered when the host takes no sections", () => {
@@ -3957,6 +3964,9 @@ describe("the lasso on a PDF's tab", () => {
       groupBounds: () => ({ minX: 20, minY: 20, maxX: 60, maxY: 40 }),
       dropSelection: () => calls.push("drop"),
       showEmptyLasso: () => calls.push("area"),
+      pageAt: () => ({ id: "p1" }),
+      boxForPage: () => null,
+      joined: true,
     });
     Object.defineProperty(surface, "fixedPages", { value: onTab });
     Object.defineProperty(surface, "gestureScale", { value: 1 });
@@ -4394,6 +4404,7 @@ describe("lasso rejoin and frame-coalesced redraw", () => {
       lasso: null,
       lassoGate: new LassoRejoinGate(),
       activePage: null,
+      pageLayout: { boxes: [box] },
       joined: false,
       board: false,
       debug: false,
@@ -4568,6 +4579,7 @@ describe("sticky note text during drag (#531)", () => {
       ]),
       dragShift: () => ({ x: 10, y: 15 }),
       shownTurn: () => 0,
+      boxForPage: () => ({ x: 0, y: 0 }),
     });
     const drag = {
       selection: {

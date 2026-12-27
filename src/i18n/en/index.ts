@@ -8,6 +8,7 @@
 import { ai } from "./ai";
 import { calculator } from "./calculator";
 import { common } from "./common";
+import { flashcards } from "./flashcards";
 import { notebooks } from "./notebooks";
 import { settings } from "./settings";
 import { surface } from "./surface";
@@ -23,6 +24,7 @@ export const EN = {
   ...notebooks,
   ...ai,
   ...calculator,
+  ...flashcards,
 } as const;
 
 /** The areas, by name: one translation file each per language. */
@@ -35,4 +37,5 @@ export const AREAS = {
   notebooks,
   ai,
   calculator,
+  flashcards,
 } as const;

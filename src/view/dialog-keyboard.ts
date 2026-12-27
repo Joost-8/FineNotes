@@ -47,6 +47,8 @@ export class DialogKeyboard {
   private followTimer = 0;
   private capTimer = 0;
   private stopHold: (() => void) | null = null;
+  /** Counts the times a field took focus. */
+  private starts = 0;
 
   /** The room last written to `--goodobsidian-keyboard-room`, px; 0 while unset. */
   private room = 0;
@@ -81,17 +83,20 @@ export class DialogKeyboard {
 
   /**
    * The field in `row` lost focus: end typing on the next tick, unless focus
-   * went straight into another field, whose `start` then takes over.
+   * went straight into a field again (another one, or this one let go of and
+   * taken back for the iPad to show its keyboard), whose `start` takes over.
    */
   endFor(row: HTMLElement): void {
+    const { starts } = this;
     window.setTimeout(() => {
-      if (this.typing?.row === row) this.end();
+      if (this.typing?.row === row && this.starts === starts) this.end();
     }, 0);
   }
 
   /** A field in `row` took focus. */
   start(row: HTMLElement, below: HTMLElement | null = null): void {
     this.typing = { row, below };
+    this.starts++;
     window.clearTimeout(this.capTimer);
     this.capTimer = 0;
     document.body.addClass(TYPING_BODY_CLASS);

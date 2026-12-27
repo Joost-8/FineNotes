@@ -276,6 +276,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** A picture's ⋯ menu can put it In front of ink and change its opacity.
 - **In the guide:** `pictureLayer`
 
+### Lasso over two pages
+
+- **Id:** `lassoPages`
+- **What:** Draw the lasso from one page onto the next: all it goes round moves together, and one undo brings it back.
+- **In the guide:** none
+
 ## Writing
 
 ### Tick boxes in text
@@ -627,6 +633,18 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In a page's menu in the sidebar, Add page tab puts a tab on the notebook's edge that opens it.
 - **In the guide:** `pageTabs`
 
+### Your last notebooks
+
+- **Id:** `recentTab`
+- **What:** A new tab in Obsidian lists the notebooks you used last. A tick marks one that is open already.
+- **In the guide:** none
+
+### Put notebooks in order
+
+- **Id:** `putInOrder`
+- **What:** In a folder's menu on Home, Put in order suggests names and folders. You say yes or no to each.
+- **In the guide:** none
+
 ## Cover, listen, highlight
 
 ### Cover tape for studying
@@ -719,6 +737,24 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **Id:** `pasteTranscript`
 - **What:** In the Recordings list, the paste button puts a transcribed recording on the page as text.
 - **In the guide:** `recordingTranscript`
+
+### Learn with flashcards
+
+- **Id:** `flashcards`
+- **What:** ⋯ › Flashcards: write a question and its answer, and it is asked again just before you would forget it.
+- **In the guide:** none
+
+### Have your work checked
+
+- **Id:** `askWord`
+- **What:** Ask AI to check your work: it underlines the wrong word or number, with a short comment beside it.
+- **In the guide:** none
+
+### Comments on the page
+
+- **Id:** `commentCard`
+- **What:** Tap a comment's marker and it opens beside it. The page still scrolls and takes the pen.
+- **In the guide:** none
 
 ## Find and link
 
@@ -815,6 +851,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Open Learn your handwriting in the AI menu, copy the practice lines, and reading gets much better.
 - **Reach:** The command "FineNotes: Learn my handwriting from the practice files".
 - **In the guide:** `settingLearnHandwriting`, `learnHandwritingButton`, `learnHandwriting`, `practiceSheets`
+
+### Ask all your notebooks
+
+- **Id:** `homeAsk`
+- **What:** The sparkles on Home open Ask AI: ask what is where, and tap the page it shows. It needs your own AI service.
+- **In the guide:** none
 
 ## Maths
 
@@ -959,6 +1001,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 
 - **Id:** `eraseKinds`
 - **What:** In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.
+- **In the guide:** none
+
+### Size a window
+
+- **Id:** `cornerSize`
+- **What:** Drag the curved line at the corner of the calculator, Translate or Ask AI. Tap it twice for the usual size.
 - **In the guide:** none
 
 ## Make it yours

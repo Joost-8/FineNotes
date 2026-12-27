@@ -101,6 +101,7 @@ describe("trashPlan", () => {
       [{ path: "Uni/Physics/Physics.notebook.md", folder: false }],
       files,
       isNotebook,
+      [],
     );
     expect(plan).toEqual({
       trash: ["Uni/Physics"],
@@ -116,6 +117,7 @@ describe("trashPlan", () => {
       [{ path: "Physics/Physics.notebook.md", folder: false }],
       files,
       isNotebook,
+      [],
     );
     expect(plan.trash.sort()).toEqual([
       "Physics/AI chats",
@@ -135,7 +137,7 @@ describe("trashPlan", () => {
       "Untitled notebook 5/Pages/77xw5f4g/p1.d5l84mu4.md",
       "Untitled notebook 5/Pages/77xw5f4g/_meta.d5l84mu4.md",
     ];
-    const plan = trashPlan([{ path: "Untitled notebook 5", folder: true }], files, isNotebook);
+    const plan = trashPlan([{ path: "Untitled notebook 5", folder: true }], files, isNotebook, []);
     expect(plan).toEqual({ trash: ["Untitled notebook 5"], notebooks: [], files: [], kept: 0 });
   });
 
@@ -152,10 +154,11 @@ describe("trashPlan", () => {
       [{ path: "Uni/Old", folder: true }],
       files.filter((p) => !p.startsWith("Uni/Physics")),
       isNotebook,
+      [],
     );
     expect(plan.trash).toEqual(["Uni/Old/Pages/k1i0x7o0"]);
     expect(plan.kept).toBe(2);
-    const kept = trashPlan([{ path: "Uni", folder: true }], files, isNotebook);
+    const kept = trashPlan([{ path: "Uni", folder: true }], files, isNotebook, []);
     expect(kept.trash).toContain("Uni/Physics");
     expect(kept.trash).toContain("Uni/Old/Pages/k1i0x7o0");
     expect(kept.kept).toBe(2);
@@ -169,7 +172,7 @@ describe("trashPlan", () => {
       "Book/Pages/ch2/_meta.v2.md",
       "Book/Pages/ch2/sketch.png",
     ];
-    const plan = trashPlan([{ path: "Book", folder: true }], files, isNotebook);
+    const plan = trashPlan([{ path: "Book", folder: true }], files, isNotebook, []);
     expect(plan.trash).toEqual([]);
     expect(plan.kept).toBe(5);
   });
@@ -183,11 +186,11 @@ describe("trashPlan", () => {
       "X/Pages/bbbb/p1.dev1.md",
       "X/Pages/bbbb/_meta.dev1.md",
     ];
-    const plan = trashPlan([{ path: "X", folder: true }], files, isNotebook);
+    const plan = trashPlan([{ path: "X", folder: true }], files, isNotebook, []);
     expect(plan.trash).toEqual(["X"]);
     expect(plan.kept).toBe(0);
     // Picking the pages folder alone, with its notebooks staying, takes nothing.
-    expect(trashPlan([{ path: "X/Pages", folder: true }], files, isNotebook).trash).toEqual([]);
+    expect(trashPlan([{ path: "X/Pages", folder: true }], files, isNotebook, []).trash).toEqual([]);
   });
 
   it("takes a plain notebook alone", () => {
@@ -195,6 +198,7 @@ describe("trashPlan", () => {
       [{ path: "Uni/Algebra.notebook.md", folder: false }],
       ["Uni/Algebra.notebook.md", "Uni/Syllabus.md"],
       isNotebook,
+      [],
     );
     expect(plan).toEqual({
       trash: ["Uni/Algebra.notebook.md"],
@@ -206,7 +210,7 @@ describe("trashPlan", () => {
 
   it("takes a folder of notebooks whole", () => {
     const files = [...ownFolder("Uni", "Physics"), "Uni/Algebra.notebook.md"];
-    const plan = trashPlan([{ path: "Uni", folder: true }], files, isNotebook);
+    const plan = trashPlan([{ path: "Uni", folder: true }], files, isNotebook, []);
     expect(plan.trash).toEqual(["Uni"]);
     expect(plan.notebooks.sort()).toEqual([
       "Uni/Algebra.notebook.md",
@@ -222,7 +226,7 @@ describe("trashPlan", () => {
       "Uni/Week 1/Reading.pdf",
       "Uni/Week 1/Chem.notebook.md",
     ];
-    const plan = trashPlan([{ path: "Uni", folder: true }], files, isNotebook);
+    const plan = trashPlan([{ path: "Uni", folder: true }], files, isNotebook, []);
     expect(plan.trash.sort()).toEqual([
       "Uni/Algebra.notebook.md",
       "Uni/Physics",
@@ -232,9 +236,9 @@ describe("trashPlan", () => {
   });
 
   it("takes an empty folder", () => {
-    expect(trashPlan([{ path: "Later", folder: true }], ["Notes.md"], isNotebook).trash).toEqual([
-      "Later",
-    ]);
+    expect(
+      trashPlan([{ path: "Later", folder: true }], ["Notes.md"], isNotebook, []).trash,
+    ).toEqual(["Later"]);
   });
 
   it("lists a picked notebook inside a picked folder once", () => {
@@ -246,6 +250,7 @@ describe("trashPlan", () => {
       ],
       files,
       isNotebook,
+      [],
     );
     expect(plan.trash).toEqual(["Uni"]);
     expect(plan.notebooks).toHaveLength(2);
@@ -253,7 +258,7 @@ describe("trashPlan", () => {
 
   it("takes a file of the user's that was picked, and nothing beside it", () => {
     const files = ["Uni/Notes.md", "Uni/Slides.pdf", "Uni/A.notebook.md"];
-    expect(trashPlan([{ path: "Uni/Slides.pdf", folder: false }], files, isNotebook)).toEqual({
+    expect(trashPlan([{ path: "Uni/Slides.pdf", folder: false }], files, isNotebook, [])).toEqual({
       trash: ["Uni/Slides.pdf"],
       notebooks: [],
       files: ["Uni/Slides.pdf"],
@@ -262,7 +267,7 @@ describe("trashPlan", () => {
   });
 
   it("takes nothing that is not in the vault", () => {
-    expect(trashPlan([{ path: "Gone.md", folder: false }], [], isNotebook).trash).toEqual([]);
+    expect(trashPlan([{ path: "Gone.md", folder: false }], [], isNotebook, []).trash).toEqual([]);
   });
 
   it("still keeps the user's files in a picked folder unless they were picked too", () => {
@@ -274,6 +279,7 @@ describe("trashPlan", () => {
       ],
       files,
       isNotebook,
+      [],
     );
     expect(plan.trash.sort()).toEqual(["F/A.notebook.md", "F/Slides.pdf"]);
     expect(plan.kept).toBe(1);

@@ -398,6 +398,7 @@ export const notebooks = {
   "notebooks.command.tips": "Show the tips",
   "notebooks.command.reportBug": "Report a bug",
   "notebooks.command.whatsNew": "Show what's new on Home",
+  "notebooks.emptyTab.goTo": "Go to {name}, which is open",
   "notebooks.command.simpleLook": "Simple look: hide or show Obsidian's tabs, sidebars and menus",
   "notebooks.command.nextLookStyle": "Look: next style",
   "notebooks.command.nextLookPalette": "Look: next colours",
@@ -1228,6 +1229,30 @@ export const notebooks = {
   "notebooks.tips.spotLink.title": "Link to one spot",
   "notebooks.tips.spotLink.body":
     "Lasso something and choose Copy link in the ⋯ menu. Pasted into a note, it opens that very spot.",
+  "notebooks.tips.flashcards.title": "Learn with flashcards",
+  "notebooks.tips.flashcards.body":
+    "⋯ › Flashcards: write a question and its answer, and it is asked again just before you would forget it.",
+  "notebooks.tips.askWord.title": "Have your work checked",
+  "notebooks.tips.askWord.body":
+    "Ask AI to check your work: it underlines the wrong word or number, with a short comment beside it.",
+  "notebooks.tips.homeAsk.title": "Ask all your notebooks",
+  "notebooks.tips.homeAsk.body":
+    "The sparkles on Home open Ask AI: ask what is where, and tap the page it shows. It needs your own AI service.",
+  "notebooks.tips.putInOrder.title": "Put notebooks in order",
+  "notebooks.tips.putInOrder.body":
+    "In a folder's menu on Home, Put in order suggests names and folders. You say yes or no to each.",
+  "notebooks.tips.lassoPages.title": "Lasso over two pages",
+  "notebooks.tips.lassoPages.body":
+    "Draw the lasso from one page onto the next: all it goes round moves together, and one undo brings it back.",
+  "notebooks.tips.commentCard.title": "Comments on the page",
+  "notebooks.tips.commentCard.body":
+    "Tap a comment's marker and it opens beside it. The page still scrolls and takes the pen.",
+  "notebooks.tips.cornerSize.title": "Size a window",
+  "notebooks.tips.cornerSize.body":
+    "Drag the curved line at the corner of the calculator, Translate or Ask AI. Tap it twice for the usual size.",
+  "notebooks.tips.recentTab.title": "Your last notebooks",
+  "notebooks.tips.recentTab.body":
+    "A new tab in Obsidian lists the notebooks you used last. A tick marks one that is open already.",
   "notebooks.tips.noteLasso.title": "Change a drawing",
   "notebooks.tips.noteLasso.body":
     "In a text note, the pen's palette has a lasso: circle some ink to move, size, recolour or copy it.",
@@ -1586,6 +1611,8 @@ export const notebooks = {
   "notebooks.home.deleteListMany": "{list} will be deleted, with their files.",
   /** Files that are not notebooks: nothing goes with them. */
   "notebooks.home.deleteListPlain": "{list} will be deleted.",
+  /** After one of the sentences above, when notebooks that go have flashcards. */
+  "notebooks.home.deleteCards": "The flashcards go too.",
   "notebooks.home.deleteEmptyFolders": "The empty folders will be deleted.",
   "notebooks.home.keptFiles.one": "{count} other file stays where it is.",
   "notebooks.home.keptFiles.other": "{count} other files stay where they are.",
@@ -1825,4 +1852,59 @@ export const notebooks = {
   "notebooks.handwrite.fixedMissing":
     "FineNotes: the notebook for all handwriting is gone, so each note gets its own again.",
   "notebooks.sharedPdf.placeholder": "Folder for the notebook “{name}”…",
+  // Put in order, and Suggest name on a card (put-in-order.ts, import-suggest.ts).
+  "notebooks.overview.menu": "What's in here?",
+  "notebooks.overview.asked": "What's in “{folder}”?",
+  "notebooks.overview.busy": "Ask AI is still answering. Try again when it is done.",
+  "notebooks.order.title": "Put in order",
+  "notebooks.order.menu": "Put in order…",
+  "notebooks.order.titleOf": "Put in order: {name}",
+  "notebooks.order.notebooks.one": "{count} notebook",
+  "notebooks.order.notebooks.other": "{count} notebooks",
+  "notebooks.order.lastEdited": "The {count} notebooks edited last",
+  "notebooks.order.none": "No notebooks here that the AI may see",
+  "notebooks.order.explain":
+    "The AI suggests better names, folders and page titles. You say yes or no to each one. Undo takes a run back, until Obsidian restarts.",
+  "notebooks.order.pageTitles": "Titles for pages too",
+  "notebooks.order.sends":
+    "Sends the names of these notebooks and of your folders, and the first words of each page, to {target}.",
+  "notebooks.order.sendsWhat":
+    "the names of the notebooks and of your folders, and the first words of each page,",
+  "notebooks.order.undoLast": "Undo last time",
+  "notebooks.order.suggest": "Suggest",
+  "notebooks.order.looked": "{done} of {total} notebooks looked at",
+  "notebooks.order.lookingAtOne": "Looking at the notebook…",
+  "notebooks.order.stop": "Stop",
+  "notebooks.order.newName": "New name",
+  "notebooks.order.toFolder": "To the folder",
+  "notebooks.order.toNewFolder": "To a new folder",
+  "notebooks.order.pageTitle": "Title for page {page}",
+  "notebooks.order.yes": "Yes: {what}",
+  "notebooks.order.no": "No: {what}",
+  "notebooks.order.discard": "Discard",
+  "notebooks.order.yesToAll": "Yes to all",
+  "notebooks.order.yesToRest": "Yes to the rest",
+  "notebooks.order.make.one": "Make {count} change",
+  "notebooks.order.make.other": "Make {count} changes",
+  "notebooks.order.made.one": "{count} change made",
+  "notebooks.order.made.other": "{count} changes made",
+  "notebooks.order.nothing": "Nothing to suggest: this is in order as it is.",
+  "notebooks.order.restored": "Everything is as it was",
+  "notebooks.order.unreadable": "{target} gave an answer that could not be read.",
+  "notebooks.order.gone": "{name} is not there any more.",
+  "notebooks.order.open": "{name} is open now. Close it and try again.",
+  "notebooks.order.changedSince": "{name} was renamed or moved since, so it stays there.",
+  "notebooks.order.busy": "{name} is open and not all of it is saved yet. Try again in a moment.",
+  "notebooks.order.notChanged": "{name} could not be changed.",
+  "notebooks.order.folderNotMade": "The folder {folder} could not be made.",
+  "notebooks.order.folderGone": "The folder {folder} is not there any more.",
+  "notebooks.suggest.name": "Suggest name",
+  "notebooks.suggest.sends": "Sends its first pages' text and your folder names to {target}",
+  "notebooks.suggest.sendsWhat":
+    "the notebook's name, the text of its first pages and the names of your folders",
+  "notebooks.suggest.names": "Suggest {count} names",
+  "notebooks.suggest.looking": "Looking…",
+  "notebooks.suggest.nothing": "No better name found",
+  "notebooks.suggest.renamed": "Renamed to “{name}”",
+  "notebooks.suggest.moved": "Moved to {folder}",
 } as const;

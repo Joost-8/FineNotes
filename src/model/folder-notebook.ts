@@ -132,6 +132,16 @@ export function ownFolderIcon(name: string): string | undefined {
     : undefined;
 }
 
+/**
+ * Whether the folder `notePath` lies in holds another of `notebooks` (their
+ * paths), at any depth: then it is the user's folder, whatever its name.
+ */
+export function sharesItsFolder(notePath: string, notebooks: Iterable<string>): boolean {
+  const folder = `${parentPath(notePath)}/`;
+  for (const path of notebooks) if (path !== notePath && path.startsWith(folder)) return true;
+  return false;
+}
+
 /** A rename to make so a notebook and its folder keep one name. */
 export interface PairRename {
   from: string;

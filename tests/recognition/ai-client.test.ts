@@ -5,7 +5,7 @@
  * pinned in `transcription.test.ts`.
  */
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RequestUrlParam, RequestUrlResponse } from "obsidian";
 import type { AskToolCall } from "../../src/recognition/ask-tools";
 
@@ -199,6 +199,42 @@ describe("askAiWithTools", () => {
         is_error: true,
       },
     ]);
+  });
+
+  it("keeps what was done when a later round fails, with why it stopped", async () => {
+    const add = {
+      content: [
+        { type: "tool_use", id: "t2", name: "add_text_box", input: { page: 3, text: "Note" } },
+      ],
+      stop_reason: "tool_use",
+    };
+    const ask = (run: () => Promise<{ text: string; done?: string; change?: number }>) =>
+      askAiWithTools(anthropic, "", question, {
+        totalPages: () => 9,
+        run,
+        onStatus: () => undefined,
+      });
+    const replies = () => {
+      const all = [response(200, add), response(500, { error: { message: "overloaded" } })];
+      answer = () => Promise.resolve(all.shift() as RequestUrlResponse);
+    };
+    replies();
+    const result = await ask(() =>
+      Promise.resolve({ text: "Added t1.", done: "Added a text box on page 3", change: 7 }),
+    );
+    expect(result).toMatchObject({
+      actions: ["Added a text box on page 3"],
+      notes: ["Added t1."],
+      changes: [7],
+    });
+    expect(result.shown).toMatch(/^What is listed above was done\. .*overloaded/);
+    // The model is told too, so going on does not do it again.
+    expect(result.text).toContain("Added t1.");
+    // Nothing done: it fails, and may be asked again whole.
+    replies();
+    await expect(ask(() => Promise.resolve({ text: "Page 3 of 9." }))).rejects.toThrow(
+      "overloaded",
+    );
   });
 
   it("makes Claude answer once the rounds run out", async () => {
@@ -432,5 +468,108 @@ describe("labels and configuration", () => {
     );
     expect(() => assertConfigured({ ...custom, baseUrl: "" })).toThrow(/no endpoint URL set/);
     expect(() => assertConfigured(custom)).not.toThrow();
+  });
+});
+
+describe("an answer as it is written", () => {
+  const streaming = obsidian.requestUrl as unknown as { streams?: boolean };
+  afterEach(() => delete streaming.streams);
+  const options = (onText: (text: string) => void) => ({
+    totalPages: () => 1,
+    run: () => Promise.resolve({ text: "" }),
+    onStatus: () => undefined,
+    onText,
+  });
+  /** Hands over `events` in turn, as a host that streams does. */
+  const stream = (events: unknown[]) => () => {
+    const param = sent[sent.length - 1] as RequestUrlParam & { onChunk?: (b: Uint8Array) => void };
+    for (const event of events) {
+      param.onChunk?.(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`));
+    }
+    return Promise.resolve(response(200, "data"));
+  };
+  const words = [
+    { choices: [{ delta: { content: "One" } }] },
+    { choices: [{ delta: { content: " two" }, finish_reason: "stop" }] },
+  ];
+
+  it("comes in word by word where the host can, whole where it cannot", async () => {
+    streaming.streams = true;
+    answer = stream(words);
+    const seen: string[] = [];
+    const out = await askAiWithTools(
+      openai,
+      "s",
+      question,
+      options((t) => seen.push(t)),
+    );
+    expect([out.text, seen]).toEqual(["One two", ["One", "One two"]]);
+    expect(JSON.parse(sent[0].body as string)).toMatchObject({ stream: true });
+    delete streaming.streams;
+    answer = () => Promise.resolve(response(200, { choices: [{ message: { content: "All" } }] }));
+    expect(
+      (
+        await askAiWithTools(
+          openai,
+          "s",
+          question,
+          options(() => undefined),
+        )
+      ).text,
+    ).toBe("All");
+    expect(JSON.parse(sent[1].body as string)).not.toHaveProperty("stream");
+  });
+
+  it("asks again whole when the service has no streams, and says when it broke off", async () => {
+    streaming.streams = true;
+    answer = () =>
+      Promise.resolve(
+        sent.length === 1
+          ? response(400, { error: { message: "stream not supported" } })
+          : response(200, { choices: [{ message: { content: "All" } }] }),
+      );
+    expect(
+      (
+        await askAiWithTools(
+          openai,
+          "s",
+          question,
+          options(() => undefined),
+        )
+      ).text,
+    ).toBe("All");
+    expect(sent).toHaveLength(2);
+    answer = stream(words.slice(0, 1));
+    await expect(
+      askAiWithTools(
+        openai,
+        "s",
+        question,
+        options(() => undefined),
+      ),
+    ).rejects.toThrow("broke off");
+  });
+
+  it("runs only the tools it was given", async () => {
+    const replies = [
+      {
+        choices: [
+          {
+            message: {
+              content: null,
+              tool_calls: [
+                { id: "a", type: "function", function: { name: "undo_changes", arguments: "{}" } },
+              ],
+            },
+          },
+        ],
+      },
+      { choices: [{ message: { content: "Ok" } }] },
+    ];
+    answer = () => Promise.resolve(response(200, replies.shift()));
+    const run = vi.fn();
+    await askAiWithTools(openai, "s", question, { ...options(() => undefined), run, tools: [] });
+    expect(run).not.toHaveBeenCalled();
+    expect(sent[1].body).toContain("There is no tool called undo_changes");
   });
 });

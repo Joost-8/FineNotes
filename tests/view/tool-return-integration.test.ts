@@ -24,6 +24,7 @@ function surface(tool: ActiveTool, once = true) {
   const s: Fake = Object.assign(Object.create(InkSurface.prototype), {
     toolState,
     toolSeen: tool,
+    comments: { close: () => undefined, leave: () => undefined, sync: () => undefined },
     selectionToolUsed: true,
     activePage: {},
     callbacks: {

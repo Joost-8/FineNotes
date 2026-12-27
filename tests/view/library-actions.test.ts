@@ -180,4 +180,41 @@ describe("Delete on a folder tile, and of several at once", () => {
     ]);
     expect(files()).toEqual(["Notes.md"]);
   });
+
+  const made = "#flashcards/Physics\n\nQ\n?\nA <!--card:ab12cd34-->\n";
+  const physicsNote = { path: "Physics.notebook.md", folder: false };
+
+  it("takes the flashcards along, and says so", async () => {
+    const { actions, files, asked, write } = setUp([
+      "Physics.notebook.md",
+      "Physics flashcards.md",
+    ]);
+    write("Physics flashcards.md", made);
+    await actions.trash([physicsNote]);
+    expect(asked[0].message).toBe(
+      '"Physics" will be deleted, with its files. The flashcards go too.',
+    );
+    expect(files()).toEqual([]);
+  });
+
+  it("leaves a note of the user's own with a card file's name", async () => {
+    const { actions, files, asked, write } = setUp([
+      "Physics.notebook.md",
+      "Physics flashcards.md",
+    ]);
+    write("Physics flashcards.md", "tags:: #x\nTime:: 10:30\n");
+    await actions.trash([physicsNote]);
+    expect(asked[0].message).toBe('"Physics" will be deleted, with its files.');
+    expect(files()).toEqual(["Physics flashcards.md"]);
+  });
+
+  it("leaves flashcards that another notebook of the same name still has", async () => {
+    const names = ["Physics.notebook.md", "Physics.page.md", "Physics flashcards.md"];
+    const { actions, files, write } = setUp(names);
+    write("Physics flashcards.md", made);
+    await actions.trash([physicsNote]);
+    expect(files()).toEqual(["Physics flashcards.md", "Physics.page.md"]);
+    await actions.trash([{ path: "Physics.page.md", folder: false }]);
+    expect(files()).toEqual([]);
+  });
 });

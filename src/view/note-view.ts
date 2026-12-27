@@ -50,6 +50,7 @@ import {
   type Marks,
   type TextKind,
 } from "../model/text-note";
+import { isReviewLog } from "../model/flashcard-files";
 import type { CalloutLook } from "../model/note-callout";
 import { mayOpen } from "../model/note-links";
 import { noteWords } from "../model/note-words";
@@ -639,7 +640,9 @@ export class TextNoteView extends TextFileView {
   }
 
   private linkNames(): string[] {
-    return this.app.vault.getMarkdownFiles().map((file) => file.basename);
+    return this.app.vault
+      .getMarkdownFiles()
+      .flatMap((file) => (isReviewLog(file.path) ? [] : [file.basename]));
   }
 
   /** Whether a link's target is in the vault: by name, by path, or a heading (`#…`) of this note. */

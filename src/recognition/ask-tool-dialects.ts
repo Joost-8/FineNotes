@@ -20,7 +20,7 @@
  */
 
 import type { ChatImage } from "./ai-chat";
-import { ASK_TOOLS, type ToolUse, toolUsesOf } from "./ask-tools";
+import { type AskToolDef, type ToolUse, toolUsesOf } from "./ask-tools";
 import type { LlmDialect } from "./llm-request";
 import { isRecord } from "./llm-request";
 
@@ -37,7 +37,12 @@ export interface ToolDialect {
    * The request: the conversation's own body with the tools added and the
    * rounds so far (`more`) after its messages. `last`: answer now, no more calls.
    */
-  body: (base: Record<string, unknown>, more: readonly unknown[], last: boolean) => unknown;
+  body: (
+    base: Record<string, unknown>,
+    more: readonly unknown[],
+    last: boolean,
+    tools: readonly AskToolDef[],
+  ) => Record<string, unknown>;
   /** The calls a reply asks for; none when it answered. */
   calls: (reply: unknown) => ToolUse[];
   /** The reply itself, as it goes back into the conversation. */
@@ -47,9 +52,9 @@ export interface ToolDialect {
 }
 
 const ANTHROPIC: ToolDialect = {
-  body: (base, more, last) => ({
+  body: (base, more, last, tools) => ({
     ...base,
-    tools: ASK_TOOLS,
+    tools,
     ...(last ? { tool_choice: { type: "none" } } : {}),
     messages: [...listOf(base.messages), ...more],
   }),
@@ -74,11 +79,6 @@ const ANTHROPIC: ToolDialect = {
   ],
 };
 
-const OPENAI_TOOLS = ASK_TOOLS.map((tool) => ({
-  type: "function",
-  function: { name: tool.name, description: tool.description, parameters: tool.input_schema },
-}));
-
 /** The first choice's message of a Chat Completions reply. */
 function messageOf(reply: unknown): Record<string, unknown> | null {
   if (!isRecord(reply) || !Array.isArray(reply.choices)) return null;
@@ -87,9 +87,12 @@ function messageOf(reply: unknown): Record<string, unknown> | null {
 }
 
 const OPENAI: ToolDialect = {
-  body: (base, more, last) => ({
+  body: (base, more, last, tools) => ({
     ...base,
-    tools: OPENAI_TOOLS,
+    tools: tools.map((tool) => ({
+      type: "function",
+      function: { name: tool.name, description: tool.description, parameters: tool.input_schema },
+    })),
     ...(last ? { tool_choice: "none" } : {}),
     messages: [...listOf(base.messages), ...more],
   }),
@@ -164,16 +167,6 @@ export function geminiSchema(schema: unknown): unknown {
   return out;
 }
 
-const GOOGLE_TOOLS = [
-  {
-    functionDeclarations: ASK_TOOLS.map((tool) => ({
-      name: tool.name,
-      description: tool.description,
-      parameters: geminiSchema(tool.input_schema),
-    })),
-  },
-];
-
 /** The first candidate's content of a generateContent reply. */
 function contentOf(reply: unknown): Record<string, unknown> | null {
   if (!isRecord(reply) || !Array.isArray(reply.candidates)) return null;
@@ -182,9 +175,17 @@ function contentOf(reply: unknown): Record<string, unknown> | null {
 }
 
 const GOOGLE: ToolDialect = {
-  body: (base, more, last) => ({
+  body: (base, more, last, tools) => ({
     ...base,
-    tools: GOOGLE_TOOLS,
+    tools: [
+      {
+        functionDeclarations: tools.map((tool) => ({
+          name: tool.name,
+          description: tool.description,
+          parameters: geminiSchema(tool.input_schema),
+        })),
+      },
+    ],
     ...(last ? { toolConfig: { functionCallingConfig: { mode: "NONE" } } } : {}),
     contents: [...listOf(base.contents), ...more],
   }),

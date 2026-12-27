@@ -13,7 +13,7 @@ import { type Feature, searchFeatures, searchableFeatures } from "../model/featu
 export interface FeatureHost {
   /** A switch's value now. */
   settingOn(key: string): boolean;
-  setSetting(key: string, on: boolean): Promise<void>;
+  setSetting(key: string, on: boolean | string): Promise<void>;
   /** Run one of FineNotes' commands; false when it cannot run here (no notebook open). */
   runCommand(id: string): boolean;
   /** The feature's tip, or its row in settings when it has no tip. */

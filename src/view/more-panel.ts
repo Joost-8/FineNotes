@@ -122,6 +122,8 @@ export interface MorePanelActions {
   setDesk?: (choice: DeskChoice, color?: string) => void;
   /** Show the notebook as slides (`presenter.ts`). Without it the row is not offered. */
   present?: () => void;
+  /** Open the notebook's flashcards. Without it the row is not offered. */
+  flashcards?: () => void;
   /** Show the keyboard and stylus shortcuts. */
   showShortcuts: () => void;
   /** The key that shows them too, where there is a keyboard; named at the row's end. */
@@ -374,6 +376,9 @@ export class MorePanel {
     const present = actions.present;
     if (present) {
       this.row(view, { icon: "presentation", text: t("view.morePanel.present"), run: present });
+    }
+    if (actions.flashcards) {
+      this.row(view, { icon: "layers", text: t("flashcards.title"), run: actions.flashcards });
     }
     const darkBtn = this.row(view, {
       icon: "moon",

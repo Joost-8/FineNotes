@@ -106,7 +106,7 @@ describe("availability", () => {
 describe("buildAiMenu", () => {
   it("lists every entry in order, settings last below the divider", () => {
     const items = buildAiMenu(context()).filter((i) => i.section !== "device");
-    expect(items.map((i) => i.id)).toEqual(["ask", "generate-image", "settings"]);
+    expect(items.map((i) => i.id)).toEqual(["ask", "make-cards", "generate-image", "settings"]);
     expect(byId(items).ask).toMatchObject({ label: "Ask…", enabled: true });
     expect(items.filter((i) => i.footer).map((i) => i.id)).toEqual(["settings"]);
     expect(byId(items).settings.label).toBe("AI settings…");
@@ -133,6 +133,7 @@ describe("buildAiMenu", () => {
     );
     expect(items.map((i) => i.id)).toEqual([
       "ask",
+      "make-cards",
       "generate-image",
       "transcribe-page",
       "settings",
@@ -179,7 +180,13 @@ describe("buildAiMenu", () => {
     const ids = buildAiMenu(context({ setup: withAudio, recordings: 2 }))
       .filter((i) => i.section !== "device")
       .map((i) => i.id);
-    expect(ids).toEqual(["ask", "generate-image", "transcribe-recording", "settings"]);
+    expect(ids).toEqual([
+      "ask",
+      "make-cards",
+      "generate-image",
+      "transcribe-recording",
+      "settings",
+    ]);
     const entry = byId(buildAiMenu(context({ setup: withAudio, recordings: 2 })))[
       "transcribe-recording"
     ];

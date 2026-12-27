@@ -43,6 +43,8 @@ export interface IndexedPage {
   pdf?: { path: string; page: number };
   /** The note's own transcription of the page, then its text boxes. */
   sources: PageSource[];
+  /** What the contents call the page: its title, else its first section's. */
+  title?: string;
 }
 
 /**
@@ -60,6 +62,7 @@ export function notebookText(
   return pages.map((page, i) => {
     const backdrop = page.backdrop;
     const sources: PageSource[] = [];
+    const title = page.title ?? page.sections?.[0]?.title;
     for (const source of texts[i].sources) {
       const text = source.kind === "handwriting" ? plainTranscript(source.text) : source.text;
       if (left <= 0) break;
@@ -75,6 +78,7 @@ export function notebookText(
       hash: pageContentHash(page),
       ...(backdrop.kind === "pdf" ? { pdf: { path: backdrop.path, page: backdrop.page } } : {}),
       sources,
+      ...(title === undefined ? {} : { title }),
     };
   });
 }

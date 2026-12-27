@@ -210,7 +210,8 @@ export function renameCalculatorHistory(
 export const WINDOW_MIN = { w: 240, h: 200 };
 /** A minimised window: the pill it shrinks to. */
 export const WINDOW_PILL = { w: 132, h: 40 };
-const WINDOW_MARGIN = 8;
+/** Kept clear of the view's edges, px. */
+export const WINDOW_MARGIN = 8;
 /**
  * The calculator's window is never smaller than this: the display, the
  * tabs and both key grids with 30 px keys. Measured in the UI gallery: the

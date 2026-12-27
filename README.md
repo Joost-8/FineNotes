@@ -736,6 +736,11 @@ Then:
 - **What is sent:**
   - an image of the page, when you transcribe, ask a question, or let a page
     be transcribed automatically;
+  - the text of your other notes that Ask AI looks up for a question: from the
+    notebook's folder unless you choose otherwise, and on Home from the whole
+    vault, after a question of its own;
+  - names of notebooks and folders and the first words of pages, when you tap
+    **Suggest name**, **Put in order** or **What's in here?**;
   - your prompt, when you generate a picture;
   - the audio, when you transcribe a recording.
 - **Where it goes:** only to the service you picked:

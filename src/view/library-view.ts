@@ -61,7 +61,9 @@ import {
 import { PdfBackdropCache } from "./pdf-backdrop";
 import { NotebookPages, notebookStatOf } from "./library-pages";
 import { type FileStamp, devicePagesFolderOfFile } from "../model/device-pages";
+import type { OrderScope } from "./library-order-files";
 import { TextNotePages } from "./library-note";
+import { type SearchExtras, loadSearchExtras, pageLookup, sidecarFileOf } from "./library-text";
 import { firstBlockOn } from "../model/note-pages";
 import { TEXT_NOTE_FILE_SUFFIX, isTextNoteName } from "../model/text-note-file";
 import type { Page } from "../model/document";
@@ -85,9 +87,14 @@ import { type FeatureHost, askRow, featureList } from "./feature-rows";
 import { coverUrlNow, loadCover, loadEntries, saveCover, saveEntries } from "./home-cache";
 import { acquirePdfWorker, releasePdfWorker } from "./pdf-worker";
 import { thumbnailRasterScale } from "./page-sidebar";
+import type { Flashcards } from "./flashcards";
+import { flashcardsLine } from "./flashcards-home";
 import { FolderSuggestModal } from "./folder-suggest";
 import { FolderStylePopover } from "./folder-style-popover";
 import { LibraryActions } from "./library-actions";
+import type { LibraryAi } from "./library-ai";
+import type { AskChatWindow } from "./ask-window";
+import type { HomeAsk } from "./home-ask";
 import { HomeDrag } from "./home-drag";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
@@ -139,22 +146,11 @@ import {
   assemblePages,
   searchLibrary,
 } from "../search/library-search";
+import { type PageText, transcriptsByKey } from "../search/notebook-search";
 import {
-  type PageText,
-  folderNotebookSidecarPath,
-  transcriptSidecarPath,
-  transcriptsByKey,
-} from "../search/notebook-search";
-import {
-  type KeptPrinted,
-  type KeptReading,
   type NotebookTextRecord,
   loadNotebookTexts,
-  loadPrinted,
-  loadReadings,
-  printedKey,
   pruneReadings,
-  readingKey,
   saveNotebookTexts,
   vaultKeyOf,
 } from "./search-store";
@@ -176,6 +172,7 @@ export interface LibraryHost {
   /** What a found feature's row can do (feature-rows.ts). */
   features: FeatureHost;
   homeCard(): HomeCard | null;
+  flashcards: Flashcards;
   dismissHomeCard(kind: HomeCardKind): void;
   simpleLook(): boolean;
   setSimpleLook(on: boolean): void;
@@ -217,8 +214,12 @@ export interface LibraryHost {
   setFolderStyles(styles: FolderStyles): void;
   /** Open a notebook and start its "Export as PDF". */
   exportPdf(file: TFile): Promise<void>;
+  /** The chat over all notebooks (home-ask.ts), and whether a service is set up for it. */
+  ask?: { offered(): boolean; chat(): HomeAsk };
   /** Whether a file is an ink note: a notebook, a single page, a board, or a pre-0.2 `.ink.md`. */
   isInkFile(file: TFile): boolean;
+  /** The AI on the library (library-ai.ts). */
+  ai?: LibraryAi;
 }
 
 /** A folder as the library lists it. */
@@ -285,12 +286,6 @@ const MAX_PAGE_HITS = 40;
 /** How long typing must pause before the pages are searched, ms: titles answer at once. */
 const PAGE_SEARCH_DELAY_MS = 120;
 
-/** What this device worked out about notebooks' pages (search-store.ts), loaded when a search starts. */
-interface SearchExtras {
-  readings: Map<string, KeptReading>;
-  printed: Map<string, KeptPrinted>;
-}
-
 /** The icon a snippet's source shows: handwriting, a text box, a PDF. */
 function snippetIcon(kind: PageText["sources"][number]["kind"]): string {
   return kind === "handwriting" ? "pen-line" : kind === "text" ? "type" : "file-text";
@@ -333,6 +328,8 @@ export class LibraryView extends ItemView {
   private barEl!: HTMLElement;
   private pullEl!: HTMLElement;
   private updateEl!: HTMLElement;
+  private askButton: HTMLElement | null = null;
+  private askWindow: AskChatWindow | null = null;
   /** Where a check the user asked for stands (`model/update-button.ts`). */
   private checkPhase: CheckPhase = "idle";
   private checkTimer = 0;
@@ -506,6 +503,15 @@ export class LibraryView extends ItemView {
     });
     setIcon(sort, "arrow-up-down");
     sort.addEventListener("click", (event) => this.openSortMenu(event));
+
+    if (this.host.ask) {
+      this.askButton = head.createEl("button", {
+        cls: "clickable-icon goodobsidian-library-ask",
+        attr: { type: "button", "aria-label": t("ai.ask.homeButton") },
+      });
+      setIcon(this.askButton, "sparkles");
+      this.askButton.addEventListener("click", () => this.toggleAsk());
+    }
 
     const tips = head.createEl("button", {
       cls: "clickable-icon",
@@ -704,6 +710,21 @@ export class LibraryView extends ItemView {
     this.registerEvent(this.app.vault.on("rename", listed));
     this.registerEvent(this.app.vault.on("modify", touched));
 
+    // An import that ended after its cards were painted: they offer a name now.
+    const { ai } = this.host;
+    if (ai) this.register(ai.suggest.onOffers(listed));
+
+    // Which files hold flashcards is known once they are read.
+    let decks = "";
+    this.register(
+      this.host.flashcards.subscribe(() => {
+        const now = this.host.flashcards.filesOf(this.app.vault.getFiles()).join("\n");
+        if (now !== decks) listed();
+        decks = now;
+      }),
+    );
+    void this.host.flashcards.load();
+
     // A notebook read since: its place has moved.
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -787,7 +808,17 @@ export class LibraryView extends ItemView {
       });
   }
 
+  /** Open Home's chat, or close it. */
+  toggleAsk(open = !this.askWindow?.isOpen): void {
+    if (!open) this.askWindow?.close();
+    else if (this.host.ask) {
+      this.askWindow ??= this.host.ask.chat().window(this.contentEl);
+      this.askWindow.open();
+    }
+  }
+
   override async onClose(): Promise<void> {
+    this.askWindow?.close();
     window.clearTimeout(this.checkTimer);
     this.drag?.destroy();
     this.drag = null;
@@ -856,6 +887,7 @@ export class LibraryView extends ItemView {
     const owned = notebookOwnedFiles(
       all.map((f) => f.path),
       (path) => notebooks.has(path),
+      this.host.flashcards.filesOf(all),
     );
     const inside = (file: TFile, folder: string): boolean => file.path.startsWith(`${folder}/`);
     // The Home note FineNotes made opens this view: a card for it would open Home again.
@@ -1111,6 +1143,7 @@ export class LibraryView extends ItemView {
     this.before = animate ? new Set() : this.painted;
     this.painted = new Set();
     this.cards.clear();
+    this.askButton?.toggleClass("is-hidden", !this.host.ask?.offered());
     const searching = this.query.trim() !== "";
     // With the rail the path is on the left; the title is the open folder's name alone.
     const names = crumbs(this.folder).map((c) => c.name);
@@ -1150,6 +1183,7 @@ export class LibraryView extends ItemView {
     if (this.previewPath !== null && !all.some((e) => e.path === this.previewPath))
       this.hidePreview();
     if (cardShown) this.paintHomeCard();
+    if (this.folder === "" && !searching) flashcardsLine(this.bodyEl, this.host.flashcards);
     if (all.length === 0) {
       const empty = this.bodyEl.createDiv({ cls: "goodobsidian-library-empty" });
       empty.createDiv({ text: t("notebooks.home.empty") });
@@ -1763,6 +1797,7 @@ export class LibraryView extends ItemView {
           .join(" · "),
       });
     }
+    if (notebook) this.host.ai?.suggest.line(caption, entry.path);
 
     card.toggleClass("is-selected", this.selected.has(entry.path));
     card.dataset.holdKey = entry.path;
@@ -2432,16 +2467,13 @@ export class LibraryView extends ItemView {
     if (this.extras) return Promise.resolve(this.extras);
     if (!this.extrasLoading) {
       const vault = this.vaultKey();
-      const loading = Promise.all([loadReadings(vault), loadPrinted(vault)]).then(
-        ([readings, printed]) => {
-          const extras = { readings, printed };
-          if (this.extrasLoading === loading) {
-            this.extras = extras;
-            this.extrasLoading = null;
-          }
-          return extras;
-        },
-      );
+      const loading = loadSearchExtras(vault).then((extras) => {
+        if (this.extrasLoading === loading) {
+          this.extras = extras;
+          this.extrasLoading = null;
+        }
+        return extras;
+      });
       this.extrasLoading = loading;
     }
     return this.extrasLoading;
@@ -2449,9 +2481,7 @@ export class LibraryView extends ItemView {
 
   /** The transcript server's transcriptions of a notebook, by page key, if it keeps any. */
   private async sidecarOf(path: string): Promise<Map<string, string> | undefined> {
-    const file = [transcriptSidecarPath(path), folderNotebookSidecarPath(path)]
-      .map((p) => (p ? this.app.vault.getFileByPath(p) : null))
-      .find((f) => f !== null);
+    const file = sidecarFileOf(this.app, path);
     if (!file) {
       this.sidecars.delete(path);
       return undefined;
@@ -2475,16 +2505,7 @@ export class LibraryView extends ItemView {
     extras: SearchExtras,
     sidecar: Map<string, string> | undefined,
   ): PageText[] {
-    const reading = (page: { id: string; hash: string }): string | undefined => {
-      const kept = extras.readings.get(readingKey(path, page.id));
-      return kept && kept.hash === page.hash ? kept.text : undefined;
-    };
-    const printed = (pdf: { path: string; page: number }): string | undefined => {
-      const kept = extras.printed.get(printedKey(pdf.path, pdf.page));
-      if (!kept) return undefined;
-      const file = this.app.vault.getFileByPath(pdf.path);
-      return file && kept.stamp === `${file.stat.mtime}:${file.stat.size}` ? kept.text : undefined;
-    };
+    const { reading, printed } = pageLookup(this.app, path, extras);
     // What this device adds, page by page: unchanged, the pages (and their folded text) are reused.
     const sign = record.pages
       .map((p) => `${reading(p)?.length ?? -1}/${p.pdf ? (printed(p.pdf)?.length ?? -1) : -1}`)
@@ -3076,6 +3097,7 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(file)),
     );
+    if (entry.kind === "notebook") this.orderItem(menu, { notebooks: [file.path] });
     this.hideItem(menu, file.path);
     menu.addSeparator();
     menu.addItem((item) =>
@@ -3095,6 +3117,28 @@ export class LibraryView extends ItemView {
         }),
     );
     this.show(menu, event);
+  }
+
+  /** "What's in here?" on a folder: a new chat, with an overview of it asked. */
+  private whatsInHere(folder: string): void {
+    const { ai, ask } = this.host;
+    if (!ai || !ask) return;
+    const asked = ai.overviewAsked(folder);
+    this.toggleAsk(true);
+    if (!ask.chat().about(folder, asked, () => ai.overview(folder, asked)))
+      new Notice(t("notebooks.overview.busy"));
+  }
+
+  /** "Put in order…", when an AI service is set up. */
+  private orderItem(menu: Menu, scope: OrderScope): void {
+    const { ai } = this.host;
+    if (!ai?.offered()) return;
+    menu.addItem((item) =>
+      item
+        .setTitle(t("notebooks.order.menu"))
+        .setIcon("sparkles")
+        .onClick(() => ai.putInOrder(scope)),
+    );
   }
 
   private openFolderMenu(event: MouseEvent | KeyboardEvent, folder: FolderTile): void {
@@ -3122,6 +3166,15 @@ export class LibraryView extends ItemView {
         .setIcon("folder-input")
         .onClick(() => this.move(target)),
     );
+    if (this.host.ask && this.host.ai?.overviewOffered()) {
+      menu.addItem((item) =>
+        item
+          .setTitle(t("notebooks.overview.menu"))
+          .setIcon("folder-search")
+          .onClick(() => this.whatsInHere(target.path)),
+      );
+    }
+    this.orderItem(menu, { folder: target.path });
     this.hideItem(menu, target.path);
     menu.addSeparator();
     menu.addItem((item) =>

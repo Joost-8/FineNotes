@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { TOOL_DIALECTS, geminiSchema } from "../../src/recognition/ask-tool-dialects";
 import { ASK_TOOLS } from "../../src/recognition/ask-tools";
+import { TOOL_DIALECTS, geminiSchema } from "../../src/recognition/ask-tool-dialects";
 
 const page = { base64: "P3", mimeType: "image/png" as const };
 
@@ -11,6 +11,7 @@ describe("tool dialects", () => {
       { model: "m", messages: [{ role: "user", content: "Q" }] },
       [],
       false,
+      ASK_TOOLS,
     ) as {
       tools: Array<{ type: string; function: { name: string; parameters: unknown } }>;
       messages: unknown[];
@@ -19,9 +20,9 @@ describe("tool dialects", () => {
     expect(body.tools.map((t) => t.function.name)).toEqual(ASK_TOOLS.map((t) => t.name));
     expect(body.tools[0].type).toBe("function");
     expect(body.tool_choice).toBeUndefined();
-    expect((openai.body({ messages: [] }, [], true) as { tool_choice: unknown }).tool_choice).toBe(
-      "none",
-    );
+    expect(
+      (openai.body({ messages: [] }, [], true, ASK_TOOLS) as { tool_choice: unknown }).tool_choice,
+    ).toBe("none");
 
     const reply = {
       choices: [
@@ -81,6 +82,7 @@ describe("tool dialects", () => {
       { contents: [{ role: "user", parts: [{ text: "Q" }] }] },
       [],
       false,
+      ASK_TOOLS,
     ) as {
       tools: Array<{ functionDeclarations: Array<{ name: string; parameters: unknown }> }>;
       contents: unknown[];
@@ -90,9 +92,9 @@ describe("tool dialects", () => {
     expect(JSON.stringify(declarations)).not.toMatch(
       /additionalProperties|minimum|maximum|minItems|maxItems/,
     );
-    expect((google.body({ contents: [] }, [], true) as { toolConfig: unknown }).toolConfig).toEqual(
-      { functionCallingConfig: { mode: "NONE" } },
-    );
+    expect(
+      (google.body({ contents: [] }, [], true, ASK_TOOLS) as { toolConfig: unknown }).toolConfig,
+    ).toEqual({ functionCallingConfig: { mode: "NONE" } });
 
     const content = {
       role: "model",

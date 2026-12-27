@@ -1,6 +1,7 @@
 /**
  * A window floating over the notebook: a title bar to drag it by, buttons
- * on the bar (always a close cross), a corner to resize it from, and an
+ * on the bar (always a close cross), a curved line at its corner to size it
+ * by (`corner-grip.ts`; a double tap gives the automatic size), and an
  * optional minimise to a pill. The graph window (`graph-window.ts`) and the
  * calculator (`calculator-popover.ts`) are both one, so they move, size and
  * stay inside the view the same way.
@@ -14,8 +15,8 @@
  *   become a click: CLAUDE.md); `click` only for keyboard activation.
  *
  * `cls` names the window's own class; its parts are `${cls}-bar`,
- * `${cls}-title`, `${cls}-button`, `${cls}-body` and `${cls}-grip`, so each
- * window keeps its own styles.
+ * `${cls}-title`, `${cls}-button` and `${cls}-body`, so each window keeps
+ * its own styles.
  */
 
 import { setIcon } from "obsidian";
@@ -26,12 +27,14 @@ import {
   clampPlace,
   defaultPlace,
 } from "../model/calculator-store";
+import { settledPlace, sizingPlace } from "../model/window-size";
 import { t } from "../i18n/translate";
+import { CornerGrip } from "./corner-grip";
 import { sizeObserver } from "./host-window";
 
 /** Every floating window's class, for bringing one over the others. */
 const FLOATING_WINDOWS =
-  ".goodobsidian-graph-window, .goodobsidian-calc-window, .goodobsidian-zoombox-window, .goodobsidian-eq-window, .goodobsidian-ask-window, .goodobsidian-tr-window";
+  ".goodobsidian-graph-window, .goodobsidian-calc-window, .goodobsidian-zoombox-window, .goodobsidian-eq-window, .goodobsidian-ask-window, .goodobsidian-tr-window, .goodobsidian-corner-grip";
 
 export interface FloatingWindowButton {
   icon: string;
@@ -60,7 +63,7 @@ export interface FloatingWindowOptions {
    * The Zoom box uses it to ignore the writing hand's touch.
    */
   allowDrag?: (event: PointerEvent, part: "move" | "resize") => boolean;
-  /** Where it opens the first time, for a view of `bounds`. */
+  /** Where it opens the first time, for a view of `bounds`; its size is the automatic one. */
   firstPlace?: (bounds: { w: number; h: number }) => WindowPlace;
   place(): WindowPlace | null;
   savePlace(place: WindowPlace): void;
@@ -76,6 +79,10 @@ export class FloatingWindow {
   /** The bar buttons made from {@link FloatingWindowOptions.buttons}, in order (an owner may restyle one). */
   readonly barButtons: HTMLButtonElement[] = [];
   private place: WindowPlace;
+  /** The place while a hand has the corner; it may be a little past the limits. */
+  private sizing: WindowPlace | null = null;
+  private readonly grip: CornerGrip;
+  private settleTimer: number | undefined;
   private readonly min: { w: number; h: number };
   private readonly dispose: Array<() => void> = [];
   private closed = false;
@@ -104,16 +111,11 @@ export class FloatingWindow {
     ).addClass("is-close");
 
     this.body = this.el.createDiv({ cls: `${cls}-body` });
-    const grip = this.el.createDiv({ cls: `${cls}-grip` });
-    grip.setAttribute("aria-label", t("surface.floatingWindow.resize"));
-    setIcon(grip, "move-diagonal-2");
+    this.grip = this.createGrip();
 
-    const bounds = this.bounds();
-    const first = options.firstPlace?.(bounds) ?? defaultPlace(bounds);
-    this.place = clampPlace(options.place() ?? first, bounds, this.min);
+    this.place = clampPlace(options.place() ?? this.automatic(), this.bounds(), this.min);
     this.apply();
-    this.installDrag(bar, "move");
-    this.installDrag(grip, "resize");
+    this.installMove(bar);
     this.installIsolation();
     this.installRefit();
     this.bringToFront();
@@ -128,6 +130,7 @@ export class FloatingWindow {
       if (other !== this.el) other.removeClass("is-front");
     }
     this.el.addClass("is-front");
+    this.grip.el.addClass("is-front");
   }
 
   get isMinimised(): boolean {
@@ -139,6 +142,8 @@ export class FloatingWindow {
     if (this.closed) return;
     this.closed = true;
     for (const d of this.dispose) d();
+    window.clearTimeout(this.settleTimer);
+    this.grip.destroy();
     this.el.remove();
   }
 
@@ -168,8 +173,14 @@ export class FloatingWindow {
     return { w: container.clientWidth, h: container.clientHeight };
   }
 
+  /** The place it opens at when none is kept; its size is the automatic one. */
+  private automatic(): WindowPlace {
+    const bounds = this.bounds();
+    return this.options.firstPlace?.(bounds) ?? defaultPlace(bounds);
+  }
+
   private apply(): void {
-    const p = this.place;
+    const p = this.sizing ?? this.place;
     const min = p.minimised === true;
     this.el.toggleClass("is-minimised", min);
     this.el.setCssStyles({
@@ -178,6 +189,52 @@ export class FloatingWindow {
       width: `${min ? WINDOW_PILL.w : p.w}px`,
       height: `${min ? WINDOW_PILL.h : p.h}px`,
     });
+    this.grip.setHidden(min);
+    this.grip.place(p);
+  }
+
+  /** The line at the corner: it sizes the window, whose top left stays. */
+  private createGrip(): CornerGrip {
+    const { container, allowDrag } = this.options;
+    let from: WindowPlace | null = null;
+    return new CornerGrip({
+      container,
+      windowEl: this.el,
+      allow: allowDrag && ((event) => allowDrag(event, "resize")),
+      onStart: () => {
+        this.bringToFront();
+        this.settling(false);
+        from = { ...this.place };
+      },
+      onMove: (dx, dy) => {
+        if (!from) return;
+        this.sizing = sizingPlace(from, dx, dy, this.bounds(), this.min);
+        this.apply();
+      },
+      onEnd: () => {
+        from = null;
+        if (this.sizing) this.rest(this.sizing);
+      },
+      onAutomatic: () => {
+        const { w, h } = this.automatic();
+        this.rest({ ...this.place, w, h });
+      },
+    });
+  }
+
+  /** Come to rest at the size of `place`, gliding there, and keep it. */
+  private rest(place: WindowPlace): void {
+    this.sizing = null;
+    this.settling(true);
+    this.place = settledPlace(place, this.automatic(), this.bounds(), this.min);
+    this.apply();
+    this.options.savePlace(this.place);
+  }
+
+  private settling(on: boolean): void {
+    window.clearTimeout(this.settleTimer);
+    for (const el of [this.el, this.grip.el]) el.toggleClass("goodobsidian-window-settling", on);
+    if (on) this.settleTimer = window.setTimeout(() => this.settling(false), 240);
   }
 
   private setMinimised(on: boolean): void {
@@ -220,13 +277,13 @@ export class FloatingWindow {
     return button;
   }
 
-  /** Drag the title bar (or the pill) to move, the corner to resize. */
-  private installDrag(handle: HTMLElement, mode: "move" | "resize"): void {
+  /** Drag the title bar (or the pill) to move. */
+  private installMove(handle: HTMLElement): void {
     let start: { x: number; y: number; place: WindowPlace; id: number } | null = null;
     let moved = false;
     const down = (event: PointerEvent): void => {
       if ((event.target as Element | null)?.closest("button")) return;
-      if (this.options.allowDrag && !this.options.allowDrag(event, mode)) return;
+      if (this.options.allowDrag && !this.options.allowDrag(event, "move")) return;
       event.preventDefault();
       try {
         handle.setPointerCapture(event.pointerId);
@@ -235,6 +292,7 @@ export class FloatingWindow {
       }
       start = { x: event.clientX, y: event.clientY, place: { ...this.place }, id: event.pointerId };
       moved = false;
+      this.settling(false);
     };
     const move = (event: PointerEvent): void => {
       if (!start || event.pointerId !== start.id) return;
@@ -242,10 +300,7 @@ export class FloatingWindow {
       const dy = event.clientY - start.y;
       if (Math.hypot(dx, dy) > 4) moved = true;
       const from = start.place;
-      const next =
-        mode === "move"
-          ? { ...from, x: from.x + dx, y: from.y + dy }
-          : { ...from, w: from.w + dx, h: from.h + dy };
+      const next = { ...from, x: from.x + dx, y: from.y + dy };
       this.place = clampPlace(next, this.bounds(), this.min);
       this.apply();
     };
@@ -253,7 +308,7 @@ export class FloatingWindow {
       if (!start || event.pointerId !== start.id) return;
       start = null;
       // A tap on the pill (no drag) opens it again.
-      if (!moved && mode === "move" && this.place.minimised) {
+      if (!moved && this.place.minimised) {
         this.setMinimised(false);
         return;
       }
@@ -293,6 +348,7 @@ export class FloatingWindow {
       const now = this.bounds();
       if (now.w === last.w && now.h === last.h) return;
       last = now;
+      this.sizing = null;
       this.place = clampPlace(this.place, now, this.min);
       this.apply();
     });

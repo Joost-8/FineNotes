@@ -404,6 +404,9 @@ export const surface = {
   "surface.shapeStyle.filledArrowheads": "Filled arrowheads",
   "surface.command.scribbleToErase": "Scribble to erase",
   "surface.comment.marker": "Comment: {text}",
+  "surface.comment.deleted": "Comment deleted",
+  "surface.comment.notSaved":
+    "The notebook can’t be changed now, so your comment is not in it. Copy the words if you need them: “{text}”",
   "surface.command.highlightText": "Highlight text",
   "surface.shareCategory.planner": "Planner",
   "surface.shareCategory.study": "Study",

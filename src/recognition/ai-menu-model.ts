@@ -162,6 +162,7 @@ export type AiMenuId =
   | "transcribe-device"
   | "transcribe-device-cancel"
   | "ask"
+  | "make-cards"
   | "generate-image"
   | "settings";
 
@@ -415,6 +416,16 @@ function keyItems(ctx: AiMenuContext): AiMenuItem[] {
     id: "ask",
     label: t("ai.menu.ask"),
     icon: "messages-square",
+    ...gate(
+      text,
+      ctx.notebookAskable,
+      ctx.multiPage ? t("ai.menu.notebookEmpty") : t("ai.menu.pageEmpty"),
+    ),
+  });
+  items.push({
+    id: "make-cards",
+    label: t("flashcards.make.menu"),
+    icon: "layers",
     ...gate(
       text,
       ctx.notebookAskable,
