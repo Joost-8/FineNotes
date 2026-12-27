@@ -108,6 +108,7 @@ export default defineConfig({
         "src/import/**/*.ts",
         "src/ink/freehand.ts",
         "src/ink/dash.ts",
+        "src/model/image-link.ts",
         "src/canvas/dash-paint.ts",
         "src/ink/run-window.ts",
         "src/ink/predicted-tail.ts",

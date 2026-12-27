@@ -1192,7 +1192,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Insert image",
     words: "image, picture, photo, camera, insert image, scan, generate image",
-    what: "Opens the image menu: Photos, Take photo, From vault, Scan document, Generate with AI.",
+    what: "Opens the image menu: Photos, Take photo, From vault, From link, Scan document, Generate with AI.",
     where: "Toolbar › Image",
     notes:
       '"Take photo" is iPad/phone only; "Scan document" is hidden on a board; "Generate with AI" only when an image AI service is set up.',
@@ -2266,8 +2266,9 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "pictures",
     area: "page",
     title: "Insert and arrange pictures",
-    words: "image, photo, picture, insert image, camera, paste image, drag image",
-    what: 'Insert image offers Photos, Take photo and From vault; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".',
+    words:
+      "image, photo, picture, insert image, camera, paste image, drag image, image from the web, picture link, url",
+    what: 'Insert image offers Photos, Take photo, From vault and From link; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".',
     where: "Toolbar › Insert image; drag and drop; paste.",
     settings: ["imagesFolder"],
   },
