@@ -340,6 +340,7 @@ import {
   marginFor,
   marginOf,
   hasMargin,
+  hasOnlyStrips,
   marginPaperOf,
   marginRuling,
   marginPercentOf,
@@ -9355,7 +9356,7 @@ export class InkView extends TextFileView {
         }
         if (!this.surface || this.isProtected()) return;
         // The same size keeps the page's margin: the new paper goes in its frame.
-        const frame = geometry ? undefined : page.backdrop.frame;
+        const frame = geometry || hasOnlyStrips(page) ? undefined : page.backdrop.frame;
         const marginPaper = page.backdrop.marginPaper;
         const marginSpacing = marginSpacingOf(page);
         const next = frame

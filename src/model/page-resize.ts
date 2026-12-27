@@ -9,7 +9,8 @@
  * and the page is marked `sheet`: its own size is the one chosen. Those
  * strips are not part of what is scaled the next time ({@link resizeBox}),
  * or a page changed from A4 to landscape and back would come out smaller
- * each time.
+ * each time. Ruled margins that are even on both sides cannot be told from
+ * such strips: those are kept, and such a page does come out smaller.
  *
  * PURE: no DOM.
  */
@@ -24,10 +25,24 @@ import type {
   TextBoxElement,
 } from "./document";
 import { isCoverRuling, pdfFrameOf } from "./document";
-import { type PageMargin, marginFloor, marginOf, marginSpacingOf } from "./page-margin";
+import {
+  MARGIN_HAIR as HAIR,
+  type PageMargin,
+  marginFloor,
+  marginOf,
+  marginSpacingOf,
+} from "./page-margin";
 import { MAX_CONNECTOR_WIDTH } from "./connectors";
-import { ScaleElements, TranslateElements, textScaleRange } from "./selection-commands";
-import { MAX_TEXT_PADDING } from "./text-style";
+import { isFolded } from "./sticky-notes";
+import { ScaleElements, TranslateElements } from "./selection-commands";
+import { tableScaleRange } from "./table";
+import {
+  MAX_BORDER_WIDTH,
+  MAX_CORNER_RADIUS,
+  MAX_TEXT_PADDING,
+  MIN_TEXT_BOX_HEIGHT,
+  MIN_TEXT_BOX_WIDTH,
+} from "./text-style";
 import { t } from "../i18n/translate";
 
 interface Box {
@@ -43,9 +58,6 @@ export interface PageFit {
   dx: number;
   dy: number;
 }
-
-/** A strip thinner than this, page px, is rounding, not room: the import fills the page. */
-const HAIR = 1;
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -86,6 +98,10 @@ export function resizeBox(page: Page): Box {
   const whole = { x: 0, y: 0, width, height };
   if (!page.backdrop.frame || page.backdrop.sheet !== true) return whole;
   const margin = marginOf(page);
+  // A ruled margin is the user's own. Uneven, it is told from the even strips; even, it is not.
+  const even =
+    Math.abs(margin.left - margin.right) < HAIR && Math.abs(margin.top - margin.bottom) < HAIR;
+  if (page.backdrop.marginPaper && even) return whole;
   const reach = reachOf(page, pdfFrameOf(page.backdrop, page.geometry));
   const x = Math.max(0, Math.min(margin.left - reach.left, margin.right - reach.right));
   const y = Math.max(0, Math.min(margin.top - reach.top, margin.bottom - reach.bottom));
@@ -126,7 +142,7 @@ function fittedBackdrop(
     Math.abs(frame.x) < HAIR && Math.abs(frame.y) < HAIR && sameSize({ ...frame }, size);
   if (fills) {
     const { marginPaper: _paper, ...bare } = plain;
-    return bare as Backdrop;
+    return bare;
   }
   return {
     ...plain,
@@ -134,7 +150,7 @@ function fittedBackdrop(
     sheet: true,
     // The margin's lines scale with what is written on them.
     ...(plain.marginPaper && pitch !== null ? { marginSpacing: round2(pitch * fit.k) } : {}),
-  } as Backdrop;
+  };
 }
 
 /** The command that scales or moves `elements` as `k` and (dx, dy) say: one, so nothing is changed twice. */
@@ -165,6 +181,28 @@ interface Region {
   y: number;
   w: number;
   h: number;
+}
+
+/**
+ * After `box` was scaled by `k`: keep it as the loader would, and readable.
+ * Text stops at its smallest size; its box is then wider than in proportion,
+ * so it wraps at the same words, as far as `right` (the edge of the page, or
+ * of the note it is on).
+ */
+function settleText(box: TextBoxElement, was: TextBoxElement, k: number, right: number): void {
+  if (box.onShape === undefined && !box.rotation && was.fontSize > 0) {
+    const by = box.fontSize / was.fontSize;
+    // One decimal of a font size is not a limit reached.
+    if (by > k * 1.02) box.w = Math.max(box.w, Math.min(was.w * by, right - box.x));
+  }
+  if (!box.fit) box.w = Math.max(box.w, Math.min(was.w, MIN_TEXT_BOX_WIDTH));
+  if (box.h !== undefined) box.h = Math.max(box.h, MIN_TEXT_BOX_HEIGHT);
+  if (box.border && box.border.width > MAX_BORDER_WIDTH) {
+    box.border = { ...box.border, width: MAX_BORDER_WIDTH };
+  }
+  if (box.radius !== undefined) box.radius = Math.min(MAX_CORNER_RADIUS, box.radius);
+  // The room inside the box too, or its text would wrap at other words.
+  if (box.padding) box.padding = Math.min(MAX_TEXT_PADDING, box.padding * k);
 }
 
 /** The size asked for, when it changes `page`; null where it is that size already. */
@@ -221,28 +259,28 @@ export class ResizeImportedPage implements Command {
     // A copy of a neighbour's element over a join is made again from its owner.
     const own = <T extends { join?: string }>(list: readonly T[] | undefined): T[] =>
       (list ?? []).filter((element) => !element.join);
-    const boxes = own(page.textBoxes);
-    // Text has a smallest and a largest size (a loader would undo any other):
-    // a box at its limit keeps that size, its corner still on its spot.
-    const limit = new Map(
-      boxes.map((box) => {
-        const range = textScaleRange([box]);
-        return [box, Math.min(range.max, Math.max(range.min, k))] as const;
-      }),
-    );
+    const boxes = own(page.textBoxes).map((box) => ({ box, was: { ...box } }));
+    // A table's text has a smallest size too: a table at it is wider than in
+    // proportion, so its cells wrap at the same words, as far as the page goes.
+    const tables = own(page.tables).map((table) => {
+      const { min, max } = tableScaleRange([table]);
+      const wide = table.cols.reduce((sum, w) => sum + w, 0);
+      const room = (size.width - (table.x * k + dx)) / wide;
+      return { table, by: k < min ? Math.max(k, Math.min(min, room)) : Math.min(max, k) };
+    });
     const run = (command: Command): void => {
       command.apply(doc);
       done.steps.push(command);
     };
-    const none = { strokes: [], images: [], textBoxes: [] };
+    // All in one, so what is on a note goes with it, folded or open.
     run(
       moveBy(
         page.id,
         {
           strokes: own(page.strokes),
           images: own(page.images),
-          textBoxes: boxes.filter((box) => limit.get(box) === k),
-          tables: own(page.tables),
+          textBoxes: boxes.map(({ box }) => box),
+          tables: tables.filter(({ by }) => by === k).map(({ table }) => table),
           graphs: own(page.graphs),
           equations: own(page.equations),
         },
@@ -251,19 +289,18 @@ export class ResizeImportedPage implements Command {
         dy,
       ),
     );
-    for (const box of boxes) {
-      const by = limit.get(box) ?? k;
-      if (by !== k) {
-        const { x, y } = box;
-        run(
-          moveBy(page.id, { ...none, textBoxes: [box] }, by, x * (k - by) + dx, y * (k - by) + dy),
-        );
-      }
-      // The room inside the box too, or its text would wrap at other words.
-      if (box.padding) {
-        done.paddings.push({ box, padding: box.padding });
-        box.padding = Math.min(MAX_TEXT_PADDING, box.padding * by);
-      }
+    for (const { table, by } of tables) {
+      if (by === k) continue;
+      const { x, y } = table;
+      const none = { strokes: [], images: [], textBoxes: [] };
+      run(moveBy(page.id, { ...none, tables: [table] }, by, x * (k - by) + dx, y * (k - by) + dy));
+    }
+    for (const { box, was } of boxes) {
+      const note = page.images.find((image) => image.sticky && image.id === box.onSticky);
+      // A folded note keeps its size, and so does what is on it.
+      if (note && isFolded(note)) continue;
+      if (box.padding) done.paddings.push({ box, padding: box.padding });
+      settleText(box, was, k, note && !note.rotation ? note.x + note.w : size.width);
     }
     for (const item of [...(page.comments ?? []), ...(page.sections ?? [])]) {
       done.points.push({ item, x: item.x, y: item.y });

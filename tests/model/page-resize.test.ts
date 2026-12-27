@@ -7,13 +7,14 @@ import {
   emptyDocument,
 } from "../../src/model/document";
 import { History } from "../../src/model/history";
-import { marginOf, unmarginedGeometry } from "../../src/model/page-margin";
+import { hasOnlyStrips, marginOf, unmarginedGeometry } from "../../src/model/page-margin";
 import {
   ResizeImportedPage,
   isImportedPage,
   otherPagesSize,
   resizeStep,
 } from "../../src/model/page-resize";
+import { TurnPage } from "../../src/model/page-turn";
 import { decodeDocument, encodeDocument } from "../../src/model/serialize";
 import { sizeGeometry } from "../../src/model/templates";
 
@@ -220,6 +221,145 @@ describe("ResizeImportedPage", () => {
     new ResizeImportedPage(page, { width: 1500, height: 1400 }).apply(doc);
     expect(page.backdrop.frame).toEqual({ x: 0, y: 0, width: 1000, height: 1400 });
     expect(page.backdrop.marginSpacing).toBe(40);
+  });
+
+  /** An empty 16:9 slide, fitted to A4 at 0.5626. */
+  function slide(): { doc: InkDocument; page: Page } {
+    const doc = emptyDocument();
+    doc.pages[0].geometry = { width: 1820, height: 1024 };
+    doc.pages[0].backdrop = { ...PDF };
+    return { doc, page: doc.pages[0] };
+  }
+  const K = A4.width / 1820;
+
+  it("keeps ruled margins on both sides", () => {
+    const { doc, page } = slide();
+    page.geometry = { width: 1536, height: 1448 };
+    page.backdrop = {
+      ...PDF,
+      frame: { x: 256, y: 0, width: 1024, height: 1448 },
+      sheet: true,
+      marginPaper: "lined",
+    };
+    resize(doc, page, WIDE);
+    resize(doc, page, A4);
+    const { left, right } = marginOf(page);
+    expect(left).toBeGreaterThan(80);
+    expect(right).toBeCloseTo(left, 0);
+    expect(page.backdrop.marginPaper).toBe("lined");
+  });
+
+  it("leaves a folded note and what is on it as they are, only moved", () => {
+    const { doc, page } = slide();
+    page.images = [
+      {
+        id: "n",
+        path: "",
+        x: 400,
+        y: 200,
+        w: 300,
+        h: 300,
+        sticky: { color: "#ffee88", folded: true },
+      },
+    ] as unknown as Page["images"];
+    page.strokes = [
+      { id: "s", color: "#000", size: 3, tool: "pen", onSticky: "n", pts: [420, 300, 1] },
+    ];
+    page.textBoxes = [
+      {
+        id: "t",
+        x: 420,
+        y: 300,
+        w: 260,
+        text: "Hi",
+        color: "#000",
+        fontSize: 16,
+        padding: 10,
+        onSticky: "n",
+      },
+    ];
+    resize(doc, page, A4);
+    const [note] = page.images;
+    const [text] = page.textBoxes;
+    expect(note.w).toBe(300);
+    expect([text.x - note.x, text.y - note.y]).toEqual([20, 100]);
+    expect([text.w, text.fontSize, text.padding]).toEqual([260, 16, 10]);
+    expect(page.strokes[0].pts[0] - note.x).toBeCloseTo(20, 6);
+  });
+
+  it("keeps text at the smallest size on the page, and on its note", () => {
+    const { doc, page } = slide();
+    page.images = [
+      { id: "n", path: "", x: 400, y: 200, w: 600, h: 300, sticky: { color: "#ffee88" } },
+    ] as unknown as Page["images"];
+    const text = { text: "Words", color: "#000", fontSize: 16 };
+    page.textBoxes = [
+      { id: "t1", x: 1000, y: 600, w: 780, ...text },
+      { id: "t2", x: 420, y: 220, w: 560, onSticky: "n", ...text },
+      { id: "t3", x: 100, y: 600, w: 400, ...text },
+    ];
+    resize(doc, page, A4);
+    const [note] = page.images;
+    const [far, noted, free] = page.textBoxes;
+    expect(far.fontSize).toBe(12);
+    expect(far.x + far.w).toBeCloseTo(A4.width, 6);
+    expect(noted.x + noted.w).toBeCloseTo(note.x + note.w, 6);
+    // With room beside it, it wraps at the same words.
+    expect(free.w).toBeCloseTo(400 * (12 / 16), 6);
+  });
+
+  it("scales text in a shape with the shape", () => {
+    const { doc, page } = slide();
+    page.textBoxes = [
+      { id: "t", x: 100, y: 100, w: 122, text: "A", color: "#000", fontSize: 40, onShape: "s" },
+    ];
+    resize(doc, page, A4);
+    expect(page.textBoxes[0].fontSize).toBeCloseTo(40 * K, 1);
+  });
+
+  it("keeps a table's cells wrapping at the same words, as far as the page goes", () => {
+    const { doc, page } = slide();
+    const table = (id: string, x: number): NonNullable<Page["tables"]>[number] =>
+      ({
+        id,
+        x,
+        y: 100,
+        cols: [200, 200],
+        rows: [40],
+        cells: [["a", "b"]],
+        color: "#000",
+        size: 1,
+        fontSize: 18,
+      }) as NonNullable<Page["tables"]>[number];
+    page.tables = [table("a", 100), table("b", 1400)];
+    const before = structuredClone(doc);
+    const history = new History();
+    history.push(doc, new ResizeImportedPage(page, A4));
+    const [a, b] = page.tables;
+    expect(a.fontSize).toBe(12);
+    expect(a.x).toBeCloseTo(100 * K, 6);
+    expect(a.cols[0]).toBeCloseTo(200 * (12 / 18), 6);
+    expect(b.x + b.cols[0] + b.cols[1]).toBeCloseTo(A4.width, 6);
+    history.undo(doc);
+    expect(doc).toEqual(before);
+  });
+
+  it("leaves strips that are no margin: the page rotates, and new paper fills it", () => {
+    const { doc, page } = slide();
+    resize(doc, page, A4);
+    expect(hasOnlyStrips(page)).toBe(true);
+    const frame = page.backdrop.frame;
+    const turn = new TurnPage(page.id);
+    turn.apply(doc);
+    expect(page.geometry).toMatchObject({ width: A4.height, height: A4.width });
+    expect(page.backdrop).toMatchObject({
+      turn: 1,
+      frame: { x: frame?.y, y: 0, width: frame?.height, height: A4.width },
+    });
+    turn.invert(doc);
+    expect(page.backdrop.frame).toEqual(frame);
+    page.backdrop = { ...page.backdrop, marginPaper: "lined" };
+    expect(hasOnlyStrips(page)).toBe(false);
   });
 
   it("keeps a rotated page's turn", () => {
