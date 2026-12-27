@@ -253,6 +253,20 @@ describe("boardDrawing: the drawing alone, for an export or the AI", () => {
     return doc;
   }
 
+  it("keeps every stroke of the biggest board through a save (FineNotes#618)", () => {
+    const doc = board();
+    const page = doc.pages[0];
+    const side = BOARD_BLOCK * BOARD_MAX_BLOCKS;
+    page.geometry = { width: side, height: side };
+    for (let i = 0; i < 400; i++) {
+      const [x, y] = [(i % 20) * 3500 + 10.25, Math.floor(i / 20) * 3500 + 20.5];
+      page.strokes.push(stroke(`s${i}`, [x, y, 1, x + 30, y + 40, 1]));
+    }
+    const back = decodeDocument(encodeDocument(doc));
+    expect(back.pages[0].geometry).toEqual(page.geometry);
+    expect(back.pages[0].strokes.map((s) => s.pts)).toEqual(page.strokes.map((s) => s.pts));
+  });
+
   it("cuts the page down to what is drawn, a margin round it, in whole steps", () => {
     const page = middleBoard().pages[0];
     const box = boardDrawingBox(page);
