@@ -92,8 +92,8 @@ export class AskLibraryTools {
   private readonly made: AskMadeNotebooks;
   /** The vault as Ask AI reads it, kept for a few seconds across tool calls. */
   private source: VaultContextSource | null = null;
-  /** Notes written in this chat, by lower-case title: the only ones it may rewrite. */
-  private readonly notes = new Map<string, string>();
+  /** Notes written in this chat as it left them, by lower-case title: the only ones it may rewrite. */
+  private readonly notes = new Map<string, { path: string; text: string }>();
 
   constructor(private readonly host: AskLibraryHost) {
     const { app, plugin } = host;
@@ -236,7 +236,8 @@ export class AskLibraryTools {
   /**
    * `create_note`: a new Markdown note beside the notebook, which the
    * answer links to. Never someone's note: a taken name gets a number, and
-   * `replace` rewrites only a note Ask itself wrote in this chat, to correct it.
+   * `replace` rewrites only a note Ask itself wrote in this chat, to correct
+   * it, and only while nobody changed it since: there is no way back.
    */
   private async createNote(title: string, text: string, replace: boolean): Promise<AskToolOutcome> {
     const notebook = this.host.notebook();
@@ -245,13 +246,24 @@ export class AskLibraryTools {
     const link = (path: string, base: string): string => `[[${path.replace(/\.md$/, "")}|${base}]]`;
     if (replace) {
       const own = this.notes.get(name.toLowerCase());
-      const file = own ? vault.getFileByPath(own) : null;
-      if (!file) {
+      const file = own ? vault.getFileByPath(own.path) : null;
+      if (!own || !file) {
         return failed(
           `You wrote no note called “${name}” in this chat, so there is nothing to rewrite: notes you did not write are never changed.`,
         );
       }
-      await vault.modify(file, newNoteText(text, notebook));
+      const next = newNoteText(text, notebook);
+      let changed = false;
+      await vault.process(file, (now) => {
+        changed = now !== own.text;
+        return changed ? now : next;
+      });
+      if (changed) {
+        return failed(
+          `${file.path} was changed after you wrote it, so it was left alone. Say so, and write the correction as a new note under another title, or in your answer.`,
+        );
+      }
+      own.text = next;
       return {
         text: `Rewrote ${file.path}. Link to it in your answer as ${link(file.path, file.basename)}.`,
         done: t("view.ask.doneNoteFixed", { name: file.basename }),
@@ -262,8 +274,9 @@ export class AskLibraryTools {
       name,
       (p) => vault.getAbstractFileByPath(p) !== null,
     );
-    const file = await vault.create(path, newNoteText(text, notebook));
-    this.notes.set(name.toLowerCase(), file.path);
+    const written = newNoteText(text, notebook);
+    const file = await vault.create(path, written);
+    this.notes.set(name.toLowerCase(), { path: file.path, text: written });
     // Not opened: that would take the tab, or the focus, from what the chat is about.
     return {
       text: `Wrote the new note ${file.path}. Link to it in your answer as ${link(file.path, file.basename)}. To correct it, call create_note again with this title and replace: true.`,

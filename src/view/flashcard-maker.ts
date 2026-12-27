@@ -8,7 +8,7 @@
 import { t } from "../i18n/translate";
 import { type PageChoice, chosenPages } from "../model/flashcards/page-choice";
 import type { ChatImage } from "../recognition/ai-chat";
-import { askOnce, targetLabel } from "../recognition/ai-client";
+import { type AiVendorConfig, askOnce, targetLabel } from "../recognition/ai-client";
 import {
   CARDS_SYSTEM,
   CARD_PAGES_AT_ONCE,
@@ -61,6 +61,8 @@ export class FlashcardMaker {
   private unplaced: string | null = null;
   /** The run under way; another object, or null, once it was stopped. */
   private run: object | null = null;
+  /** The service agreed to for this run: a switch in the settings waits for the next one. */
+  private service: AiVendorConfig | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly store: Flashcards) {}
@@ -97,8 +99,10 @@ export class FlashcardMaker {
     try {
       const { plugin } = this.store;
       const what = t("flashcards.make.consentWhat");
-      if (!(await plugin.confirmAiSend(plugin.textAiConfig(), t("flashcards.make"), what))) return;
+      const service = plugin.textAiConfig();
+      if (!(await plugin.confirmAiSend(service, t("flashcards.make"), what))) return;
       if (!live()) return;
+      this.service = service;
       this.show({ kind: "working", done: 0, total: numbers.length });
       if (this.make === "cards") await this.makeCards(notebook, numbers, live);
       else await this.makeGuide(notebook, numbers, live);
@@ -124,8 +128,13 @@ export class FlashcardMaker {
     this.show({ kind: this.cards.length > 0 ? "checking" : "choosing" });
   }
 
+  private agreed(): AiVendorConfig {
+    if (!this.service) throw new Error("No AI service was agreed to for this run.");
+    return this.service;
+  }
+
   private ask(system: string, text: string, images: ChatImage[] = []) {
-    return askOnce(this.store.plugin.textAiConfig(), system, { role: "user", text, images });
+    return askOnce(this.agreed(), system, { role: "user", text, images });
   }
 
   /** The questions there are cards for, in the notebook's file and here. */
@@ -181,7 +190,7 @@ export class FlashcardMaker {
   ): string[] {
     const cards = readCards(answer.text, pages, known);
     if (cards === null) {
-      const label = targetLabel(this.store.plugin.textAiConfig());
+      const label = targetLabel(this.agreed());
       throw new Error(t("flashcards.make.notCards", { label }));
     }
     for (const { front, back, page: number } of cards) {
