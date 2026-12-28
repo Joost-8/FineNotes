@@ -105,6 +105,8 @@ interface Entry {
   scale: number;
   /** Something lies over the picture there. */
   over: boolean;
+  /** The colour of the page it lies on. */
+  paper: string;
   /** What lies over it, as a multiply and an add; made when a frame first needs them. */
   tint: CanvasRenderingContext2D | null;
   add: CanvasRenderingContext2D | null;
@@ -663,6 +665,7 @@ export class GifLayer {
       px: { x: 0, y: 0, w: 1, h: 1 },
       scale: 1,
       over: false,
+      paper: "",
       tint: null,
       add: null,
       behind: false,
@@ -767,6 +770,7 @@ export class GifLayer {
     need: Bounds,
   ): void {
     const { image, player } = entry;
+    entry.paper = renderer.paperOf(page);
     const fresh = !entry.area || !holds(entry.area, need);
     const area = fresh ? playedArea(imageBounds(image), place.box, view) : entry.area;
     if (!area) return;
@@ -831,6 +835,11 @@ export class GifLayer {
     const solid = { ...image };
     delete solid.opacity;
     draw(solid);
+    // Under its soft edges is the page: blended over nothing, they would turn white.
+    ctx.globalCompositeOperation = "destination-over";
+    ctx.fillStyle = entry.paper;
+    ctx.fillRect(at.x, at.y, at.w, at.h);
+    ctx.globalCompositeOperation = "source-over";
     if (frame && this.makeOver(entry) && entry.tint && entry.add) {
       ctx.globalCompositeOperation = "multiply";
       ctx.drawImage(entry.tint.canvas, 0, 0);

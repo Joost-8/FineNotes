@@ -1237,6 +1237,11 @@ export class Renderer {
     ];
   }
 
+  /** The colour of `page`'s paper as it is shown. */
+  paperOf(page: Page): string {
+    return paperColorOf(page, this.paper);
+  }
+
   /** Paints a playing picture on the frame it shows, while it is dragged or cropped. */
   playingPainter: ((image: ImageElement) => ImagePainter | null) | null = null;
 

@@ -168,6 +168,7 @@ function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.
     ],
     shownImages: (p: { images: ImageElement[] }) => p.images,
     isImageHidden: () => false,
+    paperOf: () => "#ffffff",
     hasOver: () => state.over,
     paintOver: () => void calls.over++,
     setPlayedImages: (set: Set<ImageElement>) =>
