@@ -21,6 +21,17 @@ const CLIP_REACH = 100000;
 /** How far round a box its tapes' joint outline is worked out, page px: past its frame. */
 const ROUND_BOX = 40;
 
+/** The clips last worked out, the newest first. */
+const clips: {
+  box: TapeRect;
+  scale: number;
+  tapes: Pick<Stroke, "pts" | "size">[];
+  path: string;
+}[] = [];
+
+/** Clips kept: the text boxes under tape on the pages in view. */
+const KEPT_CLIPS = 24;
+
 /**
  * A CSS `clip-path` that cuts the covered tapes among `strokes` out of a
  * text box at `box` (page px), drawn at `scale` CSS px a page px from its
@@ -43,6 +54,35 @@ export function tapeClipPath<T extends Pick<Stroke, "tool" | "pts" | "size">>(
     return at.maxX > box.x && at.minX < box.x + box.w && at.maxY > box.y && at.minY < box.y + box.h;
   });
   if (over.length === 0) return "";
+  // Asked at every sync of the page's text boxes, mostly for what it was asked before.
+  const known = clips.find(
+    (clip) =>
+      clip.scale === scale &&
+      clip.box.x === box.x &&
+      clip.box.y === box.y &&
+      clip.box.w === box.w &&
+      clip.box.h === box.h &&
+      clip.tapes.length === over.length &&
+      clip.tapes.every((tape, i) => tape.pts === over[i].pts && tape.size === over[i].size),
+  );
+  if (known) return known.path;
+  const path = clipPathOf(over, box, scale);
+  clips.unshift({
+    box: { ...box },
+    scale,
+    tapes: over.map(({ pts, size }) => ({ pts, size })),
+    path,
+  });
+  clips.length = Math.min(clips.length, KEPT_CLIPS);
+  return path;
+}
+
+/** The clip that cuts `over` out of `box`. */
+function clipPathOf(
+  over: readonly Pick<Stroke, "pts" | "size">[],
+  box: TapeRect,
+  scale: number,
+): string {
   const R = CLIP_REACH;
   const px = (p: TapePt): string =>
     `${((p.x - box.x) * scale).toFixed(1)}px ${((p.y - box.y) * scale).toFixed(1)}px`;

@@ -66,7 +66,8 @@ import { type RunBox, stretchesWithin } from "../ink/run-window";
 import { addDamage, damageArea, grow, rectArea, rectsMeet, staleRect, unite } from "./damage";
 import { type PixelRect, boxPixelRect, inkPixelRect } from "./layer-rect";
 import { widestTiltFactor } from "../ink/tilt";
-import { isTape, tapesLast } from "../model/cover-tape";
+import { MAX_TAPE_HEIGHT, isTape, tapesLast } from "../model/cover-tape";
+import { tapeCoverBox } from "../model/tape-union";
 import { paintTape, paintTapeGroup, paintTapes } from "./tape-paint";
 import { TapeSheets } from "./tape-sheets";
 import { ownerOf } from "./mirrors";
@@ -799,6 +800,9 @@ interface InkPass {
   greyed?: ReadonlySet<string>;
 }
 
+/** Strips of one drag joined while the pen still moves, at most. */
+const WET_JOINED_TAPES = 12;
+
 export class Renderer {
   /** How opaque highlighter ink is drawn, 0..1. The surface sets it from the settings. */
   highlighterAlpha = DEFAULT_HIGHLIGHTER_ALPHA;
@@ -1394,7 +1398,10 @@ export class Renderer {
     for (const stroke of page?.strokes ?? []) {
       if (stroke.tilt) reach = Math.max(reach, inkReach(stroke));
       // A tape is as tall as its size either side of its two points.
-      else if (isTape(stroke)) reach = Math.max(reach, stroke.size / 2 + 2);
+      // A filled box is taller than any strip: `markTapesStale` sees to it.
+      else if (isTape(stroke)) {
+        reach = Math.max(reach, Math.min(stroke.size, MAX_TAPE_HEIGHT) / 2 + 2);
+      }
       // A broad highlighter: half its width, a chisel's corner a little more.
       else if (stroke.tool === "highlighter") reach = Math.max(reach, stroke.size * 0.75 + 2);
     }
@@ -1420,20 +1427,28 @@ export class Renderer {
     const box = this.layout.boxes[pageIndex];
     if (!box) return;
     this.markStale(box, grow(bounds, Math.max(INK_PAD, this.widestInk(box.id))));
-    this.markTapesStale(box);
+    this.markTapesStale(box, bounds);
   }
 
   /**
    * Tapes that touch are drawn as one, so a tape that comes, goes, moves or
    * is shown through changes the ones it touches over all their length:
-   * every group of page `box` that is not as it was is painted again.
+   * every group of page `box` that is not as it was is painted again. So is
+   * a tape taller than any strip (a filled box) that `bounds` meets: its
+   * points alone do not say how far it reaches.
    */
-  private markTapesStale(box: PageBox): void {
+  private markTapesStale(box: PageBox, bounds?: Bounds): void {
     const page = this.doc?.pages.find((candidate) => candidate.id === box.id);
     if (!page) return;
     // Past a shown tape's outline, a hairline that is wider on the page the further it is zoomed out.
     const edge = Math.max(2, 1.5 / this.view.scale);
     for (const area of this.tapeSheets.changed(page)) this.markStale(box, grow(area, edge));
+    if (!bounds) return;
+    for (const stroke of page.strokes) {
+      if (!isTape(stroke) || stroke.size <= MAX_TAPE_HEIGHT) continue;
+      const area = tapeCoverBox(stroke);
+      if (overlaps(area, bounds)) this.markStale(box, grow(area, edge));
+    }
   }
 
   /**
@@ -3954,8 +3969,10 @@ export class Renderer {
     this.toLayoutSpace(ctx);
     this.enterWetPage(ctx, box);
     const shade = this.shadeAt(pageIndex);
-    // The strips of one drag over a PDF's lines are one piece as they are laid too.
-    const strips = strokes.length > 1 && strokes.every(isTape);
+    // The strips of one drag over a PDF's lines are one piece as they are laid too; past a
+    // few lines, only once they lie: their outline is worked out anew at every move.
+    const strips =
+      strokes.length > 1 && strokes.length <= WET_JOINED_TAPES && strokes.every(isTape);
     const paint = (c: CanvasRenderingContext2D): void => {
       if (strips) return paintTapes(c, strokes, { night: shade === "night" });
       for (const stroke of strokes) {

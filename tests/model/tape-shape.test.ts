@@ -45,7 +45,7 @@ describe("filledTape", () => {
       ]),
       20,
     );
-    expect(tall).toEqual({ pts: [-10, 150, 0.5, 60, 150, 0.5], size: 320 });
+    expect(tall).toEqual({ pts: [25, -10, 0.5, 25, 310, 0.5], size: 70 });
     const turned = filledTape(
       "rect",
       flat([

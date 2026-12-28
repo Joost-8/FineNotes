@@ -12,6 +12,7 @@ import {
   groupOutline,
   groupsSeen,
   tapeGroupKeys,
+  paintedGroups,
   tapeGroups,
 } from "../../src/model/tape-groups";
 import {
@@ -257,6 +258,23 @@ describe("the outline round a group", () => {
         ),
       ]),
     ).toHaveLength(2);
+  });
+});
+
+describe("paintedGroups", () => {
+  const painted = (...tapes: Stroke[]): string[] =>
+    paintedGroups(tapes, tapeGroups(tapes)).map((group) => group.map((t) => t.id).join("+"));
+  const blue = { color: "#8fc9e8" };
+
+  it("keeps a tape of another colour over the one it was laid on", () => {
+    const [a1, b, a2] = [strip("a1", 100), strip("b", 100, 200, 300, blue), strip("a2", 140)];
+    expect(painted(a1, b, a2)).toEqual(["a1", "b", "a2"]);
+  });
+
+  it("paints a group as one when what was laid between lies elsewhere, or under it", () => {
+    const [a1, a2] = [strip("a1", 100), strip("a2", 140)];
+    expect(painted(a1, strip("b", 600, 100, 500, blue), a2)).toEqual(["b", "a1+a2"]);
+    expect(painted(a1, strip("b", 175, 100, 500, blue), a2)).toEqual(["b", "a1+a2"]);
   });
 });
 

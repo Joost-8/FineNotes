@@ -1462,9 +1462,11 @@ studying or keep something out of sight.
   piece, everywhere tapes are drawn. The group is worked out from where the
   tapes lie, never stored: a tape moved away is on its own again.
 - **A filled shape is no new kind of tape** (`src/model/tape-shape.ts`): a
-  box is a straight tape as tall as the box; a circle or oval is a freehand
+  box is a straight tape along its longer side, as tall as the other; a circle or oval is a freehand
   tape along a ring inside it whose band reaches from past the middle to the
-  rim. An older FineNotes covers the same area with either.
+  rim. An older FineNotes covers the area with either, but its torn ends cut
+  deeper into a large box, and a typed text box can show in the middle of an
+  oval, where the ring's own band overlaps.
 - **Shown through is not stored.** A tap (a finger with any tool but the
   lasso; a Pencil or mouse tap with a writing tool or the tape tool; a mouse
   right-click) shows a tape through, or covers it again, in this view only,

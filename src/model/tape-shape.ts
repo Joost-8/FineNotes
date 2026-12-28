@@ -2,11 +2,12 @@
  * A circle, oval or box drawn with freehand cover tape, made into one tape
  * that covers all of it (discussion #612).
  *
- * The file has no new kind of tape for it. A box is a straight tape as tall
- * as the box. A circle or oval is a freehand tape along a small ring inside
+ * The file has no new kind of tape for it. A box is a straight tape along
+ * its longer side, as tall as the other. A circle or oval is a freehand tape along a small ring inside
  * it, so tall that its band reaches from the middle to the rim. So a version
- * of FineNotes from before this covers the same area, and the lasso, the
- * eraser and an export need to know nothing about it.
+ * of FineNotes from before this covers the area too (but its torn ends cut
+ * deeper into a large box, and typed text can show in the middle of an oval),
+ * and the lasso, the eraser and an export need to know nothing about it.
  *
  * PURE: no DOM, no Obsidian.
  */
@@ -18,6 +19,9 @@ const STRIDE = 3;
 
 /** How far a box's corners may be from square, as the cosine of the angle (about 3 degrees). */
 const SQUARE = 0.055;
+
+/** A box's longer side over its shorter one, below which either could be its length. */
+const NEAR_SQUARE = 1.2;
 
 /** The band's half height, as a share of the shorter half axis: past half, so the middle is covered. */
 const REACH = 0.55;
@@ -57,14 +61,16 @@ function filledBox(corners: readonly TapePt[], round: number): FilledTape | null
     const cos = (p.x * q.x + p.y * q.y) / (Math.hypot(p.x, p.y) * Math.hypot(q.x, q.y));
     if (!(Math.abs(cos) <= SQUARE)) return null;
   }
-  // Laid along the side nearest level, from left to right, as a strip is.
+  // Laid along its longer side, as a strip is; a box near square along the
+  // side nearest level. From left to right, or down.
   let w = l;
   let h = s;
-  if (Math.abs(short.x) / s > Math.abs(long.x) / l) {
+  const square = Math.max(l, s) < NEAR_SQUARE * Math.min(l, s);
+  if (square ? Math.abs(short.x) / s > Math.abs(long.x) / l : s > l) {
     [long, short] = [short, long];
     [w, h] = [s, l];
   }
-  const turn = long.x < 0 ? -1 : 1;
+  const turn = (Math.abs(long.x) > w * SQUARE ? long.x : long.y) < 0 ? -1 : 1;
   const ux = (turn * long.x) / w;
   const uy = (turn * long.y) / w;
   const cx = corners.reduce((sum, p) => sum + p.x, 0) / 4;

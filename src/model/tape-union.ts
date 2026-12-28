@@ -392,10 +392,9 @@ function parted(a: readonly TapePt[], b: readonly TapePt[], gap: number): boolea
 }
 
 /** Whether two tapes touch: they overlap, or come within {@link TAPE_TOUCH_GAP}. */
-export function tapesTouch(a: TapeGeometry, b: TapeGeometry): boolean {
+export function tapesTouch(a: TapeGeometry, b: TapeGeometry, gap = TAPE_TOUCH_GAP): boolean {
   const one = solidsOf(a);
   const two = solidsOf(b);
-  const gap = TAPE_TOUCH_GAP;
   if (!near(one.box, two.box, gap)) return false;
   for (const p of one.list) {
     if (!near(p.box, two.box, gap)) continue;

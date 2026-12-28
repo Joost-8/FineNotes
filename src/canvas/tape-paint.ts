@@ -25,7 +25,13 @@ import {
   tapePolygon,
 } from "../model/cover-tape";
 import type { Stroke } from "../model/document";
-import { type GroupedTape, groupBox, groupOutline, tapeGroups } from "../model/tape-groups";
+import {
+  type GroupedTape,
+  groupBox,
+  groupOutline,
+  paintedGroups,
+  tapeGroups,
+} from "../model/tape-groups";
 import { nightColor } from "./night";
 
 /** Teeth along each torn end, at least; a tall tape gets more. */
@@ -216,7 +222,9 @@ export function paintTapes(
 ): void {
   const tapes = strokes.filter(isTape);
   if (tapes.length === 0) return;
-  for (const group of tapeGroups(tapes)) paintTapeGroup(ctx, group, { ...look, revealed: false });
+  for (const group of paintedGroups(tapes, tapeGroups(tapes))) {
+    paintTapeGroup(ctx, group, { ...look, revealed: false });
+  }
 }
 
 function tracePath(ctx: CanvasRenderingContext2D, path: readonly P[]): void {

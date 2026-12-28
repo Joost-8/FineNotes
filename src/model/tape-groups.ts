@@ -73,6 +73,42 @@ export function tapeGroups<T extends GroupedTape>(
   return [...members.values()].reverse().map((list) => list.reverse());
 }
 
+/** How far two tapes lie over each other, at least, for their order to show, page px. */
+const LIES_OVER = 1;
+
+/**
+ * `groups` (of `tapes`, from {@link tapeGroups}) as they are painted: each at
+ * the place of its last tape. A group is cut where that would lift a tape of
+ * it over another laid on that tape: the other would vanish under it, while
+ * a tap there still found it.
+ */
+export function paintedGroups<T extends GroupedTape>(
+  tapes: readonly T[],
+  groups: readonly (readonly T[])[],
+): T[][] {
+  const at = new Map(tapes.map((tape, i) => [tape, i]));
+  const place = (tape: T): number => at.get(tape) ?? 0;
+  const out: T[][] = [];
+  for (const group of groups) {
+    const own = new Set(group);
+    let run: T[] = [];
+    group.forEach((tape, k) => {
+      run.push(tape);
+      const next = group[k + 1];
+      if (!next) return;
+      for (let i = place(tape) + 1; i < place(next); i++) {
+        const other = tapes[i];
+        if (own.has(other) || !run.some((mine) => tapesTouch(mine, other, -LIES_OVER))) continue;
+        out.push(run);
+        run = [];
+        break;
+      }
+    });
+    if (run.length > 0) out.push(run);
+  }
+  return out.sort((a, b) => place(a[a.length - 1]) - place(b[b.length - 1]));
+}
+
 /** The tapes that act as one with `tape`, itself among them. */
 export function tapesWith<T extends GroupedTape & Pick<Stroke, "tool">>(
   strokes: readonly T[],

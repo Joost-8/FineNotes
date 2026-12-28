@@ -13,6 +13,7 @@ import {
   changedGroups,
   groupBox,
   groupsSeen,
+  paintedGroups,
   tapeGroups,
 } from "../model/tape-groups";
 import type { TapeBox } from "../model/tape-union";
@@ -127,6 +128,9 @@ export class TapeSheets {
 
   private split(tapes: readonly Stroke[]): Stroke[][] {
     const { revealed } = this.states;
-    return tapeGroups(tapes, (a, b) => revealed(a) !== revealed(b));
+    return paintedGroups(
+      tapes,
+      tapeGroups(tapes, (a, b) => revealed(a) !== revealed(b)),
+    );
   }
 }
