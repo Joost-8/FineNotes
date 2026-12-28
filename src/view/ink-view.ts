@@ -266,6 +266,7 @@ import {
   placeImageBox,
   placeImageGrid,
 } from "../model/images";
+import { clearOfPictures } from "../model/paste-spot";
 import {
   STICKY_SIDE,
   DEFAULT_STICKY_COLOR,
@@ -9785,7 +9786,7 @@ export class InkView extends TextFileView {
    */
   private async pastePictureFile(
     file: File,
-    at?: { pageIndex: number; x: number; y: number },
+    at?: { pageIndex: number; x: number; y: number; near?: number },
   ): Promise<void> {
     let bytes: ArrayBuffer;
     try {
@@ -9795,7 +9796,7 @@ export class InkView extends TextFileView {
       new Notice(t("view.image.pasteFailed", { message }), 8000);
       return;
     }
-    const options = at ? { pageIndex: at.pageIndex, center: { x: at.x, y: at.y } } : {};
+    const options = at ? { pageIndex: at.pageIndex, center: at } : {};
     await this.insertImageBytes(bytes, file.type, file.name || "Pasted image", options);
   }
 
@@ -9851,7 +9852,8 @@ export class InkView extends TextFileView {
     const box =
       options.box ??
       placeImageBox({ width, height }, page.geometry, around ?? surface.visibleRegion(index));
-    const image = newImageElement(doc, path, box);
+    const free = clearOfPictures(box, page.images, page.geometry, c?.near);
+    const image = newImageElement(doc, path, free);
     surface.applyCommand(new InsertImage(page.id, image));
     if (options.select !== false) surface.selectImage(page.id, image.id);
     return image;

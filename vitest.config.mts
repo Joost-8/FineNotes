@@ -317,6 +317,8 @@ export default defineConfig({
         "src/input/stylus-touch.ts",
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",
+        "src/input/last-pointer.ts",
+        "src/model/paste-spot.ts",
         "src/input/stylus-click.ts",
         "src/input/stylus-select-bridge.ts",
         "src/input/hover-erase.ts",
