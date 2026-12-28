@@ -8029,7 +8029,7 @@ export class InkSurface {
           rotate: turnCss(turn),
           transformOrigin: turn !== 0 || view.zoomScaled ? "0 0" : "",
           // The fill is the frame's, so it covers the whole box, handles aside.
-          background: textBox.fill !== undefined ? shownColor(textBox.fill, night) : "",
+          background: textBox.fill !== undefined ? shownColor(textBox.fill, night, true) : "",
           // The border is an inset shadow: drawn inside the edge, as the
           // thumbnails draw it, and taking no width from the text (the
           // padding below keeps the text clear of it). Never under 1 px: a

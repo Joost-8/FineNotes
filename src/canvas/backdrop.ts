@@ -54,7 +54,7 @@ import {
 import { type LineBlock, evenBlock } from "./writing-lines";
 import { marginLinePlan, ruledArea } from "../model/paper-extras";
 import { TEXTURES, type TextureRegion, isDarkTextureGround, textureMarks } from "./paper-texture";
-import { type InkShade, NIGHT_PAPER, nightColor, nightRule, paperFlips } from "./night";
+import { type InkShade, NIGHT_PAPER, nightColor, nightFill, nightRule, paperFlips } from "./night";
 import { t } from "../i18n/translate";
 import { wrapText } from "./text-layout";
 
@@ -227,7 +227,7 @@ export function pageLook(backdrop: Backdrop, theme: PaperTheme): PageLook {
   }
   if (own === undefined) return { paper: theme.paper, night: true, theme };
   return paperFlips(own)
-    ? { paper: nightColor(own), night: true, theme }
+    ? { paper: nightFill(own), night: true, theme }
     : { paper: own, night: false, theme: LIGHT_PAPER };
 }
 
@@ -241,9 +241,10 @@ export function inkShade(look: PageLook): InkShade {
   return paperFlips(look.paper) ? "day" : "dark";
 }
 
-/** A colour a page names, as a page of that look shows it. */
-export function shownColor(color: string, night: boolean): string {
-  return night ? nightColor(color) : color;
+/** A colour a page names, as a page of that look shows it; `fill`: one that is written on. */
+export function shownColor(color: string, night: boolean, fill = false): string {
+  if (!night) return color;
+  return fill ? nightFill(color) : nightColor(color);
 }
 
 /**

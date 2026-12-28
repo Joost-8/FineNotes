@@ -22,6 +22,7 @@ import {
   invertPdfArea,
   lightnessOf,
   nightColor,
+  nightFill,
   nightHighlighter,
   nightLightness,
   nightPdfColor,
@@ -232,11 +233,27 @@ describe.each([
   });
 
   it("leaves pale fills dim, so the writing on them reads", () => {
-    for (const fill of ["#ffff00", "#ffa500", "#00ffff", "#fff3bf", "#dbe5f1"]) {
+    for (const fill of ["#ffff00", "#00ffff", "#ffd700", "#fff3bf", "#dbe5f1"]) {
       expect(contrast(shownAs("#000000"), shownAs(fill)), fill).toBeGreaterThan(4);
     }
     for (const fill of ["#0000ff", "#c00000", "#4472c4", "#1f3864"]) {
       expect(contrast(shownAs("#ffffff"), shownAs(fill)), fill).toBeGreaterThan(4.5);
+    }
+  });
+
+  it("keeps a bright colour as bright as by day (tinodin on #617)", () => {
+    // Inversion made these brown and navy: #905500 for the orange.
+    for (const color of ["#ff9b00", "#ffa500", "#ed7d31", "#00b0f0", "#ff00ff"]) {
+      expect(shownAs(color), color).toBe(color);
+      expect(contrast(color, NIGHT_PAPER), color).toBeGreaterThan(5);
+    }
+    // A tint of it is a fill, and stays dim.
+    for (const tint of ["#ffe0b2", "#fde68a", "#ff9999", "#add8e6"]) {
+      expect(contrast(shownAs("#000000"), shownAs(tint)), tint).toBeGreaterThan(4);
+    }
+    // Nor are the greens and gold a highlight or a table is filled with.
+    for (const fill of ["#92d050", "#00ff00", "#ffc000"]) {
+      expect(lightnessOf(shownAs(fill)), fill).toBeLessThan(0.7);
     }
   });
 
@@ -251,6 +268,18 @@ describe.each([
         expect(Math.abs((got?.[k] ?? 0) - (grey?.[k] ?? 0)), a).toBeLessThan(0.04);
       }
     }
+  });
+});
+
+describe("nightFill", () => {
+  it("dims a bright orange that is written on, and is nightColor otherwise", () => {
+    for (const fill of ["#ffa500", "#ff9b00", "#ed7d31"]) {
+      expect(contrast(NIGHT_INK, nightFill(fill)), fill).toBeGreaterThan(3);
+    }
+    for (const fill of ["#fde68a", "#1971c2", "#ffffff"]) {
+      expect(nightFill(fill), fill).toBe(nightColor(fill));
+    }
+    expect(nightFill("none")).toBe("none");
   });
 });
 

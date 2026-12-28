@@ -67,6 +67,10 @@ export const VIVID_CONTRAST = 5.5;
 const VIVID_LOSS = 0.1;
 /** How much of the way to its vivid lightness a colour is drawn back at most. */
 const VIVID_PULL = 0.7;
+/** OKLab lightness by day up to which a strong colour is kept as bright, and where that ends. */
+const BRIGHT_L = { full: 0.8, none: 0.86 };
+/** How little white is mixed into it (HSV saturation): under `none` it is a tint, not a colour. */
+const BRIGHT_PURITY = { none: 0.65, full: 0.78 };
 
 /** Highlighter ink is multiplied into light paper, and screened onto dark. */
 export const DAY_HIGHLIGHTER_BLEND = "multiply";
@@ -300,17 +304,39 @@ export function vividLightness(h: number): number {
   return from + ((vividAtDegree((at + HUE_STEP) % 360) - from) * (degree - at)) / HUE_STEP;
 }
 
+function ramp(from: number, to: number, v: number): number {
+  const t = Math.max(0, Math.min(1, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
 /**
- * A day colour shown at night lightness `l`, drawn back toward
- * {@link vividLightness} by as much as it would come out paler than by day.
- * Only ever down: a colour already dimmer than that stays where it is.
+ * How far a colour is kept as bright as by day, 0–1: a bright orange or sky
+ * blue is, where inversion made it brown or navy. Not a tint (a pink fill, a
+ * sticky note), nor a yellow, which are backgrounds and have writing on them.
  */
-function shownAt(day: Oklch, l: number, alpha: number): Rgba {
+function brightShare(day: Rgba, l: number): number {
+  const most = Math.max(day.r, day.g, day.b);
+  if (most === 0) return 0;
+  const purity = 1 - Math.min(day.r, day.g, day.b) / most;
+  return (
+    ramp(BRIGHT_PURITY.none, BRIGHT_PURITY.full, purity) *
+    (1 - ramp(BRIGHT_L.full, BRIGHT_L.none, l))
+  );
+}
+
+/**
+ * The colour `rgba` (`day` in OKLCH) shown at night lightness `inverted`, but
+ * no darker than by day when it is strong ({@link brightShare}), and drawn
+ * back toward {@link vividLightness} by as much as it would come out paler
+ * than by day.
+ */
+function shownAt(rgba: Rgba, day: Oklch, inverted: number, keepBright = true): Rgba {
+  const lift = keepBright && day.l > inverted ? (day.l - inverted) * brightShare(rgba, day.l) : 0;
+  const l = inverted + lift;
   // A smooth start: a scan's near-greys and a page's own tint are left alone.
-  const part = Math.min(1, (day.c - shownChroma({ ...day, l })) / VIVID_LOSS);
-  const share = VIVID_PULL * part * part * (3 - 2 * part);
+  const share = VIVID_PULL * ramp(0, VIVID_LOSS, day.c - shownChroma({ ...day, l }));
   const goal = share > 0 ? vividLightness(day.h) : l;
-  return fromOklch({ ...day, l: l > goal ? l + (goal - l) * share : l }, alpha);
+  return fromOklch({ ...day, l: l > goal ? l + (goal - l) * share : l }, rgba.a);
 }
 
 /**
@@ -331,6 +357,7 @@ export const FLIP_POINT = ((): number => {
 
 const flips = new Map<string, boolean>();
 const shown = new Map<string, string>();
+const fills = new Map<string, string>();
 const highlights = new Map<string, string>();
 /** Bound for each memo: a document holds few distinct colours, but a picker drag mints many. */
 const MEMO_LIMIT = 512;
@@ -357,14 +384,28 @@ export function paperFlips(paper: string): boolean {
  * A stored colour as a night page shows it: lightness inverted onto the
  * night band, hue kept, alpha kept. A colour it cannot read is returned as
  * it is, and a strong colour is kept vivid ({@link shownAt}). Used for ink,
- * text, text box fills, rulings, printed text, and the paper itself.
+ * text, rulings and printed text; what they are written on is {@link nightFill}.
  */
 export function nightColor(color: string): string {
   return memo(shown, color, (c) => {
     const rgba = parseCssColor(c);
     if (!rgba) return c;
     const lch = toOklch(rgba);
-    return cssOf(shownAt(lch, nightLightness(lch.l), rgba.a));
+    return cssOf(shownAt(rgba, lch, nightLightness(lch.l)));
+  });
+}
+
+/**
+ * The colour of something written on (a paper, a sticky note, the fill of a
+ * box, a shape or a cell) on a night page: {@link nightColor}, but a bright
+ * orange is dimmed as every light colour is, for the writing on it is light.
+ */
+export function nightFill(color: string): string {
+  return memo(fills, color, (c) => {
+    const rgba = parseCssColor(c);
+    if (!rgba) return c;
+    const lch = toOklch(rgba);
+    return cssOf(shownAt(rgba, lch, nightLightness(lch.l), false));
   });
 }
 
@@ -511,7 +552,7 @@ function nightPdfRgba(day: Rgba): Rgba {
   // The blend puts a blue as light as a navy; ink's own curve tells them
   // apart. It lets go above a middling lightness, where it would dim a green.
   const cap = nightLightness(lch.l) + Math.max(0, lch.l - 0.5);
-  return shownAt(lch, Math.min(toOklch(inverted).l, cap), day.a);
+  return shownAt(day, lch, Math.min(toOklch(inverted).l, cap));
 }
 
 /** Steps along each side of {@link nightPdfTable}. */
