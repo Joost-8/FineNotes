@@ -310,6 +310,7 @@ import {
   drawGraphMath,
   graphStateFor,
 } from "./calculator-popover";
+import type { ClearKind } from "../model/clear-kinds";
 import { parseCalculatorData, windowOf, withWindow } from "../model/calculator-store";
 import { GraphWindow } from "./graph-window";
 import { centredOrigin } from "../model/calculator-keys";
@@ -469,7 +470,7 @@ import type { WordPopover } from "./word-popover";
 import { type WordCardHost, askUnsureWords } from "./beautify-ask";
 import { wordInHand } from "./write-in-hand";
 import { type TranslateAi, TranslateWindow, type TranslateTarget } from "./translate-window";
-import { deviceStepSteps } from "../recognition/device-reading";
+import { deviceStepSteps, hasReadableInk } from "../recognition/device-reading";
 import type { LinkableNote } from "../search/link-choices";
 import {
   type Backdrop,
@@ -5089,6 +5090,11 @@ export class InkView extends TextFileView {
           this.noteUse("redo.button");
         },
         onClear: () => this.clearPage(),
+        clearChoice: () =>
+          this.refusesClear(this.doc.pages[this.surface?.currentPage ?? 0])
+            ? null
+            : (this.surface?.clearChoice() ?? null),
+        onClearKinds: (pageId, kinds) => this.clearKinds(pageId, kinds),
         onAddPage: (anchor) => {
           this.openAddPage(anchor, this.surface?.currentPage ?? 0, "after");
           this.noteUse("page.button");
@@ -10402,11 +10408,30 @@ export class InkView extends TextFileView {
   private clearPage(): void {
     const surface = this.surface;
     const page = this.doc.pages[surface?.currentPage ?? 0];
-    if (page && this.devicePages?.hold && isPageProtectedBySync(this.devicePages.hold, page.id)) {
-      new Notice(t("view.arrivingPage"));
-      return;
-    }
-    if (!surface?.clearStrokes()) return;
+    if (this.refusesClear(page) || !surface?.clearStrokes()) return;
+    this.pageCleared(page);
+  }
+
+  /** Whether `page` still waits for its file from another device, so nothing may be cleared: then said. */
+  private refusesClear(page: Page | undefined): boolean {
+    const hold = this.devicePages?.hold;
+    if (!page || !hold || !isPageProtectedBySync(hold, page.id)) return false;
+    new Notice(t("view.arrivingPage"));
+    return true;
+  }
+
+  /** The kinds chosen beside "Clear page": the transcription goes only with the last of the writing. */
+  private clearKinds(pageId: string, kinds: ReadonlySet<ClearKind>): void {
+    const page = this.doc.pages.find((candidate) => candidate.id === pageId);
+    if (!page || this.refusesClear(page)) return;
+    const written = hasReadableInk(page);
+    if (!this.surface?.clearKinds(pageId, kinds)) return;
+    if (written && !hasReadableInk(page)) this.pageCleared(page);
+    else this.requestSave();
+  }
+
+  /** A page's writing was cleared: its transcription goes, and the notebook is saved. */
+  private pageCleared(page: Page | undefined): void {
     const transcribed = readTextSection(this.noteBody) !== null;
     if (page && transcribed) this.writeTranscripts([{ page, text: "", hash: "" }]);
     // The whole-note hash from before per-page transcription no longer holds.

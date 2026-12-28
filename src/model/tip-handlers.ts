@@ -232,6 +232,10 @@ export const TIP_HANDLERS = {
     "src/ink/stroke-eraser.ts#ERASER_FILTER_KEYS",
     "src/view/eraser-filter-ui.ts#renderEraserFilter",
   ],
+  clearKinds: [
+    "src/view/clear-kinds-ui.ts#renderClearKinds",
+    "src/model/clear-kinds.ts#clearKindsCommand",
+  ],
   stickerFavorites: [
     "src/view/sticker-modal.ts#StickerModal",
     "src/model/sticker-shelf.ts#RECENT_STICKERS_MAX",

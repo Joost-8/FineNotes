@@ -294,6 +294,13 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Where:** Toolbar › Eraser › pill › Clear page (trash)
 - **Words:** clear page, erase everything, wipe page, delete all ink
 
+### Choose what to clear (eraser pill)
+
+- **Id:** `eraserClearKinds`
+- **What:** Lists the kinds of object on the current page (handwriting, highlighter, shapes, arrows, cover tape, images, sticky notes, text boxes, tables, graphs, equations) with a tick each. The ink starts ticked. The button under the list names what it clears; tapping it clears those kinds in one step (undoable). Locked pictures stay.
+- **Where:** Toolbar › Eraser › pill › caret beside Clear page
+- **Words:** clear only handwriting, clear images, clear highlighter, delete all text boxes, keep pictures
+
 ### Lasso tool
 
 - **Id:** `lassoTool`

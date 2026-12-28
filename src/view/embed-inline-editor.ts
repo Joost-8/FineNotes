@@ -709,6 +709,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
             }
           });
         },
+        // No second question: the list's own button says what goes.
+        clearChoice: () => this.surface?.clearChoice() ?? null,
+        onClearKinds: (pageId, kinds) => {
+          this.surface?.clearKinds(pageId, kinds);
+          this.syncUndoRedo();
+        },
         onOnlyStylusMode: (on) => {
           void plugin.setOnlyStylusMode(on);
           this.showOnlyStylus(on);
