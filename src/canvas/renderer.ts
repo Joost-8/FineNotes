@@ -4257,7 +4257,7 @@ function paintShape(
     const { color, alpha } = splitFill(decor.fill);
     ctx.save();
     ctx.globalAlpha *= alpha;
-    ctx.fillStyle = shownColor(color, night, true);
+    ctx.fillStyle = night ? nightColor(color) : color;
     ctx.fill(path);
     ctx.restore();
     // The line panel's None: the fill alone.

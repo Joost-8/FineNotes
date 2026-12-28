@@ -17,7 +17,8 @@
  * an orange: lightness 0.6–0.75 on white) in the dull middle of the night
  * band, and they read as dark red and olive. The curve lifts them, while
  * still mapping white to the paper and black to the ink and keeping every
- * colour's order: of one hue, lighter by day is darker at night.
+ * colour's order: of one hue, lighter by day is darker at night (save the
+ * bright ones below).
  * Black starts at {@link INK_BLACK_L}, the default pen's soft black
  * (`#1a1a1a`): ink that dark is shown at the full night ink, not a grey.
  * A strong colour that loses its strength up there is then drawn part of the
@@ -28,6 +29,10 @@
  * whose colour survives are not moved. It never goes under
  * {@link VIVID_CONTRAST} against the paper, and a colour that is light by day
  * (a yellow fill) is left dim, so the writing on it still reads.
+ * A strong, bright colour (an orange, a sky blue) is the exception to the
+ * inversion: it is shown no darker than by day, not brown or navy
+ * ({@link brightShare}). Where the app knows it is written on, a sticky note
+ * or a text box, it is dimmed as the rest ({@link nightFill}).
  * So ink that matched its paper still matches it, which is the answer to
  * white ink: on white paper it is a correction ink, the colour of the
  * paper, and at night it is shown the colour of the dark paper.
@@ -67,10 +72,13 @@ export const VIVID_CONTRAST = 5.5;
 const VIVID_LOSS = 0.1;
 /** How much of the way to its vivid lightness a colour is drawn back at most. */
 const VIVID_PULL = 0.7;
-/** OKLab lightness by day up to which a strong colour is kept as bright, and where that ends. */
-const BRIGHT_L = { full: 0.8, none: 0.86 };
+/**
+ * OKLab lightness by day up to which a strong colour is kept as bright, and
+ * where that ends. Closer together, a gradient gets a band and a JPEG spots.
+ */
+const BRIGHT_L = { full: 0.78, none: 0.9 };
 /** How little white is mixed into it (HSV saturation): under `none` it is a tint, not a colour. */
-const BRIGHT_PURITY = { none: 0.65, full: 0.78 };
+const BRIGHT_PURITY = { none: 0.5, full: 0.85 };
 
 /** Highlighter ink is multiplied into light paper, and screened onto dark. */
 export const DAY_HIGHLIGHTER_BLEND = "multiply";
@@ -396,8 +404,8 @@ export function nightColor(color: string): string {
 }
 
 /**
- * The colour of something written on (a paper, a sticky note, the fill of a
- * box, a shape or a cell) on a night page: {@link nightColor}, but a bright
+ * The colour of something written on (a paper, a sticky note, a text box, a
+ * table's cells) on a night page: {@link nightColor}, but a bright
  * orange is dimmed as every light colour is, for the writing on it is light.
  */
 export function nightFill(color: string): string {

@@ -244,7 +244,9 @@ describe.each([
   it("keeps a bright colour as bright as by day (tinodin on #617)", () => {
     // Inversion made these brown and navy: #905500 for the orange.
     for (const color of ["#ff9b00", "#ffa500", "#ed7d31", "#00b0f0", "#ff00ff"]) {
-      expect(shownAs(color), color).toBe(color);
+      const day = lightnessOf(color) ?? 0;
+      expect(lightnessOf(shownAs(color)), color).toBeGreaterThan(day - 0.02);
+      expect(hueGap(color, shownAs(color)), color).toBeLessThan(4);
       expect(contrast(color, NIGHT_PAPER), color).toBeGreaterThan(5);
     }
     // A tint of it is a fill, and stays dim.

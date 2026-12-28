@@ -19,13 +19,7 @@ import { dashShows } from "../ink/dash";
 import { type InkRun, type PathSink, inkRuns, traceRun } from "../ink/freehand";
 import { type ShapeDecor, penFor, styleOf } from "../canvas/stroke-style";
 import { type OutlineOp, type Pt, dashPattern, shapeGeometry } from "../canvas/shape-decor";
-import {
-  type InkShade,
-  nightColor,
-  nightFill,
-  nightHighlighter,
-  parseCssColor,
-} from "../canvas/night";
+import { type InkShade, nightColor, nightHighlighter, parseCssColor } from "../canvas/night";
 import { splitFill } from "../model/shape-style";
 import type { Stroke } from "../model/document";
 
@@ -355,7 +349,7 @@ function writeShape(
   const line = path.take();
   if (decor.fill && closed) {
     const { color, alpha: fillAlpha } = splitFill(decor.fill);
-    const fill = rgbaOf(night ? nightFill(color) : color);
+    const fill = rgbaOf(night ? nightColor(color) : color);
     const a = alpha * fillAlpha * fill.a;
     state.save(out);
     if (a < 1 || blend !== "Normal") out.push(`/${stateName(a, blend)} gs`);

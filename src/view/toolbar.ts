@@ -6083,7 +6083,7 @@ export class Toolbar {
   private renderTextFills(body: HTMLElement): void {
     body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.text.boxFill") });
     renderColorPicker(body, {
-      shown: (color) => this.shown(color, false),
+      shown: (color) => shownColor(color, this.night, true),
       current: this.shownTextStyle().fill ?? null,
       allowNone: true,
       // The soft fills first-class: they are what a box is usually filled with.
