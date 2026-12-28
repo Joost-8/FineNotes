@@ -214,6 +214,7 @@ export default defineConfig({
         "src/canvas/margin-paper.ts",
         "src/canvas/arrange-lines.ts",
         "src/canvas/paper-texture.ts",
+        "src/canvas/ruling-grid.ts",
         "src/canvas/lasso.ts",
         "src/canvas/selection-turn.ts",
         "src/canvas/spread-selection.ts",

@@ -98,6 +98,10 @@ of the code read [ARCHITECTURE.md](ARCHITECTURE.md); for what a screen may look 
   and flipped crops are drawn without being in the document. Invalidate their area before the frame
   that shows them and again when they stop, and repair a cached picture in part
   (`src/canvas/damage.ts`, tested in `tests/canvas/renderer-lasso.test.ts`).
+- **Draw only what the region shows, and never put an unbounded pattern in one path.** Painters get
+  the tile's `region`; an endless board is up to 67,200 page px a side. Chrome silently drops a path
+  of about 200,000 arcs and everything drawn on that canvas after it, so the tile comes out as plain
+  paper (`src/canvas/ruling-grid.ts`, #618).
 - **Never put `var(--x)` in a canvas string property.** `ctx.font` and `fillStyle` ignore it
   silently. Resolve it with `getComputedStyle(...).getPropertyValue()` first.
 
