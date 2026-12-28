@@ -298,6 +298,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("bendCurves", "bendCurves"),
           tip("tableTab", "tableTab"),
           tip("tableResize", "tableResize"),
+          tip("tableFill", "tableFill"),
         ],
       },
       {

@@ -11,6 +11,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
+- **Colour the rows and columns of a table** (discussion #612). While you type in a table, the paint bucket on its bar gives the cell's row or column a soft colour, the header row too, or takes it away again. Where a coloured row crosses a coloured column, the row's colour shows.
 - **Periwinkle**, a new palette in Settings › Look: between sky blue and lilac, for light and dark.
 - **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. The card says what is sent, and where. Nothing changes until you tap the tick, and Undo takes it back.
 - **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Undo takes back what it did, for the last ten times and until Obsidian restarts.

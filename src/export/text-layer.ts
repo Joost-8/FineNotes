@@ -19,7 +19,7 @@
 
 import { layoutMarkdownBox } from "../canvas/markdown-layout";
 import { markdownFont, markdownMeasure } from "../canvas/markdown-paint";
-import { cellFill, cellStyle, layoutTable } from "../canvas/table-layout";
+import { cellStyle, fillRuns, layoutTable } from "../canvas/table-layout";
 import {
   type TextBoxLayout,
   baselineOffset,
@@ -363,9 +363,14 @@ function tablePieces(widths: CharWidths, table: TableElement): Piece[] {
     const font = canvasFont({ ...cellStyle(table, 1), bold }, table.fontSize);
     return (text) => widths.width(text, font);
   });
-  const { x, w, colX, colW, rowY, rowH } = layout;
+  const { colX, colW, rowY, rowH } = layout;
   const fills = rowY.flatMap((y, r): Piece[] =>
-    isOpaque(cellFill(table, r)) ? [{ cover: cornersOf(IDENTITY, x, y, w, rowH[r]) }] : [],
+    fillRuns(table, r)
+      .filter((run) => run.fills.some(isOpaque))
+      .map(({ from, to }) => {
+        const w = colX[to] + colW[to] - colX[from];
+        return { cover: cornersOf(IDENTITY, colX[from], y, w, rowH[r]) };
+      }),
   );
   const cells = layout.cells.flatMap((row, r) =>
     row.map((cell, c): Piece => {

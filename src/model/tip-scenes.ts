@@ -720,6 +720,8 @@ const line = (d: string, tone: Tone, width = 2, motion?: Motion): SceneShape => 
 const ICONS = {
   star: "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2l-5-4.9 6.9-1z",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  bucket:
+    "M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0zM5 2l5 5M2 13h15M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4z",
   magnet: "M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3zM6 7h4M14 7h4",
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
@@ -2694,6 +2696,24 @@ const SCENES = {
       frame(60, 44, 200, 90, "ink", 0),
       line("M60 74H260M60 104H260M200 44V134", "ink", 1.2),
       line("M120 44V134", "accent", 3, { x: movedTo(40, 0.22, 0.68) }),
+    ),
+  tableFill: () =>
+    sc(
+      0.8,
+      box(60, 78, 200, 28, "mark", 0, { opacity: shownFrom(0.3) }),
+      box(60, 50, 66, 84, "green", 0, {
+        opacity: [
+          [0, 0],
+          [0.6, 0],
+          [0.64, 0.4],
+          [1, 0.4],
+        ],
+      }),
+      box(60, 78, 66, 28, "mark", 0, { opacity: shownFrom(0.3) }),
+      frame(60, 50, 200, 84, "ink", 0),
+      line("M60 78H260M60 106H260M126 50V134M193 50V134", "ink", 1.2),
+      icon("bucket", 160, 26, "accent", 28),
+      taps(160, 26, [0.24, 0.56]),
     ),
   tapeEye: () =>
     sc(

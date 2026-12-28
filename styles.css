@@ -14930,6 +14930,52 @@ button.goodobsidian-learn-button.is-learning {
   box-shadow: 0 0 0 2px var(--interactive-accent);
 }
 
+/* The fill colours the paint bucket opens (view/table-fill-panel.ts): Row or
+   Column over the colour picker. Above the bar or below the table where there
+   is room, so the rows being coloured stay in sight. Dark in every theme, as
+   its bar is. */
+.goodobsidian-table-fills {
+  --text-normal: var(--color-base-100);
+  --text-muted: var(--color-base-70);
+  --background-modifier-border: var(--gob-sel-line);
+  --gob-pop-bg: var(--gob-sel-bg);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  width: 322px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--gob-sel-line);
+  border-radius: var(--gob-card-radius);
+  corner-shape: var(--corner-shape, round);
+  background: var(--gob-sel-bg);
+  box-shadow: var(--gob-shadow-float);
+  white-space: normal;
+}
+
+.goodobsidian-table-fills.is-above {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.goodobsidian-table-fills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-table-fills .goodobsidian-segmented {
+  margin-bottom: 8px;
+}
+
+.goodobsidian-table-fills .goodobsidian-segmented button.clickable-icon {
+  height: 32px;
+}
+
+/* None and the seven tints in one row. */
+.goodobsidian-table-fills .goodobsidian-color-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+}
+
 /* No room on the page for it, or nothing to take away. */
 .goodobsidian-table-bar .goodobsidian-table-bar-button.clickable-icon:disabled {
   opacity: 0.35;

@@ -965,6 +965,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** While editing a table, drag any column or row border to change its size.
 - **In the guide:** none
 
+### Colour a row or column
+
+- **Id:** `tableFill`
+- **What:** While typing in a table, tap the paint bucket, choose Row or Column, and pick a colour.
+- **In the guide:** none
+
 ## Rulers and erasers
 
 ### Erase only highlights

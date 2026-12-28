@@ -64,6 +64,7 @@ export default defineConfig({
         "src/recognition/ask-page-links.ts",
         "src/recognition/llm-stream.ts",
         "src/recognition/partial-markdown.ts",
+        "src/model/table-fill.ts",
         "src/model/pen-row.ts",
         "src/model/cover-picture.ts",
         "src/model/cover-image.ts",
