@@ -14,7 +14,7 @@ import { t } from "../i18n/translate";
 import { renderColorPicker } from "./color-picker";
 import { keyboardHeight } from "./keyboard";
 import { onTap } from "./selection-bar";
-import { FILL_PANEL_GAP_PX, placeFillPanel } from "./table-fill-place";
+import { FILL_PANEL_GAP_PX, chooseFillPanel } from "./table-fill-place";
 
 /** What the panel shows for the cell being typed in. */
 export interface TableFillState {
@@ -133,21 +133,32 @@ export class TableFillPanel {
     const view = this.bar.closest(".goodobsidian-scroll")?.getBoundingClientRect();
     const bar = this.bar.getBoundingClientRect();
     const square = this.root.querySelector<HTMLElement>(".goodobsidian-color-sv");
+    // Measured as it is with room, then lower where that is not enough.
+    this.root.removeClass("is-low");
     this.root.setCssProps({ "--gob-sv-less": "0px" });
     const seen = win.visualViewport;
-    const spot = placeFillPanel({
-      top: view?.top ?? 0,
-      end: Math.min(
-        view?.bottom ?? win.innerHeight,
-        seen ? seen.offsetTop + seen.height : win.innerHeight,
-        win.innerHeight - keyboardHeight(),
-      ),
-      barTop: bar.top,
-      barHeight: bar.height,
-      foot: this.foot,
-      height: this.root.offsetHeight,
-      give: Math.max(0, (square?.offsetHeight ?? 0) - LEAST_SQUARE_PX),
-    });
+    const spot = chooseFillPanel(
+      {
+        top: view?.top ?? 0,
+        end: Math.min(
+          view?.bottom ?? win.innerHeight,
+          seen ? seen.offsetTop + seen.height : win.innerHeight,
+          win.innerHeight - keyboardHeight(),
+        ),
+        barTop: bar.top,
+        barHeight: bar.height,
+        foot: this.foot,
+        height: this.root.offsetHeight,
+        give: Math.max(0, (square?.offsetHeight ?? 0) - LEAST_SQUARE_PX),
+      },
+      () => {
+        const width = (view?.right ?? win.innerWidth) - bar.left - FILL_PANEL_GAP_PX;
+        if (width < LEAST_LOW_PX) return null;
+        this.root.setCssProps({ "--gob-fills-room": `${width}px` });
+        this.root.addClass("is-low");
+        return this.root.offsetHeight;
+      },
+    );
     this.underTable = spot.underTable;
     this.root.setCssProps({ "--gob-sv-less": `${spot.less}px` });
     this.setTop(spot.top);
@@ -160,3 +171,5 @@ export class TableFillPanel {
 
 /** The custom colour's square is never lower than this, CSS px. */
 const LEAST_SQUARE_PX = 72;
+/** The low layout's two columns need this much width, CSS px. */
+const LEAST_LOW_PX = 340;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { type FillPanelRoom, barLeft, placeFillPanel } from "../../src/view/table-fill-place";
+import {
+  type FillPanelRoom,
+  barLeft,
+  chooseFillPanel,
+  placeFillPanel,
+} from "../../src/view/table-fill-place";
 
 const SWATCHES = { height: 150, give: 0 };
 const MIXER = { height: 440, give: 108 };
@@ -20,11 +25,21 @@ const shown = (room: FillPanelRoom): { from: number; to: number } => {
 
 describe("placeFillPanel", () => {
   it("goes above the bar where it fits", () => {
-    expect(placeFillPanel(at({}))).toEqual({ top: -156, less: 0, underTable: false });
+    expect(placeFillPanel(at({}))).toEqual({
+      top: -156,
+      less: 0,
+      underTable: false,
+      covers: false,
+    });
   });
 
   it("goes below the table when there is no room above", () => {
-    expect(placeFillPanel(at({ barTop: 180 }))).toEqual({ top: 156, less: 0, underTable: true });
+    expect(placeFillPanel(at({ barTop: 180 }))).toEqual({
+      top: 156,
+      less: 0,
+      underTable: true,
+      covers: false,
+    });
   });
 
   it("goes under the bar when the table fills the view, or the bar is under the cell", () => {
@@ -33,6 +48,7 @@ describe("placeFillPanel", () => {
       top: 42,
       less: 0,
       underTable: false,
+      covers: false,
     });
   });
 
@@ -44,7 +60,7 @@ describe("placeFillPanel", () => {
 
   it("lowers the colour square to fit rather than cover the bar", () => {
     const spot = placeFillPanel(at({ ...MIXER, barTop: 480 }));
-    expect(spot).toEqual({ top: -374, less: 72, underTable: false });
+    expect(spot).toEqual({ top: -374, less: 72, underTable: false, covers: false });
   });
 
   it("keeps the whole custom colour in sight at every place of the bar", () => {
@@ -61,6 +77,34 @@ describe("placeFillPanel", () => {
     const room = at({ ...MIXER, end: 380 });
     expect(shown(room).to).toBe(374);
     expect(placeFillPanel(room).less).toBe(108);
+  });
+});
+
+describe("chooseFillPanel", () => {
+  // Measured on an iPad in landscape with its keyboard up (PR 629).
+  const ipad = at({ ...MIXER, top: 149, end: 398, barTop: 197, foot: 130 });
+
+  it("takes the low layout under the bar over an iPad's keyboard", () => {
+    const spot = chooseFillPanel(ipad, () => 150);
+    expect(spot).toEqual({ top: 42, less: 0, underTable: false, covers: false, low: true });
+  });
+
+  it("keeps the low layout whole in sight where it must cover the bar", () => {
+    const spot = chooseFillPanel(ipad, () => 200);
+    expect(spot).toMatchObject({ covers: true, low: true });
+    expect(ipad.barTop + spot.top).toBeGreaterThanOrEqual(ipad.top);
+    expect(ipad.barTop + spot.top + 200).toBeLessThanOrEqual(ipad.end);
+  });
+
+  it("does not ask for the low layout where the usual one has room", () => {
+    const low = (): number => {
+      throw new Error("measured for nothing");
+    };
+    expect(chooseFillPanel(at({}), low).low).toBe(false);
+  });
+
+  it("stays as it is where the view is too narrow", () => {
+    expect(chooseFillPanel(ipad, () => null)).toMatchObject({ covers: true, low: false });
   });
 });
 

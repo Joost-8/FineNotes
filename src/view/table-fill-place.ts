@@ -2,8 +2,10 @@
  * Where a table's bar and its fill panel go. The panel: above the table's bar, else below the
  * table, so the rows being coloured stay in sight; else right under the bar.
  * The custom colour is much taller than the swatches, so where nothing holds
- * it whole its colour square gives way, and at last it lies over the bar: its
- * foot, where the colour is taken, is always in sight.
+ * it whole its colour square gives way, then the panel takes its low layout,
+ * two columns wide (an iPad's keyboard in landscape leaves some 250 px). At
+ * last it lies over the bar: its foot, where the colour is taken, is always
+ * in sight.
  *
  * Pure: no DOM, no Obsidian.
  */
@@ -28,6 +30,8 @@ export interface FillPanelSpot {
   less: number;
   /** Below the table: it follows the table's foot. */
   underTable: boolean;
+  /** It lies over the bar: there is no room beside it. */
+  covers: boolean;
 }
 
 /** The panel's gap to the bar, the table and the view's edge, CSS px. */
@@ -46,10 +50,21 @@ export function placeFillPanel(at: FillPanelRoom): FillPanelSpot {
   if (spot) {
     const less = Math.max(0, height - spot.room);
     const top = spot.below === null ? -(height - less) - gap : spot.below + gap;
-    return { top, less, underTable: spot.underTable };
+    return { top, less, underTable: spot.underTable, covers: false };
   }
   const less = Math.min(at.give, Math.max(0, height - (at.end - at.top - 2 * gap)));
-  return { top: at.end - gap - (height - less) - barTop, less, underTable: false };
+  return { top: at.end - gap - (height - less) - barTop, less, underTable: false, covers: true };
+}
+
+/** `low`: the low layout's height, `null` where the view is too narrow for it. */
+export function chooseFillPanel(
+  at: FillPanelRoom,
+  low: () => number | null,
+): FillPanelSpot & { low: boolean } {
+  const tall = placeFillPanel(at);
+  const height = tall.covers ? low() : null;
+  if (height === null) return { ...tall, low: false };
+  return { ...placeFillPanel({ ...at, height, give: 0 }), low: true };
 }
 
 /** The bar's room to the view's right edge, CSS px. */

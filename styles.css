@@ -14959,6 +14959,57 @@ button.goodobsidian-learn-button.is-learning {
   height: calc(180px - var(--gob-sv-less, 0px));
 }
 
+/* Little height, as over an iPad's keyboard in landscape: Row or Column and
+   the colour square on the left, the rest beside them. */
+.goodobsidian-table-fills.is-low {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 14px;
+  width: min(440px, var(--gob-fills-room, 440px));
+  padding: 6px;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-segmented {
+  margin-bottom: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-picker.is-custom {
+  padding: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-picker-foot {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer {
+  gap: 1px;
+}
+
+/* Under Row or Column, down to the panel's foot. */
+.goodobsidian-table-fills.is-low .goodobsidian-color-sv {
+  position: absolute;
+  top: 53px;
+  bottom: 6px;
+  left: 6px;
+  width: 150px;
+  height: auto;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-presets {
+  margin-right: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-hexfield,
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-use {
+  height: var(--gob-touch);
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-use {
+  flex: 1 1 60px;
+}
+
 .goodobsidian-table-fills.is-hidden {
   display: none;
 }
