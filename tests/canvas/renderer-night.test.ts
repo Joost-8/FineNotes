@@ -133,7 +133,15 @@ describe("a page painted on dark pages", () => {
     const square = [50, 50, 0.5, 150, 50, 0.5, 150, 150, 0.5, 50, 150, 0.5, 50, 50, 0.5];
     p.textBoxes = [];
     p.strokes = [
-      { id: "s", color: orange, size: 0.5, tool: "pen", pts: square, shape: "polygon", fill: orange },
+      {
+        id: "s",
+        color: orange,
+        size: 0.5,
+        tool: "pen",
+        pts: square,
+        shape: "polygon",
+        fill: orange,
+      },
     ];
     const drawn = styles(thumbnail(p, DARK_PAPER), "fillStyle");
     expect(drawn).toContain(nightColor(orange));
