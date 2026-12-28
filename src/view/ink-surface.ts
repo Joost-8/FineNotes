@@ -9167,6 +9167,7 @@ export class InkSurface {
       if (height === this.typingKeyboardSeen) return;
       this.typingKeyboardSeen = height;
       this.keepTypingBoxVisible();
+      this.cellEditor?.keyboardMoved();
     }, TYPING_KEYBOARD_WATCH_MS);
   }
 
@@ -24704,6 +24705,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       tableTop: Math.round((box.y + layout.y) * scale),
       tableWidth: Math.round(layout.w * scale),
       tableHeight: Math.round(layout.h * scale),
+      viewRight: this.scroller.position.x + this.cssW,
       colEdges: layout.colX.map((x, i) => Math.round((box.x + x + layout.colW[i]) * scale)),
       rowEdges: layout.rowY.map((y, i) => Math.round((box.y + y + layout.rowH[i]) * scale)),
       col: edit.col,

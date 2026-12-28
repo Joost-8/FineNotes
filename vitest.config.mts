@@ -160,6 +160,7 @@ export default defineConfig({
         "src/model/selection-text.ts",
         "src/view/after-painted.ts",
         "src/view/panel-glide.ts",
+        "src/view/table-fill-place.ts",
         "src/canvas/layer-rect.ts",
         "src/canvas/damage.ts",
         "src/canvas/frame-pace.ts",

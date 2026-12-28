@@ -31,6 +31,7 @@ import { textInset } from "../canvas/text-layout";
 import { swallowGhostClick } from "./ghost-click";
 import { t } from "../i18n/translate";
 import { type OnTableFill, TableFillPanel, type TableFillState } from "./table-fill-panel";
+import { barLeft } from "./table-fill-place";
 
 /** What the bar's buttons do. */
 export type TableAction =
@@ -77,6 +78,8 @@ export interface CellPlacement {
   tableTop: number;
   tableWidth: number;
   tableHeight: number;
+  /** The view's right edge, in the same px: the bar stays left of it. */
+  viewRight: number;
   /** Each column's right edge and each row's bottom edge, in the same px. */
   colEdges: readonly number[];
   rowEdges: readonly number[];
@@ -200,6 +203,7 @@ export class TableCellEditor {
   private readonly swatchRow: HTMLElement;
   /** The row's and column's fill colours, opened by the paint bucket. */
   private readonly fillPanel: TableFillPanel;
+  private barWidth = 0;
   /** The swatches shown, to rebuild them only when the palette changes. */
   private swatchKey = "";
   private readonly callbacks: CellEditorCallbacks;
@@ -289,6 +293,8 @@ export class TableCellEditor {
     this.shown = true;
     this.root.removeClass("is-hidden");
     this.bar.removeClass("is-hidden");
+    // Its buttons never change: measured once, not at every frame of a pinch.
+    this.barWidth ||= this.bar.offsetWidth;
     const { style, scale } = at;
     this.root.setCssStyles({
       left: `${at.left}px`,
@@ -314,7 +320,7 @@ export class TableCellEditor {
     });
     const above = at.tableTop - BAR_GAP_PX - BAR_HEIGHT_PX;
     this.bar.setCssStyles({
-      left: `${Math.max(0, at.tableLeft)}px`,
+      left: `${barLeft(at.tableLeft, at.viewRight, this.barWidth)}px`,
       top: `${above >= 0 ? above : at.top + at.height + BAR_GAP_PX}px`,
     });
     for (const [action, button] of this.buttons) button.disabled = at.disabled.has(action);
@@ -442,6 +448,11 @@ export class TableCellEditor {
     this.root.addClass("is-refused");
     window.clearTimeout(this.refuseTimer);
     this.refuseTimer = window.setTimeout(() => this.root.removeClass("is-refused"), REFUSED_MS);
+  }
+
+  /** The keyboard came, went or changed height. */
+  keyboardMoved(): void {
+    this.fillPanel.place();
   }
 
   /** Take the editor away; the caller has blurred it or is about to. */

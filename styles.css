@@ -14954,9 +14954,9 @@ button.goodobsidian-learn-button.is-learning {
   white-space: normal;
 }
 
-.goodobsidian-table-fills.is-above {
-  top: auto;
-  bottom: calc(100% + 6px);
+/* Lower where the whole panel would not fit (table-fill-place.ts). */
+.goodobsidian-table-fills .goodobsidian-color-sv {
+  height: calc(180px - var(--gob-sv-less, 0px));
 }
 
 .goodobsidian-table-fills.is-hidden {

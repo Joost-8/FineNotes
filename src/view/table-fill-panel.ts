@@ -4,15 +4,17 @@
  * picked goes to the row or the column of the cell being typed in, and the
  * panel stays open, so colours can be tried in turn.
  *
- * It opens above the bar where there is room, else below the table, so it
- * does not cover the rows it colours. Nothing in it takes the focus: typing goes on in the cell.
+ * Where it goes is `table-fill-place.ts`. Nothing in it takes the focus:
+ * typing goes on in the cell.
  */
 
 import { sameColor } from "../model/colors";
 import { type FillAxis, TABLE_FILL_COLORS, fillBase } from "../model/table-fill";
 import { t } from "../i18n/translate";
 import { renderColorPicker } from "./color-picker";
+import { keyboardHeight } from "./keyboard";
 import { onTap } from "./selection-bar";
+import { FILL_PANEL_GAP_PX, placeFillPanel } from "./table-fill-place";
 
 /** What the panel shows for the cell being typed in. */
 export interface TableFillState {
@@ -37,6 +39,7 @@ export class TableFillPanel {
   private key = "";
   /** From the bar's top to the table's foot, CSS px; 0 with the bar under the cell. */
   private foot = 0;
+  private underTable = false;
 
   constructor(
     private readonly bar: HTMLElement,
@@ -44,6 +47,10 @@ export class TableFillPanel {
     private readonly onFill: OnTableFill,
   ) {
     this.root = bar.createDiv({ cls: "goodobsidian-table-fills is-hidden" });
+    // The custom colour is taller than the swatches it replaces.
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(() => this.place()).observe(this.root);
+    }
   }
 
   get open(): boolean {
@@ -61,11 +68,14 @@ export class TableFillPanel {
   /** The cell or its table changed; `foot`: from the bar's top to the table's foot, CSS px. */
   update(state: TableFillState, foot: number): void {
     this.state = state;
-    const moved = foot !== this.foot;
+    const was = this.foot;
     this.foot = foot;
     if (!this.open) return;
     this.render();
-    if (moved && this.root.hasClass("is-under")) this.dropUnder();
+    if (foot === was) return;
+    // Following the table's foot needs no measuring, which a pinch has no time for.
+    if (foot > 0 && this.underTable) this.setTop(foot + FILL_PANEL_GAP_PX);
+    else if (foot === 0 || was === 0) this.place();
   }
 
   private render(): void {
@@ -115,28 +125,38 @@ export class TableFillPanel {
     this.place();
   }
 
-  /** Above the bar, else below the table, wherever it is all in sight; else right under the bar. */
-  private place(): void {
+  /** Put the panel where all of it is in sight: it changed size, or the keyboard did. */
+  place(): void {
+    if (!this.open) return;
+    const win = this.bar.ownerDocument.defaultView;
+    if (!win) return;
     const view = this.bar.closest(".goodobsidian-scroll")?.getBoundingClientRect();
     const bar = this.bar.getBoundingClientRect();
-    const need = this.root.offsetHeight + PANEL_GAP_PX;
-    const above = bar.top - (view?.top ?? 0) >= need;
-    // The keyboard covers the foot of the view.
-    const seen = this.bar.ownerDocument.defaultView?.visualViewport;
-    const end = Math.min(view?.bottom ?? Infinity, seen ? seen.offsetTop + seen.height : Infinity);
-    const under = !above && this.foot > 0 && end - (bar.top + this.foot) >= need;
-    this.root.toggleClass("is-above", above);
-    this.root.toggleClass("is-under", under);
-    if (under) this.dropUnder();
-    else this.root.setCssStyles({ top: "" });
+    const square = this.root.querySelector<HTMLElement>(".goodobsidian-color-sv");
+    this.root.setCssProps({ "--gob-sv-less": "0px" });
+    const seen = win.visualViewport;
+    const spot = placeFillPanel({
+      top: view?.top ?? 0,
+      end: Math.min(
+        view?.bottom ?? win.innerHeight,
+        seen ? seen.offsetTop + seen.height : win.innerHeight,
+        win.innerHeight - keyboardHeight(),
+      ),
+      barTop: bar.top,
+      barHeight: bar.height,
+      foot: this.foot,
+      height: this.root.offsetHeight,
+      give: Math.max(0, (square?.offsetHeight ?? 0) - LEAST_SQUARE_PX),
+    });
+    this.underTable = spot.underTable;
+    this.root.setCssProps({ "--gob-sv-less": `${spot.less}px` });
+    this.setTop(spot.top);
   }
 
-  private dropUnder(): void {
-    this.root.setCssStyles({ top: `${this.foot + GAP_PX}px` });
+  private setTop(top: number): void {
+    this.root.setCssStyles({ top: `${Math.round(top)}px` });
   }
 }
 
-/** The panel's gap to the bar or the table, CSS px (styles.css has it too). */
-const GAP_PX = 6;
-/** That gap, and room kept to the view's edge. */
-const PANEL_GAP_PX = GAP_PX + 6;
+/** The custom colour's square is never lower than this, CSS px. */
+const LEAST_SQUARE_PX = 72;
