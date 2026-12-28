@@ -132,7 +132,14 @@ import { layoutMarkdownOn, paintMarkdownText } from "./markdown-paint";
 import { normalizeBorder, shownCase } from "../model/text-style";
 import { splitFill } from "../model/shape-style";
 import { type PageTexts, furnitureText } from "../model/furniture";
-import { hiddenSignature, onTopLayer, paintLayers, withShownLayers } from "../model/layers";
+import {
+  hiddenSignature,
+  onShownLayers,
+  onTopLayer,
+  paintLayers,
+  shownInLayers,
+  withShownLayers,
+} from "../model/layers";
 import { pinchDryTransform } from "./dry-pinch";
 import { HEAD_MAX, type OutlineOp, dashPattern, shapeGeometry } from "./shape-decor";
 import {
@@ -1232,8 +1239,8 @@ export class Renderer {
   shownImages(page: Page): readonly ImageElement[] {
     const hidden = this.hiddenLayersOf(page.id);
     return [
-      ...paintLayers(page, hidden).flatMap((layer) => layer.images.filter((i) => i.front !== true)),
-      ...withShownLayers(page, hidden).images.filter((image) => image.front === true),
+      ...shownInLayers(page, page.images, hidden).filter((image) => image.front !== true),
+      ...onShownLayers(page, page.images, hidden).filter((image) => image.front === true),
     ];
   }
 

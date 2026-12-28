@@ -311,6 +311,16 @@ export function flattenLayers(page: Page, hidden: ReadonlySet<string>): Page {
   return out;
 }
 
+/** `items` of `page` on its shown layers, bottom layer first, in page order within one. */
+export function shownInLayers<T extends Layered>(
+  page: Page,
+  items: readonly T[],
+  hidden: ReadonlySet<string>,
+): readonly T[] {
+  if (!hasLayers(page)) return items;
+  return shownLayers(page, hidden).flatMap((id) => onLayer(page, items, id));
+}
+
 /**
  * The element lists of `page`, layer by layer, bottom first, for painting:
  * each entry is one shown layer's elements of every kind, in page order.

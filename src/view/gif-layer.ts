@@ -30,6 +30,7 @@ import {
   drawnCost,
   holds,
   meet,
+  ownDetail,
   playCost,
   playLoad,
   playedArea,
@@ -178,6 +179,8 @@ export class GifLayer {
   private entries: Entry[] = [];
   private played: ReadonlySet<ImageElement> = new Set();
   private readonly wishes = new Map<string, PlayWish>();
+  /** Files whose Play was pressed and not answered yet. */
+  private readonly pressed = new Set<string>();
   /** The frame a paused GIF was left on, for when it comes back into view. */
   private readonly left = new Map<string, number>();
   private ink: InkPass = { usePressure: false };
@@ -321,6 +324,8 @@ export class GifLayer {
   private toggle(images: readonly ImageElement[], play: boolean): void {
     for (const path of new Set(images.map((image) => image.path))) {
       this.wishes.set(path, play ? "play" : "pause");
+      if (play) this.pressed.add(path);
+      else this.pressed.delete(path);
       const player = this.players.get(path);
       if (player && play) player.resume();
       else if (player) player.paused = true;
@@ -380,6 +385,9 @@ export class GifLayer {
     const places = new Map(
       renderer.pagesOnScreen(doc.pages.length).map((place) => [place.box.id, place]),
     );
+    const shown = new Set(
+      [...places.values()].flatMap(({ box }) => renderer.shownImages(doc.pages[box.index])),
+    );
     for (const entry of this.entries) {
       const place = places.get(entry.pageId);
       const page = place && doc.pages[place.box.index];
@@ -390,7 +398,7 @@ export class GifLayer {
         view &&
         entry.begun &&
         !renderer.isImageHidden(entry.image) &&
-        renderer.shownImages(page).includes(entry.image)
+        shown.has(entry.image)
           ? meet(imageBounds(entry.image), {
               minX: Math.max(0, view.minX),
               minY: Math.max(0, view.minY),
@@ -477,6 +485,7 @@ export class GifLayer {
         const scale = playedScale(place.scale, known.file, wholeOf(image), over);
         all.push({
           key,
+          path: image.path,
           page,
           image,
           cost: playCost(known.file, known.bytes),
@@ -488,11 +497,7 @@ export class GifLayer {
     }
     const { keys: chosen, detail } = choosePlaying(all, this.budget);
     this.detail = detail;
-    const refused = all.filter(({ key, asked }) => asked && !chosen.has(key));
-    if (refused.length > 0) {
-      for (const { image } of refused) this.wishes.delete(image.path);
-      new Notice(t("surface.notice.gifTooLarge"));
-    }
+    this.answer(all, chosen);
     this.entries = this.entries.filter((entry) => {
       if (chosen.has(entry.key)) return true;
       this.dropEntry(entry);
@@ -509,6 +514,18 @@ export class GifLayer {
     }
     for (const path of [...this.players.keys()]) if (!paths.has(path)) this.dropPlayer(path);
     this.order(all.map((candidate) => candidate.key));
+  }
+
+  /** Say so when a GIF whose Play was just pressed does not fit, no copy of it. */
+  private answer(all: readonly PlayCandidate[], chosen: ReadonlySet<string>): void {
+    let refused = false;
+    for (const path of new Set(all.map((candidate) => candidate.path))) {
+      if (!this.pressed.delete(path)) continue;
+      if (all.some((candidate) => candidate.path === path && chosen.has(candidate.key))) continue;
+      this.wishes.delete(path);
+      refused = true;
+    }
+    if (refused) new Notice(t("surface.notice.gifTooLarge"));
   }
 
   /** The canvases in the order of the pictures, which overlap as they do on the page. */
@@ -771,13 +788,21 @@ export class GifLayer {
   ): void {
     const { image, player } = entry;
     entry.paper = renderer.paperOf(page);
-    const fresh = !entry.area || !holds(entry.area, need);
-    const area = fresh ? playedArea(imageBounds(image), place.box, view) : entry.area;
-    if (!area) return;
-    if (fresh || entry.stale) entry.over = renderer.hasOver(page, image, area);
-    const scale = playedScale(place.scale, player.file, wholeOf(image), entry.over) * this.detail;
+    const scaleOf = (part: Bounds): number => {
+      const scale = playedScale(place.scale, player.file, wholeOf(image), entry.over);
+      const own = ownDetail(drawnCost(areaPixels(part, scale), entry.over), this.budget);
+      return scale * Math.min(this.detail, own);
+    };
+    let area = entry.area && holds(entry.area, need) ? entry.area : null;
+    if (area && entry.stale) entry.over = renderer.hasOver(page, image, area);
+    let scale = area ? scaleOf(area) : 0;
     // Mid-zoom the canvas is stretched, as the tiles are.
-    if (fresh || (entry.scale !== scale && !renderer.isTransient)) {
+    if (!area || (entry.scale !== scale && !renderer.isTransient)) {
+      // At another zoom another part is in view: the old one could be far too large.
+      area = playedArea(imageBounds(image), place.box, view);
+      if (!area) return;
+      entry.over = renderer.hasOver(page, image, area);
+      scale = scaleOf(area);
       entry.area = area;
       entry.scale = scale;
       entry.px = areaPixels(area, scale);

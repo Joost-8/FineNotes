@@ -378,6 +378,9 @@ describe("GifLayer", () => {
     press(t);
     await t.run(50);
     expect(notices).toHaveLength(1);
+    t.paint();
+    await t.run(1000);
+    expect(notices).toHaveLength(1);
     expect(t.layer.state(t.page.images[0])).toBe("still");
   });
 
@@ -424,6 +427,23 @@ describe("GifLayer", () => {
     await t.run(1000);
     expect(players[0].disposed).toBe(false);
     expect(t.layer.state(t.page.images[0])).toBe("playing");
+    // The view with its margin, not all of the picture at six times its size.
+    const { width, height } = t.canvases[0];
+    expect(width * height).toBeGreaterThan(400_000);
+    expect(width * height).toBeLessThanOrEqual(800 * 600 * 1.5 * 1.5);
+  });
+
+  it("keeps within the memory there is when ink first lies over it zoomed in", async () => {
+    const t = setup([img("a", { w: 780, h: 900 })]);
+    t.state.low = true;
+    await t.start();
+    t.zoomTo(12);
+    t.paint();
+    t.state.over = true;
+    t.renderer.onStale?.("p1", { minX: 0, minY: 0, maxX: 5, maxY: 5 });
+    t.paint();
+    const { width, height } = t.canvases[0];
+    expect(width * height * 12).toBeLessThanOrEqual(40 * 1024 * 1024);
   });
 
   it("makes no canvas anew while the page moves, and does once it rests", async () => {

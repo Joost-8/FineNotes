@@ -127,9 +127,18 @@ export function drawnCost(drawn: { w: number; h: number }, over: boolean): numbe
   return drawn.w * drawn.h * 4 * (over ? 3 : 1);
 }
 
+/**
+ * The detail one picture alone may take, whatever {@link choosePlaying} gave
+ * all: that is decided at rest, and a zoom is drawn at its end before that.
+ */
+export function ownDetail(drawn: number, budget: number): number {
+  return drawn > 0 ? Math.min(1, Math.sqrt((budget * 0.75) / drawn)) : 1;
+}
+
 export interface PlayCandidate {
   key: string;
-  /** {@link playCost}. Pictures of one file share it; each is counted, which errs on the safe side. */
+  /** The file it plays: its copies share the frames, so {@link playCost} counts once. */
+  path: string;
   cost: number;
   /** {@link drawnCost} at full detail. */
   drawn: number;
@@ -153,11 +162,14 @@ export function choosePlaying(
 ): { keys: Set<string>; detail: number } {
   const rank = (c: PlayCandidate): number => (c.asked ? 2 : 0) + (c.playing ? 1 : 0);
   const keys = new Set<string>();
+  const paths = new Set<string>();
   let fixed = 0;
   let drawn = 0;
   for (const c of [...all].sort((a, b) => rank(b) - rank(a))) {
-    if (fixed + c.cost + (drawn + c.drawn) * MIN_DETAIL * MIN_DETAIL > budget) continue;
-    fixed += c.cost;
+    const cost = paths.has(c.path) ? 0 : c.cost;
+    if (fixed + cost + (drawn + c.drawn) * MIN_DETAIL * MIN_DETAIL > budget) continue;
+    fixed += cost;
+    paths.add(c.path);
     drawn += c.drawn;
     keys.add(c.key);
   }

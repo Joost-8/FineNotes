@@ -74,6 +74,7 @@ describe("playedScale", () => {
 describe("choosePlaying", () => {
   const at = (key: string, cost: number, asked = false, playing = false, drawn = 0) => ({
     key,
+    path: key,
     cost,
     drawn,
     asked,
@@ -85,6 +86,12 @@ describe("choosePlaying", () => {
   });
   it("leaves out one too large, and plays the rest", () => {
     expect([...choosePlaying([at("big", 500, true), at("a", 5)], 100).keys]).toEqual(["a"]);
+  });
+  it("counts a file once for all its copies", () => {
+    const copy = (key: string) => ({ ...at(key, 60, true), path: "one.gif" });
+    expect(choosePlaying([copy("a"), copy("b"), at("c", 60)], 100).keys).toEqual(
+      new Set(["a", "b"]),
+    );
   });
   it("draws coarser, in steps, sooner than it stops", () => {
     const zoomed = (drawn: number) => choosePlaying([at("a", 20, false, true, drawn)], 100);
@@ -102,7 +109,7 @@ describe("choosePlaying", () => {
       const view = box(100, 100, 100 + 2732 / scale, 100 + 2048 / scale);
       const area = playedArea(box(0, 0, 1000, 563), page, view);
       const drawn = drawnCost(areaPixels(area!, scale), true);
-      const one = { key: "a", cost: playCost({ width: 800, height: 450 }, 5e6), drawn };
+      const one = { key: "a", path: "a", cost: playCost({ width: 800, height: 450 }, 5e6), drawn };
       const { keys, detail } = choosePlaying(
         [{ ...one, asked: false, playing: true }],
         PLAY_BUDGET,
