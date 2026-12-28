@@ -67,7 +67,8 @@ import { addDamage, damageArea, grow, rectArea, rectsMeet, staleRect, unite } fr
 import { type PixelRect, boxPixelRect, inkPixelRect } from "./layer-rect";
 import { widestTiltFactor } from "../ink/tilt";
 import { isTape, tapesLast } from "../model/cover-tape";
-import { paintTape } from "./tape-paint";
+import { paintTape, paintTapeGroup, paintTapes } from "./tape-paint";
+import { TapeSheets } from "./tape-sheets";
 import { ownerOf } from "./mirrors";
 import { inkBounds, taskBoxRect } from "../model/tasks";
 import {
@@ -889,6 +890,11 @@ export class Renderer {
    * over a join with its owner: never in a file, an export or a thumbnail.
    */
   private revealedTapes: ReadonlySet<string> = new Set();
+  /** Which tapes act as one on each page, and which changed since they were painted. */
+  private readonly tapeSheets = new TapeSheets({
+    revealed: (tape) => this.tapeRevealed(tape),
+    alone: (tape) => this.hiddenStrokes.has(tape.id) || this.fadedStrokes.has(tape.id),
+  });
   /** Strokes drawn pale: ink a recording's playback has not reached yet (2.5). */
   private fadedStrokes: ReadonlySet<string> = new Set();
   /** Tables left out of tiles and previews: a lasso selection being dragged. */
@@ -1414,6 +1420,20 @@ export class Renderer {
     const box = this.layout.boxes[pageIndex];
     if (!box) return;
     this.markStale(box, grow(bounds, Math.max(INK_PAD, this.widestInk(box.id))));
+    this.markTapesStale(box);
+  }
+
+  /**
+   * Tapes that touch are drawn as one, so a tape that comes, goes, moves or
+   * is shown through changes the ones it touches over all their length:
+   * every group of page `box` that is not as it was is painted again.
+   */
+  private markTapesStale(box: PageBox): void {
+    const page = this.doc?.pages.find((candidate) => candidate.id === box.id);
+    if (!page) return;
+    // Past a shown tape's outline, a hairline that is wider on the page the further it is zoomed out.
+    const edge = Math.max(2, 1.5 / this.view.scale);
+    for (const area of this.tapeSheets.changed(page)) this.markStale(box, grow(area, edge));
   }
 
   /**
@@ -1424,7 +1444,9 @@ export class Renderer {
    */
   invalidateArea(pageIndex: number, area: Bounds): void {
     const box = this.layout.boxes[pageIndex];
-    if (box) this.markStale(box, area);
+    if (!box) return;
+    this.markStale(box, area);
+    this.markTapesStale(box);
   }
 
   /**
@@ -3053,8 +3075,17 @@ export class Renderer {
     // A sticky note's ink is drawn with its note (`paintImages`).
     const notes = noteIdsOf(page.images);
     // A cover tape lies over all the ink, whenever it was laid.
+    const groups = this.tapeSheets.groupsOf(page.strokes, hidden, greyed);
+    const night = shade === "night";
     for (const stroke of tapesLast(page.strokes)) {
       if (isNoteInk(stroke, notes)) continue;
+      const group = groups?.get(stroke);
+      if (group) {
+        // Drawn once, where its last tape lies: over the tapes laid before it.
+        if (group.last !== stroke || !overlaps(grow(group.box, INK_PAD), region)) continue;
+        paintTapeGroup(ctx, group.tapes, { revealed: this.tapeRevealed(stroke), night });
+        continue;
+      }
       this.paintStroke(ctx, stroke, region, usePressure, shade, hidden, replaced, greyed);
     }
   }
@@ -3475,9 +3506,18 @@ export class Renderer {
       ctx.rotate(turn.angle);
       ctx.translate(-turn.x, -turn.y);
     }
+    // A selection's own tapes that touch stay one piece while it is dragged.
+    const tapes = this.tapeSheets.groupsAmong(strokes);
     const drawOn = (c: CanvasRenderingContext2D, stroke: Stroke, shade: InkShade): void => {
       const entry = this.pathEntry(stroke, usePressure);
       const revealed = this.tapeRevealed(stroke);
+      const group = tapes?.get(stroke);
+      if (group) {
+        if (group.last === stroke) {
+          paintTapeGroup(c, group.tapes, { revealed, night: shade === "night" });
+        }
+        return;
+      }
       paintStroke(
         c,
         entry,
@@ -3914,7 +3954,10 @@ export class Renderer {
     this.toLayoutSpace(ctx);
     this.enterWetPage(ctx, box);
     const shade = this.shadeAt(pageIndex);
+    // The strips of one drag over a PDF's lines are one piece as they are laid too.
+    const strips = strokes.length > 1 && strokes.every(isTape);
     const paint = (c: CanvasRenderingContext2D): void => {
+      if (strips) return paintTapes(c, strokes, { night: shade === "night" });
       for (const stroke of strokes) {
         fillStroke(c, stroke.pts, styleOf(stroke, false), this.highlighterAlpha, shade);
       }
@@ -4495,9 +4538,7 @@ export function renderPageThumbnail(
   }
   // Cover tapes over everything, typed text too, and always covered: what
   // was shown through in the view is never shown in an export or to the AI.
-  for (const stroke of page.strokes) {
-    if (isTape(stroke)) paintTape(ctx, stroke.pts, stroke.size, stroke.color, look);
-  }
+  paintTapes(ctx, page.strokes, look);
   ctx.restore();
 }
 

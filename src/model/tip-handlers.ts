@@ -129,6 +129,7 @@ export const TIP_HANDLERS = {
 
   // Cover, listen, highlight.
   coverTape: [`${SURFACE}#toggleTapeAt`],
+  tapeFill: ["src/view/tape-tool.ts#read", "src/model/tape-shape.ts#filledTape"],
   tapeEye: [`${SURFACE}#showTapes`],
   snap: ["src/model/text-highlight.ts#textHighlightStrokes"],
   holdWord: [`${SURFACE}#pressSelectsText`],

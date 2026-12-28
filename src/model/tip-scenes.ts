@@ -2695,6 +2695,30 @@ const SCENES = {
       line("M60 74H260M60 104H260M200 44V134", "ink", 1.2),
       line("M120 44V134", "accent", 3, { x: movedTo(40, 0.22, 0.68) }),
     ),
+  tapeFill: () =>
+    sc(
+      0.76,
+      ruledPaper(),
+      word(84, 74, 150, 31, 10),
+      word(84, 106, 140, 32, 10),
+      line(
+        "M160 34C222 34 252 60 252 88C252 118 220 140 160 140C100 140 68 118 68 88C68 60 98 34 158 34",
+        "blue",
+        18,
+        {
+          draw: drawnBetween(0.05, 0.42),
+          opacity: shownUntil(0.6),
+        },
+      ),
+      holdRing(158, 34, 0.44, 0.6),
+      {
+        kind: "path",
+        d: "M160 25C230 25 261 56 261 88C261 122 228 149 160 149C92 149 59 122 59 88C59 56 90 25 160 25Z",
+        tone: "blue",
+        fill: true,
+        motion: { opacity: shownFrom(0.6) },
+      },
+    ),
   tapeEye: () =>
     sc(
       0.5,

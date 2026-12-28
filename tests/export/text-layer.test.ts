@@ -14,6 +14,7 @@ import {
   type TextBoxElement,
   blankPage,
 } from "../../src/model/document";
+import { filledTape } from "../../src/model/tape-shape";
 
 /** Every character half the font's size wide. */
 const ctx: TextContext = {
@@ -193,6 +194,21 @@ describe("pageTextLayer", () => {
     expect(words(hebrew)[0]).toBe([a, b, c].map(back).join(" "));
     hebrew.strokes = [tape(100, 126, 214)];
     expect(words(hebrew)[0].trim()).toBe([b, c].map(back).join(" "));
+  });
+
+  it("leaves out what stands in the middle of a filled circle, and under two tapes at once", () => {
+    const covered = page(box("ab cd ef"));
+    const loop: number[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const t = (i / 24) * 2 * Math.PI;
+      loop.push(145 + 90 * Math.cos(t), 214 + 90 * Math.sin(t), 0.5);
+    }
+    const disc = filledTape("circle", loop, 20);
+    expect(disc).not.toBeNull();
+    covered.strokes = [{ id: "c", tool: "tape", color: "#e6d3a3", ...disc! } as Stroke];
+    expect(words(covered).join("")).toBe("");
+    covered.strokes = [tape(90, 200, 214), { ...tape(90, 200, 216), id: "d" }];
+    expect(words(covered).join("")).toBe("");
   });
 
   it("gives no link whose address a tape partly hides", () => {

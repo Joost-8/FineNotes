@@ -9,20 +9,31 @@
  * shows, and so does where the tape is, to tap it covered again. A freehand
  * tape is the same strip bent along its path: the canvas strokes it with
  * square ends and round joins, and its torn teeth reach past each end.
+ * Tapes that touch are one piece (`model/tape-groups`): one fill, one wash
+ * and one outline, with level fibres and no line between them.
  *
  * Draws with canvas calls only (no `Path2D`), so the tests' stand-in context
  * records it.
  */
 
-import { offsetPath, tapeCorners, tapePath, tapePolygon } from "../model/cover-tape";
+import {
+  TOOTH_DEPTH,
+  isTape,
+  offsetPath,
+  tapeCorners,
+  tapePath,
+  tapePolygon,
+} from "../model/cover-tape";
+import type { Stroke } from "../model/document";
+import { type GroupedTape, groupBox, groupOutline, tapeGroups } from "../model/tape-groups";
 import { nightColor } from "./night";
 
 /** Teeth along each torn end, at least; a tall tape gets more. */
 const MIN_TEETH = 5;
-/** How deep a torn end's teeth bite, as a share of the tape's height. */
-const TOOTH_DEPTH = 0.06;
 /** The fibres' spacing across the tape, as a share of its height. */
 const FIBRE_STEP = 0.22;
+/** The most a tape's teeth, fibres and dashes grow with its height, page px: the thickest preset. */
+const MAX_GRAIN = 72;
 /** A revealed tape's wash, 0..1. */
 const REVEALED_WASH = 0.16;
 
@@ -33,6 +44,11 @@ export interface TapeLook {
   night?: boolean;
   /** Times the outline's width, so it stays a hairline at any zoom: page px per device px. */
   hairline?: number;
+}
+
+/** The height a tape's teeth, fibres and dashes are measured by, so a filled box looks like a circle. */
+function grainOf(size: number): number {
+  return Math.min(MAX_GRAIN, size);
 }
 
 /** A point, page px. */
@@ -53,7 +69,7 @@ function lerp(a: P, b: P, t: number): P {
 export function tornOutline(corners: readonly P[], size: number): P[] {
   const [al, bl, br, ar] = corners;
   const teeth = Math.max(MIN_TEETH, Math.round(size / 8));
-  const depth = size * TOOTH_DEPTH;
+  const depth = grainOf(size) * TOOTH_DEPTH;
   // Inward along the tape, at each end.
   const length = Math.hypot(bl.x - al.x, bl.y - al.y) || 1;
   const ux = (bl.x - al.x) / length;
@@ -98,6 +114,7 @@ export function paintTape(
   if (!corners) return;
   const fill = look.night ? nightColor(color) : color;
   const outline = tornOutline(corners, size);
+  const grain = grainOf(size);
   ctx.save();
   if (look.revealed) {
     tracePolygon(ctx, corners);
@@ -106,8 +123,8 @@ export function paintTape(
     ctx.fill();
     ctx.globalAlpha /= REVEALED_WASH;
     ctx.strokeStyle = fill;
-    ctx.lineWidth = Math.max(1.5 * (look.hairline ?? 1), size * 0.04);
-    ctx.setLineDash([size * 0.18, size * 0.12]);
+    ctx.lineWidth = Math.max(1.5 * (look.hairline ?? 1), grain * 0.04);
+    ctx.setLineDash([grain * 0.18, grain * 0.12]);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.restore();
@@ -119,10 +136,11 @@ export function paintTape(
   // Fibres: a few faint lines along the tape, inside it.
   ctx.clip();
   ctx.strokeStyle = look.night ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.07)";
-  ctx.lineWidth = Math.max(0.5, size * 0.03);
+  ctx.lineWidth = Math.max(0.5, grain * 0.03);
   const [al, bl, br, ar] = corners;
   ctx.beginPath();
-  for (let t = FIBRE_STEP / 2; t < 1; t += FIBRE_STEP) {
+  const step = (FIBRE_STEP * grain) / size;
+  for (let t = step / 2; t < 1; t += step) {
     const from = lerp(al, ar, t);
     const to = lerp(bl, br, t);
     ctx.moveTo(from.x, from.y);
@@ -130,6 +148,75 @@ export function paintTape(
   }
   ctx.stroke();
   ctx.restore();
+}
+
+/** The loops of a group's outline as one path, filled and clipped even-odd. */
+function traceLoops(ctx: CanvasRenderingContext2D, loops: readonly (readonly P[])[]): void {
+  ctx.beginPath();
+  for (const loop of loops) {
+    loop.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+  }
+}
+
+/**
+ * Paint tapes that act as one (`model/tape-groups`), all of one colour: one
+ * piece of tape, whatever strips and strokes it was laid with. A tape on its
+ * own is drawn as {@link paintTape} draws it.
+ */
+export function paintTapeGroup(
+  ctx: CanvasRenderingContext2D,
+  group: readonly GroupedTape[],
+  look: TapeLook = {},
+): void {
+  const loops = groupOutline(group);
+  if (!loops || loops.length === 0) {
+    for (const tape of group) paintTape(ctx, tape.pts, tape.size, tape.color, look);
+    return;
+  }
+  const { color } = group[group.length - 1];
+  const fill = look.night ? nightColor(color) : color;
+  const grain = Math.min(...group.map((tape) => grainOf(tape.size)));
+  ctx.save();
+  traceLoops(ctx, loops);
+  ctx.fillStyle = fill;
+  if (look.revealed) {
+    ctx.globalAlpha *= REVEALED_WASH;
+    ctx.fill("evenodd");
+    ctx.globalAlpha /= REVEALED_WASH;
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = Math.max(1.5 * (look.hairline ?? 1), grain * 0.04);
+    ctx.setLineDash([grain * 0.18, grain * 0.12]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    return;
+  }
+  ctx.fill("evenodd");
+  ctx.clip("evenodd");
+  ctx.strokeStyle = look.night ? "rgba(255,255,255,0.07)" : "rgba(0,0,0,0.07)";
+  ctx.lineWidth = Math.max(0.5, grain * 0.03);
+  const box = groupBox(group);
+  const step = grain * FIBRE_STEP;
+  ctx.beginPath();
+  // Counted from the page's top, not the group's: a tape that joins moves none of them.
+  for (let n = Math.ceil(box.minY / step); n * step < box.maxY; n++) {
+    ctx.moveTo(box.minX - 2, n * step);
+    ctx.lineTo(box.maxX + 2, n * step);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Paint every cover tape among `strokes`, all of them covered, those that touch as one. */
+export function paintTapes(
+  ctx: CanvasRenderingContext2D,
+  strokes: readonly Stroke[],
+  look: Omit<TapeLook, "revealed"> = {},
+): void {
+  const tapes = strokes.filter(isTape);
+  if (tapes.length === 0) return;
+  for (const group of tapeGroups(tapes)) paintTapeGroup(ctx, group, { ...look, revealed: false });
 }
 
 function tracePath(ctx: CanvasRenderingContext2D, path: readonly P[]): void {

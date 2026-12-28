@@ -653,6 +653,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Hide answers under tape, from More tools. Tap the tape to peek.
 - **In the guide:** `coverTape`
 
+### Fill a circle with tape
+
+- **Id:** `tapeFill`
+- **What:** Draw a circle, oval or box with freehand tape and hold the pen still: all of it is covered.
+- **In the guide:** none
+
 ### Show every tape
 
 - **Id:** `tapeEye`

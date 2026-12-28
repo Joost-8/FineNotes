@@ -1130,6 +1130,9 @@ export const notebooks = {
   "notebooks.tips.askSelection.title": "Ask about one part",
   "notebooks.tips.askSelection.body":
     "With an AI service set up, lasso something and choose Ask AI to ask about just that.",
+  "notebooks.tips.tapeFill.title": "Fill a circle with tape",
+  "notebooks.tips.tapeFill.body":
+    "Draw a circle, oval or box with freehand tape and hold the pen still: all of it is covered.",
   "notebooks.tips.tapeEye.title": "Show every tape",
   "notebooks.tips.tapeEye.body":
     "The eye in Cover tape's bar shows or covers all the tapes on the page at once.",

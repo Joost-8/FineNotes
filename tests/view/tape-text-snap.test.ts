@@ -1,13 +1,15 @@
 /**
- * Cover tape dragged along a PDF page's text (`tapeTextAt`, `tapeDrafts`,
+ * Cover tape dragged along a PDF page's text (`tapeTextAt`, `TapeTool.drafts`,
  * FineNotes#164): with Snap to PDF text on, it covers the lines it runs
  * over; off, or off the text, it is laid where it is dragged, as before.
  */
 import { describe, expect, it, vi } from "vitest";
 import { layoutText, pdfToPage, type TextLayout } from "../../src/canvas/pdf-text";
 import { blankPage, type Stroke } from "../../src/model/document";
+import { tapesTouch } from "../../src/model/tape-union";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface } = await import("../../src/view/ink-surface");
+const { TapeTool } = await import("../../src/view/tape-tool");
 
 const geometry = { width: 600, height: 800 };
 /** Two lines of 20 pt text, baselines 100 and 130 pt from the top, from x 50. */
@@ -39,6 +41,8 @@ function surface(snap: boolean | undefined, read: TextLayout | null = layout) {
     textSource: source,
     userZoom: 1,
   }) as unknown as Surface;
+  const tool = new TapeTool((s as unknown as { tapeHost(): never }).tapeHost());
+  s.tapeDrafts = (drag, final) => tool.drafts(drag, final);
   return { s, source };
 }
 
@@ -93,6 +97,8 @@ describe("a cover tape on a PDF page's text", () => {
     });
     expect(drafts).toHaveLength(2);
     expect(drafts[1].pts[1]).toBeGreaterThan(drafts[0].pts[1]);
+    // They meet, so one tap shows both.
+    expect(tapesTouch(drafts[0], drafts[1])).toBe(true);
   });
 
   it("is laid as dragged beside the text, and while the text is still being read", () => {
