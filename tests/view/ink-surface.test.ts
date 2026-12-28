@@ -2357,6 +2357,24 @@ describe("clearKinds", () => {
     expect(w.history.canUndo()).toBe(false);
   });
 
+  it("says when only a board's layer in use is listed, and when that layer is hidden here", () => {
+    for (const [hidden, layer] of [
+      [["L2"], "shown"],
+      [["L1"], "hidden"],
+    ] as const) {
+      const { choice } = setUp({
+        layerRefuses: () => false,
+        owns: () => false,
+        boardLayers: {
+          boardOf: () => ({ id: "p1" }),
+          activeOf: () => "L1",
+          hiddenOf: () => new Set<string>(hidden),
+        },
+      });
+      expect(choice()).toEqual({ pageId: "p1", kinds: [], locked: false, layer });
+    }
+  });
+
   it("offers and clears nothing on a locked layer or in a locked notebook", () => {
     for (const extra of [{ layerRefuses: () => true }, { callbacks: { isLocked: () => true } }]) {
       const { w, choice, clear } = setUp(extra);

@@ -8,6 +8,7 @@ import {
   clearChoiceOf,
   clearKindOfStroke,
   clearKindsCommand,
+  writingGone,
 } from "../../src/model/clear-kinds";
 import type { InkDocument, Page } from "../../src/model/document";
 import { History } from "../../src/model/history";
@@ -133,7 +134,38 @@ describe("clearChoiceOf", () => {
   });
 });
 
+describe("writingGone", () => {
+  const list = (...more: object[]): Page["strokes"] =>
+    more.map((m, i) => stroke(`s${i}`, m)) as unknown as Page["strokes"];
+  const pen = {};
+  const marker = { tool: "highlighter" };
+  const mirror = { join: "p0/s9" };
+
+  it("is so when the page's own handwriting went, though a mirror of the page above stays", () => {
+    expect(writingGone(list(pen, mirror), list(mirror))).toBe(true);
+    expect(writingGone(list(pen, marker), list(marker))).toBe(true);
+  });
+
+  it("is so when the last ink went, handwriting or not", () => {
+    expect(writingGone(list(marker), list())).toBe(true);
+  });
+
+  it("is not so while handwriting is left, or when no ink was there", () => {
+    expect(writingGone(list(pen, marker), list(pen))).toBe(false);
+    expect(writingGone(list(marker, { shape: "rect" }), list(marker))).toBe(false);
+    expect(writingGone(list(mirror), list(mirror))).toBe(false);
+  });
+});
+
 describe("clearKindsCommand", () => {
+  it("leaves a locked note with its text", () => {
+    const page = fullPage();
+    page.images[1].locked = true;
+    clear(page, ...CLEAR_KINDS);
+    expect(ids(page.images)).toEqual(["i2", "i3"]);
+    expect(ids(page.textBoxes)).toEqual(["t2"]);
+  });
+
   it.each(CLEAR_KINDS)("%s alone goes, everything else stays, and undo restores it", (kind) => {
     const page = fullPage();
     const before = structuredClone(page);
@@ -148,7 +180,8 @@ describe("clearKindsCommand", () => {
       images: { images: ["i1"] },
       // With the ink and the text on the note.
       stickyNotes: { images: ["i2"], strokes: ["s5"], textBoxes: ["t2"] },
-      textBoxes: { textBoxes: ["t1", "t2"] },
+      // Not the text on the note, which goes with its note.
+      textBoxes: { textBoxes: ["t1"] },
       tables: { tables: ["g1"] },
       graphs: { graphs: ["f1"] },
       equations: { equations: ["q1"] },

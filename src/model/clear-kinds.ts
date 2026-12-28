@@ -9,10 +9,10 @@
 import { t } from "../i18n/translate";
 import type { Command } from "./commands";
 import { RemoveConnector } from "./connectors";
-import type { ImageElement, Page, ShapeConnector, Stroke } from "./document";
+import type { ImageElement, Page, ShapeConnector, Stroke, TextBoxElement } from "./document";
 import { CompositeCommand } from "./page-commands";
 import { RemoveElements } from "./selection-commands";
-import { isStickyNote, withNoteInk, withNoteText } from "./sticky-notes";
+import { isStickyNote, noteIdsOf, withNoteInk, withNoteText } from "./sticky-notes";
 
 /** What a page can hold, in the order the list shows it: ink first. */
 export const CLEAR_KINDS = [
@@ -50,6 +50,8 @@ export interface ClearChoice {
   kinds: ClearKind[];
   /** A locked picture or note is on the page: it stays, whatever is ticked. */
   locked: boolean;
+  /** Set on a board with layers: only the layer in use is listed, and nothing of one hidden here. */
+  layer?: "shown" | "hidden";
 }
 
 /** The kind a stroke is, sorted as the eraser sorts ink, with cover tape a kind of its own. */
@@ -71,6 +73,27 @@ function joiningArrows(page: Page, may: Clearable): ShapeConnector[] {
   return page.connectors.filter((c) => shapes.has(c.from.stroke) && shapes.has(c.to.stroke));
 }
 
+/** The text boxes of the page itself: a note's text goes with its note, never on its own (the lasso's rule). */
+function pageText(page: Page, may: Clearable): TextBoxElement[] {
+  const notes = noteIdsOf(page.images);
+  return page.textBoxes.filter(
+    (box) => may(box) && !(box.onSticky !== undefined && notes?.has(box.onSticky)),
+  );
+}
+
+/**
+ * Whether clearing took the last of a page's writing, so that its
+ * transcription goes too: no handwriting of its own is left where there was
+ * some, or no ink at all. A mirror is another page's ink.
+ */
+export function writingGone(before: readonly Stroke[], after: readonly Stroke[]): boolean {
+  const own = (list: readonly Stroke[]): Stroke[] => list.filter((s) => s.join === undefined);
+  const written = (list: readonly Stroke[]): boolean =>
+    list.some((s) => clearKindOfStroke(s) === "handwriting");
+  const [had, left] = [own(before), own(after)];
+  return had.length > 0 && (left.length === 0 || (written(had) && !written(left)));
+}
+
 /** The kinds on `page` that can be cleared, and whether something locked stays. */
 export function clearChoiceOf(page: Page, may: Clearable): ClearChoice {
   const found = new Set<ClearKind>();
@@ -82,7 +105,7 @@ export function clearChoiceOf(page: Page, may: Clearable): ClearChoice {
     else found.add(clearKindOfImage(image));
   }
   if (joiningArrows(page, may).length > 0) found.add("arrows");
-  if (page.textBoxes.some(may)) found.add("textBoxes");
+  if (pageText(page, may).length > 0) found.add("textBoxes");
   if (page.tables?.some(may)) found.add("tables");
   if (page.graphs?.some(may)) found.add("graphs");
   if (page.equations?.some(may)) found.add("equations");
@@ -107,7 +130,7 @@ export function clearKindsCommand(
     images,
   });
   const textBoxes = withNoteText(page, {
-    textBoxes: kinds.has("textBoxes") ? page.textBoxes.filter(may) : [],
+    textBoxes: kinds.has("textBoxes") ? pageText(page, may) : [],
     images,
   });
   const tables = kinds.has("tables") ? (page.tables ?? []).filter(may) : [];

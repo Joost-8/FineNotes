@@ -9748,9 +9748,12 @@ textarea.goodobsidian-chat-input:focus-visible {
 .goodobsidian-popover-body > .goodobsidian-switch-list.goodobsidian-clear-kinds {
   flex: 0 1 auto;
   /* One width, whatever the button says. */
-  min-width: min(286px, calc(100vw - 58px));
-  min-height: 132px;
+  min-width: min(286px, calc(100vw - 58px), calc(var(--gob-popover-room, 100vw) - 34px));
   overflow-y: auto;
+}
+
+.goodobsidian-popover-body > .goodobsidian-switch-list.goodobsidian-clear-kinds.is-long {
+  min-height: 132px;
 }
 
 .goodobsidian-clear-kind-mark,

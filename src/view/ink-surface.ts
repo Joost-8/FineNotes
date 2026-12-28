@@ -25254,7 +25254,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   clearChoice(): ClearChoice | null {
     const page = this.pageAt(this.pageIndex);
     if (!page || this.callbacks.isLocked?.() || this.layerRefuses(page.id)) return null;
-    return clearChoiceOf(page, (element) => this.owns(page.id, element));
+    const choice = clearChoiceOf(page, (element) => this.owns(page.id, element));
+    const board = this.boardLayers.boardOf(page.id);
+    if (!board) return choice;
+    const hidden = this.boardLayers.hiddenOf(board).has(this.boardLayers.activeOf(board));
+    return { ...choice, layer: hidden ? "hidden" : "shown" };
   }
 
   /** Take `kinds` off page `pageId` as one undo step. False when there was nothing to take. */

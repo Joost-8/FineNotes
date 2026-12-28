@@ -4950,7 +4950,11 @@ export class Toolbar {
     });
     iconOrText(clear, "trash-2", t("toolbar.eraser.clearPage"));
     clear.setAttribute("aria-label", t("toolbar.eraser.clearPage"));
-    clear.addEventListener("click", () => this.callbacks.onClear());
+    clear.addEventListener("click", () => {
+      // An open list of kinds would show what is gone.
+      if (this.popoverKind === "eraser-clear-kinds") this.closePopover();
+      this.callbacks.onClear();
+    });
     if (!this.callbacks.onClearKinds) return;
     this.chevron(t("toolbar.eraser.clearChoose"), (anchor) => this.toggleClearKinds(anchor));
   }
@@ -6778,13 +6782,13 @@ export class Toolbar {
 
   /** The kinds of object to clear off the page being read (`clear-kinds-ui.ts`). */
   private toggleClearKinds(anchor: HTMLElement): void {
-    if (this.popoverKind === "clear-kinds") {
+    if (this.popoverKind === "eraser-clear-kinds") {
       this.closePopover();
       return;
     }
     const choice = this.callbacks.clearChoice?.();
     if (!choice) return;
-    const body = this.openPopover("clear-kinds", anchor);
+    const body = this.openPopover("eraser-clear-kinds", anchor);
     renderClearKinds(body, choice, (kinds) => {
       this.closePopover();
       this.callbacks.onClearKinds?.(choice.pageId, kinds);

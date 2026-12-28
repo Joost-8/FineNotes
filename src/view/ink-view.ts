@@ -310,7 +310,7 @@ import {
   drawGraphMath,
   graphStateFor,
 } from "./calculator-popover";
-import type { ClearKind } from "../model/clear-kinds";
+import { type ClearKind, writingGone } from "../model/clear-kinds";
 import { parseCalculatorData, windowOf, withWindow } from "../model/calculator-store";
 import { GraphWindow } from "./graph-window";
 import { centredOrigin } from "../model/calculator-keys";
@@ -470,7 +470,7 @@ import type { WordPopover } from "./word-popover";
 import { type WordCardHost, askUnsureWords } from "./beautify-ask";
 import { wordInHand } from "./write-in-hand";
 import { type TranslateAi, TranslateWindow, type TranslateTarget } from "./translate-window";
-import { deviceStepSteps, hasReadableInk } from "../recognition/device-reading";
+import { deviceStepSteps } from "../recognition/device-reading";
 import type { LinkableNote } from "../search/link-choices";
 import {
   type Backdrop,
@@ -10424,9 +10424,9 @@ export class InkView extends TextFileView {
   private clearKinds(pageId: string, kinds: ReadonlySet<ClearKind>): void {
     const page = this.doc.pages.find((candidate) => candidate.id === pageId);
     if (!page || this.refusesClear(page)) return;
-    const written = hasReadableInk(page);
+    const before = [...page.strokes];
     if (!this.surface?.clearKinds(pageId, kinds)) return;
-    if (written && !hasReadableInk(page)) this.pageCleared(page);
+    if (writingGone(before, page.strokes)) this.pageCleared(page);
     else this.requestSave();
   }
 

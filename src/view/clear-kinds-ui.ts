@@ -37,10 +37,12 @@ export function renderClearKinds(
 ): void {
   body.empty();
   body.createDiv({ cls: "goodobsidian-popover-label", text: t("toolbar.eraser.clearChoose") });
-  const { kinds, locked } = choice;
+  const { kinds, locked, layer } = choice;
   const ticked = new Set(kinds.filter((kind) => INK_CLEAR_KINDS.has(kind)));
   if (kinds.length > 0) {
     const list = body.createDiv({ cls: "goodobsidian-switch-list goodobsidian-clear-kinds" });
+    // A long list keeps three rows in sight in a low pane.
+    list.toggleClass("is-long", kinds.length > 3);
     for (const kind of kinds) {
       tickRow(list, clearKindLabel(kind), ticked.has(kind), (on) => {
         if (on) ticked.add(kind);
@@ -49,7 +51,13 @@ export function renderClearKinds(
       });
     }
   }
-  const hint = kinds.length === 0 ? t("toolbar.eraser.clearNothing") : "";
+  const nothing =
+    layer === "hidden"
+      ? t("toolbar.eraser.clearLayerHidden")
+      : layer === "shown"
+        ? t("toolbar.eraser.clearNothingLayer")
+        : t("toolbar.eraser.clearNothing");
+  const hint = kinds.length === 0 ? nothing : "";
   const stays = locked ? t("toolbar.eraser.clearLocked") : "";
   for (const text of [hint, stays]) {
     if (text) body.createDiv({ cls: "goodobsidian-popover-hint", text });
