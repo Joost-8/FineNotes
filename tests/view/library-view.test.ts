@@ -177,3 +177,80 @@ function groupOf(isStacked: boolean) {
   const unstack = vi.fn();
   return { unstack, leaf: { parent: { isStacked, setStacked: unstack } } };
 }
+
+describe("Back on Home (discussion #612)", () => {
+  /** A Home whose leaf keeps a history the way Obsidian's does. */
+  async function home() {
+    const { view } = viewOn(["A/B/C.notebook.md"]);
+    const inner = view as unknown as {
+      folder: string;
+      layout: string;
+      leaf: Record<string, unknown>;
+      app: { workspace: Record<string, unknown> };
+      paintNow(): void;
+      clearSearch(): void;
+      openFolder(folder: string): void;
+    };
+    inner.paintNow = () => undefined;
+    inner.clearSearch = () => undefined;
+    inner.app.workspace.requestSaveLayout = () => undefined;
+    type Step = { state: { type: string; state: Record<string, unknown> } };
+    const step = (): Step => ({ state: { type: "finenotes-library", state: view.getState() } });
+    const history = {
+      backHistory: [] as Step[],
+      async go(steps: number) {
+        let to: Step | undefined;
+        for (; steps < 0; steps++) to = history.backHistory.pop();
+        if (to) await view.setState(to.state.state, { history: false } as never);
+      },
+    };
+    inner.leaf.history = history;
+    inner.leaf.setViewState = async (next: Step["state"]) => {
+      const before = step();
+      const result = { history: false };
+      await view.setState(next.state, result as never);
+      if (result.history) history.backHistory.push(before);
+    };
+    await view.setState({ folder: "", layout: "grid" }, { history: false } as never);
+    const open = async (folder: string) => {
+      inner.openFolder(folder);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+    return { inner, history, open };
+  }
+
+  it("goes back folder by folder, and has nothing left at the top", async () => {
+    const { inner, history, open } = await home();
+    await open("A");
+    await open("A/B");
+    await history.go(-1);
+    expect(inner.folder).toBe("A");
+    await history.go(-1);
+    expect(inner.folder).toBe("");
+    expect(history.backHistory).toHaveLength(0);
+  });
+
+  it("never leads back down after going up", async () => {
+    const { inner, history, open } = await home();
+    await open("A");
+    await open("A/B");
+    await open("A");
+    expect(history.backHistory).toHaveLength(1);
+    await open("A/B");
+    await open("");
+    expect(inner.folder).toBe("");
+    expect(history.backHistory).toHaveLength(0);
+  });
+
+  it("goes up where Home did not come from, and keeps the layout chosen since", async () => {
+    const { inner, history, open } = await home();
+    inner.folder = "A/B";
+    await open("A");
+    expect(inner.folder).toBe("A");
+    expect(history.backHistory).toHaveLength(0);
+    await open("A/B");
+    inner.layout = "list";
+    await history.go(-1);
+    expect([inner.folder, inner.layout]).toEqual(["A", "list"]);
+  });
+});

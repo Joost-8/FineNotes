@@ -1895,6 +1895,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     settings: ["stylusButtonClick"],
   },
   {
+    id: "penPageKeys",
+    area: "page",
+    title: "Pen side buttons that turn the page (Xiaomi)",
+    words: "xiaomi pen, redmi pen, smart pen, pen button turns page, page up, page down",
+    what: "A Xiaomi pen's side buttons send Page Up and Page Down, so they turn the page or go to another board. With this on they do what Stylus side button says instead, both buttons the same. A keyboard's Page Up and Page Down then do so too; the arrow keys still turn pages.",
+    where: 'Settings › Writing › Stylus › "Side buttons that turn the page". Off by default.',
+    notes: "Android only",
+    seen: "stylus button changes page, pen button switches board, stylus buttons ignore settings",
+    settings: ["penPageKeys", "barrelButton", "stylusButtonClick"],
+  },
+  {
     id: "eraserEnd",
     area: "page",
     title: "Eraser end of the pen",

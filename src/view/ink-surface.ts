@@ -278,6 +278,7 @@ import {
   layoutNotebook,
   readingAnchorY,
   scrollForReadingAnchor,
+  roomAround,
   shownBoxes,
 } from "../canvas/page-layout";
 import { readingPointY } from "../canvas/reading-line";
@@ -442,12 +443,12 @@ import {
   shapePivot,
   followPen,
   transformShape,
-  ELBOW_RADIUS,
 } from "../ink/shape-geometry";
-import { splinePoints, traceCurve, traceElbow } from "../ink/connector-edit";
+import { tracedArrow } from "../ink/connector-edit";
 import {
   type TableStroke,
   draggedTableBox,
+  outlineFrame,
   tableStrokes,
   tappedTableBox,
 } from "../ink/table-geometry";
@@ -772,6 +773,7 @@ import { FrameWait, writesFrameless } from "../input/frameless";
 import { REJOIN_MS, REJOIN_PX, rejoinsStroke } from "../input/pen-rejoin";
 import { type LassoDraft, LassoRejoinGate } from "../input/lasso-rejoin";
 import { cancelsStylusTouch, hasStylusTouch } from "../input/stylus-touch";
+import { PenKeys, isPenKey } from "../input/pen-keys";
 import { type StylusClickAction, stylusClickActionOf } from "../input/stylus-click";
 import {
   type FingerTaps,
@@ -836,6 +838,7 @@ import {
   isModifierKey,
   keyInput,
   matchShortcut,
+  turnsPageOrFree,
 } from "../model/shortcut-bindings";
 import { KeyLog, type KeyVerdict, keyName } from "../model/key-log";
 import { fastKeys } from "../model/fast-ways";
@@ -1298,6 +1301,8 @@ export interface InkSurfaceCallbacks {
   onShortcutAction?: (actionId: string) => boolean;
   /** What the stylus barrel button does (the settings); erase when absent. */
   barrelAction?: () => BarrelAction;
+  /** The pen's side buttons are the Page Up and Page Down keys (`pen-keys.ts`); no when absent. */
+  penKeys?: () => boolean;
   /** What a click of the barrel button in the air does (the settings); the pen menu when absent. */
   stylusClick?: () => StylusClickAction;
   /** The barrel button was clicked in the air, at this client point; the host opens or closes the pen menu. */
@@ -3204,6 +3209,7 @@ export class InkSurface {
   private diagHold = { fired: false, verdict: "" };
   /** Every key pressed on the notebook and what became of it (FineNotes#226). */
   private keyLogged?: KeyLog;
+  private readonly penKeys = new PenKeys();
   /** Why the key being handled was left, when it was; set while handling it. */
   private keyVerdict: KeyVerdict | null = null;
   private readonly createdAt = now();
@@ -3625,6 +3631,7 @@ export class InkSurface {
         fingerDraws: () => this.callbacks.fingerDrawing?.() === true,
         stylusClicks: () => this.stylusClickWanted(),
         hoverErase: () => this.hoverEraseWanted(),
+        sideKeyHeld: () => this.penKeys.held(now()),
         stylusSelectBridge: () => Platform.isAndroidApp === true,
         debugDetail: () => this.debug,
         rawMoves: writesFrameless(Platform),
@@ -5618,6 +5625,7 @@ export class InkSurface {
     }
     // Space on a focused toolbar button presses the button.
     if (event.key === " " && isButtonLike(event.target)) return false;
+    if (this.penKeyDown(event)) return true;
     // The user's shortcut table first: a row they recorded (or took away)
     // must win over the built-in key, and a conflicted input must do nothing.
     if (this.handleShortcutKey(event)) return true;
@@ -5634,6 +5642,19 @@ export class InkSurface {
     if (!outcome) return false;
     if (outcome.preventDefault) event.preventDefault();
     this.runKeyAction(outcome.action);
+    return true;
+  }
+
+  /**
+   * A Page key that is the pen's side button (`pen-keys.ts`), unless the user
+   * recorded it for something else or text is being typed.
+   */
+  private penKeyDown(event: KeyboardEvent): boolean {
+    if (this.callbacks.penKeys?.() !== true || !isPenKey(event)) return false;
+    if (this.editingTextView() !== null || this.cellEdit) return false;
+    if (!turnsPageOrFree(this.callbacks.shortcuts?.(), event)) return false;
+    event.preventDefault();
+    this.penKeys.press(event.key, event.repeat, now(), this.pressing);
     return true;
   }
 
@@ -5845,6 +5866,7 @@ export class InkSurface {
 
   /** Let go of a held shortcut where the key-up cannot arrive (blur, view close). */
   releaseHeldShortcuts(): void {
+    this.penKeys.reset();
     const held = this.heldShortcut;
     if (!held) return;
     this.heldShortcut = null;
@@ -5928,7 +5950,7 @@ export class InkSurface {
    * tool over the one the shortcut put in hand.
    */
   private withoutBoundButton<T extends PressInput>(press: T): T {
-    if (!this.buttonShortcut(press)) return press;
+    if (!this.buttonShortcut(press)) return this.penKeys.onto(press, now());
     return { ...press, button: 0, buttons: press.buttons & 1 };
   }
 
@@ -6029,6 +6051,7 @@ export class InkSurface {
   handleKeyUp(event: KeyboardEvent): void {
     this.endHeldShortcut(event);
     if (event.key === " ") this.setHand(false);
+    if (this.penKeys.release(event.key, now()) && this.stylusClickWanted()) this.stylusClicked();
   }
 
   /**
@@ -10277,6 +10300,7 @@ export class InkSurface {
    */
   private pressRoute(event: PointerEvent, buttons: PressInput = event): PressRoute {
     if (stylusButtonDown(buttons)) this.stylusMenuUntil = now() + STYLUS_MENU_MS;
+    if (event.pointerType === "pen") this.penKeys.touched();
     if (this.stickyPlace && this.placeStickyAt(event.clientX, event.clientY)) return "ignore";
     if (this.editingTextView() || this.heldText || this.cellEdit) return "draw";
     if (this.pressOpensFoldedNote(event)) return "ignore";
@@ -10413,7 +10437,7 @@ export class InkSurface {
   }
 
   /** The barrel button clicked in the air (`stylus-click.ts`): the host's pen menu. */
-  private stylusClicked(clientX: number, clientY: number): void {
+  private stylusClicked(clientX = 0, clientY = 0): void {
     // A tablet driver may send the click as a right-click too (FineNotes#25).
     this.stylusMenuUntil = now() + STYLUS_MENU_MS;
     // A side button the table binds: a press-mode row runs once (not again
@@ -11636,7 +11660,9 @@ export class InkSurface {
       return "ignore";
     }
     if (stylusButtonDown(buttons)) this.stylusMenuUntil = now() + STYLUS_MENU_MS;
-    const route = pressOverride(buttons, this.pressContext(buttons, true));
+    if (event.pointerType === "pen") this.penKeys.touched();
+    const press = this.penKeys.onto(buttons, now());
+    const route = pressOverride(press, this.pressContext(press, true));
     return route === "ignore" || route === "pan" ? "ignore" : "draw";
   }
 
@@ -13501,18 +13527,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * join (and is stored on each page it reaches, as ink is).
    */
   private shapeRoom(box: PageBox, allPages = this.joined && !this.board): Bounds {
-    const boxes = allPages ? shownBoxes(this.pageLayout) : [box];
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const b of boxes) {
-      minX = Math.min(minX, b.x - box.x);
-      minY = Math.min(minY, b.y - box.y);
-      maxX = Math.max(maxX, b.x - box.x + b.width);
-      maxY = Math.max(maxY, b.y - box.y + b.height);
-    }
-    return { minX, minY, maxX, maxY };
+    return roomAround(allPages ? shownBoxes(this.pageLayout) : [box], box);
   }
 
   /**
@@ -13546,11 +13561,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /**
    * The strokes of the table being dragged out. Until the pen has moved past
    * the tap slop they are the table a tap would place, so what shows at
-   * pen-down is exactly what lifting there leaves on the page.
+   * pen-down is exactly what lifting there leaves on the page: none on a
+   * table that is there, which a tap picks up (discussion #612).
    */
   private tableDragStrokes(box: PageBox): TableStroke[] {
     const drag = this.shapeDrag;
     if (!drag || drag.preset !== "table") return [];
+    if (!drag.moved && this.tableUnder(box, drag.origin)) return [];
     const size = tableSizeFor(this.toolState);
     // Fitted into the page, or with the pages joined into all of them: a
     // table may be drawn over the join. Worked out from the room's corner.
@@ -13569,13 +13586,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!drag) return;
     if (drag.preset === "table") {
       const strokes = this.tableDragStrokes(box).map((part) => part.pts);
-      if (strokes.length === 0) {
-        this.renderer?.clearWet();
-        this.requestZoomPaint();
-      } else {
-        this.renderer?.renderWetMany(box.index, strokes, this.tableStyle());
-        this.requestZoomPaint();
-      }
+      if (strokes.length === 0) this.renderer?.clearWet();
+      else this.renderer?.renderWetMany(box.index, strokes, this.tableStyle());
+      this.requestZoomPaint();
       return;
     }
     if (drag.trail) {
@@ -13614,10 +13627,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const page = this.pageAt(box.index);
     if (!drag || !page) return;
     if (drag.preset === "table") {
-      this.commitTable(box, page, table);
+      const there = drag.moved ? null : this.tableUnder(box, drag.origin);
+      if (!there) this.commitTable(box, page, table);
+      // Picked up as the lasso does: its bar has Edit table, and a second tap types in the cell.
+      else {
+        const all = this.tableWithInk(there.page, there.table, lassoFilterFor(this.toolState));
+        this.select(there.page.id, all);
+      }
       return;
     }
-    const traced = drag.moved ? this.traceDrawnArrow(drag) : null;
+    const traced =
+      drag.moved && drag.trail
+        ? tracedArrow({ ...drag, trail: drag.trail }, this.atFitZoom(1), FALLBACK_PRESSURE)
+        : null;
     if (traced) {
       this.commitStroke(
         box,
@@ -13649,51 +13671,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * The connector a drawn curved or elbow arrow becomes on lift: the elbow's
-   * runs as the pen went (an L, Z, U…), or the curve through the ink. A
-   * curved arrow drawn straight is the straight arrow, levelled as a dragged
-   * one is. Null for anything else, which is placed from its drag.
-   */
-  private traceDrawnArrow(
-    drag: NonNullable<InkSurface["shapeDrag"]>,
-  ): Pick<Stroke, "pts" | "shape" | "radius"> | null {
-    const trail = drag.trail;
-    if (!trail || drag.preset === "table") return null;
-    const unit = this.atFitZoom(1);
-    if (drag.preset === "elbow") {
-      const points = traceElbow(trail, drag.origin, drag.to, unit);
-      if (points.length < 2) return null;
-      return {
-        pts: points.flatMap((p) => [p.x, p.y, FALLBACK_PRESSURE]),
-        shape: "path",
-        radius: ELBOW_RADIUS,
-      };
-    }
-    const knots = traceCurve(trail, drag.origin, drag.to, unit);
-    if (!knots) return null;
-    return { pts: splinePoints(knots, FALLBACK_PRESSURE), shape: "path" };
-  }
-
-  /**
    * Place a table: one element (`model/table`), its rows, columns and typed
    * cells drawn under the ink, so a cell can be written in by hand or typed
    * in with the Text tool. The drag's strokes only showed where it goes.
    * One undo step.
    */
   private commitTable(box: PageBox, page: Page, parts: readonly TableStroke[]): void {
-    const outline = parts[0];
-    if (!outline || outline.pts.length < 9) return;
-    const xs = outline.pts.filter((_, i) => i % 3 === 0);
-    const ys = outline.pts.filter((_, i) => i % 3 === 1);
-    const x = Math.min(...xs);
-    const y = Math.min(...ys);
+    const frame = outlineFrame(parts);
+    if (!frame) return;
     const size = tableSizeFor(this.toolState);
     const table = makeTable({
       id: nextTableId(this.doc),
-      x,
-      y,
-      w: Math.max(...xs) - x,
-      h: Math.max(...ys) - y,
+      ...frame,
       rows: size.rows,
       cols: size.cols,
       color: this.tableStyle().color,
@@ -13703,10 +13692,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     });
     this.history.push(this.doc, new AddTable(page.id, table));
     this.renderer?.invalidateRegion(box.index, {
-      minX: x - table.size,
-      minY: y - table.size,
-      maxX: x + (Math.max(...xs) - x) + table.size,
-      maxY: y + (Math.max(...ys) - y) + table.size,
+      minX: frame.x - table.size,
+      minY: frame.y - table.size,
+      maxX: frame.x + frame.w + table.size,
+      maxY: frame.y + frame.h + table.size,
     });
     this.inkChanged([page.id]);
   }
@@ -24288,24 +24277,25 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Type in the cell under page point `p` of the page in `box`; false when there is none. */
   private editCellAt(box: PageBox, p: Pt): boolean {
-    const page = this.pageAt(box.index);
-    if (!page || this.practice || this.callbacks.isLocked?.()) return false;
-    const hit = this.tableAt(page, p);
-    if (hit) {
-      this.startCellEdit(page.id, hit.table, hit.cell);
-      return true;
-    }
+    if (this.practice || this.callbacks.isLocked?.()) return false;
+    const hit = this.tableUnder(box, p);
+    if (hit) this.startCellEdit(hit.page.id, hit.table, hit.cell);
+    return hit !== null;
+  }
+
+  /** The table shown at page point `p` of the page in `box`, with its own page and the cell there. */
+  private tableUnder(
+    box: PageBox,
+    p: Pt,
+  ): { page: Page; table: TableElement; cell: CellRef } | null {
     // With the pages joined, the table may be the page beside's, over the join.
-    for (const other of this.joined ? this.eraseTargets(box) : []) {
-      const otherPage = other === box ? null : this.pageAt(other.index);
-      const q = { x: p.x + box.x - other.x, y: p.y + box.y - other.y };
-      const over = otherPage ? this.tableAt(otherPage, q) : null;
-      if (otherPage && over) {
-        this.startCellEdit(otherPage.id, over.table, over.cell);
-        return true;
-      }
+    const others = this.joined ? this.eraseTargets(box).filter((other) => other !== box) : [];
+    for (const on of [box, ...others]) {
+      const page = this.pageAt(on.index);
+      const hit = page && this.tableAt(page, { x: p.x + box.x - on.x, y: p.y + box.y - on.y });
+      if (hit) return { page, ...hit };
     }
-    return false;
+    return null;
   }
 
   /**

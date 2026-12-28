@@ -20,6 +20,7 @@ import {
   inputsText,
   keyInput,
   matchShortcut,
+  turnsPageOrFree,
   normalizeMods,
   parseInput,
   parseShortcutOverrides,
@@ -577,5 +578,24 @@ describe("buttons", () => {
     const groups = boundShortcutGroups(shortcutTable(overrides), SHORTCUT_GROUPS);
     const undo = groups.flatMap((group) => group.shortcuts).find((s) => s.action === "Undo");
     expect(undo?.ways[0]?.keys).toEqual(["Side button"]);
+  });
+});
+
+describe("turnsPageOrFree", () => {
+  const press = (key: string) => ({
+    key,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    shiftKey: false,
+  });
+  it("is true for a page key nobody recorded for something else", () => {
+    expect(turnsPageOrFree(shortcutTable({}), press("PageUp"))).toBe(true);
+    expect(turnsPageOrFree(null, press("PageDown"))).toBe(true);
+    expect(turnsPageOrFree(shortcutTable({}), press("p"))).toBe(false);
+  });
+  it("is false for one the user took away from turning the page", () => {
+    const freed = shortcutTable(withShortcut({}, "view.next-page", null));
+    expect(turnsPageOrFree(freed, press("PageDown"))).toBe(false);
   });
 });

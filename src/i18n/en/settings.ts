@@ -471,6 +471,8 @@ export const settings = {
   "settings.lassoTouches.line": "Off: at least half of a stroke must be inside the loop.",
   "settings.textDragSize.line": "Off: every new box fits its text as you type.",
   "settings.barrel.line": "What a pen tablet's button does while you write.",
+  "settings.penPageKeys.name": "Side buttons that turn the page",
+  "settings.penPageKeys.line": "For a Xiaomi pen. On: they do what you chose above instead.",
   "settings.stylusClick.line": "A click with the pen held just above the page.",
   "settings.pressure.line": "Fountain and brush pens widen as you press.",
   "settings.pencilTilt.line": "Hold the Pencil flat and the brush pen paints wider.",

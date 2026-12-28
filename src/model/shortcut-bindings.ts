@@ -865,6 +865,21 @@ export function matchShortcut(table: ShortcutTable, input: ShortcutInput): Short
   return null;
 }
 
+/**
+ * Whether a key still turns the page, as Page Up and Page Down do on their
+ * own, or does nothing at all: the user recorded it for no other action.
+ */
+export function turnsPageOrFree(
+  table: ShortcutTable | null | undefined,
+  reading: KeyboardReading,
+): boolean {
+  const input = table ? keyInput(reading) : null;
+  const match = table && input ? matchShortcut(table, input) : null;
+  if (!match) return true;
+  if (match.kind !== "action") return false;
+  return match.row.action.id === "view.next-page" || match.row.action.id === "view.previous-page";
+}
+
 // --- Storing ------------------------------------------------------------------
 
 function isRecord(value: unknown): value is Record<string, unknown> {

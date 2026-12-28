@@ -318,6 +318,8 @@ export default defineConfig({
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",
         "src/input/stylus-click.ts",
+        "src/input/pen-keys.ts",
+        "src/view/home-history.ts",
         "src/input/stylus-select-bridge.ts",
         "src/input/hover-erase.ts",
         "src/input/finger-gesture.ts",

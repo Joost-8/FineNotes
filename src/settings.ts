@@ -1333,6 +1333,19 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             ),
             "barrel",
           ),
+          // Only Android has pens whose side buttons are keys (`input/pen-keys.ts`).
+          this.tile(
+            {
+              ...toggle(
+                "penPageKeys",
+                t("settings.penPageKeys.name"),
+                t("settings.penPageKeys.line"),
+                ["xiaomi", "redmi", "side button", "page up", "page down", "turns the page"],
+              ),
+              visible: Platform.isAndroidApp,
+            },
+            "pen-line",
+          ),
           this.art(
             toggle("pressureWidth", t("settings.pressure.name"), t("settings.pressure.line"), [
               "pressure sensitivity",

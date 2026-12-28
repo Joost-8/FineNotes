@@ -578,6 +578,11 @@ export interface GoodObsidianSettings {
    */
   stylusButtonClick: StylusClickAction;
   /**
+   * Android: Page Up and Page Down are the pen's side buttons, as a Xiaomi
+   * pen sends them, not a keyboard's (`input/pen-keys.ts`, discussion #612).
+   */
+  penPageKeys: boolean;
+  /**
    * The cursor over the page for the pens, on a computer: the ink dot, a
    * small crosshair or the arrow. A boolean before FineNotes#27 (on is the
    * ink dot now); checked where read.
@@ -813,6 +818,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   myCovers: [],
   barrelButton: "erase",
   stylusButtonClick: "pen-menu",
+  penPageKeys: false,
   penCursor: "ink",
   penCursorOutline: false,
   straightHighlighter: true,
