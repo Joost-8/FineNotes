@@ -903,6 +903,22 @@ describe("which rows show", () => {
     }
   });
 
+  it("offers to hide the status bar on tablets only, and says when it goes on Android", () => {
+    const row = () => named(rows(makeTab(makePlugin()).tab), "Hide the status bar");
+    expect(row().visible).toBe(false);
+    Platform.isTablet = true;
+    Platform.isAndroidApp = true;
+    try {
+      expect(row().visible).toBe(true);
+      expect(JSON.stringify(row())).toContain("while a notebook is in full screen");
+    } finally {
+      Platform.isAndroidApp = false;
+    }
+    Platform.isIosApp = true;
+    expect(row().visible).toBe(true);
+    expect(JSON.stringify(row())).toContain("the iPad's clock and battery");
+  });
+
   it("offers automatic recognition as a choice of its own, stored as the two keys it always was", async () => {
     const plugin = makePlugin({ recognitionProviderId: LLM_PROVIDER_ID, autoRecognize: true });
     const { tab } = makeTab(plugin);

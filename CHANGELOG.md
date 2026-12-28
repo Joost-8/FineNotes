@@ -30,6 +30,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Full screen on an Android tablet hides the clock and battery too** (discussion #612). They come back when you leave full screen or the notebook; Settings › General › Hide the status bar keeps them. Android's navigation bar stays, since Obsidian gives a plugin no way to hide it.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.

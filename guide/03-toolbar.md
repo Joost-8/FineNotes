@@ -595,7 +595,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Id:** `fullScreen`
 - **What:** Hides Obsidian's chrome around the notebook; the button then shows "Leave full screen".
 - **Where:** Toolbar › Full screen (end zone)
-- **Notes:** iPad/tablet only; no button on desktop or phone
+- **Notes:** iPad/tablet only; no button on desktop or phone. On an Android tablet the clock and battery go too (Settings › General › Hide the status bar turns that off); Android's own navigation bar stays, since Obsidian gives a plugin no way to hide it
 - **Words:** full screen, fullscreen, hide obsidian, maximise, focus mode, toolbar gone, everything hidden
 
 ### Add page
