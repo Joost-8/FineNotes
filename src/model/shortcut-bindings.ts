@@ -875,7 +875,8 @@ export function turnsPageOrFree(
 ): boolean {
   const input = table ? keyInput(reading) : null;
   const match = table && input ? matchShortcut(table, input) : null;
-  if (!match) return true;
+  // Taken off turning the page and given to nothing: free, as a way round the pen's buttons.
+  if (!match || match.kind === "blocked") return true;
   if (match.kind !== "action") return false;
   return match.row.action.id === "view.next-page" || match.row.action.id === "view.previous-page";
 }

@@ -594,8 +594,8 @@ describe("turnsPageOrFree", () => {
     expect(turnsPageOrFree(null, press("PageDown"))).toBe(true);
     expect(turnsPageOrFree(shortcutTable({}), press("p"))).toBe(false);
   });
-  it("is false for one the user took away from turning the page", () => {
+  it("is true for one the user took away from turning the page and gave to nothing", () => {
     const freed = shortcutTable(withShortcut({}, "view.next-page", null));
-    expect(turnsPageOrFree(freed, press("PageDown"))).toBe(false);
+    expect(turnsPageOrFree(freed, press("PageDown"))).toBe(true);
   });
 });

@@ -96,7 +96,13 @@ import type { LibraryAi } from "./library-ai";
 import type { AskChatWindow } from "./ask-window";
 import type { HomeAsk } from "./home-ask";
 import { HomeDrag } from "./home-drag";
-import { isFolderAbove, stepsBackTo, tabHistoryOf } from "./home-history";
+import {
+  foldersAbove,
+  isFolderAbove,
+  nearestFolder,
+  stepsBackTo,
+  tabHistoryOf,
+} from "./home-history";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
 import { VaultPdfSuggestModal } from "./pdf-import-modal";
@@ -439,8 +445,10 @@ export class LibraryView extends ItemView {
       reverse?: unknown;
       layout?: unknown;
     };
-    const folder = typeof saved.folder === "string" ? saved.folder : this.folder;
-    if (this.placed) {
+    let folder = typeof saved.folder === "string" ? saved.folder : this.folder;
+    const first = !this.placed;
+    if (!first) {
+      folder = nearestFolder(folder, (path) => this.app.vault.getFolderByPath(path) !== null);
       // Another folder of an open Home: a step Back returns from. Its order and
       // layout stay as they are now, not as they were at that step.
       if (folder !== this.folder) {
@@ -456,6 +464,23 @@ export class LibraryView extends ItemView {
     this.folder = folder;
     this.paintNow(true);
     await super.setState(state, result);
+    // Once Obsidian has recorded what this Home replaced, if anything.
+    if (first && folder !== "") window.setTimeout(() => this.fillHistory(), 0);
+  }
+
+  /** A Home opened inside a folder with an empty history: Back goes up from there too. */
+  private fillHistory(): void {
+    const history = tabHistoryOf(this.leaf);
+    if (!history || history.backHistory.length > 0 || history.forwardHistory?.length) return;
+    // As Obsidian's own web viewer adds its pages; not in the API, so only where it is there.
+    const leaf = this.leaf as unknown as { recordHistory?: (step: unknown) => void };
+    for (const folder of foldersAbove(this.folder))
+      leaf.recordHistory?.({
+        title: this.getDisplayText(),
+        icon: this.getIcon(),
+        state: { type: VIEW_TYPE_LIBRARY, state: { ...this.getState(), folder } },
+        eState: null,
+      });
   }
 
   override async onOpen(): Promise<void> {

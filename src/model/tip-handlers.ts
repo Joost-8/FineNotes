@@ -53,7 +53,7 @@ export const TIP_HANDLERS = {
   arrow: [`${RECOGNIZER}#retraceArrowCandidate`],
   scribbleFill: [`${SURFACE}#scribbleFill`],
   pathArrow: [`${RECOGNIZER}#pathArrowCandidate`],
-  curvedElbow: [`${SURFACE}#traceDrawnArrow`],
+  curvedElbow: ["src/ink/connector-edit.ts#tracedArrow"],
   lineUpMoves: ["src/canvas/align-snap.ts#alignMove"],
 
   // Fingers.

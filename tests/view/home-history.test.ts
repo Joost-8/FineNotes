@@ -1,6 +1,12 @@
 /** Home's folders in the tab's history (discussion #612): `src/view/home-history.ts`. */
 import { describe, expect, it } from "vitest";
-import { isFolderAbove, stepsBackTo, tabHistoryOf } from "../../src/view/home-history";
+import {
+  foldersAbove,
+  isFolderAbove,
+  nearestFolder,
+  stepsBackTo,
+  tabHistoryOf,
+} from "../../src/view/home-history";
 
 const HOME = "finenotes-library";
 const at = (folder?: string) => ({ state: { type: HOME, state: { folder } } });
@@ -17,6 +23,21 @@ describe("isFolderAbove", () => {
     expect(isFolderAbove("A", "Apples/B")).toBe(false);
     expect(isFolderAbove("A", "A")).toBe(false);
     expect(isFolderAbove("", "")).toBe(false);
+  });
+});
+
+describe("foldersAbove and nearestFolder", () => {
+  it("lists the folders above, the top first", () => {
+    expect(foldersAbove("A/B/C")).toEqual(["", "A", "A/B"]);
+    expect(foldersAbove("A")).toEqual([""]);
+    expect(foldersAbove("")).toEqual([]);
+  });
+  it("falls back to the nearest folder still there", () => {
+    const there = (path: string) => path === "A" || path === "A/B";
+    expect(nearestFolder("A/B", there)).toBe("A/B");
+    expect(nearestFolder("A/B/gone/C", there)).toBe("A/B");
+    expect(nearestFolder("gone", there)).toBe("");
+    expect(nearestFolder("", there)).toBe("");
   });
 });
 

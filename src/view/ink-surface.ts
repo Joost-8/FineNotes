@@ -13629,8 +13629,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (drag.preset === "table") {
       const there = drag.moved ? null : this.tableUnder(box, drag.origin);
       if (!there) this.commitTable(box, page, table);
-      // Picked up as the lasso does: its bar has Edit table, and a second tap types in the cell.
+      // Picked up with the lasso in hand, as a finger does it (`fingerPicksTable`): its bar has
+      // Edit table, a second tap types in a cell, and one beside it places nothing.
       else {
+        this.pickLasso();
         const all = this.tableWithInk(there.page, there.table, lassoFilterFor(this.toolState));
         this.select(there.page.id, all);
       }

@@ -180,8 +180,11 @@ function groupOf(isStacked: boolean) {
 
 describe("Back on Home (discussion #612)", () => {
   /** A Home whose leaf keeps a history the way Obsidian's does. */
-  async function home() {
+  async function home(start = "") {
     const { view } = viewOn(["A/B/C.notebook.md"]);
+    const folders = new Set(["A", "A/B"]);
+    const { vault } = (view as unknown as { app: { vault: Record<string, unknown> } }).app;
+    vault.getFolderByPath = (path: string) => (folders.has(path) ? {} : null);
     const inner = view as unknown as {
       folder: string;
       layout: string;
@@ -211,12 +214,14 @@ describe("Back on Home (discussion #612)", () => {
       await view.setState(next.state, result as never);
       if (result.history) history.backHistory.push(before);
     };
-    await view.setState({ folder: "", layout: "grid" }, { history: false } as never);
+    inner.leaf.recordHistory = (added: Step) => history.backHistory.push(added);
+    await view.setState({ folder: start, layout: "grid" }, { history: false } as never);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const open = async (folder: string) => {
       inner.openFolder(folder);
       await new Promise((resolve) => setTimeout(resolve, 0));
     };
-    return { inner, history, open };
+    return { inner, history, open, folders };
   }
 
   it("goes back folder by folder, and has nothing left at the top", async () => {
@@ -228,6 +233,30 @@ describe("Back on Home (discussion #612)", () => {
     await history.go(-1);
     expect(inner.folder).toBe("");
     expect(history.backHistory).toHaveLength(0);
+  });
+
+  it("goes up from a folder Home was restored in, then has nothing left", async () => {
+    const { inner, history } = await home("A/B");
+    await history.go(-1);
+    expect(inner.folder).toBe("A");
+    await history.go(-1);
+    expect(inner.folder).toBe("");
+    expect(history.backHistory).toHaveLength(0);
+  });
+
+  it("shows the nearest folder left when the one before is gone", async () => {
+    const { inner, history, open, folders } = await home();
+    await open("A");
+    await open("A/B");
+    await open("");
+    await open("A/B");
+    await open("A");
+    folders.delete("A/B");
+    history.backHistory.push({
+      state: { type: "finenotes-library", state: { folder: "A/B" } },
+    });
+    await history.go(-1);
+    expect(inner.folder).toBe("A");
   });
 
   it("never leads back down after going up", async () => {

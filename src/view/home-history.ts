@@ -7,7 +7,8 @@
  *
  * Opening a folder adds a step (`LibraryView.setState`). Going up is Back as
  * far as the folder was come through, and adds none: Home's top level never
- * leads back down.
+ * leads back down. A Home restored inside a folder (Obsidian keeps no tab's
+ * history over a restart) gets the folders above it as its steps.
  *
  * Pure: no DOM, no Obsidian.
  */
@@ -20,6 +21,7 @@ interface HistoryStep {
 /** The parts of a tab's history used here. */
 export interface TabHistory {
   backHistory: readonly HistoryStep[];
+  forwardHistory?: readonly HistoryStep[];
   go(steps: number): unknown;
 }
 
@@ -29,6 +31,23 @@ export function tabHistoryOf(leaf: unknown): TabHistory | null {
   if (!history || !Array.isArray(history.backHistory) || typeof history.go !== "function")
     return null;
   return history as TabHistory;
+}
+
+/** The folders above `folder`, the top of Home first: "A/B" has "" and "A". */
+export function foldersAbove(folder: string): string[] {
+  if (folder === "") return [];
+  const parts = folder.split("/");
+  return parts.map((_, i) => parts.slice(0, i).join("/"));
+}
+
+/** `folder`, or the nearest one above it that is still there: Back can name one since deleted. */
+export function nearestFolder(folder: string, exists: (path: string) => boolean): string {
+  if (folder === "" || exists(folder)) return folder;
+  return (
+    foldersAbove(folder)
+      .reverse()
+      .find((path) => path === "" || exists(path)) ?? ""
+  );
 }
 
 /** Whether `folder` holds `inner` ("" is the top of Home and holds every folder). */

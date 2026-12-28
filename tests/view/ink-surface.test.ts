@@ -4714,6 +4714,7 @@ describe("the table tool on a table that is there (discussion #612)", () => {
       measureCtx: false,
       showSnapMarker: () => undefined,
       inkChanged: () => undefined,
+      setTool: (tool: string) => Object.assign(surface.toolState as object, { tool }),
       tableStyle: () => ({ color: "#000000" }),
       select: (page: string, lists: { tables: { id: string }[] }) =>
         picked.push([page, lists.tables.map((t) => t.id)]),
@@ -4722,13 +4723,15 @@ describe("the table tool on a table that is there (discussion #612)", () => {
       surface.shapeDrag = { preset: "table", origin: from, to: to ?? from, moved: to !== null };
       run(surface, "finishShapeDrag", box);
     };
-    return { doc, picked, drag };
+    return { doc, picked, drag, surface };
   }
 
   it("picks the table up on a tap, and adds none", () => {
-    const { doc, picked, drag } = tableSurface();
+    const { doc, picked, drag, surface } = tableSurface();
     drag({ x: 150, y: 150 }, null);
     expect(picked).toEqual([["p0", ["g1"]]]);
+    // The lasso in hand, as after a finger's tap: "Return to pen after use" lets the table be.
+    expect(surface.toolState).toMatchObject({ tool: "select" });
     expect(doc.pages[0].tables).toHaveLength(1);
   });
 
