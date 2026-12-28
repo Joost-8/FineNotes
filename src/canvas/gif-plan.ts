@@ -60,7 +60,11 @@ export function holds(outer: Bounds, inner: Bounds): boolean {
 /** Drawn this much of the view past its edges, so a short scroll finds it there. */
 const VIEW_MARGIN = 0.25;
 
-/** The part of a picture worth a canvas: on its page, in view or just outside it (page px). */
+/**
+ * The part of a picture worth a canvas (page px): all of it on its page when
+ * that is no more than a view holds, so moving the page never makes it again;
+ * of a larger one what is in view or just outside it.
+ */
 export function playedArea(
   picture: Bounds,
   page: { width: number; height: number },
@@ -75,7 +79,9 @@ export function playedArea(
     maxY: view.maxY + y,
   };
   const onPage = meet(picture, { minX: 0, minY: 0, maxX: page.width, maxY: page.height });
-  return onPage && meet(onPage, near);
+  if (!onPage) return null;
+  const size = (b: Bounds): number => (b.maxX - b.minX) * (b.maxY - b.minY);
+  return meet(onPage, near) && size(onPage) <= size(view) ? onPage : meet(onPage, near);
 }
 
 /** The whole px of the page drawn at `scale` that `area` touches. */
@@ -108,37 +114,67 @@ export function playedScale(
 }
 
 /**
- * Bytes a playing picture takes: at its own size the frame, the one kept to
- * put back, two on their way from the worker and the canvas they land on; at
- * the size drawn its canvas and the two that hold what lies over it.
+ * Bytes a playing picture takes at any zoom: at its own size the frame, the
+ * one kept to put back, two on their way from the worker and the canvas they
+ * land on; and the file.
  */
-export function playCost(
-  natural: { width: number; height: number },
-  drawn: { w: number; h: number },
-  fileBytes: number,
-): number {
-  return natural.width * natural.height * 4 * 5 + drawn.w * drawn.h * 4 * 3 + fileBytes;
+export function playCost(natural: { width: number; height: number }, fileBytes: number): number {
+  return natural.width * natural.height * 4 * 5 + fileBytes;
+}
+
+/** Bytes for it as drawn: its canvas, and two that hold what lies over it, if anything does. */
+export function drawnCost(drawn: { w: number; h: number }, over: boolean): number {
+  return drawn.w * drawn.h * 4 * (over ? 3 : 1);
 }
 
 export interface PlayCandidate {
   key: string;
-  /** Pictures of one file share its frames; each is counted, which errs on the safe side. */
+  /** {@link playCost}. Pictures of one file share it; each is counted, which errs on the safe side. */
   cost: number;
+  /** {@link drawnCost} at full detail. */
+  drawn: number;
   /** Its Play button was pressed: it goes before those that play by themselves. */
   asked: boolean;
   /** It is playing already: it is not stopped for one that came into view later. */
   playing: boolean;
 }
 
-/** The pictures that play within `budget`, the most wanted first. */
-export function choosePlaying(all: readonly PlayCandidate[], budget: number): Set<string> {
+/** Drawn coarser than this, a picture had better stand still. */
+const MIN_DETAIL = 0.5;
+
+/**
+ * The pictures that play within `budget`, the most wanted first, and how much
+ * of the screen's detail they are drawn with: zoomed far in they are drawn a
+ * little coarser sooner than stopped. In steps, so a short scroll keeps it.
+ */
+export function choosePlaying(
+  all: readonly PlayCandidate[],
+  budget: number,
+): { keys: Set<string>; detail: number } {
   const rank = (c: PlayCandidate): number => (c.asked ? 2 : 0) + (c.playing ? 1 : 0);
-  const out = new Set<string>();
-  let left = budget;
+  const keys = new Set<string>();
+  let fixed = 0;
+  let drawn = 0;
   for (const c of [...all].sort((a, b) => rank(b) - rank(a))) {
-    if (c.cost > left) continue;
-    left -= c.cost;
-    out.add(c.key);
+    if (fixed + c.cost + (drawn + c.drawn) * MIN_DETAIL * MIN_DETAIL > budget) continue;
+    fixed += c.cost;
+    drawn += c.drawn;
+    keys.add(c.key);
   }
-  return out;
+  const fit = drawn > 0 ? Math.sqrt((budget - fixed) / drawn) : 1;
+  return { keys, detail: fit >= 1 ? 1 : Math.max(MIN_DETAIL, Math.floor(fit * 8) / 8) };
 }
+
+/** A timer this late, ms, says nothing: an iPad fires them up to about 25 ms late when idle. */
+const LATE_ANYWAY_MS = 25;
+
+/**
+ * How much the last frames held the page up, ms: the script's own time, and
+ * how late the timer came, which is when the browser was still painting the
+ * frame before. Falls off slowly. The next frame waits {@link REST_PER_LOAD}
+ * times as long, so playing never takes more than a quarter of the time.
+ */
+export function playLoad(before: number, scriptMs: number, lateMs: number): number {
+  return Math.max(before * 0.9, scriptMs + Math.max(0, lateMs - LATE_ANYWAY_MS));
+}
+export const REST_PER_LOAD = 3;

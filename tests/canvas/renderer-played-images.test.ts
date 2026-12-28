@@ -97,6 +97,13 @@ function over(t: ReturnType<typeof setup>, id: string): string[] {
 }
 
 describe("paintOver", () => {
+  it("lists the pictures as they are painted, those in front of the ink last", () => {
+    const { renderer, page } = setup();
+    page.images.reverse();
+    const order = renderer.shownImages(page).map(({ id }) => id);
+    expect(order).toEqual(["second", "first", "top", "front"]);
+  });
+
   it("paints what comes after a picture under the ink, then the ink, then the fronts", () => {
     expect(over(setup(), "first")).toEqual(["second", "ink", "front", "top"]);
   });

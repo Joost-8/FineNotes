@@ -291,10 +291,10 @@ export class VaultImageCache implements ImagePainter, GifFiles {
     return known;
   }
 
-  /** The bytes of the GIF at `path`, to play it (`gif-layer.ts`), or null when it is not there. */
-  async readGif(path: string): Promise<ArrayBuffer | null> {
+  /** The bytes of the GIF at `path`, to play it (`gif-layer.ts`), or null when it is not there or over `most`. */
+  async readGif(path: string, most: number): Promise<ArrayBuffer | null> {
     const file = this.destroyed ? null : this.app.vault.getFileByPath(path);
-    return file ? this.app.vault.readBinary(file) : null;
+    return file && file.stat.size <= most ? this.app.vault.readBinary(file) : null;
   }
 
   /** Changes each time the file at `path` does ({@link forget}). */

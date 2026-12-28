@@ -67,6 +67,8 @@ class FakePlayer {
 
 vi.mock("../../src/view/gif-player", () => ({
   GifPlayer: FakePlayer,
+}));
+vi.mock("../../src/view/gif-worker-client", () => ({
   GifWorker: class {
     constructor() {
       if (workerFails) throw new Error("no worker");
@@ -125,10 +127,26 @@ const listeners: Record<string, () => void> = {};
 function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.gif": gif() }) {
   const page = { ...blankPage("p1", { width: 800, height: 1000 }), images };
   const doc = { pages: [page] } as unknown as InkDocument;
-  const state = { busy: false, setting: true, less: false, eink: false, low: false, over: false };
+  const state = {
+    busy: false,
+    moving: false,
+    setting: true,
+    less: false,
+    eink: false,
+    low: false,
+    over: false,
+  };
   const versions: Record<string, number> = {};
-  const calls = { played: [] as string[][], invalidated: 0, refreshed: 0, changed: 0, over: 0 };
+  const calls = {
+    played: [] as string[][],
+    invalidated: 0,
+    refreshed: 0,
+    changed: 0,
+    over: 0,
+    read: 0,
+  };
   let scrollY = 0;
+  let zoom = 1;
   const ownerDocument = {
     hidden: false,
     addEventListener: (name: string, fn: () => void) => void (listeners[name] = fn),
@@ -136,13 +154,14 @@ function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.
   };
   const renderer = {
     onStale: null as ((page: string | null, area: unknown) => void) | null,
+    playingPainter: null as ((image: ImageElement) => unknown) | null,
     isTransient: false,
     pagesOnScreen: () => [
       {
         box: { index: 0, id: "p1", x: 0, y: 0, width: 800, height: 1000 },
         x: 0,
         y: -scrollY,
-        scale: 1,
+        scale: zoom,
         dpr: 1,
         view: { w: 800, h: 600 },
       },
@@ -166,7 +185,8 @@ function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.
     above: {
       before: (c: ReturnType<typeof fakeCanvas>) => void canvases.push(c),
     } as unknown as HTMLElement,
-    busy: () => state.busy,
+    busy: () => state.busy || state.moving,
+    moving: () => state.moving,
     setting: () => state.setting,
     lessMotion: () => state.less,
     eink: () => state.eink,
@@ -176,7 +196,7 @@ function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.
   });
   layer.setFiles({
     paintImage: () => undefined,
-    readGif: (path: string) => Promise.resolve(files[path]?.slice().buffer ?? null),
+    readGif: (path: string) => (calls.read++, Promise.resolve(files[path]?.slice().buffer ?? null)),
     versionOf: (path: string) => versions[path] ?? 0,
   } as never);
   const paint = (): void => {
@@ -211,6 +231,7 @@ function setup(images: ImageElement[], files: Record<string, Uint8Array> = { "a.
     run,
     start,
     ownerDocument,
+    zoomTo: (to: number) => void (zoom = to),
     scrollTo: (y: number) => void (scrollY = y),
   };
 }
@@ -230,6 +251,11 @@ afterEach(() => {
   delete globals.window;
   delete globals.createEl;
 });
+
+/** Press the Play or Pause button of a selection of the page's pictures. */
+function press(t: ReturnType<typeof setup>): void {
+  t.layer.actions(t.page.images)[0]?.run?.();
+}
 
 describe("GifLayer", () => {
   it("plays a GIF in view, one player for every copy of a file", async () => {
@@ -302,11 +328,11 @@ describe("GifLayer", () => {
     await t.start();
     expect(players).toHaveLength(0);
     expect(t.layer.state(t.page.images[0])).toBe("still");
-    expect(t.layer.actions(t.page.images[0])[0]).toMatchObject({ icon: "play" });
-    expect(t.layer.toggle(t.page.images[0])).toBe(true);
+    expect(t.layer.actions([t.page.images[0]])[0]).toMatchObject({ icon: "play" });
+    press(t);
     await t.start();
-    expect(t.layer.actions(t.page.images[0])[0]).toMatchObject({ icon: "pause" });
-    t.layer.toggle(t.page.images[0]);
+    expect(t.layer.actions([t.page.images[0]])[0]).toMatchObject({ icon: "pause" });
+    press(t);
     await t.run(50);
     const held = players[0].index;
     await t.run(2000);
@@ -318,7 +344,7 @@ describe("GifLayer", () => {
     const t = setup([img("a")]);
     await t.start();
     await t.run(110);
-    t.layer.toggle(t.page.images[0]);
+    press(t);
     const held = players[0].index;
     expect(held).toBe(1);
     t.scrollTo(900);
@@ -338,8 +364,8 @@ describe("GifLayer", () => {
     expect(players).toHaveLength(0);
     expect(t.layer.state(t.page.images[0])).toBe("still");
     t.state.eink = true;
-    expect(t.layer.actions(t.page.images[0])).toEqual([]);
-    t.layer.toggle(t.page.images[0]);
+    expect(t.layer.actions([t.page.images[0]])).toEqual([]);
+    press(t);
     await t.run(1000);
     expect(players).toHaveLength(0);
   });
@@ -348,7 +374,8 @@ describe("GifLayer", () => {
     const t = setup([img("a")], { "a.gif": gif(4000, 3000) });
     await t.start();
     expect(players).toHaveLength(0);
-    t.layer.actions(t.page.images[0])[0].run?.();
+    press(t);
+    await t.run(50);
     expect(notices).toHaveLength(1);
     expect(t.layer.state(t.page.images[0])).toBe("still");
   });
@@ -361,6 +388,88 @@ describe("GifLayer", () => {
     await t.run(50);
     expect(players[0].disposed).toBe(true);
     expect(t.layer.state(t.page.images[0])).toBe("still");
+  });
+
+  it("stops one that was asked to play when the setting goes off, and plays it again when asked", async () => {
+    const t = setup([img("a")]);
+    await t.start();
+    press(t);
+    press(t);
+    expect(t.layer.state(t.page.images[0])).toBe("playing");
+    t.state.setting = false;
+    gifSettingChanged();
+    await t.run(1000);
+    expect(players[0].disposed).toBe(true);
+    press(t);
+    await t.start();
+    expect(t.layer.state(t.page.images[0])).toBe("playing");
+  });
+
+  it("offers the button for a selection that holds ink and pictures too", async () => {
+    const t = setup([img("png", { path: "b.png" }), img("a")]);
+    await t.start();
+    expect(t.layer.actions(t.page.images)).toHaveLength(1);
+    expect(t.layer.actions([t.page.images[0]])).toEqual([]);
+    press(t);
+    expect(t.layer.state(t.page.images[1])).toBe("still");
+  });
+
+  it("goes on playing zoomed far in", async () => {
+    const t = setup([img("a", { w: 780, h: 900 })]);
+    t.state.over = true;
+    await t.start();
+    t.zoomTo(6);
+    t.paint();
+    await t.run(1000);
+    expect(players[0].disposed).toBe(false);
+    expect(t.layer.state(t.page.images[0])).toBe("playing");
+  });
+
+  it("makes no canvas anew while the page moves, and does once it rests", async () => {
+    const t = setup([img("a", { w: 780, h: 900 })]);
+    t.zoomTo(3);
+    await t.start();
+    t.state.moving = true;
+    draws = 0;
+    for (let y = 0; y <= 1500; y += 100) {
+      t.scrollTo(y);
+      t.paint();
+    }
+    expect(draws).toBe(0);
+    t.state.moving = false;
+    await t.run(1000);
+    expect(draws).toBeGreaterThan(0);
+    expect(t.canvases[0].style.display).toBe("");
+  });
+
+  it("does not begin under the pen", async () => {
+    opaque = false;
+    const t = setup([img("a")]);
+    t.paint();
+    await t.run(30);
+    t.state.busy = true;
+    t.paint();
+    players[0].arrive();
+    await t.run(1000);
+    expect(t.calls.invalidated).toBe(0);
+    t.state.busy = false;
+    await t.run(1700);
+    expect(t.calls.played).toEqual([["a"]]);
+  });
+
+  it("does not read a file it will never play", async () => {
+    const t = setup([img("a")]);
+    t.state.eink = true;
+    await t.start();
+    expect(t.calls.read).toBe(0);
+  });
+
+  it("gives a dragged picture the frame it plays", async () => {
+    const t = setup([img("a")]);
+    expect(t.renderer.playingPainter?.(img("a"))).toBeNull();
+    await t.start();
+    expect(t.renderer.playingPainter?.(img("a"))).not.toBeNull();
+    expect(t.renderer.playingPainter?.(img("b", { path: "b.png" }))).toBeNull();
   });
 
   it("lets go of a GIF that is deleted, replaced or out of view", async () => {

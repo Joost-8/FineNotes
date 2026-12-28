@@ -3601,13 +3601,14 @@ export class InkSurface {
       above: wetCanvas,
       busy: () =>
         this.pressing || this.viewMoving || !!(this.imageDrag ?? this.groupDrag ?? this.cropping),
+      moving: () => this.viewMoving,
       setting: () => this.callbacks.playGifs?.() !== false,
       lessMotion: () => prefersReducedMotion(this.win),
       eink: () => this.traits.stillMotion || this.viewDoc.body.hasClass(EINK_CLASS),
       lowMemory: lowMemoryDevice,
       repaint: () => this.requestFrame(),
       changed: () => {
-        if (this.liveImageSelection()) this.syncActionBar();
+        if (this.liveImageSelection() ?? this.liveSelection()) this.syncActionBar();
       },
     });
 
@@ -16630,7 +16631,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     can: (to: ImageLayer) => boolean,
   ): SelectionAction[] {
     return [
-      ...(this.gifs?.actions(sel.image) ?? []),
+      ...(this.gifs?.actions([sel.image]) ?? []),
       {
         id: "crop",
         icon: "crop",
@@ -16737,6 +16738,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // What it holds decides what the menu offers (`selection-kind.ts`).
     const menu = selectionMenu(selectionKind(sel, this.loneTable(sel) !== null));
     const actions: SelectionAction[] = [
+      ...(this.gifs?.actions(partsOf(sel).flatMap((part) => part.images)) ?? []),
       {
         id: "cut",
         icon: "scissors",
@@ -25356,6 +25358,7 @@ const SPREAD_ACTIONS: ReadonlySet<string> = new Set([
   "flip-y",
   "corners",
   "delete",
+  "play-gif",
 ]);
 
 /** What undoing a motion of a selection over several pages says. */

@@ -24,11 +24,14 @@ import {
   type PlayCandidate,
   type PlayWish,
   REST_BEFORE_PLAY_MS,
+  REST_PER_LOAD,
   areaPixels,
   choosePlaying,
+  drawnCost,
   holds,
   meet,
   playCost,
+  playLoad,
   playedArea,
   playedScale,
   plays,
@@ -45,13 +48,15 @@ import {
 } from "../canvas/renderer";
 import { t } from "../i18n/translate";
 import type { Bounds, ImageElement, InkDocument, Page } from "../model/document";
-import { GifPlayer, GifWorker } from "./gif-player";
+import { GifPlayer } from "./gif-player";
+import type { GifWorker } from "./gif-worker-client";
+import { type HostWindow, onWindowMoved, winOf } from "./host-window";
 import type { SelectionAction } from "./selection-bar-model";
 
 /** Where the GIF files come from: `VaultImageCache`. */
 export interface GifFiles {
   /** The file's bytes, a copy the caller may give away, or null when it is not there. */
-  readGif(path: string): Promise<ArrayBuffer | null>;
+  readGif(path: string, most: number): Promise<ArrayBuffer | null>;
   /** Changes when the file at `path` does. */
   versionOf(path: string): number;
 }
@@ -63,6 +68,8 @@ export interface GifHost {
   above: HTMLElement;
   /** The pen is down or the page is moving. */
   busy: () => boolean;
+  /** The page is moving. */
+  moving: () => boolean;
   /** Settings › Play GIFs. */
   setting: () => boolean;
   lessMotion: () => boolean;
@@ -106,6 +113,8 @@ interface Entry {
   staleOver?: Bounds;
   /** A frame was shown while the canvas was out of sight. */
   behind: boolean;
+  /** It has taken the place of the still picture, which waits for the page to rest. */
+  begun: boolean;
   shown: boolean;
 }
 
@@ -129,13 +138,31 @@ function lookOf(image: ImageElement): string {
   return JSON.stringify([x, y, w, h, rotation, crop, flipX, flipY, opacity]);
 }
 
+/** The size on the page of all of a picture, what its crop leaves out included. */
+function wholeOf(image: ImageElement): { w: number; h: number } {
+  const crop = cropOf(image);
+  return { w: image.w / crop.w, h: image.h / crop.h };
+}
+
+/** Draws pictures of the file `player` plays, on the frame it shows. */
+function painterOf(player: GifPlayer): ImagePainter {
+  return {
+    paintImage: (to, image) => {
+      const { width, height } = player.file;
+      const from = cropSourceRect(cropOf(image), width, height);
+      if (!(from.sw > 0) || !(from.sh > 0)) return;
+      to.drawImage(player.canvas, from.sx, from.sy, from.sw, from.sh, 0, 0, image.w, image.h);
+    },
+  };
+}
+
 const isGif = (image: ImageElement): boolean => !image.sticky && extensionOf(image.path) === "gif";
 
 const live = new Set<GifLayer>();
 
 /** Settings › Play GIFs changed: every open notebook follows. */
 export function gifSettingChanged(): void {
-  for (const layer of live) layer.decideAgain();
+  for (const layer of live) layer.settingChanged();
 }
 
 export class GifLayer {
@@ -161,8 +188,16 @@ export class GifLayer {
   private own = false;
   /** Which pictures play is to be decided again once the page rests. */
   private undecided = false;
-  private readonly observer: IntersectionObserver | null;
-  private readonly doc: Document;
+  /** How much of the screen's detail is drawn, so that all fits in memory. */
+  private detail = 1;
+  /** How much playing holds the page up ({@link playLoad}), and when it may go on, ms. */
+  private load = 0;
+  private restUntil = 0;
+  /** When the timer was to wake. */
+  private wakeAt = 0;
+  private win: HostWindow = window;
+  private unbind: () => void = () => {};
+  private readonly stopMoves: () => void;
 
   /** `renderer`: whose pages the pictures lie on. */
   constructor(
@@ -170,17 +205,43 @@ export class GifLayer {
     private readonly host: GifHost,
   ) {
     live.add(this);
-    if (renderer) renderer.onStale = (pageId, area) => this.onStale(pageId, area);
-    this.doc = host.stage.ownerDocument;
-    this.doc.addEventListener("visibilitychange", this.onVisibility);
-    this.observer =
-      typeof IntersectionObserver === "undefined"
-        ? null
-        : new IntersectionObserver((records) => {
-            this.seen = records[records.length - 1]?.isIntersecting !== false;
-            this.onVisibility();
-          });
-    this.observer?.observe(host.stage);
+    if (renderer) {
+      renderer.onStale = (pageId, area) => this.onStale(pageId, area);
+      renderer.playingPainter = (image) => {
+        const player = this.players.get(image.path);
+        return player?.ready && !image.sticky ? painterOf(player) : null;
+      };
+    }
+    this.bindWindow();
+    this.stopMoves = onWindowMoved(host.stage, () => {
+      this.bindWindow();
+      this.onVisibility();
+    });
+  }
+
+  /** Timers and the news of being seen come from the window the notebook is shown in. */
+  private bindWindow(): void {
+    this.unbind();
+    const { stage } = this.host;
+    const win = winOf(stage);
+    const doc = stage.ownerDocument;
+    const observer = win.IntersectionObserver
+      ? new win.IntersectionObserver((records) => {
+          this.seen = records[records.length - 1]?.isIntersecting !== false;
+          this.onVisibility();
+        })
+      : null;
+    this.win = win;
+    this.seen = true;
+    doc.addEventListener("visibilitychange", this.onVisibility);
+    observer?.observe(stage);
+    this.unbind = () => {
+      win.clearTimeout(this.timer);
+      win.clearTimeout(this.hiddenTimer);
+      this.timer = this.hiddenTimer = 0;
+      doc.removeEventListener("visibilitychange", this.onVisibility);
+      observer?.disconnect();
+    };
   }
 
   setFiles(painter: ImagePainter | null): void {
@@ -192,17 +253,17 @@ export class GifLayer {
   destroy(): void {
     live.delete(this);
     this.reset();
-    this.observer?.disconnect();
-    this.doc.removeEventListener("visibilitychange", this.onVisibility);
-    if (this.renderer) this.renderer.onStale = null;
+    this.stopMoves();
+    this.unbind();
+    if (this.renderer) this.renderer.onStale = this.renderer.playingPainter = null;
     this.renderer = null;
     this.files = null;
   }
 
   /** Stop everything and give the memory back; the tiles show the first frames again. */
   reset(): void {
-    window.clearTimeout(this.timer);
-    window.clearTimeout(this.hiddenTimer);
+    this.win.clearTimeout(this.timer);
+    this.win.clearTimeout(this.hiddenTimer);
     this.timer = this.hiddenTimer = 0;
     for (const path of [...this.players.keys()]) this.dropPlayer(path);
     this.opening.clear();
@@ -216,8 +277,11 @@ export class GifLayer {
     this.own = false;
   }
 
-  /** Look again at what plays, once the page rests. */
-  decideAgain(): void {
+  /** Switched off, the setting also stops what was asked to play before; Play still works after. */
+  settingChanged(): void {
+    if (!this.host.setting()) {
+      for (const [path, wish] of [...this.wishes]) if (wish === "play") this.wishes.delete(path);
+    }
     this.undecided = true;
     this.host.repaint();
   }
@@ -233,11 +297,11 @@ export class GifLayer {
     return "still";
   }
 
-  /** The Play or Pause button of a selected GIF; none for any other picture. */
-  actions(image: ImageElement): SelectionAction[] {
-    const state = this.state(image);
-    if (!state) return [];
-    const playing = state === "playing";
+  /** The Play or Pause button of a selection with a GIF in it; none for any other. */
+  actions(selected: readonly ImageElement[]): SelectionAction[] {
+    const images = selected.filter((image) => this.state(image) !== null);
+    if (images.length === 0) return [];
+    const playing = images.some((image) => this.state(image) === "playing");
     return [
       {
         id: "play-gif",
@@ -246,30 +310,24 @@ export class GifLayer {
         group: "crop",
         bar: true,
         menu: "none",
-        run: () => {
-          if (!this.toggle(image)) new Notice(t("surface.notice.gifTooLarge"));
-        },
+        run: () => this.toggle(images, !playing),
       },
     ];
   }
 
-  /**
-   * Play or pause a picture, and with it the others of the same file. False
-   * when it is too large to play on this device.
-   */
-  toggle(image: ImageElement): boolean {
-    const { path } = image;
-    const play = this.state(image) !== "playing";
-    if (play && !this.fits(path)) return false;
-    this.wishes.set(path, play ? "play" : "pause");
-    const player = this.players.get(path);
-    if (player && play) player.resume();
-    else if (player) player.paused = true;
+  /** Play or pause pictures, and with them the others of the same files. */
+  private toggle(images: readonly ImageElement[], play: boolean): void {
+    for (const path of new Set(images.map((image) => image.path))) {
+      this.wishes.set(path, play ? "play" : "pause");
+      const player = this.players.get(path);
+      if (player && play) player.resume();
+      else if (player) player.paused = true;
+    }
+    // Asked for, it starts now; whether there is room is for `decide`, which says so if not.
     if (play) this.quietAt = 0;
     this.undecided = true;
     this.host.changed();
     this.host.repaint();
-    return true;
   }
 
   private wants(path: string): boolean {
@@ -287,12 +345,6 @@ export class GifLayer {
     return this.host.lowMemory() ? PLAY_BUDGET_LOW : PLAY_BUDGET;
   }
 
-  private fits(path: string): boolean {
-    const known = this.known.get(path);
-    if (!known?.file) return false;
-    return playCost(known.file, { w: 0, h: 0 }, known.bytes) <= this.budget;
-  }
-
   // --- With every paint of the page ------------------------------------------
 
   /** Before the dry layer is painted: decide what plays, so its tiles are painted to match. */
@@ -306,6 +358,12 @@ export class GifLayer {
     const some = places.some(({ box }) => doc.pages[box.index].images.some(isGif));
     if (some || this.players.size > 0) {
       if (now >= this.quietAt) this.decide(doc, renderer, places);
+      else this.undecided = true;
+    }
+    for (const entry of this.entries) {
+      if (entry.begun || !entry.player.ready) continue;
+      // Its first frame costs a paint of all of it: not under the pen.
+      if (now >= this.quietAt) entry.begun = true;
       else this.undecided = true;
     }
     this.syncPlayed(doc, renderer);
@@ -325,7 +383,12 @@ export class GifLayer {
       const page = place && doc.pages[place.box.index];
       const view = place && this.viewOf(place);
       const need =
-        place && view && entry.player.ready && !renderer.isImageHidden(entry.image)
+        place &&
+        page &&
+        view &&
+        entry.begun &&
+        !renderer.isImageHidden(entry.image) &&
+        renderer.shownImages(page).includes(entry.image)
           ? meet(imageBounds(entry.image), {
               minX: Math.max(0, view.minX),
               minY: Math.max(0, view.minY),
@@ -333,15 +396,24 @@ export class GifLayer {
               maxY: Math.min(place.box.height, view.maxY),
             })
           : null;
-      entry.shown = need !== null;
-      entry.canvas.style.display = need ? "" : "none";
-      if (!place || !page || !view || !need) continue;
-      this.bringUp(renderer, entry, page, place, view, need);
+      // One too large for its canvas goes on as it is while the page moves,
+      // its still picture beside it; one the page shows through has none.
+      const late =
+        need !== null &&
+        !(entry.area && holds(entry.area, need)) &&
+        !this.played.has(entry.image) &&
+        this.host.moving();
+      entry.shown = need !== null && !(late && !entry.area);
+      entry.canvas.style.display = entry.shown ? "" : "none";
+      if (late) this.undecided = true;
+      if (!place || !page || !view || !need || !entry.shown) continue;
+      if (!late) this.bringUp(renderer, entry, page, place, view, need);
       const f = place.scale / entry.scale;
       const x = (place.x + entry.px.x * f) / place.dpr;
       const y = (place.y + entry.px.y * f) / place.dpr;
       entry.canvas.style.transform = `translate(${x}px, ${y}px) scale(${f})`;
     }
+    if (this.undecided) this.schedule();
   }
 
   /** Draw the playing pictures into `ctx`, a picture of the pane in device px. */
@@ -399,17 +471,26 @@ export class GifLayer {
         const known = this.read(image.path);
         if (!known?.file || !this.wants(image.path)) continue;
         const key = keyOf(page, image);
+        const over = renderer.hasOver(page, image, area);
+        const scale = playedScale(place.scale, known.file, wholeOf(image), over);
         all.push({
           key,
           page,
           image,
-          cost: playCost(known.file, areaPixels(area, place.scale), known.bytes),
+          cost: playCost(known.file, known.bytes),
+          drawn: drawnCost(areaPixels(area, scale), over),
           asked: this.wishes.get(image.path) === "play",
           playing: this.entries.some((entry) => entry.key === key),
         });
       }
     }
-    const chosen = choosePlaying(all, this.budget);
+    const { keys: chosen, detail } = choosePlaying(all, this.budget);
+    this.detail = detail;
+    const refused = all.filter(({ key, asked }) => asked && !chosen.has(key));
+    if (refused.length > 0) {
+      for (const { image } of refused) this.wishes.delete(image.path);
+      new Notice(t("surface.notice.gifTooLarge"));
+    }
     this.entries = this.entries.filter((entry) => {
       if (chosen.has(entry.key)) return true;
       this.dropEntry(entry);
@@ -439,8 +520,8 @@ export class GifLayer {
   /** Tell the tiles which pictures to leave out: those the page shows through. */
   private syncPlayed(doc: InkDocument, renderer: Renderer): void {
     const next = new Set<ImageElement>();
-    for (const { image, player } of this.entries) {
-      if (player.ready && (!player.opaque || image.opacity !== undefined)) next.add(image);
+    for (const { image, player, begun } of this.entries) {
+      if (begun && (!player.opaque || image.opacity !== undefined)) next.add(image);
     }
     const before = this.played;
     if (next.size === before.size && [...next].every((image) => before.has(image))) return;
@@ -473,7 +554,7 @@ export class GifLayer {
   /** What is known of the file at `path`; asked for when it is not. */
   private read(path: string): Known | undefined {
     const files = this.files;
-    if (!files) return undefined;
+    if (!files || this.host.eink()) return undefined;
     const version = files.versionOf(path);
     const had = this.known.get(path);
     if (had?.version === version) return had;
@@ -482,11 +563,10 @@ export class GifLayer {
     const known: Known = { version, bytes: 0 };
     this.known.set(path, known);
     void files
-      .readGif(path)
+      .readGif(path, MAX_FILE_BYTES)
       .catch(() => null)
       .then((bytes) => {
-        const file =
-          bytes && bytes.byteLength <= MAX_FILE_BYTES ? parseGif(new Uint8Array(bytes)) : null;
+        const file = bytes && parseGif(new Uint8Array(bytes));
         known.file = file && file.frames.length > 1 ? file : null;
         known.bytes = bytes?.byteLength ?? 0;
         if (!known.file || this.files !== files) return;
@@ -502,14 +582,20 @@ export class GifLayer {
     const known = this.known.get(path);
     if (!files || !known?.file || this.opening.has(path)) return;
     this.opening.add(path);
-    const bytes = await files.readGif(path).catch(() => null);
+    const [bytes, client] = await Promise.all([
+      files.readGif(path, MAX_FILE_BYTES).catch(() => null),
+      import("./gif-worker-client").catch(() => null),
+    ]);
     // Reset, or the file replaced, meanwhile.
     if (!this.opening.delete(path) || this.files !== files || this.known.get(path) !== known)
       return;
     if (!bytes) return;
     try {
-      this.worker ??= new GifWorker(() => this.fail());
+      if (client) this.worker ??= new client.GifWorker(() => this.fail());
     } catch {
+      // Told below.
+    }
+    if (!this.worker) {
       this.fail();
       return;
     }
@@ -580,6 +666,7 @@ export class GifLayer {
       tint: null,
       add: null,
       behind: false,
+      begun: false,
       shown: false,
     });
   }
@@ -599,14 +686,14 @@ export class GifLayer {
   // --- Frames ----------------------------------------------------------------
 
   private readonly onVisibility = (): void => {
-    window.clearTimeout(this.hiddenTimer);
+    this.win.clearTimeout(this.hiddenTimer);
     this.hiddenTimer = 0;
     if (this.visible) {
       if (!this.files) return;
       this.undecided = true;
       this.host.repaint();
     } else if (this.players.size > 0) {
-      this.hiddenTimer = window.setTimeout(() => this.reset(), HIDDEN_RELEASE_MS);
+      this.hiddenTimer = this.win.setTimeout(() => this.reset(), HIDDEN_RELEASE_MS);
     }
   };
 
@@ -616,15 +703,18 @@ export class GifLayer {
 
   /** Wake for the next frame due, or once the page has rested. */
   private schedule(): void {
-    window.clearTimeout(this.timer);
+    this.win.clearTimeout(this.timer);
     this.timer = 0;
     if (!this.visible) return;
     let due = this.undecided ? this.quietAt : Infinity;
+    const from = Math.max(this.quietAt, this.restUntil);
     for (const { player } of this.entries) {
-      if (player.ready && player.waiting) due = Math.min(due, Math.max(player.due, this.quietAt));
+      if (player.ready && player.waiting) due = Math.min(due, Math.max(player.due, from));
     }
     if (due === Infinity) return;
-    this.timer = window.setTimeout(this.tick, Math.max(0, due - performance.now()));
+    const now = performance.now();
+    this.wakeAt = Math.max(now, due);
+    this.timer = this.win.setTimeout(this.tick, this.wakeAt - now);
   }
 
   private readonly tick = (): void => {
@@ -639,11 +729,19 @@ export class GifLayer {
         return;
       }
       let ended = false;
+      let drawn = false;
       for (const player of new Set(this.entries.map((entry) => entry.player))) {
         // A timer may come a hair early.
         if (!player.ready || !player.waiting || player.due > now + 2) continue;
-        if (player.show(now)) this.drawFrame(player);
-        else ended ||= player.ended;
+        if (player.show(now)) {
+          this.drawFrame(player);
+          drawn = true;
+        } else ended ||= player.ended;
+      }
+      if (drawn) {
+        const end = performance.now();
+        this.load = playLoad(this.load, end - now, now - this.wakeAt);
+        this.restUntil = end + this.load * REST_PER_LOAD;
       }
       if (ended) this.host.changed();
     }
@@ -669,13 +767,11 @@ export class GifLayer {
     need: Bounds,
   ): void {
     const { image, player } = entry;
-    const crop = cropOf(image);
-    const whole = { w: image.w / crop.w, h: image.h / crop.h };
     const fresh = !entry.area || !holds(entry.area, need);
     const area = fresh ? playedArea(imageBounds(image), place.box, view) : entry.area;
     if (!area) return;
     if (fresh || entry.stale) entry.over = renderer.hasOver(page, image, area);
-    const scale = playedScale(place.scale, player.file, whole, entry.over);
+    const scale = playedScale(place.scale, player.file, wholeOf(image), entry.over) * this.detail;
     // Mid-zoom the canvas is stretched, as the tiles are.
     if (fresh || (entry.scale !== scale && !renderer.isTransient)) {
       entry.area = area;
@@ -713,14 +809,7 @@ export class GifLayer {
   private compose(entry: Entry, rect: PixelRect | null, frame: boolean): void {
     const { ctx, px, scale, image, player } = entry;
     const at = rect ?? { x: 0, y: 0, w: px.w, h: px.h };
-    const painter: ImagePainter = {
-      paintImage: (to, { w, h }) => {
-        const { width, height } = player.file;
-        const from = cropSourceRect(cropOf(image), width, height);
-        if (!(from.sw > 0) || !(from.sh > 0)) return;
-        to.drawImage(player.canvas, from.sx, from.sy, from.sw, from.sh, 0, 0, w, h);
-      },
-    };
+    const painter = painterOf(player);
     const draw = (element: ImageElement): void => {
       ctx.save();
       ctx.setTransform(scale, 0, 0, scale, -px.x, -px.y);

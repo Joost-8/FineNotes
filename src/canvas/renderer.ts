@@ -1228,9 +1228,20 @@ export class Renderer {
     this.playedImages = images;
   }
 
-  /** The pictures of `page` on the layers this device shows. */
+  /** The pictures of `page` on the layers this device shows, bottom to top as they are painted. */
   shownImages(page: Page): readonly ImageElement[] {
-    return withShownLayers(page, this.hiddenLayersOf(page.id)).images;
+    const hidden = this.hiddenLayersOf(page.id);
+    return [
+      ...paintLayers(page, hidden).flatMap((layer) => layer.images.filter((i) => i.front !== true)),
+      ...withShownLayers(page, hidden).images.filter((image) => image.front === true),
+    ];
+  }
+
+  /** Paints a playing picture on the frame it shows, while it is dragged or cropped. */
+  playingPainter: ((image: ImageElement) => ImagePainter | null) | null = null;
+
+  private draftPainter(image: ImageElement): ImagePainter | null {
+    return this.playingPainter?.(image) ?? this.imagePainter;
   }
 
   /** Told of every change to a page's content: its area, or null for all of it. */
@@ -3640,7 +3651,8 @@ export class Renderer {
           : undefined;
         // A note's text goes with it, drawn as the tiles draw it.
         const text = onPage ? noteTextOn(onPage, image, this.hiddenText) : [];
-        drawPlacedImage(ctx, image, this.imagePainter, this.deviceScale, inkOnNote, text, night);
+        const painter = this.draftPainter(image);
+        drawPlacedImage(ctx, image, painter, this.deviceScale, inkOnNote, text, night);
       }
     };
     pictures(false);
@@ -3933,7 +3945,7 @@ export class Renderer {
     drawPlacedImage(
       ctx,
       image,
-      this.imagePainter,
+      this.draftPainter(image),
       this.deviceScale,
       this.draftInk(pageIndex, image, usePressure),
       this.draftText(pageIndex, image),
@@ -4002,7 +4014,7 @@ export class Renderer {
     if (!box || !this.imagePainter || !(picture.w > 0) || !(picture.h > 0)) return;
     this.toLayoutSpace(ctx);
     this.enterWetPage(ctx, box);
-    drawPlacedImage(ctx, picture, this.imagePainter, this.deviceScale);
+    drawPlacedImage(ctx, picture, this.draftPainter(picture), this.deviceScale);
     const { w, h } = picture;
     ctx.translate(picture.x + w / 2, picture.y + h / 2);
     const rotation = rotationOf(picture);
