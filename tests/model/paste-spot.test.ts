@@ -60,6 +60,25 @@ describe("placePaste", () => {
     expect(paste(page, { x: 404, y: 600 }, 5)).toEqual({ x: 404, y: 600 });
   });
 
+  it("keeps copies apart on screen on a board shown at a tenth", () => {
+    const page = blankPage("p2");
+    page.geometry = { ...page.geometry, width: 9000, height: 9000 };
+    const got = [0, 1, 2, 3].map((i) => paste(page, { x: 4000 + 20 * i, y: 4000 }, 0.1));
+    expect(closest(got) * 0.1).toBeGreaterThan(8);
+  });
+
+  it("is not pushed off the pointer by a stranger's dot", () => {
+    const page = blankPage("p2");
+    const dot = (x: number, y: number): Stroke => ({ ...stroke(x, y), pts: [x, y, 0.5] });
+    const word: ClipboardEntry = {
+      elements: { strokes: [stroke(100, 100), dot(120, 90)], images: [], textBoxes: [] },
+      bounds: entry.bounds,
+    };
+    page.strokes.push(dot(405, 583));
+    const spot = { pageId: "p2", at: { x: 400, y: 600 }, near: nearAt(1) };
+    expect(placePaste(word, page, spot, ON_SCREEN, true)).toEqual({ dx: 280, dy: 490 });
+  });
+
   it("turns back in the page's bottom right corner", () => {
     const page = blankPage("p2");
     const { width, height } = page.geometry;
@@ -95,9 +114,9 @@ describe("placePaste", () => {
 describe("what comes from another app", () => {
   const free = (p: Pt): Pt => p;
 
-  it("nearAt is a few screen px, at most half a step, and never nothing", () => {
+  it("nearAt is a few screen px at any zoom, and never nothing", () => {
     expect(nearAt(2)).toBe(4);
-    expect(nearAt(0.1)).toBe(PASTE_OFFSET / 2);
+    expect(nearAt(0.1)).toBe(80);
     expect(nearAt(0)).toBe(PASTE_OFFSET / 2);
   });
 

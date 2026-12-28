@@ -26,22 +26,28 @@ export interface PasteSpot {
 /** Two copies nearer than this on screen look like one. */
 const NEAR_SCREEN_PX = 8;
 
-/** {@link NEAR_SCREEN_PX} in page px at `scale`, at most half a cascade step. */
+/** {@link NEAR_SCREEN_PX} in page px at `scale`. */
 export function nearAt(scale: number): number {
-  return scale > 0 ? Math.min(PASTE_OFFSET / 2, NEAR_SCREEN_PX / scale) : PASTE_OFFSET / 2;
+  return scale > 0 ? NEAR_SCREEN_PX / scale : PASTE_OFFSET / 2;
+}
+
+/** A cascade step that clears `near`: `PASTE_OFFSET`, longer where the page is shown small. */
+function stepFor(near: number): number {
+  return Math.max(PASTE_OFFSET, 2 * near);
 }
 
 /**
  * `pastePlacement` centred on the pointer. In the page's bottom right corner
  * its steps down and right end on the corner; from there they go up and left.
  */
-export function pointerPlacement(input: Omit<PastePlacementInput, "visible" | "step">): {
-  dx: number;
-  dy: number;
-} {
-  const down = pastePlacement({ ...input, visible: null });
+function pointerPlacement(
+  input: Omit<PastePlacementInput, "visible" | "step">,
+  near: number,
+): { dx: number; dy: number } {
+  const step = stepFor(near);
+  const down = pastePlacement({ ...input, visible: null, step });
   if (!input.taken(down.dx, down.dy)) return down;
-  return pastePlacement({ ...input, visible: null, step: -PASTE_OFFSET });
+  return pastePlacement({ ...input, visible: null, step: -step });
 }
 
 /**
@@ -63,7 +69,9 @@ export function placePaste(
     at: target?.at ?? null,
     taken: (dx: number, dy: number): boolean => sameSpotTaken(page, held, dx, dy, target?.near),
   };
-  return target?.near ? pointerPlacement(input) : pastePlacement({ ...input, visible });
+  return target?.near
+    ? pointerPlacement(input, target.near)
+    : pastePlacement({ ...input, visible });
 }
 
 /** The middle of a box. */
@@ -78,7 +86,7 @@ export function middleOf(b: Bounds): Pt {
  */
 export function clearOf(at: Pt, others: readonly Pt[], near: number, place: (at: Pt) => Pt): Pt {
   const first = place(at);
-  for (const step of [PASTE_OFFSET, -PASTE_OFFSET]) {
+  for (const step of [stepFor(near), -stepFor(near)]) {
     for (let k = 0; k <= PASTE_MAX_STEPS; k++) {
       const p = place({ x: at.x + k * step, y: at.y + k * step });
       if (!others.some((o) => Math.abs(o.x - p.x) <= near && Math.abs(o.y - p.y) <= near)) return p;
@@ -89,7 +97,7 @@ export function clearOf(at: Pt, others: readonly Pt[], near: number, place: (at:
 
 /**
  * A picture's box, stepped clear of a picture of the same size there already.
- * Without `near` (not a paste at the pointer) it stays where it is.
+ * Without `near` (not a keyboard's paste) it stays where it is.
  */
 export function clearOfPictures<B extends Pt & { w: number; h: number }>(
   box: B,

@@ -109,6 +109,7 @@ describe("writePngToClipboard", () => {
       handlePaste(event: unknown): boolean;
       pasteHere(id: string, at: { x: number; y: number }): void;
     };
+    Object.defineProperty(surface, "unitScale", { value: 2 });
     expect(surface.copySelection(false)).toBe(true);
     expect(clipboard.canPaste()).toBe(true);
     expect(await writePngToClipboard(Promise.resolve(file))).toBe(true);
@@ -117,7 +118,12 @@ describe("writePngToClipboard", () => {
       clipboardData: { files, items: [], getData: () => "" },
     });
     expect(surface.handlePaste(event([file]))).toBe(true);
-    expect(onPasteImage).toHaveBeenCalledExactlyOnceWith(file, { pageIndex: 0, x: 40, y: 20 });
+    expect(onPasteImage).toHaveBeenCalledExactlyOnceWith(file, {
+      pageIndex: 0,
+      x: 40,
+      y: 20,
+      near: 4,
+    });
     surface.pasteHere("p", { x: 1, y: 2 });
     await vi.waitFor(() =>
       expect(onPasteImage).toHaveBeenCalledWith(expect.any(File), { pageIndex: 0, x: 1, y: 2 }),

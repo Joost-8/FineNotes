@@ -239,17 +239,19 @@ export function pastePlacement(input: PastePlacementInput): { dx: number; dy: nu
  * Whether `page` already holds one of `copies`, moved by (dx, dy), in the
  * very same place: the same picture file with the same box, the same text at
  * the same spot, or a stroke with the same points count that starts and ends
- * at the same points. Any one match counts — the spot is taken. `within`
- * (page px) widens "the very same place" for a paste at the pointer.
+ * at the same points. Any one match counts — the spot is taken.
+ *
+ * `within` (page px) widens "the very same place" for a paste at the pointer.
+ * That close, one dot may well meet a stranger's, so all of it has to match.
  */
 export function sameSpotTaken(
   page: PageElements,
   copies: PageElements,
   dx: number,
   dy: number,
-  within = SAME_SPOT_EPS,
+  within?: number,
 ): boolean {
-  const near = (a: number, b: number): boolean => Math.abs(a - b) <= within;
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= (within ?? SAME_SPOT_EPS);
   const imageTaken = (c: ImageElement): boolean =>
     page.images.some(
       (e) =>
@@ -292,6 +294,17 @@ export function sameSpotTaken(
     (page.equations ?? []).some(
       (e) => e.tex === c.tex && near(e.x, c.x + dx) && near(e.y, c.y + dy),
     );
+  if (within !== undefined) {
+    return (
+      !isEmptySelection(copies) &&
+      (copies.tables ?? []).every(tableTaken) &&
+      (copies.graphs ?? []).every(graphTaken) &&
+      (copies.equations ?? []).every(equationTaken) &&
+      copies.images.every(imageTaken) &&
+      copies.textBoxes.every(textTaken) &&
+      copies.strokes.every(strokeTaken)
+    );
+  }
   return (
     (copies.tables ?? []).some(tableTaken) ||
     (copies.graphs ?? []).some(graphTaken) ||

@@ -17922,8 +17922,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   /**
    * Paste the clipboard onto a page, selected, as one undo step: centred on
    * `target.at` on the page `target` names. A keyboard's paste names none: it
-   * goes under the pointer, else onto the page in view (#624). Pictures are
-   * left out while this surface does not show them. Returns whether anything was pasted.
+   * goes under the pointer, else onto the page in view (#624). Pictures are left
+   * out while this surface does not show them. Returns whether anything was pasted.
    */
   private paste(target: Partial<PasteSpot> | null = this.pointerSpot()): boolean {
     const entry = clipboard.content;
@@ -17958,10 +17958,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /** Where a keyboard's paste from another app goes: under the pointer, else `viewSpot`. */
-  private keyboardSpot(): (Pt & { pageIndex: number; near?: number }) | null {
+  private keyboardSpot(): (Pt & { pageIndex: number; near: number }) | null {
     const spot = this.pointerSpot();
     const pageIndex = this.doc.pages.findIndex((page) => page.id === spot?.pageId);
-    return spot && pageIndex >= 0 ? { pageIndex, ...spot.at, near: spot.near } : this.viewSpot();
+    const at = spot && pageIndex >= 0 ? { pageIndex, ...spot.at } : this.viewSpot();
+    return at && { ...at, near: nearAt(this.unitScale) };
   }
 
   /** The middle of what shows of the page in view; `null` when nothing does. */
