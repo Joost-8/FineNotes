@@ -122,5 +122,6 @@ describe("playLoad", () => {
     expect(playLoad(0, 2, 20)).toBe(2);
     expect(playLoad(0, 2, 95)).toBe(72);
     expect(playLoad(72, 2, 0)).toBeCloseTo(64.8);
+    expect(playLoad(0, 1400, 0)).toBe(100);
   });
 });

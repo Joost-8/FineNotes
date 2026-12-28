@@ -167,6 +167,8 @@ export function choosePlaying(
 
 /** A timer this late, ms, says nothing: an iPad fires them up to about 25 ms late when idle. */
 const LATE_ANYWAY_MS = 25;
+/** One long hiccup, of ours or not, does not stop the pictures for seconds. */
+const MOST_LOAD_MS = 100;
 
 /**
  * How much the last frames held the page up, ms: the script's own time, and
@@ -175,6 +177,7 @@ const LATE_ANYWAY_MS = 25;
  * times as long, so playing never takes more than a quarter of the time.
  */
 export function playLoad(before: number, scriptMs: number, lateMs: number): number {
-  return Math.max(before * 0.9, scriptMs + Math.max(0, lateMs - LATE_ANYWAY_MS));
+  const now = scriptMs + Math.max(0, lateMs - LATE_ANYWAY_MS);
+  return Math.max(before * 0.9, Math.min(now, MOST_LOAD_MS));
 }
 export const REST_PER_LOAD = 3;
