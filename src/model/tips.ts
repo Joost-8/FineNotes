@@ -128,6 +128,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("stickerFavorites", "stickerFavorites"),
           tip("lockPicture", "lockPicture"),
           tip("pictureFront", "pictureFront"),
+          tip("playGif", "playGif"),
           tip("lassoPages", "lassoPages"),
         ],
       },

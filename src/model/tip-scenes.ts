@@ -2247,6 +2247,21 @@ const SCENES = {
         ],
       }),
     ),
+  playGif: () =>
+    sc(
+      0.3,
+      ruledPaper(),
+      frame(100, 34, 120, 104, "blue", 6),
+      icon("star", 160, 86, "accent", 44, {
+        rotate: [
+          [0, 0],
+          [0.5, 180],
+          [1, 180],
+        ],
+      }),
+      taps(160, 152, [0.5]),
+      icon("pause", 160, 152, "accent", 22, { opacity: shownFrom(0.2) }),
+    ),
   insertSpace: () =>
     sc(
       0.76,

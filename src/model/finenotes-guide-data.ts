@@ -2272,6 +2272,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     settings: ["imagesFolder"],
   },
   {
+    id: "playGifs",
+    area: "page",
+    title: "Animated GIFs",
+    words: "gif, animated, animation, moving picture, pause gif, stop gif, play",
+    what: "An animated GIF plays where it lies on the page, under the ink written over it. It holds still while you write or move the page. Selected, its bar has Pause or Play, for every copy of that GIF, until the notebook is closed. With the system's reduced motion on it plays only after Play; on an e-ink screen it stays still. Exports and page pictures show its first frame.",
+    where:
+      'Select the GIF with the lasso › Pause or Play. For all: Settings › Pages › "Play GIFs".',
+    settings: ["playGifs"],
+    feature: "playGif",
+  },
+  {
     id: "cropImage",
     area: "page",
     title: "Crop a picture",

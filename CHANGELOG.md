@@ -27,6 +27,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Choose what a one-finger double tap does** (discussion #522): Settings › Writing › One-finger double tap offers the same choices as the two-finger taps, and Stylus only on/off. It fits the page to the width, as before, until you change it. Set to Stylus only, the same double tap also turns the mode off again; all other touches stay ignored while it is on.
 - **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Typed text under a cover tape stays out of the PDF.
 - **Dashed and dotted pens** (discussion #604). ⌄ after the pen's widths now has Solid, Dashed and Dotted line. Each pen type keeps its own, and so does a saved pen. Rub out the middle of a dashed line and the dashes on both sides stay where they were.
+- **Animated GIFs play on the page** (discussion #622), with whatever you write over them on top. They hold still while you write or move the page. Select one with the lasso for Pause and Play; Settings › Pages › Play GIFs turns it off for all. With reduced motion on, a GIF plays only when you ask it to; on an e-ink screen it stays still, and so it does in exports and page pictures.
 
 ### Changed
 

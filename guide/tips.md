@@ -276,6 +276,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** A picture's ⋯ menu can put it In front of ink and change its opacity.
 - **In the guide:** `pictureLayer`
 
+### Pause a GIF
+
+- **Id:** `playGif`
+- **What:** GIFs play on the page. Select one with the lasso for Pause; Settings can stop them all.
+- **In the guide:** `playGifs`
+
 ### Lasso over two pages
 
 - **Id:** `lassoPages`

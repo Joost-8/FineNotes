@@ -1472,6 +1472,9 @@ export const notebooks = {
   "notebooks.tips.lockPicture.title": "Lock a worksheet",
   "notebooks.tips.lockPicture.body":
     "Choose Lock image in a picture's ⋯ menu. To free it later, hold the lasso on it for Unlock.",
+  "notebooks.tips.playGif.title": "Pause a GIF",
+  "notebooks.tips.playGif.body":
+    "GIFs play on the page. Select one with the lasso for Pause; Settings can stop them all.",
   "notebooks.tips.pictureFront.title": "Pictures over ink",
   "notebooks.tips.pictureFront.body":
     "A picture's ⋯ menu can put it In front of ink and change its opacity.",

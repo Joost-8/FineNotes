@@ -590,6 +590,8 @@ export interface GoodObsidianSettings {
    * pen turned, as GoodNotes draws them (`ink/straighten.ts`).
    */
   straightHighlighter: boolean;
+  /** Animated GIFs play on the page (`view/gif-layer.ts`). On by default. */
+  playGifs: boolean;
   /**
    * The highlighter landing on a PDF page's text marks that text a line at a
    * time (`model/text-highlight.ts`). Off, it always draws freehand, which
@@ -816,6 +818,7 @@ export const DEFAULT_SETTINGS: GoodObsidianSettings = {
   penCursor: "ink",
   penCursorOutline: false,
   straightHighlighter: true,
+  playGifs: true,
   highlighterSnapText: true,
   onlyStylusMode: false,
   tuckPenOptionsOnWrite: "off",

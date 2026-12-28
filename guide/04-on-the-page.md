@@ -517,6 +517,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Words:** image, photo, picture, insert image, camera, paste image, drag image
 - **Settings:** `imagesFolder`
 
+### Animated GIFs
+
+- **Id:** `playGifs`
+- **What:** An animated GIF plays where it lies on the page, under the ink written over it. It holds still while you write or move the page. Selected, its bar has Pause or Play, for every copy of that GIF, until the notebook is closed. With the system's reduced motion on it plays only after Play; on an e-ink screen it stays still. Exports and page pictures show its first frame.
+- **Where:** Select the GIF with the lasso › Pause or Play. For all: Settings › Pages › "Play GIFs".
+- **Words:** gif, animated, animation, moving picture, pause gif, stop gif, play
+- **Settings:** `playGifs`
+- **Tip:** `playGif`
+
 ### Crop a picture
 
 - **Id:** `cropImage`
