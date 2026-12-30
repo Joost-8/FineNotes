@@ -252,7 +252,11 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   ): void {
     if (!transient || this.level === null) this.level = deviceScale;
     if (transient || !this.pdf) return;
-    if (paper) this.pdf.setNight(paper.night === true && !paper.keepPdf);
+    if (paper) {
+      this.pdf.setNight(paper.night === true && !paper.keepPdf, (path, page) =>
+        visible.some(({ backdrop: b }) => b.kind === "pdf" && b.path === path && b.page === page),
+      );
+    }
     const tiles = this.pdf.usesWorker;
     const urgentPages: PdfRasterRequest[] = [];
     const upgradePages: PdfRasterRequest[] = [];
@@ -567,9 +571,9 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     if (base && !image) return null;
     const over = [];
     for (const patch of patches) {
-      const canvas = this.pdf.nightOf(patch);
-      if (!canvas) return null;
-      over.push({ canvas, box: patch.box });
+      // One drawn on this thread is as it lies: a copy of it would be 36 MB more.
+      if (!patch.dark) return null;
+      over.push(patch);
     }
     return { base: base && image ? { ...base, canvas: image } : null, patches: over };
   }

@@ -1136,6 +1136,19 @@ describe("rendering in the PDF worker", () => {
     c.destroy();
   });
 
+  it("draws the pages ahead again when the pages turn dark, not the one in view nor thumbnails", async () => {
+    const c = cache();
+    c.setWorker(asWorker(fakeWorker().worker));
+    await c.resolve("a.pdf", 0, 1, { geometry });
+    await c.resolve("a.pdf", 1, 1, { geometry });
+    await c.resolve("a.pdf", 1, 0.25);
+    c.setNight(true, (_path, page) => page === 0);
+    expect(c.peek("a.pdf", 0, 1, { geometry })?.ok).toBe(true);
+    expect(c.peek("a.pdf", 1, 1, { geometry })).toBeNull();
+    expect(c.peek("a.pdf", 1, 0.25)?.ok).toBe(true);
+    c.destroy();
+  });
+
   it("frees a worker bitmap when it leaves the cache, and closes what it opened there", async () => {
     const c = cache();
     const { worker, bitmaps } = fakeWorker();

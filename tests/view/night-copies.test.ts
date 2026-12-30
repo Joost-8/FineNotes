@@ -34,7 +34,7 @@ describe("NightCopies", () => {
   it("makes a copy once, only while the pages are dark, and never touches the page", () => {
     const pass = vi.spyOn(nightPdfPass, "paint").mockReturnValue("done");
     const page = raster();
-    const copies = new NightCopies(() => [{ entry: page, lastUsed: 100_000 }]);
+    const copies = new NightCopies(() => [{ key: "a", entry: page }]);
     expect(copies.of(page)).toBeNull();
     expect(copies.set(true)).toBe(true);
     expect(copies.set(true)).toBe(false);
@@ -71,18 +71,37 @@ describe("NightCopies", () => {
     expect(copies.of(page)).not.toBeNull();
   });
 
-  it("keeps the copies of the pages drawn last, and of all that are on screen", () => {
-    const held = [0, 0, 0, 100_000, 100_000].map((lastUsed) => ({
+  it("keeps the copies of the pages wanted, and of those drawn last as far as they fit", () => {
+    const held = ["a", "b", "c", "d", "e"].map((key) => ({
+      key,
       entry: raster({ night: bitmap() }),
-      lastUsed,
     }));
+    const kept = () => held.filter((h) => h.entry.night).map((h) => h.key);
     const copies = new NightCopies(() => held);
     copies.set(true);
-    copies.trim();
-    expect(held.map((h) => !!h.entry.night)).toEqual([false, false, true, true, true]);
+    copies.want(new Set(["a"]));
+    expect(kept()).toEqual(["a", "d", "e"]);
     expect(copies.bytes).toBe(NIGHT_KEEP);
+    copies.want(new Set(["a", "d"]));
     copies.low();
-    expect(held.map((h) => !!h.entry.night)).toEqual([false, false, false, true, true]);
-    expect(copies.bytes).toBeGreaterThan(NIGHT_KEEP_LOW);
+    expect(kept()).toEqual(["a", "d"]);
+    copies.want(new Set());
+    expect(copies.bytes).toBe(NIGHT_KEEP_LOW);
+  });
+
+  it("starts with little on a device short of memory", () => {
+    const held = ["a", "b"].map((key) => ({ key, entry: raster({ night: bitmap() }) }));
+    const copies = new NightCopies(() => held, true);
+    copies.set(true);
+    copies.want(new Set());
+    expect(copies.bytes).toBe(NIGHT_KEEP_LOW);
+  });
+
+  it("frees a copy that lands after the pages went light", () => {
+    const page = raster({ night: bitmap() });
+    const copy = page.night;
+    new NightCopies(() => []).landed(page);
+    expect(page.night).toBeUndefined();
+    expect(copy?.close).toHaveBeenCalledOnce();
   });
 });

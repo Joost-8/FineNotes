@@ -9,9 +9,9 @@
  * (`pdf-worker.ts`); one that came without (drawn on this thread, or before
  * the pages went dark) is made here when it is first painted.
  *
- * The true images stay what `PdfBackdropCache` counts and evicts by. The
- * copies are kept beside them up to {@link NIGHT_KEEP}, those of the pages
- * drawn last, and go with their page.
+ * The true images stay what `PdfBackdropCache` counts and evicts by. Copies
+ * are kept beside them for the pages in view and the next ones, and for those
+ * drawn last as far as {@link NIGHT_KEEP} goes; they go with their page.
  */
 import { nightPdfPass } from "../canvas/night-gl";
 import type { PdfEntry, PdfRaster } from "./pdf-backdrop";
@@ -23,8 +23,6 @@ const MB = 1024 * 1024;
 /** Bytes of copies kept: three A4 pages at their sharpest; on a device short of memory, one. */
 export const NIGHT_KEEP = 48 * MB;
 export const NIGHT_KEEP_LOW = 16 * MB;
-/** The copy of a page drawn within this many ms is kept whatever it takes: it is on screen. */
-const RECENT_USE_MS = 1500;
 /** After a copy could not be made, how long before the next is tried, ms. */
 const RETRY_MS = 5000;
 
@@ -36,11 +34,18 @@ export function releaseImage(image: PageImage): void {
 
 export class NightCopies {
   private dark = false;
-  private keep = NIGHT_KEEP;
+  private keep: number;
   private retryAt = 0;
+  /** Keys of the pages in view and the next ones: their copies are kept whatever they take. */
+  private wanted: ReadonlySet<string> = new Set();
 
-  /** `held`: what the cache holds, least recently drawn first. */
-  constructor(private readonly held: () => Iterable<{ entry: PdfEntry; lastUsed: number }>) {}
+  /** `held`: what the cache holds, least recently drawn first; `low`: little memory to use. */
+  constructor(
+    private readonly held: () => Iterable<{ key: string; entry: PdfEntry }>,
+    low = false,
+  ) {
+    this.keep = low ? NIGHT_KEEP_LOW : NIGHT_KEEP;
+  }
 
   /** Whether copies are wanted. */
   get on(): boolean {
@@ -83,12 +88,24 @@ export class NightCopies {
     this.trim();
   }
 
-  /** Free the copies of the pages drawn longest ago, down to what is kept. */
-  trim(): void {
+  /** The pages in view and the next ones are now these (cache keys). */
+  want(keys: ReadonlySet<string>): void {
+    this.wanted = keys;
+    if (this.dark) this.trim();
+  }
+
+  /** `entry` landed: a copy asked for before the pages went light is not kept. */
+  landed(entry: PdfEntry): void {
+    if (this.dark) this.trim();
+    else drop(entry);
+  }
+
+  /** Free the copies of pages no longer wanted, the longest ago drawn first, down to what is kept. */
+  private trim(): void {
     let bytes = this.bytes;
-    const cutoff = performance.now() - RECENT_USE_MS;
-    for (const { entry, lastUsed } of this.held()) {
-      if (bytes <= this.keep || lastUsed > cutoff) return;
+    for (const { key, entry } of this.held()) {
+      if (bytes <= this.keep) return;
+      if (this.wanted.has(key)) continue;
       bytes -= copyBytes(entry);
       drop(entry);
     }

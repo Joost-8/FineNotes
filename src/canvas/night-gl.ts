@@ -128,7 +128,10 @@ export class NightPdfPass {
       ctx.restore();
       if (gl.isContextLost()) return this.failed();
       this.failures = 0;
-      if (canvas.width * canvas.height > KEEP_PIXELS) canvas.width = canvas.height = 1;
+      if (canvas.width * canvas.height > KEEP_PIXELS) {
+        canvas.width = canvas.height = 1;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
       return "done";
     } catch {
       return this.failed();

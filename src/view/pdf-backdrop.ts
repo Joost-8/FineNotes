@@ -317,7 +317,7 @@ export class PdfBackdropCache {
   private budget: PdfMemoryBudget;
   private readonly entries: ByteLru<Cached>;
   /** The night colours of what is held, while the view shows its PDF pages dark. */
-  private readonly nights = new NightCopies(() => this.entries.values());
+  private readonly nights: NightCopies;
   /** How many times in a row each key was refused a canvas ({@link refusedCanvas}). */
   private readonly refused = new Map<string, number>();
   /** PDFs that stayed locked (cancelled, or nobody asked): a tap on their page asks again. */
@@ -367,6 +367,8 @@ export class PdfBackdropCache {
   ) {
     this.budget = budget;
     this.base = budget;
+    const low = budget.hard <= PDF_BUDGET_LOW.hard;
+    this.nights = new NightCopies(() => this.entries.values(), low);
     this.entries = new ByteLru<Cached>(budget.hard, (cached) => releasePdfEntry(cached.entry));
   }
 
@@ -549,6 +551,7 @@ export class PdfBackdropCache {
       const cached = this.entries.get(key);
       if (cached) cached.lastUsed = t;
     }
+    this.nights.want(wanted);
     const useful = (
       key: string,
       item: { path: string; page: number; area?: PdfRenderArea },
@@ -680,16 +683,22 @@ export class PdfBackdropCache {
   /**
    * The view shows its PDF pages dark (`true`) or as they are. Dark, every
    * page image drawn from now on comes with its night colours. Patches are
-   * held in the one form shown, so they are asked for again.
+   * held in the one form shown, so they are asked for again. Turning dark, so
+   * are the images of the pages not in view (`shows`): the worker has them
+   * ready sooner than this thread, which would turn each as it scrolls in,
+   * 50 ms on the iPad.
    */
-  setNight(on: boolean): void {
+  setNight(on: boolean, shows: (path: string, page: number) => boolean = () => true): void {
     if (!this.nights.set(on)) return;
     for (const job of [...this.work.values()]) if (job.area?.region) this.cancel(job);
-    this.entries.deleteWhere((cached) => cached.detail);
+    const again = on && this.usesWorker;
+    this.entries.deleteWhere(
+      ({ detail, area, path, page }) => detail || (again && !!area && !shows(path, page)),
+    );
   }
 
   /**
-   * `raster` in its night colours; made here and now if the view shows its
+   * A page image in its night colours; made here and now if the view shows its
    * pages dark and it came without. `null`: the caller turns what it paints.
    */
   nightOf(raster: PdfRaster): PageImage | null {
@@ -1045,7 +1054,7 @@ export class PdfBackdropCache {
     };
     this.entries.set(key, cached, bytesOf(entry));
     this.trim();
-    this.nights.trim();
+    this.nights.landed(entry);
     if (area) this.onReady?.(path, page, area);
     else this.onReady?.(path, page);
   }
