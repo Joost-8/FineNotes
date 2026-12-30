@@ -125,6 +125,8 @@ function groupsOf(part: PagePart, place: HomesPlace): Item[][] {
     else if (b !== undefined) tie(b, a);
   }
   for (const table of page?.tables ?? []) {
+    // A mirror is of a table on the page beside it: writing in it goes there.
+    if (table.join !== undefined) continue;
     const t = items.findIndex((item) => item.element === table);
     const frame = place.boundsOf({ ...partWith(part.pageId, []), tables: [table] });
     items.forEach(({ kind, bounds }, i) => {

@@ -135,5 +135,11 @@ describe("homeMoves", () => {
       ["s1", "tb1"],
       [],
     ]);
+    // One that only shows here, from the next page, holds nothing back.
+    const mirror = { ...table, join: "p2/tb1" };
+    expect(sheet({ strokes: [line("s1", 1050)], tables: [mirror] }, ["tb1"]).held).toEqual([
+      ["tb1"],
+      ["s1"],
+    ]);
   });
 });

@@ -15766,7 +15766,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private putBack(): void {
     const last = this.pickUp?.[this.pickUp.length - 1];
-    if (!last || !this.pickedFrom || this.beautifying || !this.history.isLatest(last)) return;
+    if (!last || !this.pickedFrom || !this.history.isLatest(last)) return;
     this.dropPickUp();
     this.selection = this.pickedFrom;
     this.pickedFrom = null;
@@ -19540,6 +19540,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const kept = this.selectionCorners;
     this.selectParts(partsOf(made.own), { kept });
     const homed = this.bringHome() !== null;
+    if (homed) {
+      this.renderDry();
+      this.syncTextBoxes();
+      this.syncSelectionOverlay();
+    }
     this.changed(homed ? undefined : partsOf(made.own).map((part) => part.pageId));
   }
 
@@ -19813,7 +19818,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // Everything on the frame is the frame's: the page below never sees it.
     event.stopPropagation();
     event.preventDefault();
-    this.putBack();
+    // A press on the frame alone does not end a Beautify under way.
+    if (!this.beautifying) this.putBack();
     const sel = this.liveSelection();
     if (
       !sel ||
