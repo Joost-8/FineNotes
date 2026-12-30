@@ -389,7 +389,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Writing guides
 
 - **Id:** `writingGuides`
-- **What:** Writing guides in More tools lays lines, a grid or dots over the page. They are never printed.
+- **What:** Writing guides in More tools lays lines, a grid or dots over the page. Tap a number to type it. Never printed.
 - **In the guide:** none
 
 ### Beautify your handwriting

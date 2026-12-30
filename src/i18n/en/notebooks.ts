@@ -1398,7 +1398,7 @@ export const notebooks = {
     "Select PDF text or a text box and tap Translate. It is translated on your device.",
   "notebooks.tips.writingGuides.title": "Writing guides",
   "notebooks.tips.writingGuides.body":
-    "Writing guides in More tools lays lines, a grid or dots over the page. They are never printed.",
+    "Writing guides in More tools lays lines, a grid or dots over the page. Tap a number to type it. Never printed.",
   "notebooks.tips.holdToolbar.title": "Hold to move tools",
   "notebooks.tips.holdToolbar.body":
     "Hold a tool and drag it along the bar or into ⋯. Hold the bar's empty space to move it to another edge.",

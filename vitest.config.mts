@@ -241,6 +241,7 @@ export default defineConfig({
         "src/canvas/turn-snap.ts",
         "src/canvas/writing-lines.ts",
         "src/model/writing-guides.ts",
+        "src/model/guide-values.ts",
         "src/canvas/writing-guides.ts",
         "src/canvas/ruled-ink.ts",
         "src/canvas/insert-space.ts",

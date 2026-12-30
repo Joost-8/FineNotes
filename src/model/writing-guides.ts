@@ -16,6 +16,7 @@ export const WRITING_GUIDES_ICON = "finenotes-writing-guides";
 
 export interface WritingGuideStyle {
   style: "lines" | "grid" | "dots";
+  /** Page px, not whole ones: 5 mm is 24.38 (#634). */
   spacing: number;
   thickness: number;
   opacity: number;
@@ -42,7 +43,7 @@ export function writingGuidesOf(raw: unknown): WritingGuideStyle {
   };
   return {
     style: o.style === "grid" || o.style === "dots" ? o.style : "lines",
-    spacing: Math.round(bounded("spacing", 8, 128)),
+    spacing: bounded("spacing", 8, 128),
     thickness: bounded("thickness", 0.5, 3),
     opacity: bounded("opacity", 0.05, 0.6),
     colorMode: o.colorMode === "custom" ? "custom" : "auto",
