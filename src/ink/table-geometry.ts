@@ -171,3 +171,16 @@ export function tappedTableBox(
   const y = place(at.y, page.height, h);
   return { from: { x, y }, to: { x: x + w, y: y + h } };
 }
+
+/** The frame a drawn table's outline (its first stroke) covers, or null when nothing was drawn. */
+export function outlineFrame(
+  parts: readonly TableStroke[],
+): { x: number; y: number; w: number; h: number } | null {
+  const pts = parts[0]?.pts;
+  if (!pts || pts.length < 9) return null;
+  const xs = pts.filter((_, i) => i % 3 === 0);
+  const ys = pts.filter((_, i) => i % 3 === 1);
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}

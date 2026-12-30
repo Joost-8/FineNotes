@@ -526,6 +526,7 @@ describe("the rows", () => {
       ["writing", "Gestures", "Lasso takes what it touches", "toggle:lassoTouches"],
       ["writing", "Gestures", "Drag to size text boxes", "toggle:textDragSize"],
       ["writing", "Stylus", "Stylus side button", "render"],
+      ["writing", "Stylus", "Side buttons that turn the page", "toggle:penPageKeys"],
       ["writing", "Stylus", "Pressure-sensitive pens", "toggle:pressureWidth"],
       ["writing", "Stylus", "(block)", "render"],
       ["writing", "Stylus", "Pencil tilt", "toggle:pencilTilt"],

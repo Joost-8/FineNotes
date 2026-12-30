@@ -112,6 +112,16 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Seen as:** side button does not erase, S Pen button not working, barrel button does nothing
 - **Settings:** `barrelButton`, `stylusButtonClick`
 
+### Pen side buttons that turn the page (Xiaomi)
+
+- **Id:** `penPageKeys`
+- **What:** A Xiaomi pen's side buttons send Page Up and Page Down, so they turn the page or go to another board. With this on they do what Stylus side button says instead, both buttons the same. A keyboard's Page Up and Page Down then do so too; the arrow keys still turn pages.
+- **Where:** Settings › Writing › Side buttons that turn the page
+- **Notes:** Android only. Off by default.
+- **Words:** xiaomi pen, redmi pen, smart pen, pen button turns page, page up, page down
+- **Seen as:** stylus button changes page, pen button switches board, stylus buttons ignore settings
+- **Settings:** `penPageKeys`, `barrelButton`, `stylusButtonClick`
+
 ### Pressure-sensitive pens
 
 - **Id:** `settingPressure`
