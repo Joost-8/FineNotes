@@ -26,6 +26,7 @@ Handwriting notebooks for any stylus, inspired by Goodnotes: Apple Pencil, Andro
 
 **Thank you, sponsors!**
 
+<a href="https://github.com/archibaldbunkerman" title="archibaldbunkerman"><img src="https://github.com/archibaldbunkerman.png?size=96" width="48" height="48" alt="archibaldbunkerman"></a>
 <a href="https://github.com/ddmckay" title="Dwight McKay"><img src="https://github.com/ddmckay.png?size=96" width="48" height="48" alt="Dwight McKay"></a>
 <a href="https://github.com/azizbek333" title="Azizbek"><img src="https://github.com/azizbek333.png?size=96" width="48" height="48" alt="Azizbek"></a>
 <a href="https://github.com/franz-rosenzweig" title="franz-rosenzweig"><img src="https://github.com/franz-rosenzweig.png?size=96" width="48" height="48" alt="franz-rosenzweig"></a>

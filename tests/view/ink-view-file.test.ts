@@ -97,7 +97,8 @@ let plugin: ReturnType<typeof fakePlugin>;
 function openView(bytesOnDisk: number | null = 100, settings: Record<string, unknown> = {}): View {
   plugin = fakePlugin(settings);
   // An empty vault: a path the note holds is found nowhere, nearby or not.
-  const app = { vault: { getAbstractFileByPath: () => null } };
+  // `read`: an empty open is read again a little later, on a slow machine within the test.
+  const app = { vault: { getAbstractFileByPath: () => null, read: () => Promise.resolve("") } };
   const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
   if (bytesOnDisk !== null) {
     (view as unknown as { file: TFile }).file = new TFile("Physics.notebook.md", bytesOnDisk);
