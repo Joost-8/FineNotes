@@ -112,6 +112,7 @@ export const TIP_HANDLERS = {
   boardsInFile: [`${SIDEBAR}#setBoard`, "src/model/board.ts#newBoardPage"],
   boardLayers: ["src/view/board-layers-host.ts#toggle", "src/view/layers-panel.ts#render"],
   joinedPages: ["src/model/joined-pages.ts#SetJoinedPages"],
+  twoPages: ["src/model/two-pages.ts#SetTwoUp", "src/canvas/page-pairs.ts#layoutPairs"],
   plainExport: [`${EXPORT}#templateSwitch`],
   pictureExport: [`${EXPORT}#formatControl`],
   pageNumbers: ["src/model/furniture.ts#SetFurniture"],

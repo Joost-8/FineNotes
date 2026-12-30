@@ -18,6 +18,7 @@ import { type InkRun, type InkTracer, inkRuns, penOptions } from "../../src/ink/
 import { PenPrediction } from "../../src/ink/predicted-tail";
 import { StrokeBuilder } from "../../src/ink/stroke-builder";
 import { ALL_INK, eraserFilterOf } from "../../src/ink/stroke-eraser";
+import { PairRoom } from "../../src/canvas/page-pairs";
 import { WHEEL_PULL_REST, layoutPages } from "../../src/canvas/page-layout";
 import { History } from "../../src/model/history";
 import { type ShortcutTable, shortcutTable, withShortcut } from "../../src/model/shortcut-bindings";
@@ -84,6 +85,8 @@ describe("freehand snapping modes", () => {
  */
 function surfaceWith(state: State): State {
   const made = {
+    pageLayout: layoutPages([]),
+    pairRoom: new PairRoom(),
     commandKeys: new CommandKeyWatch(),
     penKeys: new PenKeys(),
     boardLayers: new BoardLayers(),

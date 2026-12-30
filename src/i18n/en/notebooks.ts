@@ -713,6 +713,14 @@ export const notebooks = {
   "notebooks.noteSettings.scroll": "Scroll direction",
   "notebooks.noteSettings.vertical": "Vertical",
   "notebooks.noteSettings.horizontal": "Horizontal",
+  "notebooks.noteSettings.twoPages": "Two pages side by side",
+  "notebooks.noteSettings.twoPagesInfo":
+    "Scroll down two at a time; one on a narrow or upright screen.",
+  "notebooks.noteSettings.twoPagesJoined":
+    "Not with Join pages: joined pages stay one below the other.",
+  "notebooks.noteSettings.twoPagesAcross": "Only with Scroll direction on Vertical.",
+  "notebooks.noteSettings.firstAlone": "First page on its own",
+  "notebooks.noteSettings.firstAloneInfo": "As in a book: page 1 alone, then 2 beside 3.",
   "notebooks.noteSettings.join": "Join pages",
   "notebooks.noteSettings.joinInfo": "No gap between pages: write across the join.",
   "notebooks.noteSettings.numbers": "Page numbers",
@@ -1216,6 +1224,9 @@ export const notebooks = {
   "notebooks.tips.joinedPages.title": "Write across pages",
   "notebooks.tips.joinedPages.body":
     "In Notebook settings, Join pages removes the gap so ink runs over the join.",
+  "notebooks.tips.twoPages.title": "See two pages at once",
+  "notebooks.tips.twoPages.body":
+    "In Notebook settings, Two pages side by side shows pairs while you scroll down.",
   "notebooks.tips.pageGrid.title": "See all pages",
   "notebooks.tips.pageGrid.body":
     "In the page sidebar, tap Show all pages, then Select to move, export or delete several.",

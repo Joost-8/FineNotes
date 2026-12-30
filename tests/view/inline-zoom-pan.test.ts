@@ -9,6 +9,7 @@
  *   1x fit-width, and restores outer Markdown finger-scroll passthrough.
  */
 
+import { PairRoom } from "../../src/canvas/page-pairs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { blankPage, type InkDocument } from "../../src/model/document";
 import { KineticScroller } from "../../src/canvas/scroll-physics";
@@ -222,6 +223,7 @@ function makeInlineSurface(cssW = 900, pageW = 600, pageH = 300) {
   surface.typingField = vi.fn(() => null);
   surface.topInset = vi.fn(() => 0);
   surface.keyboardHolds = vi.fn(() => false);
+  surface.pairRoom = new PairRoom();
   surface.syncThumbs = vi.fn();
   surface.syncPaperTransform = vi.fn();
   surface.syncIndicator = vi.fn();

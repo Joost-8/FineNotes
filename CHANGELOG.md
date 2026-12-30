@@ -34,6 +34,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
 - **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
 - **Typed text can be a heading in Contents** (#633). Lasso a text box and choose Turn into › Contents heading, as you do with handwriting, or tap the list with a plus on the text bar. Its first line is filled in as the title.
+- **Two pages side by side** (discussion #635): the gear (Notebook settings) › Two pages side by side. Scroll down through pairs of pages and write on both, for big notebooks and PDFs on a wide screen. First page on its own pairs them as in a book. On a narrow screen, or one held upright, you see one page at a time.
 
 ### Changed
 

@@ -823,6 +823,17 @@ import {
 import { PullAddIndicator } from "./pull-add-indicator";
 import { scrollDirectionOf } from "../model/scroll-direction";
 import { joinedPagesOf } from "../model/joined-pages";
+import { type Pairing, pairingOf } from "../model/two-pages";
+import {
+  PairRoom,
+  currentPageInPairs,
+  dragZoomBoxInPairs,
+  pairJumpFrom,
+  pairRowOf,
+  pairScrollX,
+  pairStep,
+  pairsFitPane,
+} from "../canvas/page-pairs";
 import { type PanelFill, type SelectionAction, placePointPill } from "./selection-bar-model";
 import { selectionKind, selectionMenu } from "./selection-kind";
 import {
@@ -3996,6 +4007,7 @@ export class InkSurface {
     this.sizeScaleTimer = 0;
     window.clearTimeout(this.textClassTimer);
     this.textClassTimer = 0;
+    this.win.clearTimeout(this.typingTimer);
     window.clearTimeout(this.pasteTimer);
     this.pasteTimer = 0;
     this.stopPress();
@@ -4313,6 +4325,7 @@ export class InkSurface {
 
   /** A session shown for the first time opens as a notebook does: its first page, fitted. */
   private freshView(doc: InkDocument): void {
+    this.touchedPage = null;
     this.userZoom = 1;
     this.zoomInitialised = false;
     this.pageIndex = 0;
@@ -4480,7 +4493,7 @@ export class InkSurface {
   }
 
   /** The page being read (or `focusPage` when named) and where the pane's middle sits on it. */
-  private readingPlace(focusPage?: Page): { page: Page; y: number } | null {
+  private readingPlace(focusPage?: Page): { page: Page; x: number; y: number } | null {
     const index = focusPage ? this.doc.pages.indexOf(focusPage) : this.pageIndex;
     const page = index >= 0 ? this.doc.pages[index] : undefined;
     const box = index >= 0 ? this.pageLayout.boxes[index] : undefined;
@@ -4488,6 +4501,7 @@ export class InkSurface {
     // Anchored at the pane's middle and clamped to the page, so a scale change on the last page never drifts off it.
     return {
       page,
+      x: box.x,
       y: readingAnchorY(this.scroller.position.y, this.cssH, this.scale, box.y, box.height),
     };
   }
@@ -4508,9 +4522,12 @@ export class InkSurface {
       this.goToPage(index);
       return;
     }
-    // `layout` has already rescaled x; only the page's place in the column moved.
+    this.touchedPage = place.page.id;
+    // `layout` has already rescaled x; only the page's place in the column moved,
+    // and in rows of two the side it is on.
+    const side = this.pageLayout.pairs ? (box.x - place.x) * this.scale : 0;
     this.scroller.setPosition(
-      this.scroller.position.x,
+      this.scroller.position.x + side,
       scrollForReadingAnchor(box.y, place.y, this.scale, this.cssH),
     );
     this.syncViewport();
@@ -4820,6 +4837,10 @@ export class InkSurface {
     side: "left" | "right",
     panelWidth: number,
   ): PanelGlidePlan | null {
+    // One page a row before and two after (or the other way): laid out, then glided.
+    const width = this.cssW + (action === "open" ? -panelWidth : panelWidth);
+    const room = pairsFitPane(width, this.cssH, this.pairRoom.fits);
+    if (this.pairingWith(room) !== (this.pageLayout.pairs ?? null)) return null;
     const pos = this.scroller.position;
     return planPanelGlide({
       action,
@@ -4989,6 +5010,7 @@ export class InkSurface {
   /** Reset zoom to the whole page and scroll back to the top ("fit / reset"). */
   resetView(): void {
     this.pinch = null;
+    this.touchedPage = null;
     this.zoomAnim = null;
     this.rowSettle = null;
     this.userZoom = this.minZoom;
@@ -5178,6 +5200,7 @@ export class InkSurface {
       this.leaveBoard();
       animate = false;
     }
+    this.touchedPage = target?.id ?? null;
     const row = this.direction === "horizontal";
     // Zoomed in, a row lands on the page's top-left corner at the same zoom;
     // centring it would only show its middle.
@@ -5193,8 +5216,8 @@ export class InkSurface {
       this.requestFrame();
       return;
     }
-    const plan = planPageJump(this.pageIndex, clamped, animate);
-    const x = row ? this.rowX(clamped) : this.scroller.position.x;
+    const plan = planPageJump(this.jumpFrom(clamped), clamped, animate);
+    const x = row ? this.rowX(clamped) : this.columnX(clamped);
     const y = row ? this.rowY(clamped) : scrollTopForPage(this.pageLayout, clamped) * this.scale;
     // Keys, Present, the sidebar: a page of another shape fits as it arrives.
     const fitted = plan.kind === "glide" && row && this.turnToFit(clamped);
@@ -5264,10 +5287,11 @@ export class InkSurface {
       this.goToPage(clamped, animate);
       return;
     }
-    const plan = planPageJump(this.pageIndex, clamped, animate);
+    const plan = planPageJump(this.jumpFrom(clamped), clamped, animate);
     const lead = SECTION_LEAD_PX / this.scale;
     const top = Math.max(0, box.y + Math.max(0, y) - lead) * this.scale;
-    const x = this.scroller.position.x;
+    const x = this.columnX(clamped);
+    this.touchedPage = box.id;
     if (plan.kind === "glide") this.scroller.glideTo(x, top, now(), plan.durationMs);
     else {
       this.scroller.setPosition(x, top);
@@ -5276,6 +5300,17 @@ export class InkSurface {
     this.syncViewport();
     this.flashChrome();
     this.requestFrame();
+  }
+
+  /** Pages down: the scroll x that shows page `index` (`page-pairs.ts`); one a row, x stays. */
+  private columnX(index: number): number {
+    const { x } = this.scroller.position;
+    return pairScrollX(this.pageLayout, this.pageIndex, index, this.scale, this.cssW, x);
+  }
+
+  /** The page a jump to page `index` counts from: a row of two is one step. */
+  private jumpFrom(index: number): number {
+    return pairJumpFrom(this.pageLayout, this.pageIndex, index);
   }
 
   /** The scroll x that centres page `index` of a row in the pane. */
@@ -5350,7 +5385,10 @@ export class InkSurface {
    */
   private pageStep(step: -1 | 1): number {
     if (isBoard(this.doc)) return this.pageIndex + step;
-    return pageStepFrom(this.doc.pages, this.pageIndex, step, this.stepFilter()?.by);
+    const by = this.stepFilter()?.by;
+    const next = (index: number): number => pageStepFrom(this.doc.pages, index, step, by);
+    if (!this.pageLayout.pairs) return next(this.pageIndex);
+    return pairStep(this.pageLayout, this.pageIndex, this.paneAcross(), next);
   }
 
   /** Whether an add-page control should be enabled (see `onAddPageRequested`). */
@@ -5884,6 +5922,8 @@ export class InkSurface {
   private pressEnded(): void {
     this.pressing = false;
     this.strokeRect = null;
+    // The page written on may be the other one of the two in view.
+    if (this.pageLayout.pairs) this.updatePageIndicator();
     const tool = this.pendingHeldTool;
     if (tool) this.switchHeldTool(tool);
   }
@@ -6285,12 +6325,22 @@ export class InkSurface {
         ? this.rowPointAt(this.cssW / 2, this.cssH / 2)
         : null;
     const zoomedIn = this.zoomInitialised && !this.atZoomFloor;
+    const typing = this.pairRoom.held || pairingOf(this.doc) ? this.keyboardHolds() : false;
+    const pairs = this.pairingWith(this.pairRoom.measure(cssW, cssH, typing, topShift !== 0));
+    if (typing) this.relayoutAfterTyping();
+    const repaired = this.zoomInitialised && pairs !== (this.pageLayout.pairs ?? null);
+    // One page a row or two, for a pane of another shape: zoomed in, the spot
+    // in the middle stays; otherwise the page being read is fitted afresh.
+    const pairSpot =
+      repaired && zoomedIn && !this.pinch && (cssW !== this.cssW || cssH !== this.cssH)
+        ? this.spotOnPage(this.pageIndex)
+        : null;
     this.cssW = cssW;
     this.cssH = cssH;
     this.ruler?.fitPane();
 
     const direction = scrollDirectionOf(this.doc);
-    const turned = direction !== this.direction;
+    const turned = direction !== this.direction || (repaired && !pairSpot);
     // The page being read stays the page being read when the pages turn.
     const reading = this.pageIndex;
     // And the spot being read stays at the top of the view when the scale
@@ -6299,7 +6349,8 @@ export class InkSurface {
     // somewhere else in the notebook, pages away when zoomed in.
     const priorScale = this.scale;
     const priorAt = this.scroller.position;
-    const anchored = this.zoomInitialised && !turned && direction === "vertical" && !this.pinch;
+    const anchored =
+      this.zoomInitialised && !turned && !repaired && direction === "vertical" && !this.pinch;
     this.direction = direction;
     const joined = joinedPagesOf(this.doc);
     // Mirrors leave the index while the pages are joined, and join it apart.
@@ -6311,6 +6362,7 @@ export class InkSurface {
     this.pageLayout = layoutNotebook(this.doc.pages, {
       direction,
       joined,
+      pairs,
       ...(inline ? { marginX: 0, marginY: 0 } : {}),
     });
     renderer.setLayout(this.pageLayout);
@@ -6346,6 +6398,10 @@ export class InkSurface {
         this.userZoom = this.clampZoom(zoomKeepingScale(priorScale, this.baseScale, this.minZoom));
       }
     }
+    if (pairSpot && priorScale > 0) {
+      this.zoomAnim = null;
+      this.userZoom = this.clampZoom(zoomKeepingScale(priorScale, this.baseScale, this.minZoom));
+    }
     if (direction === "horizontal") {
       // One page per screen, as GoodNotes: now the floor is known, space the
       // pages so a centred page's neighbours sit just off the pane. The gap
@@ -6371,12 +6427,12 @@ export class InkSurface {
         offsetAfterTopShift(at.y, topShift, this.scroller.bounds.minY),
       );
     }
-    const rowSpot =
-      rowAnchor && !turned && !this.atZoomFloor ? this.pageLayout.boxes[rowAnchor.index] : null;
-    if (rowAnchor && rowSpot) {
+    const spot = pairSpot ?? (rowAnchor && !turned && !this.atZoomFloor ? rowAnchor : null);
+    const spotBox = spot && this.pageLayout.boxes[spot.index];
+    if (spot && spotBox) {
       this.scroller.setPosition(
-        (rowSpot.x + rowAnchor.local.x) * scale - cssW / 2,
-        (rowSpot.y + rowAnchor.local.y) * scale - cssH / 2,
+        (spotBox.x + spot.local.x) * scale - cssW / 2,
+        (spotBox.y + spot.local.y) * scale - cssH / 2,
       );
     }
     if (turned) {
@@ -6390,6 +6446,58 @@ export class InkSurface {
       this.scroller.setPosition(this.rowX(this.pageIndex), this.rowY(this.pageIndex));
     }
     this.layoutTail(cssW, cssH);
+  }
+
+  /** Whether the pane has room for two pages side by side. */
+  private readonly pairRoom = new PairRoom();
+
+  /** How the pages pair up side by side (`model/two-pages`), given `room` for it; null for one a row. */
+  private pairingWith(room: boolean): Pairing | null {
+    return room && !this.inlineEmbedded && !this.inlineWidthLocked ? pairingOf(this.doc) : null;
+  }
+
+  private typingTimer = 0;
+
+  /** A dialog's field says nothing when typing ends, and the pane may keep its size: look. */
+  private relayoutAfterTyping(): void {
+    this.win.clearTimeout(this.typingTimer);
+    this.typingTimer = this.win.setTimeout(() => {
+      if (!this.renderer) return;
+      if (this.keyboardHolds()) this.relayoutAfterTyping();
+      else this.scheduleRelayout();
+    }, TEXT_CLASS_POLL_MS);
+  }
+
+  /** The pages in view beside page `id`, by id, itself included. */
+  pagesBeside(id: string): string[] {
+    return pairRowOf(this.pageLayout, id);
+  }
+
+  /** The point of page `index` (page px, on it or beside it) in the middle of the pane. */
+  private spotOnPage(index: number): { index: number; local: { x: number; y: number } } | null {
+    const box = this.pageLayout.boxes[index];
+    const { left, right } = this.paneAcross();
+    const y = this.viewport.scrollY + this.cssH / 2 / this.unitScale;
+    return box ? { index, local: this.toPage(box, { x: (left + right) / 2, y }) } : null;
+  }
+
+  /** The pane's left and right edge, layout px. */
+  private paneAcross(): { left: number; right: number } {
+    const left = -this.offsetX / this.unitScale;
+    return { left, right: left + this.cssW / this.unitScale };
+  }
+
+  /**
+   * The page last written on, tapped or gone to, by id: with two pages in view
+   * side by side it is the one being read (`currentPageInPairs`).
+   */
+  private touchedPage: string | null = null;
+
+  /** The pen or a finger came down at a layout point. */
+  private touchPage(at: { x: number; y: number }): void {
+    if (this.pageLayout.pairs) {
+      this.touchedPage = boxAtPoint(this.pageLayout, at.x, at.y)?.id ?? this.touchedPage;
+    }
   }
 
   /** The backdrop painter's caches are sized to the screen in device px (#298). */
@@ -7014,7 +7122,14 @@ export class InkSurface {
       index = currentPageIndexInRow(this.pageLayout, left, left + this.cssW / scale);
     } else {
       const top = this.viewport.scrollY;
-      index = currentPageIndex(this.pageLayout, top, top + this.cssH / scale);
+      const bottom = top + this.cssH / scale;
+      index = this.pageLayout.pairs
+        ? currentPageInPairs(
+            this.pageLayout,
+            { ...this.paneAcross(), top, bottom },
+            this.touchedPage,
+          )
+        : currentPageIndex(this.pageLayout, top, bottom);
     }
     // A PDF's tab counts slides (`fixedPages`).
     const counted = { page: total > 0 ? index + 1 : 0, total };
@@ -9777,6 +9892,7 @@ export class InkSurface {
   private penStart(sample: PointerSample, press: PressInput): void {
     this.pressing = true;
     this.penT = sample.t ?? now();
+    this.touchPage(sample);
     this.prediction.clear(); // a lasso's or eraser's last guesses must not reach a Zoom box stroke
     this.callbacks.onPen?.(true);
     this.pressTool = this.pressOverrideOf(press);
@@ -11362,6 +11478,7 @@ export class InkSurface {
       0,
       boxes.findIndex((b) => b.id === pageId),
     );
+    if (this.pageLayout.pairs) return dragZoomBoxInPairs(this.pageLayout, start, dx, dy, index);
     const pages = boxes.map((b) => ({ width: b.width, height: b.height }));
     return dragZoomBoxAcrossPages(start, dx, dy, pages, index);
   }
@@ -22173,6 +22290,10 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    */
   private onFingerTap(clientX: number, clientY: number, contact = 0): void {
     if (this.lasso || this.imageDrag || this.groupDrag) return;
+    if (this.pageLayout.pairs) {
+      this.touchPage(this.toLayout(clientX, clientY));
+      this.updatePageIndicator();
+    }
     if (this.stickyPlace && this.placeStickyAt(clientX, clientY)) return;
     if (this.fingerOpensFoldedNote(clientX, clientY)) return;
     // A second tap close after one that did nothing: a double tap (`fingerAction`).
@@ -24153,6 +24274,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return (
       (!isBoard(this.doc) && scrollDirectionOf(this.doc) !== this.direction) ||
       (!isBoard(this.doc) && joinedPagesOf(this.doc) !== this.joined) ||
+      (!this.board && this.pairingWith(this.pairRoom.fits) !== (this.pageLayout.pairs ?? null)) ||
       this.pageLayout.boxes.length !== this.doc.pages.length ||
       (isBoard(this.doc) || this.showsBoardPage()) !== this.board ||
       // A board file's boards moved (discussion #160): each box follows its board.

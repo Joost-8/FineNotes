@@ -4,6 +4,7 @@
  * (`layoutStale`), so the page's box follows its size instead of keeping the
  * old one on screen (the page stayed wide after Undo on the iPad).
  */
+import { PairRoom } from "../../src/canvas/page-pairs";
 import { describe, expect, it, vi } from "vitest";
 import { emptyDocument } from "../../src/model/document";
 import { History } from "../../src/model/history";
@@ -34,6 +35,7 @@ describe("A margin on the surface", () => {
       board: false,
       direction: "vertical",
       joined: false,
+      pairRoom: new PairRoom(),
       pageLayout: layoutPages(doc.pages),
     }) as Record<string, unknown>;
     const width = doc.pages[0].geometry.width;

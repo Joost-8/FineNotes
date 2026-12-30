@@ -1381,7 +1381,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Notebook settings (gear) and update notice",
     words:
       "settings, gear, notebook settings, update available, new version, rename notebook, notebook info, page count, created date",
-    what: 'The gear opens Notebook settings (Board settings / Page settings): rename, page count, created/edited dates, folder, and the rows Scroll direction, Join pages, Page numbers, Header, Read-only, Simple look, and "All FineNotes settings".',
+    what: 'The gear opens Notebook settings (Board settings / Page settings): rename, page count, created/edited dates, folder, and the rows Scroll direction, Two pages side by side, Join pages, Page numbers, Header, Read-only, Simple look, and "All FineNotes settings".',
     where: "Toolbar › Notebook settings (the gear, at the end of the bar).",
     settings: ["checkForUpdates", "updateReminders", "simpleLook"],
   },
@@ -2934,11 +2934,20 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "scrollDirection",
     area: "notebooks",
     title: "Scroll direction (vertical or horizontal pages)",
-    words:
-      "scroll direction, horizontal, vertical, swipe pages, page by page, side by side, book mode, pages across",
+    words: "scroll direction, horizontal, vertical, swipe pages, page by page, pages across",
     what: "Vertical (pages one under another) or Horizontal (pages side by side, a swipe turns them), per notebook. New notebooks start the way you last chose.",
     where: "gear (Notebook settings) › Scroll direction",
     settings: ["lastNotebookChoices"],
+  },
+  {
+    id: "twoPages",
+    area: "notebooks",
+    title: "Two pages side by side (rows of two while scrolling down)",
+    words:
+      "two pages, two-page view, side by side, spread, facing pages, book mode, dual page, wide screen",
+    what: "Shows the pages in rows of two while you scroll down; you can write on both. On a screen that is narrow or held upright it shows one page a row. First page on its own pairs the pages as in a book: 1 alone, then 2 beside 3; a notebook with a cover starts that way. Not together with Join pages or horizontal scrolling. Set per notebook.",
+    where: "gear (Notebook settings) › Two pages side by side",
+    feature: "twoPages",
   },
   {
     id: "joinedPages",
