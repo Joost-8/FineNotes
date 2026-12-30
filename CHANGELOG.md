@@ -37,6 +37,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Changed
 
 - **Writing guides at an exact size** (discussion #634). Tap the number beside Spacing, Thickness or Opacity and type it, so squares can be exactly 5.0 mm. The spacing slider now goes by tenths of a millimetre.
+- **Full screen on an Android tablet hides the clock and battery too** (discussion #612). They come back when you leave full screen or the notebook; Settings › General › Hide the status bar keeps them. Android's navigation bar stays, since Obsidian gives a plugin no way to hide it.
 - **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
 - **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
@@ -47,6 +48,9 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **A Xiaomi pen's side buttons can do what you choose** (discussion #612), instead of turning the page or going to another board. Its buttons send Page Up and Page Down, so turn on Settings › Writing › Side buttons that turn the page (Android). A keyboard's Page keys then act as the pen's buttons too; the arrows still turn pages.
+- **Back on Home goes to the folder you came from** (discussion #612), with Android's back gesture, the back arrow or a mouse's back button. At the top of Home it leaves, as before.
+- **A tap with the table tool on a table picks that table up** with the lasso, with Edit table in its bar, instead of putting a second one on top (discussion #612). Dragging still draws a new one anywhere.
 - **A large whiteboard with dots shows its ink again** (#618). Once a dotted board had grown to about four metres a side, its dots and handwriting stopped showing, though they were still in the file. Opening, zooming and moving around on every dotted board is much faster too.
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
 - **Typed text no longer shows through where two cover tapes overlap.**

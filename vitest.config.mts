@@ -333,6 +333,8 @@ export default defineConfig({
         "src/input/last-pointer.ts",
         "src/model/paste-spot.ts",
         "src/input/stylus-click.ts",
+        "src/input/pen-keys.ts",
+        "src/view/home-history.ts",
         "src/input/stylus-select-bridge.ts",
         "src/input/hover-erase.ts",
         "src/input/finger-gesture.ts",

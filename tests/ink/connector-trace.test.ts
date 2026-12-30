@@ -4,6 +4,7 @@ import {
   splinePoints,
   traceCurve,
   traceElbow,
+  tracedArrow,
   type Pt,
 } from "../../src/ink/connector-edit";
 
@@ -219,5 +220,31 @@ describe("traceCurve", () => {
       { x: 10, y: 0 },
       { x: 10, y: 10 },
     ]);
+  });
+});
+
+describe("tracedArrow", () => {
+  const L = [
+    { x: 0, y: 0 },
+    { x: 200, y: 0 },
+    { x: 200, y: 150 },
+  ];
+  it("makes an elbow of the runs drawn, with rounded corners", () => {
+    const arrow = tracedArrow({ preset: "elbow", trail: trail(L), origin: L[0], to: L[2] }, 1, 0.5);
+    expect(arrow).toMatchObject({ shape: "path", radius: 14 });
+    expect(arrow!.pts).toHaveLength(9);
+  });
+  it("makes a curve of a bow, and nothing of a straight line", () => {
+    const bow = Array.from({ length: 40 }, (_, i) => ({
+      x: i * 5,
+      y: 60 * Math.sin((i / 39) * Math.PI),
+    }));
+    const curve = tracedArrow({ preset: "curve", trail: bow, origin: bow[0], to: bow[39] }, 1, 0.5);
+    expect(curve?.shape).toBe("path");
+    expect(curve?.radius).toBeUndefined();
+    const flat = bow.map((p) => ({ x: p.x, y: 0 }));
+    expect(
+      tracedArrow({ preset: "curve", trail: flat, origin: flat[0], to: flat[39] }, 1, 0.5),
+    ).toBeNull();
   });
 });
