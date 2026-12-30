@@ -33,6 +33,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Fill a circle, oval or box with cover tape** (discussion #612). Draw it with freehand tape and hold the pen still at the end, as you do for the pen's shapes: all of it is covered. Lift without holding and it stays the tape you drew.
 - **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
 - **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
+- **Typed text can be a heading in Contents** (#633). Lasso a text box and choose Turn into › Contents heading, as you do with handwriting, or tap the list with a plus on the text bar. Its first line is filled in as the title.
 
 ### Changed
 
@@ -48,6 +49,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **"New notebooks go in" counts on Home too** (#632). What you make at the top of Home (a notebook, note, board, PDF, image or import) goes in that folder instead of the vault's root, and so do the Notebooks sidebar's button and an obsidian://finenotes link that names no folder. Inside a folder on Home, that folder still wins.
 - **A Xiaomi pen's side buttons can do what you choose** (discussion #612), instead of turning the page or going to another board. Its buttons send Page Up and Page Down, so turn on Settings › Writing › Side buttons that turn the page (Android). A keyboard's Page keys then act as the pen's buttons too; the arrows still turn pages.
 - **Back on Home goes to the folder you came from** (discussion #612), with Android's back gesture, the back arrow or a mouse's back button. At the top of Home it leaves, as before.
 - **A tap with the table tool on a table picks that table up** with the lasso, with Edit table in its bar, instead of putting a second one on top (discussion #612). Dragging still draws a new one anywhere.

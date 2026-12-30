@@ -1227,7 +1227,7 @@ export const notebooks = {
     "In a page's menu in the sidebar, Add page tab puts a tab on the notebook's edge that opens it.",
   "notebooks.tips.contentsHeading.title": "Headings into Contents",
   "notebooks.tips.contentsHeading.body":
-    "Lasso a handwritten heading, choose Turn into, then Contents heading to list it in Contents.",
+    "Lasso a heading, written or typed, choose Turn into, then Contents heading to list it in Contents.",
   "notebooks.tips.inkTask.title": "Handwriting into tasks",
   "notebooks.tips.inkTask.body":
     "Lasso what you wrote and choose Turn into, then Task. A box appears beside it to tick.",

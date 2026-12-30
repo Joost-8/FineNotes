@@ -11,6 +11,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LibraryHost } from "../../src/view/library-view";
 import {
   type FakeCommand,
   MarkdownView,
@@ -539,6 +540,109 @@ describe("New notebook, never inside another notebook's own folder (#43)", () =>
     expect((await inner().createNotebook("Plain", board, "MVKN90"))?.path).toBe(
       "MVKN90/Plain/Plain.notebook.md",
     );
+  });
+});
+
+/** Home, the sidebar and links, down to the folder something lands in (FineNotes#632). */
+describe('"New notebooks go in", from Home', () => {
+  const HOME_KINDS = [
+    "New notebook",
+    "New note",
+    "New board",
+    "Add image",
+    "Import notebook (beta)…",
+    "PDF",
+  ] as const;
+
+  /** A note in Lectures was open last: Home must not take its folder. */
+  function openLast(path: string): void {
+    const file = new TFile(path);
+    file.parent = new TFolder(path.slice(0, path.lastIndexOf("/")));
+    (app.workspace as unknown as { getActiveFile: () => TFile }).getActiveFile = () => file;
+  }
+
+  /** The folder each kind goes in, asked for the way Home's New menu asks. */
+  async function landsIn(kind: (typeof HOME_KINDS)[number], shown: string): Promise<string> {
+    const factory = registered.views.get("finenotes-library") as (leaf: unknown) => unknown;
+    const { host } = factory(new WorkspaceLeaf(app)) as { host: LibraryHost };
+    const inner = plugin as unknown as {
+      createNotebookFromImage(...args: unknown[]): Promise<void>;
+      createNotebookFromPdfBytes(...args: unknown[]): Promise<unknown>;
+    };
+    const dialogs: string[] = [];
+    const open = vi.spyOn(NewNotebookModal.prototype, "open").mockImplementation(function (
+      this: InstanceType<typeof NewNotebookModal>,
+    ) {
+      dialogs.push((this as unknown as { folder: string }).folder);
+    });
+    const pdf = vi.spyOn(inner, "createNotebookFromPdfBytes").mockResolvedValue(null);
+    const image = vi.spyOn(inner, "createNotebookFromImage").mockResolvedValue();
+    const { created } = app.vault as unknown as { created: { path: string }[] };
+    hooks.imports.length = 0;
+    try {
+      const file = new File([], "Scan");
+      if (kind === "New notebook") host.newNotebook(shown);
+      else if (kind === "New board") host.newBoard(shown);
+      else if (kind === "New note") host.newNote(shown);
+      else if (kind === "Add image") host.importImage(file, shown);
+      else if (kind === "PDF") host.importPdf({ kind: "file", file }, shown);
+      else host.importFromApp(shown);
+      await flush();
+      if (kind === "New note") return created[0].path.split("/").slice(0, -1).join("/");
+      if (kind === "PDF") return pdf.mock.calls[0][2] as string;
+      if (kind === "Add image") return image.mock.calls[0][1] as string;
+      return kind === "Import notebook (beta)…" ? hooks.imports[0].folder : dialogs[0];
+    } finally {
+      for (const spy of [open, pdf, image]) spy.mockRestore();
+    }
+  }
+
+  it.each(HOME_KINDS)("%s at the top of Home goes in the setting's folder", async (kind) => {
+    await load({ newNotebookFolder: "School/Notebooks" });
+    openLast("Lectures/Week 1.md");
+    expect(await landsIn(kind, "")).toBe("School/Notebooks");
+  });
+
+  it.each(HOME_KINDS)("%s in a folder on Home stays in that folder", async (kind) => {
+    await load({ newNotebookFolder: "School/Notebooks" });
+    openLast("Lectures/Week 1.md");
+    expect(await landsIn(kind, "Work")).toBe("Work");
+  });
+
+  it.each(HOME_KINDS)("%s at the top of Home, setting empty, goes in the root", async (kind) => {
+    await load();
+    openLast("Lectures/Week 1.md");
+    expect(await landsIn(kind, "")).toBe("");
+  });
+
+  it("the sidebar's button and a link naming no folder follow the setting too", async () => {
+    await load({ newNotebookFolder: "School/Notebooks", lastSeenVersion: VERSION });
+    const dialogs: string[] = [];
+    const open = vi.spyOn(NewNotebookModal.prototype, "open").mockImplementation(function (
+      this: InstanceType<typeof NewNotebookModal>,
+    ) {
+      dialogs.push((this as unknown as { folder: string }).folder);
+    });
+    const factory = registered.views.get("finenotes-notebooks") as (leaf: unknown) => unknown;
+    const { host } = factory(new WorkspaceLeaf(app)) as { host: { newNotebook(): void } };
+    host.newNotebook();
+    registered.protocolHandlers.get("finenotes")?.({ action: "finenotes", do: "new" });
+    app.workspace.fireLayoutReady();
+    await flush();
+    open.mockRestore();
+    expect(dialogs).toEqual(["School/Notebooks", "School/Notebooks"]);
+  });
+
+  it("the root chosen on purpose stays the root", async () => {
+    await load({ newNotebookFolder: "School/Notebooks" });
+    hooks.imports.length = 0;
+    // The file explorer's right-click at the root, or the dialog's folder chip.
+    plugin.openImportNotebook("");
+    plugin.openImportNotebook();
+    expect(hooks.imports.map((i) => i.folder)).toEqual(["", "School/Notebooks"]);
+    await plugin.createTextNote("");
+    const { created } = app.vault as unknown as { created: { path: string }[] };
+    expect(created[0].path).not.toContain("/");
   });
 });
 

@@ -630,7 +630,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Headings into Contents
 
 - **Id:** `contentsHeading`
-- **What:** Lasso a handwritten heading, choose Turn into, then Contents heading to list it in Contents.
+- **What:** Lasso a heading, written or typed, choose Turn into, then Contents heading to list it in Contents.
 - **In the guide:** `moreContentsTitle`, `contentsHeading`, `contents`
 
 ### Tabs on the edge

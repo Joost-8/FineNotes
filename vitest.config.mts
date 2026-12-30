@@ -189,6 +189,7 @@ export default defineConfig({
         "src/canvas/text-pick.ts",
         "src/canvas/pdf-links.ts",
         "src/canvas/text-layout.ts",
+        "src/canvas/text-heading.ts",
         "src/canvas/markdown-layout.ts",
         "src/model/markdown-text.ts",
         "src/model/markdown-detect.ts",
