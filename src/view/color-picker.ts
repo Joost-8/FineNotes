@@ -39,6 +39,13 @@ import {
 export interface ColorPickerOptions {
   /** The colour chosen now; `null` for none (a box without fill). */
   current: string | null;
+  /** The colours offered in place of the common ones (a table's fills). */
+  common?: readonly string[];
+  /**
+   * What a colour becomes where it is used (a table's soft fill): swatches
+   * and the mixer's preview are drawn so. What is picked is the colour.
+   */
+  tint?: (color: string) => string;
   /** Offer "none" first (a text box's fill). */
   allowNone?: boolean;
   /** Colours to offer after the common ones (e.g. soft fills, the user's own palette). */
@@ -90,7 +97,7 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
   noFocus(body);
 
   const tap = options.tap ?? clickTap;
-  const shown = options.shown ?? ((color: string) => color);
+  const shown = options.tint ?? options.shown ?? ((color: string) => color);
   // Everything the custom colour replaces while it shows.
   const presets: HTMLElement[] = [];
   const offered: string[] = [];
@@ -117,7 +124,7 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
     none.setAttribute("aria-label", t("toolbar.color.none"));
     none.setAttribute("title", t("toolbar.color.none"));
   }
-  for (const color of [...COMMON_COLORS, ...(options.extra ?? [])]) {
+  for (const color of [...(options.common ?? COMMON_COLORS), ...(options.extra ?? [])]) {
     if (options.allowNone && color === "#6c757d") continue;
     const hex = parseHexColor(color);
     if (!hex || offered.includes(hex)) continue;
@@ -169,6 +176,7 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
     tap,
     () => open(false),
     options.onEyedropper,
+    options.tint,
   );
   open(options.customOpen === true);
   // Dark pages draw ink in another shade than the one picked: said once, where
@@ -185,7 +193,8 @@ export function renderColorPicker(body: HTMLElement, options: ColorPickerOptions
  * `onBack`, a button back to the common colours), the saturation-by-
  * brightness square, the hue slider, the hex value, and a button showing the
  * colour that hands it to `onUse`. With `onEyedropper`, an eyedropper in
- * the title row picks from the page instead.
+ * the title row picks from the page instead. `tint`: what the colour
+ * becomes where it is used, for the preview.
  */
 export function renderColorMixer(
   mixer: HTMLElement,
@@ -194,6 +203,7 @@ export function renderColorMixer(
   tap: TapBinder = clickTap,
   onBack?: () => void,
   onEyedropper?: () => void,
+  tint: (color: string) => string = (color) => color,
 ): void {
   mixer.addClass("goodobsidian-color-mixer");
   noFocus(mixer);
@@ -269,9 +279,10 @@ export function renderColorMixer(
     hueTrack.setAttribute("aria-valuenow", String(hue));
     // The thumb holds the pure hue; the preview is the colour itself.
     hueDot.setCssStyles({ background: rgbToHex(hsvToRgb({ h: hsv.h, s: 1, v: 1 })) });
-    preview.setCssStyles({ background: hex });
+    const used = tint(hex);
+    preview.setCssStyles({ background: used });
     // The "+" over it, dark or white, whichever reads on the colour.
-    use.setCssStyles({ color: contrastMark(hex) });
+    use.setCssStyles({ color: contrastMark(used) });
     hexLabel.setText(hex.slice(1).toUpperCase());
   };
   tap(use, () => onUse(rgbToHex(hsvToRgb(hsv))));

@@ -533,6 +533,7 @@ describe("the rows", () => {
       ["writing", "Colours", "Custom colors", "render"],
       ["pages", "Paper", "Page appearance", "dropdown:pageAppearance"],
       ["pages", "Paper", "Paper width", "render"],
+      ["pages", "Paper", "Play GIFs", "toggle:playGifs"],
       ["pages", "New notebooks", "New notebooks go in", "render"],
       ["pages", "New notebooks", "Each notebook gets its own folder", "toggle:notebookOwnFolder"],
       ["pages", "New notebooks", "Ask where to put a shared PDF", "toggle:promptForSharedPdfs"],

@@ -19,14 +19,14 @@
 
 import { layoutMarkdownBox } from "../canvas/markdown-layout";
 import { markdownFont, markdownMeasure } from "../canvas/markdown-paint";
-import { cellFill, cellStyle, layoutTable } from "../canvas/table-layout";
+import { cellStyle, fillRuns, layoutTable } from "../canvas/table-layout";
 import {
   type TextBoxLayout,
   baselineOffset,
   canvasFont,
   layoutTextBox,
 } from "../canvas/text-layout";
-import { isTape, tapePolygon } from "../model/cover-tape";
+import { isTape, tapeContains } from "../model/cover-tape";
 import type { ImageElement, Page, TableElement, TextBoxElement } from "../model/document";
 import { paintLayers } from "../model/layers";
 import { externalUrl, isExternalTarget } from "../model/links";
@@ -103,7 +103,7 @@ interface Block {
 }
 
 /** The page's pieces in paint order: text, or something opaque over what came before. */
-type Piece = { block: Block } | { cover: Pt[] };
+type Piece = { block: Block } | { cover: Pt[] | ((p: Pt) => boolean) };
 
 /** The web address a link opens in a PDF reader, or null when it is not one it should. */
 export function linkUrl(target: string): string | null {
@@ -363,9 +363,14 @@ function tablePieces(widths: CharWidths, table: TableElement): Piece[] {
     const font = canvasFont({ ...cellStyle(table, 1), bold }, table.fontSize);
     return (text) => widths.width(text, font);
   });
-  const { x, w, colX, colW, rowY, rowH } = layout;
+  const { colX, colW, rowY, rowH } = layout;
   const fills = rowY.flatMap((y, r): Piece[] =>
-    isOpaque(cellFill(table, r)) ? [{ cover: cornersOf(IDENTITY, x, y, w, rowH[r]) }] : [],
+    fillRuns(table, r)
+      .filter((run) => run.fills.some(isOpaque))
+      .map(({ from, to }) => {
+        const w = colX[to] + colW[to] - colX[from];
+        return { cover: cornersOf(IDENTITY, colX[from], y, w, rowH[r]) };
+      }),
   );
   const cells = layout.cells.flatMap((row, r) =>
     row.map((cell, c): Piece => {
@@ -409,8 +414,9 @@ function piecesOf(page: Page, ctx: TextContext): Piece[] {
     if (!noteOfText(page, box)) out.push(...boxPieces(widths, box, IDENTITY, null));
   }
   for (const stroke of page.strokes) {
-    const cover = isTape(stroke) ? tapePolygon(stroke.pts, stroke.size) : null;
-    if (cover) out.push({ cover });
+    // Asked of the tape itself: the outline of one that runs over itself (a
+    // rubbed area, a filled circle) folds, and leaves holes in its middle.
+    if (isTape(stroke)) out.push({ cover: (p) => tapeContains(stroke, p.x, p.y) });
   }
   return out;
 }
@@ -463,7 +469,7 @@ export function pageTextLayer(page: Page, ctx: TextContext): TextLayer {
         placed.filter(({ glyph, x: left }) => {
           const middle = line.baseline - line.size * LETTER_MIDDLE;
           const p = applyAffine(toPage, left + glyph.width / 2, middle);
-          const covered = covers.some((c) => inside(c, p));
+          const covered = covers.some((c) => (typeof c === "function" ? c(p) : inside(c, p)));
           if (covered && glyph.target !== undefined) hidden.add(glyph.target);
           return !covered && clips.every((c) => inside(c, p));
         }),

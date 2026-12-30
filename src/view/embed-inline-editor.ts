@@ -29,6 +29,7 @@ import {
 } from "../model/handwrite-paper";
 import { resolveAttachmentFolder } from "../model/attachment-folders";
 import { newImageElement, placeImageBox } from "../model/images";
+import { clearOfPictures } from "../model/paste-spot";
 import { addSavedPen, samePen, savedPensOf } from "../model/saved-pens";
 import { type Backdrop, type InkDocument, type Page } from "../model/document";
 import { dotClockOf } from "../model/dot-ids";
@@ -709,6 +710,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
             }
           });
         },
+        // No second question: the list's own button says what goes.
+        clearChoice: () => this.surface?.clearChoice() ?? null,
+        onClearKinds: (pageId, kinds) => {
+          this.surface?.clearKinds(pageId, kinds);
+          this.syncUndoRedo();
+        },
         onOnlyStylusMode: (on) => {
           void plugin.setOnlyStylusMode(on);
           this.showOnlyStylus(on);
@@ -846,6 +853,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,
         straightenHighlighter: () => plugin.settings.straightHighlighter !== false,
+        playGifs: () => plugin.settings.playGifs !== false,
         highlighterSnapsToText: () => plugin.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(plugin.settings.highlighterTip),
         onCopyImage: (image) => copyPictureToSystemClipboard(app, image),
@@ -1294,7 +1302,10 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     handle.addEventListener("pointercancel", onUp);
   }
 
-  private async pastePicture(file: File, at?: { x: number; y: number }): Promise<void> {
+  private async pastePicture(
+    file: File,
+    at?: { x: number; y: number; near?: number },
+  ): Promise<void> {
     const surface = this.surface;
     const doc = this.doc;
     const page = doc?.pages[0];
@@ -1316,7 +1327,12 @@ export class EmbedInlineEditor implements InlineEditorHandle {
       const image = newImageElement(
         doc,
         attachment.path,
-        placeImageBox(prepared, page.geometry, region),
+        clearOfPictures(
+          placeImageBox(prepared, page.geometry, region),
+          page.images,
+          page.geometry,
+          at?.near,
+        ),
       );
       surface.applyCommand(new InsertImage(page.id, image));
       surface.selectImage(page.id, image.id);

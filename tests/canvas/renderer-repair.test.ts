@@ -84,6 +84,15 @@ function linesOf(name: string): string[] {
   return log.lines.filter((l) => l.startsWith(`${name} `));
 }
 
+/** The area the dry layer was painted again in: its clip's rectangle. */
+function repaired(): { minX: number; minY: number; maxX: number; maxY: number } {
+  const clip = /dry clip nonzero \[R\(([-\d.]+),([-\d.]+) [-\d.]+,[-\d.]+ ([-\d.]+),([-\d.]+)/;
+  const found = log.lines.map((line) => clip.exec(line)).find((match) => match !== null);
+  if (!found) throw new Error("nothing was painted again");
+  const [minX, minY, maxX, maxY] = found.slice(1).map(Number);
+  return { minX, minY, maxX, maxY };
+}
+
 describe("a changed area is painted again in place", () => {
   it("on the tile over it alone, clipped to its px, and no canvas is made", () => {
     const { renderer, doc } = setUp();
@@ -118,6 +127,55 @@ describe("a changed area is painted again in place", () => {
     renderer.renderDocument(doc, false);
     // 36 px either side of the tape's line, and 2 for its edge: not INK_PAD's 24.
     expect(log.lines.join("\n")).toContain("clearRect 62,62 338,62 338,138 62,138");
+  });
+
+  it("a tape that joins another has all of both painted again, and so when it goes", () => {
+    const { renderer, doc } = setUp();
+    const tape = (id: string, y: number, x1: number) => ({
+      id,
+      color: "#e6d3a3",
+      size: 40,
+      tool: "tape" as const,
+      pts: [100, y, 0.5, x1, y, 0.5],
+    });
+    doc.pages[0].strokes.push(tape("a", 100, 700));
+    renderer.invalidateRegion(0, { minX: 100, minY: 100, maxX: 700, maxY: 100 });
+    renderer.renderDocument(doc, false);
+    for (const change of [
+      () => doc.pages[0].strokes.push(tape("b", 140, 160)),
+      () => doc.pages[0].strokes.pop(),
+    ]) {
+      change();
+      log.lines.length = 0;
+      renderer.invalidateRegion(0, { minX: 100, minY: 140, maxX: 160, maxY: 140 });
+      renderer.renderDocument(doc, false);
+      const area = repaired();
+      expect(area.minX).toBeLessThanOrEqual(98);
+      expect(area.maxX).toBeGreaterThanOrEqual(702);
+    }
+  });
+
+  it("a filled box widens the area only where it lies", () => {
+    const { renderer, doc } = setUp();
+    doc.pages[0].strokes.push({
+      id: "box",
+      color: "#e6d3a3",
+      size: 500,
+      tool: "tape" as const,
+      pts: [300, 500, 0.5, 800, 500, 0.5],
+    });
+    renderer.invalidateRegion(0, { minX: 300, minY: 500, maxX: 800, maxY: 500 });
+    renderer.renderDocument(doc, false);
+    log.lines.length = 0;
+    renderer.invalidateRegion(0, { minX: 300, minY: 500, maxX: 800, maxY: 500 });
+    renderer.renderDocument(doc, false);
+    expect(repaired().minY).toBeLessThanOrEqual(248);
+    expect(repaired().maxY).toBeGreaterThanOrEqual(752);
+    log.lines.length = 0;
+    renderer.invalidateRegion(0, { minX: 150, minY: 100, maxX: 160, maxY: 110 });
+    renderer.renderDocument(doc, false);
+    // 102 px round it, the tallest strip's reach: not the box's 252.
+    expect(repaired().maxX).toBeLessThan(270);
   });
 
   it("a broad highlighter, even once erased, widens the area past INK_PAD", () => {

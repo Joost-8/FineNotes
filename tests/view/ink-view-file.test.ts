@@ -53,6 +53,7 @@ interface Inside {
   scheduleAutoTranscription(changed?: readonly string[]): void;
   transcription: unknown;
   clearPage(): void;
+  clearKinds(pageId: string, kinds: ReadonlySet<string>): void;
   isProtected(): boolean;
 }
 
@@ -794,6 +795,31 @@ describe("clearing a page", () => {
     inside(view).clearPage();
     expect(inside(view).saveRequests).toBe(saves);
     expect(parseInkFile(view.getViewData(), 1024).doc?.recognizedHash).toBe("old");
+  });
+
+  it("clearing kinds drops the page's transcription only with the last of its writing", () => {
+    const view = openView();
+    view.setViewData(twoPageNote(), true);
+    const page = inside(view).doc.pages[0];
+    const pen = { id: "s90", color: "#000", size: 2, tool: "pen", pts: [0, 0, 0.5] };
+    page.strokes = [pen, { ...pen, id: "s91", tool: "highlighter" }];
+    const clearKinds = vi.fn((_id: string, kinds: ReadonlySet<string>) => {
+      const highlights = kinds.has("highlighter");
+      page.strokes = page.strokes.filter(
+        (s) => ((s as { tool: string }).tool === "highlighter") !== highlights,
+      );
+      return true;
+    });
+    inside(view).surface = { clearKinds, currentPage: 1 };
+    const saves = inside(view).saveRequests;
+    inside(view).clearKinds(page.id, new Set(["highlighter"]));
+    const section = (): string =>
+      readTextSection(parseInkFile(view.getViewData(), 1024).body) ?? "";
+    expect(section()).toContain("first page words");
+    expect(inside(view).saveRequests).toBeGreaterThan(saves);
+    inside(view).clearKinds(page.id, new Set(["handwriting"]));
+    expect(section()).not.toContain("first page words");
+    expect(section()).toContain("second page words");
   });
 
   it("leaves a note without a transcription section without one", () => {

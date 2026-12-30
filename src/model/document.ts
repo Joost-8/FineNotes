@@ -768,6 +768,13 @@ export interface TableElement {
   headerFill?: string;
   /** Every other cell's fill; absent means none. */
   fill?: string;
+  /**
+   * Each row's and each column's own fill, `#rrggbb` or `#rrggbbaa`, as long
+   * as `rows` and `cols`, `null` where there is none (`model/table-fill`). A
+   * row's covers a column's where they cross. Absent when none has one.
+   */
+  rowFills?: Array<string | null>;
+  colFills?: Array<string | null>;
   /** The grid drawn dashed or dotted; absent is solid. */
   dash?: ShapeDash;
   /**

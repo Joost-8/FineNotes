@@ -501,6 +501,26 @@ export function withoutMargins(page: Page): Page {
   return copy;
 }
 
+/** Less than this apart, page px, two margins are the same, and one is none: rounding. */
+export const MARGIN_HAIR = 1;
+
+/**
+ * Whether all `page` has beside its import is what a change of size leaves
+ * (FineNotes#606): even, plain strips along one axis of a page whose size
+ * the user chose. No margin to write in, so new paper fills the whole page
+ * and the page can be rotated.
+ */
+export function hasOnlyStrips(page: Page): boolean {
+  const { frame, sheet, marginPaper } = page.backdrop;
+  if (!frame || sheet !== true || marginPaper) return false;
+  const { left, right, top, bottom } = marginOf(page);
+  return (
+    Math.abs(left - right) < MARGIN_HAIR &&
+    Math.abs(top - bottom) < MARGIN_HAIR &&
+    Math.min(left, top) < MARGIN_HAIR
+  );
+}
+
 /** The page as it was before any margin: what a new page after it takes. */
 export function unmarginedGeometry(page: Page, frameOnly = false): PageGeometry {
   const frame = page.backdrop.frame;

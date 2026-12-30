@@ -132,6 +132,8 @@ export const settings = {
   "settings.pageAppearance.light": "Light",
   "settings.pageAppearance.dark": "Dark",
   "settings.pageAppearance.system": "Match Obsidian",
+  "settings.playGifs.name": "Play GIFs",
+  "settings.playGifs.line": "Animated pictures move on the page. They hold still while you write.",
   "settings.paperWidth.name": "Paper width",
   "settings.paperWidth.desc": "In pixels, before it is fitted to the screen.",
   "settings.paperWidth.error": "Use {min} to {max}; the last valid width is kept until then.",

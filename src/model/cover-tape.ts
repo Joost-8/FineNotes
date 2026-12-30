@@ -189,7 +189,7 @@ function onPath(path: readonly TapePt[], p: TapePt, reach: number, slack: number
 }
 
 /** Ramer–Douglas–Peucker: the points of `path` that keep it within `tolerance`. */
-function simplify(path: readonly TapePt[], tolerance: number): TapePt[] {
+export function simplifyPath(path: readonly TapePt[], tolerance: number): TapePt[] {
   const keep = new Uint8Array(path.length);
   keep[0] = 1;
   keep[path.length - 1] = 1;
@@ -375,7 +375,7 @@ export function freehandTapePoints(
   }
   if (path.length < 2 || !(length >= minLength)) return null;
   const clean = smooth ? smoothTapePath(path, smooth) : path;
-  const kept = tolerance > 0 ? simplify(clean, tolerance) : clean;
+  const kept = tolerance > 0 ? simplifyPath(clean, tolerance) : clean;
   const out: number[] = [];
   for (const p of kept) out.push(round2(p.x), round2(p.y), 0.5);
   return out;
@@ -501,11 +501,22 @@ export function tapesLast<T extends { tool: string }>(strokes: readonly T[]): re
   return [...strokes.filter((s) => !isTape(s)), ...strokes.filter(isTape)];
 }
 
-/** `revealed` with tape `id` shown if it was covered, covered if it was shown. */
-export function toggleRevealed(revealed: ReadonlySet<string>, id: string): Set<string> {
+/**
+ * `revealed` with tape `id` shown if it was covered, covered if it was
+ * shown, and every tape of its `group` with it: where some were shown and
+ * some not, all follow the one tapped.
+ */
+export function toggleRevealed(
+  revealed: ReadonlySet<string>,
+  id: string,
+  group: Iterable<string> = [],
+): Set<string> {
   const next = new Set(revealed);
-  if (next.has(id)) next.delete(id);
-  else next.add(id);
+  const show = !revealed.has(id);
+  for (const each of [id, ...group]) {
+    if (show) next.add(each);
+    else next.delete(each);
+  }
   return next;
 }
 
@@ -523,63 +534,14 @@ export function allRevealed(
   return any;
 }
 
-/** A rectangle, page px. */
-export interface TapeRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-/** How far the clip's outer edge reaches round a box, CSS px: past its handles and shadow. */
-const CLIP_REACH = 100000;
-
-/**
- * A CSS `clip-path` that cuts the covered tapes among `strokes` out of a
- * text box at `box` (page px), drawn at `scale` CSS px a page px from its
- * top-left corner: a typed box under a tape is hidden where the tape lies,
- * as ink is. `shown` says which tapes the view shows through. "" when no
- * covered tape reaches the box. One polygon, even-odd: the outer square,
- * then each tape, joined by edges walked both ways (they cancel). Where two
- * tapes overlap on a box the overlap shows through.
- */
-export function tapeClipPath<T extends Pick<Stroke, "tool" | "pts" | "size">>(
-  strokes: readonly T[],
-  box: TapeRect,
-  scale: number,
-  shown: (tape: T) => boolean = () => false,
-): string {
-  const R = CLIP_REACH;
-  const px = (p: TapePt): string =>
-    `${((p.x - box.x) * scale).toFixed(1)}px ${((p.y - box.y) * scale).toFixed(1)}px`;
-  const outer = `${-R}px ${-R}px`;
-  const points = [outer, `${R}px ${-R}px`, `${R}px ${R}px`, `${-R}px ${R}px`, outer];
-  let cut = false;
-  for (const stroke of strokes) {
-    if (!isTape(stroke) || shown(stroke)) continue;
-    const corners = tapePolygon(stroke.pts, stroke.size);
-    if (!corners) continue;
-    const xs = corners.map((c) => c.x);
-    const ys = corners.map((c) => c.y);
-    if (
-      Math.max(...xs) <= box.x ||
-      Math.min(...xs) >= box.x + box.w ||
-      Math.max(...ys) <= box.y ||
-      Math.min(...ys) >= box.y + box.h
-    )
-      continue;
-    cut = true;
-    for (const corner of corners) points.push(px(corner));
-    points.push(px(corners[0]), outer);
-  }
-  return cut ? `polygon(evenodd, ${points.join(", ")})` : "";
-}
-
 /** The thinnest tape the slider lays, page px (about 1.4 mm). */
 export const MIN_TAPE_HEIGHT = 8;
 
 /** The widest tape the slider lays, page px (about 3.4 cm): a whole paragraph. */
 export const MAX_TAPE_HEIGHT = 200;
+
+/** How deep a torn end's teeth go, as a share of the tape's height; past the end of a freehand one. */
+export const TOOTH_DEPTH = 0.06;
 
 /**
  * A stored tape height, kept as asked within the slider's range (FineNotes#211),
