@@ -301,17 +301,27 @@ describe("nightPdfColor", () => {
     expect(nightPdfColor("none")).toBe("none");
   });
 
-  it("keeps hue and saturation: orange is orange and blue is blue (tinodin on #617)", () => {
+  it("keeps hue and saturation: orange is orange and yellow yellow (tinodin on #617)", () => {
     for (const [day, night] of [
       ["#ff9b00", "#ff9d04"],
-      ["#0000ff", "#0404ff"],
-      ["#0000ad", "#4646ff"],
       ["#ff0000", "#ff0404"],
-      ["#4472c4", "#3c6bbf"],
+      ["#c00000", "#ff3737"],
+      ["#92d050", "#76b731"],
       ["#ffff00", "#ffff04"],
     ]) {
       expect(nightPdfColor(day), day).toBe(night);
     }
+  });
+
+  it("lightens the blues and violets HSL leaves too dark to read", () => {
+    for (const color of ["#0000ff", "#0000ad", "#4b0082", "#7f00ff"]) {
+      expect(contrast(nightPdfColor(color), NIGHT_PAPER), color).toBeGreaterThan(4.3);
+    }
+    // The soft edges of a blue letter: each step nearer the letter stands out more.
+    const edges = ["#ffffff", "#c0c0ff", "#8080ff", "#4040ff", "#0000ff"];
+    const seen = edges.map((c) => contrast(nightPdfColor(c), NIGHT_PAPER));
+    expect(seen).toEqual([...seen].sort((x, y) => x - y));
+    expect(seen[2]).toBeGreaterThan(2);
   });
 
   it("inverts lightness: of one hue, darker by day is lighter at night", () => {
