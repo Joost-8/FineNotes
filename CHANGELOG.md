@@ -31,15 +31,12 @@ extracted from the matching section of this file by `release.yml`.
 - **Dashed and dotted pens** (discussion #604). ⌄ after the pen's widths now has Solid, Dashed and Dotted line. Each pen type keeps its own, and so does a saved pen. Rub out the middle of a dashed line and the dashes on both sides stay where they were.
 - **Animated GIFs play on the page** (discussion #622), with whatever you write over them on top. They hold still while you write or move the page. Select one with the lasso, alone or with its ink, for Pause and Play; Settings › Pages › Play GIFs turns it off for all. With reduced motion on, a GIF plays only when you ask it to; on an e-ink screen it stays still, and so it does in exports and page pictures.
 - **Fill a circle, oval or box with cover tape** (discussion #612). Draw it with freehand tape and hold the pen still at the end, as you do for the pen's shapes: all of it is covered. Lift without holding and it stays the tape you drew.
-
-### Changed
-
-- **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
 - **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
 - **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
 
 ### Changed
 
+- **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
 - **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
