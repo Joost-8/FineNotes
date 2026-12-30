@@ -1,7 +1,7 @@
 /**
  * The "Insert image" menu: the popover the toolbar's image button opens,
- * after GoodNotes' — Photos, Take photo, From vault — and the vault picker
- * behind its last entry.
+ * after GoodNotes' — Photos, Take photo, From vault, From link — and the
+ * vault picker behind the third.
  *
  * ## Adding an entry (the seam later features use)
  *
@@ -31,6 +31,7 @@ import { type App, Notice, Platform, type TFile, setIcon } from "obsidian";
 import { isImagePath } from "../canvas/image-raster";
 import type { ImageElement } from "../model/document";
 import { pickImageFiles } from "./image-import";
+import { ImageLinkModal } from "./image-link-modal";
 import { VaultFilePicker } from "./vault-file-picker";
 import { menuAnchor, menuPlace } from "./bar-dock-model";
 import { t } from "../i18n/translate";
@@ -102,7 +103,7 @@ export interface ImageMenuEntry {
   /** Lucide icon name. */
   icon: string;
   label: string;
-  /** Position in the menu, low first. Built-ins use 10, 20, 30. Default 100. */
+  /** Position in the menu, low first. Built-ins use 10, 20, 30, 35. Default 100. */
   order?: number;
   /** Hide the entry where it cannot work (the camera on a desktop). */
   isAvailable?: () => boolean;
@@ -132,7 +133,7 @@ export function registerImageMenuEntry(entry: ImageMenuEntry): () => void {
   };
 }
 
-/** Photos, camera and vault — the entries every notebook has. */
+/** Photos, camera, vault and link — the entries every notebook has. */
 export const BUILT_IN_IMAGE_ENTRIES: readonly ImageMenuEntry[] = [
   {
     id: "photos",
@@ -163,6 +164,19 @@ export const BUILT_IN_IMAGE_ENTRIES: readonly ImageMenuEntry[] = [
     order: 30,
     run: (ctx) =>
       new VaultImageSuggestModal(ctx.app, (file) => void ctx.insertVaultFile(file.path)).open(),
+  },
+  {
+    id: "link",
+    icon: "link",
+    get label() {
+      return t("surface.imageMenu.fromLink");
+    },
+    order: 35,
+    run: (ctx) =>
+      new ImageLinkModal(
+        ctx.app,
+        (bytes, mime, name) => void ctx.insertBytes(bytes, mime, name),
+      ).open(),
   },
 ];
 

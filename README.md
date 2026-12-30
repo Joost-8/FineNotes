@@ -691,6 +691,12 @@ them against a fixed checksum and keeps them in `FineNotes assets/Fonts` in
 your vault. Nothing about you or your vault is sent; GitHub sees your IP
 address, as with any download.
 
+**Pictures from a link.** Insert image › From link downloads the picture
+behind the link you paste, once, when you tap Insert, and saves it in your
+vault. The site it is on sees your IP address, as when you open the link in a
+browser. Nothing about you or your vault is sent, and the site is not asked
+again when you open the page.
+
 **Help improve Grape.** Off until you agree to it in Settings. If you do,
 the handwriting you labelled (practice lines, corrected words and
 calculation notes) is uploaded to the collection server of FineNotes'

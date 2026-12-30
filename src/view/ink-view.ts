@@ -341,6 +341,7 @@ import {
   marginFor,
   marginOf,
   hasMargin,
+  hasOnlyStrips,
   marginPaperOf,
   marginRuling,
   marginPercentOf,
@@ -583,6 +584,7 @@ import { AskPageTools } from "./ask-page-tools";
 import { copyPaperFor } from "./paper-copy";
 import { type InkWordRead, type PageLook, printedLines } from "../recognition/ask-sight";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
+import { type CurrentPageHost, currentPageHost } from "./current-page-card";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
 import { coverPictureOption } from "./cover-picture-option";
@@ -9344,6 +9346,7 @@ export class InkView extends TextFileView {
       papers: this.paperLibrary(),
       onApplyPaper: (entry) => void this.applyPaper(entry, mode, position, ref),
       // A board is no page: no scan is its paper (discussion #160).
+      ...(mode === "change" ? this.currentPageOption(here) : {}),
       ...(mode === "change" && here.board !== true && !this.isBoard
         ? { onScan: () => this.scanOntoPaper(here, () => picker.close()) }
         : {}),
@@ -9354,7 +9357,7 @@ export class InkView extends TextFileView {
         }
         if (!this.surface || this.isProtected()) return;
         // The same size keeps the page's margin: the new paper goes in its frame.
-        const frame = geometry ? undefined : page.backdrop.frame;
+        const frame = geometry || hasOnlyStrips(page) ? undefined : page.backdrop.frame;
         const marginPaper = page.backdrop.marginPaper;
         const marginSpacing = marginSpacingOf(page);
         const next = frame
@@ -9372,6 +9375,25 @@ export class InkView extends TextFileView {
     });
     this.templatePicker = picker;
     picker.open();
+  }
+
+  /** An imported page's own card in Change template, which changes its size (FineNotes#606). */
+  private currentPageOption(page: Page): { currentPage?: CurrentPageHost } {
+    const painter = this.thumbBackdrops;
+    if (!painter || this.isBoard) return {};
+    const currentPage = currentPageHost(page, this.doc.pages, {
+      painter,
+      deviceScale: () => winOf(this.contentEl).devicePixelRatio || 1,
+      usePressure: this.settings.pressureWidth,
+      highlighterAlpha: this.settings.highlighterAlpha,
+      textHeight: (text) => this.textHeight(text),
+      apply: (command) => {
+        if (!this.surface || this.isProtected()) return;
+        this.surface.applyCommand(command);
+        this.requestSave();
+      },
+    });
+    return currentPage ? { currentPage } : {};
   }
 
   /**
