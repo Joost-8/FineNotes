@@ -41,7 +41,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Where new notebooks are saved
 
 - **Id:** `newNotebookFolder`
-- **What:** Sets the folder new notebooks go in; empty means the folder of the note that is open. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).
+- **What:** Sets the folder new notebooks go in; empty means the folder of the note that is open, or the vault root from Home. What you make inside a folder on Home goes in that folder. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).
 - **Where:** Settings › Pages › New notebooks › "New notebooks go in"; New notebook dialog › folder chip ("Choose folder")
 - **Words:** default folder, save location, where do notebooks go, notebook folder, folder for new notebooks
 - **Settings:** `newNotebookFolder`

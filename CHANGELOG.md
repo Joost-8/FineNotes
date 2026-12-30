@@ -48,6 +48,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **"New notebooks go in" counts on Home too** (#632). What you make at the top of Home (a notebook, note, board, PDF, image or import) goes in that folder instead of the vault's root, and so do the Notebooks sidebar's button and an obsidian://finenotes link that names no folder. Inside a folder on Home, that folder still wins.
 - **A Xiaomi pen's side buttons can do what you choose** (discussion #612), instead of turning the page or going to another board. Its buttons send Page Up and Page Down, so turn on Settings › Writing › Side buttons that turn the page (Android). A keyboard's Page keys then act as the pen's buttons too; the arrows still turn pages.
 - **Back on Home goes to the folder you came from** (discussion #612), with Android's back gesture, the back arrow or a mouse's back button. At the top of Home it leaves, as before.
 - **A tap with the table tool on a table picks that table up** with the lasso, with Edit table in its bar, instead of putting a second one on top (discussion #612). Dragging still draws a new one anywhere.

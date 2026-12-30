@@ -186,7 +186,11 @@ export interface LibraryHost {
   /** The parts of Obsidian the simple look shows again. */
   simpleParts(): readonly SimplePart[];
   setSimpleParts(parts: SimplePart[]): void;
-  /** The New notebook / New board dialogs, made in `folder` ("" the root). */
+  /**
+   * The New notebook / New board dialogs, made in `folder`, the one Home shows.
+   * At its top ("") the host puts what is made here and below in the
+   * "New notebooks go in" folder (`homeTargetFolder`).
+   */
   newNotebook(folder: string): void;
   /** A new text note, made in `folder` and opened. */
   newNote(folder: string): void;
