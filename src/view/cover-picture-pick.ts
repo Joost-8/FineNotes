@@ -27,7 +27,8 @@ export type CoverPictureChoice =
 /**
  * The image menu, titled for a cover, hung from `anchor`; `done` once a
  * picture is chosen. Call inside the tap: Photos opens a file picker.
- * Only the built-in entries: a scan or a generated picture is not a cover.
+ * Only the built-in entries of the device: a scan or a generated picture is
+ * not a cover, and a picture from a link goes on a page (FineNotes#573).
  */
 export function chooseCoverPicture(
   app: App,
@@ -35,7 +36,9 @@ export function chooseCoverPicture(
   host: HTMLElement,
   done: (choice: CoverPictureChoice) => void,
 ): ImageMenuPopover {
-  const entries = BUILT_IN_IMAGE_ENTRIES.filter((entry) => entry.isAvailable?.() ?? true);
+  const entries = BUILT_IN_IMAGE_ENTRIES.filter(
+    (entry) => entry.id !== "link" && (entry.isAvailable?.() ?? true),
+  );
   const menu = new ImageMenuPopover(
     anchor,
     entries,

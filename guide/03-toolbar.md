@@ -490,7 +490,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Insert image
 
 - **Id:** `insertImage`
-- **What:** Opens the image menu: Photos, Take photo, From vault, Scan document, Generate with AI.
+- **What:** Opens the image menu: Photos, Take photo, From vault, From link, Scan document, Generate with AI.
 - **Where:** Toolbar › Image
 - **Notes:** "Take photo" is iPad/phone only; "Scan document" is hidden on a board; "Generate with AI" only when an image AI service is set up.
 - **Words:** image, picture, photo, camera, insert image, scan, generate image

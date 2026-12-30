@@ -11,7 +11,8 @@
  *
  * ## Where a paste lands (see {@link pastePlacement})
  *
- * 1. Pasted at a point (the lasso's tap-and-hold on paper): centred there.
+ * 1. Pasted at a point (the lasso's tap-and-hold on paper, or a keyboard
+ *    paste under the pointer, `paste-spot.ts`): centred there.
  * 2. Otherwise, where the elements were on their own page, when that spot is
  *    on screen on the page being pasted into — so a Cut and Paste puts
  *    things back exactly, and a heading copied from one page lands in the
@@ -239,22 +240,26 @@ export function pastePlacement(input: PastePlacementInput): { dx: number; dy: nu
  * very same place: the same picture file with the same box, the same text at
  * the same spot, or a stroke with the same points count that starts and ends
  * at the same points. Any one match counts — the spot is taken.
+ *
+ * `within` (page px) widens "the very same place" for a paste at the pointer.
+ * That close, one dot may well meet a stranger's, so all of it has to match.
  */
 export function sameSpotTaken(
   page: PageElements,
   copies: PageElements,
   dx: number,
   dy: number,
+  within?: number,
 ): boolean {
-  const near = (a: number, b: number): boolean => Math.abs(a - b) <= SAME_SPOT_EPS;
+  const near = (a: number, b: number): boolean => Math.abs(a - b) <= (within ?? SAME_SPOT_EPS);
   const imageTaken = (c: ImageElement): boolean =>
     page.images.some(
       (e) =>
         e.path === c.path &&
         near(e.x, c.x + dx) &&
         near(e.y, c.y + dy) &&
-        near(e.w, c.w) &&
-        near(e.h, c.h),
+        Math.abs(e.w - c.w) <= SAME_SPOT_EPS &&
+        Math.abs(e.h - c.h) <= SAME_SPOT_EPS,
     );
   const textTaken = (c: TextBoxElement): boolean =>
     page.textBoxes.some((e) => e.text === c.text && near(e.x, c.x + dx) && near(e.y, c.y + dy));
@@ -289,6 +294,17 @@ export function sameSpotTaken(
     (page.equations ?? []).some(
       (e) => e.tex === c.tex && near(e.x, c.x + dx) && near(e.y, c.y + dy),
     );
+  if (within !== undefined) {
+    return (
+      !isEmptySelection(copies) &&
+      (copies.tables ?? []).every(tableTaken) &&
+      (copies.graphs ?? []).every(graphTaken) &&
+      (copies.equations ?? []).every(equationTaken) &&
+      copies.images.every(imageTaken) &&
+      copies.textBoxes.every(textTaken) &&
+      copies.strokes.every(strokeTaken)
+    );
+  }
   return (
     (copies.tables ?? []).some(tableTaken) ||
     (copies.graphs ?? []).some(graphTaken) ||

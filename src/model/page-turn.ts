@@ -29,6 +29,7 @@ import type {
 } from "./document";
 import { pageById } from "./document";
 import { CompositeCommand } from "./page-commands";
+import { hasOnlyStrips } from "./page-margin";
 import { ReorientElements, TranslateElements } from "./selection-commands";
 
 /** Quarter turns clockwise: 0 is as the source lies. */
@@ -139,7 +140,8 @@ export function pageTurnRefusal(doc: InkDocument, page: Page): string | null {
   // Joined pages run on into each other along one width.
   if (doc.joined) return t("view.turn.refuseJoined");
   // A margin is laid out beside the page's own paper, along its long side.
-  if (page.backdrop.frame) return t("view.turn.refuseMargin");
+  // The strips a change of size leaves turn with the page (FineNotes#606).
+  if (page.backdrop.frame && !hasOnlyStrips(page)) return t("view.turn.refuseMargin");
   return null;
 }
 
@@ -169,6 +171,7 @@ export class TurnPage implements Command {
     page: Page;
     geometry: PageGeometry;
     turn: Backdrop["turn"];
+    frame: Backdrop["frame"];
     elements: Command;
     points: Array<{ item: { x: number; y: number }; x: number; y: number }>;
     regions: Array<{ region: Box; was: Box }>;
@@ -235,9 +238,18 @@ export class TurnPage implements Command {
     const next = addTurns(turnOf(page.backdrop), 1);
     if (next === 0) delete page.backdrop.turn;
     else page.backdrop.turn = next;
+    const { frame } = page.backdrop;
+    if (frame) {
+      page.backdrop.frame = {
+        x: Math.round((height - frame.y - frame.height) * 100) / 100,
+        y: frame.x,
+        width: frame.height,
+        height: frame.width,
+      };
+    }
     const geometry = page.geometry;
     page.geometry = { ...geometry, width: height, height: width };
-    this.done = { page, geometry, turn, elements, points, regions, sides };
+    this.done = { page, geometry, turn, frame, elements, points, regions, sides };
   }
 
   invert(doc: InkDocument): void {
@@ -247,6 +259,7 @@ export class TurnPage implements Command {
     page.geometry = done.geometry;
     if (done.turn === undefined) delete page.backdrop.turn;
     else page.backdrop.turn = done.turn;
+    if (done.frame) page.backdrop.frame = done.frame;
     for (const { end, side } of done.sides) end.side = side;
     for (const { region, was } of done.regions) Object.assign(region, was);
     for (const { item, x, y } of done.points) {
