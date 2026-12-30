@@ -211,7 +211,7 @@ export function makeNightProgram<C extends HTMLCanvasElement | OffscreenCanvas>(
   canvas: C,
   kit: NightKit,
 ): Program<C> | null {
-  const gl = canvas.getContext("webgl2", {
+  const gl: WebGL2RenderingContext | null = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
     depth: false,

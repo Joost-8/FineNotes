@@ -181,14 +181,11 @@ function readableByDay(): string[] {
   return out;
 }
 
-describe.each([
-  ["ink", nightColor],
-  ["a PDF page", nightPdfColor],
-])("strong colours in %s", (_name, shownAs) => {
+describe("strong colours in ink", () => {
+  const shownAs = nightColor;
   const chroma = (color: string): number => oklchOf(color)?.c ?? 0;
 
   it("stay strong: blue is blue and red is red, not pastel (#608)", () => {
-    // Inverted alone, a PDF's came out with a chroma of 0.01 to 0.08.
     for (const color of ["#0000ff", "#0000ee", "#00008b", "#ff0000", "#c00000", "#8b0000"]) {
       expect(chroma(shownAs(color)), color).toBeGreaterThan(0.13);
       expect(hueGap(color, shownAs(color)), color).toBeLessThan(12);
@@ -304,10 +301,56 @@ describe("nightPdfColor", () => {
     expect(nightPdfColor("none")).toBe("none");
   });
 
-  it("does not dim a bright green, which read before", () => {
-    // 5.5 with the blend modes; ink's own curve gives 2.6.
-    expect(contrast(nightPdfColor("#00ff00"), NIGHT_PAPER)).toBeGreaterThan(5);
-    expect(contrast(nightPdfColor("#ff00ff"), NIGHT_PAPER)).toBeGreaterThan(5);
+  it("keeps hue and saturation: orange is orange and yellow yellow (tinodin on #617)", () => {
+    for (const [day, night] of [
+      ["#ff9b00", "#ff9d04"],
+      ["#ff0000", "#ff0404"],
+      ["#c00000", "#ff3737"],
+      ["#92d050", "#76b731"],
+      ["#ffff00", "#ffff04"],
+    ]) {
+      expect(nightPdfColor(day), day).toBe(night);
+    }
+  });
+
+  it("lightens the blues and violets HSL leaves too dark to read", () => {
+    for (const color of ["#0000ff", "#0000ad", "#4b0082", "#7f00ff"]) {
+      expect(contrast(nightPdfColor(color), NIGHT_PAPER), color).toBeGreaterThan(4.3);
+    }
+    // The soft edges of a blue letter: each step nearer the letter stands out more.
+    const edges = ["#ffffff", "#c0c0ff", "#8080ff", "#4040ff", "#0000ff"];
+    const seen = edges.map((c) => contrast(nightPdfColor(c), NIGHT_PAPER));
+    expect(seen).toEqual([...seen].sort((x, y) => x - y));
+    expect(seen[2]).toBeGreaterThan(2);
+  });
+
+  it("inverts lightness: of one hue, darker by day is lighter at night", () => {
+    for (const ramp of [
+      ["#ff0000", "#c00000", "#8b0000", "#500000"],
+      ["#4040ff", "#0000ff", "#0000b0", "#00008b", "#000050"],
+      ["#1f8fff", "#1971c2", "#104a80"],
+    ]) {
+      const shown = ramp.map((c) => lightnessOf(nightPdfColor(c)) ?? 0);
+      expect(shown, ramp[0]).toEqual([...shown].sort((x, y) => x - y));
+    }
+  });
+
+  it("does not colour a scan's near-greys", () => {
+    for (const [tinted, plain] of [
+      ["#f4f1ee", "#f2f2f2"],
+      ["#828080", "#818181"],
+      // The faintest tints: plain HSL gives #373700, #000037, #422c00 and #ffd0d0.
+      ["#fffffe", "#ffffff"],
+      ["#fefeff", "#ffffff"],
+      ["#fffaf0", "#f8f8f8"],
+      ["#010000", "#000000"],
+    ]) {
+      const got = parseCssColor(nightPdfColor(tinted));
+      const grey = parseCssColor(nightPdfColor(plain));
+      for (const k of ["r", "g", "b"] as const) {
+        expect(Math.abs((got?.[k] ?? 0) - (grey?.[k] ?? 0)), tinted).toBeLessThan(0.04);
+      }
+    }
   });
 
   it("is what the table holds, corner for corner", () => {
