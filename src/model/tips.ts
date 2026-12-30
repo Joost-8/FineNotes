@@ -225,6 +225,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
         title: "notebooks.tips.collection.study",
         tips: [
           tip("coverTape", "coverTape"),
+          tip("tapeFill", "tapeFill"),
           tip("tapeEye", "tapeEye"),
           tip("snap", "snap"),
           tip("holdWord", "holdWord"),
@@ -299,6 +300,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("bendCurves", "bendCurves"),
           tip("tableTab", "tableTab"),
           tip("tableResize", "tableResize"),
+          tip("tableFill", "tableFill"),
         ],
       },
       {
@@ -311,6 +313,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("rulerDial", "rulerDial"),
           tip("rulerKinds", "rulerKinds"),
           tip("eraseKinds", "eraseKinds"),
+          tip("clearKinds", "clearKinds"),
           tip("cornerSize", "cornerSize"),
         ],
       },
@@ -579,8 +582,10 @@ export const TIP_CONTROLS: Readonly<Record<string, string>> = {
   lockFit: "more",
   margins: "more",
   tapeMagnet: "tape",
+  tapeFill: "tape",
   writingGuides: "accessories",
   eraseKinds: "eraser",
+  clearKinds: "eraser",
   stickerFavorites: "accessories",
   translate: "accessories",
 };

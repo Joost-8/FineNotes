@@ -720,6 +720,8 @@ const line = (d: string, tone: Tone, width = 2, motion?: Motion): SceneShape => 
 const ICONS = {
   star: "M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2L5.8 21 7 14.2l-5-4.9 6.9-1z",
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  bucket:
+    "M19 11l-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2c.8.8 2 .8 2.8 0zM5 2l5 5M2 13h15M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4z",
   magnet: "M6 3v9a6 6 0 0 0 12 0V3h-4v9a2 2 0 0 1-4 0V3zM6 7h4M14 7h4",
   camera: "M3 8h4l2-3h6l2 3h4v11H3zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
@@ -2712,6 +2714,48 @@ const SCENES = {
       line("M60 74H260M60 104H260M200 44V134", "ink", 1.2),
       line("M120 44V134", "accent", 3, { x: movedTo(40, 0.22, 0.68) }),
     ),
+  tableFill: () =>
+    sc(
+      0.8,
+      box(60, 78, 200, 28, "mark", 0, { opacity: shownFrom(0.3) }),
+      box(60, 50, 66, 84, "green", 0, {
+        opacity: [
+          [0, 0],
+          [0.6, 0],
+          [0.64, 0.4],
+          [1, 0.4],
+        ],
+      }),
+      box(60, 78, 66, 28, "mark", 0, { opacity: shownFrom(0.3) }),
+      frame(60, 50, 200, 84, "ink", 0),
+      line("M60 78H260M60 106H260M126 50V134M193 50V134", "ink", 1.2),
+      icon("bucket", 160, 26, "accent", 28),
+      taps(160, 26, [0.24, 0.56]),
+    ),
+  tapeFill: () =>
+    sc(
+      0.76,
+      ruledPaper(),
+      word(84, 74, 150, 31, 10),
+      word(84, 106, 140, 32, 10),
+      line(
+        "M160 34C222 34 252 60 252 88C252 118 220 140 160 140C100 140 68 118 68 88C68 60 98 34 158 34",
+        "blue",
+        18,
+        {
+          draw: drawnBetween(0.05, 0.42),
+          opacity: shownUntil(0.6),
+        },
+      ),
+      holdRing(158, 34, 0.44, 0.6),
+      {
+        kind: "path",
+        d: "M160 25C230 25 261 56 261 88C261 122 228 149 160 149C92 149 59 122 59 88C59 56 90 25 160 25Z",
+        tone: "blue",
+        fill: true,
+        motion: { opacity: shownFrom(0.6) },
+      },
+    ),
   tapeEye: () =>
     sc(
       0.5,
@@ -4300,6 +4344,33 @@ const SCENES = {
         pen: [0.36, 0.66],
         motion: { draw: drawnBetween(0.36, 0.66), opacity: between(0.36, 0.68) },
       },
+    ),
+  clearKinds: () =>
+    sc(
+      0.82,
+      desk(),
+      box(20, 12, 180, 156, "page", 8),
+      group(
+        { opacity: shownUntil(0.6) },
+        word(34, 44, 120, 71, 12),
+        ink(ellipsePath(80, 98, 32, 18)),
+        word(34, 146, 140, 72, 12),
+      ),
+      // The picture is not ticked, so it stays.
+      box(134, 72, 52, 44, "soft", 4),
+      line("M140 110L154 90L164 102L170 96L180 110", "print", 2),
+      box(206, 22, 104, 118, "page", 10),
+      frame(206, 22, 104, 118, "soft", 10),
+      ["Handwriting", "Shapes", "Images"].flatMap((name, i): SceneShape[] => [
+        typed(name, 216, 34 + i * 24, 56, "print"),
+        frame(284, 33 + i * 24, 14, 14, i === 2 ? "soft" : "accent", 7),
+      ]),
+      box(287, 36, 8, 8, "accent", 4),
+      box(287, 60, 8, 8, "accent", 4, { opacity: shownFrom(0.26) }),
+      box(216, 110, 84, 20, "soft", 8),
+      typed("Clear", 238, 115, 40, "accent"),
+      taps(291, 64, [0.24]),
+      taps(258, 120, [0.56]),
     ),
   stickerFavorites: () =>
     sc(

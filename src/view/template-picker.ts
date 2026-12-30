@@ -62,6 +62,7 @@ import {
   sizeOf,
 } from "../model/templates";
 import { currentLanguage, t, tn } from "../i18n/translate";
+import { type CurrentPageHost, CurrentPageSection } from "./current-page-card";
 import { fitCardNames } from "./card-name-fit";
 import { docOf, shownDoc, winOf } from "./host-window";
 
@@ -356,6 +357,8 @@ export function boardPaperName(ruling: Ruling): string {
 
 /** Size-select value meaning "leave the page the size it is". */
 export const KEEP_SIZE = "keep";
+/** Size-select value meaning "the size most other pages have" (Change template on an import). */
+const OTHERS_SIZE = "others";
 
 export interface PaperControlsState {
   /** A {@link PAGE_SIZES} id, or {@link KEEP_SIZE}. */
@@ -367,6 +370,8 @@ export interface PaperControlsState {
 export interface PaperControlsOptions extends PaperControlsState {
   /** Offer "Current size", which keeps the page as it is, orientation included. */
   keepSize: boolean;
+  /** Offer "Same as other pages". */
+  otherPages?: boolean;
   onChange: (state: PaperControlsState) => void;
 }
 
@@ -375,6 +380,7 @@ export class PaperControls {
   readonly state: PaperControlsState;
   private readonly portrait: HTMLButtonElement;
   private readonly landscape: HTMLButtonElement;
+  private readonly color: HTMLSelectElement;
 
   constructor(
     bar: HTMLElement,
@@ -386,6 +392,8 @@ export class PaperControls {
     size.setAttribute("aria-label", t("notebooks.designer.pageSize"));
     if (options.keepSize)
       size.createEl("option", { text: t("notebooks.picker.currentSize"), value: KEEP_SIZE });
+    if (options.otherPages)
+      size.createEl("option", { text: t("notebooks.picker.sameAsOthers"), value: OTHERS_SIZE });
     for (const s of PAGE_SIZES) size.createEl("option", { text: s.label, value: s.id });
     size.value = this.state.sizeId;
     size.addEventListener("change", () => {
@@ -395,6 +403,7 @@ export class PaperControls {
     });
 
     const color = bar.createEl("select", { cls: "dropdown" });
+    this.color = color;
     color.setAttribute("aria-label", t("notebooks.picker.paperColour"));
     for (const c of PAPER_COLORS) color.createEl("option", { text: c.label, value: c.id });
     color.value = this.state.color;
@@ -415,15 +424,20 @@ export class PaperControls {
     this.syncOrientation();
   }
 
+  /** Paper colour, only where the paper can have one: an import cannot. */
+  showColor(show: boolean): void {
+    this.color.toggle(show);
+  }
+
   private setLandscape(landscape: boolean): void {
     this.state.landscape = landscape;
     this.syncOrientation();
     this.changed();
   }
 
-  /** "Current size" keeps the page as it is, orientation included. */
+  /** "Current size" and "Same as other pages" are whole sizes, orientation included. */
   private syncOrientation(): void {
-    const keep = this.state.sizeId === KEEP_SIZE;
+    const keep = this.state.sizeId === KEEP_SIZE || this.state.sizeId === OTHERS_SIZE;
     for (const [button, value] of [
       [this.portrait, false],
       [this.landscape, true],
@@ -901,6 +915,11 @@ export interface TemplatePickerOptions {
   initial: SyntheticBackdrop;
   /** The reference page's geometry: preselects size and orientation. */
   geometry: PageGeometry;
+  /**
+   * The page shows an import: its own card comes first and is chosen, and a
+   * size picked with it changes the import's size (`current-page-card.ts`).
+   */
+  currentPage?: CurrentPageHost;
   /** Offer a Transparent paper swatch (used by inline handwriting blocks). */
   allowTransparent?: boolean;
   /** Hide paper size and portrait/landscape controls (used by inline handwriting blocks). */
@@ -936,6 +955,10 @@ export class TemplatePickerModal extends Modal {
   private paper: PaperEntry | null = null;
   private papers: MyTemplatesSection | null = null;
   private applied = false;
+  private controls: PaperControls | null = null;
+  private current: CurrentPageSection | null = null;
+  /** The page's own card is the one chosen. */
+  private onCurrent: boolean;
   /** Nothing chosen yet over {@link TemplatePickerOptions.initialPaper}. */
   private keeping: boolean;
 
@@ -945,6 +968,7 @@ export class TemplatePickerModal extends Modal {
   ) {
     super(app);
     this.keeping = options.initialPaper !== undefined;
+    this.onCurrent = options.currentPage !== undefined;
     this.ruling = options.initial.kind;
     this.color = paperColorOf(options.initial);
     this.style = paperStyleOf(options.initial);
@@ -969,21 +993,25 @@ export class TemplatePickerModal extends Modal {
     const keepSize = this.sizeId === KEEP_SIZE || this.options.mode === "change";
     if (this.options.mode === "change") this.sizeId = KEEP_SIZE;
     if (!this.options.hideSizeControls) {
-      new PaperControls(contentEl.createDiv({ cls: "goodobsidian-templates-controls" }), {
-        keepSize,
-        sizeId: this.sizeId,
-        color: this.color,
-        landscape: this.landscape,
-        onChange: (state) => {
-          this.sizeId = state.sizeId;
-          // A paper colour picked in the list replaces a custom one.
-          if (state.color !== this.color) delete this.style.paper;
-          this.color = state.color;
-          this.landscape = state.landscape;
-          this.renderStyle();
-          this.repaint();
+      this.controls = new PaperControls(
+        contentEl.createDiv({ cls: "goodobsidian-templates-controls" }),
+        {
+          keepSize,
+          otherPages: Boolean(this.options.currentPage?.otherPages),
+          sizeId: this.sizeId,
+          color: this.color,
+          landscape: this.landscape,
+          onChange: (state) => {
+            this.sizeId = state.sizeId;
+            // A paper colour picked in the list replaces a custom one.
+            if (state.color !== this.color) delete this.style.paper;
+            this.color = state.color;
+            this.landscape = state.landscape;
+            this.renderStyle();
+            this.repaint();
+          },
         },
-      });
+      );
     }
     this.styleEl = contentEl.createDiv({ cls: "goodobsidian-paper-style" });
     this.renderStyle();
@@ -1013,11 +1041,25 @@ export class TemplatePickerModal extends Modal {
         },
         ...(this.options.onScan ? { onScan: this.options.onScan } : {}),
         onRemoved: (path) => {
-          if (this.paper?.path === path) this.choosePaper(null);
+          if (this.paper?.path !== path) return;
+          if (this.current) this.chooseCurrent();
+          else this.choosePaper(null);
         },
       });
       this.grid.el.prepend(this.papers.el);
       if (this.keeping) this.grid.setDimmed(true);
+    }
+
+    if (this.options.currentPage) {
+      this.current = new CurrentPageSection(this.options.currentPage, PREVIEW_WIDTH, {
+        choose: () => this.chooseCurrent(),
+        activate: () => {
+          this.chooseCurrent();
+          this.apply();
+        },
+      });
+      this.grid.el.prepend(this.current.el);
+      this.chooseCurrent();
     }
 
     const footer = contentEl.createDiv({ cls: "goodobsidian-templates-footer" });
@@ -1028,7 +1070,9 @@ export class TemplatePickerModal extends Modal {
 
     this.repaint();
     // Bring the preselected template into view.
-    winOf(this.contentEl).requestAnimationFrame(() => this.grid?.reveal());
+    winOf(this.contentEl).requestAnimationFrame(() => {
+      if (!this.onCurrent) this.grid?.reveal();
+    });
   }
 
   override onClose(): void {
@@ -1037,6 +1081,8 @@ export class TemplatePickerModal extends Modal {
     this.keyboard = null;
     this.papers?.dispose();
     this.papers = null;
+    this.controls = null;
+    this.current = null;
     this.styleEl = null;
     this.contentEl.empty();
     this.options.onClosed?.();
@@ -1045,13 +1091,19 @@ export class TemplatePickerModal extends Modal {
 
   /** The geometry previews are drawn at, and the one Apply will use. */
   private geometry(): PageGeometry {
-    return this.sizeId === KEEP_SIZE
-      ? this.options.geometry
-      : sizeGeometry(this.sizeId, this.landscape);
+    return this.pickedSize() ?? this.options.geometry;
+  }
+
+  /** The size picked, or null for "Current size". */
+  private pickedSize(): PageGeometry | null {
+    if (this.sizeId === KEEP_SIZE) return null;
+    if (this.sizeId === OTHERS_SIZE) return this.options.currentPage?.otherPages ?? null;
+    return sizeGeometry(this.sizeId, this.landscape);
   }
 
   private repaint(): void {
     this.grid?.repaint(this.color, this.geometry(), this.style);
+    this.current?.paint(this.pickedSize());
   }
 
   /**
@@ -1227,9 +1279,25 @@ export class TemplatePickerModal extends Modal {
   /** Repaint the previews of `path`'s pages: one of its PDF pages has rendered. */
   paperReady(path: string): void {
     this.papers?.paperReady(path);
+    this.current?.paint(this.pickedSize());
+  }
+
+  /** The page as it is: only its size can change, so what styles paper is not shown. */
+  private chooseCurrent(): void {
+    this.choosePaper(null);
+    this.setOnCurrent(true);
+    this.grid?.setDimmed(true);
+  }
+
+  private setOnCurrent(on: boolean): void {
+    this.onCurrent = on;
+    this.current?.select(on);
+    this.styleEl?.toggle(!on);
+    this.controls?.showColor(!on);
   }
 
   private choosePaper(entry: PaperEntry | null, opening = false): void {
+    this.setOnCurrent(false);
     if (!opening) {
       this.keeping = false;
       this.papers?.dropInitial();
@@ -1244,6 +1312,12 @@ export class TemplatePickerModal extends Modal {
     if (this.keeping) {
       this.close();
       this.options.initialPaper?.keep();
+      return;
+    }
+    if (this.onCurrent) {
+      const size = this.pickedSize();
+      this.close();
+      if (size) this.options.currentPage?.onResize(size);
       return;
     }
     const paper = this.paper;
@@ -1264,7 +1338,7 @@ export class TemplatePickerModal extends Modal {
     }
     const choice: TemplateChoice = {
       backdrop: styledBackdrop(this.ruling, this.color, this.style),
-      geometry: this.sizeId === KEEP_SIZE ? null : sizeGeometry(this.sizeId, this.landscape),
+      geometry: this.pickedSize(),
     };
     this.close();
     this.options.onApply(choice);

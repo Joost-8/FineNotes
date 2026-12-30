@@ -296,27 +296,20 @@ import {
   strokeReach,
 } from "../canvas/mirrors";
 import {
-  FREEHAND_TAPE_HOOK,
-  FREEHAND_TAPE_SMOOTHING,
-  FREEHAND_TAPE_TOLERANCE,
   MIN_TAPE_LENGTH,
   TAPE_HANDLES,
   type TapeHandle,
-  freehandTapePoints,
   isFreehandTape,
   isTape,
   stretchTape,
   tapeBounds,
-  tapeClipPath,
-  tapeColorOf,
   tapeHandles,
-  tapeHeightOf,
-  tapeModeOf,
-  tapePoints,
   toggleRevealed,
   topTapeAt,
 } from "../model/cover-tape";
-import { textTapeStrokes } from "../model/tape-text";
+import { tapeClipPath } from "../model/tape-clip";
+import { tapeGroupKeys } from "../model/tape-groups";
+import { TapeTool, type TapeToolHost } from "./tape-tool";
 import { strokeFillHit, strokeHitByPoint } from "../canvas/hit-test";
 import { type FillInk, bucketFill, insidePolygon } from "../canvas/bucket-fill";
 import {
@@ -536,6 +529,7 @@ import {
   ResizeTableRow,
   SetTableCell,
   SetTableCellStyle,
+  SetTableFill,
   SetTableHeader,
 } from "../model/table-commands";
 import {
@@ -554,12 +548,12 @@ import {
   cellStyle,
   layoutTable,
 } from "../canvas/table-layout";
+import { type FillAxis, fillAt, tintOn } from "../model/table-fill";
 import { type TableAction, TableCellEditor } from "./table-cell-editor";
 import {
   AddElements,
   type ElementLists,
   type IdSource,
-  type PageElements,
   MoveElementsToPage,
   RecolorStrokes,
   RemoveElements,
@@ -592,7 +586,8 @@ import {
   SetImageOpacity,
   canReorderImage,
 } from "../model/image-commands";
-import { pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
+import { pasteCopies } from "../model/clipboard";
+import { type PasteSpot, clearOf, middleOf, nearAt, placePaste } from "../model/paste-spot";
 import {
   type NoteFrame,
   MoveNoteInk,
@@ -616,6 +611,12 @@ import {
   withNoteInk,
   withNoteText,
 } from "../model/sticky-notes";
+import {
+  type ClearChoice,
+  type ClearKind,
+  clearChoiceOf,
+  clearKindsCommand,
+} from "../model/clear-kinds";
 import {
   AddTextBoxToPage,
   ClearPage,
@@ -885,6 +886,7 @@ import {
 } from "./pen-cursor";
 import { eraserRingBox } from "./eraser-ring";
 import { PenHoverCursor } from "./pen-hover-cursor";
+import { LastPointer } from "../input/last-pointer";
 import { type Span, toastSide } from "./toast-side";
 import { RulerOverlay } from "./ruler-overlay";
 import {
@@ -1506,10 +1508,10 @@ export interface InkSurfaceCallbacks {
   /**
    * Cmd/Ctrl+V found a picture on the system clipboard, fresher than the
    * plugin's own (see `handlePaste`), or the press menu's Paste did — then
-   * with `at`, the page and page-local point to centre it on. The host saves
-   * and places it. Without this, only the plugin's clipboard is pasted.
+   * with `at`, the page and page-local point to centre it on, `near` as in
+   * `clearOfPictures`. The host saves and places it. Without this, only the plugin's clipboard is pasted.
    */
-  onPasteImage?: (file: File, at?: { pageIndex: number; x: number; y: number }) => void;
+  onPasteImage?: (file: File, at?: Pt & { pageIndex: number; near?: number }) => void;
 }
 
 /**
@@ -2666,6 +2668,7 @@ export class InkSurface {
   private inkCursorKey = "";
   /** The cursor drawn under a hovering tablet pen, on Linux (FineNotes#266). */
   private penHover: PenHoverCursor | null = null;
+  private readonly lastPointer: LastPointer;
   /** Where the page was when the current finger gesture began, to undo a palm's scroll. */
   private palmUndo: {
     t: number;
@@ -3248,6 +3251,7 @@ export class InkSurface {
     if (drawsPenHoverCursor(Platform)) {
       this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
     }
+    this.lastPointer = new LastPointer(this.scrollEl, Platform.isMobile);
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
     // too. It is shown only then, with the Magnifier in hand and no target
@@ -3936,6 +3940,7 @@ export class InkSurface {
     this.clearLaser();
     this.heldInput?.destroy();
     this.heldInput = null;
+    this.lastPointer.destroy();
     this.penHover?.destroy();
     this.penHover = null;
     this.snippetDrag?.drag.cancel();
@@ -3982,6 +3987,7 @@ export class InkSurface {
     this.pasteTimer = 0;
     this.stopPress();
     this.stopHold();
+    this.tapeTool.reset();
     this.cancelImageDrag();
     this.cancelGroupDrag();
     this.endCrop(false);
@@ -9188,6 +9194,7 @@ export class InkSurface {
       if (height === this.typingKeyboardSeen) return;
       this.typingKeyboardSeen = height;
       this.keepTypingBoxVisible();
+      this.cellEditor?.keyboardMoved();
     }, TYPING_KEYBOARD_WATCH_MS);
   }
 
@@ -11848,83 +11855,57 @@ export class InkSurface {
    */
   private revealedTapes: ReadonlySet<string> = new Set();
 
-  /**
-   * A tape being dragged out: where it started and where the pen is, page
-   * px; for a freehand tape every point the pen passed, and the PDF text a
-   * straight one snaps to when it came down on some (#164).
-   */
-  private tapeDrag: { from: Pt; to: Pt; path: Pt[] | null; text: TextLayout | null } | null = null;
+  /** The Cover tape tool's drag, tap and hold (`view/tape-tool.ts`). */
+  private readonly tapeTool = new TapeTool<PageBox>(this.tapeHost());
 
-  /**
-   * The Cover tape tool: a drag lays a strip from where it started to where
-   * it lifts, its height the pill's, made level or upright when nearly so,
-   * or in freehand mode along the drag; a tap shows a tape there through,
-   * or covers it again.
-   */
+  private tapeHost(): TapeToolHost<PageBox> {
+    return {
+      settings: () => ({
+        ...this.toolState,
+        snapMode: this.practice ? "disabled" : this.snapMode(),
+        curvature: (this.toolState.snapCurvatureThreshold ?? 50) / 100,
+      }),
+      textAt: (box, at) => this.tapeTextAt(box, at),
+      atFitZoom: (px) => this.atFitZoom(px),
+      zoom: () => this.gestureZoom,
+      textSlop: TEXT_SNAP_SLOP_PX,
+      levelRise: LINE_LEVEL_RISE,
+      cancelFloor: CANCEL_HOLD_FLOOR_MS,
+      draw: (box, tapes) => {
+        if (tapes.length > 0) this.renderer?.renderWetStrokes(box.index, tapes);
+        else this.renderer?.clearWet();
+      },
+      lay: (box, tapes) => this.layTapes(box, tapes),
+      tap: (box, at) => {
+        const page = this.pageAt(box.index);
+        if (page) this.toggleTapeAt(page, at, PEN_TAP_TOLERANCE_PX / this.gestureScale);
+      },
+      now,
+    };
+  }
+
   private readonly tapeGesture: PenGesture = {
-    down: (box, at) => {
-      const freehand = tapeModeOf(this.toolState.tapeMode) === "freehand";
-      // A freehand tape follows the pen: only a straight one snaps to text.
-      this.tapeDrag = {
-        from: at,
-        to: at,
-        path: freehand ? [at] : null,
-        text: freehand ? null : this.tapeTextAt(box, at),
-      };
+    down: (box, at) => this.tapeTool.down(box, at),
+    move: (box, samples) =>
+      this.tapeTool.move(
+        box,
+        samples.map((sample) => this.toPage(box, sample)),
+      ),
+    up: (box, sample) => {
+      this.activePage = null;
+      this.tapeTool.up(box, this.toPage(box, sample));
     },
-    move: (box, samples) => {
-      const drag = this.tapeDrag;
-      const last = samples[samples.length - 1];
-      if (!drag || !last) return;
-      if (drag.path) for (const sample of samples) drag.path.push(this.toPage(box, sample));
-      drag.to = this.toPage(box, last);
-      const drafts = this.tapeDrafts(drag);
-      if (drafts.length > 0) this.renderer?.renderWetStrokes(box.index, drafts);
-      else this.renderer?.clearWet();
-    },
-    up: (box, sample) => this.finishTape(box, this.toPage(box, sample)),
     // iOS cancels some ordinary lifts: a tape dragged out is still laid.
     cancel: (box) => {
-      if (box) this.finishTape(box, null);
-      else {
-        this.tapeDrag = null;
+      if (box) {
+        this.activePage = null;
+        this.tapeTool.up(box, null);
+      } else {
+        this.tapeTool.reset();
         this.renderer?.clearWet();
       }
     },
   };
-
-  /**
-   * The tape a drag lays, or null for a tap: from `from` to `to`, or along
-   * its `path` (simplified as it is laid, `final`; the draft keeps every point).
-   */
-  private tapeStroke(drag: { from: Pt; to: Pt; path: Pt[] | null }, final = false): Stroke | null {
-    const size = tapeHeightOf(this.toolState.tapeHeight);
-    const pts = drag.path
-      ? freehandTapePoints(
-          drag.path,
-          final ? this.atFitZoom(FREEHAND_TAPE_TOLERANCE) : 0,
-          this.atFitZoom(MIN_TAPE_LENGTH),
-          {
-            radius: size * FREEHAND_TAPE_SMOOTHING,
-            hook: this.atFitZoom(FREEHAND_TAPE_HOOK),
-            lift: final,
-          },
-        )
-      : tapePoints(
-          drag.from,
-          drag.to,
-          this.atFitZoom(LINE_LEVEL_RISE),
-          this.atFitZoom(MIN_TAPE_LENGTH),
-        );
-    if (!pts) return null;
-    return {
-      id: "tape-draft",
-      color: tapeColorOf(this.toolState.tapeColor),
-      size,
-      tool: "tape",
-      pts,
-    };
-  }
 
   /**
    * The PDF text a tape coming down at `at` snaps to: the page's, when Snap
@@ -11938,44 +11919,13 @@ export class InkSurface {
   }
 
   /**
-   * The tapes a drag lays: one per line of its `text` it runs over, each
-   * covering that line's band (`model/tape-text.ts`), or else the one tape
-   * (`tapeStroke`, straight or freehand). Empty for a tap.
+   * Lay `drafts` on the page. As `commitStroke`, but never stuck on a sticky
+   * note: a tape lies over the page. Several (a PDF's lines) are one undo step.
    */
-  private tapeDrafts(
-    drag: { from: Pt; to: Pt; path: Pt[] | null; text: TextLayout | null },
-    final = false,
-  ): Stroke[] {
-    const plain = this.tapeStroke(drag, final);
-    if (!plain) return [];
-    const { from, to, text } = drag;
-    const selection = text ? selectText(text, from, to, this.atFitZoom(TEXT_SNAP_SLOP_PX)) : null;
-    if (!selection) return [plain];
-    let n = 0;
-    const snapped = textTapeStrokes(selection.rects, plain.color, () => `tape-draft${++n}`);
-    return snapped.length > 0 ? snapped : [plain];
-  }
-
-  /** The tape tool lifted at `end` (null: cancelled where it was): lay the tape, or toggle one. */
-  private finishTape(box: PageBox, end: Pt | null): void {
-    const drag = this.tapeDrag;
-    this.tapeDrag = null;
-    this.activePage = null;
-    this.renderer?.clearWet();
+  private layTapes(box: PageBox, drafts: readonly Stroke[]): void {
     const page = this.pageAt(box.index);
-    if (!drag || !page) return;
-    if (end) {
-      drag.to = end;
-      drag.path?.push(end);
-    }
-    const drafts = this.tapeDrafts(drag, true);
-    if (drafts.length === 0) {
-      this.toggleTapeAt(page, drag.from, PEN_TAP_TOLERANCE_PX / this.gestureScale);
-      return;
-    }
+    if (!page) return;
     const strokes = drafts.map((draft): Stroke => ({ ...draft, id: this.strokeIds.next() }));
-    // As `commitStroke`, but never stuck on a sticky note: a tape lies over
-    // the page. A tape snapped over several lines is one undo step.
     const command = addStrokesTimed(page, strokes, this.penDownAt);
     this.history.push(this.doc, command);
     for (const stroke of strokes) {
@@ -11993,13 +11943,16 @@ export class InkSurface {
 
   /**
    * Show the tape on top at page point `p` of `page` through, or cover it
-   * again, with its mirrors. False when no tape is there. Never an undo
-   * step, and never saved.
+   * again, with its mirrors and every tape it acts as one with
+   * (`model/tape-groups`). False when no tape is there. Never an undo step,
+   * and never saved.
    */
   private toggleTapeAt(page: Page, p: Pt, tolerance: number): boolean {
     const tape = topTapeAt(page.strokes, p.x, p.y, tolerance);
     if (!tape) return false;
-    this.setTapesShown(toggleRevealed(this.revealedTapes, this.tapeKey(tape)));
+    const keyOf = (each: Stroke): string => this.tapeKey(each);
+    const group = tapeGroupKeys(this.doc.pages, page, tape, keyOf);
+    this.setTapesShown(toggleRevealed(this.revealedTapes, keyOf(tape), group));
     return true;
   }
 
@@ -15956,10 +15909,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Recolour the selection with a colour of the user's own, remembered as recent. */
   private recolorCustom(color: string): void {
+    this.rememberColor(color);
+    this.recolorSelection(color);
+  }
+
+  /** Keep a colour the user mixed among the recent ones. */
+  private rememberColor(color: string): void {
     const recent = pushRecentColor(this.toolState.recentColors ?? [], color);
     this.toolState.recentColors = recent;
     this.callbacks.onRecentColors?.(recent);
-    this.recolorSelection(color);
   }
 
   /** Whether a colour is waiting to be picked from the page. */
@@ -17701,11 +17659,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return true;
     }
     // Between pages: the page in view, as a paste does.
-    const region = this.visibleRegion(this.pageIndex);
-    if (!region) return false;
-    const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-    this.addPastedText(this.pageIndex, at, text);
-    return true;
+    const middle = this.viewSpot();
+    if (middle) this.addPastedText(middle.pageIndex, middle, text);
+    return middle !== null;
   }
 
   /**
@@ -17716,18 +17672,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   addTextInView(text: string): boolean {
     if (this.callbacks.isLocked?.() || !text.trim()) return false;
     if (this.layerRefuses(this.pageAt(this.pageIndex)?.id)) return false;
-    const region = this.visibleRegion(this.pageIndex);
-    if (!region) return false;
-    const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-    this.addPastedText(this.pageIndex, at, text);
-    return true;
+    const middle = this.viewSpot();
+    if (middle) this.addPastedText(middle.pageIndex, middle, text);
+    return middle !== null;
   }
 
   /** Text from the system clipboard as a new text box at `at`, selected: one undo step. */
-  private addPastedText(index: number, at: Pt, text: string): void {
+  private addPastedText(index: number, at: Pt, text: string, near?: number): void {
     const page = this.pageAt(index);
     if (!page) return;
-    const origin = pastedTextOrigin(at, page.geometry);
+    const place = (p: Pt): Pt => pastedTextOrigin(p, page.geometry);
+    const same = page.textBoxes.filter((textBox) => textBox.text === text);
+    const origin = near ? clearOf(at, same, near, place) : place(at);
     const textBox: TextBoxElement = {
       id: this.textBoxIds.next(),
       x: origin.x,
@@ -17857,10 +17813,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   //
   // One clipboard for the whole window (`clipboard` above), holding deep
   // copies; a paste is one `AddElements` of fresh copies with fresh ids,
-  // selected. Where a paste lands is `pastePlacement`'s rule
-  // (src/model/clipboard.ts): where it was when that spot is on screen and
-  // free, stepping 24 px down and right past copies already there, else
-  // centred in view — or on the spot a tap-and-hold opened the bar.
+  // selected. Where a paste lands is `placePaste`'s rule (src/model/paste-spot.ts).
 
   /** Whether a change from elsewhere would take something out of the user's hands: a selection, a graph explored. */
   get holdsSomething(): boolean {
@@ -17949,39 +17902,23 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * Paste the clipboard onto a page, selected, as one undo step: the page
-   * `target` names, else the selection's, else the one in view; centred on
-   * `target.at` when given. Pictures are left out while this surface does
-   * not show them (no image painter set). Returns whether anything was pasted.
+   * Paste the clipboard onto a page, selected, as one undo step: centred on
+   * `target.at` on the page `target` names. A keyboard's paste names none: it
+   * goes under the pointer, else onto the page in view (#624). Pictures are left
+   * out while this surface does not show them. Returns whether anything was pasted.
    */
-  private paste(target: { pageId?: string; at?: Pt } = {}): boolean {
+  private paste(target: Partial<PasteSpot> | null = this.pointerSpot()): boolean {
     const entry = clipboard.content;
     if (!entry || !clipboard.canPaste(this.imagesShown)) return false;
     if (this.callbacks.isLocked?.()) return false;
-    const pageId =
-      target.pageId ?? this.liveSelection()?.pageId ?? this.liveImageSelection()?.pageId;
-    let index = pageId ? this.doc.pages.findIndex((page) => page.id === pageId) : -1;
+    let index = this.doc.pages.findIndex((page) => page.id === target?.pageId);
     if (index < 0) index = this.pageIndex;
     const page = this.pageAt(index);
     const box = this.pageLayout.boxes[index];
     if (!page || !box) return false;
     if (this.layerRefuses(page.id)) return true;
     const withImages = this.imagesShown;
-    const held: PageElements = {
-      strokes: entry.elements.strokes,
-      images: withImages ? entry.elements.images : [],
-      textBoxes: entry.elements.textBoxes,
-      tables: entry.elements.tables,
-      graphs: entry.elements.graphs,
-      equations: entry.elements.equations,
-    };
-    const d = pastePlacement({
-      bounds: entry.bounds,
-      page: page.geometry,
-      visible: this.visibleRegion(index),
-      at: target.at ?? null,
-      taken: (dx, dy) => sameSpotTaken(page, held, dx, dy),
-    });
+    const d = placePaste(entry, page, target, this.visibleRegion(index), withImages);
     const copies = pasteCopies(entry, this.freshIds(), d.dx, d.dy, withImages);
     this.dropSelection();
     this.history.push(this.doc, new AddElements(page.id, copies, t("common.paste")));
@@ -17992,6 +17929,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.select(page.id, copies);
     this.changed([page.id]);
     return true;
+  }
+
+  /** The page point under the mouse or the hovering pen now, for a keyboard's paste (#624). */
+  private pointerSpot(): PasteSpot | null {
+    const over = this.lastPointer.overPage();
+    const at = over && this.toLayout(over.x, over.y);
+    const box = at && boxAtPoint(this.pageLayout, at.x, at.y);
+    return box && { pageId: box.id, at: this.toPage(box, at), near: nearAt(this.unitScale) };
+  }
+
+  /** Where a keyboard's paste from another app goes: under the pointer, else `viewSpot`. */
+  private keyboardSpot(): (Pt & { pageIndex: number; near: number }) | null {
+    const spot = this.pointerSpot();
+    const pageIndex = this.doc.pages.findIndex((page) => page.id === spot?.pageId);
+    const at = spot && pageIndex >= 0 ? { pageIndex, ...spot.at } : this.viewSpot();
+    return at && { ...at, near: nearAt(this.unitScale) };
+  }
+
+  /** The middle of what shows of the page in view; `null` when nothing does. */
+  private viewSpot(): (Pt & { pageIndex: number }) | null {
+    const region = this.visibleRegion(this.pageIndex);
+    return region && { pageIndex: this.pageIndex, ...middleOf(region) };
   }
 
   /** Fresh ids for copies placed in this document. */
@@ -18045,7 +18004,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * the system clipboard holds a picture or text and is likely the fresher of
    * the two (the plugin's is empty, the app was left since it was filled, or
    * FineNotes copied text since); then a picture goes to the host's
-   * `onPasteImage`, and text becomes a text box on the page in view. Text
+   * `onPasteImage`, and text becomes a text box, as `keyboardSpot` says. Text
    * fields keep their own pastes. Returns whether the paste was taken.
    */
   handlePaste(event: ClipboardEvent): boolean {
@@ -18080,16 +18039,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     if (file && onImage) {
       event.preventDefault();
-      onImage(file);
+      onImage(file, this.keyboardSpot() ?? undefined);
       return true;
     }
-    // Text, as the press menu's Paste takes it: a text box in the middle of
-    // the page in view.
-    const region = text ? this.visibleRegion(this.pageIndex) : null;
-    if (region) {
+    // Text, as the press menu's Paste takes it: a text box.
+    const spot = text ? this.keyboardSpot() : null;
+    if (spot) {
       event.preventDefault();
-      const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-      this.addPastedText(this.pageIndex, at, text);
+      this.addPastedText(spot.pageIndex, spot, text, spot.near);
       return true;
     }
     return false;
@@ -18099,14 +18056,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private pasteClipboardPng(file: File, text: string): void {
     const { session, doc } = this;
     const version = clipboard.version;
-    const page = this.pageAt(this.pageIndex);
+    const own = this.pointerSpot();
+    const spot = this.keyboardSpot();
+    const page = this.pageAt(spot?.pageIndex ?? this.pageIndex);
     if (!page) return;
-    const pageId = this.liveSelection()?.pageId ?? this.liveImageSelection()?.pageId ?? page.id;
-    const region = this.visibleRegion(this.pageIndex);
-    const at = region
-      ? { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 }
-      : { x: page.geometry.width / 2, y: page.geometry.height / 2 };
-    void isOwnClipboardPng(clipboard, file, this.imagesShown).then((own) => {
+    const at = spot ?? { x: page.geometry.width / 2, y: page.geometry.height / 2 };
+    void isOwnClipboardPng(clipboard, file, this.imagesShown).then((isOwn) => {
       if (
         !this.renderer ||
         this.session !== session ||
@@ -18115,14 +18070,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         this.callbacks.isLocked?.()
       )
         return;
-      const targetId = own ? pageId : page.id;
-      const pageIndex = this.doc.pages.findIndex((candidate) => candidate.id === targetId);
+      const pageIndex = this.doc.pages.findIndex((candidate) => candidate.id === page.id);
       if (pageIndex < 0) return;
-      if (own) this.paste({ pageId });
+      if (isOwn) this.paste(own ?? { pageId: page.id });
       else if (this.imagesShown && this.callbacks.onPasteImage) {
-        this.callbacks.onPasteImage(file, { pageIndex, ...at });
-      } else if (text && region) this.addPastedText(pageIndex, at, text);
-      else this.paste({ pageId: targetId });
+        this.callbacks.onPasteImage(file, { ...at, pageIndex });
+      } else if (text && spot) this.addPastedText(pageIndex, at, text, spot.near);
+      else this.paste(own ?? { pageId: page.id });
     });
   }
 
@@ -24388,6 +24342,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       onEscape: () => this.endCellEdit(true),
       onAction: (action) => this.tableAction(action),
       onColor: (color) => this.colorCell(color),
+      onFill: (axis, color, custom) => this.fillCells(axis, color, custom),
       shown: (color) => shownColor(color, this.paperTheme.night === true),
       onGrip: (kind, index, event) => this.startGripDrag(kind, index, event),
     }));
@@ -24553,9 +24508,24 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!edit) return;
     const own = cellStyleOf(edit.table, edit.row, edit.col)?.color ?? null;
     if (own === color) return;
-    this.commitCellEdit();
     const { pageId, table, row, col } = edit;
-    this.history.push(this.doc, new SetTableCellStyle(pageId, table, row, col, { color }));
+    this.restyleTable(edit, new SetTableCellStyle(pageId, table, row, col, { color }));
+  }
+
+  /** A fill for the cell's row or column (`null`: none), one undo step as well. */
+  private fillCells(axis: FillAxis, color: string | null, custom: boolean): void {
+    const edit = this.cellEdit;
+    if (!edit) return;
+    if (color && custom) this.rememberColor(color);
+    const { pageId, table } = edit;
+    this.restyleTable(edit, new SetTableFill(pageId, table, axis, edit[axis], color));
+  }
+
+  /** Record a change to how the table being typed in looks; typing goes on in its cell. */
+  private restyleTable(edit: NonNullable<InkSurface["cellEdit"]>, command: Command): void {
+    const { pageId, table, row, col } = edit;
+    this.commitCellEdit();
+    this.history.push(this.doc, command);
     this.cellEdit = null;
     this.startCellEdit(pageId, table, { row, col });
     this.repaintTable(pageId, table);
@@ -24697,7 +24667,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     const scale = this.unitScale;
     const page = this.pageAt(box.index);
-    const night = page ? pageLook(page.backdrop, this.paper).night : false;
+    const look = page ? pageLook(page.backdrop, this.paper) : null;
+    const night = look?.night === true;
     const style = cellStyle(edit.table, edit.row, edit.col);
     editor.place({
       left: Math.round((box.x + frame.x) * scale),
@@ -24708,6 +24679,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       tableTop: Math.round((box.y + layout.y) * scale),
       tableWidth: Math.round(layout.w * scale),
       tableHeight: Math.round(layout.h * scale),
+      viewRight: this.scroller.position.x + this.cssW,
       colEdges: layout.colX.map((x, i) => Math.round((box.x + x + layout.colW[i]) * scale)),
       rowEdges: layout.rowY.map((y, i) => Math.round((box.y + y + layout.rowH[i]) * scale)),
       col: edit.col,
@@ -24719,6 +24691,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       bold: style.bold === true,
       colors: this.cellColors(edit.table),
       cellColor: cellStyleOf(edit.table, edit.row, edit.col)?.color ?? null,
+      fills: {
+        row: fillAt(edit.table, "row", edit.row),
+        col: fillAt(edit.table, "col", edit.col),
+        recent: this.toolState.recentColors ?? [],
+        notebook: this.doc.palette?.colors ?? [],
+        shown: (color) => tintOn(shownColor(color, night), look?.paper ?? "#ffffff"),
+      },
     });
     const drag = this.gripDrag;
     if (drag) {
@@ -25270,6 +25249,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.clearSelection();
     this.inkChanged();
     return true;
+  }
+
+  /** What `clearKinds` could take off the page being read; null, and said, when its layer is locked. */
+  clearChoice(): ClearChoice | null {
+    const page = this.pageAt(this.pageIndex);
+    if (!page || this.callbacks.isLocked?.() || this.layerRefuses(page.id)) return null;
+    const choice = clearChoiceOf(page, (element) => this.owns(page.id, element));
+    const board = this.boardLayers.boardOf(page.id);
+    if (!board) return choice;
+    const hidden = this.boardLayers.hiddenOf(board).has(this.boardLayers.activeOf(board));
+    return { ...choice, layer: hidden ? "hidden" : "shown" };
+  }
+
+  /** Take `kinds` off page `pageId` as one undo step. False when there was nothing to take. */
+  clearKinds(pageId: string, kinds: ReadonlySet<ClearKind>): boolean {
+    const page = this.doc.pages.find((candidate) => candidate.id === pageId);
+    if (!page || this.callbacks.isLocked?.() || this.layerRefuses(pageId)) return false;
+    // First: letting go of a selection picked up over a join puts it back on its page.
+    this.dropSelection();
+    const command = clearKindsCommand(page, kinds, (element) => this.owns(pageId, element));
+    if (command) this.applyCommand(command);
+    return command !== null;
   }
 
   /** Clear on a board with layers: the ink of the layer being written on, or refused when it is locked. */

@@ -512,9 +512,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Insert and arrange pictures
 
 - **Id:** `pictures`
-- **What:** Insert image offers Photos, Take photo and From vault; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".
+- **What:** Insert image offers Photos, Take photo, From vault and From link; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".
 - **Where:** Toolbar › Insert image; drag and drop; paste.
-- **Words:** image, photo, picture, insert image, camera, paste image, drag image
+- **Words:** image, photo, picture, insert image, camera, paste image, drag image, image from the web, picture link, url
 - **Settings:** `imagesFolder`
 
 ### Animated GIFs

@@ -13,6 +13,7 @@ import { describe, expect, it } from "vitest";
 import { paintTable, tableLayoutOf } from "../../src/canvas/renderer";
 import { nightColor } from "../../src/canvas/night";
 import { headerFillOf, makeTable, setCellText } from "../../src/model/table";
+import { setTableFill, softFill } from "../../src/model/table-fill";
 import type { TableElement } from "../../src/model/document";
 import { type FakeContext, asCanvasContext, fakeContext, segments } from "./fake-canvas";
 
@@ -90,6 +91,27 @@ describe("paintTable", () => {
     expect(fills).toHaveLength(3);
     expect(fills[1]).toMatchObject({ fillStyle: nightColor("#ffeeaa") });
     expect(headerFillOf(t)).toMatch(/^#112233/);
+  });
+
+  it("paints a row's and a column's colour once each, a dark page's shade of it at night", () => {
+    const t = table();
+    setTableFill(t, "row", 1, "#fa5252");
+    setTableFill(t, "col", 2, "#228be6");
+    const paint = (night: boolean) => {
+      const ctx = context();
+      paintTable(asCanvasContext(ctx), t, night);
+      return ctx.ops.filter((o) => o.op === "fillRect");
+    };
+    // The header: its shade over two columns, then the coloured one and its shade.
+    expect(paint(false).map((o) => o.op === "fillRect" && [o.x, o.y, o.w, o.fillStyle])).toEqual([
+      [10, 20, 200, "#112233"],
+      [210, 20, 100, "#228be6"],
+      [210, 20, 100, "#112233"],
+      [10, 52, 300, "#fa5252"],
+      [210, 84, 100, "#228be6"],
+    ]);
+    expect(paint(true)[3]).toMatchObject({ fillStyle: nightColor("#fa5252") });
+    expect(t.rowFills?.[1]).toBe(softFill("#fa5252"));
   });
 
   it("reuses a layout until the table changes", () => {
