@@ -1897,6 +1897,41 @@ describe("Add to contents on a selection", () => {
     expect(cleared).toBe(1);
   });
 
+  it("takes a typed box with its first line as the title, and no mix of text and ink (#633)", () => {
+    const box = {
+      id: "t1",
+      x: 80,
+      y: 200,
+      w: 300,
+      text: "Cells\nmore",
+      color: "#000",
+      fontSize: 20,
+    };
+    const p = page("p1", [line("h", 100, 300, 115)]);
+    p.textBoxes = [box];
+    const added: unknown[] = [];
+    const surface = surfaceWith({
+      doc: documentOf(p),
+      palette: [],
+      toolState: {},
+      callbacks: { onAddSection: (...args: unknown[]) => added.push(args) },
+      groupBounds: () => ({ minX: 80, minY: 200, maxX: 380, maxY: 250 }),
+      textBoxCoverOf: () => ({ x: 80, y: 200, w: 300, h: 50 }),
+      pasteAction: () => ({ id: "paste", icon: "", label: "Paste", group: "edit" }),
+      clearSelection: () => undefined,
+    });
+    const headingOf = (sel: State) =>
+      run<SelectionAction[]>(surface, "groupActions", { pageId: "p1", images: [], ...sel }).find(
+        (a) => a.id === "contents",
+      );
+    const add = headingOf({ strokes: [], textBoxes: [box] });
+    expect(add).toMatchObject({ label: "Contents heading", group: "turn" });
+    add?.run?.();
+    expect(added).toEqual([[0, { x: 80, y: 214.5 }, [], "Cells"]]);
+    expect(headingOf({ strokes: p.strokes, textBoxes: [box] })).toBeUndefined();
+    expect(headingOf({ strokes: [], textBoxes: [{ ...box, text: " " }] })).toBeUndefined();
+  });
+
   it("sits above Link to under Turn into, with Comment after it; nothing is in both the bar and the menu", () => {
     const p = page("p1", [line("h", 100, 300, 115)]);
     const comments: unknown[] = [];

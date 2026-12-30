@@ -185,6 +185,7 @@ import {
   transformOf,
   withRotation,
 } from "../canvas/image-geometry";
+import { textHeading } from "../canvas/text-heading";
 import { TurnSnap } from "../canvas/turn-snap";
 import {
   type ShapeFrame,
@@ -1406,11 +1407,16 @@ export interface InkSurfaceCallbacks {
    */
   onReadingPoint?: (index: number, y: number) => void;
   /**
-   * "Add to contents" on a lasso selection: the host asks for a title and
+   * "Contents heading" on a lasso selection: the host asks for a title and
    * adds a section to page `index` at `at` (page px, the heading's left and
-   * middle).
+   * middle). `title`: what typed text says; ink is read from `strokeIds`.
    */
-  onAddSection?: (index: number, at: { x: number; y: number }, strokeIds: string[]) => void;
+  onAddSection?: (
+    index: number,
+    at: { x: number; y: number },
+    strokeIds: string[],
+    title?: string,
+  ) => void;
   /**
    * Turn into › Frame to embed on a lasso selection (discussion #167): the
    * host asks for a name and adds a region of page `index` round `bounds`
@@ -16919,8 +16925,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         run: () => void this.beautifySelection(),
       });
     }
-    if (menu.handwriting && heading && index >= 0 && this.callbacks.onAddSection) {
-      const add = this.callbacks.onAddSection;
+    // Typed text says its own title, on its first line; ink's is read once asked for.
+    const add = menu.heading ? this.callbacks.onAddSection : undefined;
+    const covers = (box: TextBoxElement): BoxFrame => this.textBoxCoverOf(sel.pageId, box);
+    const typed = add && textHeading(sel.textBoxes.map((box) => ({ box, cover: covers(box) })));
+    if (heading && index >= 0 && add && (typed || menu.handwriting)) {
       actions.push({
         id: "contents",
         icon: "list-plus",
@@ -16928,13 +16937,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         group: "turn",
         submenu: TURN_INTO,
         run: () => {
-          const at = { x: heading.minX, y: (heading.minY + heading.maxY) / 2 };
+          const at = typed?.at ?? { x: heading.minX, y: (heading.minY + heading.maxY) / 2 };
+          const ids = sel.strokes.map((stroke) => stroke.id);
           this.clearSelection();
-          add(
-            index,
-            at,
-            sel.strokes.map((stroke) => stroke.id),
-          );
+          if (typed) add(index, at, ids, typed.title);
+          else add(index, at, ids);
         },
       });
     }

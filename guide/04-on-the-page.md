@@ -394,9 +394,9 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Contents heading from a selection
 
 - **Id:** `contentsHeading`
-- **What:** Lasso a handwritten heading and choose Turn into › Contents heading: it is listed in Contents with its page and marked by a ribbon in the margin; the title is pre-filled from the reading of the ink.
-- **Where:** Lasso a handwritten title › selection bar › … › Turn into › Contents heading.
-- **Words:** table of contents, heading, chapter, outline entry, handwritten heading, lasso heading, section title
+- **What:** Lasso a heading, handwritten or typed in a text box, and choose Turn into › Contents heading: it is listed in Contents with its page and marked by a ribbon in the margin. The title is filled in for you, from the reading of the ink or the text box's first line, and you can change it.
+- **Where:** Lasso a title, or select its text box › selection bar › … › Turn into › Contents heading.
+- **Words:** table of contents, heading, chapter, outline entry, handwritten heading, typed heading, text box heading, lasso heading, section title
 - **Settings:** `handwritingOnDevice`
 - **Tip:** `contentsHeading`
 

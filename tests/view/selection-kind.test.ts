@@ -69,6 +69,7 @@ describe("selectionMenu", () => {
       colour: true,
       shapeStyle: false,
       handwriting: true,
+      heading: true,
       link: true,
       sticker: true,
       comment: true,
@@ -87,10 +88,24 @@ describe("selectionMenu", () => {
       colour: true,
       shapeStyle: false,
       handwriting: false,
+      heading: false,
       link: false,
       sticker: true,
       comment: true,
     });
+  });
+
+  it("typed text can be a contents heading, as handwriting can; nothing else can (#633)", () => {
+    const kinds = [
+      "handwriting",
+      "text",
+      "mixed",
+      "shapes",
+      "table",
+      "graphs",
+      "pictures",
+    ] as const;
+    expect(kinds.filter((kind) => selectionMenu(kind).heading)).toEqual(["handwriting", "text"]);
   });
 
   it("tables, graphs, pictures and text keep their own options, with no ink settings", () => {
