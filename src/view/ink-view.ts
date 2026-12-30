@@ -5152,6 +5152,7 @@ export class InkView extends TextFileView {
         onTextSizePreview: (fontSize) => this.surface?.previewTextSize(fontSize),
         onTextList: (kind) => void this.surface?.applyTextList(kind),
         onTextDelete: () => void this.surface?.deleteEditingTextBox(),
+        onTextHeading: () => this.surface?.headEditingTextBox(),
         onPenGesturesChange: (gestures) => this.plugin.savePenGestures(gestures),
         onShapeColorChange: (color) => {
           this.surface?.refreshPenCursor();
@@ -5580,7 +5581,7 @@ export class InkView extends TextFileView {
           // A board never changes page: where it was left is where it was scrolled.
           if (this.showingBoard) this.scheduleLastPage();
         },
-        onAddSection: (index, at, strokeIds) => this.addSection(index, at, strokeIds),
+        onAddSection: (...heading) => this.addSection(...heading),
         onAddRegion: (index, bounds, strokeIds) => this.addRegion(index, bounds, strokeIds),
         onCopyLink: (spot) =>
           copySpotLink(this.app, this.file, this.surface?.document, spot, (page, ids) =>
@@ -8185,10 +8186,16 @@ export class InkView extends TextFileView {
   }
 
   /**
-   * "Add to contents" on a lasso selection: ask for the heading's title and
-   * list it in the contents with its page (FineNotes#20).
+   * "Contents heading" on a lasso selection: ask for the heading's title and
+   * list it in the contents with its page (FineNotes#20). `typed`: what a text
+   * box says, which needs no reading (#633).
    */
-  private addSection(index: number, at: { x: number; y: number }, strokeIds: string[]): void {
+  private addSection(
+    index: number,
+    at: { x: number; y: number },
+    strokeIds: string[],
+    typed?: string,
+  ): void {
     if (this.refuseOnPdfTab()) return;
     const surface = this.surface;
     const page = surface?.document.pages[index];
@@ -8210,6 +8217,7 @@ export class InkView extends TextFileView {
       "section",
     );
     modal.open();
+    if (typed !== undefined) return modal.suggest(typed);
     // The heading's ink, read on this device, fills the title once it is read.
     void this.readSelection(page, strokeIds).then((found) => {
       read = found;

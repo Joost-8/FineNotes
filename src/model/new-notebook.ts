@@ -256,6 +256,15 @@ export function targetFolder(setting: string, activeFileFolder: string): string 
   return normalizeFolder(setting) || normalizeFolder(activeFileFolder);
 }
 
+/**
+ * The folder something made from Home goes in: the folder Home shows, or at
+ * its top ("") the setting's (FineNotes#632). With no setting it is the root
+ * Home shows, not the last open note's folder: on Home no note is open.
+ */
+export function homeTargetFolder(shown: string, setting: string): string {
+  return normalizeFolder(shown) || normalizeFolder(setting);
+}
+
 /** The vault path of `name` inside `folder` ("" is the root). */
 export function joinVaultPath(folder: string, name: string): string {
   const dir = normalizeFolder(folder);

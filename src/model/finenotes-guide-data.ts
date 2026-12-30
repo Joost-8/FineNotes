@@ -2150,9 +2150,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "page",
     title: "Contents heading from a selection",
     words:
-      "table of contents, heading, chapter, outline entry, handwritten heading, lasso heading, section title",
-    what: "Lasso a handwritten heading and choose Turn into › Contents heading: it is listed in Contents with its page and marked by a ribbon in the margin; the title is pre-filled from the reading of the ink.",
-    where: "Lasso a handwritten title › selection bar › … › Turn into › Contents heading.",
+      "table of contents, heading, chapter, outline entry, handwritten heading, typed heading, text box heading, lasso heading, section title",
+    what: "Lasso a heading, handwritten or typed in a text box, and choose Turn into › Contents heading: it is listed in Contents with its page and marked by a ribbon in the margin. The title is filled in for you, from the reading of the ink or the text box's first line, and you can change it.",
+    where:
+      "Lasso a title › selection bar › … › Turn into › Contents heading. For a text box also: tap it with the lasso, or type in it › text bar › Contents heading (the list with a plus).",
     settings: ["handwritingOnDevice"],
     feature: "contentsHeading",
   },
@@ -2467,7 +2468,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Where new notebooks are saved",
     words:
       "default folder, save location, where do notebooks go, notebook folder, folder for new notebooks",
-    what: "Sets the folder new notebooks go in; empty means the folder of the note that is open. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).",
+    what: "Sets the folder new notebooks go in; empty means the folder of the note that is open, or the vault root from Home. What you make inside a folder on Home goes in that folder. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).",
     where:
       'Settings › Pages › New notebooks › "New notebooks go in"; New notebook dialog › folder chip ("Choose folder")',
     settings: ["newNotebookFolder"],

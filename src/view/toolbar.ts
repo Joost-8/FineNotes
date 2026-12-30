@@ -978,6 +978,8 @@ export interface ToolbarCallbacks {
   onTextList?: (kind: ListKind) => void;
   /** Delete the text box being edited. */
   onTextDelete?: () => void;
+  /** List the text box being edited in the contents. */
+  onTextHeading?: () => void;
   /** A pen gesture was switched on or off. Hosts persist it. */
   onPenGesturesChange?: (gestures: PenGestures) => void;
   /** A pen type's stroke stabilization changed (every step of a drag). Hosts persist it. */
@@ -5599,6 +5601,15 @@ export class Toolbar {
       equation.createSpan({ cls: "goodobsidian-text-sigma", text: "Σ" });
       equation.toggleClass("is-active", on);
       equation.setAttribute("aria-pressed", String(on));
+    }
+
+    // Contents heading (#633), as the lasso's Turn into has it: about the box
+    // the pill acts on, so only while there is one, where Σ stands without.
+    if (this.textTarget !== null && this.callbacks.onTextHeading) {
+      const heading = this.textControl("is-glyph", t("surface.selectionBar.contentsHeading"), () =>
+        this.callbacks.onTextHeading?.(),
+      );
+      iconOrText(heading, "list-plus", "");
     }
 
     // GoodNotes' "Pin Text tool". Unpinned, finishing a box hands the page

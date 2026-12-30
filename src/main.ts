@@ -289,6 +289,7 @@ import {
   parseNotebookTemplate,
   sanitizeFileName,
   stripInkSuffix,
+  homeTargetFolder,
   targetFolder,
   uniqueFileName,
 } from "./model/new-notebook";
@@ -805,6 +806,7 @@ export default class GoodObsidianPlugin extends Plugin {
           plugin: this,
         }),
     );
+    const at = (shown: string) => homeTargetFolder(shown, this.settings.newNotebookFolder);
     this.registerView(
       VIEW_TYPE_LIBRARY,
       (leaf) =>
@@ -813,11 +815,11 @@ export default class GoodObsidianPlugin extends Plugin {
             offered: () => textAvailability(this.aiSetup()).enabled,
             chat: () => (this.homeAsk ??= new HomeAsk(this.app, this)),
           },
-          newNotebook: (folder) => this.openNewNotebookDialog(folder),
-          newNote: (folder) => void this.createTextNote(folder),
-          newBoard: (folder) => this.openNewNotebookDialog(folder, "endless"),
-          importFromApp: (folder) => this.openImportNotebook(folder),
-          importImage: (file, folder) => void this.createNotebookFromImage(file, folder),
+          newNotebook: (folder) => this.openNewNotebookDialog(at(folder)),
+          newNote: (folder) => void this.createTextNote(at(folder)),
+          newBoard: (folder) => this.openNewNotebookDialog(at(folder), "endless"),
+          importFromApp: (folder) => this.openImportNotebook(at(folder)),
+          importImage: (file, folder) => void this.createNotebookFromImage(file, at(folder)),
           openSettings: () => this.openOwnSettings(),
           openTips: (page) => this.openTips(page),
           features: this.featureHost(),
@@ -837,7 +839,7 @@ export default class GoodObsidianPlugin extends Plugin {
             void this.createNotebookFromPdfBytes(
               name,
               this.pdfNotebookChoices(),
-              folder,
+              at(folder),
               () =>
                 source.kind === "vault"
                   ? this.app.vault.readBinary(source.file)
@@ -877,7 +879,7 @@ export default class GoodObsidianPlugin extends Plugin {
         new NotebooksSidebar(leaf, {
           isInkFile: (file) => this.isInkFile(file),
           openLibrary: () => void this.openLibrary(),
-          newNotebook: (folder) => this.openNewNotebookDialog(folder),
+          newNotebook: () => this.openNewNotebookDialog(),
         }),
     );
     // Notebooks in Obsidian's left sidebar, once: picked there like Files or
@@ -1339,7 +1341,7 @@ export default class GoodObsidianPlugin extends Plugin {
       name: t("notebooks.command.newFromTemplate"),
       callback: () =>
         new TemplateFileSuggestModal(this.app, (file) =>
-          this.openImportNotebook("", [
+          this.openImportNotebook(undefined, [
             { name: file.name, read: () => this.app.vault.readBinary(file) },
           ]),
         ).open(),
@@ -3607,14 +3609,12 @@ export default class GoodObsidianPlugin extends Plugin {
   // --- New notebook ---------------------------------------------------------
 
   /**
-   * Import a notebook from another note-taking app into `folder` (vault
-   * relative; undefined means the default notebook folder). Called from the
-   * file explorer's right-click menu and the New notebook dialog.
+   * Import a notebook from another app into `folder` ("" the root; undefined the default one).
    */
-  openImportNotebook(folder = "", preset?: readonly PickedFile[]): void {
+  openImportNotebook(folder?: string, preset?: readonly PickedFile[]): void {
     openImportNotebookModal(this.app, {
       ...(preset ? { preset } : {}),
-      folder: folder ? this.outsideNotebook(folder) : this.newNotebookFolder(),
+      folder: folder === undefined ? this.newNotebookFolder() : this.outsideNotebook(folder),
       ownFolder: this.settings.notebookOwnFolder,
       placeFolder: (picked) => this.outsideNotebook(picked),
       imported: (files) => this.libraryAi.suggest.came(files.map((file) => file.path)),
@@ -3691,7 +3691,7 @@ export default class GoodObsidianPlugin extends Plugin {
       const existing = this.app.vault.getFileByPath(path);
       if (existing) await this.app.vault.modifyBinary(existing, bytes);
       else await this.app.vault.createBinary(path, bytes);
-      this.openImportNotebook("", [{ name, read: () => Promise.resolve(bytes) }]);
+      this.openImportNotebook(undefined, [{ name, read: () => Promise.resolve(bytes) }]);
       return false;
     } catch (error) {
       new Notice(
@@ -4756,7 +4756,7 @@ export default class GoodObsidianPlugin extends Plugin {
   private async handleFinenotesLink(params: Record<string, string>): Promise<void> {
     const request = parseFinenotesLink(params);
     if (request.do === "new" && !request.last) {
-      this.openNewNotebookDialog(request.folder ?? "");
+      this.openNewNotebookDialog(request.folder);
     } else if (request.do === "new") {
       await this.createNotebook(
         request.name,

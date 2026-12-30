@@ -25,7 +25,8 @@ const OPEN_KEY = "finenotes-notebooks-open";
 export interface NotebooksHost {
   isInkFile(file: TFile): boolean;
   openLibrary(): void;
-  newNotebook(folder: string): void;
+  /** The New notebook dialog, on the default folder. */
+  newNotebook(): void;
 }
 
 export class NotebooksSidebar extends ItemView {
@@ -74,7 +75,7 @@ export class NotebooksSidebar extends ItemView {
       el.addEventListener("click", run);
     };
     button("house", t("notebooks.home.title"), () => this.host.openLibrary());
-    button("square-pen", t("notebooks.menu.newNotebook"), () => this.host.newNotebook(""));
+    button("square-pen", t("notebooks.menu.newNotebook"), () => this.host.newNotebook());
     this.treeEl = root.createDiv({ cls: "nav-files-container" });
     this.paint();
     const soon = (): void => {
