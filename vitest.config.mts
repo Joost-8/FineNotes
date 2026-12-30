@@ -11,6 +11,7 @@ export default defineConfig({
       // Pure modules plus the notebook input adapters covered by lifecycle tests.
       include: [
         "src/changelog.ts",
+        "src/model/clear-kinds.ts",
         "src/model/width-scale.ts",
         "src/model/window-size.ts",
         "src/model/comment-card.ts",

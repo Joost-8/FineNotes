@@ -962,6 +962,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     where: "Toolbar › Eraser › pill › Clear page (trash)",
   },
   {
+    id: "eraserClearKinds",
+    area: "toolbar",
+    title: "Choose what to clear (eraser pill)",
+    words:
+      "clear only handwriting, clear images, clear highlighter, delete all text boxes, keep pictures",
+    what: "Lists the kinds of object on the current page (handwriting, highlighter, shapes, arrows, cover tape, images, sticky notes, text boxes, tables, graphs, equations) with a tick each. The ink starts ticked. The button under the list names what it clears; tapping it clears those kinds in one step (undoable). Locked pictures stay.",
+    where: "Toolbar › Eraser › pill › caret beside Clear page",
+  },
+  {
     id: "lassoTool",
     area: "toolbar",
     title: "Lasso tool",

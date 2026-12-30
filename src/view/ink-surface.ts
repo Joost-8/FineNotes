@@ -615,6 +615,12 @@ import {
   withNoteText,
 } from "../model/sticky-notes";
 import {
+  type ClearChoice,
+  type ClearKind,
+  clearChoiceOf,
+  clearKindsCommand,
+} from "../model/clear-kinds";
+import {
   AddTextBoxToPage,
   ClearPage,
   CompositeCommand,
@@ -25242,6 +25248,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.clearSelection();
     this.inkChanged();
     return true;
+  }
+
+  /** What `clearKinds` could take off the page being read; null, and said, when its layer is locked. */
+  clearChoice(): ClearChoice | null {
+    const page = this.pageAt(this.pageIndex);
+    if (!page || this.callbacks.isLocked?.() || this.layerRefuses(page.id)) return null;
+    const choice = clearChoiceOf(page, (element) => this.owns(page.id, element));
+    const board = this.boardLayers.boardOf(page.id);
+    if (!board) return choice;
+    const hidden = this.boardLayers.hiddenOf(board).has(this.boardLayers.activeOf(board));
+    return { ...choice, layer: hidden ? "hidden" : "shown" };
+  }
+
+  /** Take `kinds` off page `pageId` as one undo step. False when there was nothing to take. */
+  clearKinds(pageId: string, kinds: ReadonlySet<ClearKind>): boolean {
+    const page = this.doc.pages.find((candidate) => candidate.id === pageId);
+    if (!page || this.callbacks.isLocked?.() || this.layerRefuses(pageId)) return false;
+    // First: letting go of a selection picked up over a join puts it back on its page.
+    this.dropSelection();
+    const command = clearKindsCommand(page, kinds, (element) => this.owns(pageId, element));
+    if (command) this.applyCommand(command);
+    return command !== null;
   }
 
   /** Clear on a board with layers: the ink of the layer being written on, or refused when it is locked. */

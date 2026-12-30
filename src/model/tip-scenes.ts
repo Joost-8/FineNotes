@@ -4284,6 +4284,33 @@ const SCENES = {
         motion: { draw: drawnBetween(0.36, 0.66), opacity: between(0.36, 0.68) },
       },
     ),
+  clearKinds: () =>
+    sc(
+      0.82,
+      desk(),
+      box(20, 12, 180, 156, "page", 8),
+      group(
+        { opacity: shownUntil(0.6) },
+        word(34, 44, 120, 71, 12),
+        ink(ellipsePath(80, 98, 32, 18)),
+        word(34, 146, 140, 72, 12),
+      ),
+      // The picture is not ticked, so it stays.
+      box(134, 72, 52, 44, "soft", 4),
+      line("M140 110L154 90L164 102L170 96L180 110", "print", 2),
+      box(206, 22, 104, 118, "page", 10),
+      frame(206, 22, 104, 118, "soft", 10),
+      ["Handwriting", "Shapes", "Images"].flatMap((name, i): SceneShape[] => [
+        typed(name, 216, 34 + i * 24, 56, "print"),
+        frame(284, 33 + i * 24, 14, 14, i === 2 ? "soft" : "accent", 7),
+      ]),
+      box(287, 36, 8, 8, "accent", 4),
+      box(287, 60, 8, 8, "accent", 4, { opacity: shownFrom(0.26) }),
+      box(216, 110, 84, 20, "soft", 8),
+      typed("Clear", 238, 115, 40, "accent"),
+      taps(291, 64, [0.24]),
+      taps(258, 120, [0.56]),
+    ),
   stickerFavorites: () =>
     sc(
       0.8,
