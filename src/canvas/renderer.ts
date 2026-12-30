@@ -93,7 +93,7 @@ import {
 import {
   type CellRef,
   type TableLayout,
-  cellFill,
+  fillRuns,
   cellStyle,
   layoutTable,
   tableLayoutKey,
@@ -4765,14 +4765,18 @@ export function paintTable(
   const layout = laidOut ?? tableLayoutOf(table, ctx);
   ctx.save();
   layout.rowY.forEach((y, r) => {
-    const fill = cellFill(table, r);
-    if (!fill) return;
-    const { color, alpha } = splitFill(fill);
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.fillStyle = shownColor(color, night);
-    ctx.fillRect(layout.x, y, layout.w, layout.rowH[r]);
-    ctx.restore();
+    for (const { from, to, fills } of fillRuns(table, r)) {
+      const x = layout.colX[from];
+      const w = layout.colX[to] + layout.colW[to] - x;
+      for (const fill of fills) {
+        const { color, alpha } = splitFill(fill);
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        ctx.fillStyle = shownColor(color, night);
+        ctx.fillRect(x, y, w, layout.rowH[r]);
+        ctx.restore();
+      }
+    }
   });
   layout.cells.forEach((row, r) => {
     row.forEach((cell, c) => {

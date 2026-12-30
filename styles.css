@@ -9742,6 +9742,56 @@ textarea.goodobsidian-chat-input:focus-visible {
   color: var(--interactive-accent);
 }
 
+/* The caret beside Clear page: a tick for each kind on the page, then the
+   button that says what goes. A long list scrolls by itself, so the button
+   stays in sight. A row looks as a switch row does. */
+.goodobsidian-popover-body > .goodobsidian-switch-list.goodobsidian-clear-kinds {
+  flex: 0 1 auto;
+  /* One width, whatever the button says. */
+  min-width: min(286px, calc(100vw - 58px), calc(var(--gob-popover-room, 100vw) - 34px));
+  overflow-y: auto;
+}
+
+.goodobsidian-popover-body > .goodobsidian-switch-list.goodobsidian-clear-kinds.is-long {
+  min-height: 132px;
+}
+
+.goodobsidian-clear-kind-mark,
+.goodobsidian-clear-kinds-icon {
+  display: flex;
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.goodobsidian-clear-kind.is-on .goodobsidian-clear-kind-mark {
+  color: var(--interactive-accent);
+}
+
+.goodobsidian-popover button.goodobsidian-clear-kinds-go {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: var(--gob-touch);
+  padding: 6px 12px;
+  background: var(--background-secondary);
+  color: var(--text-error);
+  white-space: normal;
+}
+
+.goodobsidian-clear-kinds-go .goodobsidian-clear-kinds-icon {
+  color: inherit;
+}
+
+.goodobsidian-popover button.goodobsidian-clear-kinds-go:disabled {
+  color: var(--text-faint);
+  opacity: 1;
+  cursor: default;
+}
+
 /* The selection's chrome sits over the page, in the paper's scaled space. */
 .goodobsidian-selection-ui {
   position: absolute;
@@ -14928,6 +14978,103 @@ button.goodobsidian-learn-button.is-learning {
 
 .goodobsidian-table-swatches .goodobsidian-table-swatch.is-active {
   box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+/* The fill colours the paint bucket opens (view/table-fill-panel.ts): Row or
+   Column over the colour picker. Above the bar or below the table where there
+   is room, so the rows being coloured stay in sight. Dark in every theme, as
+   its bar is. */
+.goodobsidian-table-fills {
+  --text-normal: var(--color-base-100);
+  --text-muted: var(--color-base-70);
+  --background-modifier-border: var(--gob-sel-line);
+  --gob-pop-bg: var(--gob-sel-bg);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  box-sizing: border-box;
+  width: 322px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--gob-sel-line);
+  border-radius: var(--gob-card-radius);
+  corner-shape: var(--corner-shape, round);
+  background: var(--gob-sel-bg);
+  box-shadow: var(--gob-shadow-float);
+  white-space: normal;
+}
+
+/* Lower where the whole panel would not fit (table-fill-place.ts). */
+.goodobsidian-table-fills .goodobsidian-color-sv {
+  height: calc(180px - var(--gob-sv-less, 0px));
+}
+
+/* Little height, as over an iPad's keyboard in landscape: Row or Column and
+   the colour square on the left, the rest beside them. */
+.goodobsidian-table-fills.is-low {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: start;
+  gap: 0 14px;
+  width: min(440px, var(--gob-fills-room, 440px));
+  padding: 6px;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-segmented {
+  margin-bottom: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-picker.is-custom {
+  padding: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-picker-foot {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer {
+  gap: 1px;
+}
+
+/* Under Row or Column, down to the panel's foot. */
+.goodobsidian-table-fills.is-low .goodobsidian-color-sv {
+  position: absolute;
+  top: 53px;
+  bottom: 6px;
+  left: 6px;
+  width: 150px;
+  height: auto;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-presets {
+  margin-right: 0;
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-hexfield,
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-use {
+  height: var(--gob-touch);
+}
+
+.goodobsidian-table-fills.is-low .goodobsidian-color-mixer button.goodobsidian-color-use {
+  flex: 1 1 60px;
+}
+
+.goodobsidian-table-fills.is-hidden {
+  display: none;
+}
+
+.goodobsidian-table-fills .goodobsidian-segmented {
+  margin-bottom: 8px;
+}
+
+.goodobsidian-table-fills .goodobsidian-segmented button.clickable-icon {
+  height: 32px;
+}
+
+/* None and the seven tints in one row. */
+.goodobsidian-table-fills .goodobsidian-color-grid {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
 }
 
 /* No room on the page for it, or nothing to take away. */

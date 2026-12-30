@@ -11,6 +11,7 @@ extracted from the matching section of this file by `release.yml`.
 ### Added
 
 - **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
+- **Colour the rows and columns of a table** (discussion #612). While you type in a table, the paint bucket on its bar gives the cell's row or column a soft colour, the header row too, or takes it away again. Where a coloured row crosses a coloured column, the row's colour shows.
 - **Periwinkle**, a new palette in Settings › Look: between sky blue and lilac, for light and dark.
 - **Suggest name** on the card of a notebook you just imported: the AI looks at its first pages and suggests a name and a folder. The card says what is sent, and where. Nothing changes until you tap the tick, and Undo takes it back.
 - **Put in order**, in the menu of a notebook or a folder on Home: the AI suggests better names, folders and page titles, and you say yes or no to each one. Undo takes back what it did, for the last ten times and until Obsidian restarts.
@@ -26,12 +27,19 @@ extracted from the matching section of this file by `release.yml`.
 - **Make with AI**: flashcards, a study guide or both from the pages you choose, with your own AI service. You check the cards before they are saved; the study guide goes on new pages after your last one.
 - **Choose what a one-finger double tap does** (discussion #522): Settings › Writing › One-finger double tap offers the same choices as the two-finger taps, and Stylus only on/off. It fits the page to the width, as before, until you change it. Set to Stylus only, the same double tap also turns the mode off again; all other touches stay ignored while it is on.
 - **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Typed text under a cover tape stays out of the PDF.
+- **Choose what Clear page clears** (discussion #612). ⌄ beside Clear page, in the eraser's options, lists what is on the page, from handwriting to tables: tick the kinds to clear, and the rest stays. One undo brings it all back. Clear page itself works as before.
 - **Dashed and dotted pens** (discussion #604). ⌄ after the pen's widths now has Solid, Dashed and Dotted line. Each pen type keeps its own, and so does a saved pen. Rub out the middle of a dashed line and the dashes on both sides stay where they were.
 - **Fill a circle, oval or box with cover tape** (discussion #612). Draw it with freehand tape and hold the pen still at the end, as you do for the pen's shapes: all of it is covered. Lift without holding and it stays the tape you drew.
 
 ### Changed
 
 - **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
+- **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
+- **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
+
+### Changed
+
+- **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
