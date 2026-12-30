@@ -8,6 +8,8 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-30
+
 ### Added
 
 - **Your last notebooks in a new tab.** Obsidian's + shows the five you used last, under Notebooks; a tick marks one that is open already, and a tap goes to its tab.
@@ -45,9 +47,10 @@ extracted from the matching section of this file by `release.yml`.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
-- **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. Each thing lands whole on the page it is dropped on.
+- **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. With the pages apart, each thing lands whole on the page it is dropped on.
 - **Colours stay true on dark pages.** A blue title stays blue, a red logo red and a bright orange orange, where they used to come out pastel or brown. PDF pages keep their colours nearly as by day, yellow highlights too, with blue and violet lightened until they read; ink and typed text are lightened a little where the dark paper asks for it. The PDF colours are tinodin's (#608, #617).
 - **Every colour in the pen's row can be moved and deleted**, the first one too (discussion #523). Each pen has its own row, so the highlighter can do without black while the fountain pen keeps it. Only the last colour left stays.
+- **What is new speaks your language**: the texts added since 3.2.0 are translated into all 42 languages.
 
 ### Fixed
 
@@ -60,6 +63,8 @@ extracted from the matching section of this file by `release.yml`.
 - **Typed text no longer shows through where two cover tapes overlap.**
 - **An arrow between two shapes goes along to another page** when you move both shapes there. It used to disappear.
 - **Redo after a lasso over joined pages** moves or deletes everything again, also what came from the page beside it.
+
+**On an iPad?** [Notesome](https://finenotes.app/notesome/?from=github&campaign=release), our native app for the same notebooks, is in beta.
 
 ## [3.2.0] - 2026-12-22
 

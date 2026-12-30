@@ -364,6 +364,10 @@ export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
       tip("commentCard", "commentCard"),
       tip("cornerSize", "cornerSize"),
       tip("recentTab", "recentTab"),
+      tip("twoPages", "twoPages"),
+      tip("playGif", "playGif"),
+      tip("tableFill", "tableFill"),
+      tip("tapeFill", "tapeFill"),
     ],
   },
   {
