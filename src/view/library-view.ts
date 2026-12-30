@@ -96,6 +96,13 @@ import type { LibraryAi } from "./library-ai";
 import type { AskChatWindow } from "./ask-window";
 import type { HomeAsk } from "./home-ask";
 import { HomeDrag } from "./home-drag";
+import {
+  foldersAbove,
+  isFolderAbove,
+  nearestFolder,
+  stepsBackTo,
+  tabHistoryOf,
+} from "./home-history";
 import { RenameModal } from "./rename-modal";
 import { pickImageFile } from "./image-import";
 import { VaultPdfSuggestModal } from "./pdf-import-modal";
@@ -318,6 +325,8 @@ function stampOf(stat: FileStamp): string {
 export class LibraryView extends ItemView {
   override icon = "house";
   private folder = "";
+  /** Home has been given its first state: what comes after is moving between folders. */
+  private placed = false;
   private sort: LibrarySort = "edited";
   /** "All notebooks" folded away (this device remembers). */
   private allFolded = this.app.loadLocalStorage(ALL_FOLDED_KEY) === "1";
@@ -440,12 +449,42 @@ export class LibraryView extends ItemView {
       reverse?: unknown;
       layout?: unknown;
     };
-    this.reverse = saved.reverse === true;
-    if (saved.layout === "list" || saved.layout === "grid") this.layout = saved.layout;
-    if (typeof saved.folder === "string") this.folder = saved.folder;
-    if (SORTS.some((s) => s.by === saved.sort)) this.sort = saved.sort as LibrarySort;
+    let folder = typeof saved.folder === "string" ? saved.folder : this.folder;
+    const first = !this.placed;
+    if (!first) {
+      folder = nearestFolder(folder, (path) => this.app.vault.getFolderByPath(path) !== null);
+      // Another folder of an open Home: a step Back returns from. Its order and
+      // layout stay as they are now, not as they were at that step.
+      if (folder !== this.folder) {
+        result.history = true;
+        this.clearSearch();
+      }
+    } else {
+      this.reverse = saved.reverse === true;
+      if (saved.layout === "list" || saved.layout === "grid") this.layout = saved.layout;
+      if (SORTS.some((s) => s.by === saved.sort)) this.sort = saved.sort as LibrarySort;
+    }
+    this.placed = true;
+    this.folder = folder;
     this.paintNow(true);
     await super.setState(state, result);
+    // Once Obsidian has recorded what this Home replaced, if anything.
+    if (first && folder !== "") window.setTimeout(() => this.fillHistory(), 0);
+  }
+
+  /** A Home opened inside a folder with an empty history: Back goes up from there too. */
+  private fillHistory(): void {
+    const history = tabHistoryOf(this.leaf);
+    if (!history || history.backHistory.length > 0 || history.forwardHistory?.length) return;
+    // As Obsidian's own web viewer adds its pages; not in the API, so only where it is there.
+    const leaf = this.leaf as unknown as { recordHistory?: (step: unknown) => void };
+    for (const folder of foldersAbove(this.folder))
+      leaf.recordHistory?.({
+        title: this.getDisplayText(),
+        icon: this.getIcon(),
+        state: { type: VIEW_TYPE_LIBRARY, state: { ...this.getState(), folder } },
+        eState: null,
+      });
   }
 
   override async onOpen(): Promise<void> {
@@ -2683,11 +2722,30 @@ export class LibraryView extends ItemView {
     this.drag?.dropTarget(el, where);
   }
 
+  /**
+   * Show `folder`. Deeper or beside is a step in the tab's history, up is a
+   * step (or more) back in it where Home came that way (`home-history.ts`).
+   */
   private openFolder(folder: string): void {
+    void this.showFolder(folder).then(() => this.app.workspace.requestSaveLayout());
+  }
+
+  private async showFolder(folder: string): Promise<void> {
+    const from = this.folder;
+    const up = isFolderAbove(folder, from);
+    const history = up ? tabHistoryOf(this.leaf) : null;
+    const steps = stepsBackTo(history?.backHistory ?? [], VIEW_TYPE_LIBRARY, folder);
+    if (history && steps > 0) await history.go(-steps);
+    else if (!up && folder !== from)
+      await this.leaf.setViewState({
+        type: VIEW_TYPE_LIBRARY,
+        state: { ...this.getState(), folder },
+      });
+    if (this.folder === folder && folder !== from) return;
+    // The same folder again, up where Home did not come from, or a tab too busy to move.
     this.folder = folder;
     this.clearSearch();
     this.paintNow(true);
-    this.app.workspace.requestSaveLayout();
   }
 
   /** The view menu: pick several, grid or list, and what the order follows (a second tap turns it around). */

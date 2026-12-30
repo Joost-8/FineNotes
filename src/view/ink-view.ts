@@ -5526,6 +5526,7 @@ export class InkView extends TextFileView {
           if (pen && !this.isProtected()) this.toolbar?.pressPenKey({ saved: pen.id ?? null }, pen);
         },
         barrelAction: () => this.settings.barrelButton,
+        penKeys: () => Platform.isAndroidApp && this.settings.penPageKeys,
         // The Apple Pencil has no side button, and a Pencil tap on the tool
         // bar could pass for its click (`stylus-click.ts`).
         stylusClick: () => (Platform.isIosApp ? "none" : this.settings.stylusButtonClick),

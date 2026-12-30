@@ -35,6 +35,8 @@ import { StrokeIndex } from "../../src/view/stroke-index";
 import { SizeWait } from "../../src/view/surface-size";
 import { ScribblePreviewGate } from "../../src/ink/scribble-preview";
 import { CommandKeyWatch } from "../../src/input/command-key";
+import { PenKeys } from "../../src/input/pen-keys";
+import { makeTable } from "../../src/model/table";
 import { type SelectionAction, barItems, menuLayout } from "../../src/view/selection-bar-model";
 import { EINK_TRAITS, NORMAL_TRAITS } from "../../src/devices/profile";
 import { LassoRejoinGate, REJOIN_MS } from "../../src/input/lasso-rejoin";
@@ -83,6 +85,7 @@ describe("freehand snapping modes", () => {
 function surfaceWith(state: State): State {
   const made = {
     commandKeys: new CommandKeyWatch(),
+    penKeys: new PenKeys(),
     boardLayers: new BoardLayers(),
     comments: { close: () => undefined, moved: () => undefined, sync: () => undefined },
     slideDots: { sync: () => undefined },
@@ -4662,5 +4665,152 @@ describe("sticky note text during drag (#531)", () => {
     run(surface, "placeDraggedTextBoxes", drag, { x: 0, y: 0 });
     expect(stickyStyle).not.toHaveBeenCalled();
     expect(freeStyle).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a pen whose side buttons are Page Up and Page Down (discussion #612)", () => {
+  const flags = { metaKey: false, ctrlKey: false, altKey: false, shiftKey: false };
+  const key = (name: string, over: Record<string, unknown> = {}) => ({
+    key: name,
+    code: name,
+    repeat: false,
+    target: null,
+    defaultPrevented: false,
+    isComposing: false,
+    preventDefault: vi.fn(),
+    ...flags,
+    ...over,
+  });
+  const pen = { pointerType: "pen", button: 0, buttons: 1, ...flags };
+
+  function penSurface(callbacks: State = {}, state: State = {}) {
+    const did: string[] = [];
+    const surface = surfaceWith({
+      callbacks: {
+        penKeys: () => true,
+        shortcuts: () => shortcutTable({}),
+        onStylusClick: () => did.push("click"),
+        ...callbacks,
+      },
+      practice: null,
+      cropping: null,
+      cellEdit: null,
+      heldText: null,
+      pressing: false,
+      editingTextView: () => null,
+      nextPage: () => did.push("next"),
+      previousPage: () => did.push("previous"),
+      runShortcut: (row: { action: { id: string } }) => did.push(row.action.id),
+      ...state,
+    });
+    return { surface, did };
+  }
+
+  it("clicks the side button instead of turning the page, and erases while held", () => {
+    const { surface, did } = penSurface();
+    const down = key("PageDown");
+    expect(run(surface, "handleKeyDown", down)).toBe(true);
+    expect(down.preventDefault).toHaveBeenCalled();
+    expect(run(surface, "pressOverrideOf", pen)).toBe("eraser");
+    run(surface, "handleKeyUp", key("PageDown"));
+    expect(run(surface, "pressOverrideOf", pen)).toBeNull();
+    expect(did).toEqual(["click"]);
+  });
+
+  it("turns the page as before with the setting off", () => {
+    const { surface, did } = penSurface({ penKeys: () => false });
+    expect(run(surface, "handleKeyDown", key("PageDown"))).toBe(true);
+    run(surface, "handleKeyUp", key("PageDown"));
+    expect(did).toEqual(["view.next-page"]);
+  });
+
+  it("leaves a key the user recorded for something else to that", () => {
+    const freed = withShortcut({}, "view.next-page", null);
+    const own = shortcutTable(
+      withShortcut(freed, "tool.eraser", { type: "key", key: "PageDown", mods: [] }),
+    );
+    const { surface, did } = penSurface({ shortcuts: () => own });
+    run(surface, "handleKeyDown", key("PageDown"));
+    run(surface, "handleKeyUp", key("PageDown"));
+    expect(did).toEqual(["tool.eraser"]);
+  });
+
+  it("leaves the keys to text being typed, and lets go when the window loses focus", () => {
+    const typing = penSurface({}, { editingTextView: () => ({}) });
+    expect(run(typing.surface, "penKeyDown", key("PageUp"))).toBe(false);
+    const { surface, did } = penSurface();
+    run(surface, "handleKeyDown", key("PageUp"));
+    run(surface, "releaseHeldShortcuts");
+    run(surface, "handleKeyUp", key("PageUp"));
+    expect(did).toEqual([]);
+  });
+});
+
+describe("the table tool on a table that is there (discussion #612)", () => {
+  function tableSurface() {
+    const doc: InkDocument = { version: 3, pages: [blankPage("p0")] } as unknown as InkDocument;
+    const box = { index: 0, id: "p0", x: 0, y: 0, width: 800, height: 1000 };
+    const picked: unknown[] = [];
+    doc.pages[0].tables = [
+      makeTable({
+        id: "g1",
+        x: 100,
+        y: 100,
+        w: 300,
+        h: 200,
+        rows: 2,
+        cols: 3,
+        color: "#000000",
+        textColor: "#000000",
+        header: false,
+      }),
+    ];
+    const surface = surfaceWith({
+      doc,
+      history: new History(),
+      toolState: { tool: "shape", shapeMode: "table", color: "#000000", size: 3 },
+      joined: false,
+      board: null,
+      practice: null,
+      callbacks: {},
+      renderer: null,
+      pageLayout: { boxes: [box] },
+      baseScale: 1,
+      userZoom: 1,
+      owns: () => true,
+      strokeIndex: { within: () => new Set() },
+      tableFrameOf: (t: { x: number; y: number }) => ({ ...t, w: 300, h: 200 }),
+      // No canvas to measure on here: the surface's own rough measure.
+      measureCtx: false,
+      showSnapMarker: () => undefined,
+      inkChanged: () => undefined,
+      setTool: (tool: string) => Object.assign(surface.toolState as object, { tool }),
+      tableStyle: () => ({ color: "#000000" }),
+      select: (page: string, lists: { tables: { id: string }[] }) =>
+        picked.push([page, lists.tables.map((t) => t.id)]),
+    });
+    const drag = (from: { x: number; y: number }, to: typeof from | null) => {
+      surface.shapeDrag = { preset: "table", origin: from, to: to ?? from, moved: to !== null };
+      run(surface, "finishShapeDrag", box);
+    };
+    return { doc, picked, drag, surface };
+  }
+
+  it("picks the table up on a tap, and adds none", () => {
+    const { doc, picked, drag, surface } = tableSurface();
+    drag({ x: 150, y: 150 }, null);
+    expect(picked).toEqual([["p0", ["g1"]]]);
+    // The lasso in hand, as after a finger's tap: "Return to pen after use" lets the table be.
+    expect(surface.toolState).toMatchObject({ tool: "select" });
+    expect(doc.pages[0].tables).toHaveLength(1);
+  });
+
+  it("still places one on empty paper, and draws one dragged out beside or from inside", () => {
+    const { doc, picked, drag } = tableSurface();
+    drag({ x: 150, y: 600 }, null);
+    drag({ x: 450, y: 120 }, { x: 700, y: 300 });
+    drag({ x: 200, y: 200 }, { x: 420, y: 420 });
+    expect(picked).toEqual([]);
+    expect(doc.pages[0].tables).toHaveLength(4);
   });
 });

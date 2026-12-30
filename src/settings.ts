@@ -1167,16 +1167,18 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             (el) => this.drawSimpleParts(el),
             () => this.plugin.settings.simpleLook,
           ),
-          // Only the iPad's app has a status bar of its own to hide.
+          // Only a tablet's app has a status bar to hide: always on the iPad, in full screen on Android.
           this.tile(
             {
               ...toggle(
                 "hideStatusBar",
                 t("settings.hideStatusBar.name"),
-                t("settings.hideStatusBar.line"),
+                Platform.isAndroidApp
+                  ? t("settings.hideStatusBar.androidLine")
+                  : t("settings.hideStatusBar.line"),
                 ["status bar", "clock", "battery", "screen space", "hide"],
               ),
-              visible: Platform.isIosApp && Platform.isTablet,
+              visible: (Platform.isIosApp || Platform.isAndroidApp) && Platform.isTablet,
             },
             "battery-full",
           ),
@@ -1334,6 +1336,19 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
               ],
             ),
             "barrel",
+          ),
+          // Only Android has pens whose side buttons are keys (`input/pen-keys.ts`).
+          this.tile(
+            {
+              ...toggle(
+                "penPageKeys",
+                t("settings.penPageKeys.name"),
+                t("settings.penPageKeys.line"),
+                ["xiaomi", "redmi", "side button", "page up", "page down", "turns the page"],
+              ),
+              visible: Platform.isAndroidApp,
+            },
+            "pen-line",
           ),
           this.art(
             toggle("pressureWidth", t("settings.pressure.name"), t("settings.pressure.line"), [

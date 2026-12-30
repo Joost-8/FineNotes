@@ -219,6 +219,8 @@ export const settings = {
     "Hold the Pencil flat and the Brush pen paints a wider stroke, up to three times its width, for shading. Held as you write, nothing changes. Only pens and tablets that report tilt do this (the Apple Pencil does). Shaded strokes keep their width when this is off. An older FineNotes opens a notebook with them read-only.",
   "settings.hideStatusBar.name": "Hide the status bar",
   "settings.hideStatusBar.line": "Hides the iPad's clock and battery, for more page.",
+  "settings.hideStatusBar.androidLine":
+    "Hides the clock and battery while a notebook is in full screen.",
   "settings.gestureHints.name": "Hints for faster ways",
   "settings.gestureHints.line": "Names a faster way once, after the slow one a few times.",
   "settings.desynchronized.name": "Desynchronized canvas",
@@ -473,6 +475,8 @@ export const settings = {
   "settings.lassoTouches.line": "Off: at least half of a stroke must be inside the loop.",
   "settings.textDragSize.line": "Off: every new box fits its text as you type.",
   "settings.barrel.line": "What a pen tablet's button does while you write.",
+  "settings.penPageKeys.name": "Side buttons that turn the page",
+  "settings.penPageKeys.line": "For a Xiaomi pen. On: they do what you chose above instead.",
   "settings.stylusClick.line": "A click with the pen held just above the page.",
   "settings.pressure.line": "Fountain and brush pens widen as you press.",
   "settings.pencilTilt.line": "Hold the Pencil flat and the brush pen paints wider.",
