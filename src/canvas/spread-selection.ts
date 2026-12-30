@@ -9,8 +9,9 @@
  * as one undo step. A motion then leaves each part on the page its middle
  * lies on, and wholly on it: ink in the gap between two pages shows nowhere.
  *
- * (Pages joined into one sheet show ink past their edge, so there the lasso
- * moves what it takes onto one page: `MoveToPage` in `mirrors.ts`.)
+ * Pages joined into one sheet show ink past their edge, so there nothing is
+ * held to a page; what a motion took to another page is handed to it afterwards
+ * (`joined-homes.ts`).
  *
  * Pure: no DOM, no Obsidian.
  */
@@ -141,6 +142,8 @@ export interface SpreadPlace {
   boxes: readonly PageBox[];
   boundsOf(part: PagePart): Bounds | null;
   heightsOf(part: PagePart): ReadonlyMap<TextBoxElement | TableElement, number>;
+  /** The pages are one sheet: a part may lie over the join, and keeps its page here. */
+  joined?: boolean;
 }
 
 /** From the home page's space to `part`'s: take it from a point there to have it here. */
@@ -229,6 +232,12 @@ export function moveSpread(
       const off = partOffset(boxes, sel, part.pageId);
       const command = motionCommand(part, motion, off, place.heightsOf(part));
       if (command) run(command);
+    }
+    if (place.joined) {
+      if (by.dx !== 0 || by.dy !== 0) {
+        run(new TranslateElements(part.pageId, part, by.dx, by.dy));
+      }
+      continue;
     }
     const bounds = place.boundsOf(part);
     if (!bounds) continue;

@@ -63,6 +63,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Typed text no longer shows through where two cover tapes overlap.**
 - **An arrow between two shapes goes along to another page** when you move both shapes there. It used to disappear.
 - **Redo after a lasso over joined pages** moves or deletes everything again, also what came from the page beside it.
+- **Joined pages: what you lasso and move belongs to the page you see it on.** A lasso over several joined pages used to move all of it onto one of them, so deleting that page took the ink of the others with it.
 
 **On an iPad?** [Notesome](https://finenotes.app/notesome/?from=github&campaign=release), our native app for the same notebooks, is in beta.
 

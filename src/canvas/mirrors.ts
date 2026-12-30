@@ -457,8 +457,8 @@ export type ElementIds = Partial<Record<MirrorKind, readonly string[]>>;
 
 /**
  * Move owners from page `fromPageId` onto page `toPageId`, into its space:
- * what a lasso drawn over a join picks up from the page beside it, so the
- * selection, which lives on one page, holds all of it. Nothing moves on
+ * what a selection over joined pages holds on the pages beside it, for an
+ * action that needs all of it on one page. Nothing moves on
  * screen; the mirrors are rebuilt afterwards (`planMirrors`). An element
  * whose id the page already uses gets a fresh one, and the ink on a moved
  * sticky note follows its note's new id, as an arrow follows its two shapes.
