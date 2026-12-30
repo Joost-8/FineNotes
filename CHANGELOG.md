@@ -36,6 +36,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Writing guides at an exact size** (discussion #634). Tap the number beside Spacing, Thickness or Opacity and type it, so squares can be exactly 5.0 mm. The spacing slider now goes by tenths of a millimetre.
 - **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
 - **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.

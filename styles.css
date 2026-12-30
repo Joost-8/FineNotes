@@ -5379,6 +5379,16 @@ button.goodobsidian-shortcut-slot.clickable-icon.is-recording {
   border-color: var(--text-error);
 }
 
+/* As wide with or without a unit, so fields under each other line up (value-field.ts). */
+.goodobsidian-value-unit {
+  min-width: 1.8em;
+}
+
+/* The field is taller than its line; the panel is no taller for it. */
+.goodobsidian-shape-panel-head .goodobsidian-width-readout {
+  margin-block: -6px;
+}
+
 .goodobsidian-popover button.goodobsidian-width-reset.clickable-icon {
   width: var(--gob-touch-compact);
   height: var(--gob-touch-compact);

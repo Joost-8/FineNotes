@@ -9,7 +9,8 @@
  *
  * A slider changes the page as it is dragged, but only the page: the
  * surface repairs its tiles within the frame budget (`Renderer.refreshAll`)
- * and the settings are written once, when the slider is let go.
+ * and the settings are written once, when the slider is let go. The number
+ * over it can be typed (`value-field.ts`), finer than the slider's steps.
  */
 
 import { addIcon, setIcon } from "obsidian";
@@ -17,7 +18,12 @@ import { t } from "../i18n/translate";
 import type { GoodObsidianSettings } from "../settings-data";
 import { dragRange } from "./range-drag";
 import { syncRangeFill } from "./range-fill";
-import { pageToMm } from "../model/units";
+import {
+  GUIDE_VALUES,
+  type GuideValueKey,
+  guideValueText,
+  typedGuideValue,
+} from "../model/guide-values";
 import {
   DEFAULT_WRITING_GUIDES,
   type GuideEntry,
@@ -28,6 +34,8 @@ import {
   type WritingGuideStyle,
 } from "../model/writing-guides";
 import { renderColorPicker } from "./color-picker";
+import { DialogKeyboard } from "./dialog-keyboard";
+import { type ValueField, valueField } from "./value-field";
 
 export { WRITING_GUIDES_ICON };
 const WRITING_GUIDES_SVG =
@@ -185,35 +193,57 @@ function renderGuideControls(
     styleButtons.set(id, btn);
   }
 
-  const sliders = new Map<
-    "spacing" | "thickness" | "opacity",
-    { input: HTMLInputElement; readout: HTMLElement }
-  >();
-  for (const [key, title, min, max, step, factor] of [
-    ["spacing", t("notebooks.designer.spacing"), 8, 128, 1, 1],
-    ["thickness", t("toolbar.guides.thickness"), 0.5, 3, 0.1, 1],
-    ["opacity", t("surface.selectionBar.segment.opacity"), 5, 60, 1, 100],
+  // The number typed in stays above the iPad's keyboard, whatever the panel's height.
+  const keyboard = new DialogKeyboard(
+    parent.closest<HTMLElement>(".goodobsidian-popover") ?? parent,
+  );
+  const sliders = new Map<GuideValueKey, { input: HTMLInputElement; field: ValueField }>();
+  for (const [key, title, name] of [
+    [
+      "spacing",
+      t("notebooks.designer.spacing"),
+      t("notebooks.designer.inMm", { label: t("notebooks.designer.spacing") }),
+    ],
+    ["thickness", t("toolbar.guides.thickness"), t("toolbar.guides.thickness")],
+    [
+      "opacity",
+      t("surface.selectionBar.segment.opacity"),
+      t("surface.selectionBar.segment.opacity"),
+    ],
   ] as const) {
+    const value = GUIDE_VALUES[key];
     const head = parent.createDiv({ cls: "goodobsidian-width-head goodobsidian-shape-panel-head" });
     head.createDiv({ cls: "goodobsidian-popover-label", text: title });
-    const readout = head.createSpan({ cls: "goodobsidian-width-readout" });
+    const field = valueField(parent, head, {
+      label: name,
+      unit: value.unit,
+      text: () => guideValueText(key, value.of(host.style()[key])),
+      take: (typed) => {
+        const next = typedGuideValue(key, typed);
+        if (next === null) return false;
+        host.configure({ [key]: value.stored(next) }, true);
+        return true;
+      },
+    });
+    field.input.dataset.guideValue = key;
     const slider = parent.createDiv({ cls: "goodobsidian-width-slider" });
+    keyboard.watch(field.input, head, slider);
     const input = slider.createEl("input", {
       cls: "goodobsidian-width-range",
       type: "range",
       attr: { "aria-label": title },
     });
-    input.min = String(min);
-    input.max = String(max);
-    input.step = String(step);
+    input.min = String(value.min);
+    input.max = String(value.max);
+    input.step = String(value.step);
     dragRange(input);
     // While it moves the page follows; it is written to disk once, let go.
     input.addEventListener("input", () => {
       syncRangeFill(input);
-      host.configure({ [key]: Number(input.value) / factor }, false);
+      host.configure({ [key]: value.stored(Number(input.value)) }, false);
     });
     input.addEventListener("change", () => host.save());
-    sliders.set(key, { input, readout });
+    sliders.set(key, { input, field });
   }
 
   const colorSwitches = parent.createDiv({ cls: "goodobsidian-switch-list" });
@@ -238,19 +268,12 @@ function renderGuideControls(
       btn.setAttribute("aria-pressed", String(active));
     }
     for (const [key, ctrl] of sliders) {
-      const n = style[key];
       // A slider being dragged keeps its own value.
       if (parent.ownerDocument.activeElement !== ctrl.input) {
-        ctrl.input.value = String(key === "opacity" ? Math.round(n * 100) : n);
+        ctrl.input.value = String(GUIDE_VALUES[key].of(style[key]));
         syncRangeFill(ctrl.input);
       }
-      ctrl.readout.setText(
-        key === "opacity"
-          ? `${Math.round(n * 100)}%`
-          : key === "thickness"
-            ? n.toFixed(1)
-            : `${pageToMm(n).toFixed(1)} mm`,
-      );
+      ctrl.field.sync();
     }
     const isAuto = style.colorMode === "auto";
     const wasHidden = pickerWrap.hasClass("is-hidden");
@@ -274,5 +297,11 @@ function renderGuideControls(
   };
 
   refresh();
-  return host.subscribe(refresh);
+  const unsubscribe = host.subscribe(refresh);
+  return () => {
+    // Closed by a tap outside: a number still being typed is taken.
+    for (const { field } of sliders.values()) field.finish();
+    unsubscribe();
+    keyboard.end();
+  };
 }
