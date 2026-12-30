@@ -80,6 +80,7 @@ export const TIP_HANDLERS = {
   screenshotLasso: [`${SURFACE}#showEmptyLasso`],
   saveSticker: [`${SURFACE}#saveSelectionAsSticker`],
   lockPicture: [`${SURFACE}#lockSelectedImage`, `${SURFACE}#unlockImage`],
+  playGif: ["src/view/gif-layer.ts#toggle"],
   pictureFront: [`${SURFACE}#setSelectedImageFront`, `${SURFACE}#setSelectedImageOpacity`],
 
   // Writing.

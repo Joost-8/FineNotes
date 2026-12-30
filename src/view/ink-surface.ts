@@ -382,6 +382,8 @@ import {
 } from "../model/board-space";
 import { afterPainted } from "./after-painted";
 import { type PanelGlidePlan, planPanelGlide, shouldKeepScaleOnResize } from "./panel-glide";
+import { EINK_CLASS } from "./eink-screen";
+import { GifLayer } from "./gif-layer";
 import { lowMemoryDevice, roomyDevice } from "./pdf-backdrop";
 import { slidesAround } from "../model/beside-pdfs";
 import { type PageSnapshot, prefersReducedMotion } from "./motion";
@@ -1308,6 +1310,8 @@ export interface InkSurfaceCallbacks {
   returnToPenAfterUse?: () => boolean;
   /** Whether highlighter strokes are drawn as straight runs (`ink/straighten.ts`); on when absent. */
   straightenHighlighter?: () => boolean;
+  /** Whether animated GIFs play on the page (the setting); absent, they do. */
+  playGifs?: () => boolean;
   /** Whether the highlighter snaps to a PDF page's text (the setting); absent, it does. */
   highlighterSnapsToText?: () => boolean;
   /** The sidebar's page filter and its name, which Next and Previous page keep to; null: every page. */
@@ -2951,6 +2955,8 @@ export class InkSurface {
   // never reaches the page below.
   private imageSel: { pageId: string; image: ImageElement } | null = null;
   private imageDrag: ImageDrag | null = null;
+  /** The GIFs playing on the pages in view. */
+  private gifs: GifLayer | null = null;
   private readonly imageUiEl: HTMLElement;
   /** The graph being explored on a live canvas, if any: only one at a time. */
   private explorer: { pageId: string; explorer: GraphExplorer } | null = null;
@@ -3594,6 +3600,21 @@ export class InkSurface {
     // Tiles for a pan to come back to, where there is memory for them (#298).
     renderer.setPanRoom(roomyDevice());
     this.renderer = renderer;
+    this.gifs = new GifLayer(renderer, {
+      stage: this.stageEl,
+      above: wetCanvas,
+      busy: () =>
+        this.pressing || this.viewMoving || !!(this.imageDrag ?? this.groupDrag ?? this.cropping),
+      moving: () => this.viewMoving,
+      setting: () => this.callbacks.playGifs?.() !== false,
+      lessMotion: () => prefersReducedMotion(this.win),
+      eink: () => this.traits.stillMotion || this.viewDoc.body.hasClass(EINK_CLASS),
+      lowMemory: lowMemoryDevice,
+      repaint: () => this.requestFrame(),
+      changed: () => {
+        if (this.liveImageSelection() ?? this.liveSelection()) this.syncActionBar();
+      },
+    });
 
     // The ruler hears every press first (capture, on the surface): a finger
     // on it moves it, and a pen within reach of an edge follows the edge,
@@ -3980,6 +4001,7 @@ export class InkSurface {
     this.zoomFrame = null;
     this.zoomCanvas = null;
     this.cancelGlide();
+    this.gifs?.destroy();
     this.renderer?.destroy();
     this.viewDoc.body.removeClass(TEXT_EDITING_BODY_CLASS);
     while (this.disposers.length > 0) this.disposers.shift()?.();
@@ -4704,6 +4726,7 @@ export class InkSurface {
       if (layer === bottom) ctx.drawImage(layer, 0, 0);
       else ctx.drawImage(layer, dry.x, dry.y);
     }
+    this.gifs?.drawInto(ctx, this.doc);
     return {
       image,
       pane: { left: pane.left, top: pane.top, width: pane.width, height: pane.height },
@@ -9189,6 +9212,7 @@ export class InkSurface {
     // `eraseIds` / `erasePieces` are empty except during a live erase gesture.
     // The lasso selection's frame is DOM (it takes presses), not canvas.
     const preview = this.erasePreviewPass();
+    this.gifs?.beforePaint(this.doc);
     const complete = this.renderer.renderDocument(
       this.doc,
       this.inkPressure,
@@ -9199,6 +9223,7 @@ export class InkSurface {
       this.viewMoving,
       preview.greyed,
     );
+    this.gifs?.afterPaint(this.doc, { usePressure: this.inkPressure, ...preview });
     // A direct dry repaint (an erase preview, a lifted image) does not always
     // ride the page's frame loop; the window still has to follow it.
     this.requestZoomPaint();
@@ -9450,6 +9475,7 @@ export class InkSurface {
     this.imagesShown = painter !== null;
     this.imagePainter = painter;
     this.renderer?.setImagePainter(painter);
+    this.gifs?.setFiles(painter);
     this.requestFrame();
   }
 
@@ -16563,6 +16589,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     can: (to: ImageLayer) => boolean,
   ): SelectionAction[] {
     return [
+      ...(this.gifs?.actions([sel.image]) ?? []),
       {
         id: "crop",
         icon: "crop",
@@ -16669,6 +16696,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // What it holds decides what the menu offers (`selection-kind.ts`).
     const menu = selectionMenu(selectionKind(sel, this.loneTable(sel) !== null));
     const actions: SelectionAction[] = [
+      ...(this.gifs?.actions(partsOf(sel).flatMap((part) => part.images)) ?? []),
       {
         id: "cut",
         icon: "scissors",
@@ -25331,6 +25359,7 @@ const SPREAD_ACTIONS: ReadonlySet<string> = new Set([
   "flip-y",
   "corners",
   "delete",
+  "play-gif",
 ]);
 
 /** What undoing a motion of a selection over several pages says. */

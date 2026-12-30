@@ -2500,7 +2500,8 @@ button.goodobsidian-thumb-spot.clickable-icon {
   z-index: 0;
 }
 
-.goodobsidian-canvas-dry {
+.goodobsidian-canvas-dry,
+.goodobsidian-canvas-gif {
   z-index: 1;
   /* It reaches past the view and follows a scroll or pinch by a transform (Renderer.useOverscan). */
   will-change: transform;

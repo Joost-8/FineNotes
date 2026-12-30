@@ -750,6 +750,8 @@ const ICONS = {
   house: "M3 10.5 12 3l9 7.5V21H3zM9 21v-8h6v8",
   sparkle: "M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z",
   rotateCcw: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5",
+  pause:
+    "M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1",
 } as const;
 
 function icon(
@@ -2248,6 +2250,21 @@ const SCENES = {
           [1, 0.95],
         ],
       }),
+    ),
+  playGif: () =>
+    sc(
+      0.3,
+      ruledPaper(),
+      frame(100, 34, 120, 104, "blue", 6),
+      icon("star", 160, 86, "accent", 44, {
+        rotate: [
+          [0, 0],
+          [0.5, 180],
+          [1, 180],
+        ],
+      }),
+      taps(160, 152, [0.5]),
+      icon("pause", 160, 152, "accent", 22, { opacity: shownFrom(0.2) }),
     ),
   insertSpace: () =>
     sc(

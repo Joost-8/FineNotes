@@ -853,6 +853,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
         textDragSize: () => plugin.settings.textDragSize === true,
         pencilTilt: () => plugin.settings.pencilTilt === true,
         straightenHighlighter: () => plugin.settings.straightHighlighter !== false,
+        playGifs: () => plugin.settings.playGifs !== false,
         highlighterSnapsToText: () => plugin.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(plugin.settings.highlighterTip),
         onCopyImage: (image) => copyPictureToSystemClipboard(app, image),

@@ -179,6 +179,8 @@ export default defineConfig({
         "src/canvas/image-geometry.ts",
         "src/canvas/image-crop.ts",
         "src/canvas/image-raster.ts",
+        "src/canvas/gif-file.ts",
+        "src/canvas/gif-plan.ts",
         "src/canvas/pdf-raster.ts",
         "src/canvas/thumbnail-raster.ts",
         "src/canvas/pdf-tiles.ts",
