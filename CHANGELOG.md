@@ -28,6 +28,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Typed text in an exported PDF can be selected, copied and searched, and its web links open** (#609). It works for text boxes, sticky notes and tables, in every script, and the page looks as it did. Typed text under a cover tape stays out of the PDF.
 - **Dashed and dotted pens** (discussion #604). ⌄ after the pen's widths now has Solid, Dashed and Dotted line. Each pen type keeps its own, and so does a saved pen. Rub out the middle of a dashed line and the dashes on both sides stay where they were.
 - **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
+- **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
 
 ### Changed
 
@@ -39,6 +40,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **A large whiteboard with dots shows its ink again** (#618). Once a dotted board had grown to about four metres a side, its dots and handwriting stopped showing, though they were still in the file. Opening, zooming and moving around on every dotted board is much faster too.
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
 - **An arrow between two shapes goes along to another page** when you move both shapes there. It used to disappear.
 - **Redo after a lasso over joined pages** moves or deletes everything again, also what came from the page beside it.

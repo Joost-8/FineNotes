@@ -54,6 +54,7 @@ import {
 import { type LineBlock, evenBlock } from "./writing-lines";
 import { marginLinePlan, ruledArea } from "../model/paper-extras";
 import { TEXTURES, type TextureRegion, isDarkTextureGround, textureMarks } from "./paper-texture";
+import { DOTS_PER_FILL, type RulingRegion, dotStride, rulingSteps } from "./ruling-grid";
 import { type InkShade, NIGHT_PAPER, nightColor, nightRule, paperFlips } from "./night";
 import { t } from "../i18n/translate";
 import { wrapText } from "./text-layout";
@@ -347,6 +348,13 @@ export interface RulingContext {
    * over the join. Absent: the pattern starts one pitch in from the edge.
    */
   phase?: { x: number; y: number };
+  /**
+   * The part being painted (a tile), in the ruling's own space: a repeating
+   * pattern draws only what reaches into it. Absent: the whole page.
+   */
+  region?: RulingRegion;
+  /** The line weight asked for, before it was held under a quarter of the pitch. */
+  requestedWeight?: number;
 }
 
 /**
@@ -373,13 +381,30 @@ export function patternStart(spacing: number, offset: number | undefined): numbe
  */
 export type RulingPainter = (ctx: CanvasRenderingContext2D, c: RulingContext) => "painted" | void;
 
+/** How far past its position a line or dot of `c` can reach, page px (`crisp` moves a line half a px). */
+function rulingPad(c: RulingContext): number {
+  return DOT_RADIUS * c.weight + 1;
+}
+
+/** Where the pattern's rows lie, those that reach into the painted region. */
+function rowsOf(c: RulingContext, pitch = c.spacing): number[] {
+  const start = patternStart(c.spacing, c.phase?.y);
+  return rulingSteps(start, pitch, c.geometry.height, c.region?.minY, c.region?.maxY, rulingPad(c));
+}
+
+/** Where the pattern's columns lie, those that reach into the painted region. */
+function columnsOf(c: RulingContext, pitch = c.spacing): number[] {
+  const start = patternStart(c.spacing, c.phase?.x);
+  return rulingSteps(start, pitch, c.geometry.width, c.region?.minX, c.region?.maxX, rulingPad(c));
+}
+
 function horizontalRules(
   ctx: CanvasRenderingContext2D,
   c: RulingContext,
   x0 = 0,
   x1 = c.geometry.width,
 ): void {
-  for (let y = patternStart(c.spacing, c.phase?.y); y < c.geometry.height; y += c.spacing) {
+  for (const y of rowsOf(c)) {
     const py = crisp(y);
     ctx.moveTo(x0, py);
     ctx.lineTo(x1, py);
@@ -387,7 +412,7 @@ function horizontalRules(
 }
 
 function verticalRules(ctx: CanvasRenderingContext2D, c: RulingContext): void {
-  for (let x = patternStart(c.spacing, c.phase?.x); x < c.geometry.width; x += c.spacing) {
+  for (const x of columnsOf(c)) {
     const px = crisp(x);
     ctx.moveTo(px, 0);
     ctx.lineTo(px, c.geometry.height);
@@ -419,11 +444,22 @@ export const RULINGS: Record<Ruling, { spacing: number; draw: RulingPainter }> =
   dotted: {
     spacing: 40,
     draw: (ctx, c) => {
-      for (let y = patternStart(c.spacing, c.phase?.y); y < c.geometry.height; y += c.spacing) {
-        for (let x = patternStart(c.spacing, c.phase?.x); x < c.geometry.width; x += c.spacing) {
-          const r = DOT_RADIUS * c.weight;
+      const { width, height } = c.geometry;
+      const pitch = c.spacing * dotStride(c.spacing, width, height, c.requestedWeight ?? c.weight);
+      const r = DOT_RADIUS * c.weight;
+      const xs = columnsOf(c, pitch);
+      let dots = 0;
+      for (const y of rowsOf(c, pitch)) {
+        for (const x of xs) {
+          // Never one path without a limit: a huge one is dropped whole (FineNotes#618).
+          if (dots === DOTS_PER_FILL) {
+            ctx.fill();
+            ctx.beginPath();
+            dots = 0;
+          }
           ctx.moveTo(x + r, y);
           ctx.arc(x, y, r, 0, Math.PI * 2);
+          dots++;
         }
       }
       ctx.fill();
@@ -1509,6 +1545,8 @@ export function drawSyntheticRules(
   theme: PaperTheme,
   weight = 1,
   phase?: { x: number; y: number },
+  /** The part of the page being painted (a tile): the pattern draws only there. */
+  region?: RulingRegion,
 ): void {
   const paper = backdrop;
   const entry = rulingEntry(paper.kind);
@@ -1527,12 +1565,14 @@ export function drawSyntheticRules(
           ? nightRule(paper.color)
           : paper.color,
     weight: Math.max(1, Math.min(requested, spacing / 4)),
+    requestedWeight: requested,
     theme: look.theme,
     paper: look.paper,
   };
   if (phase && PHASED_RULINGS.has(paper.kind) && !ruledArea(paper, geometry)) {
     context.phase = phase;
   }
+  if (region) context.region = region;
 
   ctx.save();
   // Designed paper: the ruling stops at the margins and the blank band, and
@@ -1544,6 +1584,14 @@ export function drawSyntheticRules(
     ctx.clip();
     ctx.translate(area.x, area.y);
     context.geometry = { width: area.w, height: area.h };
+    if (region) {
+      context.region = {
+        minX: region.minX - area.x,
+        minY: region.minY - area.y,
+        maxX: region.maxX - area.x,
+        maxY: region.maxY - area.y,
+      };
+    }
   }
   ctx.strokeStyle = context.color;
   ctx.fillStyle = context.color;
@@ -1626,7 +1674,7 @@ export function drawSynthetic(
   geometry: PageGeometry,
   theme: PaperTheme,
   weight = 1,
-  /** The part of the page being painted (a tile), so the grain draws only there. */
+  /** The part of the page being painted (a tile), so the grain and the ruling draw only there. */
   region?: TextureRegion,
   /** Joined pages: where this page lies in its run ({@link RulingContext.phase}). */
   phase?: { x: number; y: number },
@@ -1636,7 +1684,7 @@ export function drawSynthetic(
   if (backdrop.texture === "fine" || backdrop.texture === "heavy") {
     drawTexture(ctx, backdrop.texture, geometry, weight, look.paper, region);
   }
-  drawSyntheticRules(ctx, backdrop, geometry, theme, weight, phase);
+  drawSyntheticRules(ctx, backdrop, geometry, theme, weight, phase, region);
   if (backdrop.marginLines) drawMarginLines(ctx, backdrop, geometry, look.night, weight);
   if (backdrop.printed?.length) drawPrinted(ctx, backdrop.printed, look.night);
 }

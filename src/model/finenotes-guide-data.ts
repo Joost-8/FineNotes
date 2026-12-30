@@ -2684,8 +2684,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Choose or change a page's template",
     words:
-      "change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size",
-    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept.",
+      "change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size, resize a pdf page, scan too big, make pages the same size",
+    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept. A page from a PDF, a scan or a picture shows as Current page, chosen: pick a page size (Same as other pages, A4, …) and Apply to make the import and everything on it fit that size.",
     where: "More (⋯) › Change template; page sidebar › ⌄ › Change template",
     feature: "lineSpacing",
   },
