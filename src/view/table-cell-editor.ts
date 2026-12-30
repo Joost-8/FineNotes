@@ -7,7 +7,8 @@
  * text out, so nothing shows twice.
  *
  * Above the table floats its bar: add a row or a column, the header row, the
- * cell's own bold and colour (a row of swatches under the bar), and delete
+ * cell's own bold and colour (a row of swatches under the bar), the fill of
+ * its row or column (`table-fill-panel`), and delete
  * the cell's row or column; an addition that would not fit on the page is
  * greyed out. Every column's right edge has a grip on the table's top
  * border and every row's bottom edge one on its left border, outside the
@@ -29,6 +30,8 @@ import { lineHeightOf } from "../model/text-style";
 import { textInset } from "../canvas/text-layout";
 import { swallowGhostClick } from "./ghost-click";
 import { t } from "../i18n/translate";
+import { type OnTableFill, TableFillPanel, type TableFillState } from "./table-fill-panel";
+import { barLeft } from "./table-fill-place";
 
 /** What the bar's buttons do. */
 export type TableAction =
@@ -55,6 +58,8 @@ export interface CellEditorCallbacks {
   onAction: (action: TableAction) => void;
   /** A swatch was picked for the cell's text: a colour, or `null` for the table's own. */
   onColor: (color: string | null) => void;
+  /** A fill was picked for the cell's row or column. */
+  onFill: OnTableFill;
   /** How the page shows text of a colour (dark pages); the swatches are drawn so. */
   shown?: (color: string) => string;
   /** A grip was pressed: drag column `index`'s right edge or row `index`'s bottom edge. */
@@ -73,6 +78,8 @@ export interface CellPlacement {
   tableTop: number;
   tableWidth: number;
   tableHeight: number;
+  /** The view's right edge, in the same px: the bar stays left of it. */
+  viewRight: number;
   /** Each column's right edge and each row's bottom edge, in the same px. */
   colEdges: readonly number[];
   rowEdges: readonly number[];
@@ -93,6 +100,8 @@ export interface CellPlacement {
   colors: readonly string[];
   /** The cell's own colour, `null` when it shows the table's. */
   cellColor: string | null;
+  /** The fills of the cell's row and column, and what the fill picker offers. */
+  fills: TableFillState;
 }
 
 /** iPadOS zooms into a text field whose computed font is under this (ink-surface's rule). */
@@ -192,6 +201,9 @@ export class TableCellEditor {
   private readonly colorButton!: HTMLButtonElement;
   private readonly colorDisc!: HTMLElement;
   private readonly swatchRow: HTMLElement;
+  /** The row's and column's fill colours, opened by the paint bucket. */
+  private readonly fillPanel: TableFillPanel;
+  private barWidth = 0;
   /** The swatches shown, to rebuild them only when the palette changes. */
   private swatchKey = "";
   private readonly callbacks: CellEditorCallbacks;
@@ -216,6 +228,7 @@ export class TableCellEditor {
         event.preventDefault();
       });
     }
+    let fillButton!: HTMLButtonElement;
     for (const entry of ACTIONS) {
       if (GROUP_STARTS.has(entry.action)) this.bar.createDiv({ cls: "goodobsidian-table-bar-gap" });
       const button = this.bar.createEl("button", {
@@ -236,8 +249,18 @@ export class TableCellEditor {
         });
         this.colorDisc = this.colorButton.createSpan({ cls: "goodobsidian-table-bar-disc" });
         onPress(this.colorButton, () => this.toggleSwatches());
+        fillButton = this.bar.createEl("button", {
+          cls: "goodobsidian-table-bar-button clickable-icon is-fill",
+          attr: { "aria-label": t("surface.table.fillColour"), "aria-expanded": "false" },
+        });
+        setIcon(fillButton.createSpan({ cls: "goodobsidian-table-bar-icon" }), "paint-bucket");
+        onPress(fillButton, () => {
+          if (!this.swatchRow.hasClass("is-hidden")) this.toggleSwatches();
+          this.fillPanel.toggle();
+        });
       }
     }
+    this.fillPanel = new TableFillPanel(this.bar, fillButton, callbacks.onFill);
     this.swatchRow = this.bar.createDiv({ cls: "goodobsidian-table-swatches is-hidden" });
 
     // Text editing never starts ink on the page beneath.
@@ -270,6 +293,8 @@ export class TableCellEditor {
     this.shown = true;
     this.root.removeClass("is-hidden");
     this.bar.removeClass("is-hidden");
+    // Its buttons never change: measured once, not at every frame of a pinch.
+    this.barWidth ||= this.bar.offsetWidth;
     const { style, scale } = at;
     this.root.setCssStyles({
       left: `${at.left}px`,
@@ -295,7 +320,7 @@ export class TableCellEditor {
     });
     const above = at.tableTop - BAR_GAP_PX - BAR_HEIGHT_PX;
     this.bar.setCssStyles({
-      left: `${Math.max(0, at.tableLeft)}px`,
+      left: `${barLeft(at.tableLeft, at.viewRight, this.barWidth)}px`,
       top: `${above >= 0 ? above : at.top + at.height + BAR_GAP_PX}px`,
     });
     for (const [action, button] of this.buttons) button.disabled = at.disabled.has(action);
@@ -307,6 +332,7 @@ export class TableCellEditor {
     bold?.setAttribute("aria-pressed", String(at.bold));
     this.colorDisc.setCssStyles({ backgroundColor: this.asShown(at.style.color) });
     this.syncSwatches(at.colors, at.cellColor);
+    this.fillPanel.update(at.fills, above >= 0 ? at.tableTop + at.tableHeight - above : 0);
     this.placeGrips(at);
   }
 
@@ -317,6 +343,8 @@ export class TableCellEditor {
   /** Open or close the row of swatches under the bar. */
   private toggleSwatches(): void {
     const open = this.swatchRow.hasClass("is-hidden");
+    // One at a time: both open from the same bar.
+    if (open) this.fillPanel.toggle(false);
     this.swatchRow.toggleClass("is-hidden", !open);
     this.colorButton.toggleClass("is-active", open);
     this.colorButton.setAttribute("aria-expanded", String(open));
@@ -422,10 +450,16 @@ export class TableCellEditor {
     this.refuseTimer = window.setTimeout(() => this.root.removeClass("is-refused"), REFUSED_MS);
   }
 
+  /** The keyboard came, went or changed height. */
+  keyboardMoved(): void {
+    this.fillPanel.place();
+  }
+
   /** Take the editor away; the caller has blurred it or is about to. */
   hide(): void {
     this.shown = false;
     if (!this.swatchRow.hasClass("is-hidden")) this.toggleSwatches();
+    this.fillPanel.toggle(false);
     this.root.addClass("is-hidden");
     this.bar.addClass("is-hidden");
     this.grips.addClass("is-hidden");

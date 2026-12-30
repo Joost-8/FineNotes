@@ -22,6 +22,7 @@ import {
   setColumnWidth,
   setRowHeight,
 } from "./table";
+import { type FillAxis, setTableFill } from "./table-fill";
 import { insertColumnWithin, insertRowWithin } from "./table-fit";
 import { t } from "../i18n/translate";
 
@@ -159,6 +160,21 @@ export class SetTableCellStyle extends TableEdit {
     patch: TableCellStylePatch,
   ) {
     super(pageId, table, t("surface.command.cellStyle"), (t) => setCellStyle(t, row, col, patch));
+  }
+}
+
+/** Row or column `index`'s fill colour, `null` for none. */
+export class SetTableFill extends TableEdit {
+  constructor(
+    pageId: string,
+    table: TableElement,
+    axis: FillAxis,
+    index: number,
+    color: string | null,
+  ) {
+    super(pageId, table, t("surface.command.tableFill"), (t) =>
+      setTableFill(t, axis, index, color),
+    );
   }
 }
 

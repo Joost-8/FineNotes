@@ -266,6 +266,7 @@ import {
   placeImageBox,
   placeImageGrid,
 } from "../model/images";
+import { clearOfPictures } from "../model/paste-spot";
 import {
   STICKY_SIDE,
   DEFAULT_STICKY_COLOR,
@@ -310,6 +311,7 @@ import {
   drawGraphMath,
   graphStateFor,
 } from "./calculator-popover";
+import { type ClearKind, writingGone } from "../model/clear-kinds";
 import { parseCalculatorData, windowOf, withWindow } from "../model/calculator-store";
 import { GraphWindow } from "./graph-window";
 import { centredOrigin } from "../model/calculator-keys";
@@ -340,6 +342,7 @@ import {
   marginFor,
   marginOf,
   hasMargin,
+  hasOnlyStrips,
   marginPaperOf,
   marginRuling,
   marginPercentOf,
@@ -582,6 +585,7 @@ import { AskPageTools } from "./ask-page-tools";
 import { copyPaperFor } from "./paper-copy";
 import { type InkWordRead, type PageLook, printedLines } from "../recognition/ask-sight";
 import { AddPagePopover, TemplatePickerModal } from "./template-picker";
+import { type CurrentPageHost, currentPageHost } from "./current-page-card";
 import { MARGIN_SWATCH_CSS_WIDTH, type MarginChoice, MarginPopover } from "./margin-popover";
 import { CoverPopover } from "./cover-picker";
 import { coverPictureOption } from "./cover-picture-option";
@@ -5089,6 +5093,11 @@ export class InkView extends TextFileView {
           this.noteUse("redo.button");
         },
         onClear: () => this.clearPage(),
+        clearChoice: () =>
+          this.refusesClear(this.doc.pages[this.surface?.currentPage ?? 0])
+            ? null
+            : (this.surface?.clearChoice() ?? null),
+        onClearKinds: (pageId, kinds) => this.clearKinds(pageId, kinds),
         onAddPage: (anchor) => {
           this.openAddPage(anchor, this.surface?.currentPage ?? 0, "after");
           this.noteUse("page.button");
@@ -5475,6 +5484,7 @@ export class InkView extends TextFileView {
         returnToPenOnReselect: () => this.settings.returnToPenOnReselect === true,
         returnToPenAfterUse: () => this.settings.returnToPenAfterUse === true,
         straightenHighlighter: () => this.settings.straightHighlighter !== false,
+        playGifs: () => this.settings.playGifs !== false,
         highlighterSnapsToText: () => this.settings.highlighterSnapText !== false,
         highlighterTip: () => highlighterTipOf(this.settings.highlighterTip),
         cursorOutline: () => this.settings.penCursorOutline === true,
@@ -9344,6 +9354,7 @@ export class InkView extends TextFileView {
       papers: this.paperLibrary(),
       onApplyPaper: (entry) => void this.applyPaper(entry, mode, position, ref),
       // A board is no page: no scan is its paper (discussion #160).
+      ...(mode === "change" ? this.currentPageOption(here) : {}),
       ...(mode === "change" && here.board !== true && !this.isBoard
         ? { onScan: () => this.scanOntoPaper(here, () => picker.close()) }
         : {}),
@@ -9354,7 +9365,7 @@ export class InkView extends TextFileView {
         }
         if (!this.surface || this.isProtected()) return;
         // The same size keeps the page's margin: the new paper goes in its frame.
-        const frame = geometry ? undefined : page.backdrop.frame;
+        const frame = geometry || hasOnlyStrips(page) ? undefined : page.backdrop.frame;
         const marginPaper = page.backdrop.marginPaper;
         const marginSpacing = marginSpacingOf(page);
         const next = frame
@@ -9372,6 +9383,25 @@ export class InkView extends TextFileView {
     });
     this.templatePicker = picker;
     picker.open();
+  }
+
+  /** An imported page's own card in Change template, which changes its size (FineNotes#606). */
+  private currentPageOption(page: Page): { currentPage?: CurrentPageHost } {
+    const painter = this.thumbBackdrops;
+    if (!painter || this.isBoard) return {};
+    const currentPage = currentPageHost(page, this.doc.pages, {
+      painter,
+      deviceScale: () => winOf(this.contentEl).devicePixelRatio || 1,
+      usePressure: this.settings.pressureWidth,
+      highlighterAlpha: this.settings.highlighterAlpha,
+      textHeight: (text) => this.textHeight(text),
+      apply: (command) => {
+        if (!this.surface || this.isProtected()) return;
+        this.surface.applyCommand(command);
+        this.requestSave();
+      },
+    });
+    return currentPage ? { currentPage } : {};
   }
 
   /**
@@ -9786,7 +9816,7 @@ export class InkView extends TextFileView {
    */
   private async pastePictureFile(
     file: File,
-    at?: { pageIndex: number; x: number; y: number },
+    at?: { pageIndex: number; x: number; y: number; near?: number },
   ): Promise<void> {
     let bytes: ArrayBuffer;
     try {
@@ -9796,7 +9826,7 @@ export class InkView extends TextFileView {
       new Notice(t("view.image.pasteFailed", { message }), 8000);
       return;
     }
-    const options = at ? { pageIndex: at.pageIndex, center: { x: at.x, y: at.y } } : {};
+    const options = at ? { pageIndex: at.pageIndex, center: at } : {};
     await this.insertImageBytes(bytes, file.type, file.name || "Pasted image", options);
   }
 
@@ -9852,7 +9882,8 @@ export class InkView extends TextFileView {
     const box =
       options.box ??
       placeImageBox({ width, height }, page.geometry, around ?? surface.visibleRegion(index));
-    const image = newImageElement(doc, path, box);
+    const free = clearOfPictures(box, page.images, page.geometry, c?.near);
+    const image = newImageElement(doc, path, free);
     surface.applyCommand(new InsertImage(page.id, image));
     if (options.select !== false) surface.selectImage(page.id, image.id);
     return image;
@@ -10403,11 +10434,30 @@ export class InkView extends TextFileView {
   private clearPage(): void {
     const surface = this.surface;
     const page = this.doc.pages[surface?.currentPage ?? 0];
-    if (page && this.devicePages?.hold && isPageProtectedBySync(this.devicePages.hold, page.id)) {
-      new Notice(t("view.arrivingPage"));
-      return;
-    }
-    if (!surface?.clearStrokes()) return;
+    if (this.refusesClear(page) || !surface?.clearStrokes()) return;
+    this.pageCleared(page);
+  }
+
+  /** Whether `page` still waits for its file from another device, so nothing may be cleared: then said. */
+  private refusesClear(page: Page | undefined): boolean {
+    const hold = this.devicePages?.hold;
+    if (!page || !hold || !isPageProtectedBySync(hold, page.id)) return false;
+    new Notice(t("view.arrivingPage"));
+    return true;
+  }
+
+  /** The kinds chosen beside "Clear page": the transcription goes only with the last of the writing. */
+  private clearKinds(pageId: string, kinds: ReadonlySet<ClearKind>): void {
+    const page = this.doc.pages.find((candidate) => candidate.id === pageId);
+    if (!page || this.refusesClear(page)) return;
+    const before = [...page.strokes];
+    if (!this.surface?.clearKinds(pageId, kinds)) return;
+    if (writingGone(before, page.strokes)) this.pageCleared(page);
+    else this.requestSave();
+  }
+
+  /** A page's writing was cleared: its transcription goes, and the notebook is saved. */
+  private pageCleared(page: Page | undefined): void {
     const transcribed = readTextSection(this.noteBody) !== null;
     if (page && transcribed) this.writeTranscripts([{ page, text: "", hash: "" }]);
     // The whole-note hash from before per-page transcription no longer holds.

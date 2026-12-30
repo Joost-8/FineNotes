@@ -11,13 +11,13 @@ import {
   offsetPath,
   stretchTape,
   tapeBounds,
-  tapeClipPath,
   tapeContains,
   tapeHandles,
   tapeModeOf,
   tapePath,
   tapePolygon,
 } from "../../src/model/cover-tape";
+import { tapeClipPath } from "../../src/model/tape-clip";
 import type { Stroke } from "../../src/model/document";
 
 /** An L: right along y = 0 to x = 100, then down to y = 100. */

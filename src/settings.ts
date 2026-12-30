@@ -36,6 +36,7 @@ import { PLUGIN_PAGE_URL } from "./model/update-check";
 import { t } from "./i18n/translate";
 import { INTERFACE_LANGUAGES, resolveLanguage } from "./i18n/languages";
 import { LANGUAGE_ALIASES, drawLanguageRow } from "./view/language-row";
+import { gifSettingChanged } from "./view/gif-layer";
 import { obsidianLanguage } from "./view/interface-language";
 import { type ArtId, artStateOf, drawArt, paintArt } from "./view/settings-art";
 import {
@@ -1062,6 +1063,7 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
     await this.plugin.saveSettings();
     // The bar follows at once.
     if (key === "hideStatusBar") this.plugin.syncFullScreen();
+    if (key === "playGifs") gifSettingChanged();
     // A newly chosen speech model is registered before the tab is rebuilt, so its row shows it.
     if (key === "speechModel") this.plugin.speech.store();
     if (changesTabLayout(key)) this.update();
@@ -1165,16 +1167,18 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
             (el) => this.drawSimpleParts(el),
             () => this.plugin.settings.simpleLook,
           ),
-          // Only the iPad's app has a status bar of its own to hide.
+          // Only a tablet's app has a status bar to hide: always on the iPad, in full screen on Android.
           this.tile(
             {
               ...toggle(
                 "hideStatusBar",
                 t("settings.hideStatusBar.name"),
-                t("settings.hideStatusBar.line"),
+                Platform.isAndroidApp
+                  ? t("settings.hideStatusBar.androidLine")
+                  : t("settings.hideStatusBar.line"),
                 ["status bar", "clock", "battery", "screen space", "hide"],
               ),
-              visible: Platform.isIosApp && Platform.isTablet,
+              visible: (Platform.isIosApp || Platform.isAndroidApp) && Platform.isTablet,
             },
             "battery-full",
           ),
@@ -1895,6 +1899,15 @@ export class GoodObsidianSettingTab extends PluginSettingTab {
               ["canvas size", "page width"],
             ),
             "paperWidth",
+          ),
+          this.tile(
+            toggle("playGifs", t("settings.playGifs.name"), t("settings.playGifs.line"), [
+              "gif",
+              "animated",
+              "animation",
+              "picture",
+            ]),
+            "image-play",
           ),
         ],
       ],

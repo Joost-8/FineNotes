@@ -2318,6 +2318,76 @@ describe("clearStrokes", () => {
   });
 });
 
+describe("clearKinds", () => {
+  /** The two pages, with what `applyCommand` asks of a real surface stood in. */
+  function setUp(extra: State = {}): {
+    w: Ink;
+    choice: () => unknown;
+    clear: (id: string, ...kinds: string[]) => boolean;
+  } {
+    const w = ink(twoPages());
+    Object.assign(w.surface, {
+      dropSelection: () => w.changes.push("drop"),
+      applyCommand: (command: Parameters<History["push"]>[1]) => w.history.push(w.doc, command),
+      ...extra,
+    });
+    return {
+      w,
+      choice: () => run(w.surface, "clearChoice"),
+      clear: (id, ...kinds) => run<boolean>(w.surface, "clearKinds", id, new Set(kinds)),
+    };
+  }
+
+  it("lists the page being read, and clears by page id though another page is read since", () => {
+    const { w, choice, clear } = setUp();
+    expect(choice()).toEqual({
+      pageId: "p1",
+      kinds: ["handwriting", "highlighter"],
+      locked: false,
+    });
+    w.surface.pageIndex = 1;
+    expect(clear("p1", "highlighter")).toBe(true);
+    expect(ids(w.doc.pages[0])).toEqual(["s1", "s2"]);
+    expect(ids(w.doc.pages[1])).toEqual(["s4", "s5"]);
+    w.undo();
+    expect(ids(w.doc.pages[0])).toEqual(["s1", "s2", "s3"]);
+  });
+
+  it("makes no step for a kind that is not there, or a page that is gone", () => {
+    const { w, clear } = setUp();
+    expect(clear("p1", "tables")).toBe(false);
+    expect(clear("p9", "handwriting")).toBe(false);
+    expect(w.history.canUndo()).toBe(false);
+  });
+
+  it("says when only a board's layer in use is listed, and when that layer is hidden here", () => {
+    for (const [hidden, layer] of [
+      [["L2"], "shown"],
+      [["L1"], "hidden"],
+    ] as const) {
+      const { choice } = setUp({
+        layerRefuses: () => false,
+        owns: () => false,
+        boardLayers: {
+          boardOf: () => ({ id: "p1" }),
+          activeOf: () => "L1",
+          hiddenOf: () => new Set<string>(hidden),
+        },
+      });
+      expect(choice()).toEqual({ pageId: "p1", kinds: [], locked: false, layer });
+    }
+  });
+
+  it("offers and clears nothing on a locked layer or in a locked notebook", () => {
+    for (const extra of [{ layerRefuses: () => true }, { callbacks: { isLocked: () => true } }]) {
+      const { w, choice, clear } = setUp(extra);
+      expect(choice()).toBeNull();
+      expect(clear("p1", "handwriting")).toBe(false);
+      expect(ids(w.doc.pages[0])).toEqual(["s1", "s2", "s3"]);
+    }
+  });
+});
+
 // --- Layout: a pane with no size yet ------------------------------------------------
 
 interface Pane {

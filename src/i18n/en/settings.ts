@@ -132,6 +132,8 @@ export const settings = {
   "settings.pageAppearance.light": "Light",
   "settings.pageAppearance.dark": "Dark",
   "settings.pageAppearance.system": "Match Obsidian",
+  "settings.playGifs.name": "Play GIFs",
+  "settings.playGifs.line": "Animated pictures move on the page. They hold still while you write.",
   "settings.paperWidth.name": "Paper width",
   "settings.paperWidth.desc": "In pixels, before it is fitted to the screen.",
   "settings.paperWidth.error": "Use {min} to {max}; the last valid width is kept until then.",
@@ -217,6 +219,8 @@ export const settings = {
     "Hold the Pencil flat and the Brush pen paints a wider stroke, up to three times its width, for shading. Held as you write, nothing changes. Only pens and tablets that report tilt do this (the Apple Pencil does). Shaded strokes keep their width when this is off. An older FineNotes opens a notebook with them read-only.",
   "settings.hideStatusBar.name": "Hide the status bar",
   "settings.hideStatusBar.line": "Hides the iPad's clock and battery, for more page.",
+  "settings.hideStatusBar.androidLine":
+    "Hides the clock and battery while a notebook is in full screen.",
   "settings.gestureHints.name": "Hints for faster ways",
   "settings.gestureHints.line": "Names a faster way once, after the slow one a few times.",
   "settings.desynchronized.name": "Desynchronized canvas",

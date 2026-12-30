@@ -22,10 +22,10 @@ import {
   withTapePreset,
   tapePoints,
   tapesLast,
-  tapeClipPath,
   toggleRevealed,
   topTapeAt,
 } from "../../src/model/cover-tape";
+import { tapeClipPath } from "../../src/model/tape-clip";
 import type { Stroke } from "../../src/model/document";
 
 function tape(id: string, pts: number[], size = 20): Stroke {

@@ -17,6 +17,7 @@
 
 import type { TableElement } from "../model/document";
 import { cellStyleOf, headerFillOf } from "../model/table";
+import { fillAt } from "../model/table-fill";
 import type { TextStyle } from "../model/text-style";
 import { type Measure, type TextBoxLayout, layoutTextBox } from "./text-layout";
 
@@ -69,9 +70,34 @@ export function cellStyle(table: TableElement, row: number, col?: number): TextS
   };
 }
 
-/** The fill a cell is drawn with, or `undefined` for none. */
-export function cellFill(table: TableElement, row: number): string | undefined {
-  return isHeaderRow(table, row) ? headerFillOf(table) : table.fill;
+/**
+ * The fills a cell is drawn with, bottom to top; none for a plain cell. A
+ * row's own colour covers its column's. The header's shade lies over a
+ * column's colour, so a coloured column is coloured to its top and the
+ * header still stands out; a colour given to the header row replaces it.
+ */
+export function cellFills(table: TableElement, row: number, col: number): string[] {
+  const own = fillAt(table, "row", row);
+  if (own) return [own];
+  const column = fillAt(table, "col", col);
+  if (isHeaderRow(table, row)) return [...(column ? [column] : []), headerFillOf(table)];
+  const under = column ?? table.fill;
+  return under ? [under] : [];
+}
+
+/** A row's cells that share their fills, as runs, so a tint shows no seam between them. */
+export function fillRuns(
+  table: TableElement,
+  row: number,
+): Array<{ from: number; to: number; fills: string[] }> {
+  const runs: Array<{ from: number; to: number; fills: string[] }> = [];
+  for (let c = 0; c < table.cols.length; c++) {
+    const fills = cellFills(table, row, c);
+    const last = runs[runs.length - 1];
+    if (last && last.fills.join() === fills.join()) last.to = c;
+    else runs.push({ from: c, to: c, fills });
+  }
+  return runs.filter((run) => run.fills.length > 0);
 }
 
 /** Lay a table out: its columns, its rows grown to their text, every cell's lines. */

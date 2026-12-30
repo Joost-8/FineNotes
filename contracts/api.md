@@ -1455,8 +1455,18 @@ studying or keep something out of sight.
   ink, pictures (in front of the ink too), tables, graphs, checklist boxes
   and typed text. In the view, where typed text boxes are DOM above the
   page, a box under a covered tape is clipped where the tape lies (not while
-  it is being typed in); two tapes overlapping on one box show it through
-  where they overlap.
+  it is being typed in), tapes that overlap as one hole.
+- **Tapes that touch act as one** (2026-12-28, discussion #612;
+  `src/model/tape-groups.ts`): of one colour, on one layer, within 2 page px
+  of each other. A tap shows or covers all of them, and they are drawn as one
+  piece, everywhere tapes are drawn. The group is worked out from where the
+  tapes lie, never stored: a tape moved away is on its own again.
+- **A filled shape is no new kind of tape** (`src/model/tape-shape.ts`): a
+  box is a straight tape along its longer side, as tall as the other; a circle or oval is a freehand
+  tape along a ring inside it whose band reaches from past the middle to the
+  rim. An older FineNotes covers the area with either, but its torn ends cut
+  deeper into a large box, and a typed text box can show in the middle of an
+  oval, where the ring's own band overlaps.
 - **Shown through is not stored.** A tap (a finger with any tool but the
   lasso; a Pencil or mouse tap with a writing tool or the tape tool; a mouse
   right-click) shows a tape through, or covers it again, in this view only,
@@ -1562,6 +1572,29 @@ interface PageRegion {
   `requires`, so they open the notebook and read everything else as before
   (checked against 2.9.1's own decoder). They drop `regions` when they save,
   losing only the names and frames, never ink.
+
+## Row and column colours of a table (2026-12-28, discussion #612)
+
+`TableElement` gains two optional lists (`src/model/table-fill.ts`):
+
+```ts
+/** One entry per row / per column, `#rrggbb` or `#rrggbbaa`; `null`: none. */
+rowFills?: Array<string | null>;
+colFills?: Array<string | null>;
+```
+
+- **One fill shows per cell:** the row's, else the column's, else the table's
+  `fill`. The header's shade (`headerFill`) lies over a column's colour, and a
+  colour on row 0 replaces it.
+- **Kept as a tint** (30 % of the colour picked), so text and ink read on it on
+  white paper, dark paper and dark pages.
+- **A colour goes with its row or column.** One put in has none of its own
+  (`null`) in its own list; the other list runs on through it.
+- Read padded and cut to the table; what is no colour is `null`; a list of
+  only `null` is not stored, so a table without colours keeps its bytes.
+- **No label:** an older FineNotes shows the table without these colours and
+  keeps everything else. It drops them when it saves: in one-file notebooks at
+  any save, in page files only when that table is changed there.
 
 ## Flashcards (2026-12-24)
 

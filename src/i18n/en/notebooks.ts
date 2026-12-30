@@ -900,7 +900,9 @@ export const notebooks = {
   "notebooks.picker.more": "More from templates…",
   "notebooks.picker.scan": "Scan document",
   "notebooks.picker.fromFile": "From a PDF or picture…",
+  "notebooks.picker.currentPage": "Current page",
   "notebooks.picker.currentSize": "Current size",
+  "notebooks.picker.sameAsOthers": "Same as other pages",
   "notebooks.picker.paperColour": "Paper colour",
   "notebooks.picker.addTemplates": "Add templates",
   "notebooks.picker.share": "Share a template",
@@ -1130,6 +1132,9 @@ export const notebooks = {
   "notebooks.tips.askSelection.title": "Ask about one part",
   "notebooks.tips.askSelection.body":
     "With an AI service set up, lasso something and choose Ask AI to ask about just that.",
+  "notebooks.tips.tapeFill.title": "Fill a circle with tape",
+  "notebooks.tips.tapeFill.body":
+    "Draw a circle, oval or box with freehand tape and hold the pen still: all of it is covered.",
   "notebooks.tips.tapeEye.title": "Show every tape",
   "notebooks.tips.tapeEye.body":
     "The eye in Cover tape's bar shows or covers all the tapes on the page at once.",
@@ -1202,6 +1207,9 @@ export const notebooks = {
   "notebooks.tips.tableResize.title": "Resize table columns",
   "notebooks.tips.tableResize.body":
     "While editing a table, drag any column or row border to change its size.",
+  "notebooks.tips.tableFill.title": "Colour a row or column",
+  "notebooks.tips.tableFill.body":
+    "While typing in a table, tap the paint bucket, choose Row or Column, and pick a colour.",
   "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
     "More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.",
@@ -1397,6 +1405,9 @@ export const notebooks = {
   "notebooks.tips.eraseKinds.title": "Erase one kind of ink",
   "notebooks.tips.eraseKinds.body":
     "In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.",
+  "notebooks.tips.clearKinds.title": "Clear only some things",
+  "notebooks.tips.clearKinds.body":
+    "In the eraser's options, tap ⌄ beside Clear page and tick what goes. The rest of the page stays.",
   "notebooks.tips.stickerFavorites.title": "Favorite stickers",
   "notebooks.tips.stickerFavorites.body":
     "Tap a sticker's star to keep it under Favorites. Recent holds the last 12 you placed.",
@@ -1472,6 +1483,9 @@ export const notebooks = {
   "notebooks.tips.lockPicture.title": "Lock a worksheet",
   "notebooks.tips.lockPicture.body":
     "Choose Lock image in a picture's ⋯ menu. To free it later, hold the lasso on it for Unlock.",
+  "notebooks.tips.playGif.title": "Pause a GIF",
+  "notebooks.tips.playGif.body":
+    "GIFs play on the page. Select one with the lasso for Pause; Settings can stop them all.",
   "notebooks.tips.pictureFront.title": "Pictures over ink",
   "notebooks.tips.pictureFront.body":
     "A picture's ⋯ menu can put it In front of ink and change its opacity.",

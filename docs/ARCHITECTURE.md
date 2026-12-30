@@ -49,7 +49,8 @@ files call; CI fails if a capped file grows past its limit.
   `ink-surface.ts` (the paginated surface), `toolbar.ts`, `page-sidebar.ts`,
   `template-picker.ts`, `pdf-backdrop.ts`, `library-view.ts` (Home),
   `note-*.ts` (text notes), `read-worker.ts` (decodes notebooks off the main
-  thread).
+  thread), `gif-layer.ts` (plays animated GIFs on small canvases between the
+  dry and wet ink; `gif-worker.ts` unpacks their frames).
 - `src/recognition/`: handwriting recognition and transcription. Every
   network request goes through `http.ts`, which uses Obsidian's `requestUrl`
   (`fetch` is blocked on the iPad). `hwr/` runs Grape, the on-device

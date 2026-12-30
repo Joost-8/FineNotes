@@ -9,6 +9,7 @@ import type { InkDocument, Page, Stroke } from "../../src/model/document";
 import type { Command } from "../../src/model/commands";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface } = await import("../../src/view/ink-surface");
+const { TapeTool } = await import("../../src/view/tape-tool");
 
 type Fake = Record<string, unknown> & {
   revealedTapes: ReadonlySet<string>;
@@ -50,7 +51,6 @@ function surface(pages: Page[]): Fake & { doc: InkDocument; pushed: Command[] } 
     pushed,
     pageIndex: 0,
     revealedTapes: new Set<string>(),
-    tapeDrag: null,
     toolState: { tool: "tape", tapeColor: "#8fc9e8", tapeHeight: 72 },
     renderer: {
       setRevealedTapes: vi.fn(),
@@ -78,6 +78,8 @@ function surface(pages: Page[]): Fake & { doc: InkDocument; pushed: Command[] } 
     userZoom: 1,
   }) as Fake & { doc: InkDocument; pushed: Command[] };
   Object.defineProperty(s, "gestureZoom", { value: 1 });
+  // The surface makes its tool as it is constructed, which this one is not.
+  s.tapeTool = new TapeTool(run(s, "tapeHost") as never);
   return s;
 }
 
@@ -96,6 +98,19 @@ describe("a tap on a cover tape", () => {
     run(s, "toggleTapeAt", p, { x: 200, y: 110 }, 0);
     expect([...s.revealedTapes]).toEqual([]);
     expect(JSON.stringify(p)).toBe(before);
+  });
+
+  it("shows and covers every tape it touches with it, whichever is tapped", () => {
+    const p = page(tape("a", 100), tape("b", 140), tape("c", 180), tape("d", 400));
+    const s = surface([p]);
+    run(s, "toggleTapeAt", p, { x: 200, y: 180 }, 0);
+    expect([...s.revealedTapes].sort()).toEqual(["a", "b", "c"]);
+    run(s, "toggleTapeAt", p, { x: 200, y: 100 }, 0);
+    expect([...s.revealedTapes]).toEqual([]);
+    // Moved away from the others, it is a piece of its own again.
+    p.strokes[2].pts = [100, 700, 0.5, 300, 700, 0.5];
+    run(s, "toggleTapeAt", p, { x: 200, y: 100 }, 0);
+    expect([...s.revealedTapes].sort()).toEqual(["a", "b"]);
   });
 
   it("does nothing where there is no tape", () => {
@@ -141,9 +156,10 @@ describe("the Cover tape tool", () => {
   it("lays a strip from where the drag started to where it lifted, as one undo step", () => {
     const p = page();
     const s = surface([p]);
-    run(s, "finishTape", BOX, null);
-    s.tapeDrag = { from: { x: 100, y: 200 }, to: { x: 100, y: 200 } };
-    run(s, "finishTape", BOX, { x: 500, y: 202 });
+    const tool = s.tapeTool as InstanceType<typeof TapeTool>;
+    tool.up(BOX, null);
+    tool.down(BOX, { x: 100, y: 200 });
+    tool.up(BOX, { x: 500, y: 202 });
     expect(s.pushed).toHaveLength(1);
     expect(p.strokes).toHaveLength(1);
     expect(p.strokes[0]).toMatchObject({ id: "s9", tool: "tape", color: "#8fc9e8", size: 72 });
@@ -155,8 +171,9 @@ describe("the Cover tape tool", () => {
   it("toggles the tape under a tap instead of laying one", () => {
     const p = page(tape("a", 100));
     const s = surface([p]);
-    s.tapeDrag = { from: { x: 200, y: 100 }, to: { x: 200, y: 100 } };
-    run(s, "finishTape", BOX, { x: 201, y: 100 });
+    const tool = s.tapeTool as InstanceType<typeof TapeTool>;
+    tool.down(BOX, { x: 200, y: 100 });
+    tool.up(BOX, { x: 201, y: 100 });
     expect(s.pushed).toHaveLength(0);
     expect([...s.revealedTapes]).toEqual(["a"]);
   });

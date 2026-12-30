@@ -534,6 +534,7 @@ describe("the rows", () => {
       ["writing", "Colours", "Custom colors", "render"],
       ["pages", "Paper", "Page appearance", "dropdown:pageAppearance"],
       ["pages", "Paper", "Paper width", "render"],
+      ["pages", "Paper", "Play GIFs", "toggle:playGifs"],
       ["pages", "New notebooks", "New notebooks go in", "render"],
       ["pages", "New notebooks", "Each notebook gets its own folder", "toggle:notebookOwnFolder"],
       ["pages", "New notebooks", "Ask where to put a shared PDF", "toggle:promptForSharedPdfs"],
@@ -902,6 +903,22 @@ describe("which rows show", () => {
       vi.unstubAllGlobals();
       Platform.isIosApp = false;
     }
+  });
+
+  it("offers to hide the status bar on tablets only, and says when it goes on Android", () => {
+    const row = () => named(rows(makeTab(makePlugin()).tab), "Hide the status bar");
+    expect(row().visible).toBe(false);
+    Platform.isTablet = true;
+    Platform.isAndroidApp = true;
+    try {
+      expect(row().visible).toBe(true);
+      expect(JSON.stringify(row())).toContain("while a notebook is in full screen");
+    } finally {
+      Platform.isAndroidApp = false;
+    }
+    Platform.isIosApp = true;
+    expect(row().visible).toBe(true);
+    expect(JSON.stringify(row())).toContain("the iPad's clock and battery");
   });
 
   it("offers automatic recognition as a choice of its own, stored as the two keys it always was", async () => {
