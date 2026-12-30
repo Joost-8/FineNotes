@@ -2467,7 +2467,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     title: "Where new notebooks are saved",
     words:
       "default folder, save location, where do notebooks go, notebook folder, folder for new notebooks",
-    what: "Sets the folder new notebooks go in; empty means the folder of the note that is open. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).",
+    what: "Sets the folder new notebooks go in; empty means the folder of the note that is open, or the vault root from Home. What you make inside a folder on Home goes in that folder. The dialog's folder chip can change it for one notebook. Notebooks made from PDFs in the FineNotes inbox also go here (or to the vault root when empty).",
     where:
       'Settings › Pages › New notebooks › "New notebooks go in"; New notebook dialog › folder chip ("Choose folder")',
     settings: ["newNotebookFolder"],
