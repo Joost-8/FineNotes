@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   findStatusBar,
+  hidesStatusBar,
   SystemStatusBar,
   type StatusBarPlugin,
 } from "../../src/view/system-status-bar";
@@ -13,6 +14,21 @@ function fakePlugin(): StatusBarPlugin & { calls: string[] } {
     show: vi.fn(() => (calls.push("show"), Promise.resolve())),
   };
 }
+
+describe("hidesStatusBar", () => {
+  it("hides it everywhere on the iPad, and only in full screen on Android", () => {
+    expect(hidesStatusBar(true, true, false)).toBe(true);
+    expect(hidesStatusBar(true, true, true)).toBe(true);
+    expect(hidesStatusBar(true, false, false)).toBe(false);
+    expect(hidesStatusBar(true, false, true)).toBe(true);
+  });
+
+  it("hides nothing with the setting off; settings without it count as on", () => {
+    expect(hidesStatusBar(false, true, true)).toBe(false);
+    expect(hidesStatusBar(false, false, true)).toBe(false);
+    expect(hidesStatusBar(undefined, false, true)).toBe(true);
+  });
+});
 
 describe("SystemStatusBar", () => {
   it("calls the plugin only when the wanted state changes", () => {
@@ -42,6 +58,30 @@ describe("SystemStatusBar", () => {
     bar.release();
     bar.release();
     expect(plugin.calls).toEqual(["hide", "show"]);
+  });
+
+  it("hides it again on coming back to Obsidian, only while it should be hidden", () => {
+    const plugin = fakePlugin();
+    const bar = new SystemStatusBar(plugin);
+    const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+    const win = Object.assign(new EventTarget(), { document: doc });
+    const stop = bar.hideAgainOnReturn(win as unknown as Window);
+    win.dispatchEvent(new Event("focus"));
+    expect(plugin.calls).toEqual([]);
+    bar.set(true);
+    win.dispatchEvent(new Event("focus")); // A swipe had brought it back.
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    expect(plugin.calls).toEqual(["hide", "hide"]);
+    doc.visibilityState = "visible";
+    doc.dispatchEvent(new Event("visibilitychange"));
+    bar.set(false);
+    win.dispatchEvent(new Event("focus"));
+    expect(plugin.calls).toEqual(["hide", "hide", "hide", "show"]);
+    bar.set(true);
+    stop();
+    win.dispatchEvent(new Event("focus"));
+    expect(plugin.calls).toHaveLength(5);
   });
 
   it("does nothing without a plugin", () => {

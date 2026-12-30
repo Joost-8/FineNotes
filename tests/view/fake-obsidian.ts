@@ -279,6 +279,13 @@ export class ItemView extends Component {
     super();
     this.app = leaf.app;
   }
+
+  getIcon(): string {
+    return "";
+  }
+  setState(_state: unknown, _result: unknown): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 export class Modal extends Shell {

@@ -288,6 +288,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     settings: ["barrelButton", "stylusButtonClick"],
   },
   {
+    id: "penPageKeys",
+    area: "settings",
+    title: "Pen side buttons that turn the page (Xiaomi)",
+    words: "xiaomi pen, redmi pen, smart pen, pen button turns page, page up, page down",
+    what: "A Xiaomi pen's side buttons send Page Up and Page Down, so they turn the page or go to another board. With this on they do what Stylus side button says instead, both buttons the same. A keyboard's Page Up and Page Down then do so too; the arrow keys still turn pages.",
+    where: "Settings › Writing › Side buttons that turn the page",
+    notes: "Android only. Off by default.",
+    seen: "stylus button changes page, pen button switches board, stylus buttons ignore settings",
+    settings: ["penPageKeys", "barrelButton", "stylusButtonClick"],
+  },
+  {
     id: "settingPressure",
     area: "settings",
     title: "Pressure-sensitive pens",
@@ -1332,7 +1343,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "full screen, fullscreen, hide obsidian, maximise, focus mode, toolbar gone, everything hidden",
     what: 'Hides Obsidian\'s chrome around the notebook; the button then shows "Leave full screen".',
     where: "Toolbar › Full screen (end zone)",
-    notes: "iPad/tablet only; no button on desktop or phone",
+    notes:
+      "iPad/tablet only; no button on desktop or phone. On an Android tablet the clock and battery go too (Settings › General › Hide the status bar turns that off); Android's own navigation bar stays, since Obsidian gives a plugin no way to hide it",
   },
   {
     id: "addPage",

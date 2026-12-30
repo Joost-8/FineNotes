@@ -235,6 +235,8 @@ export interface PointerControllerOptions {
   stylusClicks?: () => boolean;
   /** The hovering pen with its side button held erases (`hover-erase.ts`, discussion #209). */
   hoverErase?: () => boolean;
+  /** The side button is held as a key no pointer event shows (`pen-keys.ts`). */
+  sideKeyHeld?: () => boolean;
   /** Android-only selection bridge for S-Pen hold-to-erase; enabled unless returning false. */
   stylusSelectBridge?: () => boolean;
   /** The screen's device px per CSS px; absent, the element's window's `devicePixelRatio`. */
@@ -587,7 +589,7 @@ export class PointerController {
       x: event.clientX,
       y: event.clientY,
       t: event.timeStamp,
-      barrel: this.clicks.barrelHeld,
+      barrel: this.clicks.barrelHeld || this.options.sideKeyHeld?.() === true,
       enabled: this.hoverErases(),
     });
     this.penLog.note("pointermove", event, step.kind);

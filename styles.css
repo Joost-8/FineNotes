@@ -17829,7 +17829,7 @@ button.goodobsidian-ns-update-mute.clickable-icon {
 
 /* A tablet's full screen (main.ts, `syncFullScreen`): the tab group whose
    tab in front is a notebook loses Obsidian's tab bar and view header; on
-   the iPad the status bar and its inset go too (system-status-bar.ts). */
+   a tablet the status bar and its inset go too (system-status-bar.ts). */
 .workspace-tabs.goodobsidian-full-screen > .workspace-tab-header-container,
 .workspace-tabs.goodobsidian-full-screen
   .workspace-leaf-content:is([data-type="goodobsidian-view"], [data-type="finenotes-note"])

@@ -82,6 +82,21 @@ export function shownBoxes(layout: DocumentLayout): PageBox[] {
   return layout.boxes.filter((box) => box.parked !== true);
 }
 
+/** What `boxes` cover between them, in the page space of `box`. */
+export function roomAround(boxes: readonly PageBox[], box: PageBox): Bounds {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const b of boxes) {
+    minX = Math.min(minX, b.x - box.x);
+    minY = Math.min(minY, b.y - box.y);
+    maxX = Math.max(maxX, b.x - box.x + b.width);
+    maxY = Math.max(maxY, b.y - box.y + b.height);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
 export interface DocumentLayout {
   boxes: PageBox[];
   /** Total layout-space width, including {@link PAGE_MARGIN_X} either side. */

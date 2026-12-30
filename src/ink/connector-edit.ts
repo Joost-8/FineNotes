@@ -25,8 +25,8 @@
  * PURE: no DOM. Outputs are fresh arrays.
  */
 
-import { POINT_STRIDE } from "../model/document";
-import { elbowPoints } from "./shape-geometry";
+import { POINT_STRIDE, type Stroke } from "../model/document";
+import { ELBOW_RADIUS, elbowPoints } from "./shape-geometry";
 
 export interface Pt {
   x: number;
@@ -651,4 +651,28 @@ export function traceElbow(trail: readonly Pt[], from: Pt, to: Pt, unit = 1): Pt
   out.push({ ...to });
   const tidy = tidyElbow(out);
   return tidy.length >= 2 && allSquare(tidy) ? tidy : fallback();
+}
+
+/**
+ * The connector a drawn curved or elbow arrow becomes on lift: the elbow's
+ * runs as the pen went (an L, Z, U…), or the curve through the ink. A
+ * curved arrow drawn straight is the straight arrow, levelled as a dragged
+ * one is: null, placed from its drag. `unit` is a screen px at fit zoom.
+ */
+export function tracedArrow(
+  drag: { preset: string; trail: readonly Pt[]; origin: Pt; to: Pt },
+  unit: number,
+  pressure: number,
+): Pick<Stroke, "pts" | "shape" | "radius"> | null {
+  if (drag.preset === "elbow") {
+    const points = traceElbow(drag.trail, drag.origin, drag.to, unit);
+    if (points.length < 2) return null;
+    return {
+      pts: points.flatMap((p) => [p.x, p.y, pressure]),
+      shape: "path",
+      radius: ELBOW_RADIUS,
+    };
+  }
+  const knots = traceCurve(drag.trail, drag.origin, drag.to, unit);
+  return knots ? { pts: splinePoints(knots, pressure), shape: "path" } : null;
 }
