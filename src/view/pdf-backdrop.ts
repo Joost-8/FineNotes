@@ -558,7 +558,7 @@ export class PdfBackdropCache {
     }
     this.nights.want(requests);
     if (this.resting) window.clearTimeout(this.resting);
-    if (this.nights.on) this.resting = window.setTimeout(() => this.rest(), REST_MS);
+    if (this.nights.on) this.restSoon();
     const useful = (
       key: string,
       item: { path: string; page: number; area?: PdfRenderArea },
@@ -1091,6 +1091,10 @@ export class PdfBackdropCache {
     }
   }
 
+  private restSoon(): void {
+    this.resting = window.setTimeout(() => this.rest(), REST_MS);
+  }
+
   /**
    * The view holds still on dark pages: down to the soft budget now, not when
    * the next page lands, as each image has its night copy beside it. The pages
@@ -1098,6 +1102,8 @@ export class PdfBackdropCache {
    */
   private rest(): void {
     if (!this.nights.on) return;
+    // A long pinch may yet reveal one of them.
+    if (this.holds.has("zoom")) return this.restSoon();
     for (const cached of [...this.entries.values()]) {
       if (this.entries.bytes <= this.budget.soft) return;
       if (!this.nights.wants(cached)) this.entries.delete(cached.key);

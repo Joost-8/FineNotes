@@ -1178,7 +1178,12 @@ describe("rendering in the PDF worker", () => {
     }));
     timers.mockClear();
     c.setVisibleRegions(wanted, []);
+    // Not in a pinch: it may yet show one of them.
+    c.setHeld(true, "zoom");
     (timers.mock.calls[0][0] as () => void)();
+    expect(held()).toEqual(pages);
+    c.setHeld(false, "zoom");
+    (timers.mock.calls[1][0] as () => void)();
     expect(held()).toEqual([0, 2, 3]);
     c.destroy();
   });
