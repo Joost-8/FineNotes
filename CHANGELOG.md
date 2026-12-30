@@ -36,6 +36,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Full screen on an Android tablet hides the clock and battery too** (discussion #612). They come back when you leave full screen or the notebook; Settings › General › Hide the status bar keeps them. Android's navigation bar stays, since Obsidian gives a plugin no way to hide it.
 - **Cover tape that touches acts as one piece** (discussion #612). One tap shows all of it, another covers it, and no lines show between the strokes. Snap to PDF text lays the lines of one drag as one piece. Tape in another colour stays separate, so two touching lines can still open one by one.
 - **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.

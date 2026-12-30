@@ -1332,7 +1332,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "full screen, fullscreen, hide obsidian, maximise, focus mode, toolbar gone, everything hidden",
     what: 'Hides Obsidian\'s chrome around the notebook; the button then shows "Leave full screen".',
     where: "Toolbar › Full screen (end zone)",
-    notes: "iPad/tablet only; no button on desktop or phone",
+    notes:
+      "iPad/tablet only; no button on desktop or phone. On an Android tablet the clock and battery go too (Settings › General › Hide the status bar turns that off); Android's own navigation bar stays, since Obsidian gives a plugin no way to hide it",
   },
   {
     id: "addPage",
