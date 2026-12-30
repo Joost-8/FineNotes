@@ -32,6 +32,9 @@ import {
   type ScrollDirection,
 } from "../model/document";
 
+import type { Pairing } from "../model/two-pages";
+import { layoutPairs } from "./page-pairs";
+
 export type { ScrollDirection };
 
 /** Vertical gap between two stacked pages, in layout px. */
@@ -111,6 +114,8 @@ export interface DocumentLayout {
   fitWidth: number;
   /** Laid out joined ({@link LayoutOptions.joined}): ink may run on over a join. */
   joined?: boolean;
+  /** Laid out in rows of two (`page-pairs.ts`), and how they pair up. */
+  pairs?: Pairing;
 }
 
 export interface LayoutOptions {
@@ -120,6 +125,8 @@ export interface LayoutOptions {
   marginX?: number;
   marginY?: number;
   direction?: ScrollDirection;
+  /** Pages down in rows of two (`page-pairs.ts`); not with `joined`, nor across. */
+  pairs?: Pairing | null;
 }
 
 /** A single page's box, used when laying out a document with no pages at all. */
@@ -164,6 +171,10 @@ export function layoutPages(pages: readonly Page[], options: LayoutOptions = {})
   if (direction === "horizontal") {
     const row = layoutRow(pages, gap, side, marginY, contentWidth);
     return options.joined ? { ...row, joined: true } : row;
+  }
+  if (options.pairs && options.joined !== true && pages.length > 1) {
+    // Two pages share the pane's width: the desk beside them is as narrow as it gets.
+    return layoutPairs(pages, options.pairs, { gap, side: marginX ?? PAGE_MARGIN_X, marginY });
   }
 
   const boxes: PageBox[] = [];

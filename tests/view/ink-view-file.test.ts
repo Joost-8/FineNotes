@@ -533,7 +533,7 @@ describe("automatic transcription", () => {
         } as never),
       );
       view.setViewData(`# T\n\n%%goodobsidian\n${encodeDocument(doc)}\n%%\n`, true);
-      inside(view).surface = { currentPage: 0 };
+      inside(view).surface = { currentPage: 0, pagesBeside: (id: string) => [id] };
       // As if on screen: a closed note stops a run after its first page.
       (view as unknown as { mounted: boolean }).mounted = true;
       return view;
@@ -644,6 +644,26 @@ describe("automatic transcription", () => {
       vi.advanceTimersByTime(AUTO_RECOGNIZE_LEAVE_MS - 1);
       expect(plugin.runRecognition).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
+      expect(plugin.runRecognition).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not count the page beside the one read as left, only its whole row", () => {
+      const view = threePages();
+      const ids = inside(view).doc.pages.map((p) => p.id);
+      const row = ids.slice(0, 2);
+      inside(view).surface = {
+        currentPage: 0,
+        pagesBeside: (id: string) => (row.includes(id) ? row : [id]),
+      };
+      const shown = (index: number) =>
+        (view as unknown as { pageShown(i: number): void }).pageShown(index);
+      shown(0);
+      inside(view).scheduleAutoTranscription([ids[0]]);
+      shown(1);
+      vi.advanceTimersByTime(AUTO_RECOGNIZE_LEAVE_MS);
+      expect(plugin.runRecognition).not.toHaveBeenCalled();
+      shown(2);
+      vi.advanceTimersByTime(AUTO_RECOGNIZE_LEAVE_MS);
       expect(plugin.runRecognition).toHaveBeenCalledTimes(1);
     });
 

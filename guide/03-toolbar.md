@@ -627,7 +627,7 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 ### Notebook settings (gear) and update notice
 
 - **Id:** `notebookSettings`
-- **What:** The gear opens Notebook settings (Board settings / Page settings): rename, page count, created/edited dates, folder, and the rows Scroll direction, Join pages, Page numbers, Header, Read-only, Simple look, and "All FineNotes settings".
+- **What:** The gear opens Notebook settings (Board settings / Page settings): rename, page count, created/edited dates, folder, and the rows Scroll direction, Two pages side by side, Join pages, Page numbers, Header, Read-only, Simple look, and "All FineNotes settings".
 - **Where:** Toolbar › Notebook settings (the gear, at the end of the bar).
 - **Words:** settings, gear, notebook settings, update available, new version, rename notebook, notebook info, page count, created date
 - **Settings:** `checkForUpdates`, `updateReminders`, `simpleLook`

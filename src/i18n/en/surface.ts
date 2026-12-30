@@ -74,6 +74,7 @@ export const surface = {
   "surface.command.removeLink": "Remove link",
   "surface.command.link": "Link",
   "surface.command.joinPages": "Join pages",
+  "surface.command.twoPages": "Two pages side by side",
   "surface.command.setPagesApart": "Set pages apart",
   "surface.command.makeSinglePage": "Make single page",
   "surface.command.convertToNotebook": "Convert to notebook",

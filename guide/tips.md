@@ -541,8 +541,15 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 
 - **Id:** `joinedPages`
 - **What:** In Notebook settings, Join pages removes the gap so ink runs over the join.
-- **Words:** pages across side by side horizontal
+- **Words:** seamless continuous no gap
 - **In the guide:** `joinedPages`
+
+### See two pages at once
+
+- **Id:** `twoPages`
+- **What:** In Notebook settings, Two pages side by side shows pairs while you scroll down.
+- **Words:** two-page view spread facing pages book side by side
+- **In the guide:** `twoPages`
 
 ### Export without lines
 

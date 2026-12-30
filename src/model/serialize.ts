@@ -56,6 +56,7 @@ import { readDash, readFill, readHeads, readRadius } from "./shape-style";
 import { readPalette } from "./palette";
 import { readPdfOutlineEntries } from "./pdf-outline-update";
 import { readFurniture } from "./furniture";
+import { readTwoUp } from "./two-pages";
 import { readTabColor } from "./page-tabs";
 import { readPaperExtras } from "./paper-extras";
 import { normalizeTable } from "./table";
@@ -105,6 +106,7 @@ import {
   type PdfFrame,
   type Recording,
   type PracticeInfo,
+  type TwoUp,
   type PrintedText,
   type Ruling,
   type ShapeKind,
@@ -258,6 +260,7 @@ interface StoredMeta {
   folders?: AttachmentFolders;
   scroll?: "horizontal";
   joined?: true;
+  twoUp?: TwoUp;
   readOnly?: true;
   practice?: PracticeInfo;
   palette?: { id: string; name: string; colors: string[] };
@@ -550,6 +553,7 @@ function storeMeta(doc: InkDocument): StoredMeta | undefined {
     folders: normalizeAttachmentFolders(doc.folders),
     scroll: doc.scroll === "horizontal" ? "horizontal" : undefined,
     joined: doc.joined === true ? true : undefined,
+    twoUp: readTwoUp(doc.twoUp),
     readOnly: doc.readOnly === true ? true : undefined,
     practice: normalizePractice(doc.practice),
     palette: readPalette(doc.palette),
@@ -1490,6 +1494,8 @@ function readDocument(raw: unknown, fallbackWidth: number): InkDocument {
   if (folders) doc.folders = folders;
   if (meta.scroll === "horizontal") doc.scroll = "horizontal";
   if (meta.joined === true) doc.joined = true;
+  const twoUp = readTwoUp(meta.twoUp);
+  if (twoUp) doc.twoUp = twoUp;
   if (meta.readOnly === true) doc.readOnly = true;
   const practice = normalizePractice(meta.practice);
   if (practice) doc.practice = practice;

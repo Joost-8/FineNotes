@@ -244,6 +244,7 @@ describe("secondary tool integration", () => {
   });
   it("finger outside taps dismiss the used lasso and selection callbacks arm it", () => {
     const s = surface("select");
+    s.pageLayout = { boxes: [] };
     s.lasso = null;
     s.imageDrag = null;
     s.groupDrag = null;

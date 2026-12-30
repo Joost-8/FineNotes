@@ -140,6 +140,7 @@ describe("the undo notice", () => {
     let pen: number | null = null;
     const zoom = vi.fn();
     Object.assign(s, {
+      pageLayout: { boxes: [] },
       zoomOnDoubleTap: zoom,
       lastPen: () => pen,
       lastPenAt: () => pen,
