@@ -25048,6 +25048,23 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     return true;
   }
 
+  /**
+   * The text pill's Contents heading: what the lasso's Turn into does, for
+   * the box the pill acts on, which is let go of as a selection is.
+   */
+  headEditingTextBox(): void {
+    const view = this.textTargetView();
+    const box = view ? this.liveTextBox(view.pageId, view.id) : undefined;
+    const index = this.doc.pages.findIndex((page) => page.id === view?.pageId);
+    if (!view || !box || index < 0) return;
+    const cover = this.textBoxCoverOf(view.pageId, box);
+    // A box with nothing typed yet: the dialog asks, with no title filled in.
+    const at = { x: cover.x, y: cover.y + cover.h / 2 };
+    const heading = textHeading([{ box, cover }]) ?? { title: "", at };
+    this.letGoOfText();
+    this.callbacks.onAddSection?.(index, heading.at, [], heading.title);
+  }
+
   /** Put an edit into a box's textarea and let it take the path typing takes. */
   private setTextInput(input: HTMLTextAreaElement, edit: TextEdit): void {
     input.value = edit.text;

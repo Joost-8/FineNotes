@@ -2153,7 +2153,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       "table of contents, heading, chapter, outline entry, handwritten heading, typed heading, text box heading, lasso heading, section title",
     what: "Lasso a heading, handwritten or typed in a text box, and choose Turn into › Contents heading: it is listed in Contents with its page and marked by a ribbon in the margin. The title is filled in for you, from the reading of the ink or the text box's first line, and you can change it.",
     where:
-      "Lasso a title, or select its text box › selection bar › … › Turn into › Contents heading.",
+      "Lasso a title › selection bar › … › Turn into › Contents heading. For a text box also: tap it with the lasso, or type in it › text bar › Contents heading (the list with a plus).",
     settings: ["handwritingOnDevice"],
     feature: "contentsHeading",
   },

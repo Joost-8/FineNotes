@@ -5152,6 +5152,7 @@ export class InkView extends TextFileView {
         onTextSizePreview: (fontSize) => this.surface?.previewTextSize(fontSize),
         onTextList: (kind) => void this.surface?.applyTextList(kind),
         onTextDelete: () => void this.surface?.deleteEditingTextBox(),
+        onTextHeading: () => this.surface?.headEditingTextBox(),
         onPenGesturesChange: (gestures) => this.plugin.savePenGestures(gestures),
         onShapeColorChange: (color) => {
           this.surface?.refreshPenCursor();

@@ -50,7 +50,7 @@ export interface SelectionMenu {
   shapeStyle: boolean;
   /** What only handwriting can become: Text, Task, and Copy text of a highlight. */
   handwriting: boolean;
-  /** Turn into › Contents heading: words, written or typed (#633). */
+  /** Turn into › Contents heading: handwriting, or anything with typed text in it, which names it (#633). */
   heading: boolean;
   /** Link to…, with Open and Remove link. */
   link: boolean;
@@ -88,8 +88,9 @@ export function selectionMenu(kind: SelectionKind): SelectionMenu {
       return { ...none, colour: true, sticker: true, comment: true };
     case "mixed":
       // Only what applies to everything at once: its ink's colour, and
-      // under Turn into what any selection can become.
-      return { ...none, colour: true, sticker: true, comment: true };
+      // under Turn into what any selection can become. Typed text with a
+      // line drawn under it is still a heading.
+      return { ...none, colour: true, heading: true, sticker: true, comment: true };
     case "text":
       return { ...none, heading: true, sticker: true, comment: true };
     default:
