@@ -39,6 +39,7 @@ import {
   pdfAssets,
 } from "./pdf-worker";
 import { PdfLocked, isPdfLocked, openPdf, pdfPasswords } from "./pdf-password";
+import { NightCopies, type PageImage, releaseImage } from "./night-copies";
 import { errorMessage } from "../util/errors";
 import { t } from "../i18n/translate";
 
@@ -127,7 +128,11 @@ const MAX_SCALE = 4;
 export interface PdfRaster {
   ok: true;
   /** A canvas from the main thread, or a bitmap from the PDF worker. */
-  canvas: HTMLCanvasElement | ImageBitmap;
+  canvas: PageImage;
+  /** The same image in its night colours, beside the true one (`night-copies.ts`). */
+  night?: PageImage;
+  /** `canvas` itself is in its night colours: a detail patch, kept in the one form shown. */
+  dark?: true;
   /** Page-space destination of a PDF patch; absent on legacy whole-page rasters. */
   box?: { x: number; y: number; w: number; h: number };
 }
@@ -311,6 +316,8 @@ export class PdfBackdropCache {
 
   private budget: PdfMemoryBudget;
   private readonly entries: ByteLru<Cached>;
+  /** The night colours of what is held, while the view shows its PDF pages dark. */
+  private readonly nights = new NightCopies(() => this.entries.values());
   /** How many times in a row each key was refused a canvas ({@link refusedCanvas}). */
   private readonly refused = new Map<string, number>();
   /** PDFs that stayed locked (cancelled, or nobody asked): a tap on their page asks again. */
@@ -404,6 +411,7 @@ export class PdfBackdropCache {
     this.entries.setBudget(low.hard);
     const cutoff = now() - RECENT_USE_MS;
     this.entries.deleteWhere((cached) => cached.lastUsed <= cutoff);
+    this.nights.low();
   }
 
   /** Synchronous lookup. `null` means "not rasterised yet" — never blocks. */
@@ -667,6 +675,25 @@ export class PdfBackdropCache {
       if (covers(request, quantiseLevel(request.dprScale))) return true;
     }
     return false;
+  }
+
+  /**
+   * The view shows its PDF pages dark (`true`) or as they are. Dark, every
+   * page image drawn from now on comes with its night colours. Patches are
+   * held in the one form shown, so they are asked for again.
+   */
+  setNight(on: boolean): void {
+    if (!this.nights.set(on)) return;
+    for (const job of [...this.work.values()]) if (job.area?.region) this.cancel(job);
+    this.entries.deleteWhere((cached) => cached.detail);
+  }
+
+  /**
+   * `raster` in its night colours; made here and now if the view shows its
+   * pages dark and it came without. `null`: the caller turns what it paints.
+   */
+  nightOf(raster: PdfRaster): PageImage | null {
+    return this.nights.of(raster);
   }
 
   /** Hold background rasterisation (true), or let it go on with what waited (false). */
@@ -985,6 +1012,7 @@ export class PdfBackdropCache {
     return (
       `pdf=${mb(this.entries.bytes)}/${mb(this.budget.hard)}MB detail=${detail} ` +
       `${this.usesWorker ? "worker" : "main"}` +
+      `${this.nights.on ? ` night=${mb(this.nights.bytes)}MB` : ""}` +
       `${this.budget.hard <= PDF_BUDGET_LOW.hard ? " low" : ""}`
     );
   }
@@ -1017,6 +1045,7 @@ export class PdfBackdropCache {
     };
     this.entries.set(key, cached, bytesOf(entry));
     this.trim();
+    this.nights.trim();
     if (area) this.onReady?.(path, page, area);
     else this.onReady?.(path, page);
   }
@@ -1101,10 +1130,13 @@ export class PdfBackdropCache {
       width: plan?.width ?? Math.max(1, Math.round(base.width * scale)),
       height: plan?.height ?? Math.max(1, Math.round(base.height * scale)),
       ...(plan ? { transform: plan.transform } : {}),
+      ...(job && this.nights.on
+        ? { night: area?.region ? ("only" as const) : ("copy" as const) }
+        : {}),
     });
     if (job) job.cancelRender = render.cancel;
-    const canvas = await render.promise;
-    return { ok: true, canvas, ...(plan ? { box: plan.box } : {}) };
+    const { bitmap, ...forms } = await render.promise;
+    return { ok: true, canvas: bitmap, ...forms, ...(plan ? { box: plan.box } : {}) };
   }
 
   /** `path` opened in the worker (once): its page count, or `null` if the file is missing. */
@@ -1248,7 +1280,6 @@ function bytesOf(entry: PdfEntry): number {
 /** Give a dropped raster's memory back now; iOS holds canvas memory until then. */
 export function releasePdfEntry(entry: PdfEntry): void {
   if (!entry.ok) return;
-  const { canvas } = entry;
-  if ("close" in canvas) canvas.close();
-  else canvas.width = canvas.height = 0;
+  releaseImage(entry.canvas);
+  if (entry.night) releaseImage(entry.night);
 }

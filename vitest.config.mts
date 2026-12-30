@@ -146,6 +146,7 @@ export default defineConfig({
         "src/canvas/graph-painter.ts",
         "src/canvas/night.ts",
         "src/canvas/night-gl.ts",
+        "src/view/night-copies.ts",
         "src/canvas/erase-look.ts",
         "src/canvas/tape-paint.ts",
         "src/canvas/tape-sheets.ts",

@@ -252,6 +252,8 @@ export interface BackdropPainter {
      * (`pagesAhead`), for the painter to have ready before they arrive.
      */
     near?: Array<{ backdrop: Backdrop; geometry: PageGeometry }>,
+    /** The paper the view shows its pages on: with dark pages, images are readied dark. */
+    paper?: PaperTheme,
   ) => void;
   /** The screen it draws for is `width` x `height` device px (FineNotes#298: caches sized to it). */
   setScreen?: (width: number, height: number) => void;
@@ -2093,6 +2095,7 @@ export class Renderer {
       transient,
       detailTransient,
       this.nearPages(doc),
+      this.paper,
     );
     const desk = this.deskOf(doc);
     const key = this.dryKey(desk);

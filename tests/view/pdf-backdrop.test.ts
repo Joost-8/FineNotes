@@ -678,7 +678,7 @@ describe("pages across, zoomed until the neighbours show", () => {
         const scale = plan.sourceScale / 2;
         drawn.push({ page, width: plan.width, scale, tile: plan.width < 1200 * scale - 1 });
         const bitmap = { width: plan.width, height: plan.height, close: vi.fn() };
-        return { promise: Promise.resolve(bitmap), cancel: vi.fn() };
+        return { promise: Promise.resolve({ bitmap }), cancel: vi.fn() };
       },
     };
     c.setWorker(worker as unknown as Parameters<typeof c.setWorker>[0]);
@@ -1061,7 +1061,7 @@ describe("rendering in the PDF worker", () => {
       render: vi.fn((_path: string, _page: number, plan: { width: number; height: number }) => {
         const bitmap = { width: plan.width, height: plan.height, close: vi.fn() };
         bitmaps.push(bitmap);
-        return { promise: Promise.resolve(bitmap), cancel: vi.fn() };
+        return { promise: Promise.resolve({ bitmap }), cancel: vi.fn() };
       }),
     };
     return { worker, bitmaps };
@@ -1100,6 +1100,39 @@ describe("rendering in the PDF worker", () => {
     expect(worker.pageSize).toHaveBeenCalledOnce();
     expect(worker.render.mock.calls[0][2]).toMatchObject({ width: 512, height: 512 });
     expect(pdf.renders).toBe(0);
+    c.destroy();
+  });
+
+  it("has the worker draw dark pages dark: a page beside its true image, a patch in its place", async () => {
+    const c = cache();
+    const { worker } = fakeWorker();
+    c.setWorker(asWorker(worker));
+    const tile = { geometry, region: { minX: 0, minY: 0, maxX: 64, maxY: 64 } };
+    const asked = () =>
+      worker.render.mock.calls.map((call) => (call[2] as { night?: string }).night);
+    await c.resolve("a.pdf", 0, 1);
+    c.setNight(true);
+    await c.resolve("a.pdf", 1, 1);
+    await c.resolve("a.pdf", 1, 8, tile);
+    // An export's page is never dark.
+    await c.renderExact("a.pdf", 1, geometry, 2);
+    expect(asked()).toEqual([undefined, "copy", "only", undefined]);
+    c.destroy();
+  });
+
+  it("drops the patches when the pages turn dark or light, and keeps the page images", async () => {
+    const c = cache();
+    const { worker, bitmaps } = fakeWorker();
+    c.setWorker(asWorker(worker));
+    const tile = { geometry, region: { minX: 0, minY: 0, maxX: 64, maxY: 64 } };
+    await c.resolve("a.pdf", 0, 1);
+    await c.resolve("a.pdf", 0, 8, tile);
+    c.setNight(false);
+    expect(c.detailPatches("a.pdf", 0, 8, geometry)).toHaveLength(1);
+    c.setNight(true);
+    expect(c.detailPatches("a.pdf", 0, 8, geometry)).toEqual([]);
+    expect(bitmaps.map((b) => b.close.mock.calls.length)).toEqual([0, 1]);
+    expect(c.peek("a.pdf", 0, 1)?.ok).toBe(true);
     c.destroy();
   });
 
@@ -1420,7 +1453,9 @@ describe("memory on devices short of it", () => {
         promise:
           refusals-- > 0
             ? Promise.reject(new PdfCanvasUnavailable())
-            : Promise.resolve({ width: plan.width, height: plan.height, close: vi.fn() }),
+            : Promise.resolve({
+                bitmap: { width: plan.width, height: plan.height, close: vi.fn() },
+              }),
         cancel: vi.fn(),
       })),
     };
@@ -1467,7 +1502,7 @@ describe("memory on devices short of it", () => {
     expect(worker.render).toHaveBeenCalledTimes(1);
     c.setHeld(true, "zoom");
     expect(cancel).toHaveBeenCalledTimes(1);
-    resolveRender({ width: 64, height: 64, close: vi.fn() });
+    resolveRender({ bitmap: { width: 64, height: 64, close: vi.fn() } });
     await settle();
     c.destroy();
   });

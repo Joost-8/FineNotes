@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import { paintTable, tableLayoutOf } from "../../src/canvas/renderer";
-import { nightColor } from "../../src/canvas/night";
+import { nightColor, nightFill } from "../../src/canvas/night";
 import { headerFillOf, makeTable, setCellText } from "../../src/model/table";
 import { setTableFill, softFill } from "../../src/model/table-fill";
 import type { TableElement } from "../../src/model/document";
@@ -110,7 +110,7 @@ describe("paintTable", () => {
       [10, 52, 300, "#fa5252"],
       [210, 84, 100, "#228be6"],
     ]);
-    expect(paint(true)[3]).toMatchObject({ fillStyle: nightColor("#fa5252") });
+    expect(paint(true)[3]).toMatchObject({ fillStyle: nightFill("#fa5252") });
     expect(t.rowFills?.[1]).toBe(softFill("#fa5252"));
   });
 

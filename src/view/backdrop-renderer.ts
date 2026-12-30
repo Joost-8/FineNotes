@@ -14,6 +14,7 @@
 
 import {
   type BackdropRenderer,
+  DARK_PAPER,
   LIGHT_PAPER,
   type PaperTheme,
   drawMissingSource,
@@ -41,11 +42,16 @@ import { coverPictureOf } from "../model/cover-picture";
 import {
   type PdfBackdropCache,
   type PdfEntry,
+  type PdfRaster,
   type PdfRasterRequest,
   type PdfShownArea,
   quantiseScale,
   releasePdfEntry,
 } from "./pdf-backdrop";
+import type { PageImage } from "./night-copies";
+
+/** A detail patch: an image of part of a page, and where that part lies. */
+type Patch<T = PdfRaster> = T & { box: NonNullable<PdfRaster["box"]> };
 
 /**
  * The share of the cache's soft budget the pages near the view may take
@@ -242,9 +248,11 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     transient: boolean,
     moving = false,
     near: Array<{ backdrop: Backdrop; geometry: PageGeometry }> = [],
+    paper?: PaperTheme,
   ): void {
     if (!transient || this.level === null) this.level = deviceScale;
     if (transient || !this.pdf) return;
+    if (paper) this.pdf.setNight(paper.night === true && !paper.keepPdf);
     const tiles = this.pdf.usesWorker;
     const urgentPages: PdfRasterRequest[] = [];
     const upgradePages: PdfRasterRequest[] = [];
@@ -400,12 +408,12 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
   /**
    * Synchronous paint for the scroll path. Never blocks.
    *
-   * With dark pages a PDF page is painted as it is, then turned to its night
-   * colours in place (`nightPdfPass`, or `invertPdfArea` without WebGL 2),
-   * unless the theme keeps PDFs. So the raster cache only ever holds the true page, whatever the setting: switching it
-   * re-uses every raster, and no light raster can be shown for a dark one
-   * or the other way round. The tiles holding the result are the
-   * renderer's, which empties them when the theme changes.
+   * With dark pages a PDF page is drawn from its image in night colours
+   * (`night-copies.ts`). Where that is not to be had, the page is painted as
+   * it is, then turned in place (`nightPdfPass`, or `invertPdfArea` without
+   * WebGL 2). The cache keeps the true image of every page either way, so
+   * switching re-uses it. The tiles holding the result are the renderer's,
+   * which empties them when the theme changes.
    */
   paint(
     ctx: CanvasRenderingContext2D,
@@ -480,19 +488,13 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       entry || this.level !== null
         ? null
         : this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area, true);
-    if (entry) this.paintEntry(ctx, entry, geometry, paper, draws, backdrop.frame, target?.region);
-    else if (sharper) {
-      // A thumbnail of a page the view already drew sharper: drawn from that,
-      // never rendered again for itself.
-      this.paintEntry(ctx, sharper, geometry, paper, draws, backdrop.frame, target?.region);
-    } else {
-      // Not rasterised at this scale yet: the page at another scale if one is
-      // cached (a zoom just changed it), else plain paper; repaint when the
-      // bitmap arrives.
-      const stand = this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area);
-      if (stand)
-        this.paintEntry(ctx, stand, geometry, paper, draws, backdrop.frame, target?.region);
-      else fillPaper(ctx, geometry, paper);
+    // A thumbnail of a page the view already drew sharper is drawn from that,
+    // never rendered again for itself. Not rasterised at this scale yet: the
+    // page at another scale if one is cached (a zoom just changed it), else
+    // plain paper; repaint when the bitmap arrives.
+    let base = entry ?? sharper;
+    if (!base) {
+      base = this.pdf.peekNearest(backdrop.path, backdrop.page, scale, area);
       if (this.level === null) this.pdf.request(backdrop.path, backdrop.page, scale, area, true);
       else this.pdf.request(backdrop.path, backdrop.page, scale, area);
     }
@@ -504,6 +506,7 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
     const region = target?.region;
     const strip =
       this.strips.has(pageKey(backdrop)) && (!entry || this.sides.has(pageKey(backdrop)));
+    const patches: Patch[] = [];
     if (region && this.level !== null && (strip || needsDetail(geometry, this.level))) {
       for (const patch of this.pdf.detailPatches(
         backdrop.path,
@@ -514,24 +517,61 @@ export class VaultBackdropRenderer implements BackdropRenderer, BackdropPainter 
       )) {
         const { box, canvas } = patch;
         const bounds = { minX: box.x, minY: box.y, maxX: box.x + box.w, maxY: box.y + box.h };
-        if (!canvas.width || !canvas.height || !boundsMeet(bounds, region)) continue;
-        drawWithin(ctx, canvas, box, region);
-        draws.push({
-          source: canvas,
-          x: box.x,
-          y: box.y,
-          w: box.w,
-          h: box.h,
-          ...(region ? { region } : {}),
-        });
+        if (canvas.width && canvas.height && boundsMeet(bounds, region)) patches.push(patch);
       }
     }
-    if (invert) {
-      const shown = nightPdfPass.paint(ctx, geometry.width, geometry.height);
-      if (shown === "no") invertPdfArea(ctx, geometry.width, geometry.height, draws);
-      else if (shown === "again") this.paint(ctx, backdrop, geometry, weight, target);
+    const paintAll = (
+      image: PdfEntry | null,
+      over: Array<Patch<{ canvas: PageImage }>>,
+      sheet: PaperTheme,
+    ): void => {
+      if (image) this.paintEntry(ctx, image, geometry, sheet, draws, backdrop.frame, region);
+      else fillPaper(ctx, geometry, sheet);
+      for (const { box, canvas } of over) {
+        drawWithin(ctx, canvas, box, region);
+        draws.push({ source: canvas, ...box, ...(region ? { region } : {}) });
+      }
+    };
+    const night = invert ? this.nightForms(base, patches) : null;
+    if (night) paintAll(night.base, night.patches, DARK_PAPER);
+    else {
+      paintAll(
+        base,
+        patches.filter((patch) => !patch.dark),
+        paper,
+      );
+      if (invert) {
+        const shown = nightPdfPass.paint(ctx, geometry.width, geometry.height);
+        if (shown === "no") invertPdfArea(ctx, geometry.width, geometry.height, draws);
+        else if (shown === "again") this.paint(ctx, backdrop, geometry, weight, target);
+        for (const { box, canvas, dark } of patches) if (dark) drawWithin(ctx, canvas, box, region);
+      }
     }
     ctx.restore();
+  }
+
+  /**
+   * What a tile is drawn from, all of it in its night colours; `null` when a
+   * part is not to be had in them. No image at all is plain dark paper.
+   */
+  private nightForms(
+    base: PdfEntry | null,
+    patches: Patch[],
+  ): {
+    base: PdfEntry | null;
+    patches: Array<Patch<{ canvas: PageImage }>>;
+  } | null {
+    // A missing source is written on the page, and turned with it.
+    if (!this.pdf || (base && !base.ok)) return null;
+    const image = base && this.pdf.nightOf(base);
+    if (base && !image) return null;
+    const over = [];
+    for (const patch of patches) {
+      const canvas = this.pdf.nightOf(patch);
+      if (!canvas) return null;
+      over.push({ canvas, box: patch.box });
+    }
+    return { base: base && image ? { ...base, canvas: image } : null, patches: over };
   }
 
   /**

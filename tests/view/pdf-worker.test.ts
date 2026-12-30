@@ -186,7 +186,7 @@ describe("PdfWorker", () => {
     const bytes = new ArrayBuffer(8);
     expect(await worker.open("a.pdf", bytes)).toBe(12);
     expect(await worker.pageSize("a.pdf", 3)).toEqual({ width: 600, height: 800 });
-    const bitmap = await worker.render("a.pdf", 3, { sourceScale: 2, width: 512, height: 256 })
+    const { bitmap } = await worker.render("a.pdf", 3, { sourceScale: 2, width: 512, height: 256 })
       .promise;
     expect([bitmap.width, bitmap.height]).toEqual([512, 256]);
     expect(workers[0].posted.find((m) => m.type === "render")).toMatchObject({
@@ -360,6 +360,7 @@ describe("worker script interactive open race", () => {
             Set,
             Error,
             Promise,
+            performance,
           });
           this.ready = true;
           for (const msg of this.inbox.splice(0)) this.deliverToWorker(msg);
@@ -447,6 +448,96 @@ describe("worker script interactive open race", () => {
     expect(destroyed).toHaveBeenCalledTimes(1);
 
     worker.destroy();
+  });
+
+  describe("a page in its night colours", () => {
+    /** Canvases of the worker, with a graphics card that works, or one that does not. */
+    function offscreen(card: { lost?: boolean; refused?: boolean }) {
+      const calls = { contexts: 0, table: 0 };
+      const kinds: string[] = [];
+      class Canvas {
+        kind = "page";
+        constructor(
+          public width: number,
+          public height: number,
+        ) {}
+        getContext(type: string) {
+          if (type === "2d") return {};
+          this.kind = "night";
+          calls.contexts++;
+          if (card.refused) return null;
+          const size = (key: "width" | "height") => this[key];
+          const gl: Record<string, unknown> = {
+            NO_ERROR: 0,
+            getError: () => 0,
+            getParameter: () => 8192,
+            getProgramParameter: () => true,
+            createShader: () => ({}),
+            createProgram: () => ({}),
+            isContextLost: () => card.lost === true,
+            texImage3D: (...a: unknown[]) => (calls.table = (a[9] as Uint8Array).length),
+            get drawingBufferWidth() {
+              return size("width");
+            },
+            get drawingBufferHeight() {
+              return size("height");
+            },
+          };
+          return new Proxy(gl, { get: (o, k: string) => (k in o ? o[k] : () => null) });
+        }
+        transferToImageBitmap() {
+          kinds.push(this.kind);
+          return { kind: this.kind, width: this.width, height: this.height, close: vi.fn() };
+        }
+      }
+      globals.OffscreenCanvas = Canvas;
+      return { calls, kinds };
+    }
+    const openPage = async () => {
+      const page = {
+        getViewport: () => ({ width: 60, height: 80 }),
+        render: () => ({ promise: Promise.resolve() }),
+      };
+      const doc = { numPages: 1, getPage: () => Promise.resolve(page), destroy: vi.fn() };
+      const worker = await startScriptWorker(() => ({ promise: Promise.resolve(doc) }) as never);
+      await worker.open("a.pdf", new ArrayBuffer(4));
+      return (night?: "copy" | "only") =>
+        worker.render("a.pdf", 0, {
+          sourceScale: 1,
+          width: 60,
+          height: 80,
+          ...(night ? { night } : {}),
+        }).promise;
+    };
+
+    it("comes beside the true image, or in its place, with one context for all", async () => {
+      const { calls } = offscreen({});
+      const render = await openPage();
+      expect(await render()).toMatchObject({ bitmap: { kind: "page" } });
+      expect(calls.contexts).toBe(0);
+      const copy = await render("copy");
+      expect(copy).toMatchObject({
+        bitmap: { kind: "page", width: 60 },
+        night: { kind: "night", width: 60, height: 80 },
+      });
+      expect(copy.dark).toBeUndefined();
+      expect(await render("only")).toMatchObject({ bitmap: { kind: "night" }, dark: true });
+      expect(calls).toEqual({ contexts: 1, table: 33 ** 3 * 4 });
+    });
+
+    it.each([{ refused: true }, { lost: true }])(
+      "is left out when the graphics card fails (%o), and not asked of it again at once",
+      async (card) => {
+        const { calls } = offscreen(card);
+        const render = await openPage();
+        for (const night of ["copy", "only"] as const) {
+          const image = await render(night);
+          expect(image).toMatchObject({ bitmap: { kind: "page" } });
+          expect([image.night, image.dark]).toEqual([undefined, undefined]);
+        }
+        expect(calls.contexts).toBe(1);
+      },
+    );
   });
 
   it("starts only one interactive retry when two interactive opens wait on a failing background open", async () => {

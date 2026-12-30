@@ -149,7 +149,7 @@ export class OcrRasteriser {
         height: r.height,
         transform: [1, 0, 0, 1, -region.x0 * r.scale, -region.y0 * r.scale],
       });
-      const bitmap = await render.promise;
+      const { bitmap } = await render.promise;
       return {
         bitmap,
         scale: r.scale,
@@ -164,7 +164,7 @@ export class OcrRasteriser {
       width: Math.max(1, Math.round(size.width * scale)),
       height: Math.max(1, Math.round(size.height * scale)),
     });
-    const bitmap = await render.promise;
+    const { bitmap } = await render.promise;
     return { bitmap, scale, pageWidth: size.width, pageHeight: size.height };
   }
 

@@ -4,9 +4,14 @@
  * `invertPdfArea` (`./night`) darkens a painted PDF page with canvas blend
  * modes, and those can only turn lightness over: a blue title comes out pale.
  * This pass gives every pixel its own `nightPdfColor`, read from a table on
- * the graphics card. It works on the pixels just painted into a tile, at
- * paint time, so the raster cache still holds one true copy of every page,
- * and an eyedropper, an export or an embed sees nothing new.
+ * the graphics card.
+ *
+ * On the iPad the way to the card and back costs about 10 ms however small
+ * the area, so a notebook has it done once for a whole page image, in the PDF
+ * worker as the page is drawn (`pdf-worker.ts`), and its tiles draw that copy
+ * (`night-copies.ts`). The pass here works on the pixels just painted, for a
+ * page painted once (a preview, an embed) and until such a copy is there. The
+ * true page image stays, for the eyedropper and exports.
  *
  * Where there is no WebGL 2, the caller falls back to `invertPdfArea`. A
  * context iPadOS has taken back (each time the app is left) is made anew.
@@ -47,8 +52,24 @@ const MAX_FAILURES = 3;
  */
 const REST_MS = 30_000;
 
-interface Program {
-  canvas: HTMLCanvasElement;
+/** What the pass is made of: its shaders, and the table of colours, `size` steps a side. */
+export interface NightKit {
+  vertex: string;
+  fragment: string;
+  size: number;
+  table: Uint8Array;
+}
+
+let kit: NightKit | null = null;
+
+/** The one {@link NightKit}, worked out on first use. */
+export function nightKit(): NightKit {
+  kit ??= { vertex: VERTEX, fragment: FRAGMENT, size: PDF_TABLE_SIZE, table: nightPdfTable() };
+  return kit;
+}
+
+interface Program<C = HTMLCanvasElement> {
+  canvas: C;
   gl: WebGL2RenderingContext;
   part: WebGLUniformLocation | null;
   maxSize: number;
@@ -67,7 +88,6 @@ export class NightPdfPass {
   /** Losses since the last page that came out. */
   private failures = 0;
   private restUntil = 0;
-  private table: Uint8Array | null = null;
 
   constructor(private readonly makeCanvas: () => HTMLCanvasElement) {}
 
@@ -140,9 +160,8 @@ export class NightPdfPass {
     // Lost since the last page: no page was harmed, so it is no failure.
     if (this.program) this.release();
     if (performance.now() < this.restUntil) return null;
-    this.table ??= nightPdfTable();
     try {
-      this.program = makeProgram(this.makeCanvas(), this.table);
+      this.program = makeNightProgram(this.makeCanvas(), nightKit());
     } catch {
       this.program = null;
     }
@@ -170,18 +189,25 @@ function deviceBox(
   return w > 0 && h > 0 ? { x, y, w, h } : null;
 }
 
-function makeProgram(canvas: HTMLCanvasElement, table: Uint8Array): Program | null {
+/**
+ * The night pass set up on `canvas`; `null` where WebGL 2 is refused.
+ * Self-contained: the PDF worker runs it from its source text (`pdf-worker.ts`).
+ */
+export function makeNightProgram<C extends HTMLCanvasElement | OffscreenCanvas>(
+  canvas: C,
+  kit: NightKit,
+): Program<C> | null {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: false,
     depth: false,
     stencil: false,
-  });
+  }) as WebGL2RenderingContext | null;
   if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, source] of [
-    [gl.VERTEX_SHADER, VERTEX],
-    [gl.FRAGMENT_SHADER, FRAGMENT],
+    [gl.VERTEX_SHADER, kit.vertex],
+    [gl.FRAGMENT_SHADER, kit.fragment],
   ] as const) {
     const shader = gl.createShader(type);
     if (!shader) return null;
@@ -195,16 +221,22 @@ function makeProgram(canvas: HTMLCanvasElement, table: Uint8Array): Program | nu
   gl.uniform1i(gl.getUniformLocation(program, "page"), 0);
   gl.uniform1i(gl.getUniformLocation(program, "night"), 1);
 
+  const sampling = (target: number, filter: number): void => {
+    gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  };
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_3D, gl.createTexture());
-  const n = PDF_TABLE_SIZE;
-  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, table);
-  sampling(gl, gl.TEXTURE_3D, gl.LINEAR);
+  const n = kit.size;
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, kit.table);
+  sampling(gl.TEXTURE_3D, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
 
   gl.activeTexture(gl.TEXTURE0);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  sampling(gl, gl.TEXTURE_2D, gl.NEAREST);
+  sampling(gl.TEXTURE_2D, gl.NEAREST);
   if (gl.getError() !== gl.NO_ERROR) return null;
   return {
     canvas,
@@ -212,11 +244,4 @@ function makeProgram(canvas: HTMLCanvasElement, table: Uint8Array): Program | nu
     part: gl.getUniformLocation(program, "part"),
     maxSize: gl.getParameter(gl.MAX_TEXTURE_SIZE) as number,
   };
-}
-
-function sampling(gl: WebGL2RenderingContext, target: number, filter: number): void {
-  gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, filter);
-  gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, filter);
-  gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 }
