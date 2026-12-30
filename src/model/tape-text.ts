@@ -45,16 +45,58 @@ export function textTapeBand(rect: { x: number; y: number; w: number; h: number 
   };
 }
 
+/** Strips of one drag this near each other are made to meet, as a share of the lower line's height. */
+export const TEXT_TAPE_JOIN = 0.8;
+
+interface Band {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * The bands of the lines one drag ran over, the strip of paper between two
+ * lines of a paragraph shared out between them: they then touch, so they
+ * are one piece of tape that one tap shows (`model/tape-groups.ts`). Lines
+ * further apart, or beside each other in two columns, keep their own.
+ */
+function meeting(bands: Band[]): Band[] {
+  for (let i = 1; i < bands.length; i++) {
+    const above = bands[i - 1];
+    const below = bands[i];
+    const gap = below.top - above.bottom;
+    const beside = above.right <= below.left || below.right <= above.left;
+    if (beside || !(gap > 0) || gap > (below.bottom - below.top) * TEXT_TAPE_JOIN) continue;
+    const middle = round2(above.bottom + gap / 2);
+    above.bottom = middle;
+    below.top = middle;
+  }
+  return bands;
+}
+
 /** The tapes covering `rects`, one per line, in `color`, with ids from `nextId`. */
 export function textTapeStrokes(
   rects: readonly { x: number; y: number; w: number; h: number }[],
   color: string,
   nextId: () => string,
 ): Stroke[] {
-  const strokes: Stroke[] = [];
+  const bands: Band[] = [];
   for (const rect of rects) {
     const band = textTapeBand(rect);
-    if (band) strokes.push({ id: nextId(), color, size: band.size, tool: "tape", pts: band.pts });
+    if (!band) continue;
+    const [left, middle, , right] = band.pts;
+    const half = band.size / 2;
+    bands.push({ left, right, top: middle - half, bottom: middle + half });
   }
-  return strokes;
+  return meeting(bands).map(({ left, right, top, bottom }): Stroke => {
+    const middle = round2((top + bottom) / 2);
+    return {
+      id: nextId(),
+      color,
+      size: round2(bottom - top),
+      tool: "tape",
+      pts: [left, middle, PRESSURE, right, middle, PRESSURE],
+    };
+  });
 }

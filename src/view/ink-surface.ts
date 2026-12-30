@@ -296,27 +296,20 @@ import {
   strokeReach,
 } from "../canvas/mirrors";
 import {
-  FREEHAND_TAPE_HOOK,
-  FREEHAND_TAPE_SMOOTHING,
-  FREEHAND_TAPE_TOLERANCE,
   MIN_TAPE_LENGTH,
   TAPE_HANDLES,
   type TapeHandle,
-  freehandTapePoints,
   isFreehandTape,
   isTape,
   stretchTape,
   tapeBounds,
-  tapeClipPath,
-  tapeColorOf,
   tapeHandles,
-  tapeHeightOf,
-  tapeModeOf,
-  tapePoints,
   toggleRevealed,
   topTapeAt,
 } from "../model/cover-tape";
-import { textTapeStrokes } from "../model/tape-text";
+import { tapeClipPath } from "../model/tape-clip";
+import { tapeGroupKeys } from "../model/tape-groups";
+import { TapeTool, type TapeToolHost } from "./tape-tool";
 import { strokeFillHit, strokeHitByPoint } from "../canvas/hit-test";
 import { type FillInk, bucketFill, insidePolygon } from "../canvas/bucket-fill";
 import {
@@ -3973,6 +3966,7 @@ export class InkSurface {
     this.pasteTimer = 0;
     this.stopPress();
     this.stopHold();
+    this.tapeTool.reset();
     this.cancelImageDrag();
     this.cancelGroupDrag();
     this.endCrop(false);
@@ -11835,83 +11829,57 @@ export class InkSurface {
    */
   private revealedTapes: ReadonlySet<string> = new Set();
 
-  /**
-   * A tape being dragged out: where it started and where the pen is, page
-   * px; for a freehand tape every point the pen passed, and the PDF text a
-   * straight one snaps to when it came down on some (#164).
-   */
-  private tapeDrag: { from: Pt; to: Pt; path: Pt[] | null; text: TextLayout | null } | null = null;
+  /** The Cover tape tool's drag, tap and hold (`view/tape-tool.ts`). */
+  private readonly tapeTool = new TapeTool<PageBox>(this.tapeHost());
 
-  /**
-   * The Cover tape tool: a drag lays a strip from where it started to where
-   * it lifts, its height the pill's, made level or upright when nearly so,
-   * or in freehand mode along the drag; a tap shows a tape there through,
-   * or covers it again.
-   */
+  private tapeHost(): TapeToolHost<PageBox> {
+    return {
+      settings: () => ({
+        ...this.toolState,
+        snapMode: this.practice ? "disabled" : this.snapMode(),
+        curvature: (this.toolState.snapCurvatureThreshold ?? 50) / 100,
+      }),
+      textAt: (box, at) => this.tapeTextAt(box, at),
+      atFitZoom: (px) => this.atFitZoom(px),
+      zoom: () => this.gestureZoom,
+      textSlop: TEXT_SNAP_SLOP_PX,
+      levelRise: LINE_LEVEL_RISE,
+      cancelFloor: CANCEL_HOLD_FLOOR_MS,
+      draw: (box, tapes) => {
+        if (tapes.length > 0) this.renderer?.renderWetStrokes(box.index, tapes);
+        else this.renderer?.clearWet();
+      },
+      lay: (box, tapes) => this.layTapes(box, tapes),
+      tap: (box, at) => {
+        const page = this.pageAt(box.index);
+        if (page) this.toggleTapeAt(page, at, PEN_TAP_TOLERANCE_PX / this.gestureScale);
+      },
+      now,
+    };
+  }
+
   private readonly tapeGesture: PenGesture = {
-    down: (box, at) => {
-      const freehand = tapeModeOf(this.toolState.tapeMode) === "freehand";
-      // A freehand tape follows the pen: only a straight one snaps to text.
-      this.tapeDrag = {
-        from: at,
-        to: at,
-        path: freehand ? [at] : null,
-        text: freehand ? null : this.tapeTextAt(box, at),
-      };
+    down: (box, at) => this.tapeTool.down(box, at),
+    move: (box, samples) =>
+      this.tapeTool.move(
+        box,
+        samples.map((sample) => this.toPage(box, sample)),
+      ),
+    up: (box, sample) => {
+      this.activePage = null;
+      this.tapeTool.up(box, this.toPage(box, sample));
     },
-    move: (box, samples) => {
-      const drag = this.tapeDrag;
-      const last = samples[samples.length - 1];
-      if (!drag || !last) return;
-      if (drag.path) for (const sample of samples) drag.path.push(this.toPage(box, sample));
-      drag.to = this.toPage(box, last);
-      const drafts = this.tapeDrafts(drag);
-      if (drafts.length > 0) this.renderer?.renderWetStrokes(box.index, drafts);
-      else this.renderer?.clearWet();
-    },
-    up: (box, sample) => this.finishTape(box, this.toPage(box, sample)),
     // iOS cancels some ordinary lifts: a tape dragged out is still laid.
     cancel: (box) => {
-      if (box) this.finishTape(box, null);
-      else {
-        this.tapeDrag = null;
+      if (box) {
+        this.activePage = null;
+        this.tapeTool.up(box, null);
+      } else {
+        this.tapeTool.reset();
         this.renderer?.clearWet();
       }
     },
   };
-
-  /**
-   * The tape a drag lays, or null for a tap: from `from` to `to`, or along
-   * its `path` (simplified as it is laid, `final`; the draft keeps every point).
-   */
-  private tapeStroke(drag: { from: Pt; to: Pt; path: Pt[] | null }, final = false): Stroke | null {
-    const size = tapeHeightOf(this.toolState.tapeHeight);
-    const pts = drag.path
-      ? freehandTapePoints(
-          drag.path,
-          final ? this.atFitZoom(FREEHAND_TAPE_TOLERANCE) : 0,
-          this.atFitZoom(MIN_TAPE_LENGTH),
-          {
-            radius: size * FREEHAND_TAPE_SMOOTHING,
-            hook: this.atFitZoom(FREEHAND_TAPE_HOOK),
-            lift: final,
-          },
-        )
-      : tapePoints(
-          drag.from,
-          drag.to,
-          this.atFitZoom(LINE_LEVEL_RISE),
-          this.atFitZoom(MIN_TAPE_LENGTH),
-        );
-    if (!pts) return null;
-    return {
-      id: "tape-draft",
-      color: tapeColorOf(this.toolState.tapeColor),
-      size,
-      tool: "tape",
-      pts,
-    };
-  }
 
   /**
    * The PDF text a tape coming down at `at` snaps to: the page's, when Snap
@@ -11925,44 +11893,13 @@ export class InkSurface {
   }
 
   /**
-   * The tapes a drag lays: one per line of its `text` it runs over, each
-   * covering that line's band (`model/tape-text.ts`), or else the one tape
-   * (`tapeStroke`, straight or freehand). Empty for a tap.
+   * Lay `drafts` on the page. As `commitStroke`, but never stuck on a sticky
+   * note: a tape lies over the page. Several (a PDF's lines) are one undo step.
    */
-  private tapeDrafts(
-    drag: { from: Pt; to: Pt; path: Pt[] | null; text: TextLayout | null },
-    final = false,
-  ): Stroke[] {
-    const plain = this.tapeStroke(drag, final);
-    if (!plain) return [];
-    const { from, to, text } = drag;
-    const selection = text ? selectText(text, from, to, this.atFitZoom(TEXT_SNAP_SLOP_PX)) : null;
-    if (!selection) return [plain];
-    let n = 0;
-    const snapped = textTapeStrokes(selection.rects, plain.color, () => `tape-draft${++n}`);
-    return snapped.length > 0 ? snapped : [plain];
-  }
-
-  /** The tape tool lifted at `end` (null: cancelled where it was): lay the tape, or toggle one. */
-  private finishTape(box: PageBox, end: Pt | null): void {
-    const drag = this.tapeDrag;
-    this.tapeDrag = null;
-    this.activePage = null;
-    this.renderer?.clearWet();
+  private layTapes(box: PageBox, drafts: readonly Stroke[]): void {
     const page = this.pageAt(box.index);
-    if (!drag || !page) return;
-    if (end) {
-      drag.to = end;
-      drag.path?.push(end);
-    }
-    const drafts = this.tapeDrafts(drag, true);
-    if (drafts.length === 0) {
-      this.toggleTapeAt(page, drag.from, PEN_TAP_TOLERANCE_PX / this.gestureScale);
-      return;
-    }
+    if (!page) return;
     const strokes = drafts.map((draft): Stroke => ({ ...draft, id: this.strokeIds.next() }));
-    // As `commitStroke`, but never stuck on a sticky note: a tape lies over
-    // the page. A tape snapped over several lines is one undo step.
     const command = addStrokesTimed(page, strokes, this.penDownAt);
     this.history.push(this.doc, command);
     for (const stroke of strokes) {
@@ -11980,13 +11917,16 @@ export class InkSurface {
 
   /**
    * Show the tape on top at page point `p` of `page` through, or cover it
-   * again, with its mirrors. False when no tape is there. Never an undo
-   * step, and never saved.
+   * again, with its mirrors and every tape it acts as one with
+   * (`model/tape-groups`). False when no tape is there. Never an undo step,
+   * and never saved.
    */
   private toggleTapeAt(page: Page, p: Pt, tolerance: number): boolean {
     const tape = topTapeAt(page.strokes, p.x, p.y, tolerance);
     if (!tape) return false;
-    this.setTapesShown(toggleRevealed(this.revealedTapes, this.tapeKey(tape)));
+    const keyOf = (each: Stroke): string => this.tapeKey(each);
+    const group = tapeGroupKeys(this.doc.pages, page, tape, keyOf);
+    this.setTapesShown(toggleRevealed(this.revealedTapes, keyOf(tape), group));
     return true;
   }
 

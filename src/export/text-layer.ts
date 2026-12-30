@@ -26,7 +26,7 @@ import {
   canvasFont,
   layoutTextBox,
 } from "../canvas/text-layout";
-import { isTape, tapePolygon } from "../model/cover-tape";
+import { isTape, tapeContains } from "../model/cover-tape";
 import type { ImageElement, Page, TableElement, TextBoxElement } from "../model/document";
 import { paintLayers } from "../model/layers";
 import { externalUrl, isExternalTarget } from "../model/links";
@@ -103,7 +103,7 @@ interface Block {
 }
 
 /** The page's pieces in paint order: text, or something opaque over what came before. */
-type Piece = { block: Block } | { cover: Pt[] };
+type Piece = { block: Block } | { cover: Pt[] | ((p: Pt) => boolean) };
 
 /** The web address a link opens in a PDF reader, or null when it is not one it should. */
 export function linkUrl(target: string): string | null {
@@ -414,8 +414,9 @@ function piecesOf(page: Page, ctx: TextContext): Piece[] {
     if (!noteOfText(page, box)) out.push(...boxPieces(widths, box, IDENTITY, null));
   }
   for (const stroke of page.strokes) {
-    const cover = isTape(stroke) ? tapePolygon(stroke.pts, stroke.size) : null;
-    if (cover) out.push({ cover });
+    // Asked of the tape itself: the outline of one that runs over itself (a
+    // rubbed area, a filled circle) folds, and leaves holes in its middle.
+    if (isTape(stroke)) out.push({ cover: (p) => tapeContains(stroke, p.x, p.y) });
   }
   return out;
 }
@@ -468,7 +469,7 @@ export function pageTextLayer(page: Page, ctx: TextContext): TextLayer {
         placed.filter(({ glyph, x: left }) => {
           const middle = line.baseline - line.size * LETTER_MIDDLE;
           const p = applyAffine(toPage, left + glyph.width / 2, middle);
-          const covered = covers.some((c) => inside(c, p));
+          const covered = covers.some((c) => (typeof c === "function" ? c(p) : inside(c, p)));
           if (covered && glyph.target !== undefined) hidden.add(glyph.target);
           return !covered && clips.every((c) => inside(c, p));
         }),
