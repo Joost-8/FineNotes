@@ -117,6 +117,11 @@ export class NightCopies {
     if (this.dark) this.trim();
   }
 
+  /** Whether this page is in view or one of the next. */
+  wants(of: { path: string; page: number }): boolean {
+    return this.wanted.has(pageOf(of));
+  }
+
   /** `entry` landed: a copy asked for before the pages went light is not kept. */
   landed(entry: PdfEntry): void {
     if (this.dark) this.trim();
@@ -130,7 +135,7 @@ export class NightCopies {
     for (const held of this.held()) {
       if (bytes <= this.keep) return;
       const { entry, lastUsed } = held;
-      if (lastUsed > cutoff || this.wanted.has(pageOf(held))) continue;
+      if (lastUsed > cutoff || this.wants(held)) continue;
       bytes -= copyBytes(entry);
       drop(entry);
     }

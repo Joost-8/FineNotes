@@ -79,6 +79,8 @@ export const PDF_BUDGET: PdfMemoryBudget = { soft: 48 * MB, hard: 96 * MB, keepD
  */
 export const PDF_BUDGET_LOW: PdfMemoryBudget = { soft: 24 * MB, hard: 64 * MB, keepDetail: 8 * MB };
 const RECENT_USE_MS = 1500;
+/** On dark pages, how long after the last move the spare page images go, ms. */
+const REST_MS = 2000;
 /** After a canvas is refused twice in a row, the waits before trying again. */
 const REFUSED_RETRY_MS = [500, 1500, 4000];
 
@@ -320,6 +322,7 @@ export class PdfBackdropCache {
   private readonly entries: ByteLru<Cached>;
   /** The night colours of what is held, while the view shows its PDF pages dark. */
   private readonly nights: NightCopies;
+  private resting = 0;
   /** How many times in a row each key was refused a canvas ({@link refusedCanvas}). */
   private readonly refused = new Map<string, number>();
   /** PDFs that stayed locked (cancelled, or nobody asked): a tap on their page asks again. */
@@ -554,6 +557,8 @@ export class PdfBackdropCache {
       if (cached) cached.lastUsed = t;
     }
     this.nights.want(requests);
+    window.clearTimeout(this.resting);
+    if (this.nights.on) this.resting = window.setTimeout(() => this.rest(), REST_MS);
     const useful = (
       key: string,
       item: { path: string; page: number; area?: PdfRenderArea },
@@ -1011,6 +1016,7 @@ export class PdfBackdropCache {
 
   destroy(): void {
     this.destroyed = true;
+    window.clearTimeout(this.resting);
     this.onReady = null;
     this.clear();
   }
@@ -1082,6 +1088,19 @@ export class PdfBackdropCache {
     for (const cached of [...this.entries.values()]) {
       if (this.entries.bytes <= this.budget.soft || cached.lastUsed > cutoff) return;
       this.entries.delete(cached.key);
+    }
+  }
+
+  /**
+   * The view holds still on dark pages: down to the soft budget now, not when
+   * the next page lands, as each image has its night copy beside it. The pages
+   * in view and the next ones stay.
+   */
+  private rest(): void {
+    if (!this.nights.on) return;
+    for (const cached of [...this.entries.values()]) {
+      if (this.entries.bytes <= this.budget.soft) return;
+      if (!this.nights.wants(cached)) this.entries.delete(cached.key);
     }
   }
 

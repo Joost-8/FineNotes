@@ -361,6 +361,8 @@ describe("worker script interactive open race", () => {
             Error,
             Promise,
             performance,
+            setTimeout,
+            clearTimeout,
           });
           this.ready = true;
           for (const msg of this.inbox.splice(0)) this.deliverToWorker(msg);

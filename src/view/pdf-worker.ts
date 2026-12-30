@@ -15,7 +15,7 @@
  */
 
 import { loadPdfJs } from "obsidian";
-import { makeNightProgram, nightKit } from "../canvas/night-gl";
+import { NIGHT_IDLE_MS, makeNightProgram, nightKit } from "../canvas/night-gl";
 import { PdfLocked, type PdfUnlock, pdfPasswords } from "./pdf-password";
 import {
   type TextWorker,
@@ -89,10 +89,18 @@ const makeNightProgram = (${makeNightProgram.toString()});
 let nightKit = null;
 let nightPass = null;
 let nightRest = 0;
+let nightIdle = 0;
+const endNight = () => {
+  const lose = nightPass && nightPass.gl.getExtension("WEBGL_lose_context");
+  nightPass = null;
+  if (lose) lose.loseContext();
+};
 // The page on the canvas in its night colours, or null. The graphics memory
-// it took is given back at once: a page image is up to 36 MB.
+// it took is given back: a page image is up to 36 MB.
 const nightImage = (page) => {
   if (!nightKit || performance.now() < nightRest) return null;
+  clearTimeout(nightIdle);
+  nightIdle = setTimeout(endNight, ${NIGHT_IDLE_MS});
   let image = null;
   try {
     if (!nightPass || nightPass.gl.isContextLost()) {

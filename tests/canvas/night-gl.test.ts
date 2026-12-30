@@ -6,8 +6,8 @@
  * as a blank (the fault found in #608).
  */
 
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { NightPdfPass } from "../../src/canvas/night-gl";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NIGHT_IDLE_MS, NightPdfPass } from "../../src/canvas/night-gl";
 
 interface Fake {
   canvas: HTMLCanvasElement;
@@ -59,7 +59,15 @@ function page(transform: Partial<DOMMatrix> = {}, side = 512) {
   return { ctx: ctx as unknown as CanvasRenderingContext2D, drawn };
 }
 
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.stubGlobal("window", globalThis);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("NightPdfPass", () => {
   it("paints the part of the page that lies on the canvas, where it lies", () => {
@@ -180,5 +188,22 @@ describe("NightPdfPass", () => {
     pass.release();
     expect(fake.calls).toContain("lose");
     pass.release();
+  });
+
+  it("gives its context up once it has not been used for a while, and gets another", () => {
+    const fakes: Fake[] = [];
+    const pass = new NightPdfPass(() => {
+      fakes.push(fakeCanvas());
+      return fakes[fakes.length - 1].canvas;
+    });
+    pass.paint(page().ctx, 100, 100);
+    vi.advanceTimersByTime(NIGHT_IDLE_MS - 1);
+    pass.paint(page().ctx, 100, 100);
+    vi.advanceTimersByTime(NIGHT_IDLE_MS - 1);
+    expect(fakes[0].calls).not.toContain("lose");
+    vi.advanceTimersByTime(1);
+    expect(fakes[0].calls).toContain("lose");
+    expect(pass.paint(page().ctx, 100, 100)).toBe("done");
+    expect(fakes).toHaveLength(2);
   });
 });

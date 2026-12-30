@@ -1156,7 +1156,30 @@ describe("rendering in the PDF worker", () => {
     turned.mockRejectedValueOnce(new Error("worker died"));
     const plain = await c.resolve("a.pdf", 1, 1, { geometry });
     expect(plain.ok && plain.night).toBeUndefined();
+    c.destroy();
     vi.unstubAllGlobals();
+  });
+
+  it("lets spare page images go once the view rests on dark pages, never those wanted", async () => {
+    const timers = vi.spyOn(window, "setTimeout");
+    const c = cache();
+    c.setWorker(asWorker(fakeWorker().worker));
+    c.setNight(true);
+    const held = () => pages.filter((page) => c.peek("a.pdf", page, 3, { geometry })?.ok);
+    const pages = [0, 1, 2, 3];
+    // 16 MB each: one more than the soft budget keeps, as after a swipe.
+    for (const page of pages) await c.resolve("a.pdf", page, 3, { geometry });
+    expect(held()).toEqual(pages);
+    const wanted = [0, 3].map((page) => ({
+      path: "a.pdf",
+      page,
+      dprScale: 3,
+      area: { geometry },
+    }));
+    timers.mockClear();
+    c.setVisibleRegions(wanted, []);
+    (timers.mock.calls[0][0] as () => void)();
+    expect(held()).toEqual([0, 2, 3]);
     c.destroy();
   });
 

@@ -52,6 +52,12 @@ const MAX_FAILURES = 3;
  */
 const REST_MS = 30_000;
 
+/**
+ * Unused this long, ms, a context is given up. After page-sized images WebKit
+ * keeps their buffers whatever size the canvas is given: 100 MB on the iPad.
+ */
+export const NIGHT_IDLE_MS = 3000;
+
 /** What the pass is made of: its shaders, and the table of colours, `size` steps a side. */
 export interface NightKit {
   vertex: string;
@@ -88,6 +94,7 @@ export class NightPdfPass {
   /** Losses since the last page that came out. */
   private failures = 0;
   private restUntil = 0;
+  private idle = 0;
 
   constructor(private readonly makeCanvas: () => HTMLCanvasElement) {}
 
@@ -132,6 +139,8 @@ export class NightPdfPass {
         canvas.width = canvas.height = 1;
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
       }
+      window.clearTimeout(this.idle);
+      this.idle = window.setTimeout(() => this.release(), NIGHT_IDLE_MS);
       return "done";
     } catch {
       return this.failed();
@@ -140,6 +149,7 @@ export class NightPdfPass {
 
   /** Give the graphics memory back; the next page makes it again. */
   release(): void {
+    window.clearTimeout(this.idle);
     const program = this.program;
     this.program = null;
     if (!program) return;
