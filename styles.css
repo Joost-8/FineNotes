@@ -5385,7 +5385,7 @@ button.goodobsidian-shortcut-slot.clickable-icon.is-recording {
 }
 
 /* The field is taller than its line; the panel is no taller for it. */
-.goodobsidian-shape-panel-head .goodobsidian-width-readout {
+.goodobsidian-shape-panel-head input.goodobsidian-width-field {
   margin-block: -6px;
 }
 
