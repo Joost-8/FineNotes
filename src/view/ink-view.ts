@@ -8080,7 +8080,7 @@ export class InkView extends TextFileView {
 
   /** Whether the lasso holds ink that "Turn selection into text" can act on. */
   get hasInkSelected(): boolean {
-    return !this.isProtected() && (this.surface?.selectedInk() ?? null) !== null;
+    return !this.isProtected() && this.surface?.hasSelectedInk === true;
   }
 
   /** The "Turn selection into text" command: Turn into › Text on the lasso selection. */
