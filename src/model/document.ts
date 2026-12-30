@@ -1249,6 +1249,12 @@ export interface InkDocument {
    */
   joined?: true;
   /**
+   * Two pages side by side while scrolling down (`model/two-pages.ts`).
+   * Absent when off. `auto`: a notebook cover stands alone and any other
+   * first page is paired; the other two say which, as chosen.
+   */
+  twoUp?: TwoUp;
+  /**
    * The pen and every other edit leave the notebook alone (its "Read-only"
    * setting, `model/read-only.ts`). Only ever stored as `true`.
    */
@@ -1304,6 +1310,9 @@ export interface BesideView {
   x: number;
   y: number;
 }
+
+/** Stored when a notebook shows two pages side by side (`InkDocument.twoUp`). */
+export type TwoUp = "auto" | "alone" | "paired";
 
 /** Which way a notebook's pages run: a column (the default) or a row. */
 export type ScrollDirection = "vertical" | "horizontal";

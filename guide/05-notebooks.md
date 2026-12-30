@@ -420,8 +420,16 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Id:** `scrollDirection`
 - **What:** Vertical (pages one under another) or Horizontal (pages side by side, a swipe turns them), per notebook. New notebooks start the way you last chose.
 - **Where:** gear (Notebook settings) › Scroll direction
-- **Words:** scroll direction, horizontal, vertical, swipe pages, page by page, side by side, book mode, pages across
+- **Words:** scroll direction, horizontal, vertical, swipe pages, page by page, pages across
 - **Settings:** `lastNotebookChoices`
+
+### Two pages side by side (rows of two while scrolling down)
+
+- **Id:** `twoPages`
+- **What:** Shows the pages in rows of two while you scroll down; you can write on both. On a screen that is narrow or held upright it shows one page a row. First page on its own pairs the pages as in a book: 1 alone, then 2 beside 3; a notebook with a cover starts that way. Not together with Join pages or horizontal scrolling. Set per notebook.
+- **Where:** gear (Notebook settings) › Two pages side by side
+- **Words:** two pages, two-page view, side by side, spread, facing pages, book mode, dual page, wide screen
+- **Tip:** `twoPages`
 
 ### Join pages (write across pages)
 

@@ -3279,6 +3279,15 @@ const SCENES = {
         motion: { draw: drawnBetween(0.44, 0.82), opacity: shownFrom(0.44) },
       },
     ),
+  twoPages: () =>
+    sc(
+      0.8,
+      desk(),
+      box(62, 14, 94, 122, "page", 2, { x: movedTo(49, 0.14, 0.4) }),
+      box(162, 14, 94, 122, "page", 2, { opacity: shownFrom(0.4) }),
+      box(62, 146, 94, 30, "page", 2, { opacity: shownFrom(0.5) }),
+      box(162, 146, 94, 30, "page", 2, { opacity: shownFrom(0.5) }),
+    ),
   pageGrid: () =>
     sc(
       0.8,

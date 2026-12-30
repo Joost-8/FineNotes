@@ -502,6 +502,7 @@ import { resolveAttachmentFolder } from "../model/attachment-folders";
 import { nearbyTarget, relinkDocument } from "../model/moved-files";
 import { SetScrollDirection, scrollDirectionOf } from "../model/scroll-direction";
 import { SetJoinedPages, joinedPagesOf } from "../model/joined-pages";
+import { SetTwoUp, firstPageAlone, twoUpOn } from "../model/two-pages";
 import { type NotebookInfo, NoteSettingsModal } from "./note-settings-modal";
 import { SetReadOnly, isReadOnly } from "../model/read-only";
 import { findSpot, spotInThisNotebook } from "../model/spot-link";
@@ -2890,7 +2891,9 @@ export class InkView extends TextFileView {
   private pageShown(index: number): void {
     const left = this.shownPageId;
     this.shownPageId = this.doc.pages[index]?.id ?? null;
-    if (left && left !== this.shownPageId && this.autoPages.has(left)) {
+    // Beside the page now read, it is still in view: not left yet.
+    const row = left ? (this.surface?.pagesBeside(left) ?? [left]) : [];
+    if (!row.includes(this.shownPageId ?? "") && row.some((id) => this.autoPages.has(id))) {
       this.scheduleAutoTranscription(undefined, AUTO_RECOGNIZE_LEAVE_MS);
     }
   }
@@ -6139,6 +6142,8 @@ export class InkView extends TextFileView {
       },
       joinedPages: () => joinedPagesOf(this.surface?.document ?? this.doc),
       setJoinedPages: (on) => apply(new SetJoinedPages(on)),
+      twoPages: () => ({ on: twoUpOn(this.doc), firstAlone: firstPageAlone(this.doc) }),
+      setTwoPages: (choice) => apply(new SetTwoUp(choice)),
       openPluginSettings: () => this.plugin.openSettingsTab(),
       simpleLook: () => this.plugin.settings.simpleLook,
       setSimpleLook: (on) => this.plugin.setSimpleLook(on),

@@ -24,7 +24,7 @@
  */
 
 import { type App, type EventRef, Modal, Notice, Setting, setIcon } from "obsidian";
-import type { ScrollDirection } from "../model/document";
+import type { ScrollDirection, TwoUp } from "../model/document";
 import type { NotebookFurniture } from "../model/furniture";
 import { formatFileSize } from "../model/notebook-info";
 import { DialogKeyboard } from "./dialog-keyboard";
@@ -61,6 +61,9 @@ export interface NoteSettingsHost {
   /** Whether the pages are joined (no gap, writing runs on), and setting it. */
   joinedPages?: () => boolean;
   setJoinedPages?: (on: boolean) => void;
+  /** Two pages side by side (`model/two-pages.ts`), whether page 1 is alone, and setting them. */
+  twoPages?: () => { on: boolean; firstAlone: boolean };
+  setTwoPages?: (choice: TwoUp | undefined) => void;
   /** The notebook's header and page numbers, and setting them. */
   furniture?: () => NotebookFurniture;
   setFurniture?: (furniture: NotebookFurniture | undefined) => void;
@@ -396,9 +399,45 @@ export class NoteSettingsModal extends Modal {
           this.render();
         });
       }
+      this.renderTwoPages(group);
       this.renderJoined(group);
     }
     this.renderFurniture(group);
+  }
+
+  /**
+   * "Two pages side by side", for pages that run down, and under it whether
+   * the first page stands alone. Where the pages lie another way, it says why not.
+   */
+  private renderTwoPages(group: HTMLElement): void {
+    const get = this.host.twoPages;
+    const set = this.host.setTwoPages;
+    if (!get || !set) return;
+    const { on, firstAlone } = get();
+    const across = this.host.scrollDirection() === "horizontal";
+    const blocked = across || this.host.joinedPages?.() === true;
+    const info = across ? "twoPagesAcross" : blocked ? "twoPagesJoined" : "twoPagesInfo";
+    this.row(
+      group,
+      t("notebooks.noteSettings.twoPages"),
+      t(`notebooks.noteSettings.${info}`),
+    ).addToggle((toggle) =>
+      toggle
+        .setValue(on && !blocked)
+        .setDisabled(blocked)
+        .onChange((value) => {
+          set(value ? "auto" : undefined);
+          this.render();
+        }),
+    );
+    if (!on || blocked) return;
+    this.row(
+      group,
+      t("notebooks.noteSettings.firstAlone"),
+      t("notebooks.noteSettings.firstAloneInfo"),
+    ).addToggle((toggle) =>
+      toggle.setValue(firstAlone).onChange((value) => set(value ? "alone" : "paired")),
+    );
   }
 
   /** "Join pages": no gap between the pages, so writing runs on over the join. */
