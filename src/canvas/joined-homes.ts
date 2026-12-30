@@ -9,12 +9,13 @@
  *
  * What belongs together stays together: a sticky note with its ink and text,
  * a shape with the text on it, a table with the writing in it, and shapes
- * joined by an arrow.
+ * joined by an arrow. What is tied to something that is not selected stays
+ * where that is, or the tie would be lost.
  *
  * Pure: no DOM, no Obsidian.
  */
 
-import type { Bounds, ShapeConnector } from "../model/document";
+import type { Bounds, ImageElement, Page } from "../model/document";
 import { type ElementLists, MoveElementsToPage } from "../model/selection-commands";
 import { dropPageAt } from "./lasso";
 import type { PageBox } from "./page-layout";
@@ -24,7 +25,7 @@ import { type GroupSelection, type PagePart, partsOf, selectionOf } from "./spre
 export interface HomesPlace {
   boxes: readonly PageBox[];
   boundsOf(part: PagePart): Bounds | null;
-  connectorsOf(pageId: string): readonly ShapeConnector[];
+  pageOf(pageId: string): Page | undefined;
 }
 
 const KINDS = ["strokes", "images", "textBoxes", "tables", "graphs", "equations"] as const;
@@ -34,6 +35,8 @@ interface Item {
   kind: Kind;
   element: { id: string; onSticky?: string; onShape?: string };
   bounds: Bounds | null;
+  /** Tied to something on its page that is not selected. */
+  tied: boolean;
 }
 
 function unionBounds(a: Bounds | null, b: Bounds | null): Bounds | null {
@@ -48,6 +51,17 @@ function unionBounds(a: Bounds | null, b: Bounds | null): Bounds | null {
 
 function middleOf(b: Bounds): { x: number; y: number } {
   return { x: (b.minX + b.maxX) / 2, y: (b.minY + b.maxY) / 2 };
+}
+
+/** Whether the middle of `b` lies in `frame`. */
+function holds(frame: Bounds | null | undefined, b: Bounds | null): boolean {
+  if (!frame || !b) return false;
+  const { x, y } = middleOf(b);
+  return x >= frame.minX && x <= frame.maxX && y >= frame.minY && y <= frame.maxY;
+}
+
+function imageItem(element: ImageElement): Item {
+  return { kind: "images", element, bounds: null, tied: false };
 }
 
 function partWith(pageId: string, items: readonly Item[]): PagePart {
@@ -67,7 +81,7 @@ function partWith(pageId: string, items: readonly Item[]): PagePart {
 function groupsOf(part: PagePart, place: HomesPlace): Item[][] {
   const items: Item[] = KINDS.flatMap((kind) =>
     (part[kind] ?? []).map((element): Item => {
-      const item: Item = { kind, element, bounds: null };
+      const item: Item = { kind, element, bounds: null, tied: false };
       item.bounds = place.boundsOf(partWith(part.pageId, [item]));
       return item;
     }),
@@ -86,23 +100,37 @@ function groupsOf(part: PagePart, place: HomesPlace): Item[][] {
     if (kind === "strokes") strokes.set(element.id, i);
     if (kind === "images") images.set(element.id, i);
   });
-  items.forEach(({ element }, i) => {
-    if (element.onSticky !== undefined) join(i, images.get(element.onSticky));
-    if (element.onShape !== undefined) join(i, strokes.get(element.onShape));
+  const page = place.pageOf(part.pageId);
+  /** Item `i` belongs with item `other`; with one that is not selected, it stays, if it is `on` it. */
+  const tie = (i: number, other: number | undefined, on = true): void => {
+    if (other !== undefined) join(i, other);
+    else if (on) items[i].tied = true;
+  };
+  items.forEach(({ element, bounds }, i) => {
+    if (element.onSticky !== undefined) {
+      const note = page?.images.find((image) => image.id === element.onSticky);
+      const frame = note && place.boundsOf(partWith(part.pageId, [imageItem(note)]));
+      // Dragged off its note, it is the note's no longer.
+      tie(i, images.get(element.onSticky), holds(frame, bounds));
+    }
+    if (element.onShape !== undefined) {
+      const shape = page?.strokes.some((stroke) => stroke.id === element.onShape) === true;
+      tie(i, strokes.get(element.onShape), shape);
+    }
   });
-  for (const { from, to } of place.connectorsOf(part.pageId)) {
+  for (const { from, to } of page?.connectors ?? []) {
     const a = strokes.get(from.stroke);
-    if (a !== undefined) join(a, strokes.get(to.stroke));
+    const b = strokes.get(to.stroke);
+    if (a !== undefined) tie(a, b);
+    else if (b !== undefined) tie(b, a);
   }
-  items.forEach((table, t) => {
-    const frame = table.bounds;
-    if (table.kind !== "tables" || !frame) return;
+  for (const table of page?.tables ?? []) {
+    const t = items.findIndex((item) => item.element === table);
+    const frame = place.boundsOf({ ...partWith(part.pageId, []), tables: [table] });
     items.forEach(({ kind, bounds }, i) => {
-      if (kind !== "strokes" || !bounds) return;
-      const { x, y } = middleOf(bounds);
-      if (x >= frame.minX && x <= frame.maxX && y >= frame.minY && y <= frame.maxY) join(i, t);
+      if (kind === "strokes" && holds(frame, bounds)) tie(i, t >= 0 ? t : undefined);
     });
-  });
+  }
   const groups = new Map<number, Item[]>();
   items.forEach((item, i) => {
     const at = find(i);
@@ -137,7 +165,7 @@ export function homeMoves(
         null,
       );
       let to = from;
-      if (bounds) {
+      if (bounds && !group.some((item) => item.tied)) {
         const { x, y } = middleOf(bounds);
         to = boxes[dropPageAt(boxes, { x: from.x + x, y: from.y + y })] ?? from;
       }

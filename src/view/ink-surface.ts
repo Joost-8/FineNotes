@@ -15710,8 +15710,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /**
    * With the pages joined, a selection over several of them brought onto its
-   * home page, for what can only be done on one page (Turn into, Beautify, a
-   * picture of it). Nothing moves on screen, and it joins the next step; let
+   * home page, for what works on one page only (Beautify, a link). Nothing moves on screen, and it joins the next step; let
    * go unused, it goes back (`dropPickUp`). Any other selection as it is.
    */
   private onOnePage(sel: GroupSelection | null): GroupSelection | null {
@@ -15753,8 +15752,24 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       });
     }
     this.pickUp = picked;
+    this.pickedFrom = sel;
     this.selection = { pageId: sel.pageId, ...lists };
     return this.selection;
+  }
+
+  /** The selection `onOnePage` brought together, as it was. */
+  private pickedFrom: GroupSelection | null = null;
+
+  /**
+   * Before an edit that works page by page: what `onOnePage` brought together
+   * and nothing has used goes back, still selected, or this edit would keep it there.
+   */
+  private putBack(): void {
+    const last = this.pickUp?.[this.pickUp.length - 1];
+    if (!last || !this.pickedFrom || this.beautifying || !this.history.isLatest(last)) return;
+    this.dropPickUp();
+    this.selection = this.pickedFrom;
+    this.pickedFrom = null;
   }
 
   /**
@@ -15771,7 +15786,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const { commands, now } = homeMoves(this.withShapeLabels(sel), {
       boxes: shownBoxes(this.pageLayout),
       boundsOf: (part) => this.partBounds(part),
-      connectorsOf: (id) => this.doc.pages.find((page) => page.id === id)?.connectors ?? [],
+      pageOf: (id) => this.doc.pages.find((page) => page.id === id),
     });
     if (commands.length === 0) return null;
     for (const command of commands) run(command);
@@ -16870,9 +16885,11 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * page. Joined, the rest too, on all of it brought onto one page first.
    */
   private spreadActions(group: GroupSelection): SelectionAction[] {
-    if (!this.joined) return this.groupActions(group).filter((a) => SPREAD_ACTIONS.has(a.id));
+    if (!this.joined || this.callbacks.isLocked?.(true)) {
+      return this.groupActions(group).filter((a) => SPREAD_ACTIONS.has(a.id));
+    }
     return this.onePageActions(group).map((action) => {
-      if (SPREAD_ACTIONS.has(action.id)) return action;
+      if (SPREAD_ACTIONS.has(action.id) || JOINED_ACTIONS.has(action.id)) return action;
       return {
         ...action,
         run: () => {
@@ -17917,6 +17934,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.addTextBox(box, { x, y: at.y, w: TEXT_MIN_W, fit: true });
   }
 
+  /** Whether {@link selectedInk} would find any: asked often, so it changes nothing. */
+  get hasSelectedInk(): boolean {
+    const sel = this.liveSelection();
+    return sel !== null && sel.strokes.length > 0 && (!isSpread(sel) || this.joined);
+  }
+
   /**
    * The lasso selection's ink, for Turn into › Text from a command: its
    * page and stroke ids, or `null` when nothing with ink is selected.
@@ -18311,7 +18334,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * clipboard, and the readout says whether it got there.
    */
   private async showSelectionScreenshot(): Promise<void> {
-    const sel = this.onOnePage(this.liveSelection());
+    const sel = this.liveSelection();
     const page = sel ? this.doc.pages.find((candidate) => candidate.id === sel.pageId) : null;
     if (!sel || !page) return;
     const show = this.callbacks.onScreenshot;
@@ -18339,7 +18362,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * gives them, so both pictures frame it alike.
    */
   private selectionPatch(sel: GroupSelection): { pageIndex: number; bounds: Bounds } | null {
-    if (isSpread(sel)) return null;
+    if (isSpread(sel) && !this.joined) return null;
     const pageIndex = this.doc.pages.findIndex((page) => page.id === sel.pageId);
     const bounds = selectionPatchBounds(
       this.selectionArea,
@@ -19487,9 +19510,24 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   private duplicateSelection(): void {
+    this.putBack();
     const own = this.liveSelection();
     if (!own || this.callbacks.isLocked?.()) return;
+    const whole = this.joined && !this.board ? this.groupBounds(own) : null;
+    const home = this.boxForPage(own.pageId);
+    // Joined, all of it by the same amount: it may be one drawing over the join.
+    const together =
+      whole && home
+        ? joinedDelta(
+            whole,
+            DUPLICATE_OFFSET,
+            DUPLICATE_OFFSET,
+            home,
+            paperBox(shownBoxes(this.pageLayout)),
+          )
+        : null;
     const made = this.addCopies(own, (part) => {
+      if (together) return together;
       const bounds = this.partBounds(part);
       const box = this.boxForPage(part.pageId);
       if (!bounds || !box) return { dx: DUPLICATE_OFFSET, dy: DUPLICATE_OFFSET };
@@ -19501,7 +19539,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.syncTextBoxes();
     const kept = this.selectionCorners;
     this.selectParts(partsOf(made.own), { kept });
-    this.changed(partsOf(made.own).map((part) => part.pageId));
+    const homed = this.bringHome() !== null;
+    this.changed(homed ? undefined : partsOf(made.own).map((part) => part.pageId));
   }
 
   /**
@@ -19708,6 +19747,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Change how the selected strokes look, each page's by `edit`, as one undo step. */
   private changeStrokes(edit: (part: PagePart) => Command): void {
+    this.putBack();
     const sel = this.liveSelection();
     if (!sel || sel.strokes.length === 0 || this.callbacks.isLocked?.()) return;
     const command = partsCommand(sel, (part) => (part.strokes.length > 0 ? edit(part) : null));
@@ -19733,6 +19773,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Give every selected stroke one colour, as one undo step. */
   private recolorSelection(color: string): void {
+    this.putBack();
     const sel = this.liveSelection();
     const equations = sel?.equations ?? [];
     // Ink folded away in a note keeps its colour.
@@ -19772,6 +19813,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // Everything on the frame is the frame's: the page below never sees it.
     event.stopPropagation();
     event.preventDefault();
+    this.putBack();
     const sel = this.liveSelection();
     if (
       !sel ||
@@ -20820,7 +20862,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const homed = this.bringHome(this.selection, run) !== null;
     if (!joins) this.history.group(steps, spreadLabel(motion));
     // Each part may have landed a little apart from the others: the loop no longer fits.
-    this.selectionOutline = null;
+    if (!this.joined || motion.kind !== "move") this.selectionOutline = null;
     this.renderDry();
     this.syncTextBoxes();
     this.syncSelectionOverlay();
@@ -20906,6 +20948,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * still read forwards. One undo step; the selection stays.
    */
   private flipSelection(axis: FlipAxis): void {
+    this.putBack();
     const sel = this.liveSelection();
     if (!sel || this.groupDrag || this.callbacks.isLocked?.()) return;
     const before = this.groupBounds(sel);
@@ -25604,6 +25647,9 @@ const SPREAD_ACTIONS: ReadonlySet<string> = new Set([
   "delete",
   "play-gif",
 ]);
+
+/** And with the pages joined, these too: they only take a picture of it. */
+const JOINED_ACTIONS: ReadonlySet<string> = new Set(["ask-ai", "save-sticker"]);
 
 /** What undoing a motion of a selection over several pages says. */
 function spreadLabel(motion: SpreadMotion): string {

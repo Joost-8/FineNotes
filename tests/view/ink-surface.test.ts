@@ -3080,6 +3080,20 @@ describe("the eraser and the lasso over a join", () => {
     expect(doc.pages).toEqual(before);
     expect(w.history.canUndo()).toBe(false);
   });
+
+  it("puts what was brought together back before an edit that works page by page", () => {
+    const { w, doc, owned } = overBoth();
+    const before = structuredClone(doc.pages);
+    expect((w.surface as { hasSelectedInk?: boolean }).hasSelectedInk).toBe(true);
+    expect(doc.pages).toEqual(before);
+    run(w.surface, "onOnePage", w.surface.selection);
+    Object.assign(w.surface, { syncActionBar: () => {} });
+    run(w.surface, "recolorSelection", "#ff0000");
+    expect(owned()).toEqual([["s1"], ["s2"]]);
+    expect(doc.pages.map((p) => p.strokes[0].color)).toEqual(["#ff0000", "#ff0000"]);
+    w.undo();
+    expect(doc.pages).toEqual(before);
+  });
 });
 
 describe("resumeLifted", () => {
