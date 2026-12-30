@@ -244,6 +244,8 @@ interface Cached {
   /** `quantiseLevel` of the scale it was asked for, as in its key. */
   level: number;
   area?: PdfRenderArea;
+  /** Drawn for the sidebar or an overview, not for a page on the canvas. */
+  thumbnail?: boolean;
 }
 
 /** What is on screen of one PDF page at a detail level (see `setVisibleRegions`). */
@@ -686,18 +688,20 @@ export class PdfBackdropCache {
    * held in the one form shown, so they are asked for again. Turning dark, so
    * are the images of the pages not in view (`shows`): the worker has them
    * ready sooner than this thread, which would turn each as it scrolls in,
-   * 50 ms on the iPad.
+   * 50 ms on the iPad. Thumbnails stay: they are small to turn here, and
+   * nobody asks again for one taken from the sidebar.
    */
   setNight(on: boolean, shows: (path: string, page: number) => boolean = () => true): void {
     if (!this.nights.set(on)) return;
     const again = on && this.usesWorker;
     for (const job of [...this.work.values()]) {
-      const { area, background } = job;
+      const { area, background, thumbnail } = job;
       // Not one an export waits for.
-      if (area?.region || (again && area && background)) this.cancel(job);
+      if (area?.region || (again && area && background && !thumbnail)) this.cancel(job);
     }
     this.entries.deleteWhere(
-      ({ detail, area, path, page }) => detail || (again && !!area && !shows(path, page)),
+      ({ detail, area, path, page, thumbnail }) =>
+        detail || (again && !!area && !thumbnail && !shows(path, page)),
     );
   }
 
@@ -902,7 +906,10 @@ export class PdfBackdropCache {
           const refused = !entry.ok && entry.retry === true;
           if (job.cancelled || this.destroyed) releasePdfEntry(entry);
           else if (refused) this.inflight.delete(job.key);
-          else this.store(job.key, entry, job.path, job.page, job.area, job.dprScale);
+          else {
+            const { key, path, page, area, dprScale } = job;
+            this.store(key, entry, path, page, area, dprScale, job.thumbnail === true);
+          }
           if (this.work.get(job.key) === job) this.work.delete(job.key);
           job.finish(entry);
           if (refused && !job.cancelled && !this.destroyed) this.refusedCanvas(job);
@@ -1037,6 +1044,7 @@ export class PdfBackdropCache {
     page: number,
     area: PdfRenderArea | undefined,
     dprScale: number,
+    thumbnail: boolean,
   ): void {
     this.inflight.delete(key);
     if (this.destroyed) {
@@ -1055,6 +1063,7 @@ export class PdfBackdropCache {
       page,
       level: quantiseLevel(dprScale),
       ...(area ? { area } : {}),
+      ...(thumbnail ? { thumbnail } : {}),
     };
     this.entries.set(key, cached, bytesOf(entry));
     this.trim();

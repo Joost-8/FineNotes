@@ -1165,11 +1165,14 @@ describe("rendering in the PDF worker", () => {
     c.setWorker(asWorker(fakeWorker().worker));
     await c.resolve("a.pdf", 0, 1, { geometry });
     await c.resolve("a.pdf", 1, 1, { geometry });
-    await c.resolve("a.pdf", 1, 0.25);
+    // As the sidebar asks: with an area. One is held, one is still waiting.
+    await c.resolve("a.pdf", 1, 0.25, { geometry }, true, true);
+    c.request("a.pdf", 2, 0.25, { geometry }, true);
     c.setNight(true, (_path, page) => page === 0);
     expect(c.peek("a.pdf", 0, 1, { geometry })?.ok).toBe(true);
     expect(c.peek("a.pdf", 1, 1, { geometry })).toBeNull();
-    expect(c.peek("a.pdf", 1, 0.25)?.ok).toBe(true);
+    expect(c.peek("a.pdf", 1, 0.25, { geometry })?.ok).toBe(true);
+    await vi.waitFor(() => expect(c.peek("a.pdf", 2, 0.25, { geometry })?.ok).toBe(true));
     c.destroy();
   });
 
