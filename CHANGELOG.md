@@ -46,6 +46,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Fixed
 
+- **"New notebooks go in" counts on Home too** (#632). What you make at the top of Home (a notebook, note, board, PDF, image or import) goes in that folder instead of the vault's root, and so do the Notebooks sidebar's button and an obsidian://finenotes link that names no folder. Inside a folder on Home, that folder still wins.
 - **A large whiteboard with dots shows its ink again** (#618). Once a dotted board had grown to about four metres a side, its dots and handwriting stopped showing, though they were still in the file. Opening, zooming and moving around on every dotted board is much faster too.
 - **Text and other things that vanished behind a twin come back.** In a notebook kept as page files, an Ask AI practice page, a paste or a duplicate could give two things the same id, and only one of them showed. Both now show, where the notebook's files still hold both.
 - **Typed text no longer shows through where two cover tapes overlap.**
