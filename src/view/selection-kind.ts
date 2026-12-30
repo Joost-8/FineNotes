@@ -48,8 +48,10 @@ export interface SelectionMenu {
   colour: boolean;
   /** A shape's fill, line, corners and arrows. */
   shapeStyle: boolean;
-  /** What only handwriting can become: Text, Contents heading, Task, and Copy text of a highlight. */
+  /** What only handwriting can become: Text, Task, and Copy text of a highlight. */
   handwriting: boolean;
+  /** Turn into › Contents heading: handwriting, or anything with typed text in it, which names it (#633). */
+  heading: boolean;
   /** Link to…, with Open and Remove link. */
   link: boolean;
   /** Turn into › Sticker. */
@@ -63,13 +65,22 @@ export function selectionMenu(kind: SelectionKind): SelectionMenu {
     colour: false,
     shapeStyle: false,
     handwriting: false,
+    heading: false,
     link: false,
     sticker: false,
     comment: false,
   };
   switch (kind) {
     case "handwriting":
-      return { ...none, colour: true, handwriting: true, link: true, sticker: true, comment: true };
+      return {
+        colour: true,
+        shapeStyle: false,
+        handwriting: true,
+        heading: true,
+        link: true,
+        sticker: true,
+        comment: true,
+      };
     case "shapes":
       return { ...none, colour: true, shapeStyle: true, link: true, sticker: true, comment: true };
     // Typed equations keep a colour of their own, as ink does.
@@ -77,8 +88,11 @@ export function selectionMenu(kind: SelectionKind): SelectionMenu {
       return { ...none, colour: true, sticker: true, comment: true };
     case "mixed":
       // Only what applies to everything at once: its ink's colour, and
-      // under Turn into what any selection can become.
-      return { ...none, colour: true, sticker: true, comment: true };
+      // under Turn into what any selection can become. Typed text with a
+      // line drawn under it is still a heading.
+      return { ...none, colour: true, heading: true, sticker: true, comment: true };
+    case "text":
+      return { ...none, heading: true, sticker: true, comment: true };
     default:
       return { ...none, sticker: true, comment: true };
   }

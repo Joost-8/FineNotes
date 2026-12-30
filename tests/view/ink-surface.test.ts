@@ -1897,6 +1897,69 @@ describe("Add to contents on a selection", () => {
     expect(cleared).toBe(1);
   });
 
+  it("takes a typed box with its first line as the title, underlined or not (#633)", () => {
+    const box = {
+      id: "t1",
+      x: 80,
+      y: 200,
+      w: 300,
+      text: "Cells\nmore",
+      color: "#000",
+      fontSize: 20,
+    };
+    const p = page("p1", [line("h", 100, 300, 115)]);
+    p.textBoxes = [box];
+    const added: unknown[] = [];
+    const surface = surfaceWith({
+      doc: documentOf(p),
+      palette: [],
+      toolState: {},
+      callbacks: { onAddSection: (...args: unknown[]) => added.push(args) },
+      groupBounds: () => ({ minX: 80, minY: 200, maxX: 380, maxY: 250 }),
+      textBoxCoverOf: () => ({ x: 80, y: 200, w: 300, h: 50 }),
+      pasteAction: () => ({ id: "paste", icon: "", label: "Paste", group: "edit" }),
+      clearSelection: () => undefined,
+    });
+    const headingOf = (sel: State) =>
+      run<SelectionAction[]>(surface, "groupActions", { pageId: "p1", images: [], ...sel }).find(
+        (a) => a.id === "contents",
+      );
+    const add = headingOf({ strokes: [], textBoxes: [box] });
+    expect(add).toMatchObject({ label: "Contents heading", group: "turn" });
+    add?.run?.();
+    expect(added).toEqual([[0, { x: 80, y: 214.5 }, [], "Cells"]]);
+    // With a line drawn under it: still named by the text, at the text.
+    headingOf({ strokes: p.strokes, textBoxes: [box] })?.run?.();
+    expect(added[1]).toEqual([0, { x: 80, y: 214.5 }, ["h"], "Cells"]);
+    // A mix without typed text says no title.
+    const rect = { ...line("r", 100, 300, 130), shape: "rect" };
+    expect(headingOf({ strokes: [...p.strokes, rect], textBoxes: [] })).toBeUndefined();
+    expect(headingOf({ strokes: [], textBoxes: [{ ...box, text: " " }] })).toBeUndefined();
+  });
+
+  it("the text pill offers the same for the box it acts on, and lets go of it (#633)", () => {
+    const box = { id: "t1", x: 80, y: 200, w: 300, text: "Cells", color: "#000", fontSize: 20 };
+    const steps: unknown[] = [];
+    let live: typeof box | undefined = box;
+    const surface = surfaceWith({
+      doc: documentOf(blankPage("p0"), page("p1", [])),
+      callbacks: { onAddSection: (...args: unknown[]) => steps.push(args) },
+      textTargetView: () => (live ? { pageId: "p1", id: "t1" } : null),
+      liveTextBox: () => live,
+      textBoxCoverOf: () => ({ x: 80, y: 200, w: 300, h: 25 }),
+      letGoOfText: () => steps.push("let go"),
+    });
+    run(surface, "headEditingTextBox");
+    expect(steps).toEqual(["let go", [1, { x: 80, y: 212.5 }, [], "Cells"]]);
+    // Nothing typed yet: asked for all the same, with no title.
+    live = { ...box, text: "" };
+    run(surface, "headEditingTextBox");
+    expect(steps[3]).toEqual([1, { x: 80, y: 212.5 }, [], ""]);
+    live = undefined;
+    run(surface, "headEditingTextBox");
+    expect(steps).toHaveLength(4);
+  });
+
   it("sits above Link to under Turn into, with Comment after it; nothing is in both the bar and the menu", () => {
     const p = page("p1", [line("h", 100, 300, 115)]);
     const comments: unknown[] = [];

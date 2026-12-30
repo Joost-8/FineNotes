@@ -33,6 +33,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Fill a circle, oval or box with cover tape** (discussion #612). Draw it with freehand tape and hold the pen still at the end, as you do for the pen's shapes: all of it is covered. Lift without holding and it stays the tape you drew.
 - **Insert a picture from a link** (#573): Insert image › From link. Paste a link to a picture and tap Insert. The picture is saved in your vault, so it stays on the page offline and when the link stops working.
 - **Change the size of an imported page** (#606). ⋯ › Change template on a page from a PDF, a scan or a picture now starts with Current page: pick a page size, or Same as other pages, and the import is made to fit it with everything you wrote on it. Nothing is cut off or stretched, and one undo takes it back.
+- **Typed text can be a heading in Contents** (#633). Lasso a text box and choose Turn into › Contents heading, as you do with handwriting, or tap the list with a plus on the text bar. Its first line is filled in as the title.
 
 ### Changed
 
