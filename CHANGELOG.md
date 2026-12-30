@@ -36,6 +36,7 @@ extracted from the matching section of this file by `release.yml`.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.
 - **The lasso takes what it encloses on every page it is drawn over**, with the pages joined or apart. All of it is moved, sized, turned, copied, coloured or deleted at once, and one undo brings it back. Each thing lands whole on the page it is dropped on.
 - **Every colour in the pen's row can be moved and deleted**, the first one too (discussion #523). Each pen has its own row, so the highlighter can do without black while the fountain pen keeps it. Only the last colour left stays.
+- **The one-finger double tap speaks your language**: its setting and its choices (Fit to width, Stylus only on/off) are translated into all 42 languages.
 
 ### Fixed
 
