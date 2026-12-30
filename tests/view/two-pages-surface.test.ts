@@ -216,6 +216,28 @@ describe("two pages side by side in the surface", () => {
     expect(s.pageLayout.pairs).toBe("paired");
   });
 
+  it("keeps the row when the tablet turns with a bigger page below, there and back", () => {
+    const pages = Array.from({ length: 12 }, (_, i) => {
+      const page = blankPage(`p${i + 1}`);
+      // A slide before each A4 page: upright, the A4 page covers more of the view.
+      if (i % 2 === 1) page.geometry = { width: 1024, height: 576 };
+      return page;
+    });
+    for (const [w, h] of [
+      [1180, 820],
+      [820, 1180],
+    ]) {
+      const { s, resize } = open(0, w, h, { pages });
+      s.goToPage(3);
+      resize(h, w);
+      resize(w, h);
+      const box = s.pageLayout.boxes[3];
+      const { y } = s.scroller.position;
+      expect(box.y * s.scale).toBeGreaterThanOrEqual(y);
+      expect(box.y * s.scale).toBeLessThan(y + 60);
+    }
+  });
+
   it("zoomed in, keeps the size and the spot in the middle when the tablet turns", () => {
     const { s, resize } = open(12, 1180, 820);
     s.goToPage(7);

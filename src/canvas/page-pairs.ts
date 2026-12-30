@@ -164,6 +164,9 @@ export function currentPageInPairs(
   if (!best) return 0;
   const [a, b] = rowAt(layout, best.y);
   if (!b) return a.index;
+  // Beside a taller page, a short one can be scrolled past with the row still in view.
+  const past = (box: PageBox) => box.y + box.height <= view.top + WHOLE_SLACK;
+  if (past(a) !== past(b)) return past(a) ? b.index : a.index;
   const more = shownAcross(b, view.left, view.right) - shownAcross(a, view.left, view.right);
   if (Math.abs(more) > CLEARLY_MORE) return more > 0 ? b.index : a.index;
   return b.id === touched ? b.index : a.index;
@@ -258,4 +261,24 @@ export function dragZoomBoxInPairs(
   const to = shown[dropPageAt(shown, { x: x + start.w / 2, y: y + start.h / 2 })] ?? from;
   const box = clampZoomBox({ ...start, x: x - to.x, y: y - to.y }, to.width, to.height);
   return { index: to.index, box };
+}
+
+/**
+ * The page to keep when the pages go from one a row to two, or back: the one
+ * last gone to (`touched`) while the view still stands where that put it,
+ * (`topFor`), else `current`. With pages of different sizes the page covering most of the
+ * view can be the next one, and turning there and back would lose the row.
+ */
+export function pageKeptByTurn(
+  layout: DocumentLayout,
+  current: number,
+  touched: string | null,
+  view: { y: number; height: number; scale: number },
+  topFor: (layout: DocumentLayout, index: number) => number,
+): number {
+  const box = layout.boxes.find(({ id, parked }) => id === touched && parked !== true);
+  if (!box) return current;
+  const end = Math.max(0, layout.height * view.scale - view.height);
+  const top = Math.min(topFor(layout, box.index) * view.scale, end);
+  return Math.abs(view.y - top) <= WHOLE_SLACK ? box.index : current;
 }

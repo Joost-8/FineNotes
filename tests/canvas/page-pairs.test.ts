@@ -193,6 +193,18 @@ describe("the page being read", () => {
     expect(currentPageInPairs(layout, { ...whole, top: -900, bottom: -400 }, null)).toBe(0);
     expect(currentPageInPairs({ ...layout, boxes: [] }, whole, null)).toBe(0);
   });
+
+  it("is the page still in view once a short one beside it is scrolled past", () => {
+    const layout = lay([sheet("p1", 400, 900), sheet("p2", 400, 200), sheet("p3"), sheet("p4")]);
+    const [tall, short] = layout.boxes;
+    const view = { left: 0, right: layout.width, top: tall.y, bottom: tall.y + 400 };
+    expect(currentPageInPairs(layout, view, "p2")).toBe(1);
+    const down = short.y + short.height + 50;
+    const past = { ...view, top: down, bottom: down + 400 };
+    expect(currentPageInPairs(layout, past, "p2")).toBe(0);
+    const mirrored = lay([sheet("p1", 400, 200), sheet("p2", 400, 900)]);
+    expect(currentPageInPairs(mirrored, past, null)).toBe(1);
+  });
 });
 
 describe("a step on", () => {

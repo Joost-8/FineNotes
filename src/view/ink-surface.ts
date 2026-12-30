@@ -828,6 +828,7 @@ import {
   PairRoom,
   currentPageInPairs,
   dragZoomBoxInPairs,
+  pageKeptByTurn,
   pairJumpFrom,
   pairRowOf,
   pairScrollX,
@@ -6335,14 +6336,17 @@ export class InkSurface {
       repaired && zoomedIn && !this.pinch && (cssW !== this.cssW || cssH !== this.cssH)
         ? this.spotOnPage(this.pageIndex)
         : null;
+    // The page being read stays the page being read when the pages turn.
+    const view = { y: this.scroller.position.y, height: this.cssH, scale: this.scale };
+    const reading = repaired
+      ? pageKeptByTurn(this.pageLayout, this.pageIndex, this.touchedPage, view, scrollTopForPage)
+      : this.pageIndex;
     this.cssW = cssW;
     this.cssH = cssH;
     this.ruler?.fitPane();
 
     const direction = scrollDirectionOf(this.doc);
     const turned = direction !== this.direction || (repaired && !pairSpot);
-    // The page being read stays the page being read when the pages turn.
-    const reading = this.pageIndex;
     // And the spot being read stays at the top of the view when the scale
     // changes under it — the sidebar narrowing the pane, a rotation. The
     // scroll offset is in scaled px, so left alone it would now point
