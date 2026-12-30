@@ -1009,6 +1009,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.
 - **In the guide:** none
 
+### Clear only some things
+
+- **Id:** `clearKinds`
+- **What:** In the eraser's options, tap ⌄ beside Clear page and tick what goes. The rest of the page stays.
+- **In the guide:** none
+
 ### Size a window
 
 - **Id:** `cornerSize`

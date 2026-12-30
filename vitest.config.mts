@@ -11,6 +11,7 @@ export default defineConfig({
       // Pure modules plus the notebook input adapters covered by lifecycle tests.
       include: [
         "src/changelog.ts",
+        "src/model/clear-kinds.ts",
         "src/model/width-scale.ts",
         "src/model/window-size.ts",
         "src/model/comment-card.ts",
@@ -29,6 +30,7 @@ export default defineConfig({
         "src/model/arrange-layout.ts",
         "src/model/arrange-snap.ts",
         "src/model/arrange-command.ts",
+        "src/model/page-resize.ts",
         "src/model/neaten-commands.ts",
         "src/recognition/writer/rows.ts",
         "src/recognition/writer/repair.ts",
@@ -109,6 +111,7 @@ export default defineConfig({
         "src/import/**/*.ts",
         "src/ink/freehand.ts",
         "src/ink/dash.ts",
+        "src/model/image-link.ts",
         "src/canvas/dash-paint.ts",
         "src/ink/run-window.ts",
         "src/ink/predicted-tail.ts",
@@ -319,6 +322,8 @@ export default defineConfig({
         "src/input/stylus-touch.ts",
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",
+        "src/input/last-pointer.ts",
+        "src/model/paste-spot.ts",
         "src/input/stylus-click.ts",
         "src/input/stylus-select-bridge.ts",
         "src/input/hover-erase.ts",

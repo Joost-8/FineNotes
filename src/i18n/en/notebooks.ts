@@ -900,7 +900,9 @@ export const notebooks = {
   "notebooks.picker.more": "More from templates…",
   "notebooks.picker.scan": "Scan document",
   "notebooks.picker.fromFile": "From a PDF or picture…",
+  "notebooks.picker.currentPage": "Current page",
   "notebooks.picker.currentSize": "Current size",
+  "notebooks.picker.sameAsOthers": "Same as other pages",
   "notebooks.picker.paperColour": "Paper colour",
   "notebooks.picker.addTemplates": "Add templates",
   "notebooks.picker.share": "Share a template",
@@ -1400,6 +1402,9 @@ export const notebooks = {
   "notebooks.tips.eraseKinds.title": "Erase one kind of ink",
   "notebooks.tips.eraseKinds.body":
     "In the eraser's options, All ink has a switch per kind: erase only shapes and keep your writing.",
+  "notebooks.tips.clearKinds.title": "Clear only some things",
+  "notebooks.tips.clearKinds.body":
+    "In the eraser's options, tap ⌄ beside Clear page and tick what goes. The rest of the page stays.",
   "notebooks.tips.stickerFavorites.title": "Favorite stickers",
   "notebooks.tips.stickerFavorites.body":
     "Tap a sticker's star to keep it under Favorites. Recent holds the last 12 you placed.",

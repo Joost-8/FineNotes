@@ -311,6 +311,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("rulerDial", "rulerDial"),
           tip("rulerKinds", "rulerKinds"),
           tip("eraseKinds", "eraseKinds"),
+          tip("clearKinds", "clearKinds"),
           tip("cornerSize", "cornerSize"),
         ],
       },
@@ -581,6 +582,7 @@ export const TIP_CONTROLS: Readonly<Record<string, string>> = {
   tapeMagnet: "tape",
   writingGuides: "accessories",
   eraseKinds: "eraser",
+  clearKinds: "eraser",
   stickerFavorites: "accessories",
   translate: "accessories",
 };
