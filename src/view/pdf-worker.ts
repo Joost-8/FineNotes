@@ -90,17 +90,22 @@ let nightKit = null;
 let nightPass = null;
 let nightRest = 0;
 let nightIdle = 0;
-const endNight = () => {
-  const lose = nightPass && nightPass.gl.getExtension("WEBGL_lose_context");
-  nightPass = null;
-  if (lose) lose.loseContext();
+// WebKit keeps the last images' buffers, 100 MB on the iPad, whatever size the
+// canvas is given; tiny images take their place. The context stays: a new one
+// in the middle of a swipe drops frames there.
+const flushNight = () => {
+  if (!nightPass || nightPass.gl.isContextLost()) return;
+  for (let i = 0; i < 4; i++) {
+    nightPass.gl.drawArrays(nightPass.gl.TRIANGLE_STRIP, 0, 4);
+    nightPass.canvas.transferToImageBitmap().close();
+  }
 };
 // The page on the canvas in its night colours, or null. The graphics memory
 // it took is given back: a page image is up to 36 MB.
 const nightImage = (page) => {
   if (!nightKit || performance.now() < nightRest) return null;
   clearTimeout(nightIdle);
-  nightIdle = setTimeout(endNight, ${NIGHT_IDLE_MS});
+  nightIdle = setTimeout(flushNight, ${NIGHT_IDLE_MS});
   let image = null;
   try {
     if (!nightPass || nightPass.gl.isContextLost()) {
