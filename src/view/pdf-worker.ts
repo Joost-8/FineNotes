@@ -94,10 +94,15 @@ let nightIdle = 0;
 // canvas is given; tiny images take their place. The context stays: a new one
 // in the middle of a swipe drops frames there.
 const flushNight = () => {
-  if (!nightPass || nightPass.gl.isContextLost()) return;
-  for (let i = 0; i < 4; i++) {
-    nightPass.gl.drawArrays(nightPass.gl.TRIANGLE_STRIP, 0, 4);
-    nightPass.canvas.transferToImageBitmap().close();
+  if (!nightPass) return;
+  try {
+    for (let i = 0; i < 4; i++) {
+      nightPass.gl.drawArrays(nightPass.gl.TRIANGLE_STRIP, 0, 4);
+      nightPass.canvas.transferToImageBitmap().close();
+    }
+  } catch {
+    // The context was lost. An error out of a timer would end the worker.
+    nightPass = null;
   }
 };
 // The page on the canvas in its night colours, or null. The graphics memory

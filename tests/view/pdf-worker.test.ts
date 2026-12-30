@@ -4,6 +4,7 @@
  */
 import vm from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NIGHT_IDLE_MS } from "../../src/canvas/night-gl";
 
 vi.mock("obsidian", async () => ({
   ...(await import("./fake-obsidian")),
@@ -454,7 +455,7 @@ describe("worker script interactive open race", () => {
 
   describe("a page in its night colours", () => {
     /** Canvases of the worker, with a graphics card that works, or one that does not. */
-    function offscreen(card: { lost?: boolean; refused?: boolean }) {
+    function offscreen(card: { lost?: boolean; refused?: boolean; throws?: boolean }) {
       const calls = { contexts: 0, table: 0 };
       const kinds: string[] = [];
       class Canvas {
@@ -488,6 +489,7 @@ describe("worker script interactive open race", () => {
           return new Proxy(gl, { get: (o, k: string) => (k in o ? o[k] : () => null) });
         }
         transferToImageBitmap() {
+          if (card.throws) throw new Error("the context is lost");
           kinds.push(this.kind);
           return { kind: this.kind, width: this.width, height: this.height, close: vi.fn() };
         }
@@ -532,6 +534,30 @@ describe("worker script interactive open race", () => {
       });
       expect(drawnElsewhere.close).toHaveBeenCalledOnce();
       expect(calls).toEqual({ contexts: 1, table: 33 ** 3 * 4 });
+    });
+
+    it("gives its memory back when idle and keeps its context, also where that fails", async () => {
+      const card = { throws: false };
+      const { calls, kinds } = offscreen(card);
+      const idle = vi.spyOn(globalThis, "setTimeout");
+      const { render } = await openPage();
+      const flush = () => {
+        const timer = idle.mock.calls.filter(([, ms]) => ms === NIGHT_IDLE_MS).at(-1);
+        (timer![0] as () => void)();
+      };
+      await render("only");
+      kinds.length = 0;
+      flush();
+      expect(kinds).toEqual(["night", "night", "night", "night"]);
+      await render("only");
+      expect(calls.contexts).toBe(1);
+
+      card.throws = true;
+      expect(flush).not.toThrow();
+      card.throws = false;
+      expect(await render("only")).toMatchObject({ bitmap: { kind: "night" }, dark: true });
+      expect(calls.contexts).toBe(2);
+      idle.mockRestore();
     });
 
     it.each([{ refused: true }, { lost: true }])(

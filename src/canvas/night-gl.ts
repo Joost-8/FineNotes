@@ -53,8 +53,9 @@ const MAX_FAILURES = 3;
 const REST_MS = 30_000;
 
 /**
- * Unused this long, ms, a context is given up. After page-sized images WebKit
- * keeps their buffers whatever size the canvas is given: 100 MB on the iPad.
+ * Unused this long, ms, the memory of a pass is given back: here with its
+ * context, in the PDF worker by drawing tiny images. After page-sized images
+ * WebKit keeps their buffers whatever size the canvas is given: 100 MB on the iPad.
  */
 export const NIGHT_IDLE_MS = 3000;
 
