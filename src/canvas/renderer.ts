@@ -66,8 +66,10 @@ import { type RunBox, stretchesWithin } from "../ink/run-window";
 import { addDamage, damageArea, grow, rectArea, rectsMeet, staleRect, unite } from "./damage";
 import { type PixelRect, boxPixelRect, inkPixelRect } from "./layer-rect";
 import { widestTiltFactor } from "../ink/tilt";
-import { isTape, tapesLast } from "../model/cover-tape";
-import { paintTape } from "./tape-paint";
+import { MAX_TAPE_HEIGHT, isTape, tapesLast } from "../model/cover-tape";
+import { tapeCoverBox } from "../model/tape-union";
+import { paintTape, paintTapeGroup, paintTapes } from "./tape-paint";
+import { TapeSheets } from "./tape-sheets";
 import { ownerOf } from "./mirrors";
 import { inkBounds, taskBoxRect } from "../model/tasks";
 import {
@@ -91,7 +93,7 @@ import {
 import {
   type CellRef,
   type TableLayout,
-  cellFill,
+  fillRuns,
   cellStyle,
   layoutTable,
   tableLayoutKey,
@@ -132,7 +134,14 @@ import { layoutMarkdownOn, paintMarkdownText } from "./markdown-paint";
 import { normalizeBorder, shownCase } from "../model/text-style";
 import { splitFill } from "../model/shape-style";
 import { type PageTexts, furnitureText } from "../model/furniture";
-import { hiddenSignature, onTopLayer, paintLayers, withShownLayers } from "../model/layers";
+import {
+  hiddenSignature,
+  onShownLayers,
+  onTopLayer,
+  paintLayers,
+  shownInLayers,
+  withShownLayers,
+} from "../model/layers";
 import { pinchDryTransform } from "./dry-pinch";
 import { HEAD_MAX, type OutlineOp, dashPattern, shapeGeometry } from "./shape-decor";
 import {
@@ -788,8 +797,10 @@ function now(): number {
 }
 
 /** How the ink inside a sticky note is drawn, as the page's ink is around it. */
-interface InkPass {
+export interface InkPass {
   usePressure: boolean;
+  /** For a picture of the page on its own: images playing over the tiles are drawn still. */
+  still?: boolean;
   /** Strokes the eraser is taking away, by id. */
   hidden?: ReadonlySet<string>;
   /** Strokes the eraser is cutting, and the pieces they leave. */
@@ -797,6 +808,9 @@ interface InkPass {
   /** Strokes (or cut pieces) the eraser is taking away, drawn grey until it lifts (`erase-look`). */
   greyed?: ReadonlySet<string>;
 }
+
+/** Strips of one drag joined while the pen still moves, at most. */
+const WET_JOINED_TAPES = 12;
 
 export class Renderer {
   /** How opaque highlighter ink is drawn, 0..1. The surface sets it from the settings. */
@@ -882,6 +896,8 @@ export class Renderer {
    * wet layer instead, so a move re-rasterises nothing until it ends.
    */
   private hiddenImages: ReadonlySet<ImageElement> = new Set();
+  /** Images on a playing layer of their own ({@link setPlayedImages}). */
+  private playedImages: ReadonlySet<ImageElement> = new Set();
   /** Strokes (by id) left out of tiles and previews: a lasso selection being dragged. */
   private hiddenStrokes: ReadonlySet<string> = new Set();
   /**
@@ -889,6 +905,11 @@ export class Renderer {
    * over a join with its owner: never in a file, an export or a thumbnail.
    */
   private revealedTapes: ReadonlySet<string> = new Set();
+  /** Which tapes act as one on each page, and which changed since they were painted. */
+  private readonly tapeSheets = new TapeSheets({
+    revealed: (tape) => this.tapeRevealed(tape),
+    alone: (tape) => this.hiddenStrokes.has(tape.id) || this.fadedStrokes.has(tape.id),
+  });
   /** Strokes drawn pale: ink a recording's playback has not reached yet (2.5). */
   private fadedStrokes: ReadonlySet<string> = new Set();
   /** Tables left out of tiles and previews: a lasso selection being dragged. */
@@ -1209,6 +1230,45 @@ export class Renderer {
     this.hiddenImages = images;
   }
 
+  /** Whether `image` is left out now ({@link setHiddenImages}). */
+  isImageHidden(image: ImageElement): boolean {
+    return this.hiddenImages.has(image);
+  }
+
+  /**
+   * Pictures played on canvases of their own over the dry layer
+   * (`view/gif-layer.ts`) that the page shows through: the tiles leave them
+   * out, or their first frame would show behind the one playing. Same rule as
+   * {@link setHiddenImages}: the caller invalidates their regions.
+   */
+  setPlayedImages(images: ReadonlySet<ImageElement>): void {
+    this.playedImages = images;
+  }
+
+  /** The pictures of `page` on the layers this device shows, bottom to top as they are painted. */
+  shownImages(page: Page): readonly ImageElement[] {
+    const hidden = this.hiddenLayersOf(page.id);
+    return [
+      ...shownInLayers(page, page.images, hidden).filter((image) => image.front !== true),
+      ...onShownLayers(page, page.images, hidden).filter((image) => image.front === true),
+    ];
+  }
+
+  /** The colour of `page`'s paper as it is shown. */
+  paperOf(page: Page): string {
+    return paperColorOf(page, this.paper);
+  }
+
+  /** Paints a playing picture on the frame it shows, while it is dragged or cropped. */
+  playingPainter: ((image: ImageElement) => ImagePainter | null) | null = null;
+
+  private draftPainter(image: ImageElement): ImagePainter | null {
+    return this.playingPainter?.(image) ?? this.imagePainter;
+  }
+
+  /** Told of every change to a page's content: its area, or null for all of it. */
+  onStale: ((pageId: string | null, area: Bounds | null) => void) | null = null;
+
   /**
    * Leave these strokes out of every tile and preview rasterised from now on
    * — a lasso selection being dragged, drawn on the wet layer instead. Same
@@ -1358,12 +1418,14 @@ export class Renderer {
     for (const tile of this.tiles.values()) tile.stale = WHOLE_PAGE;
     for (const preview of this.previews.values()) preview.stale = WHOLE_PAGE;
     this.dryShown = null;
+    this.onStale?.(null, null);
   }
 
   invalidateAll(): void {
     this.tiles.clear();
     this.previews.clear();
     this.dryShown = null;
+    this.onStale?.(null, null);
   }
 
   /**
@@ -1388,7 +1450,10 @@ export class Renderer {
     for (const stroke of page?.strokes ?? []) {
       if (stroke.tilt) reach = Math.max(reach, inkReach(stroke));
       // A tape is as tall as its size either side of its two points.
-      else if (isTape(stroke)) reach = Math.max(reach, stroke.size / 2 + 2);
+      // A filled box is taller than any strip: `markTapesStale` sees to it.
+      else if (isTape(stroke)) {
+        reach = Math.max(reach, Math.min(stroke.size, MAX_TAPE_HEIGHT) / 2 + 2);
+      }
       // A broad highlighter: half its width, a chisel's corner a little more.
       else if (stroke.tool === "highlighter") reach = Math.max(reach, stroke.size * 0.75 + 2);
     }
@@ -1400,6 +1465,7 @@ export class Renderer {
     this.tiles.deleteWhere((tile) => tile.pageId === pageId);
     this.previews.delete(pageId);
     this.dryShown = null;
+    this.onStale?.(pageId, null);
   }
 
   /**
@@ -1414,6 +1480,28 @@ export class Renderer {
     const box = this.layout.boxes[pageIndex];
     if (!box) return;
     this.markStale(box, grow(bounds, Math.max(INK_PAD, this.widestInk(box.id))));
+    this.markTapesStale(box, bounds);
+  }
+
+  /**
+   * Tapes that touch are drawn as one, so a tape that comes, goes, moves or
+   * is shown through changes the ones it touches over all their length:
+   * every group of page `box` that is not as it was is painted again. So is
+   * a tape taller than any strip (a filled box) that `bounds` meets: its
+   * points alone do not say how far it reaches.
+   */
+  private markTapesStale(box: PageBox, bounds?: Bounds): void {
+    const page = this.doc?.pages.find((candidate) => candidate.id === box.id);
+    if (!page) return;
+    // Past a shown tape's outline, a hairline that is wider on the page the further it is zoomed out.
+    const edge = Math.max(2, 1.5 / this.view.scale);
+    for (const area of this.tapeSheets.changed(page)) this.markStale(box, grow(area, edge));
+    if (!bounds) return;
+    for (const stroke of page.strokes) {
+      if (!isTape(stroke) || stroke.size <= MAX_TAPE_HEIGHT) continue;
+      const area = tapeCoverBox(stroke);
+      if (overlaps(area, bounds)) this.markStale(box, grow(area, edge));
+    }
   }
 
   /**
@@ -1424,7 +1512,9 @@ export class Renderer {
    */
   invalidateArea(pageIndex: number, area: Bounds): void {
     const box = this.layout.boxes[pageIndex];
-    if (box) this.markStale(box, area);
+    if (!box) return;
+    this.markStale(box, area);
+    this.markTapesStale(box);
   }
 
   /**
@@ -1463,7 +1553,10 @@ export class Renderer {
         else tile.stale = unite(tile.stale, area);
       }
     }
-    if (!soft) this.dropFallback(box, area);
+    if (!soft) {
+      this.dropFallback(box, area);
+      this.onStale?.(box.id, area);
+    }
     const preview = this.previews.peek(box.id);
     if (preview && soft) preview.soft = unite(preview.soft, area);
     else if (preview) preview.stale = unite(preview.stale, area);
@@ -1610,6 +1703,35 @@ export class Renderer {
     return pagesAhead(boxes, view, motion).map((box) => {
       const page = doc.pages[box.index];
       return { backdrop: page.backdrop, geometry: page.geometry };
+    });
+  }
+
+  /**
+   * The pages on screen, each with its rectangle in device px of the pane
+   * (where the dry layer has it: on whole px at the tiles' own zoom), for a
+   * layer that lies over the dry one.
+   */
+  pagesOnScreen(pageCount: number): Array<{
+    box: PageBox;
+    x: number;
+    y: number;
+    scale: number;
+    dpr: number;
+    /** The pane's own size, device px. */
+    view: { w: number; h: number };
+  }> {
+    const exact = !this.isTransient;
+    const view = this.screenDevice;
+    return this.boxesOnScreen(pageCount).map((box) => {
+      const r = this.pageDeviceRect(box);
+      return {
+        box,
+        x: exact ? Math.round(r.x) : r.x,
+        y: exact ? Math.round(r.y) : r.y,
+        scale: this.deviceScale,
+        dpr: this.screen.dpr,
+        view,
+      };
     });
   }
 
@@ -2633,7 +2755,7 @@ export class Renderer {
     const theme = this.paper;
     this.paper = LIGHT_PAPER;
     try {
-      const ink: InkPass = { usePressure };
+      const ink: InkPass = { usePressure, still: true };
       this.paintSheet(ctx, page, box, level, region, ink, grow(region, INK_PAD), region);
     } finally {
       this.paper = theme;
@@ -2667,7 +2789,7 @@ export class Renderer {
     replaced?: ReadonlyMap<string, readonly Stroke[]>,
     greyed?: ReadonlySet<string>,
   ): void {
-    const ink: InkPass = { usePressure, hidden, replaced, greyed };
+    const ink: InkPass = { usePressure, hidden, replaced, greyed, still: true };
     this.paintSheet(ctx, page, box, level, window, ink, grow(window, INK_PAD), null);
   }
 
@@ -2691,7 +2813,7 @@ export class Renderer {
     const look = pageLook(page.backdrop, this.paper);
     // A checklist box sits over its ink but under a picture in front of it.
     for (const task of page.tasks ?? []) paintTaskBox(ctx, page, task, look.night);
-    const ink: InkPass = { usePressure, hidden, replaced, greyed };
+    const ink: InkPass = { usePressure, hidden, replaced, greyed, still: true };
     this.paintImages(ctx, page, window, level, ink, true);
     // Text boxes are DOM on the page, so the tile never has them; a
     // magnified view has no DOM above it, and paints them here as exports do.
@@ -2869,8 +2991,9 @@ export class Renderer {
     region: Bounds,
     level: number,
     ink: InkPass,
+    after: ImageElement | null = null,
   ): void {
-    this.paintImages(ctx, layer, region, level, ink);
+    this.paintImages(ctx, layer, region, level, ink, false, after);
     this.paintTables(ctx, layer, region);
     this.paintGraphs(ctx, layer, region, level);
     this.paintEquations(ctx, layer, region);
@@ -2914,6 +3037,74 @@ export class Renderer {
     }
   }
 
+  /**
+   * All that lies over `image` on its page, in the order {@link paintSheet}
+   * paints it, into `ctx` in page space at `level`: the pictures after it,
+   * tables, ink, the layers above. `limit` is `region` in device px of `ctx`.
+   */
+  paintOver(
+    ctx: CanvasRenderingContext2D,
+    pageId: string,
+    image: ImageElement,
+    level: number,
+    region: Bounds,
+    limit: PixelRect,
+    ink: InkPass,
+  ): void {
+    const box = this.layout.boxes.find((candidate) => candidate.id === pageId);
+    const page = box && this.doc?.pages[box.index];
+    if (!box || !page) return;
+    const layers = paintLayers(page, this.hiddenLayersOf(page.id));
+    const single = layers.length === 1 && layers[0] === page;
+    const inked = grow(region, INK_PAD);
+    const from = image.front === true ? -1 : layers.findIndex((l) => l.images.includes(image));
+    const outer = scratchLimit;
+    scratchLimit = limit;
+    ctx.save();
+    try {
+      ctx.beginPath();
+      ctx.rect(0, 0, box.width, box.height);
+      ctx.clip();
+      for (let i = from; i >= 0 && i < layers.length; i++) {
+        this.paintUnderInk(ctx, page, layers[i], region, level, ink, i === from ? image : null);
+        if (single) this.paintEdge(ctx, box, level);
+        const { usePressure, hidden, replaced, greyed } = ink;
+        this.paintStrokes(ctx, layers[i], inked, usePressure, hidden, replaced, greyed);
+      }
+      if (!single && from >= 0) this.paintEdge(ctx, box, level);
+      const shown = single ? page : withShownLayers(page, this.hiddenLayersOf(page.id));
+      this.paintImages(ctx, shown, region, level, ink, true, from < 0 ? image : null);
+    } finally {
+      ctx.restore();
+      scratchLimit = outer;
+    }
+  }
+
+  /** Whether {@link paintOver} may draw anything in `region`; true when unsure. */
+  hasOver(page: Page, image: ImageElement, region: Bounds): boolean {
+    const meets = (other: ImageElement): boolean => overlaps(imageBounds(other), region);
+    const shown = withShownLayers(page, this.hiddenLayersOf(page.id));
+    const fronts = shown.images.filter((other) => other.front === true);
+    if (image.front === true) return fronts.slice(fronts.indexOf(image) + 1).some(meets);
+    if (fronts.some(meets)) return true;
+    const layers = paintLayers(page, this.hiddenLayersOf(page.id));
+    const from = layers.findIndex((layer) => layer.images.includes(image));
+    return layers.slice(Math.max(0, from)).some((layer, i) => {
+      const images = i === 0 ? layer.images.slice(layer.images.indexOf(image) + 1) : layer.images;
+      if (images.some((other) => other.front !== true && meets(other))) return true;
+      // An arrow is routed and a table laid out only when painted: taken to be over it.
+      if ((layer.connectors?.length ?? 0) > 0 || (layer.tables?.length ?? 0) > 0) return true;
+      if (layer.graphs?.some((graph) => overlaps(padBounds(graphBounds(graph), 1), region)))
+        return true;
+      if (layer.equations?.some((eq) => overlaps(padBounds(equationBounds(eq), 2), region)))
+        return true;
+      return layer.strokes.some((stroke) => {
+        const reach = this.strokeReach(stroke);
+        return reach !== null && overlaps(reach, region);
+      });
+    });
+  }
+
   /** The page's hairline edge, left off along a join. */
   private paintEdge(ctx: CanvasRenderingContext2D, box: PageBox, level: number): void {
     // Inset by half a device pixel so the hairline lies inside the clip.
@@ -2942,7 +3133,8 @@ export class Renderer {
    * device px per page px: those under the ink, or with `front` those in
    * front of it. A sticky note brings its ink, drawn as `ink` says (the
    * erase preview's hidden and replaced strokes included); a hidden note
-   * hides its ink too. Notes are painted without an image painter.
+   * hides its ink too. Notes are painted without an image painter. With
+   * `after`, only the images over that one.
    */
   private paintImages(
     ctx: CanvasRenderingContext2D,
@@ -2951,13 +3143,17 @@ export class Renderer {
     level: number,
     ink: InkPass,
     front = false,
+    after: ImageElement | null = null,
   ): void {
     const painter = this.imagePainter;
     const night = pageLook(page.backdrop, this.paper).night;
-    for (const image of page.images) {
+    const first = after ? page.images.indexOf(after) + 1 : 0;
+    for (let i = first; i < page.images.length; i++) {
+      const image = page.images[i];
       if ((image.front === true) !== front) continue;
       if (!painter && !image.sticky) continue;
       if (this.hiddenImages.has(image)) continue;
+      if (this.playedImages.has(image) && !ink.still) continue;
       if (!overlaps(imageBounds(image), region)) continue;
       const inkOnNote = image.sticky
         ? () => {
@@ -3053,8 +3249,17 @@ export class Renderer {
     // A sticky note's ink is drawn with its note (`paintImages`).
     const notes = noteIdsOf(page.images);
     // A cover tape lies over all the ink, whenever it was laid.
+    const groups = this.tapeSheets.groupsOf(page.strokes, hidden, greyed);
+    const night = shade === "night";
     for (const stroke of tapesLast(page.strokes)) {
       if (isNoteInk(stroke, notes)) continue;
+      const group = groups?.get(stroke);
+      if (group) {
+        // Drawn once, where its last tape lies: over the tapes laid before it.
+        if (group.last !== stroke || !overlaps(grow(group.box, INK_PAD), region)) continue;
+        paintTapeGroup(ctx, group.tapes, { revealed: this.tapeRevealed(stroke), night });
+        continue;
+      }
       this.paintStroke(ctx, stroke, region, usePressure, shade, hidden, replaced, greyed);
     }
   }
@@ -3475,9 +3680,18 @@ export class Renderer {
       ctx.rotate(turn.angle);
       ctx.translate(-turn.x, -turn.y);
     }
+    // A selection's own tapes that touch stay one piece while it is dragged.
+    const tapes = this.tapeSheets.groupsAmong(strokes);
     const drawOn = (c: CanvasRenderingContext2D, stroke: Stroke, shade: InkShade): void => {
       const entry = this.pathEntry(stroke, usePressure);
       const revealed = this.tapeRevealed(stroke);
+      const group = tapes?.get(stroke);
+      if (group) {
+        if (group.last === stroke) {
+          paintTapeGroup(c, group.tapes, { revealed, night: shade === "night" });
+        }
+        return;
+      }
       paintStroke(
         c,
         entry,
@@ -3504,7 +3718,8 @@ export class Renderer {
           : undefined;
         // A note's text goes with it, drawn as the tiles draw it.
         const text = onPage ? noteTextOn(onPage, image, this.hiddenText) : [];
-        drawPlacedImage(ctx, image, this.imagePainter, this.deviceScale, inkOnNote, text, night);
+        const painter = this.draftPainter(image);
+        drawPlacedImage(ctx, image, painter, this.deviceScale, inkOnNote, text, night);
       }
     };
     pictures(false);
@@ -3759,6 +3974,7 @@ export class Renderer {
     // stand-in from the last zoom has not got it.
     this.dropFallback(box, bounds);
     this.damageDry(box, bounds);
+    this.onStale?.(box.id, bounds);
   }
 
   /** Whether `stroke` is a tape shown through: it, or the tape it mirrors. */
@@ -3796,7 +4012,7 @@ export class Renderer {
     drawPlacedImage(
       ctx,
       image,
-      this.imagePainter,
+      this.draftPainter(image),
       this.deviceScale,
       this.draftInk(pageIndex, image, usePressure),
       this.draftText(pageIndex, image),
@@ -3865,7 +4081,7 @@ export class Renderer {
     if (!box || !this.imagePainter || !(picture.w > 0) || !(picture.h > 0)) return;
     this.toLayoutSpace(ctx);
     this.enterWetPage(ctx, box);
-    drawPlacedImage(ctx, picture, this.imagePainter, this.deviceScale);
+    drawPlacedImage(ctx, picture, this.draftPainter(picture), this.deviceScale);
     const { w, h } = picture;
     ctx.translate(picture.x + w / 2, picture.y + h / 2);
     const rotation = rotationOf(picture);
@@ -3914,7 +4130,12 @@ export class Renderer {
     this.toLayoutSpace(ctx);
     this.enterWetPage(ctx, box);
     const shade = this.shadeAt(pageIndex);
+    // The strips of one drag over a PDF's lines are one piece as they are laid too; past a
+    // few lines, only once they lie: their outline is worked out anew at every move.
+    const strips =
+      strokes.length > 1 && strokes.length <= WET_JOINED_TAPES && strokes.every(isTape);
     const paint = (c: CanvasRenderingContext2D): void => {
+      if (strips) return paintTapes(c, strokes, { night: shade === "night" });
       for (const stroke of strokes) {
         fillStroke(c, stroke.pts, styleOf(stroke, false), this.highlighterAlpha, shade);
       }
@@ -4495,9 +4716,7 @@ export function renderPageThumbnail(
   }
   // Cover tapes over everything, typed text too, and always covered: what
   // was shown through in the view is never shown in an export or to the AI.
-  for (const stroke of page.strokes) {
-    if (isTape(stroke)) paintTape(ctx, stroke.pts, stroke.size, stroke.color, look);
-  }
+  paintTapes(ctx, page.strokes, look);
   ctx.restore();
 }
 
@@ -4707,14 +4926,18 @@ export function paintTable(
   const layout = laidOut ?? tableLayoutOf(table, ctx);
   ctx.save();
   layout.rowY.forEach((y, r) => {
-    const fill = cellFill(table, r);
-    if (!fill) return;
-    const { color, alpha } = splitFill(fill);
-    ctx.save();
-    ctx.globalAlpha *= alpha;
-    ctx.fillStyle = shownColor(color, night, true);
-    ctx.fillRect(layout.x, y, layout.w, layout.rowH[r]);
-    ctx.restore();
+    for (const { from, to, fills } of fillRuns(table, r)) {
+      const x = layout.colX[from];
+      const w = layout.colX[to] + layout.colW[to] - x;
+      for (const fill of fills) {
+        const { color, alpha } = splitFill(fill);
+        ctx.save();
+        ctx.globalAlpha *= alpha;
+        ctx.fillStyle = shownColor(color, night, true);
+        ctx.fillRect(x, y, w, layout.rowH[r]);
+        ctx.restore();
+      }
+    }
   });
   layout.cells.forEach((row, r) => {
     row.forEach((cell, c) => {

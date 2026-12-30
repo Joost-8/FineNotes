@@ -103,6 +103,32 @@ describe("a cover tape in the tiles", () => {
   });
 });
 
+describe("cover tapes that touch", () => {
+  const second = { id: "two", color: TAPE, size: 40, tool: "tape" as const };
+  const dashes = (lines: string[]): number =>
+    lines.filter((line) => line.includes("lineDash=") && line.includes("stroke")).length;
+
+  it("are shown inside one outline, and apart again inside two", () => {
+    const { renderer, doc } = setUp();
+    renderer.setRevealedTapes(new Set(["tape", "two"]));
+    doc.pages[0].strokes.push({ ...second, pts: [50, 138, 0.5, 350, 138, 0.5] });
+    const one = dashes(repaint(renderer, doc));
+    doc.pages[0].strokes[2] = { ...second, pts: [50, 300, 0.5, 350, 300, 0.5] };
+    const two = dashes(repaint(renderer, doc));
+    expect(one).toBeGreaterThan(0);
+    expect(two).toBe(2 * one);
+  });
+
+  it("keep apart when only one of them is shown", () => {
+    const { renderer, doc } = setUp();
+    doc.pages[0].strokes.push({ ...second, pts: [50, 138, 0.5, 350, 138, 0.5] });
+    renderer.setRevealedTapes(new Set(["tape"]));
+    const lines = repaint(renderer, doc);
+    expect(dashes(lines)).toBeGreaterThan(0);
+    expect(lines.some((line) => line.includes(TAPE) && !line.includes("lineDash="))).toBe(true);
+  });
+});
+
 describe("a cover tape in a thumbnail", () => {
   it("is covered, over the ink, whatever the view shows", () => {
     const canvas = log.canvas("thumb");

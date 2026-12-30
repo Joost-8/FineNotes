@@ -49,6 +49,7 @@ import type { ImagePainter } from "../canvas/renderer";
 import { ByteLru } from "../canvas/tile-grid";
 import type { ImageElement } from "../model/document";
 import { coverDecodeLongSide, coverFitSource } from "../model/cover-picture";
+import type { GifFiles } from "./gif-layer";
 import { decodeToCanvas, loadImage, releaseCanvas } from "./image-import";
 import { errorMessage } from "../util/errors";
 
@@ -90,7 +91,7 @@ function keyOf(path: string, bucket: number): string {
   return `${bucket}|${path}`;
 }
 
-export class VaultImageCache implements ImagePainter {
+export class VaultImageCache implements ImagePainter, GifFiles {
   /** A decode for `path` landed, or turned out missing. The view repaints what shows it. */
   onReady: ((path: string) => void) | null = null;
   /** Placeholder colour: the paper theme's marker. */
@@ -288,6 +289,17 @@ export class VaultImageCache implements ImagePainter {
     // A decode of the old file will be dropped; waiters ask again.
     this.settle(path);
     return known;
+  }
+
+  /** The bytes of the GIF at `path`, to play it (`gif-layer.ts`), or null when it is not there or over `most`. */
+  async readGif(path: string, most: number): Promise<ArrayBuffer | null> {
+    const file = this.destroyed ? null : this.app.vault.getFileByPath(path);
+    return file && file.stat.size <= most ? this.app.vault.readBinary(file) : null;
+  }
+
+  /** Changes each time the file at `path` does ({@link forget}). */
+  versionOf(path: string): number {
+    return this.generations.get(path) ?? 0;
   }
 
   destroy(): void {

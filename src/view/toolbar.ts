@@ -363,6 +363,8 @@ import {
   readShapeToolStyle,
 } from "../model/shape-style";
 import { isElement, sizeObserver, watchSize, winOf } from "./host-window";
+import type { ClearChoice, ClearKind } from "../model/clear-kinds";
+import { renderClearKinds } from "./clear-kinds-ui";
 import { setSwitch, switchRow } from "./switch-row";
 import { LayersButton } from "./layers-button";
 import type { LayersMark } from "./layer-actions";
@@ -885,6 +887,10 @@ export interface ToolbarCallbacks {
   onUndo: () => void;
   onRedo: () => void;
   onClear: () => void;
+  /** What the page being read holds, for the caret beside Clear page; null when nothing may be cleared. */
+  clearChoice?: () => ClearChoice | null;
+  /** Clear those kinds off that page. Without it Clear page has no caret. */
+  onClearKinds?: (pageId: string, kinds: ReadonlySet<ClearKind>) => void;
   // --- Later additions. Optional: a host that supplies none
   // gets a disabled control rather than a control that lies.
   onPenTypeChange?: (spec: PenTypeSpec) => void;
@@ -4944,7 +4950,13 @@ export class Toolbar {
     });
     iconOrText(clear, "trash-2", t("toolbar.eraser.clearPage"));
     clear.setAttribute("aria-label", t("toolbar.eraser.clearPage"));
-    clear.addEventListener("click", () => this.callbacks.onClear());
+    clear.addEventListener("click", () => {
+      // An open list of kinds would show what is gone.
+      if (this.popoverKind === "eraser-clear-kinds") this.closePopover();
+      this.callbacks.onClear();
+    });
+    if (!this.callbacks.onClearKinds) return;
+    this.chevron(t("toolbar.eraser.clearChoose"), (anchor) => this.toggleClearKinds(anchor));
   }
 
   private buildShapeOptions(): void {
@@ -6765,6 +6777,22 @@ export class Toolbar {
     const row = switchRow;
     this.popoverRender = () => renderEraserFilter(body, eraserFilterFor(this.state), row, set);
     this.popoverRender();
+    this.keepPopoverInside(anchor);
+  }
+
+  /** The kinds of object to clear off the page being read (`clear-kinds-ui.ts`). */
+  private toggleClearKinds(anchor: HTMLElement): void {
+    if (this.popoverKind === "eraser-clear-kinds") {
+      this.closePopover();
+      return;
+    }
+    const choice = this.callbacks.clearChoice?.();
+    if (!choice) return;
+    const body = this.openPopover("eraser-clear-kinds", anchor);
+    renderClearKinds(body, choice, (kinds) => {
+      this.closePopover();
+      this.callbacks.onClearKinds?.(choice.pageId, kinds);
+    });
     this.keepPopoverInside(anchor);
   }
 

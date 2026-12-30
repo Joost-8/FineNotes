@@ -962,6 +962,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     where: "Toolbar › Eraser › pill › Clear page (trash)",
   },
   {
+    id: "eraserClearKinds",
+    area: "toolbar",
+    title: "Choose what to clear (eraser pill)",
+    words:
+      "clear only handwriting, clear images, clear highlighter, delete all text boxes, keep pictures",
+    what: "Lists the kinds of object on the current page (handwriting, highlighter, shapes, arrows, cover tape, images, sticky notes, text boxes, tables, graphs, equations) with a tick each. The ink starts ticked. The button under the list names what it clears; tapping it clears those kinds in one step (undoable). Locked pictures stay.",
+    where: "Toolbar › Eraser › pill › caret beside Clear page",
+  },
+  {
     id: "lassoTool",
     area: "toolbar",
     title: "Lasso tool",
@@ -1192,7 +1201,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "toolbar",
     title: "Insert image",
     words: "image, picture, photo, camera, insert image, scan, generate image",
-    what: "Opens the image menu: Photos, Take photo, From vault, Scan document, Generate with AI.",
+    what: "Opens the image menu: Photos, Take photo, From vault, From link, Scan document, Generate with AI.",
     where: "Toolbar › Image",
     notes:
       '"Take photo" is iPad/phone only; "Scan document" is hidden on a board; "Generate with AI" only when an image AI service is set up.',
@@ -2266,10 +2275,22 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: "pictures",
     area: "page",
     title: "Insert and arrange pictures",
-    words: "image, photo, picture, insert image, camera, paste image, drag image",
-    what: 'Insert image offers Photos, Take photo and From vault; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".',
+    words:
+      "image, photo, picture, insert image, camera, paste image, drag image, image from the web, picture link, url",
+    what: 'Insert image offers Photos, Take photo, From vault and From link; pictures can also be pasted or dropped. A selected picture has its own resize and rotate handles, and a bar: Crop, Copy, Duplicate, Delete, "…".',
     where: "Toolbar › Insert image; drag and drop; paste.",
     settings: ["imagesFolder"],
+  },
+  {
+    id: "playGifs",
+    area: "page",
+    title: "Animated GIFs",
+    words: "gif, animated, animation, moving picture, pause gif, stop gif, play",
+    what: "An animated GIF plays where it lies on the page, under the ink written over it. It holds still while you write or move the page. Selected, its bar has Pause or Play, for every copy of that GIF, until the notebook is closed. With the system's reduced motion on it plays only after Play; on an e-ink screen it stays still. Exports and page pictures show its first frame.",
+    where:
+      'Select the GIF with the lasso › Pause or Play. For all: Settings › Pages › "Play GIFs".',
+    settings: ["playGifs"],
+    feature: "playGif",
   },
   {
     id: "cropImage",
@@ -2683,8 +2704,8 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     area: "notebooks",
     title: "Choose or change a page's template",
     words:
-      "change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size",
-    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept.",
+      "change template, change paper, page background, lined to grid, switch paper, line spacing, paper colour, line colour, page size, resize a pdf page, scan too big, make pages the same size",
+    what: "The template picker sets one page's paper: the template grid, size and orientation, paper colour, line colour, and spacing (Tight / Normal / Roomy / Wide or a typed 2-30 mm), or a page of My templates, whose + also has Scan document. Apply changes only that page; a page's margin is kept. A page from a PDF, a scan or a picture shows as Current page, chosen: pick a page size (Same as other pages, A4, …) and Apply to make the import and everything on it fit that size.",
     where: "More (⋯) › Change template; page sidebar › ⌄ › Change template",
     feature: "lineSpacing",
   },

@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   TABLE_CELL_PAD,
   cellAt,
-  cellFill,
+  cellFills,
   cellFrame,
   cellStyle,
   edgeAt,
@@ -93,9 +93,9 @@ describe("layoutTable", () => {
 
   it("fills the header and the body as the table says", () => {
     const t = table({ header: true, fill: "#eeeeee" });
-    expect(cellFill(t, 0)).toBe(headerFillOf(t));
-    expect(cellFill(t, 1)).toBe("#eeeeee");
-    expect(cellFill(table(), 0)).toBeUndefined();
+    expect(cellFills(t, 0, 0)).toEqual([headerFillOf(t)]);
+    expect(cellFills(t, 1, 0)).toEqual(["#eeeeee"]);
+    expect(cellFills(table(), 0, 0)).toEqual([]);
   });
 });
 
