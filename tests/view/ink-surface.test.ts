@@ -2985,33 +2985,100 @@ describe("the eraser and the lasso over a join", () => {
     expect(doc.pages[1].strokes.map((s) => s.join)).toEqual(pieces.map((p) => `p1/${p.id}`));
   });
 
-  it("a lasso on the next page picks up the owner onto its page, taken back when unused", () => {
-    const { w, doc, b, id } = overJoin();
+  /** A surface on which a lasso can select and a selection can move. */
+  function selecting(w: ReturnType<typeof ink>) {
     w.surface.toolState = { tool: "select" };
     Object.assign(w.surface, {
-      select: (pageId: string, lists: { strokes: Stroke[] }) => {
-        w.surface.selection = { pageId, ...lists };
-      },
       selection: null,
+      select: (pageId: string, lists: { strokes: Stroke[] }) => {
+        w.surface.selection = { ...lists, pageId };
+      },
+      deselectImage: () => {},
       textBoxFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
       tableFrameOf: () => ({ x: 0, y: 0, w: 0, h: 0 }),
+      editingTextView: () => null,
       syncTextBoxes: () => {},
+      syncSelectionOverlay: () => {},
       renderer: { invalidateAll: () => {}, invalidateRegion: () => {} },
-      clearSelection: () => run(w.surface, "dropPickUp"),
+      clearSelection: () => {
+        run(w.surface, "dropPickUp");
+        w.surface.selection = null;
+      },
       renderDry: () => true,
     });
+  }
+
+  it("a lasso on the next page selects the owner where it is, and changes nothing", () => {
+    const { w, doc, b, id } = overJoin();
+    selecting(w);
+    const before = structuredClone(doc.pages);
     run(w.surface, "selectInside", b, [50, -100, 150, -100, 150, 100, 50, 100]);
     const sel = w.surface.selection as { pageId: string; strokes: Stroke[] };
-    expect(sel.pageId).toBe("p2");
+    expect(sel.pageId).toBe("p1");
     expect(sel.strokes.map((s) => s.id)).toEqual([id]);
-    expect(doc.pages[1].strokes.find((s) => s.id === id)?.pts).toEqual([
-      100, -60, 0.5, 100, 60, 0.5,
-    ]);
-    // Its mirror now lies on page 1, where the line starts.
-    expect(doc.pages[0].strokes.map((s) => s.join)).toEqual([`p2/${id}`]);
-    run(w.surface, "dropPickUp");
-    expect(doc.pages[0].strokes.map((s) => s.id)).toEqual([id]);
+    expect(doc.pages).toEqual(before);
     expect(w.history.latest?.label).toBe("Add stroke");
+  });
+
+  /** Joined pages with a line of their own each, both in one lasso. */
+  function overBoth() {
+    const doc = documentOf(
+      page("p1", [line("s1", 10, 110, 1300)]),
+      page("p2", [line("s2", 10, 110, 100)]),
+    );
+    const w = ink(doc);
+    const layout = layoutPages(doc.pages, { joined: true });
+    Object.assign(w.surface, {
+      joined: true,
+      board: false,
+      pageLayout: layout,
+      mirroredStep: null,
+    });
+    (w.surface.strokeIndex as StrokeIndex).skip = (s) => s.join !== undefined;
+    selecting(w);
+    const [a] = layout.boxes;
+    const below = a.height + 200;
+    run(w.surface, "selectInside", a, [0, 1200, 200, 1200, 200, below, 0, below]);
+    const owned = (): string[][] =>
+      doc.pages.map((p) => p.strokes.filter((s) => !s.join).map((s) => s.id));
+    return { w, doc, a, owned };
+  }
+
+  it("a lasso over both pages leaves each line on its own page, moved or not", () => {
+    const { w, doc, owned } = overBoth();
+    const before = structuredClone(doc.pages);
+    expect((w.surface.selection as { strokes: Stroke[] }).strokes).toHaveLength(2);
+    expect(owned()).toEqual([["s1"], ["s2"]]);
+    run(w.surface, "transformSpread", w.surface.selection, { kind: "move", dx: 20, dy: -10 });
+    expect(owned()).toEqual([["s1"], ["s2"]]);
+    expect(doc.pages[1].strokes.find((s) => s.id === "s2")?.pts.slice(0, 2)).toEqual([30, 90]);
+    w.undo();
+    expect(doc.pages).toEqual(before);
+    expect(w.history.canUndo()).toBe(false);
+  });
+
+  it("a line moved over the join belongs to the page it lands on, in the one step", () => {
+    const { w, doc, a, owned } = overBoth();
+    const before = structuredClone(doc.pages);
+    run(w.surface, "transformSpread", w.surface.selection, { kind: "move", dx: 0, dy: 300 });
+    expect(owned()).toEqual([[], ["s2", "s1"]]);
+    const s1 = doc.pages[1].strokes.find((s) => s.id === "s1");
+    expect(s1?.pts[1]).toBeCloseTo(1300 + 300 - a.height);
+    expect((w.surface.selection as { strokes: Stroke[] }).strokes).toHaveLength(2);
+    w.undo();
+    expect(doc.pages).toEqual(before);
+    expect(w.history.canUndo()).toBe(false);
+  });
+
+  it("is brought onto one page for what needs that, and goes back unused", () => {
+    const { w, doc, owned } = overBoth();
+    const before = structuredClone(doc.pages);
+    const whole = run(w.surface, "onOnePage", w.surface.selection) as { pageId: string };
+    expect(whole.pageId).toBe("p1");
+    expect(owned()).toEqual([["s1", "s2"], []]);
+    run(w.surface, "dropPickUp");
+    expect(doc.pages).toEqual(before);
+    expect(w.history.canUndo()).toBe(false);
   });
 });
 
