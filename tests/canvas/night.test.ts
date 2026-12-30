@@ -17,15 +17,21 @@ import {
   NIGHT_INK_L,
   NIGHT_PAPER,
   NIGHT_PAPER_L,
+  PDF_TABLE_SIZE,
+  VIVID_CONTRAST,
   invertPdfArea,
   lightnessOf,
   nightColor,
+  nightFill,
   nightHighlighter,
   nightLightness,
+  nightPdfColor,
+  nightPdfTable,
   nightRule,
   oklchOf,
   paperFlips,
   parseCssColor,
+  vividLightness,
 } from "../../src/canvas/night";
 import { DEFAULT_HIGHLIGHTER_ALPHA, PALETTE } from "../../src/constants";
 import { COMMON_COLORS } from "../../src/model/colors";
@@ -135,9 +141,9 @@ describe("nightColor", () => {
     }
   });
 
-  it("turns dark blue light blue", () => {
+  it("turns dark blue a lighter blue, and still blue", () => {
     const shown = nightColor("#1a237e");
-    expect(lightnessOf(shown)).toBeGreaterThan(0.7);
+    expect(contrast(shown, NIGHT_PAPER)).toBeGreaterThan(4.5);
     expect(hueGap("#1a237e", shown)).toBeLessThan(12);
   });
 
@@ -158,6 +164,168 @@ describe("nightColor", () => {
     // The decision on white ink (CHANGELOG): it is a correction ink, the
     // colour of the paper, and stays the colour of the paper.
     expect(contrast(nightColor("#ffffff"), NIGHT_PAPER)).toBe(1);
+  });
+});
+
+/** Every colour of a coarse grid that reads on white paper as text must (WCAG AA). */
+function readableByDay(): string[] {
+  const out: string[] = [];
+  for (let r = 0; r < 256; r += 15) {
+    for (let g = 0; g < 256; g += 15) {
+      for (let b = 0; b < 256; b += 15) {
+        const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+        if (contrast(hex, "#ffffff") >= 4.5) out.push(hex);
+      }
+    }
+  }
+  return out;
+}
+
+describe.each([
+  ["ink", nightColor],
+  ["a PDF page", nightPdfColor],
+])("strong colours in %s", (_name, shownAs) => {
+  const chroma = (color: string): number => oklchOf(color)?.c ?? 0;
+
+  it("stay strong: blue is blue and red is red, not pastel (#608)", () => {
+    // Inverted alone, a PDF's came out with a chroma of 0.01 to 0.08.
+    for (const color of ["#0000ff", "#0000ee", "#00008b", "#ff0000", "#c00000", "#8b0000"]) {
+      expect(chroma(shownAs(color)), color).toBeGreaterThan(0.13);
+      expect(hueGap(color, shownAs(color)), color).toBeLessThan(12);
+    }
+  });
+
+  it("read on the dark paper whenever they read by day", () => {
+    const colors = readableByDay();
+    expect(colors.length).toBeGreaterThan(2000);
+    // One mauve of the 2,130 lands at 4.49.
+    const dim = colors.filter((c) => contrast(shownAs(c), NIGHT_PAPER) < 4.45);
+    expect(dim).toEqual([]);
+  });
+
+  it("keep their order: of one hue, darker by day is lighter at night", () => {
+    const ramps = [
+      ["#ff0000", "#c00000", "#8b0000", "#500000"],
+      ["#4040ff", "#0000ff", "#0000b0", "#00008b", "#000050"],
+      ["#7f00ff", "#5a00b4", "#3a0074"],
+      ["#1f8fff", "#1971c2", "#104a80"],
+    ];
+    for (const ramp of ramps) {
+      for (let i = 1; i < ramp.length; i++) {
+        const lighter = lightnessOf(shownAs(ramp[i])) ?? 0;
+        expect(lighter, ramp[i]).toBeGreaterThan(lightnessOf(shownAs(ramp[i - 1])) ?? 1);
+      }
+    }
+    // A chart's blue and navy are two colours.
+    const gap = (lightnessOf(shownAs("#00008b")) ?? 0) - (lightnessOf(shownAs("#0000ff")) ?? 0);
+    expect(gap).toBeGreaterThan(0.01);
+  });
+
+  it("read on tinted notes and boxes too", () => {
+    for (const [ink, fill] of [
+      ["#1971c2", "#fde68a"],
+      ["#c92a2a", "#fde68a"],
+      ["#0000ff", "#d6ecff"],
+      ["#5f3dc4", "#f9f1d3"],
+    ]) {
+      expect(contrast(shownAs(ink), shownAs(fill)), `${ink} on ${fill}`).toBeGreaterThan(3.5);
+    }
+  });
+
+  it("leaves pale fills dim, so the writing on them reads", () => {
+    for (const fill of ["#ffff00", "#00ffff", "#ffd700", "#fff3bf", "#dbe5f1"]) {
+      expect(contrast(shownAs("#000000"), shownAs(fill)), fill).toBeGreaterThan(4);
+    }
+    for (const fill of ["#0000ff", "#c00000", "#4472c4", "#1f3864"]) {
+      expect(contrast(shownAs("#ffffff"), shownAs(fill)), fill).toBeGreaterThan(4.5);
+    }
+  });
+
+  it("keeps a bright colour as bright as by day (tinodin on #617)", () => {
+    // Inversion made these brown and navy: #905500 for the orange.
+    for (const color of ["#ff9b00", "#ffa500", "#ed7d31", "#00b0f0", "#ff00ff"]) {
+      const day = lightnessOf(color) ?? 0;
+      expect(lightnessOf(shownAs(color)), color).toBeGreaterThan(day - 0.02);
+      expect(hueGap(color, shownAs(color)), color).toBeLessThan(4);
+      expect(contrast(color, NIGHT_PAPER), color).toBeGreaterThan(5);
+    }
+    // A tint of it is a fill, and stays dim.
+    for (const tint of ["#ffe0b2", "#fde68a", "#ff9999", "#add8e6"]) {
+      expect(contrast(shownAs("#000000"), shownAs(tint)), tint).toBeGreaterThan(4);
+    }
+    // Nor are the greens and gold a highlight or a table is filled with.
+    for (const fill of ["#92d050", "#00ff00", "#ffc000"]) {
+      expect(lightnessOf(shownAs(fill)), fill).toBeLessThan(0.7);
+    }
+  });
+
+  it("does not colour a scan's near-greys", () => {
+    for (const [a, b] of [
+      ["#f4f1ee", "#f2f2f2"],
+      ["#828080", "#818181"],
+    ]) {
+      const got = parseCssColor(shownAs(a));
+      const grey = parseCssColor(shownAs(b));
+      for (const k of ["r", "g", "b"] as const) {
+        expect(Math.abs((got?.[k] ?? 0) - (grey?.[k] ?? 0)), a).toBeLessThan(0.04);
+      }
+    }
+  });
+});
+
+describe("nightFill", () => {
+  it("dims a bright orange that is written on, and is nightColor otherwise", () => {
+    for (const fill of ["#ffa500", "#ff9b00", "#ed7d31"]) {
+      expect(contrast(NIGHT_INK, nightFill(fill)), fill).toBeGreaterThan(3);
+    }
+    for (const fill of ["#fde68a", "#1971c2", "#ffffff"]) {
+      expect(nightFill(fill), fill).toBe(nightColor(fill));
+    }
+    expect(nightFill("none")).toBe("none");
+  });
+});
+
+describe("vividLightness", () => {
+  it("is never under the contrast floor, nor over the ink", () => {
+    for (let degree = -180; degree < 360; degree += 7) {
+      const l = vividLightness((degree * Math.PI) / 180);
+      expect(l).toBeLessThanOrEqual(NIGHT_INK_L);
+      expect((l ** 3 + 0.05) / (NIGHT_PAPER_L ** 3 + 0.05), `${degree}`).toBeGreaterThan(
+        VIVID_CONTRAST * 0.8,
+      );
+    }
+  });
+});
+
+describe("nightPdfColor", () => {
+  it("puts white paper and black text where ink puts them", () => {
+    expect(nightPdfColor("#ffffff")).toBe(NIGHT_PAPER);
+    expect(nightPdfColor("#000000")).toBe(NIGHT_INK);
+    expect(nightPdfColor("none")).toBe("none");
+  });
+
+  it("does not dim a bright green, which read before", () => {
+    // 5.5 with the blend modes; ink's own curve gives 2.6.
+    expect(contrast(nightPdfColor("#00ff00"), NIGHT_PAPER)).toBeGreaterThan(5);
+    expect(contrast(nightPdfColor("#ff00ff"), NIGHT_PAPER)).toBeGreaterThan(5);
+  });
+
+  it("is what the table holds, corner for corner", () => {
+    const table = nightPdfTable();
+    const last = PDF_TABLE_SIZE - 1;
+    expect(table).toHaveLength(PDF_TABLE_SIZE ** 3 * 4);
+    for (const [r, g, b] of [
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 0, 0],
+      [0, 1, 0],
+      [0, 0, 1],
+    ]) {
+      const at = (r + PDF_TABLE_SIZE * (g + PDF_TABLE_SIZE * b)) * last * 4;
+      const hex = [...table.slice(at, at + 3)].map((v) => v.toString(16).padStart(2, "0")).join("");
+      const day = `#${[r, g, b].map((v) => (v ? "ff" : "00")).join("")}`;
+      expect(`#${hex}`, day).toBe(nightPdfColor(day));
+    }
   });
 });
 

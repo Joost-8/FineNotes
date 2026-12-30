@@ -15,6 +15,7 @@
  */
 
 import { loadPdfJs } from "obsidian";
+import { NIGHT_IDLE_MS, makeNightProgram, nightKit } from "../canvas/night-gl";
 import { PdfLocked, type PdfUnlock, pdfPasswords } from "./pdf-password";
 import {
   type TextWorker,
@@ -38,10 +39,25 @@ export interface PdfWorkerPlan {
   width: number;
   height: number;
   transform?: readonly number[];
+  /**
+   * The page in its night colours (`night-gl.ts`): beside the true one
+   * (`"copy"`), or in its place (`"only"`). Left out of the answer where the
+   * worker has no WebGL 2.
+   */
+  night?: "copy" | "only";
+}
+
+/** A page drawn: its image, and what {@link PdfWorkerPlan.night} asked for. */
+export interface PdfWorkerImage {
+  bitmap: ImageBitmap;
+  /** The same page in its night colours. */
+  night?: ImageBitmap;
+  /** `bitmap` itself is in its night colours. */
+  dark?: true;
 }
 
 export interface PdfWorkerRender {
-  promise: Promise<ImageBitmap>;
+  promise: Promise<PdfWorkerImage>;
   cancel: () => void;
 }
 
@@ -61,11 +77,70 @@ export class PdfCanvasUnavailable extends Error {
   }
 }
 
+/** How long the worker does without night colours after its graphics card refused them, ms. */
+const NIGHT_REST_MS = 10_000;
+
 const WORKER_SOURCE = `
 self.activeWindow = self;
 const TAG = ${JSON.stringify(TAG)};
 const shapePageText = (${shapePageText.toString()});
 const keptOperators = (${keptOperators.toString()});
+const makeNightProgram = (${makeNightProgram.toString()});
+let nightKit = null;
+let nightPass = null;
+let nightRest = 0;
+let nightIdle = 0;
+// WebKit keeps the last images' buffers, 100 MB on the iPad, whatever size the
+// canvas is given; tiny images take their place. The context stays: a new one
+// in the middle of a swipe drops frames there.
+const flushNight = () => {
+  if (!nightPass) return;
+  try {
+    for (let i = 0; i < 4; i++) {
+      nightPass.gl.drawArrays(nightPass.gl.TRIANGLE_STRIP, 0, 4);
+      nightPass.canvas.transferToImageBitmap().close();
+    }
+  } catch {
+    // The context was lost. An error out of a timer would end the worker.
+    nightPass = null;
+  }
+};
+// The page on the canvas in its night colours, or null. The graphics memory
+// it took is given back: a page image is up to 36 MB.
+const nightImage = (page) => {
+  if (!nightKit || performance.now() < nightRest) return null;
+  clearTimeout(nightIdle);
+  nightIdle = setTimeout(flushNight, ${NIGHT_IDLE_MS});
+  let image = null;
+  try {
+    if (!nightPass || nightPass.gl.isContextLost()) {
+      nightPass = makeNightProgram(new OffscreenCanvas(1, 1), nightKit);
+    }
+    if (nightPass) {
+      const { canvas, gl, part, maxSize } = nightPass;
+      const { width, height } = page;
+      if (width > maxSize || height > maxSize) return null;
+      canvas.width = width;
+      canvas.height = height;
+      if (gl.drawingBufferWidth === width && gl.drawingBufferHeight === height) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, page);
+        gl.viewport(0, 0, width, height);
+        gl.uniform4f(part, 0, 0, 1, 1);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (gl.getError() === gl.NO_ERROR) image = canvas.transferToImageBitmap();
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      }
+      canvas.width = canvas.height = 1;
+      if (image && !gl.isContextLost()) return image;
+    }
+  } catch {
+    // As where there is no WebGL 2.
+  }
+  if (image) image.close();
+  nightPass = null;
+  nightRest = performance.now() + ${NIGHT_REST_MS};
+  return null;
+};
 let lib = null;
 let assets = {};
 const docs = new Map();
@@ -208,6 +283,12 @@ self.addEventListener("message", async (event) => {
     } else if (m.type === "size") {
       const v = await usePage(m.path, m.page, (page) => page.getViewport({ scale: 1 }));
       reply(id, { ok: true, width: v.width, height: v.height });
+    } else if (m.type === "night") {
+      nightKit = m.kit;
+    } else if (m.type === "turn") {
+      const night = nightImage(m.bitmap);
+      m.bitmap.close();
+      reply(id, { ok: true, night }, night ? [night] : []);
     } else if (m.type === "render") {
       if (cancelled.delete(id)) return reply(id, { ok: false, cancelled: true });
       const outcome = await usePage(m.path, m.page, async (page) => {
@@ -232,11 +313,17 @@ self.addEventListener("message", async (event) => {
         } finally {
           tasks.delete(id);
         }
-        return { bitmap: canvas.transferToImageBitmap() };
+        const night = m.night ? nightImage(canvas) : null;
+        if (night && m.night === "only") {
+          canvas.width = canvas.height = 0;
+          return { bitmap: night, dark: true };
+        }
+        return { bitmap: canvas.transferToImageBitmap(), night };
       }, m.warm !== false);
       if (outcome.cancelled) return reply(id, { ok: false, cancelled: true });
       if (outcome.memory) return reply(id, { ok: false, memory: true, error: "No canvas memory" });
-      reply(id, { ok: true, bitmap: outcome.bitmap }, [outcome.bitmap]);
+      const { bitmap, night, dark } = outcome;
+      reply(id, { ok: true, bitmap, night, dark }, night ? [bitmap, night] : [bitmap]);
     } else if (m.type === "cancel") {
       const task = tasks.get(m.target);
       if (task) task.cancel();
@@ -265,8 +352,16 @@ interface Reply {
   width?: number;
   height?: number;
   bitmap?: ImageBitmap;
+  night?: ImageBitmap | null;
+  dark?: boolean;
   /** What a text, operator or destination question was answered with. */
   value?: unknown;
+}
+
+/** Give back the images of an answer nobody waits for. */
+function closeImages(reply: Reply): void {
+  reply.bitmap?.close();
+  reply.night?.close();
 }
 
 interface Pending {
@@ -329,6 +424,8 @@ export class PdfWorker implements TextWorker {
   private readonly unlocks = new Map<number, PdfUnlock>();
   private next = 1;
   private dead = false;
+  /** The worker has been given the {@link nightKit}. */
+  private knowsNight = false;
   /** Active interactive calls (renders, visible page text, sizes): search text waits for them. */
   private highPriority = 0;
   private readonly idleWaiters: Array<() => void> = [];
@@ -348,7 +445,7 @@ export class PdfWorker implements TextWorker {
       if (data.id === undefined) return;
       const waiting = this.pending.get(data.id);
       if (!waiting) {
-        data.bitmap?.close();
+        closeImages(data);
         return;
       }
       this.pending.delete(data.id);
@@ -493,13 +590,16 @@ export class PdfWorker implements TextWorker {
    * `PdfRenderCancelled`; out of canvas memory, with `PdfCanvasUnavailable`.
    */
   render(path: string, page: number, plan: PdfWorkerPlan): PdfWorkerRender {
+    if (plan.night) this.teachNight();
     const id = this.next;
     let cancelled = false;
     const promise = this.withHighPriority(() =>
       this.call({ type: "render", path, page, ...plan }),
     ).then((reply) => {
-      if (reply.ok && reply.bitmap && !cancelled) return reply.bitmap;
-      reply.bitmap?.close();
+      const { bitmap, night, dark } = reply;
+      if (reply.ok && bitmap && !cancelled)
+        return { bitmap, ...(night ? { night } : {}), ...(dark ? { dark: true as const } : {}) };
+      closeImages(reply);
       if (cancelled || reply.cancelled) throw new PdfRenderCancelled();
       if (reply.memory) throw new PdfCanvasUnavailable();
       throw new Error(reply.error ?? "PDF render failed");
@@ -512,6 +612,18 @@ export class PdfWorker implements TextWorker {
         this.post({ type: "cancel", target: id });
       },
     };
+  }
+
+  /** `bitmap` (which is transferred) in its night colours; `null` without WebGL 2 there. */
+  async turned(bitmap: ImageBitmap): Promise<ImageBitmap | null> {
+    this.teachNight();
+    return (await this.call({ type: "turn", bitmap }, [bitmap])).night ?? null;
+  }
+
+  private teachNight(): void {
+    if (this.knowsNight) return;
+    this.knowsNight = true;
+    this.post({ type: "night", kit: nightKit() });
   }
 
   destroy(): void {

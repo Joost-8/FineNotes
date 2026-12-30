@@ -252,6 +252,8 @@ export interface BackdropPainter {
      * (`pagesAhead`), for the painter to have ready before they arrive.
      */
     near?: Array<{ backdrop: Backdrop; geometry: PageGeometry }>,
+    /** The paper the view shows its pages on: with dark pages, images are readied dark. */
+    paper?: PaperTheme,
   ) => void;
   /** The screen it draws for is `width` x `height` device px (FineNotes#298: caches sized to it). */
   setScreen?: (width: number, height: number) => void;
@@ -316,7 +318,7 @@ export function drawPlacedImage(
   if (sticky?.folded) {
     ctx.save();
     if (image.opacity !== undefined) ctx.globalAlpha *= image.opacity;
-    paintFoldedNote(ctx, image, shownColor(sticky.color, night));
+    paintFoldedNote(ctx, image, shownColor(sticky.color, night, true));
     ctx.restore();
     return;
   }
@@ -329,7 +331,7 @@ export function drawPlacedImage(
     ctx.scale(image.flipX === true ? -1 : 1, image.flipY === true ? -1 : 1);
   }
   ctx.translate(-image.w / 2, -image.h / 2);
-  if (sticky) paintStickyPaper(ctx, image.w, image.h, shownColor(sticky.color, night));
+  if (sticky) paintStickyPaper(ctx, image.w, image.h, shownColor(sticky.color, night, true));
   else painter?.paintImage(ctx, image, deviceScale);
   ctx.restore();
   // The note's ink and text, over its paper and never past its edge.
@@ -2093,6 +2095,7 @@ export class Renderer {
       transient,
       detailTransient,
       this.nearPages(doc),
+      this.paper,
     );
     const desk = this.deskOf(doc);
     const key = this.dryKey(desk);
@@ -4793,7 +4796,7 @@ export function paintTextBox(
   // The corners the page's frame has (its CSS `border-radius`).
   const radius = cornerRadiusOf(box.radius, box.w, height);
   if (box.fill) {
-    ctx.fillStyle = shownColor(box.fill, night);
+    ctx.fillStyle = shownColor(box.fill, night, true);
     if (radius > 0) {
       ctx.beginPath();
       traceBoxPath(ctx, box.x, box.y, box.w, height, radius);
@@ -4933,7 +4936,7 @@ export function paintTable(
         const { color, alpha } = splitFill(fill);
         ctx.save();
         ctx.globalAlpha *= alpha;
-        ctx.fillStyle = shownColor(color, night);
+        ctx.fillStyle = shownColor(color, night, true);
         ctx.fillRect(x, y, w, layout.rowH[r]);
         ctx.restore();
       }

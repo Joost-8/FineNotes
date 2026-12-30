@@ -21,7 +21,7 @@ import {
   paperTheme,
   withDesk,
 } from "../../src/canvas/backdrop";
-import { NIGHT_PAPER, nightColor, nightHighlighter } from "../../src/canvas/night";
+import { NIGHT_PAPER, nightColor, nightFill, nightHighlighter } from "../../src/canvas/night";
 import type { DocumentLayout } from "../../src/canvas/page-layout";
 import {
   type BackdropPainter,
@@ -120,6 +120,34 @@ const styles = (lines: string[], key: string): string[] =>
   });
 
 describe("a page painted on dark pages", () => {
+  it("dims a bright orange that is written on, and keeps a drawn area in one colour", () => {
+    const orange = "#ff9b00";
+    const p = page("a");
+    p.strokes = [];
+    p.textBoxes = [{ ...(p.textBoxes ?? [])[0], fill: orange }];
+    const boxed = styles(thumbnail(p, DARK_PAPER), "fillStyle");
+    expect(boxed).toContain(nightFill(orange));
+    expect(boxed).not.toContain(nightColor(orange));
+
+    log = new DrawLog();
+    const square = [50, 50, 0.5, 150, 50, 0.5, 150, 150, 0.5, 50, 150, 0.5, 50, 50, 0.5];
+    p.textBoxes = [];
+    p.strokes = [
+      {
+        id: "s",
+        color: orange,
+        size: 0.5,
+        tool: "pen",
+        pts: square,
+        shape: "polygon",
+        fill: orange,
+      },
+    ];
+    const drawn = styles(thumbnail(p, DARK_PAPER), "fillStyle");
+    expect(drawn).toContain(nightColor(orange));
+    expect(drawn).not.toContain(nightFill(orange));
+  });
+
   it("shows ink, text and fills through nightColor, the highlighter screened", () => {
     const lines = thumbnail(page("a"), DARK_PAPER);
     const fills = styles(lines, "fillStyle");

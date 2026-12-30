@@ -13,6 +13,7 @@ import {
   TemplateGalleryModal,
 } from "./view/template-ui";
 import type { PickedFile } from "./view/import-notebook-modal";
+import { nightPdfPass } from "./canvas/night-gl";
 import { mimeForExtension } from "./canvas/image-raster";
 import {
   equationsChanged,
@@ -765,6 +766,7 @@ export default class GoodObsidianPlugin extends Plugin {
     // Fonts fetched for text boxes leave the document with the plugin.
     this.register(disposeVaultFonts);
     this.flashcards = new Flashcards(this);
+    this.register(() => nightPdfPass.release());
     this.registerView(VIEW_TYPE_INK, (leaf) => new InkView(leaf, this));
     this.registerView(
       VIEW_TYPE_NOTE,

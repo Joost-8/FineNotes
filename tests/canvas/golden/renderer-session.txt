@@ -1670,7 +1670,7 @@ el35 stroke path2d#29787b6ce1a7 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e
 el35 stroke path2d#d62bda50c041 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=2.772 lineCap=round lineJoin=round}
 el35 stroke path2d#732bd6dc6d01 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=2.8632 lineCap=round lineJoin=round}
 el35 stroke path2d#a4d6a005953b at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=2.9544 lineCap=round lineJoin=round}
-el35 stroke path2d#ea35c035d5b2 at 1,0,0,1,0,0 {fillStyle=#ff7c6a strokeStyle=#ff7c6a lineWidth=1.088 lineCap=round lineJoin=round}
+el35 stroke path2d#ea35c035d5b2 at 1,0,0,1,0,0 {fillStyle=#ff7b69 strokeStyle=#ff7b69 lineWidth=1.088 lineCap=round lineJoin=round}
 el35 stroke path2d#30b1deca39aa at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=3.2 lineCap=round lineJoin=round}
 el35 stroke path2d#719b0a4eaa49 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=3.3256 lineCap=round lineJoin=round}
 el35 stroke path2d#a78dcdbe8a74 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=3.4511 lineCap=round lineJoin=round}
@@ -1728,7 +1728,7 @@ el35 stroke path2d#bc40f8ab2808 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e
 el35 stroke path2d#d0913bf01cdb at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=3.4511 lineCap=round lineJoin=round}
 el35 stroke path2d#1a18610d6dbf at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=3.3256 lineCap=round lineJoin=round}
 el35 stroke path2d#d70b6aa3446c at 1,0,0,1,0,0 {fillStyle=#947a00 strokeStyle=#947a00 lineWidth=12 lineCap=round lineJoin=round globalAlpha=0.25 globalCompositeOperation=screen}
-el35 stroke path2d#a7fc28f51d10 at 1,0,0,1,0,0 {fillStyle=#7aa7ff strokeStyle=#7aa7ff lineWidth=3 lineCap=round lineJoin=round}
+el35 stroke path2d#a7fc28f51d10 at 1,0,0,1,0,0 {fillStyle=#6498ff strokeStyle=#6498ff lineWidth=3 lineCap=round lineJoin=round}
 el35 stroke path2d#1336cc68644a at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=2.64 lineCap=round lineJoin=round}
 el35 stroke path2d#a14b86a5f041 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=1.92 lineCap=round lineJoin=round}
 el35 stroke path2d#7117f9a1ece9 at 1,0,0,1,0,0 {fillStyle=#e8e8e8 strokeStyle=#e8e8e8 lineWidth=1.9876 lineCap=round lineJoin=round}
