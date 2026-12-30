@@ -531,36 +531,38 @@ export function drawWithin(
 }
 
 /**
- * A colour of a PDF page as a night page shows it. Its lightness is what
- * {@link invertPdfArea} gives it, which keeps pale fills nearer the paper than
- * {@link nightColor} does (a slide is full of text on tinted boxes), or, for
- * a dark colour, what {@link nightLightness} gives it where that is dimmer; hue and
- * strength are treated as ink's are ({@link shownAt}).
+ * A colour of a PDF page as a night page shows it: its HSL lightness inverted
+ * onto the night band, hue and saturation kept, so an orange stays orange, a
+ * yellow highlight yellow and a pure blue pure blue. Chosen over ink's own
+ * mapping ({@link nightColor}) for how true it is; the price is contrast:
+ * pure blue text reads at 2.0 on the dark paper, black on pure yellow at 1.1.
+ * The formula is tinodin's (#617). Only near-greys part from it
+ * ({@link PDF_TINT}): HSL calls the faintest tint of white fully saturated,
+ * so a scan's cream paper came out brown and its JPEG noise as coloured specks.
  */
 export function nightPdfColor(color: string): string {
   const rgba = parseCssColor(color);
   return rgba ? cssOf(nightPdfRgba(rgba)) : color;
 }
 
+/**
+ * The spread of a PDF colour's channels (0–1) up to which it is a grey's tint,
+ * never strengthened, and from which it is a colour, shown as HSL has it.
+ */
+const PDF_TINT = { none: 0.06, full: 0.25 };
+
 function nightPdfRgba(day: Rgba): Rgba {
-  // The blend chain in numbers: every channel moved by the same amount until
-  // luminosity is inverted, clipped back into range around that luminosity.
-  const lum = 0.3 * day.r + 0.59 * day.g + 0.11 * day.b;
-  const target = 1 - lum;
-  const by = target - lum;
-  const least = Math.min(day.r, day.g, day.b) + by;
-  const most = Math.max(day.r, day.g, day.b) + by;
-  let fit = 1;
-  if (least < 0) fit = target / (target - least);
-  else if (most > 1) fit = (1 - target) / (most - target);
-  const inBand = (v: number): number =>
-    PDF_FLOOR + (target + (v + by - target) * fit) * (PDF_TOP - PDF_FLOOR);
-  const inverted = { r: inBand(day.r), g: inBand(day.g), b: inBand(day.b), a: 1 };
-  const lch = toOklch(day);
-  // The blend puts a blue as light as a navy; ink's own curve tells them
-  // apart. It lets go above a middling lightness, where it would dim a green.
-  const cap = nightLightness(lch.l) + Math.max(0, lch.l - 0.5);
-  return shownAt(day, lch, Math.min(toOklch(inverted).l, cap));
+  const max = Math.max(day.r, day.g, day.b);
+  const min = Math.min(day.r, day.g, day.b);
+  const l = (max + min) / 2;
+  const nightL = PDF_FLOOR + (PDF_TOP - PDF_FLOOR) * (1 - l);
+  if (max === min) return { r: nightL, g: nightL, b: nightL, a: day.a };
+  // The widest spread of the channels at each lightness: the same share of it is the same saturation.
+  const full = (1 - Math.abs(2 * nightL - 1)) / (1 - Math.abs(2 * l - 1));
+  const least = Math.min(1, full);
+  const k = least + (full - least) * ramp(PDF_TINT.none, PDF_TINT.full, max - min);
+  const channel = (v: number): number => Math.max(0, Math.min(1, nightL + k * (v - l)));
+  return { r: channel(day.r), g: channel(day.g), b: channel(day.b), a: day.a };
 }
 
 /** Steps along each side of {@link nightPdfTable}. */
