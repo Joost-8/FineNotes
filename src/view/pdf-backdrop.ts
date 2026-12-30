@@ -557,7 +557,7 @@ export class PdfBackdropCache {
       if (cached) cached.lastUsed = t;
     }
     this.nights.want(requests);
-    window.clearTimeout(this.resting);
+    if (this.resting) window.clearTimeout(this.resting);
     if (this.nights.on) this.resting = window.setTimeout(() => this.rest(), REST_MS);
     const useful = (
       key: string,
@@ -1016,7 +1016,7 @@ export class PdfBackdropCache {
 
   destroy(): void {
     this.destroyed = true;
-    window.clearTimeout(this.resting);
+    if (this.resting) window.clearTimeout(this.resting);
     this.onReady = null;
     this.clear();
   }

@@ -149,7 +149,7 @@ export class NightPdfPass {
 
   /** Give the graphics memory back; the next page makes it again. */
   release(): void {
-    window.clearTimeout(this.idle);
+    if (this.idle) window.clearTimeout(this.idle);
     const program = this.program;
     this.program = null;
     if (!program) return;
@@ -215,7 +215,7 @@ export function makeNightProgram<C extends HTMLCanvasElement | OffscreenCanvas>(
     antialias: false,
     depth: false,
     stencil: false,
-  }) as WebGL2RenderingContext | null;
+  });
   if (!gl) return null;
   const program = gl.createProgram();
   for (const [type, source] of [
