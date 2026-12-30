@@ -11,6 +11,7 @@ const raster = (more: object = {}) =>
   ({ ok: true, canvas: bitmap(), ...more }) as unknown as PdfRaster & {
     night?: { close: ReturnType<typeof vi.fn> };
   };
+const at = (page: number) => ({ path: "a.pdf", page });
 const globals = globalThis as unknown as { createEl?: unknown };
 const real = globals.createEl;
 let made: Array<{ width: number; height: number }>;
@@ -34,7 +35,7 @@ describe("NightCopies", () => {
   it("makes a copy once, only while the pages are dark, and never touches the page", () => {
     const pass = vi.spyOn(nightPdfPass, "paint").mockReturnValue("done");
     const page = raster();
-    const copies = new NightCopies(() => [{ key: "a", entry: page }]);
+    const copies = new NightCopies(() => [{ ...at(0), entry: page, lastUsed: 0 }]);
     expect(copies.of(page)).toBeNull();
     expect(copies.set(true)).toBe(true);
     expect(copies.set(true)).toBe(false);
@@ -72,28 +73,38 @@ describe("NightCopies", () => {
   });
 
   it("keeps the copies of the pages wanted, and of those drawn last as far as they fit", () => {
-    const held = ["a", "b", "c", "d", "e"].map((key) => ({
-      key,
+    const held = [0, 1, 2, 3, 4].map((page) => ({
+      ...at(page),
       entry: raster({ night: bitmap() }),
+      lastUsed: 0,
     }));
-    const kept = () => held.filter((h) => h.entry.night).map((h) => h.key);
+    const kept = () => held.filter((h) => h.entry.night).map((h) => h.page);
     const copies = new NightCopies(() => held);
     copies.set(true);
-    copies.want(new Set(["a"]));
-    expect(kept()).toEqual(["a", "d", "e"]);
+    copies.want([at(0)]);
+    expect(kept()).toEqual([0, 3, 4]);
     expect(copies.bytes).toBe(NIGHT_KEEP);
-    copies.want(new Set(["a", "d"]));
+    copies.want([at(0), at(3)]);
+    // Drawn just now: a stand-in, still on screen.
+    held[4].lastUsed = 99_000;
     copies.low();
-    expect(kept()).toEqual(["a", "d"]);
-    copies.want(new Set());
+    expect(kept()).toEqual([0, 3, 4]);
+    held[4].lastUsed = 0;
+    copies.low();
+    expect(kept()).toEqual([0, 3]);
+    copies.want([]);
     expect(copies.bytes).toBe(NIGHT_KEEP_LOW);
   });
 
   it("starts with little on a device short of memory", () => {
-    const held = ["a", "b"].map((key) => ({ key, entry: raster({ night: bitmap() }) }));
+    const held = [0, 1].map((page) => ({
+      ...at(page),
+      entry: raster({ night: bitmap() }),
+      lastUsed: 0,
+    }));
     const copies = new NightCopies(() => held, true);
     copies.set(true);
-    copies.want(new Set());
+    copies.want([]);
     expect(copies.bytes).toBe(NIGHT_KEEP_LOW);
   });
 

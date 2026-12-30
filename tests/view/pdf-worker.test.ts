@@ -501,18 +501,19 @@ describe("worker script interactive open race", () => {
       const doc = { numPages: 1, getPage: () => Promise.resolve(page), destroy: vi.fn() };
       const worker = await startScriptWorker(() => ({ promise: Promise.resolve(doc) }) as never);
       await worker.open("a.pdf", new ArrayBuffer(4));
-      return (night?: "copy" | "only") =>
+      const render = (night?: "copy" | "only") =>
         worker.render("a.pdf", 0, {
           sourceScale: 1,
           width: 60,
           height: 80,
           ...(night ? { night } : {}),
         }).promise;
+      return { render, worker };
     };
 
     it("comes beside the true image, or in its place, with one context for all", async () => {
       const { calls } = offscreen({});
-      const render = await openPage();
+      const { render, worker } = await openPage();
       expect(await render()).toMatchObject({ bitmap: { kind: "page" } });
       expect(calls.contexts).toBe(0);
       const copy = await render("copy");
@@ -522,6 +523,12 @@ describe("worker script interactive open race", () => {
       });
       expect(copy.dark).toBeUndefined();
       expect(await render("only")).toMatchObject({ bitmap: { kind: "night" }, dark: true });
+      const drawnElsewhere = { width: 30, height: 40, close: vi.fn() };
+      expect(await worker.turned(drawnElsewhere as never)).toMatchObject({
+        kind: "night",
+        width: 30,
+      });
+      expect(drawnElsewhere.close).toHaveBeenCalledOnce();
       expect(calls).toEqual({ contexts: 1, table: 33 ** 3 * 4 });
     });
 
@@ -529,7 +536,7 @@ describe("worker script interactive open race", () => {
       "is left out when the graphics card fails (%o), and not asked of it again at once",
       async (card) => {
         const { calls } = offscreen(card);
-        const render = await openPage();
+        const { render } = await openPage();
         for (const night of ["copy", "only"] as const) {
           const image = await render(night);
           expect(image).toMatchObject({ bitmap: { kind: "page" } });

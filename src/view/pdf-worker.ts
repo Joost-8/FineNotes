@@ -267,6 +267,10 @@ self.addEventListener("message", async (event) => {
       reply(id, { ok: true, width: v.width, height: v.height });
     } else if (m.type === "night") {
       nightKit = m.kit;
+    } else if (m.type === "turn") {
+      const night = nightImage(m.bitmap);
+      m.bitmap.close();
+      reply(id, { ok: true, night }, night ? [night] : []);
     } else if (m.type === "render") {
       if (cancelled.delete(id)) return reply(id, { ok: false, cancelled: true });
       const outcome = await usePage(m.path, m.page, async (page) => {
@@ -568,10 +572,7 @@ export class PdfWorker implements TextWorker {
    * `PdfRenderCancelled`; out of canvas memory, with `PdfCanvasUnavailable`.
    */
   render(path: string, page: number, plan: PdfWorkerPlan): PdfWorkerRender {
-    if (plan.night && !this.knowsNight) {
-      this.knowsNight = true;
-      this.post({ type: "night", kit: nightKit() });
-    }
+    if (plan.night) this.teachNight();
     const id = this.next;
     let cancelled = false;
     const promise = this.withHighPriority(() =>
@@ -593,6 +594,18 @@ export class PdfWorker implements TextWorker {
         this.post({ type: "cancel", target: id });
       },
     };
+  }
+
+  /** `bitmap` (which is transferred) in its night colours; `null` without WebGL 2 there. */
+  async turned(bitmap: ImageBitmap): Promise<ImageBitmap | null> {
+    this.teachNight();
+    return (await this.call({ type: "turn", bitmap }, [bitmap])).night ?? null;
+  }
+
+  private teachNight(): void {
+    if (this.knowsNight) return;
+    this.knowsNight = true;
+    this.post({ type: "night", kit: nightKit() });
   }
 
   destroy(): void {

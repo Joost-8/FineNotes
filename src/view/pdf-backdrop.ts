@@ -551,7 +551,7 @@ export class PdfBackdropCache {
       const cached = this.entries.get(key);
       if (cached) cached.lastUsed = t;
     }
-    this.nights.want(wanted);
+    this.nights.want(requests);
     const useful = (
       key: string,
       item: { path: string; page: number; area?: PdfRenderArea },
@@ -690,8 +690,12 @@ export class PdfBackdropCache {
    */
   setNight(on: boolean, shows: (path: string, page: number) => boolean = () => true): void {
     if (!this.nights.set(on)) return;
-    for (const job of [...this.work.values()]) if (job.area?.region) this.cancel(job);
     const again = on && this.usesWorker;
+    for (const job of [...this.work.values()]) {
+      const { area, background } = job;
+      // Not one an export waits for.
+      if (area?.region || (again && area && background)) this.cancel(job);
+    }
     this.entries.deleteWhere(
       ({ detail, area, path, page }) => detail || (again && !!area && !shows(path, page)),
     );
@@ -1208,12 +1212,32 @@ export class PdfBackdropCache {
     }
     this.mainUsers.set(path, (this.mainUsers.get(path) ?? 0) + 1);
     try {
-      return await this.rasteriseHere(path, page, dprScale, area, job);
+      const entry = await this.rasteriseHere(path, page, dprScale, area, job);
+      return job ? await this.turnedInWorker(entry, job) : entry;
     } finally {
       const left = (this.mainUsers.get(path) ?? 1) - 1;
       if (left > 0) this.mainUsers.set(path, left);
       else this.mainUsers.delete(path);
       this.closeIdleMainDocs();
+    }
+  }
+
+  /**
+   * An image drawn on this thread while the worker runs (a page with a soft
+   * mask, which pdf.js cannot draw there), its night colours from the worker
+   * all the same: made here they held up a frame of a swipe by 50 ms.
+   */
+  private async turnedInWorker(entry: PdfEntry, job: RasterWork): Promise<PdfEntry> {
+    const { worker } = this;
+    if (!entry.ok || !this.nights.on || !worker?.alive || job.cancelled) return entry;
+    try {
+      const night = await worker.turned(await createImageBitmap(entry.canvas));
+      if (!night) return entry;
+      if (!job.area?.region) return { ...entry, night };
+      releaseImage(entry.canvas);
+      return { ...entry, canvas: night, dark: true };
+    } catch {
+      return entry;
     }
   }
 

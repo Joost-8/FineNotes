@@ -1136,6 +1136,30 @@ describe("rendering in the PDF worker", () => {
     c.destroy();
   });
 
+  it("has the worker turn a page it could not draw itself", async () => {
+    const c = cache();
+    const { worker } = fakeWorker();
+    const night = { width: 8, height: 8, close: vi.fn() };
+    const turned = vi.fn(async () => night);
+    worker.render.mockImplementation(() => ({
+      promise: Promise.reject(new Error("createElementNS is not a function")),
+      cancel: vi.fn(),
+    }));
+    vi.stubGlobal("createImageBitmap", async (canvas: unknown) => canvas);
+    c.setWorker(asWorker({ ...worker, turned }));
+    c.setNight(true);
+    const page = await c.resolve("a.pdf", 0, 1, { geometry });
+    expect(page).toMatchObject({ ok: true, night });
+    expect(page.ok && page.canvas).not.toBe(night);
+    const tile = { geometry, region: { minX: 0, minY: 0, maxX: 64, maxY: 64 } };
+    expect(await c.resolve("a.pdf", 0, 8, tile)).toMatchObject({ canvas: night, dark: true });
+    turned.mockRejectedValueOnce(new Error("worker died"));
+    const plain = await c.resolve("a.pdf", 1, 1, { geometry });
+    expect(plain.ok && plain.night).toBeUndefined();
+    vi.unstubAllGlobals();
+    c.destroy();
+  });
+
   it("draws the pages ahead again when the pages turn dark, not the one in view nor thumbnails", async () => {
     const c = cache();
     c.setWorker(asWorker(fakeWorker().worker));
