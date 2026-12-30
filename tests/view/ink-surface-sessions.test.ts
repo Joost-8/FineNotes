@@ -29,6 +29,7 @@ vi.mock("../../src/view/picture-clipboard", async (original) => ({
   isOwnClipboardPng: vi.fn(),
 }));
 
+const { clipboard } = await import("../../src/view/system-clipboard");
 const { isOwnClipboardPng } = await import("../../src/view/picture-clipboard");
 const { InkSurface } = await import("../../src/view/ink-surface");
 
@@ -329,6 +330,8 @@ describe("a keyboard paste waiting for an image fingerprint", () => {
         liveSelection: () => null,
         liveImageSelection: () => null,
         visibleRegion: () => null,
+        pointerSpot: () => null,
+        keyboardSpot: () => null,
         pageAt: (index: number) => doc.pages[index],
         paste,
       };
@@ -352,6 +355,66 @@ describe("a keyboard paste waiting for an image fingerprint", () => {
       expect(onPasteImage).not.toHaveBeenCalled();
     },
   );
+});
+
+describe("where a keyboard's paste goes (#624)", () => {
+  const ink = { id: "s1", color: "#000000", size: 2, tool: "pen", pts: [10, 20, 0.5, 50, 40, 0.5] };
+
+  /** Copied on the first page, still selected there; the second is in view. */
+  function pastes(over: { x: number; y: number } | null, target?: object) {
+    const doc = docOf("first", "second");
+    clipboard.put(
+      { strokes: [ink as never], images: [], textBoxes: [] },
+      { minX: 10, minY: 20, maxX: 50, maxY: 40 },
+    );
+    const boxes = doc.pages.map((page, index) => {
+      return { index, id: page.id, x: 0, y: index * 2000, width: 800, height: 1100 };
+    });
+    const landed = vi.fn();
+    const surface = {
+      doc,
+      pageIndex: 1,
+      pageLayout: { boxes },
+      unitScale: 1,
+      imagesShown: true,
+      callbacks: {},
+      lastPointer: { overPage: () => over },
+      toLayout: (x: number, y: number) => ({ x, y }),
+      liveSelection: () => ({ pageId: "first" }),
+      liveImageSelection: () => null,
+      layerRefuses: () => false,
+      visibleRegion: () => ({ minX: 0, minY: 0, maxX: 800, maxY: 1100 }),
+      freshIds: () => ({ stroke: () => "s9" }),
+      history: { push: vi.fn() },
+      strokeIndex: { refreshPages: vi.fn() },
+      dropSelection: vi.fn(),
+      renderDry: vi.fn(),
+      syncTextBoxes: vi.fn(),
+      changed: vi.fn(),
+      select: (pageId: string, made: { strokes: { pts: number[] }[] }) =>
+        landed(pageId, made.strokes[0].pts.slice(0, 2)),
+    };
+    Object.setPrototypeOf(surface, InkSurface.prototype);
+    run(surface, "paste", ...(target ? [target] : []));
+    clipboard.clear();
+    return landed;
+  }
+
+  it("goes under the pointer, on whichever page that is", () => {
+    expect(pastes({ x: 300, y: 2500 })).toHaveBeenCalledExactlyOnceWith("second", [280, 490]);
+    expect(pastes({ x: 300, y: 500 })).toHaveBeenCalledExactlyOnceWith("first", [280, 490]);
+  });
+
+  it("goes to the page in view with no pointer, or one between two pages", () => {
+    expect(pastes(null)).toHaveBeenCalledExactlyOnceWith("second", [10, 20]);
+    expect(pastes({ x: 300, y: 1500 })).toHaveBeenCalledExactlyOnceWith("second", [10, 20]);
+  });
+
+  it("leaves a menu's paste where the menu was opened", () => {
+    const menu = { pageId: "first", at: { x: 100, y: 100 } };
+    const landed = pastes({ x: 300, y: 2500 }, menu);
+    expect(landed).toHaveBeenCalledExactlyOnceWith("first", [80, 90]);
+  });
 });
 
 describe("Cut", () => {

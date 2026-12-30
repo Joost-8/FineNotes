@@ -47,7 +47,7 @@ export interface InsertImageOptions {
    */
   box?: { x: number; y: number; w: number; h: number; rotation?: number };
   /** Page-space point to centre it on (kept on the page), instead of the visible part's centre. */
-  center?: { x: number; y: number };
+  center?: { x: number; y: number; near?: number };
   /** Select it once placed, as GoodNotes does. Default `true`. */
   select?: boolean;
   /** Wraps the placing itself, which is synchronous (Ask AI records what it changed). */

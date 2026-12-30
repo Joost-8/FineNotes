@@ -32,6 +32,7 @@ extracted from the matching section of this file by `release.yml`.
 
 ### Changed
 
+- **Ctrl+V (⌘V) pastes where the pointer is** (#624): handwriting, pictures and text land under the mouse or the hovering pen, on whichever page that is. With no pointer over the page they go to the page you are looking at, no longer back to the page you copied from. Paste in the menus is unchanged.
 - **Home opens as the first tab**, before your notebooks, instead of after them.
 - **A comment opens in a card on the page**, beside its marker, and no longer in a window over it: the page still scrolls, zooms and takes the pen. The pencil changes the words where they stand, a tap elsewhere keeps what you typed, and a deleted comment can be brought back at once.
 - **Floating windows are sized by a curved line at their corner**: the calculator, the graph, the equation, Translate, Ask AI and the Zoom box. A size a little past the least or the most gives way and springs back, and a double tap on the line brings back the usual size.

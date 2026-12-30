@@ -557,7 +557,6 @@ import {
   AddElements,
   type ElementLists,
   type IdSource,
-  type PageElements,
   MoveElementsToPage,
   RecolorStrokes,
   RemoveElements,
@@ -590,7 +589,8 @@ import {
   SetImageOpacity,
   canReorderImage,
 } from "../model/image-commands";
-import { pasteCopies, pastePlacement, sameSpotTaken } from "../model/clipboard";
+import { pasteCopies } from "../model/clipboard";
+import { type PasteSpot, clearOf, middleOf, nearAt, placePaste } from "../model/paste-spot";
 import {
   type NoteFrame,
   MoveNoteInk,
@@ -883,6 +883,7 @@ import {
 } from "./pen-cursor";
 import { eraserRingBox } from "./eraser-ring";
 import { PenHoverCursor } from "./pen-hover-cursor";
+import { LastPointer } from "../input/last-pointer";
 import { type Span, toastSide } from "./toast-side";
 import { RulerOverlay } from "./ruler-overlay";
 import {
@@ -1502,10 +1503,10 @@ export interface InkSurfaceCallbacks {
   /**
    * Cmd/Ctrl+V found a picture on the system clipboard, fresher than the
    * plugin's own (see `handlePaste`), or the press menu's Paste did — then
-   * with `at`, the page and page-local point to centre it on. The host saves
-   * and places it. Without this, only the plugin's clipboard is pasted.
+   * with `at`, the page and page-local point to centre it on, `near` as in
+   * `clearOfPictures`. The host saves and places it. Without this, only the plugin's clipboard is pasted.
    */
-  onPasteImage?: (file: File, at?: { pageIndex: number; x: number; y: number }) => void;
+  onPasteImage?: (file: File, at?: Pt & { pageIndex: number; near?: number }) => void;
 }
 
 /**
@@ -2662,6 +2663,7 @@ export class InkSurface {
   private inkCursorKey = "";
   /** The cursor drawn under a hovering tablet pen, on Linux (FineNotes#266). */
   private penHover: PenHoverCursor | null = null;
+  private readonly lastPointer: LastPointer;
   /** Where the page was when the current finger gesture began, to undo a palm's scroll. */
   private palmUndo: {
     t: number;
@@ -3242,6 +3244,7 @@ export class InkSurface {
     if (drawsPenHoverCursor(Platform)) {
       this.penHover = new PenHoverCursor(this.surfaceEl, this.scrollEl);
     }
+    this.lastPointer = new LastPointer(this.scrollEl, Platform.isMobile);
     // A first Zoom box drag is UI, not a stroke: in Stylus-only mode, where
     // fingers do nothing on the page, a catcher over it lets a finger draw it
     // too. It is shown only then, with the Magnifier in hand and no target
@@ -3915,6 +3918,7 @@ export class InkSurface {
     this.clearLaser();
     this.heldInput?.destroy();
     this.heldInput = null;
+    this.lastPointer.destroy();
     this.penHover?.destroy();
     this.penHover = null;
     this.snippetDrag?.drag.cancel();
@@ -17673,11 +17677,9 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       return true;
     }
     // Between pages: the page in view, as a paste does.
-    const region = this.visibleRegion(this.pageIndex);
-    if (!region) return false;
-    const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-    this.addPastedText(this.pageIndex, at, text);
-    return true;
+    const middle = this.viewSpot();
+    if (middle) this.addPastedText(middle.pageIndex, middle, text);
+    return middle !== null;
   }
 
   /**
@@ -17688,18 +17690,18 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   addTextInView(text: string): boolean {
     if (this.callbacks.isLocked?.() || !text.trim()) return false;
     if (this.layerRefuses(this.pageAt(this.pageIndex)?.id)) return false;
-    const region = this.visibleRegion(this.pageIndex);
-    if (!region) return false;
-    const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-    this.addPastedText(this.pageIndex, at, text);
-    return true;
+    const middle = this.viewSpot();
+    if (middle) this.addPastedText(middle.pageIndex, middle, text);
+    return middle !== null;
   }
 
   /** Text from the system clipboard as a new text box at `at`, selected: one undo step. */
-  private addPastedText(index: number, at: Pt, text: string): void {
+  private addPastedText(index: number, at: Pt, text: string, near?: number): void {
     const page = this.pageAt(index);
     if (!page) return;
-    const origin = pastedTextOrigin(at, page.geometry);
+    const place = (p: Pt): Pt => pastedTextOrigin(p, page.geometry);
+    const same = page.textBoxes.filter((textBox) => textBox.text === text);
+    const origin = near ? clearOf(at, same, near, place) : place(at);
     const textBox: TextBoxElement = {
       id: this.textBoxIds.next(),
       x: origin.x,
@@ -17829,10 +17831,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   //
   // One clipboard for the whole window (`clipboard` above), holding deep
   // copies; a paste is one `AddElements` of fresh copies with fresh ids,
-  // selected. Where a paste lands is `pastePlacement`'s rule
-  // (src/model/clipboard.ts): where it was when that spot is on screen and
-  // free, stepping 24 px down and right past copies already there, else
-  // centred in view — or on the spot a tap-and-hold opened the bar.
+  // selected. Where a paste lands is `placePaste`'s rule (src/model/paste-spot.ts).
 
   /** Whether a change from elsewhere would take something out of the user's hands: a selection, a graph explored. */
   get holdsSomething(): boolean {
@@ -17921,39 +17920,23 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * Paste the clipboard onto a page, selected, as one undo step: the page
-   * `target` names, else the selection's, else the one in view; centred on
-   * `target.at` when given. Pictures are left out while this surface does
-   * not show them (no image painter set). Returns whether anything was pasted.
+   * Paste the clipboard onto a page, selected, as one undo step: centred on
+   * `target.at` on the page `target` names. A keyboard's paste names none: it
+   * goes under the pointer, else onto the page in view (#624). Pictures are left
+   * out while this surface does not show them. Returns whether anything was pasted.
    */
-  private paste(target: { pageId?: string; at?: Pt } = {}): boolean {
+  private paste(target: Partial<PasteSpot> | null = this.pointerSpot()): boolean {
     const entry = clipboard.content;
     if (!entry || !clipboard.canPaste(this.imagesShown)) return false;
     if (this.callbacks.isLocked?.()) return false;
-    const pageId =
-      target.pageId ?? this.liveSelection()?.pageId ?? this.liveImageSelection()?.pageId;
-    let index = pageId ? this.doc.pages.findIndex((page) => page.id === pageId) : -1;
+    let index = this.doc.pages.findIndex((page) => page.id === target?.pageId);
     if (index < 0) index = this.pageIndex;
     const page = this.pageAt(index);
     const box = this.pageLayout.boxes[index];
     if (!page || !box) return false;
     if (this.layerRefuses(page.id)) return true;
     const withImages = this.imagesShown;
-    const held: PageElements = {
-      strokes: entry.elements.strokes,
-      images: withImages ? entry.elements.images : [],
-      textBoxes: entry.elements.textBoxes,
-      tables: entry.elements.tables,
-      graphs: entry.elements.graphs,
-      equations: entry.elements.equations,
-    };
-    const d = pastePlacement({
-      bounds: entry.bounds,
-      page: page.geometry,
-      visible: this.visibleRegion(index),
-      at: target.at ?? null,
-      taken: (dx, dy) => sameSpotTaken(page, held, dx, dy),
-    });
+    const d = placePaste(entry, page, target, this.visibleRegion(index), withImages);
     const copies = pasteCopies(entry, this.freshIds(), d.dx, d.dy, withImages);
     this.dropSelection();
     this.history.push(this.doc, new AddElements(page.id, copies, t("common.paste")));
@@ -17964,6 +17947,28 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     this.select(page.id, copies);
     this.changed([page.id]);
     return true;
+  }
+
+  /** The page point under the mouse or the hovering pen now, for a keyboard's paste (#624). */
+  private pointerSpot(): PasteSpot | null {
+    const over = this.lastPointer.overPage();
+    const at = over && this.toLayout(over.x, over.y);
+    const box = at && boxAtPoint(this.pageLayout, at.x, at.y);
+    return box && { pageId: box.id, at: this.toPage(box, at), near: nearAt(this.unitScale) };
+  }
+
+  /** Where a keyboard's paste from another app goes: under the pointer, else `viewSpot`. */
+  private keyboardSpot(): (Pt & { pageIndex: number; near: number }) | null {
+    const spot = this.pointerSpot();
+    const pageIndex = this.doc.pages.findIndex((page) => page.id === spot?.pageId);
+    const at = spot && pageIndex >= 0 ? { pageIndex, ...spot.at } : this.viewSpot();
+    return at && { ...at, near: nearAt(this.unitScale) };
+  }
+
+  /** The middle of what shows of the page in view; `null` when nothing does. */
+  private viewSpot(): (Pt & { pageIndex: number }) | null {
+    const region = this.visibleRegion(this.pageIndex);
+    return region && { pageIndex: this.pageIndex, ...middleOf(region) };
   }
 
   /** Fresh ids for copies placed in this document. */
@@ -18017,7 +18022,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * the system clipboard holds a picture or text and is likely the fresher of
    * the two (the plugin's is empty, the app was left since it was filled, or
    * FineNotes copied text since); then a picture goes to the host's
-   * `onPasteImage`, and text becomes a text box on the page in view. Text
+   * `onPasteImage`, and text becomes a text box, as `keyboardSpot` says. Text
    * fields keep their own pastes. Returns whether the paste was taken.
    */
   handlePaste(event: ClipboardEvent): boolean {
@@ -18052,16 +18057,14 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     if (file && onImage) {
       event.preventDefault();
-      onImage(file);
+      onImage(file, this.keyboardSpot() ?? undefined);
       return true;
     }
-    // Text, as the press menu's Paste takes it: a text box in the middle of
-    // the page in view.
-    const region = text ? this.visibleRegion(this.pageIndex) : null;
-    if (region) {
+    // Text, as the press menu's Paste takes it: a text box.
+    const spot = text ? this.keyboardSpot() : null;
+    if (spot) {
       event.preventDefault();
-      const at = { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 };
-      this.addPastedText(this.pageIndex, at, text);
+      this.addPastedText(spot.pageIndex, spot, text, spot.near);
       return true;
     }
     return false;
@@ -18071,14 +18074,12 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   private pasteClipboardPng(file: File, text: string): void {
     const { session, doc } = this;
     const version = clipboard.version;
-    const page = this.pageAt(this.pageIndex);
+    const own = this.pointerSpot();
+    const spot = this.keyboardSpot();
+    const page = this.pageAt(spot?.pageIndex ?? this.pageIndex);
     if (!page) return;
-    const pageId = this.liveSelection()?.pageId ?? this.liveImageSelection()?.pageId ?? page.id;
-    const region = this.visibleRegion(this.pageIndex);
-    const at = region
-      ? { x: (region.minX + region.maxX) / 2, y: (region.minY + region.maxY) / 2 }
-      : { x: page.geometry.width / 2, y: page.geometry.height / 2 };
-    void isOwnClipboardPng(clipboard, file, this.imagesShown).then((own) => {
+    const at = spot ?? { x: page.geometry.width / 2, y: page.geometry.height / 2 };
+    void isOwnClipboardPng(clipboard, file, this.imagesShown).then((isOwn) => {
       if (
         !this.renderer ||
         this.session !== session ||
@@ -18087,14 +18088,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
         this.callbacks.isLocked?.()
       )
         return;
-      const targetId = own ? pageId : page.id;
-      const pageIndex = this.doc.pages.findIndex((candidate) => candidate.id === targetId);
+      const pageIndex = this.doc.pages.findIndex((candidate) => candidate.id === page.id);
       if (pageIndex < 0) return;
-      if (own) this.paste({ pageId });
+      if (isOwn) this.paste(own ?? { pageId: page.id });
       else if (this.imagesShown && this.callbacks.onPasteImage) {
-        this.callbacks.onPasteImage(file, { pageIndex, ...at });
-      } else if (text && region) this.addPastedText(pageIndex, at, text);
-      else this.paste({ pageId: targetId });
+        this.callbacks.onPasteImage(file, { ...at, pageIndex });
+      } else if (text && spot) this.addPastedText(pageIndex, at, text, spot.near);
+      else this.paste(own ?? { pageId: page.id });
     });
   }
 
