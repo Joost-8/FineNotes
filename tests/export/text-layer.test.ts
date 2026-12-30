@@ -220,6 +220,13 @@ describe("pageTextLayer", () => {
       }) as unknown as TableElement;
     const stacked = { ...page(), tables: [table("low"), table("top", { fill: "#ffffff" })] };
     expect(words(stacked)).toEqual(["top"]);
+    // A row's tint shows the words under it; a solid row hides them.
+    const over = (fill: string): Page => ({
+      ...page(),
+      tables: [table("low"), table("top", { rowFills: [fill] })],
+    });
+    expect(words(over("#fcc4194d"))).toEqual(["low", "top"]);
+    expect(words(over("#fcc419"))).toEqual(["top"]);
     const layers = [
       { id: "l1", name: "1", at: "a" },
       { id: "l2", name: "2", at: "b" },

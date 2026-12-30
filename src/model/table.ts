@@ -21,6 +21,7 @@ import {
   type TextFont,
 } from "./document";
 import { readDash, readFill, withAlpha } from "./shape-style";
+import { insertFill, readFills, removeFill } from "./table-fill";
 import { isHexColor, MAX_TEXT_SIZE, MIN_TEXT_SIZE, roundTextSize } from "./text-style";
 
 /** A column is never narrower than this, page px: room for a letter and the cell's padding. */
@@ -121,6 +122,7 @@ export function insertRow(table: TableElement, index: number): void {
     0,
     table.cols.map(() => null),
   );
+  insertFill(table, "row", at);
 }
 
 /** Take out row `index`; the last row stays (a table always has one). */
@@ -129,6 +131,7 @@ export function removeRow(table: TableElement, index: number): void {
   table.rows.splice(index, 1);
   table.cells.splice(index, 1);
   table.cellStyles?.splice(index, 1);
+  removeFill(table, "row", index);
   dropEmptyStyles(table);
   // The header was that row: the next row does not become one.
   if (index === 0) delete table.header;
@@ -142,6 +145,7 @@ export function insertColumn(table: TableElement, index: number): void {
   table.cols.splice(at, 0, like);
   for (const row of table.cells) row.splice(at, 0, "");
   for (const row of table.cellStyles ?? []) row.splice(at, 0, null);
+  insertFill(table, "col", at);
 }
 
 /** Take out column `index`; the last column stays. */
@@ -150,6 +154,7 @@ export function removeColumn(table: TableElement, index: number): void {
   table.cols.splice(index, 1);
   for (const row of table.cells) row.splice(index, 1);
   for (const row of table.cellStyles ?? []) row.splice(index, 1);
+  removeFill(table, "col", index);
   dropEmptyStyles(table);
 }
 
@@ -295,6 +300,10 @@ export function normalizeTable(raw: unknown, mintId: () => string): TableElement
   if (headerFill) table.headerFill = headerFill;
   const fill = readFill(r.fill);
   if (fill) table.fill = fill;
+  const rowFills = readFills(r.rowFills, rows.length);
+  if (rowFills) table.rowFills = rowFills;
+  const colFills = readFills(r.colFills, cols.length);
+  if (colFills) table.colFills = colFills;
   const dash: ShapeDash | undefined = readDash(r.dash);
   if (dash) table.dash = dash;
   const styles = readCellStyles(r.cellStyles, rows.length, cols.length);

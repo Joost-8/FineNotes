@@ -534,6 +534,7 @@ import {
   ResizeTableRow,
   SetTableCell,
   SetTableCellStyle,
+  SetTableFill,
   SetTableHeader,
 } from "../model/table-commands";
 import {
@@ -552,6 +553,7 @@ import {
   cellStyle,
   layoutTable,
 } from "../canvas/table-layout";
+import { type FillAxis, fillAt, tintOn } from "../model/table-fill";
 import { type TableAction, TableCellEditor } from "./table-cell-editor";
 import {
   AddElements,
@@ -9175,6 +9177,7 @@ export class InkSurface {
       if (height === this.typingKeyboardSeen) return;
       this.typingKeyboardSeen = height;
       this.keepTypingBoxVisible();
+      this.cellEditor?.keyboardMoved();
     }, TYPING_KEYBOARD_WATCH_MS);
   }
 
@@ -15940,10 +15943,15 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
 
   /** Recolour the selection with a colour of the user's own, remembered as recent. */
   private recolorCustom(color: string): void {
+    this.rememberColor(color);
+    this.recolorSelection(color);
+  }
+
+  /** Keep a colour the user mixed among the recent ones. */
+  private rememberColor(color: string): void {
     const recent = pushRecentColor(this.toolState.recentColors ?? [], color);
     this.toolState.recentColors = recent;
     this.callbacks.onRecentColors?.(recent);
-    this.recolorSelection(color);
   }
 
   /** Whether a colour is waiting to be picked from the page. */
@@ -24366,6 +24374,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       onEscape: () => this.endCellEdit(true),
       onAction: (action) => this.tableAction(action),
       onColor: (color) => this.colorCell(color),
+      onFill: (axis, color, custom) => this.fillCells(axis, color, custom),
       shown: (color) => shownColor(color, this.paperTheme.night === true),
       onGrip: (kind, index, event) => this.startGripDrag(kind, index, event),
     }));
@@ -24531,9 +24540,24 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!edit) return;
     const own = cellStyleOf(edit.table, edit.row, edit.col)?.color ?? null;
     if (own === color) return;
-    this.commitCellEdit();
     const { pageId, table, row, col } = edit;
-    this.history.push(this.doc, new SetTableCellStyle(pageId, table, row, col, { color }));
+    this.restyleTable(edit, new SetTableCellStyle(pageId, table, row, col, { color }));
+  }
+
+  /** A fill for the cell's row or column (`null`: none), one undo step as well. */
+  private fillCells(axis: FillAxis, color: string | null, custom: boolean): void {
+    const edit = this.cellEdit;
+    if (!edit) return;
+    if (color && custom) this.rememberColor(color);
+    const { pageId, table } = edit;
+    this.restyleTable(edit, new SetTableFill(pageId, table, axis, edit[axis], color));
+  }
+
+  /** Record a change to how the table being typed in looks; typing goes on in its cell. */
+  private restyleTable(edit: NonNullable<InkSurface["cellEdit"]>, command: Command): void {
+    const { pageId, table, row, col } = edit;
+    this.commitCellEdit();
+    this.history.push(this.doc, command);
     this.cellEdit = null;
     this.startCellEdit(pageId, table, { row, col });
     this.repaintTable(pageId, table);
@@ -24675,7 +24699,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     }
     const scale = this.unitScale;
     const page = this.pageAt(box.index);
-    const night = page ? pageLook(page.backdrop, this.paper).night : false;
+    const look = page ? pageLook(page.backdrop, this.paper) : null;
+    const night = look?.night === true;
     const style = cellStyle(edit.table, edit.row, edit.col);
     editor.place({
       left: Math.round((box.x + frame.x) * scale),
@@ -24686,6 +24711,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       tableTop: Math.round((box.y + layout.y) * scale),
       tableWidth: Math.round(layout.w * scale),
       tableHeight: Math.round(layout.h * scale),
+      viewRight: this.scroller.position.x + this.cssW,
       colEdges: layout.colX.map((x, i) => Math.round((box.x + x + layout.colW[i]) * scale)),
       rowEdges: layout.rowY.map((y, i) => Math.round((box.y + y + layout.rowH[i]) * scale)),
       col: edit.col,
@@ -24697,6 +24723,13 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       bold: style.bold === true,
       colors: this.cellColors(edit.table),
       cellColor: cellStyleOf(edit.table, edit.row, edit.col)?.color ?? null,
+      fills: {
+        row: fillAt(edit.table, "row", edit.row),
+        col: fillAt(edit.table, "col", edit.col),
+        recent: this.toolState.recentColors ?? [],
+        notebook: this.doc.palette?.colors ?? [],
+        shown: (color) => tintOn(shownColor(color, night), look?.paper ?? "#ffffff"),
+      },
     });
     const drag = this.gripDrag;
     if (drag) {

@@ -1204,6 +1204,9 @@ export const notebooks = {
   "notebooks.tips.tableResize.title": "Resize table columns",
   "notebooks.tips.tableResize.body":
     "While editing a table, drag any column or row border to change its size.",
+  "notebooks.tips.tableFill.title": "Colour a row or column",
+  "notebooks.tips.tableFill.body":
+    "While typing in a table, tap the paint bucket, choose Row or Column, and pick a colour.",
   "notebooks.tips.margins.title": "Room beside or below slides",
   "notebooks.tips.margins.body":
     "More (⋯) has Margin: room beside or below a page, or Arrange… to drag it anywhere on the paper.",

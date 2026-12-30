@@ -186,6 +186,7 @@ export const TIP_HANDLERS = {
   bendCurves: ["src/ink/shape-points.ts#curveHandles"],
   tableTab: [`${SURFACE}#stepCellEdit`],
   tableResize: ["src/view/table-cell-editor.ts#placeGrips"],
+  tableFill: ["src/view/table-fill-panel.ts#render"],
 
   // Rulers and erasers.
   eraseHighlightOnly: [`${TOOLBAR}#toggleEraserFilterList`],

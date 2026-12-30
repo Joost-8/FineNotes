@@ -1563,6 +1563,29 @@ interface PageRegion {
   (checked against 2.9.1's own decoder). They drop `regions` when they save,
   losing only the names and frames, never ink.
 
+## Row and column colours of a table (2026-12-28, discussion #612)
+
+`TableElement` gains two optional lists (`src/model/table-fill.ts`):
+
+```ts
+/** One entry per row / per column, `#rrggbb` or `#rrggbbaa`; `null`: none. */
+rowFills?: Array<string | null>;
+colFills?: Array<string | null>;
+```
+
+- **One fill shows per cell:** the row's, else the column's, else the table's
+  `fill`. The header's shade (`headerFill`) lies over a column's colour, and a
+  colour on row 0 replaces it.
+- **Kept as a tint** (30 % of the colour picked), so text and ink read on it on
+  white paper, dark paper and dark pages.
+- **A colour goes with its row or column.** One put in has none of its own
+  (`null`) in its own list; the other list runs on through it.
+- Read padded and cut to the table; what is no colour is `null`; a list of
+  only `null` is not stored, so a table without colours keeps its bytes.
+- **No label:** an older FineNotes shows the table without these colours and
+  keeps everything else. It drops them when it saves: in one-file notebooks at
+  any save, in page files only when that table is changed there.
+
 ## Flashcards (2026-12-24)
 
 The form is shared with other readers of these files, so it is binding.
