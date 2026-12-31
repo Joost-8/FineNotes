@@ -11,7 +11,7 @@
 
 import type { InkDocument } from "./document";
 import { BACKUP_KINDS, JOURNAL_KINDS, addMissing } from "./recovery-merge";
-import { readStoredDocument } from "./serialize";
+import { readStoredDocument, storedPage } from "./serialize";
 
 /** Metadata for one compressed local recovery snapshot. */
 export interface RecoverySnapshotMeta {
@@ -31,6 +31,16 @@ export interface UnsavedJournalEntry {
   /** Encoded single-page `InkDocument` payload (`encodeDocument`). */
   readonly payload: string;
   readonly ts: number;
+}
+
+/** Every page of `doc` as journal entries, to carry its ink onto another document. */
+export function journalOf(doc: InkDocument): UnsavedJournalEntry[] {
+  return doc.pages.map((page) => ({
+    notebookKey: "",
+    pageId: page.id,
+    payload: JSON.stringify({ pages: [storedPage(page)] }),
+    ts: 0,
+  }));
 }
 
 export const RECOVERY_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;

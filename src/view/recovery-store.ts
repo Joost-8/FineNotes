@@ -179,6 +179,29 @@ export class RecoveryStore {
     }
   }
 
+  /**
+   * What this device has of a notebook: whether it kept a snapshot, and its
+   * journal. Unlike the reads above it throws when the store cannot answer,
+   * for a caller to whom "none" and "not known" are not the same.
+   */
+  async evidenceOf(
+    notebookKey: string,
+  ): Promise<{ backedUp: boolean; journal: UnsavedJournalEntry[] }> {
+    const nk = this.nbKey(notebookKey);
+    const db = await this.db();
+    if (!db) throw new Error("no recovery store");
+    const tx = db.transaction([STORE_SNAPSHOTS, STORE_JOURNAL], "readonly");
+    const [snapshots, journal] = await Promise.all([
+      reqPromise(tx.objectStore(STORE_SNAPSHOTS).index("notebookKey").count(nk)),
+      reqPromise(
+        tx.objectStore(STORE_JOURNAL).index("notebookKey").getAll(nk) as IDBRequest<
+          StoredJournal[]
+        >,
+      ),
+    ]);
+    return { backedUp: snapshots > 0, journal };
+  }
+
   async clearJournal(notebookKey: string, pageIds?: readonly string[]): Promise<void> {
     const nk = this.nbKey(notebookKey);
     const ids = pageIds ? [...pageIds] : null;
