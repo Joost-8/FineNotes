@@ -58,7 +58,7 @@ describe("a pen over paper that a finger scrolls (#644)", () => {
     contact.down(PEN, "pen");
     expect(contact.cancels("touchstart", 1, "control")).toBe(false);
     expect(contact.cancels("touchmove", 1, "control")).toBe(true);
-    expect(contact.cancels("touchstart", 1, "menu")).toBe(false);
-    expect(contact.cancels("touchmove", 1, "menu")).toBe(false);
+    expect(contact.cancels("touchstart", 1, "scroller")).toBe(false);
+    expect(contact.cancels("touchmove", 1, "scroller")).toBe(false);
   });
 });

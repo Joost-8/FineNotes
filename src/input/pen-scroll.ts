@@ -11,8 +11,8 @@
  * Pure: `view/pen-scroll-guard.ts` listens.
  */
 
-/** What a touch landed on: the paper, something to tap or type in, or a menu that scrolls itself. */
-export type TouchSpot = "paper" | "control" | "menu";
+/** What a touch landed on: the paper, something to tap or type in, or what scrolls by itself (a tall menu, a full text box). */
+export type TouchSpot = "paper" | "control" | "scroller";
 
 /** Which pens are on the glass, and so which touch events are not a scroll. */
 export class PenContact {
@@ -36,7 +36,7 @@ export class PenContact {
   cancels(type: string, touches: number, spot: TouchSpot): boolean {
     // A finger landing alone: a pen still counted here lifted unheard.
     if (type === "touchstart" && touches === 1 && this.lastDown === "touch") this.pens.clear();
-    if (this.pens.size === 0 || spot === "menu") return false;
+    if (this.pens.size === 0 || spot === "scroller") return false;
     // A control needs the click its touchstart makes; a drag from it is still no scroll.
     return type === "touchmove" || (type === "touchstart" && spot === "paper");
   }
