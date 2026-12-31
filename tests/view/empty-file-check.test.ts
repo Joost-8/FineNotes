@@ -30,8 +30,12 @@ function vaultOf(files: Record<string, string>) {
     return made;
   };
   for (const [path, text] of texts) {
+    if (path.endsWith("/")) {
+      folder(path.slice(0, -1));
+      continue;
+    }
     const file = new TFile(path, text.length);
-    file.stat.mtime = NOW - 60_000;
+    file.stat.ctime = file.stat.mtime = NOW - 60_000;
     file.parent = folder(path.split("/").slice(0, -1).join("/"));
     (file.parent as MemoryFolder).children.push(file);
     nodes.set(path, file);
@@ -70,6 +74,27 @@ describe("hasStrayPages", () => {
     expect(await hasStrayPages(app, file)).toBe(stray);
   });
 
+  it("takes only page files for pages, and an empty folder with a made id for ones on their way", async () => {
+    const none = vaultOf({
+      [EMPTY]: "",
+      [`${DIR}/Pages/Drafts/note.md`]: "x",
+      "Archive/pages-old/list.md": "x",
+    });
+    expect(await hasStrayPages(none.app, none.file)).toBe(false);
+    const coming = vaultOf({ [EMPTY]: "", [`${DIR}/Pages/zzzz9999/`]: "" });
+    expect(await hasStrayPages(coming.app, coming.file)).toBe(true);
+  });
+
+  it("does not take a conflict copy's word for the pages", async () => {
+    const copy = `${DIR}/Jkjk.sync-conflict-20261231-120000-ABC.notebook.md`;
+    const { app, file } = vaultOf({
+      [EMPTY]: "",
+      [copy]: notebook("aaaa1111"),
+      [page("aaaa1111")]: "x",
+    });
+    expect(await hasStrayPages(app, file)).toBe(true);
+  });
+
   it("looks in the vault's one folder for pages, for notebooks anywhere", async () => {
     const pages = { "Ink/pages-aaaa1111/p1.ab12cd34.md": "x" };
     const lone = vaultOf({ [EMPTY]: "", ...pages });
@@ -95,14 +120,15 @@ describe("EmptyFileCheck", () => {
 
   function start(
     vault: ReturnType<typeof vaultOf>,
-    kept: { snapshots?: number; journal?: number[] } = {},
+    kept: { snapshots?: number; journal?: number[]; store?: () => Promise<never> } = {},
   ) {
     const calls: string[] = [];
     const state = { waiting: true };
     const entries = (kept.journal ?? []).map((ts) => ({ ts }) as UnsavedJournalEntry);
     const store = {
-      readJournal: () => Promise.resolve(entries),
-      listSnapshots: () => Promise.resolve(Array(kept.snapshots ?? 0).fill({}) as never[]),
+      evidenceOf: () =>
+        kept.store?.() ??
+        Promise.resolve({ backedUp: (kept.snapshots ?? 0) > 0, journal: entries }),
     };
     const check = new EmptyFileCheck(vault.app, store, () => undefined);
     check.start(vault.file, {
@@ -135,6 +161,14 @@ describe("EmptyFileCheck", () => {
     ["older unsaved ink", () => start(vaultOf({ [EMPTY]: "" }), { journal: [NOW - 90_000] })],
     ["its page files beside it", () => start(vaultOf({ [EMPTY]: "", [page("aaaa1111")]: "x" }))],
     [
+      "backups that cannot be read",
+      () => start(vaultOf({ [EMPTY]: "" }), { store: () => Promise.reject(new Error("closed")) }),
+    ],
+    [
+      "a backup store that never answers",
+      () => start(vaultOf({ [EMPTY]: "" }), { store: () => new Promise<never>(() => undefined) }),
+    ],
+    [
       "a placeholder's size",
       () => {
         const vault = vaultOf({ [EMPTY]: "" });
@@ -156,7 +190,7 @@ describe("EmptyFileCheck", () => {
     ]) {
       const vault = vaultOf({ [EMPTY]: "" });
       // Being written: changed a moment ago.
-      vault.file.stat.mtime = Date.now();
+      vault.file.stat.ctime = vault.file.stat.mtime = Date.now();
       const { calls } = start(vault);
       await vi.advanceTimersByTimeAsync(at);
       vault.texts.set(EMPTY, "ink");
@@ -164,6 +198,14 @@ describe("EmptyFileCheck", () => {
       expect(calls).toEqual(["arrived ink"]);
       expect(vault.read).toHaveBeenCalledTimes(looks);
     }
+  });
+
+  it("looks again as soon as a new file has been quiet long enough", async () => {
+    const vault = vaultOf({ [EMPTY]: "" });
+    vault.file.stat.ctime = vault.file.stat.mtime = Date.now() - 7000;
+    const { calls } = start(vault);
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(calls).toEqual(["empty 0"]);
   });
 
   it("stays held when it cannot be read, and looks again", async () => {

@@ -45,6 +45,9 @@ export function readWhole(text: string, bytesOnDisk: number): boolean {
 /** An empty file left alone this long is not being written: a sync empties a file only to fill it. */
 export const EMPTY_QUIET_MS = 10_000;
 
+/** A file last changed this much later than it was made did not start out as it is now. */
+const MADE_MS = 2000;
+
 /** What is known of a held blank notebook file, at one of its re-reads. */
 export interface EmptyFileFacts {
   /** Read afresh: nothing but whitespace. */
@@ -52,6 +55,8 @@ export interface EmptyFileFacts {
   readonly bytesOnDisk: number;
   /** When it last changed; 0 when not known. */
   readonly mtime: number;
+  /** When it was made; 0 when not known. */
+  readonly ctime: number;
   /** `mtime` at the look before this one, or on open. */
   readonly mtimeBefore: number;
   readonly now: number;
@@ -59,8 +64,8 @@ export interface EmptyFileFacts {
   readonly last: boolean;
   /** Page files lie where this notebook's would, and no other notebook names them. */
   readonly strayPages: boolean;
-  /** This device kept a backup of the notebook, so its file once held one. */
-  readonly backedUp: boolean;
+  /** This device kept a backup of the notebook, so its file once held one; `null`: could not be told. */
+  readonly backedUp: boolean | null;
   /** When each page still in the write-ahead journal was last written on here. */
   readonly journal: readonly number[];
 }
@@ -74,11 +79,19 @@ export interface EmptyFileFacts {
  */
 export function judgeEmptyFile(facts: EmptyFileFacts): "open" | "wait" | "held" {
   if (facts.text.trim() !== "" || !readWhole(facts.text, facts.bytesOnDisk)) return "held";
-  if (facts.strayPages || facts.backedUp) return "held";
+  if (facts.strayPages || facts.backedUp !== false) return "held";
+  // Something was in it, and is gone.
+  if (facts.ctime > 0 && facts.mtime - facts.ctime > MADE_MS) return "held";
   if (facts.journal.some((ts) => ts <= facts.mtime)) return "held";
   if (facts.mtime !== facts.mtimeBefore) return facts.last ? "held" : "wait";
   const quiet = facts.mtime > 0 && facts.now - facts.mtime >= EMPTY_QUIET_MS;
   return quiet || facts.last ? "open" : "wait";
+}
+
+/** How long until the next look: sooner when all it waits for is the file's quiet time. */
+export function nextLookDelay(delay: number, mtime: number, now: number): number {
+  const quietIn = mtime + EMPTY_QUIET_MS - now;
+  return mtime > 0 && quietIn > 0 ? Math.min(delay, quietIn + 50) : delay;
 }
 
 /** Normalize a vault path for case- and Unicode-normalization-insensitive comparison. */

@@ -3,6 +3,7 @@ import {
   EMPTY_QUIET_MS,
   type EmptyFileFacts,
   judgeEmptyFile,
+  nextLookDelay,
   readWhole,
 } from "../../src/model/empty-open";
 
@@ -15,6 +16,7 @@ function facts(over: Partial<EmptyFileFacts> = {}): EmptyFileFacts {
     text: "",
     bytesOnDisk: 0,
     mtime,
+    ctime: mtime,
     mtimeBefore: mtime,
     now: NOW,
     last: false,
@@ -66,6 +68,8 @@ describe("judgeEmptyFile (FineNotes#645)", () => {
     ["text after all", { text: "Prose", bytesOnDisk: 5 }],
     ["page files no notebook names", { strayPages: true }],
     ["a notebook this device backed up", { backedUp: true }],
+    ["one whose backups cannot be looked up", { backedUp: null }],
+    ["a file emptied after it was made", { ctime: NOW - 3_600_000 }],
     ["ink from before the file was emptied", { journal: [NOW - 120_000] }],
     ["the same, beside newer ink", { journal: [NOW - 1000, NOW - 120_000] }],
   ])("keeps holding %s", (_what, over) => {
@@ -73,7 +77,21 @@ describe("judgeEmptyFile (FineNotes#645)", () => {
     expect(judgeEmptyFile(facts({ ...over, last: true }))).toBe("held");
   });
 
+  it("opens a copy older than its own making, or one of unknown age", () => {
+    expect(judgeEmptyFile(facts({ ctime: NOW - 1000 }))).toBe("open");
+    expect(judgeEmptyFile(facts({ ctime: 0 }))).toBe("open");
+  });
+
   it("opens an empty notebook written on here whose ink was never saved", () => {
     expect(judgeEmptyFile(facts({ journal: [NOW - 1000] }))).toBe("open");
+  });
+});
+
+describe("nextLookDelay", () => {
+  it("looks as soon as the file has been quiet long enough, never later than planned", () => {
+    expect(nextLookDelay(10_000, NOW - 9_500, NOW)).toBe(550);
+    expect(nextLookDelay(3000, NOW - 1000, NOW)).toBe(3000);
+    expect(nextLookDelay(3000, NOW - 60_000, NOW)).toBe(3000);
+    expect(nextLookDelay(3000, 0, NOW)).toBe(3000);
   });
 });

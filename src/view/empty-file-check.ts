@@ -8,12 +8,18 @@
 import { type App, type TFile, TFolder } from "obsidian";
 import {
   PAGES_FOLDER,
+  classifyFolderEntry,
   isNotebookId,
   isSharedPagesId,
   notebookIdOfText,
   pagesIdParts,
 } from "../model/device-pages";
-import { emptyOpenRetryDelay, judgeEmptyFile, normalizeVaultPathKey } from "../model/empty-open";
+import {
+  emptyOpenRetryDelay,
+  judgeEmptyFile,
+  nextLookDelay,
+  normalizeVaultPathKey,
+} from "../model/empty-open";
 import type { UnsavedJournalEntry } from "../model/recovery-plan";
 import type { RecoveryStore } from "./recovery-store";
 import { isInkNote } from "./view-routing";
@@ -30,6 +36,15 @@ export interface EmptyFileHost {
   held(): void;
 }
 
+/** An id as `randomId` makes them: what tells a page folder whose files have not come from any other. */
+const MADE_ID = /^[a-z0-9]{8}$/;
+
+/** Whether `folder`, named for the notebook `id`, holds page files or waits for them. */
+function isPageFolder(folder: TFolder, id: string): boolean {
+  if (folder.children.length === 0) return MADE_ID.test(id);
+  return folder.children.some((child) => classifyFolderEntry(child.name) !== null);
+}
+
 /** The ids of the page folders that could be `file`'s: those beside it, and those in a folder for pages. */
 function pageFolderIds(app: App, file: TFile): { beside: Set<string>; shared: Set<string> } {
   const beside = new Set<string>();
@@ -38,13 +53,14 @@ function pageFolderIds(app: App, file: TFile): { beside: Set<string>; shared: Se
     (child) => normalizeVaultPathKey(child.name) === normalizeVaultPathKey(PAGES_FOLDER),
   );
   for (const child of pages instanceof TFolder ? pages.children : []) {
-    if (child instanceof TFolder && child.children.length > 0 && isNotebookId(child.name)) {
+    if (child instanceof TFolder && isNotebookId(child.name) && isPageFolder(child, child.name)) {
       beside.add(child.name);
     }
   }
   for (const folder of app.vault.getAllLoadedFiles()) {
-    if (!(folder instanceof TFolder) || folder.children.length === 0) continue;
-    if (isSharedPagesId(folder.path)) shared.add(pagesIdParts(folder.path).id);
+    if (!(folder instanceof TFolder) || !isSharedPagesId(folder.path)) continue;
+    const { id } = pagesIdParts(folder.path);
+    if (isPageFolder(folder, id)) shared.add(id);
   }
   return { beside, shared };
 }
@@ -55,6 +71,8 @@ export async function hasStrayPages(app: App, file: TFile): Promise<boolean> {
   if (beside.size + shared.size === 0) return false;
   for (const other of app.vault.getMarkdownFiles()) {
     if (other === file || (shared.size === 0 && other.parent !== file.parent)) continue;
+    // A sync tool's second copy of a notebook names the same pages as the notebook it copies.
+    if (/conflict/i.test(other.name)) continue;
     const frontmatter = () => app.metadataCache.getFileCache(other)?.frontmatter;
     if (!isInkNote(other.extension, other.name, frontmatter)) continue;
     let id: string | null = null;
@@ -71,6 +89,23 @@ export async function hasStrayPages(app: App, file: TFile): Promise<boolean> {
   return true;
 }
 
+/** The recovery store may never answer (iPadOS can drop its connection): then it is not known. */
+const EVIDENCE_MS = 800;
+
+type Evidence = Awaited<ReturnType<RecoveryStore["evidenceOf"]>>;
+
+function within(asked: Promise<Evidence>): Promise<Evidence | null> {
+  return new Promise((resolve) => {
+    const timer = window.setTimeout(() => resolve(null), EVIDENCE_MS);
+    void asked
+      .catch(() => null)
+      .then((answer) => {
+        window.clearTimeout(timer);
+        resolve(answer);
+      });
+  });
+}
+
 export class EmptyFileCheck {
   private timer = 0;
   /** Which file's check runs: an answer that comes after another began is dropped. */
@@ -78,7 +113,7 @@ export class EmptyFileCheck {
 
   constructor(
     private readonly app: App,
-    private readonly store: Pick<RecoveryStore, "readJournal" | "listSnapshots">,
+    private readonly store: Pick<RecoveryStore, "evidenceOf">,
     private readonly log: (detail: string) => void,
   ) {}
 
@@ -93,8 +128,9 @@ export class EmptyFileCheck {
       told = true;
     };
     const plan = (attempt: number): void => {
-      const delay = emptyOpenRetryDelay(attempt);
-      if (delay === null) return;
+      const most = emptyOpenRetryDelay(attempt);
+      if (most === null) return;
+      const delay = attempt === 0 ? most : nextLookDelay(most, mtimeBefore, Date.now());
       this.log(`attempt=${attempt + 1} in ${delay}ms`);
       this.timer = window.setTimeout(() => {
         if (current()) void look(attempt);
@@ -106,12 +142,11 @@ export class EmptyFileCheck {
       let journal: readonly UnsavedJournalEntry[] = [];
       let verdict: ReturnType<typeof judgeEmptyFile> = "held";
       try {
-        const [strayPages, snapshots, entries] = await Promise.all([
+        const [strayPages, kept] = await Promise.all([
           hasStrayPages(this.app, file),
-          this.store.listSnapshots(file.path),
-          this.store.readJournal(file.path),
+          within(this.store.evidenceOf(file.path)),
         ]);
-        journal = entries;
+        journal = kept?.journal ?? [];
         // The file itself last, so what is judged is as it is now.
         const stat = await this.app.vault.adapter.stat(file.path);
         text = await this.app.vault.read(file);
@@ -120,11 +155,12 @@ export class EmptyFileCheck {
           text,
           bytesOnDisk: stat?.size ?? -1,
           mtime,
+          ctime: stat?.ctime ?? 0,
           mtimeBefore,
           now: Date.now(),
           last,
           strayPages,
-          backedUp: snapshots.length > 0,
+          backedUp: kept?.backedUp ?? null,
           journal: journal.map((entry) => entry.ts),
         });
         mtimeBefore = mtime;
