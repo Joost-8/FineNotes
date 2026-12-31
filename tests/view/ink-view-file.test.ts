@@ -94,12 +94,16 @@ function fakePlugin(settings: Record<string, unknown> = {}) {
 
 let plugin: ReturnType<typeof fakePlugin>;
 
+/** The views a test opened: a blank one is looked at again later, which ends with the test. */
+const opened: View[] = [];
+
 function openView(bytesOnDisk: number | null = 100, settings: Record<string, unknown> = {}): View {
   plugin = fakePlugin(settings);
   // An empty vault: a path the note holds is found nowhere, nearby or not.
-  // `read`: an empty open is read again a little later, on a slow machine within the test.
+  // `read`: an empty open is read again a little later.
   const app = { vault: { getAbstractFileByPath: () => null, read: () => Promise.resolve("") } };
   const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+  opened.push(view);
   if (bytesOnDisk !== null) {
     (view as unknown as { file: TFile }).file = new TFile("Physics.notebook.md", bytesOnDisk);
   }
@@ -141,6 +145,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const view of opened.splice(0)) {
+    (view as unknown as { syncCtrl: { dispose(): void } }).syncCtrl.dispose();
+  }
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -319,6 +326,183 @@ describe("a load that cannot be trusted", () => {
     const text = notebookFile("About the %%goodobsidian block.\n");
     view.setViewData(text, true);
     expect(inside(view).isProtected()).toBe(false);
+  });
+});
+
+describe("an empty file named like a notebook (FineNotes#645)", () => {
+  /** What the file holds on disk. */
+  const disk = { text: "" };
+
+  /** An empty file made a minute ago, not by FineNotes, open in the view. */
+  function openEmptyFile(kept: { backedUp?: boolean; journal?: object[] } = {}) {
+    vi.useFakeTimers();
+    disk.text = "";
+    const file = new TFile("Jkjk.notebook.md", 0);
+    file.stat.ctime = file.stat.mtime = Date.now() - 60_000;
+    plugin = fakePlugin();
+    const app = {
+      metadataCache: { getFileCache: () => null },
+      vault: {
+        getAbstractFileByPath: () => null,
+        getAllLoadedFiles: () => [file],
+        getMarkdownFiles: () => [file],
+        read: () => Promise.resolve(disk.text),
+        adapter: { stat: () => Promise.resolve(file.stat) },
+      },
+    };
+    const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+    opened.push(view);
+    (view as unknown as { file: TFile }).file = file;
+    const { store } = (view as unknown as { syncCtrl: { store: Record<string, unknown> } })
+      .syncCtrl;
+    store.evidenceOf = () =>
+      Promise.resolve({ backedUp: kept.backedUp ?? false, journal: kept.journal ?? [] });
+    view.setViewData("", true);
+    return view;
+  }
+
+  /** Without `isProtected`'s own notice. */
+  const held = (view: View) => (view as unknown as { guard: { locked: boolean } }).guard.locked;
+
+  it("becomes writable by itself, without a word", async () => {
+    const view = openEmptyFile();
+    expect(held(view)).toBe(true);
+    const saves = inside(view).saveRequests;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(held(view)).toBe(false);
+    expect(notices).toEqual([]);
+    // Nothing is written until the user writes.
+    expect(inside(view).saveRequests).toBe(saves);
+    expectSameNote(view.getViewData(), buildInkFile("", emptyDocument(1024)));
+  });
+
+  it("stays read-only and says so when this device has a backup of it", async () => {
+    const view = openEmptyFile({ backedUp: true });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(held(view)).toBe(true);
+    expect(view.getViewData()).toBe("");
+    expect(notices).toHaveLength(1);
+  });
+
+  /** What Obsidian writes when the view saves, `clear` as when another note is opened. */
+  async function written(view: View, clear: boolean): Promise<string[]> {
+    const out: string[] = [];
+    const proto = Object.getPrototypeOf(InkView.prototype) as { save: () => Promise<void> };
+    const save = vi.spyOn(proto, "save").mockImplementation(function (this: View) {
+      out.push(this.getViewData());
+      return Promise.resolve();
+    });
+    try {
+      const saving = view.save(clear);
+      await vi.advanceTimersByTimeAsync(0);
+      await saving;
+    } finally {
+      save.mockRestore();
+    }
+    return out;
+  }
+
+  function draw(view: View): void {
+    inside(view).doc.pages[0].strokes.push({
+      id: "ours",
+      tool: "pen",
+      color: "#1a1a1a",
+      size: 3,
+      pts: [50, 60, 0.5, 70, 80, 0.5],
+    } as never);
+    view.requestSave();
+  }
+
+  it("is not written by looking at it and leaving", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(held(view)).toBe(false);
+    expect(await written(view, true)).toEqual([]);
+  });
+
+  it("is written once something is on it", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    const [text] = await written(view, true);
+    expect(text).toContain("%%goodobsidian");
+  });
+
+  it("never writes over text that arrived unseen: loads it, and puts the ink on it", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    disk.text = notebookFile();
+    await written(view, true);
+    const strokes = inside(view).doc.pages[0].strokes as { id: string }[];
+    expect(strokes.map((s) => s.id).sort()).toEqual(["ours", "s1"]);
+  });
+
+  it("puts the ink on text that Obsidian reads in", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    view.setViewData(notebookFile(), false);
+    const strokes = inside(view).doc.pages[0].strokes as { id: string }[];
+    expect(strokes.map((s) => s.id).sort()).toEqual(["ours", "s1"]);
+  });
+
+  it("keeps the ink through text that arrives cut short first", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    const whole = notebookFile();
+    view.setViewData(whole.slice(0, whole.length - 12), false);
+    expect(held(view)).toBe(true);
+    view.setViewData(whole, false);
+    const strokes = inside(view).doc.pages[0].strokes as { id: string }[];
+    expect(strokes.map((s) => s.id).sort()).toEqual(["ours", "s1"]);
+  });
+
+  it("leaves nothing behind for the next notebook in the tab", async () => {
+    const { devicePagesNotebookText } = await import("../../src/model/device-pages-writer");
+    const doc = parseInkFile(notebookFile(), 1024).doc!;
+    doc.pages.push(blankPage("p2"));
+    const pages = devicePagesNotebookText("Prose", doc, "aaaa1111");
+    const other = new TFile("Physics.notebook.md", pages.length);
+    const view = openEmptyFile();
+    const empty = (view as unknown as { file: TFile }).file;
+    const show = async (file: TFile, text: string, wait: number) => {
+      (view as unknown as { file: TFile }).file = file;
+      view.setViewData(text, true);
+      await vi.advanceTimersByTimeAsync(wait);
+    };
+    const shown = () => inside(view).doc.pages.map((p) => p.strokes.length);
+    // Physics, then the empty file, written on while its own text arrives unseen, and back.
+    await show(other, pages, 100);
+    expect(shown()).toEqual([1, 0]);
+    await show(empty, "", 1000);
+    draw(view);
+    disk.text = devicePagesNotebookText("Prose", doc, "bbbb2222");
+    expect(await written(view, true)).toEqual([]);
+    const saves = inside(view).saveRequests;
+    await show(other, pages, 100);
+    expect(shown()).toEqual([1, 0]);
+    expect(inside(view).saveRequests).toBe(saves);
+  });
+
+  it("writes nothing while the disk cannot be told to be empty", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    (view as unknown as { file: TFile }).file.stat.size = 530;
+    expect(await written(view, true)).toEqual([]);
+  });
+
+  it("brings back ink written on it that was never saved, and saves it", async () => {
+    const { storedPage } = await import("../../src/model/serialize");
+    const page = parseInkFile(notebookFile(), 1024).doc!.pages[0];
+    const payload = JSON.stringify({ pages: [storedPage(page)] });
+    const view = openEmptyFile({ journal: [{ pageId: page.id, payload, ts: Date.now() }] });
+    const saves = inside(view).saveRequests;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(inside(view).doc.pages.map((p) => p.strokes.length)).toEqual([1]);
+    expect(inside(view).saveRequests).toBeGreaterThan(saves);
   });
 });
 
@@ -1045,6 +1229,7 @@ describe("a notebook kept as one file per page per device (#274)", () => {
       saveLocalStorage: () => undefined,
     };
     const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+    opened.push(view);
     (view as unknown as { file: TFile }).file = new TFile(path, 100);
     return view;
   }

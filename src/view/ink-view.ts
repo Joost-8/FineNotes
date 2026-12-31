@@ -90,6 +90,8 @@ import { isPageProtectedBySync } from "../model/device-pages-hold";
 import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
 import { SyncController } from "./sync-controller";
 import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
+import { readWhole } from "../model/empty-open";
+import { type UnsavedJournalEntry, journalOf } from "../model/recovery-plan";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
 import {
   DevicePagesSession,
@@ -836,6 +838,12 @@ export class InkView extends TextFileView {
   private noteBody = "";
   /** Whether the note may be saved over: never while a read is held. */
   private readonly guard = new LoadGuard();
+  /** An empty file opened as a new notebook that this view has not written yet (#645). */
+  private released: TFile | null = null;
+  /** Ink written on it whose own text arrived meanwhile, until that has loaded whole. */
+  private carry: { file: TFile; pages: UnsavedJournalEntry[] } | null = null;
+  /** The file last loaded: what is unsaved is about this one. */
+  private loadedFile: TFile | null = null;
   /** Texts this view loaded or wrote lately: a read of one holds nothing new (FineNotes#273). */
   private readonly ownTexts = new OwnTexts(16);
   /** The file's text as this view last loaded or wrote it; `null` when not known. */
@@ -1372,7 +1380,38 @@ export class InkView extends TextFileView {
     this.plugin.startup.timed(`notebook loaded, ${kb} KB`, performance.now() - began);
   }
 
-  private loadViewData(data: string, reread = false): void {
+  /**
+   * A load; `empty` when a blank file was looked at again and is simply empty
+   * (`empty-file-check.ts`). When its text arrives after all, ink written on
+   * the empty notebook goes onto it: here for one file, and through the
+   * journal for page files, which are read later (`recoverJournalOnOpen`).
+   */
+  private loadViewData(data: string, reread = false, empty = false): void {
+    if (this.released && (this.released !== this.file || data.trim() !== "")) {
+      if (this.released === this.file && this.unsaved) {
+        this.syncCtrl.flushJournalNow(this.file.path, this.doc);
+        this.carry = { file: this.file, pages: journalOf(this.doc) };
+      }
+      this.released = null;
+    }
+    if (this.file !== this.loadedFile) this.forgetUnsaved();
+    this.loadedFile = this.file;
+    this.readViewData(data, reread, empty);
+    // Cut short, it is held: the ink waits for the whole text.
+    if (this.guard.locked) return;
+    const carry = this.carry?.file === this.file ? this.carry.pages : [];
+    this.carry = null;
+    if (!this.devicePages) this.addJournalled(carry);
+  }
+
+  /** Another notebook comes: nothing unsaved in the last one may be taken for a change to it. */
+  private forgetUnsaved(): void {
+    this.unsaved = false;
+    this.changedPages = new Set();
+    if (this.syncCtrl) this.syncCtrl.lastCleanDoc = null;
+  }
+
+  private readViewData(data: string, reread: boolean, empty: boolean): void {
     const sameFile = this.file !== null && this.file.path === this.loadedPath;
     const again = reread && sameFile && !this.guard.locked;
     const own = again && this.ownTexts.has(data);
@@ -1401,25 +1440,28 @@ export class InkView extends TextFileView {
     const ctime = this.file?.stat.ctime ?? 0;
     const held = this.guard.admit({
       text: data,
-      bytesOnDisk: this.file?.stat.size ?? 0,
+      bytesOnDisk: empty ? 0 : (this.file?.stat.size ?? 0),
       decoded: doc !== null || pageFolder !== null,
       justCreated:
-        data.length === 0 && (this.file === null || ctime === 0 || Date.now() - ctime < 5000),
+        empty ||
+        (data.length === 0 && (this.file === null || ctime === 0 || Date.now() - ctime < 5000)),
     });
     const f = this.file;
-    this.syncCtrl?.retryEmptyFile(
-      held,
-      f,
-      () => this.file?.path === f?.path && this.guard.locked,
-      (fresh) => this.loadViewData(fresh, true),
-    );
+    // A file with nothing in it may just be new: said only once the check finds otherwise (#645).
+    const checking = held === "empty-read" && f !== null && readWhole(data, f.stat.size);
+    this.syncCtrl?.checkEmptyFile(held, f, {
+      waiting: () => this.file === f && this.guard.locked,
+      arrived: (fresh) => this.loadViewData(fresh, true),
+      empty: (fresh, journal) => this.openEmpty(fresh, journal),
+      held: () => checking && new Notice(t("view.notice.heldLoad"), 10000),
+    });
     let moveFrom: NonNullable<typeof this.pendingMove> | null = null;
     if (!pageFolder && doc && !held && payload !== undefined && !doc.practice) {
       const clock = new DotClock(deviceIdOf(this.app));
       clock.raise(idsIn(doc));
       moveFrom = { payload, clock, writer: DevicePagesWriter.fresh(clock.device, clock, doc) };
     }
-    if (held) {
+    if (held && !checking) {
       const newer = payload !== undefined && needsNewerReader(payload);
       new Notice(newer ? t("view.notice.newerFormat") : t("view.notice.heldLoad"), 10000);
     }
@@ -1498,6 +1540,59 @@ export class InkView extends TextFileView {
     this.scheduleDeviceReading(DEVICE_READ_OPEN_MS);
     window.clearTimeout(this.pdfIndexTimer);
     this.pdfIndexTimer = window.setTimeout(() => void this.indexPdfText(), PDF_INDEX_DELAY_MS);
+  }
+
+  /** An empty file as the new notebook it is, with ink written on it before that never got saved. */
+  private openEmpty(text: string, journal: readonly UnsavedJournalEntry[]): void {
+    this.loadViewData(text, true, true);
+    this.forgetUnsaved();
+    this.released = this.file;
+    // Ids nothing else has, on this device either (counted on from the time): should
+    // the text of a notebook arrive after all, both keep their ink.
+    const from = Math.floor(Date.now() / 1000);
+    attachDotClock(this.doc, new DotClock(deviceIdOf(this.app), from));
+    this.addJournalled(journal);
+  }
+
+  /** Whether an empty file opened as a notebook may be written now: edited, and still empty on disk. */
+  private async mayWriteReleased(): Promise<boolean> {
+    const file = this.released;
+    if (!file || file !== this.file) return true;
+    if (!this.unsaved) return false;
+    let text: string;
+    try {
+      text = await this.app.vault.read(file);
+      const stat = await this.app.vault.adapter.stat(file.path);
+      if (text.trim() === "" && !readWhole(text, stat?.size ?? -1)) throw new Error("not whole");
+    } catch {
+      // Not to be told now: the ink is in the journal, and the save is asked for again.
+      if (this.released === file) this.saveRequest();
+      return false;
+    }
+    // Written or loaded meanwhile, by another save or a read.
+    if (this.released !== file) return this.file === file;
+    if (text.trim() !== "") {
+      this.loadViewData(text, true);
+      // One file: with this view's ink on it now. Page files take that ink once they are read.
+      return !this.devicePages && this.unsaved;
+    }
+    this.released = null;
+    return true;
+  }
+
+  /** Puts journalled ink that the notebook lacks on it, and saves it. */
+  private addJournalled(journal: readonly UnsavedJournalEntry[]): void {
+    if (journal.length === 0) return;
+    const clock = dotClockOf(this.doc);
+    const found = this.syncCtrl.mergeJournal(this.doc, journal, this.settings.paperWidth);
+    if (found.recoveredPages.length === 0) return;
+    this.doc = found.doc;
+    if (clock) {
+      clock.raise(idsIn(this.doc));
+      attachDotClock(this.doc, clock);
+    }
+    this.requestSaveOf(found.recoveredPages);
+    if (this.mounted) this.showDocument();
   }
 
   /** The page folder of a notebook kept as one file per page per device, or `null` without an id. */
@@ -1635,6 +1730,8 @@ export class InkView extends TextFileView {
         legacyPayload(this.doc, id),
         pagesFolderFor(this.app, path, id),
         deviceIdOf(this.app),
+        null,
+        dotClockOf(this.doc) ?? null,
       );
       session.startFresh(this.doc, this.doc);
     }
@@ -1942,6 +2039,7 @@ export class InkView extends TextFileView {
    * result would be older.
    */
   private async saveNow(clear?: boolean, now = false): Promise<void> {
+    if (this.released && !(await this.mayWriteReleased())) return;
     this.unsaved = false;
     this.writeHold.saved();
     // One file per page per device (#274): a notebook moves there at its first save.

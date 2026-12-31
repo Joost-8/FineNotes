@@ -5,7 +5,7 @@
  * - editGeneration tracking & non-destructive reload merge (`session-merge.ts`)
  * - out-of-vault WAL journal & rolling snapshots (`recovery-store.ts`)
  * - 50-event privacy-safe diagnostics ring (`sync-diagnostics.ts`)
- * - 0-byte initial-open retry backoff (`empty-open.ts`)
+ * - looking again at a blank file held on open (`empty-file-check.ts`)
  *
  * Keeps `src/view/ink-view.ts` under its line cap with minimal wiring.
  */
@@ -14,11 +14,11 @@ import { type App, Notice, Platform, type TFile } from "obsidian";
 import type { InkDocument } from "../model/document";
 import type { DevicePagesLoad } from "../model/device-pages";
 import type { SyncHoldState } from "../model/device-pages-hold";
-import { emptyOpenRetryDelay } from "../model/empty-open";
-import { mergeJournalIntoDocument } from "../model/recovery-plan";
+import { type UnsavedJournalEntry, mergeJournalIntoDocument } from "../model/recovery-plan";
 import { mergeUnsavedOntoLoad } from "../model/session-merge";
 import { SyncEventRing, type SyncEventKind, buildSyncDiagnostics } from "../model/sync-diagnostics";
 import { buildInkFile } from "../model/serialize";
+import { EmptyFileCheck, type EmptyFileHost } from "./empty-file-check";
 import { RecoveryModal } from "./recovery-modal";
 import { RecoveryStore } from "./recovery-store";
 import { type SyncPopoverActions, SyncStatusControl } from "./sync-status-popover";
@@ -32,13 +32,15 @@ export class SyncController {
   lastCleanDoc: InkDocument | null = null;
   private journalTimer = 0;
   private pendingJournalPages = new Set<string>();
-  private emptyRetryTimer = 0;
-  private emptyRetryAttempt = 0;
+  private readonly emptyCheck: EmptyFileCheck;
   private statusControl: SyncStatusControl | null = null;
 
   constructor(private readonly app: App) {
     const vaultName = typeof app.vault?.getName === "function" ? app.vault.getName() : "default";
     this.store = new RecoveryStore(vaultName);
+    this.emptyCheck = new EmptyFileCheck(app, this.store, (detail) =>
+      this.log("retry-empty", detail),
+    );
   }
 
   log(kind: SyncEventKind, detail?: string, ms?: number): void {
@@ -110,51 +112,31 @@ export class SyncController {
   ): Promise<{ doc: InkDocument; recoveredStrokes: number; recoveredPages: string[] }> {
     const entries = await this.store.readJournal(notebookKey);
     if (entries.length === 0) return { doc, recoveredStrokes: 0, recoveredPages: [] };
+    const merged = this.mergeJournal(doc, entries, paperWidth);
+    if (merged.recoveredPages.length === 0) await this.store.clearJournal(notebookKey);
+    return merged;
+  }
+
+  /** `doc` with what the journal's `entries` have and it lacks, and a word about it. */
+  mergeJournal(
+    doc: InkDocument,
+    entries: readonly UnsavedJournalEntry[],
+    paperWidth: number,
+  ): { doc: InkDocument; recoveredStrokes: number; recoveredPages: string[] } {
     const merged = mergeJournalIntoDocument(doc, entries, paperWidth);
     if (merged.recoveredStrokes > 0) {
       this.log("recovery-hit", `${merged.recoveredStrokes} strokes`);
       new Notice(`Recovered ${merged.recoveredStrokes} unsaved strokes from local backup.`, 8000);
     } else if (merged.recoveredPages.length > 0) {
       this.log("recovery-hit", `${merged.recoveredPages.length} pages`);
-    } else {
-      await this.store.clearJournal(notebookKey);
     }
     return merged;
   }
 
-  retryEmptyFile(
-    held: string | null,
-    file: TFile | null,
-    isStillLocked: () => boolean,
-    onFresh: (text: string) => void,
-  ): void {
-    if (held !== "empty-read" || !file) {
-      this.resetEmptyOpenRetry();
-      return;
-    }
-    this.scheduleEmptyOpenRetry(() => {
-      if (!isStillLocked()) return;
-      void this.app.vault.read(file).then((fresh) => {
-        if (fresh.trim() !== "" && isStillLocked()) onFresh(fresh);
-      });
-    });
-  }
-
-  scheduleEmptyOpenRetry(retry: () => void): void {
-    const delay = emptyOpenRetryDelay(this.emptyRetryAttempt++);
-    if (delay === null) return;
-    window.clearTimeout(this.emptyRetryTimer);
-    this.log("retry-empty", `attempt=${this.emptyRetryAttempt} in ${delay}ms`);
-    this.emptyRetryTimer = window.setTimeout(() => {
-      this.emptyRetryTimer = 0;
-      retry();
-    }, delay);
-  }
-
-  resetEmptyOpenRetry(): void {
-    window.clearTimeout(this.emptyRetryTimer);
-    this.emptyRetryTimer = 0;
-    this.emptyRetryAttempt = 0;
+  /** A load was judged: a blank one that is held is looked at again, any other ends that. */
+  checkEmptyFile(held: string | null, file: TFile | null, host: EmptyFileHost): void {
+    if (held === "empty-read" && file) this.emptyCheck.start(file, host);
+    else this.emptyCheck.stop();
   }
 
   async copyDiagnostics(opts: {
@@ -238,9 +220,8 @@ export class SyncController {
 
   dispose(): void {
     window.clearTimeout(this.journalTimer);
-    window.clearTimeout(this.emptyRetryTimer);
+    this.emptyCheck.stop();
     this.journalTimer = 0;
-    this.emptyRetryTimer = 0;
     this.statusControl?.close();
   }
 }
