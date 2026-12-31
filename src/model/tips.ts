@@ -355,6 +355,23 @@ export const TIP_COLLECTIONS: readonly TipCollection[] = TIP_SECTIONS.flatMap((s
 /** Newest first. Every release with something to show adds an entry. */
 export const RELEASE_HIGHLIGHTS: readonly ReleaseHighlights[] = [
   {
+    version: "3.3.1",
+    tips: [
+      tip("shapeContent", "shapeContent"),
+      tip("flashcards", "flashcards"),
+      tip("askWord", "askWord"),
+      tip("homeAsk", "homeAsk"),
+      tip("putInOrder", "putInOrder"),
+      tip("lassoPages", "lassoPages"),
+      tip("commentCard", "commentCard"),
+      tip("cornerSize", "cornerSize"),
+      tip("recentTab", "recentTab"),
+      tip("twoPages", "twoPages"),
+      tip("playGif", "playGif"),
+      tip("tableFill", "tableFill"),
+    ],
+  },
+  {
     version: "3.3.0",
     tips: [
       tip("flashcards", "flashcards"),
