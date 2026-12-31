@@ -32,6 +32,8 @@ function surface() {
     doc,
     history,
     callbacks: {},
+    toolState: {},
+    boardLayers: { editable: () => true },
     selection: null,
     strokeIndex: { refreshPages: vi.fn() },
     syncTextBoxes: vi.fn(),

@@ -92,7 +92,7 @@ describe("writePngToClipboard", () => {
     const onPasteImage = vi.fn();
     const surface = Object.assign(Object.create(InkSurface.prototype) as object, {
       liveSelection: () => ({ strokes: [{ id: "s1" }], images: [], textBoxes: [] }),
-      withShapeLabels: (group: unknown) => group,
+      withContent: (group: unknown) => group,
       groupBounds: () => ({ minX: 0, minY: 0, maxX: 1, maxY: 1 }),
       syncActionBar: () => undefined,
       callbacks: { onPasteImage },

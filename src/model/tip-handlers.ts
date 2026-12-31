@@ -73,6 +73,7 @@ export const TIP_HANDLERS = {
   pinchSelection: [`${SURFACE}#stepGroupTurn`],
   turnKnob: [`${SURFACE}#knobGrabbed`],
   lassoFilter: [`${TOOLBAR}#renderLassoOptions`],
+  shapeContent: [`${SURFACE}#withContent`, "src/canvas/shape-content.ts#withShapeContent"],
   copyStyle: [`${SURFACE}#copyStyle`, `${SURFACE}#paintAlong`],
   oneItem: [`${SURFACE}#pickStart`],
   lassoTray: [`${SURFACE}#groupActions`],

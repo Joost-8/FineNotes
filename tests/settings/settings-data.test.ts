@@ -81,6 +81,7 @@ const FRESH_INSTALL = {
     textBoxes: true,
     tables: true,
     graphs: true,
+    shapeContent: true,
   },
   beautifyNeatness: 0.5,
   lassoTouches: true,

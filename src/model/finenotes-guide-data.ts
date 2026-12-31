@@ -1014,6 +1014,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     feature: "lassoFilter",
   },
   {
+    id: "shapeContent",
+    area: "toolbar",
+    title: "Shapes move with their content",
+    words:
+      "move shape with content, group, box around text, shape leaves writing behind, move only the outline, delete box keep writing, contents of a shape",
+    what: "On (the default), a closed shape selected by itself takes along the ink and text boxes written inside it when it is moved, resized, turned, copied, duplicated or deleted. Off, only the shape goes, with text typed in the shape itself. What the lasso's other switches leave out stays behind too. A lasso round everything takes everything either way.",
+    where: "Toolbar › Lasso › tap it again › Shapes move with their content, the last switch.",
+    settings: ["lassoFilter"],
+    feature: "shapeContent",
+  },
+  {
     id: "textTool",
     area: "toolbar",
     title: "Text tool",

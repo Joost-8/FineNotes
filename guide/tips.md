@@ -222,6 +222,12 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 - **What:** Tap the lasso again and switch off Handwriting, Images, Shapes or Text boxes to skip them.
 - **In the guide:** `lassoFilter`
 
+### Move a shape with its content
+
+- **Id:** `shapeContent`
+- **What:** Drag a closed shape with the lasso, and what you wrote inside goes along. The lasso's options turn that off.
+- **In the guide:** `shapeContent`
+
 ### Copy a pen's look
 
 - **Id:** `copyStyle`
