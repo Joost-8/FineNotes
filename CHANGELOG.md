@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A pen on a Windows pen display writes in a Handwrite here block instead of scrolling the note** (#644). A downward stroke broke off and the note moved under it. Fingers still scroll the note over the block.
+
 ## [3.3.0] - 2026-12-30
 
 ### Added

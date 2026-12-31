@@ -333,6 +333,7 @@ export default defineConfig({
         "src/devices/**",
         "src/api/**",
         "src/input/stylus-touch.ts",
+        "src/input/pen-scroll.ts",
         "src/input/pen-modifiers.ts",
         "src/input/command-key.ts",
         "src/input/last-pointer.ts",
