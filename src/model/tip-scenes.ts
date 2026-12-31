@@ -2199,6 +2199,19 @@ const SCENES = {
         ),
       ),
     ),
+  shapeContent: () =>
+    sc(
+      0.72,
+      ruledPaper(),
+      group(
+        { x: movedTo(136, 0.3, 0.7), y: movedTo(28, 0.3, 0.7) },
+        frame(34, 40, 116, 76, "red", 2),
+        word(52, 72, 76, 48, 13),
+        word(52, 98, 54, 21, 13),
+        group({ opacity: shownFrom(0.2) }, selection(28, 34, 128, 88)),
+      ),
+      taps(34, 78, [0.14]),
+    ),
   lassoFilter: () =>
     sc(
       0.76,

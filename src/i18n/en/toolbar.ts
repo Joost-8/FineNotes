@@ -161,6 +161,8 @@ export const toolbar = {
   "toolbar.lasso.filter.textBoxes": "Text boxes",
   "toolbar.lasso.filter.tables": "Tables",
   "toolbar.lasso.filter.graphs": "Graphs",
+  "toolbar.lasso.shapeContent": "Shapes move with their content",
+  "toolbar.lasso.shapeContentHint": "Also when you copy or delete a shape.",
   "toolbar.shape.auto": "Auto-shape: draw any shape and it snaps clean",
   "toolbar.shape.rect": "Square",
   "toolbar.shape.ellipse": "Circle",

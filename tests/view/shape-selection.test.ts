@@ -5,7 +5,8 @@ import { History } from "../../src/model/history";
 vi.mock("obsidian", () => import("./fake-obsidian"));
 const { InkSurface } = await import("../../src/view/ink-surface");
 
-function fixture() {
+/** `on`: the lasso's "Shapes move with their content" (FineNotes#643). */
+function fixture(on = false) {
   const doc = emptyDocument();
   const page = doc.pages[0];
   const rect: Stroke = {
@@ -49,7 +50,7 @@ function fixture() {
     toolState: {
       tool: "select",
       lassoMode: "rect",
-      lassoFilter: { handwriting: false, textBoxes: false },
+      lassoFilter: { handwriting: on, textBoxes: on, shapeContent: on },
     },
     select: (pageId: string, elements: object): void => {
       Object.assign(s, { selection: { pageId, ...elements } });
@@ -60,6 +61,12 @@ function fixture() {
     deselectImage: vi.fn(),
     groupBounds: () => ({ minX: 0, minY: 0, maxX: 300, maxY: 200 }),
     boxForPage: () => null,
+    boardLayers: { editable: () => true },
+    textBoxInputs: new Map(),
+    textBoxCoverOf: (_page: string, box: { x: number; y: number; w: number }) => ({
+      ...box,
+      h: 20,
+    }),
     startPress: vi.fn(),
     clearSelection: (): void => {
       Object.assign(s, { selection: null });
@@ -75,7 +82,7 @@ function fixture() {
   return { s, run, doc, page, history, selection, ink, rect, inner, text, label };
 }
 
-describe("a shape selected on its own", () => {
+describe("a shape selected on its own, its content left behind", () => {
   it("drags only the outline and its attached label with One item", () => {
     const { s, run, rect, label } = fixture();
     s.toolState.lassoMode = "single";
@@ -106,5 +113,51 @@ describe("a shape selected on its own", () => {
     expect(page.strokes[4].pts).toEqual(ink.pts);
     expect(page.strokes).toContain(inner);
     expect(page.textBoxes[2].text).toBe(text.text);
+  });
+});
+
+describe("a shape selected on its own, its content with it", () => {
+  it("drags what is written in it, and stays the one thing selected", () => {
+    const { s, run, rect, ink, inner, text, label } = fixture(true);
+    s.toolState.lassoMode = "single";
+    run("pickStart", { index: 0 }, { x: 0, y: 40 });
+    expect(s).toMatchObject({
+      groupDrag: {
+        own: { strokes: [rect], textBoxes: [] },
+        selection: { strokes: [rect, ink, inner], textBoxes: [text, label] },
+      },
+    });
+  });
+  it("is deleted with its content, and one undo brings all of it back in its place", () => {
+    const { run, doc, page, history } = fixture(true);
+    const before = structuredClone(page);
+    run("tapSelect", { index: 0 }, { x: 0, y: 40 }, 4);
+    expect(run("removeSelection", "Delete")).toBe(true);
+    expect(page.strokes).toEqual([]);
+    expect(page.textBoxes).toEqual([]);
+    history.undo(doc);
+    expect(page).toEqual(before);
+    expect(history.done).toHaveLength(0);
+  });
+  it("is copied with its content, which the copy carries and the original keeps", () => {
+    const { run, page, selection } = fixture(true);
+    const copy = run("copyInPlace", selection) as Record<"own" | "all", typeof selection>;
+    expect(page.strokes).toHaveLength(6);
+    expect(page.textBoxes).toHaveLength(4);
+    expect(copy.own.strokes).toEqual([page.strokes[3]]);
+    expect(copy.own.textBoxes).toEqual([]);
+    expect(copy.all.strokes).toEqual(page.strokes.slice(3));
+    expect(copy.all.textBoxes).toEqual(page.textBoxes.slice(2));
+    const ids = (sel: unknown): string[] =>
+      (run("withContent", sel) as typeof selection).strokes.map((stroke) => stroke.id);
+    expect(ids(copy.own).sort()).toEqual(copy.all.strokes.map((stroke) => stroke.id).sort());
+    expect(ids(selection).sort()).toEqual(["s1", "s2", "s3"]);
+  });
+  it("takes all of a lasso round everything, once", () => {
+    const { run, page, selection } = fixture(true);
+    const all = { ...selection, strokes: [...page.strokes], textBoxes: [...page.textBoxes] };
+    run("copyInPlace", all);
+    expect(page.strokes).toHaveLength(6);
+    expect(page.textBoxes).toHaveLength(4);
   });
 });

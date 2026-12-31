@@ -119,6 +119,7 @@ export const TIP_SECTIONS: readonly TipSection[] = [
           tip("pinchSelection", "pinchSelection"),
           tip("turnKnob", "turnKnob"),
           tip("lassoFilter", "lassoFilter"),
+          tip("shapeContent", "shapeContent"),
           tip("copyStyle", "copyStyle"),
           tip("oneItem", "oneItem"),
           tip("lassoTray", "lassoTray"),

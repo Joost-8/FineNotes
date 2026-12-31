@@ -233,6 +233,7 @@ export default defineConfig({
         "src/canvas/lasso.ts",
         "src/canvas/selection-turn.ts",
         "src/canvas/joined-homes.ts",
+        "src/canvas/shape-content.ts",
         "src/canvas/spread-selection.ts",
         "src/canvas/shape-frame.ts",
         "src/model/pen-put-away.ts",

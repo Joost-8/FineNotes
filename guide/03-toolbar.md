@@ -329,6 +329,15 @@ Part of FineNotes' guide (see `README.md` here): what Ask AI looks up to answer 
 - **Settings:** `lassoFilter`
 - **Tip:** `lassoFilter`
 
+### Shapes move with their content
+
+- **Id:** `shapeContent`
+- **What:** On (the default), a closed shape selected by itself takes along the ink and text boxes written inside it when it is moved, resized, turned, copied, duplicated or deleted. Off, only the shape goes, with text typed in the shape itself. What the lasso's other switches leave out stays behind too. A lasso round everything takes everything either way.
+- **Where:** Toolbar › Lasso › tap it again › Shapes move with their content, the last switch.
+- **Words:** move shape with content, group, box around text, shape leaves writing behind, move only the outline, delete box keep writing, contents of a shape
+- **Settings:** `lassoFilter`
+- **Tip:** `shapeContent`
+
 ### Text tool
 
 - **Id:** `textTool`

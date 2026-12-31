@@ -102,6 +102,8 @@ export interface LassoFilter {
   tables: boolean;
   /** Graph elements from the calculator. */
   graphs: boolean;
+  /** Not a kind: a shape picked up brings along what is written in it (`shape-content.ts`). */
+  shapeContent: boolean;
 }
 
 export const LASSO_FILTER_KEYS: readonly (keyof LassoFilter)[] = [
@@ -112,6 +114,7 @@ export const LASSO_FILTER_KEYS: readonly (keyof LassoFilter)[] = [
   "textBoxes",
   "tables",
   "graphs",
+  "shapeContent",
 ];
 
 /** Everything on, as GoodNotes ships it. */
@@ -123,6 +126,7 @@ export const DEFAULT_LASSO_FILTER: Readonly<LassoFilter> = {
   textBoxes: true,
   tables: true,
   graphs: true,
+  shapeContent: true,
 };
 
 /**

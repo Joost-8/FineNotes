@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Changed
+
+- **Shapes move with their content again** (#643). Pick up a closed shape and what is written inside it goes along, handwriting and text boxes: when you move, resize, turn, copy, duplicate or delete it. To move or delete only the outline, as since 3.2.0, tap the lasso again and switch off Shapes move with their content.
+
 ## [3.3.0] - 2026-12-30
 
 ### Added

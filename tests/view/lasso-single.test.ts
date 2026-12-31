@@ -24,6 +24,7 @@ function surface(hit: boolean) {
     picking: null,
     activePage: 0,
     callbacks: {},
+    withContent: (sel: unknown) => sel,
     tapSelect: vi.fn(),
     liveSelection: vi.fn(() => (hit ? selection : null)),
     groupBounds: vi.fn(() => ({ minX: 0, minY: 0, maxX: 10, maxY: 10 })),

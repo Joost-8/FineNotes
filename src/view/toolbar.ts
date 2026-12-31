@@ -618,6 +618,7 @@ const LASSO_FILTER_ICONS: Record<(typeof LASSO_FILTER_KEYS)[number], string> = {
   textBoxes: "type",
   tables: "table",
   graphs: "chart-spline",
+  shapeContent: "square-dot",
 };
 
 const LASSO_MODE_LABELS: Record<LassoMode, string> = {
@@ -673,6 +674,9 @@ const LASSO_FILTER_LABELS: Record<keyof LassoFilter, string> = {
   },
   get graphs() {
     return t("toolbar.lasso.filter.graphs");
+  },
+  get shapeContent() {
+    return t("toolbar.lasso.shapeContent");
   },
 };
 
@@ -5398,6 +5402,7 @@ export class Toolbar {
         this.popoverRender?.();
       });
     }
+    body.createDiv({ cls: "goodobsidian-popover-hint", text: t("toolbar.lasso.shapeContentHint") });
   }
 
   /**
