@@ -76,6 +76,7 @@ import {
   inlineWidthIsLocked,
 } from "./inline-surface-model";
 import { InkSurface } from "./ink-surface";
+import { guardPenScroll } from "./pen-scroll-guard";
 import { toolStateFrom } from "./ink-view";
 import { SavedPenModal } from "./saved-pen-modal";
 import { type GuideBinding, bindWritingGuides } from "./writing-guides";
@@ -513,6 +514,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
     // Stage hosting FineNotes' real InkSurface
     const stage = overlay.createDiv({ cls: "goodobsidian-inline-stage" });
     this.stageEl = stage;
+    this.cleanups.push(guardPenScroll(stage, () => this.fingerScrolls()));
     this.syncStageAspect();
     let lastOverlayW = overlay.clientWidth;
     const ro = sizeObserver(overlay, () => {
@@ -866,7 +868,7 @@ export class EmbedInlineEditor implements InlineEditorHandle {
           return this.maybeGrowHeight(y, buffer);
         },
         // Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note.
-        fingerScrollsHost: () => inlineFingerScrollsHost(plugin.fingerDrawing, this.inlineZoomPan),
+        fingerScrollsHost: () => this.fingerScrolls(),
         onPen: (down) => {
           const now = performance.now();
           if (down) this.hold.penDown(now);
@@ -1016,10 +1018,11 @@ export class EmbedInlineEditor implements InlineEditorHandle {
 
   /** Unless drawing with a finger or zoomed/panning in place, a finger scrolls the note across the block. */
   private syncFingerScroll(): void {
-    this.stageEl?.toggleClass(
-      "is-finger-scroll",
-      inlineFingerScrollsHost(this.req.plugin.fingerDrawing, this.inlineZoomPan),
-    );
+    this.stageEl?.toggleClass("is-finger-scroll", this.fingerScrolls());
+  }
+
+  private fingerScrolls(): boolean {
+    return inlineFingerScrollsHost(this.req.plugin.fingerDrawing, this.inlineZoomPan);
   }
 
   private isTransparent(): boolean {
