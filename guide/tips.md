@@ -225,7 +225,7 @@ A tip no guide entry links is still found by `finenotes_help`, by its own words.
 ### Move a shape with its content
 
 - **Id:** `shapeContent`
-- **What:** Tap a closed shape with the lasso and drag it: what you wrote inside goes along. The lasso's options can switch that off.
+- **What:** Drag a closed shape with the lasso, and what you wrote inside goes along. The lasso's options turn that off.
 - **In the guide:** `shapeContent`
 
 ### Copy a pen's look

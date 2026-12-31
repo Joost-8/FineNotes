@@ -137,7 +137,7 @@ describe("a shape selected on its own, its content with it", () => {
     expect(page.textBoxes).toEqual([]);
     history.undo(doc);
     expect(page).toEqual(before);
-    expect(history.done).toHaveLength(0);
+    expect(history.canUndo()).toBe(false);
   });
   it("is copied with its content, which the copy carries and the original keeps", () => {
     const { run, page, selection } = fixture(true);

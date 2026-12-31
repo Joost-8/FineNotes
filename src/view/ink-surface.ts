@@ -20044,7 +20044,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     // Drawn where the finger had already carried it.
     if (held.lifted) {
       this.groupDrag = drag;
-      this.liftSelection(drag, box);
+      this.liftSelection(drag);
       this.renderGroupDraft();
       this.syncImageOverlay();
     }
@@ -20061,7 +20061,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (!grip.state.engaged) return;
     grip.motion = fingerTurnMotion(grip.state, (raw) => grip.snap.turn(raw));
     if (!drag.lifted) {
-      this.liftSelection(drag, box);
+      this.liftSelection(drag);
       this.syncImageOverlay();
     }
     this.renderGroupDraft();
@@ -20285,7 +20285,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
       };
       if (this.edgeSpeed(drag.screen).some((v) => v !== 0)) this.requestFrame();
     }
-    if (!drag.lifted) this.liftSelection(drag, box);
+    if (!drag.lifted) this.liftSelection(drag);
     // Drawn once a frame, however many samples the pen or finger sends.
     drag.placeBox = box;
     this.requestFrame();
@@ -20469,7 +20469,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
    * the wet layer instead; the tiles under them are rasterised once without
    * them, rather than on every frame of the drag.
    */
-  private liftSelection(drag: GroupDrag, box: PageBox): void {
+  private liftSelection(drag: GroupDrag): void {
     drag.lifted = true;
     const parts = partsOf(drag.selection);
     for (const part of parts) this.settleDraggedNoteText(part.pageId, noteIdsOf(part.images));

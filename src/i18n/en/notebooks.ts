@@ -1523,7 +1523,7 @@ export const notebooks = {
     "Tap the lasso again and switch off Handwriting, Images, Shapes or Text boxes to skip them.",
   "notebooks.tips.shapeContent.title": "Move a shape with its content",
   "notebooks.tips.shapeContent.body":
-    "Tap a closed shape with the lasso and drag it: what you wrote inside goes along. The lasso's options can switch that off.",
+    "Drag a closed shape with the lasso, and what you wrote inside goes along. The lasso's options turn that off.",
   "notebooks.tips.widthMm.title": "Exact pen width",
   "notebooks.tips.widthMm.body":
     "The chevron after the pen widths has ten to slide through. Type a number such as 4.5 for one in between.",
