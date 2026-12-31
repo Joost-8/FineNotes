@@ -12,6 +12,8 @@ export default defineConfig({
       include: [
         "src/changelog.ts",
         "src/model/clear-kinds.ts",
+        "src/model/empty-open.ts",
+        "src/view/empty-file-check.ts",
         "src/model/width-scale.ts",
         "src/model/window-size.ts",
         "src/model/comment-card.ts",

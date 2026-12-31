@@ -8,6 +8,10 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An empty file named like a notebook can be written in** (#645). A new note you name `… .notebook`, in Obsidian or another plugin, opened as a blank page that stayed read-only for good. It now opens as a new notebook, after a moment's check that no ink is still on its way; one already stuck this way does too. A notebook with any sign of missing ink still stays read-only.
+
 ## [3.3.0] - 2026-12-30
 
 ### Added

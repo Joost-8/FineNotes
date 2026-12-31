@@ -94,12 +94,16 @@ function fakePlugin(settings: Record<string, unknown> = {}) {
 
 let plugin: ReturnType<typeof fakePlugin>;
 
+/** The views a test opened: a blank one is looked at again later, which ends with the test. */
+const opened: View[] = [];
+
 function openView(bytesOnDisk: number | null = 100, settings: Record<string, unknown> = {}): View {
   plugin = fakePlugin(settings);
   // An empty vault: a path the note holds is found nowhere, nearby or not.
-  // `read`: an empty open is read again a little later, on a slow machine within the test.
+  // `read`: an empty open is read again a little later.
   const app = { vault: { getAbstractFileByPath: () => null, read: () => Promise.resolve("") } };
   const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+  opened.push(view);
   if (bytesOnDisk !== null) {
     (view as unknown as { file: TFile }).file = new TFile("Physics.notebook.md", bytesOnDisk);
   }
@@ -141,6 +145,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const view of opened.splice(0)) {
+    (view as unknown as { syncCtrl: { dispose(): void } }).syncCtrl.dispose();
+  }
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -319,6 +326,70 @@ describe("a load that cannot be trusted", () => {
     const text = notebookFile("About the %%goodobsidian block.\n");
     view.setViewData(text, true);
     expect(inside(view).isProtected()).toBe(false);
+  });
+});
+
+describe("an empty file named like a notebook (FineNotes#645)", () => {
+  /** An empty file made a minute ago, not by FineNotes, open in the view. */
+  function openEmptyFile(kept: { snapshots?: object[]; journal?: object[] } = {}) {
+    vi.useFakeTimers();
+    const file = new TFile("Jkjk.notebook.md", 0);
+    file.stat.ctime = file.stat.mtime = Date.now() - 60_000;
+    plugin = fakePlugin();
+    const app = {
+      metadataCache: { getFileCache: () => null },
+      vault: {
+        getAbstractFileByPath: () => null,
+        getAllLoadedFiles: () => [file],
+        getMarkdownFiles: () => [file],
+        read: () => Promise.resolve(""),
+        adapter: { stat: () => Promise.resolve(file.stat) },
+      },
+    };
+    const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+    opened.push(view);
+    opened.push(view);
+    (view as unknown as { file: TFile }).file = file;
+    const { store } = (view as unknown as { syncCtrl: { store: Record<string, unknown> } })
+      .syncCtrl;
+    store.listSnapshots = () => Promise.resolve(kept.snapshots ?? []);
+    store.readJournal = () => Promise.resolve(kept.journal ?? []);
+    view.setViewData("", true);
+    return view;
+  }
+
+  /** Without `isProtected`'s own notice. */
+  const held = (view: View) => (view as unknown as { guard: { locked: boolean } }).guard.locked;
+
+  it("becomes writable by itself, without a word", async () => {
+    const view = openEmptyFile();
+    expect(held(view)).toBe(true);
+    const saves = inside(view).saveRequests;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(held(view)).toBe(false);
+    expect(notices).toEqual([]);
+    // Nothing is written until the user writes.
+    expect(inside(view).saveRequests).toBe(saves);
+    expectSameNote(view.getViewData(), buildInkFile("", emptyDocument(1024)));
+  });
+
+  it("stays read-only and says so when this device has a backup of it", async () => {
+    const view = openEmptyFile({ snapshots: [{}] });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(held(view)).toBe(true);
+    expect(view.getViewData()).toBe("");
+    expect(notices).toHaveLength(1);
+  });
+
+  it("brings back ink written on it that was never saved, and saves it", async () => {
+    const { storedPage } = await import("../../src/model/serialize");
+    const page = parseInkFile(notebookFile(), 1024).doc!.pages[0];
+    const payload = JSON.stringify({ pages: [storedPage(page)] });
+    const view = openEmptyFile({ journal: [{ pageId: page.id, payload, ts: Date.now() }] });
+    const saves = inside(view).saveRequests;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(inside(view).doc.pages.map((p) => p.strokes.length)).toEqual([1]);
+    expect(inside(view).saveRequests).toBeGreaterThan(saves);
   });
 });
 
@@ -1045,6 +1116,8 @@ describe("a notebook kept as one file per page per device (#274)", () => {
       saveLocalStorage: () => undefined,
     };
     const view = new InkView(new WorkspaceLeaf(app) as never, plugin as never);
+    opened.push(view);
+    opened.push(view);
     (view as unknown as { file: TFile }).file = new TFile(path, 100);
     return view;
   }

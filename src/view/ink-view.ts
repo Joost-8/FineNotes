@@ -90,6 +90,8 @@ import { isPageProtectedBySync } from "../model/device-pages-hold";
 import { dirtyAfterSave, hasDirtyPages } from "../model/session-merge";
 import { SyncController } from "./sync-controller";
 import { DevicePagesWriter, legacyPayload, randomId } from "../model/device-pages-writer";
+import { readWhole } from "../model/empty-open";
+import type { UnsavedJournalEntry } from "../model/recovery-plan";
 import { movePagesFolder, rememberNotebookId } from "./device-pages-files";
 import {
   DevicePagesSession,
@@ -1372,7 +1374,8 @@ export class InkView extends TextFileView {
     this.plugin.startup.timed(`notebook loaded, ${kb} KB`, performance.now() - began);
   }
 
-  private loadViewData(data: string, reread = false): void {
+  /** `empty`: a blank file looked at again and found to be simply empty (`empty-file-check.ts`). */
+  private loadViewData(data: string, reread = false, empty = false): void {
     const sameFile = this.file !== null && this.file.path === this.loadedPath;
     const again = reread && sameFile && !this.guard.locked;
     const own = again && this.ownTexts.has(data);
@@ -1401,25 +1404,28 @@ export class InkView extends TextFileView {
     const ctime = this.file?.stat.ctime ?? 0;
     const held = this.guard.admit({
       text: data,
-      bytesOnDisk: this.file?.stat.size ?? 0,
+      bytesOnDisk: empty ? 0 : (this.file?.stat.size ?? 0),
       decoded: doc !== null || pageFolder !== null,
       justCreated:
-        data.length === 0 && (this.file === null || ctime === 0 || Date.now() - ctime < 5000),
+        empty ||
+        (data.length === 0 && (this.file === null || ctime === 0 || Date.now() - ctime < 5000)),
     });
     const f = this.file;
-    this.syncCtrl?.retryEmptyFile(
-      held,
-      f,
-      () => this.file?.path === f?.path && this.guard.locked,
-      (fresh) => this.loadViewData(fresh, true),
-    );
+    // A file with nothing in it may just be new: said only once the check finds otherwise (#645).
+    const checking = held === "empty-read" && f !== null && readWhole(data, f.stat.size);
+    this.syncCtrl?.checkEmptyFile(held, f, {
+      waiting: () => this.file === f && this.guard.locked,
+      arrived: (fresh) => this.loadViewData(fresh, true),
+      empty: (fresh, journal) => this.openEmpty(fresh, journal),
+      held: () => checking && new Notice(t("view.notice.heldLoad"), 10000),
+    });
     let moveFrom: NonNullable<typeof this.pendingMove> | null = null;
     if (!pageFolder && doc && !held && payload !== undefined && !doc.practice) {
       const clock = new DotClock(deviceIdOf(this.app));
       clock.raise(idsIn(doc));
       moveFrom = { payload, clock, writer: DevicePagesWriter.fresh(clock.device, clock, doc) };
     }
-    if (held) {
+    if (held && !checking) {
       const newer = payload !== undefined && needsNewerReader(payload);
       new Notice(newer ? t("view.notice.newerFormat") : t("view.notice.heldLoad"), 10000);
     }
@@ -1498,6 +1504,17 @@ export class InkView extends TextFileView {
     this.scheduleDeviceReading(DEVICE_READ_OPEN_MS);
     window.clearTimeout(this.pdfIndexTimer);
     this.pdfIndexTimer = window.setTimeout(() => void this.indexPdfText(), PDF_INDEX_DELAY_MS);
+  }
+
+  /** An empty file as the new notebook it is, with ink written on it before that never got saved. */
+  private openEmpty(text: string, journal: readonly UnsavedJournalEntry[]): void {
+    this.loadViewData(text, true, true);
+    if (journal.length === 0) return;
+    const found = this.syncCtrl.mergeJournal(this.doc, journal, this.settings.paperWidth);
+    if (found.recoveredPages.length === 0) return;
+    this.doc = found.doc;
+    this.requestSaveOf(found.recoveredPages);
+    if (this.mounted) this.showDocument();
   }
 
   /** The page folder of a notebook kept as one file per page per device, or `null` without an id. */

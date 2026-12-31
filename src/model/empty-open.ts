@@ -37,6 +37,50 @@ export function emptyOpenRetryDelay(attempt: number): number | null {
   return attempt >= 0 && attempt < RETRY_DELAYS_MS.length ? RETRY_DELAYS_MS[attempt] : null;
 }
 
+/** Whether a blank read is all the file holds: a placeholder or a file cut short has other bytes. */
+export function readWhole(text: string, bytesOnDisk: number): boolean {
+  return new TextEncoder().encode(text).length === bytesOnDisk;
+}
+
+/** An empty file left alone this long is not being written: a sync empties a file only to fill it. */
+export const EMPTY_QUIET_MS = 10_000;
+
+/** What is known of a held blank notebook file, at one of its re-reads. */
+export interface EmptyFileFacts {
+  /** Read afresh: nothing but whitespace. */
+  readonly text: string;
+  readonly bytesOnDisk: number;
+  /** When it last changed; 0 when not known. */
+  readonly mtime: number;
+  /** `mtime` at the look before this one, or on open. */
+  readonly mtimeBefore: number;
+  readonly now: number;
+  /** No further re-read follows this one. */
+  readonly last: boolean;
+  /** Page files lie where this notebook's would, and no other notebook names them. */
+  readonly strayPages: boolean;
+  /** This device kept a backup of the notebook, so its file once held one. */
+  readonly backedUp: boolean;
+  /** When each page still in the write-ahead journal was last written on here. */
+  readonly journal: readonly number[];
+}
+
+/**
+ * Whether a held blank file is simply an empty one, made by Obsidian or
+ * another plugin and named like a notebook (FineNotes#645): `open` it as a
+ * new notebook, `wait` for the next look, or keep it `held` because something
+ * says it had ink. Ink journalled after the file last changed was written on
+ * the empty notebook itself and never saved, so it does not hold it.
+ */
+export function judgeEmptyFile(facts: EmptyFileFacts): "open" | "wait" | "held" {
+  if (facts.text.trim() !== "" || !readWhole(facts.text, facts.bytesOnDisk)) return "held";
+  if (facts.strayPages || facts.backedUp) return "held";
+  if (facts.journal.some((ts) => ts <= facts.mtime)) return "held";
+  if (facts.mtime !== facts.mtimeBefore) return facts.last ? "held" : "wait";
+  const quiet = facts.mtime > 0 && facts.now - facts.mtime >= EMPTY_QUIET_MS;
+  return quiet || facts.last ? "open" : "wait";
+}
+
 /** Normalize a vault path for case- and Unicode-normalization-insensitive comparison. */
 export function normalizeVaultPathKey(path: string): string {
   return path.normalize("NFC").toLowerCase();
