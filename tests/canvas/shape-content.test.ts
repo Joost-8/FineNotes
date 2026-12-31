@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_LASSO_FILTER, type LassoFilter } from "../../src/canvas/lasso";
+import { bucketFill } from "../../src/canvas/bucket-fill";
 import { layoutPages } from "../../src/canvas/page-layout";
 import {
   type ContentPlace,
-  noteCopies,
+  noteTogether,
   onlyOwn,
   ownCopies,
   withShapeContent,
   withShapeLabels,
 } from "../../src/canvas/shape-content";
 import type { GroupSelection } from "../../src/canvas/spread-selection";
+import { fillStroke } from "../../src/model/fill-region";
 import {
   type Page,
   type Stroke,
@@ -76,7 +78,7 @@ const ids = (sel: GroupSelection): string[] =>
 const box = rect("box", 100, 100, 200, 200);
 
 describe("what goes with a shape", () => {
-  it("is the ink and text in it, whichever came first, after the shape itself", () => {
+  it("is the ink and text in it, whichever came first, in the page's order", () => {
     const page = pageWith(
       [
         line("before", 120, 200, 150),
@@ -87,8 +89,8 @@ describe("what goes with a shape", () => {
       [text("in", 150, 220), text("far", 500, 220)],
     );
     expect(ids(withShapeContent(pick([box]), place([page])))).toEqual([
-      "box",
       "before",
+      "box",
       "after",
       "in",
     ]);
@@ -193,8 +195,7 @@ describe("a copy lying over its original", () => {
     const a = line("a", 150, 200, 150);
     const boxes = [box, shifted(box, "box2"), shifted(shifted(box, ""), "box3")];
     const writing = [a, shifted(a, "a2"), shifted(shifted(a, ""), "a3")];
-    noteCopies({ strokes: [boxes[1], writing[1]], textBoxes: [] });
-    noteCopies({ strokes: [boxes[2], writing[2]], textBoxes: [] });
+    noteTogether(...boxes.map((shape, i) => ({ strokes: [shape, writing[i]], textBoxes: [] })));
     const page = pageWith([box, a, boxes[1], writing[1], boxes[2], writing[2]]);
     boxes.forEach((shape, i) => {
       expect(ids(withShapeContent(pick([shape]), place([page])))).toEqual([
@@ -206,15 +207,53 @@ describe("a copy lying over its original", () => {
 
   it("moved off its original into another box, its writing is that box's", () => {
     const copy = line("copied", 120, 200, 150);
-    noteCopies({ strokes: [copy], textBoxes: [] });
+    noteTogether({ strokes: [copy, rect("gone", 900, 900, 50, 50)], textBoxes: [] });
     const page = pageWith([box, copy]);
     expect(ids(withShapeContent(pick([box]), place([page])))).toEqual(["box", "copied"]);
   });
 
-  it("gives back what was selected, first in each list", () => {
-    const made = { pageId: "p1", strokes: [box, line("a", 1, 2, 3)], images: [], textBoxes: [] };
-    expect(ownCopies(made, pick([box])).strokes).toEqual([box]);
-    expect(ownCopies({ ...made, pageId: "p2" }, pick([box])).strokes).toEqual([]);
+  it("takes what is written in it later, inside a larger shape too", () => {
+    const [first, copy] = [rect("first", 20, 20, 100, 100), rect("copy", 300, 300, 100, 100)];
+    noteTogether({ strokes: [first], textBoxes: [] }, { strokes: [copy], textBoxes: [] });
+    const page = pageWith(
+      [rect("frame", 0, 0, 900, 900), first, copy, line("new", 310, 380, 350)],
+      [text("typed", 320, 370)],
+    );
+    expect(ids(withShapeContent(pick([copy]), place([page])))).toEqual(["copy", "new", "typed"]);
+  });
+
+  it("gives back the copies of what was selected", () => {
+    const a = line("a", 1, 2, 3);
+    const from = { pageId: "p1", strokes: [a, box], images: [], textBoxes: [] };
+    const made = { ...from, strokes: [shifted(a, "a2"), shifted(box, "box2")] };
+    expect(ownCopies(made, from, pick([box])).strokes).toEqual([made.strokes[1]]);
+    expect(ownCopies(made, { ...from, pageId: "p2" }, pick([box])).strokes).toEqual([]);
+  });
+});
+
+describe("a shape filled with the Fill tool", () => {
+  it.each([1, 2, 4, 8])("takes its colour along, its line %d wide", (size) => {
+    for (const off of [0, 0.3, 0.77]) {
+      const outline = { ...rect("box", 100 + off, 100 + off, 150, 100), size };
+      const found = bucketFill({
+        width: 600,
+        height: 800,
+        ink: [{ pts: outline.pts, radius: size * 0.35 }],
+        x: 170,
+        y: 150,
+        gap: 8,
+      } as never) as unknown as { outline: number[] };
+      const fill = fillStroke("fill", "#74c0fc", found.outline);
+      const word = line("word", 130, 200, 150);
+      const page = pageWith([fill, outline, word]);
+      expect(ids(withShapeContent(pick([outline]), place([page])))).toEqual([
+        "fill",
+        "box",
+        "word",
+      ]);
+      // The colour picked up by itself is only the colour.
+      expect(ids(withShapeContent(pick([fill]), place([page])))).toEqual(["fill"]);
+    }
   });
 });
 
@@ -238,6 +277,22 @@ describe("over joined pages", () => {
     ]);
     expect(onlyOwn(now, sel)).toMatchObject({ pageId: "p1", strokes: sel.strokes });
     expect(onlyOwn(now, sel)?.parts).toBeUndefined();
+  });
+
+  it("tells a copy from its original, and gives a copy what is written in it later", () => {
+    const shape = pages[0].strokes[0];
+    const below = pages[1].strokes[0];
+    const copy = rect("copy", 124, reach - 76, 300, 400);
+    const copied = line("copied", 144, 224, 64);
+    noteTogether({ strokes: [shape, below], textBoxes: [] }, { strokes: [copy, copied], textBoxes: [] }); // prettier-ignore
+    const mirror = { ...rect("m", 124, -76, 300, 400), join: "p1/copy" };
+    const both = [pageWith([shape, copy]), pageWith([below, copied, mirror], [], "p2")];
+    const joined = place(both, {}, { joined: boxes });
+    const taken = (stroke: Stroke) => ids(withShapeContent(pick([stroke]), joined));
+    expect(taken(shape)).toEqual(["box", "below"]);
+    expect(taken(copy)).toEqual(["copy", "copied"]);
+    both[1].strokes.push(line("new", 200, 280, 200));
+    expect(taken(copy)).toEqual(["copy", "copied", "new"]);
   });
 
   it("stays on its own page when the pages stand apart", () => {

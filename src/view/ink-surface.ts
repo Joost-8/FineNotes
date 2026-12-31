@@ -1,7 +1,7 @@
 import { homeMoves } from "../canvas/joined-homes";
 import {
   type SelectionCopy,
-  noteCopies,
+  noteTogether,
   onlyOwn,
   ownCopies,
   withShapeContent,
@@ -18061,6 +18061,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     if (group) {
       const bounds = this.groupBounds(group);
       if (!bounds) return false;
+      noteTogether(group);
       const whole = isSpread(group)
         ? gatherSelection(this.pageLayout.boxes, group, looseIds())
         : group;
@@ -18149,7 +18150,7 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const withImages = this.imagesShown;
     const d = placePaste(entry, page, target, this.visibleRegion(index), withImages);
     const copies = pasteCopies(entry, this.freshIds(), d.dx, d.dy, withImages);
-    noteCopies(copies);
+    noteTogether(copies);
     this.dropSelection();
     this.history.push(this.doc, new AddElements(page.id, copies, t("common.paste")));
     this.renderer?.invalidateRegion(box.index, shiftBounds(entry.bounds, d.dx, d.dy));
@@ -19458,9 +19459,8 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
   }
 
   /**
-   * An Alt drag's copy: everything selected and what goes along,
-   * copied exactly where it is as one step, and the copy selected so the
-   * drag carries it. The original stays put.
+   * An Alt drag's copy: everything selected and what goes along, copied where it
+   * is as one step, and the copy selected so the drag carries it.
    */
   private copyInPlace(own: GroupSelection): SelectionCopy | null {
     if (this.callbacks.isLocked?.()) return null;
@@ -19482,19 +19482,19 @@ ${this.inkLatency.line()} desync=${this.renderer?.wetLowLatency() ?? "-"} ${this
     const ids = this.freshIds();
     const kept: PagePart[] = [];
     const every: PagePart[] = [];
-    const command = partsCommand(this.withContent(own), (part) => {
+    const source = this.withContent(own);
+    const command = partsCommand(source, (part) => {
       const { dx, dy } = by(part);
       const copies = copyElements(part, ids, dx, dy);
-      const { pageId } = part;
-      noteCopies(copies);
-      const copied = { pageId, ...copies };
+      const copied = { pageId: part.pageId, ...copies };
       every.push(copied);
-      kept.push(ownCopies(copied, own));
-      return new AddElements(pageId, copies);
+      kept.push(ownCopies(copied, part, own));
+      return new AddElements(part.pageId, copies);
     });
     const copied = selectionOf(kept);
     const all = selectionOf(every);
     if (!command || !copied || !all) return null;
+    noteTogether(source, all);
     this.history.push(this.doc, command);
     this.strokeIndex.refreshPages(
       this.doc.pages,

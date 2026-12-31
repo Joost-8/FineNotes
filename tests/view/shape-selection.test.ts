@@ -124,7 +124,7 @@ describe("a shape selected on its own, its content with it", () => {
     expect(s).toMatchObject({
       groupDrag: {
         own: { strokes: [rect], textBoxes: [] },
-        selection: { strokes: [rect, ink, inner], textBoxes: [text, label] },
+        selection: { strokes: [ink, rect, inner], textBoxes: [text, label] },
       },
     });
   });
@@ -144,7 +144,7 @@ describe("a shape selected on its own, its content with it", () => {
     const copy = run("copyInPlace", selection) as Record<"own" | "all", typeof selection>;
     expect(page.strokes).toHaveLength(6);
     expect(page.textBoxes).toHaveLength(4);
-    expect(copy.own.strokes).toEqual([page.strokes[3]]);
+    expect(copy.own.strokes).toEqual([page.strokes[4]]);
     expect(copy.own.textBoxes).toEqual([]);
     expect(copy.all.strokes).toEqual(page.strokes.slice(3));
     expect(copy.all.textBoxes).toEqual(page.textBoxes.slice(2));

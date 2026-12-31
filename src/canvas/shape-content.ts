@@ -26,6 +26,7 @@ import {
   type TextBoxElement,
 } from "../model/document";
 import { isTape } from "../model/cover-tape";
+import { isBucketFill } from "../model/fill-region";
 import type { Command } from "../model/commands";
 import type { ElementLists } from "../model/selection-commands";
 import { insideShape, shapeBox, takesLabel } from "../model/shape-label";
@@ -46,6 +47,8 @@ import {
 const CONTENT_SHARE = 0.9;
 /** Points of a stroke looked at, at most: a long one is judged by a sample. */
 const MAX_SAMPLES = 40;
+/** How far past the middle of a shape's line a bucket fill of it may reach, page px. */
+const FILL_SLACK = 3;
 /** A text box is looked at on a grid of this many points a side. */
 const BOX_GRID = 5;
 
@@ -70,21 +73,23 @@ export interface SelectionCopy {
   all: GroupSelection;
 }
 
-/** The batch each copy was made in; for this session only, by identity. */
+/** What was copied together, and what those copies are; for this session only, by identity. */
 const batches = new WeakMap<object, object>();
 
 /**
- * Remember that `copies` were made together. A copy lands almost on its
- * original, so for a while each box holds the other's writing too; this says
- * whose it is.
+ * Remember that each of `groups` belongs together: what was copied, and the
+ * copy. A copy lands almost on its original, so for a while each box holds
+ * the other's writing too; this says whose it is. Writing copied without a
+ * shape belongs to none.
  */
-export function noteCopies(copies: Pick<ElementLists, "strokes" | "textBoxes">): void {
-  const batch = {};
-  for (const element of [...copies.strokes, ...copies.textBoxes]) batches.set(element, batch);
-}
-
-function together(a: object, b: object): boolean {
-  return batches.get(a) === batches.get(b);
+export function noteTogether(
+  ...groups: readonly Pick<ElementLists, "strokes" | "textBoxes">[]
+): void {
+  for (const { strokes, textBoxes } of groups) {
+    if (!strokes.some(takesLabel)) continue;
+    const batch = {};
+    for (const element of [...strokes, ...textBoxes]) batches.set(element, batch);
+  }
 }
 
 /** A closed shape as another page sees it, with its box. */
@@ -106,15 +111,35 @@ function holdsPoint({ at, box }: Outline, x: number, y: number): boolean {
   return x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY && insideShape(at, x, y);
 }
 
-/** Whether `stroke` is written in the shape: nearly all of it inside the outline. */
+/** Whether a point is on the shape's line, or within `reach` of it. */
+function onLine({ at }: Outline, x: number, y: number, reach: number): boolean {
+  const { pts } = at;
+  for (let i = 0; i + POINT_STRIDE + 1 < pts.length; i += POINT_STRIDE) {
+    const dx = pts[i + POINT_STRIDE] - pts[i];
+    const dy = pts[i + POINT_STRIDE + 1] - pts[i + 1];
+    const along = ((x - pts[i]) * dx + (y - pts[i + 1]) * dy) / (dx * dx + dy * dy || 1);
+    const k = Math.min(1, Math.max(0, along));
+    if (Math.hypot(pts[i] + k * dx - x, pts[i + 1] + k * dy - y) <= reach) return true;
+  }
+  return false;
+}
+
+/**
+ * Whether `stroke` is written in the shape: nearly all of it inside the
+ * outline. A bucket fill of the shape ends under its line, so there counts too.
+ */
 function holdsStroke(outline: Outline, stroke: Stroke): boolean {
   const n = Math.floor(stroke.pts.length / POINT_STRIDE);
   if (n === 0 || stroke === outline.shape) return false;
   const looked = Math.min(n, MAX_SAMPLES);
   let spare = looked - Math.ceil(looked * CONTENT_SHARE);
+  const reach = isBucketFill(stroke) ? outline.shape.size / 2 + FILL_SLACK : 0;
   for (let i = 0; i < looked; i++) {
     const k = POINT_STRIDE * (looked === 1 ? 0 : Math.round((i * (n - 1)) / (looked - 1)));
-    if (!holdsPoint(outline, stroke.pts[k], stroke.pts[k + 1]) && --spare < 0) return false;
+    const x = stroke.pts[k];
+    const y = stroke.pts[k + 1];
+    if (holdsPoint(outline, x, y) || (reach > 0 && onLine(outline, x, y, reach))) continue;
+    if (--spare < 0) return false;
   }
   return true;
 }
@@ -158,15 +183,41 @@ export function withShapeLabels(sel: GroupSelection, pages: readonly Page[]): Gr
   return boxes.size === sel.textBoxes.length ? sel : { ...sel, textBoxes: [...boxes] };
 }
 
-/** The selected shapes that reach page `pageId`, in its space. */
+/** `shapes` of page `from`, as page `to` sees them. */
+function seenFrom(
+  to: string,
+  from: string,
+  shapes: readonly Stroke[],
+  joined: ContentPlace["joined"],
+): Outline[] {
+  const here = joined?.find((box) => box.id === to);
+  const there = joined?.find((box) => box.id === from);
+  if (from !== to && (!here || !there)) return [];
+  const dx = here && there ? there.x - here.x : 0;
+  const dy = here && there ? there.y - here.y : 0;
+  return shapes.flatMap((shape) => outlineOf(shape, dx, dy) ?? []);
+}
+
+/** The copied shapes, and those they were copied from, that could hold something on a page. */
+function copiedShapes(pageId: string, place: ContentPlace): Outline[] {
+  return place.pages.flatMap((page) => {
+    if (page.id !== pageId && !place.joined) return [];
+    const shapes = page.strokes.filter(
+      (stroke) =>
+        batches.has(stroke) && takesLabel(stroke) && !isBucketFill(stroke) && !isMirror(stroke),
+    );
+    return seenFrom(pageId, page.id, shapes, place.joined);
+  });
+}
+
+/**
+ * The selected shapes that reach page `pageId`, in its space. A bucket fill
+ * is a shape's colour, not a shape: picked up by itself it takes nothing.
+ */
 function outlinesOn(pageId: string, sel: GroupSelection, joined: ContentPlace["joined"]) {
-  const here = joined?.find((box) => box.id === pageId);
   return partsOf(sel).flatMap((part) => {
-    const from = joined?.find((box) => box.id === part.pageId);
-    if (part.pageId !== pageId && (!here || !from)) return [];
-    const dx = here && from ? from.x - here.x : 0;
-    const dy = here && from ? from.y - here.y : 0;
-    return part.strokes.flatMap((shape) => outlineOf(shape, dx, dy) ?? []);
+    const shapes = part.strokes.filter((stroke) => !isBucketFill(stroke));
+    return seenFrom(pageId, part.pageId, shapes, joined);
   });
 }
 
@@ -211,15 +262,20 @@ function writtenOn(
         !writtenIn(cells, stroke),
     ),
   );
-  // A copy over its original: each keeps its own writing.
-  const others = page.strokes.flatMap((shape) =>
-    own.has(shape) || strokes.has(shape) || !takesLabel(shape)
-      ? []
-      : (outlineOf(shape, 0, 0) ?? []),
-  );
-  const theirs = (element: object, inside: (outline: Outline) => boolean): boolean =>
-    !outlines.some((each) => together(each.shape, element) && inside(each)) &&
-    others.some((each) => together(each.shape, element) && inside(each));
+  // A copy over its original: each keeps its own writing. What was written
+  // since is neither's, and goes with whichever shape it is in.
+  const copied = outlines.some(({ shape }) => batches.has(shape))
+    ? copiedShapes(page.id, place).filter(
+        (each) => !outlines.some((mine) => mine.shape === each.shape || holdsStroke(mine, each.at)),
+      )
+    : [];
+  const theirs = (element: object, inside: (outline: Outline) => boolean): boolean => {
+    const batch = batches.get(element);
+    if (!batch || copied.length === 0) return false;
+    const mine = outlines.filter(inside).map(({ shape }) => batches.get(shape));
+    if (mine.some((each) => each === undefined || each === batch)) return false;
+    return copied.some((each) => batches.get(each.shape) === batch && inside(each));
+  };
   for (const stroke of [...strokes]) {
     if (theirs(stroke, (outline) => holdsStroke(outline, stroke))) strokes.delete(stroke);
   }
@@ -241,12 +297,18 @@ function writtenOn(
   return { strokes: [...strokes], textBoxes };
 }
 
+/** `list` in the page's order, so what lies on top stays on top when it is drawn or copied. */
+function inOrder<T>(list: readonly T[], page: readonly T[]): T[] {
+  const at = new Map(page.map((element, i) => [element, i]));
+  return [...list].sort((a, b) => (at.get(a) ?? 0) - (at.get(b) ?? 0));
+}
+
 /**
- * A selection of shapes with what is written in them, after its own things
- * in each list: strokes nearly all inside the outline, text boxes mostly
- * inside it, and the text typed on the shapes (unless `labels` is false: a
- * resize wraps that again at its own size). With the pages joined, what lies
- * in a shape but belongs to the page beside it comes too, on its own page.
+ * A selection of shapes with what is written in them, in the page's order:
+ * strokes nearly all inside the outline, text boxes mostly inside it, and
+ * the text typed on the shapes (unless `labels` is false: a resize wraps
+ * that again at its own size). With the pages joined, what lies in a shape
+ * but belongs to the page beside it comes too, on its own page.
  */
 export function withShapeContent(
   sel: GroupSelection,
@@ -267,8 +329,8 @@ export function withShapeContent(
     const own = part ?? { pageId, strokes: [], images: [], textBoxes: [] };
     parts.push({
       ...own,
-      strokes: [...own.strokes, ...(found?.strokes ?? [])],
-      textBoxes: [...own.textBoxes, ...(found?.textBoxes ?? [])],
+      strokes: inOrder([...own.strokes, ...(found?.strokes ?? [])], page?.strokes ?? []),
+      textBoxes: inOrder([...own.textBoxes, ...(found?.textBoxes ?? [])], page?.textBoxes ?? []),
     });
   }
   return (more && selectionOf(parts)) || sel;
@@ -284,12 +346,12 @@ export function onlyOwn(now: GroupSelection, own: GroupSelection | null): GroupS
   }));
 }
 
-/** Of `copies` of one page's things, those of what `own` has there: they come first in each list. */
-export function ownCopies(copies: PagePart, own: GroupSelection): PagePart {
-  const mine = partsOf(own).find((part) => part.pageId === copies.pageId);
+/** Of `copies` made of `from`, one for one, those of what `own` has there. */
+export function ownCopies(copies: PagePart, from: PagePart, own: GroupSelection): PagePart {
+  const mine = partsOf(own).find((part) => part.pageId === from.pageId);
   return {
     ...copies,
-    strokes: copies.strokes.slice(0, mine?.strokes.length ?? 0),
-    textBoxes: copies.textBoxes.slice(0, mine?.textBoxes.length ?? 0),
+    strokes: copies.strokes.filter((_, i) => mine?.strokes.includes(from.strokes[i])),
+    textBoxes: copies.textBoxes.filter((_, i) => mine?.textBoxes.includes(from.textBoxes[i])),
   };
 }
