@@ -840,6 +840,10 @@ export class InkView extends TextFileView {
   private readonly guard = new LoadGuard();
   /** An empty file opened as a new notebook that this view has not written yet (#645). */
   private released: TFile | null = null;
+  /** Ink written on it whose own text arrived meanwhile, until that has loaded whole. */
+  private carry: { file: TFile; pages: UnsavedJournalEntry[] } | null = null;
+  /** The file last loaded: what is unsaved is about this one. */
+  private loadedFile: TFile | null = null;
   /** Texts this view loaded or wrote lately: a read of one holds nothing new (FineNotes#273). */
   private readonly ownTexts = new OwnTexts(16);
   /** The file's text as this view last loaded or wrote it; `null` when not known. */
@@ -1383,16 +1387,28 @@ export class InkView extends TextFileView {
    * journal for page files, which are read later (`recoverJournalOnOpen`).
    */
   private loadViewData(data: string, reread = false, empty = false): void {
-    let carry: UnsavedJournalEntry[] = [];
     if (this.released && (this.released !== this.file || data.trim() !== "")) {
       if (this.released === this.file && this.unsaved) {
         this.syncCtrl.flushJournalNow(this.file.path, this.doc);
-        carry = journalOf(this.doc);
+        this.carry = { file: this.file, pages: journalOf(this.doc) };
       }
       this.released = null;
     }
+    if (this.file !== this.loadedFile) this.forgetUnsaved();
+    this.loadedFile = this.file;
     this.readViewData(data, reread, empty);
-    if (!this.devicePages && !this.guard.locked) this.addJournalled(carry);
+    // Cut short, it is held: the ink waits for the whole text.
+    if (this.guard.locked) return;
+    const carry = this.carry?.file === this.file ? this.carry.pages : [];
+    this.carry = null;
+    if (!this.devicePages) this.addJournalled(carry);
+  }
+
+  /** Another notebook comes: nothing unsaved in the last one may be taken for a change to it. */
+  private forgetUnsaved(): void {
+    this.unsaved = false;
+    this.changedPages = new Set();
+    if (this.syncCtrl) this.syncCtrl.lastCleanDoc = null;
   }
 
   private readViewData(data: string, reread: boolean, empty: boolean): void {
@@ -1529,9 +1545,12 @@ export class InkView extends TextFileView {
   /** An empty file as the new notebook it is, with ink written on it before that never got saved. */
   private openEmpty(text: string, journal: readonly UnsavedJournalEntry[]): void {
     this.loadViewData(text, true, true);
+    this.forgetUnsaved();
     this.released = this.file;
-    // Ids no other device makes: should another notebook's text arrive, both keep their ink.
-    attachDotClock(this.doc, new DotClock(deviceIdOf(this.app)));
+    // Ids nothing else has, on this device either (counted on from the time): should
+    // the text of a notebook arrive after all, both keep their ink.
+    const from = Math.floor(Date.now() / 1000);
+    attachDotClock(this.doc, new DotClock(deviceIdOf(this.app), from));
     this.addJournalled(journal);
   }
 

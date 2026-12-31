@@ -85,14 +85,22 @@ describe("hasStrayPages", () => {
     expect(await hasStrayPages(coming.app, coming.file)).toBe(true);
   });
 
-  it("does not take a conflict copy's word for the pages", async () => {
-    const copy = `${DIR}/Jkjk.sync-conflict-20261231-120000-ABC.notebook.md`;
+  it.each([
+    ["Jkjk.sync-conflict-20261231-120000-ABC", true],
+    ["Jkjk 2", true],
+    ["Jkjk (1)", true],
+    ["jkjk (conflicted copy 2026-12-31)", true],
+    ["Cold War conflicts", false],
+    ["Jkjkology", false],
+    ["Jkjk week 2", false],
+  ])("pages named by %s alone are stray: %s", async (name, stray) => {
+    const copy = `${DIR}/${name}.notebook.md`;
     const { app, file } = vaultOf({
       [EMPTY]: "",
       [copy]: notebook("aaaa1111"),
       [page("aaaa1111")]: "x",
     });
-    expect(await hasStrayPages(app, file)).toBe(true);
+    expect(await hasStrayPages(app, file)).toBe(stray);
   });
 
   it("looks in the vault's one folder for pages, for notebooks anywhere", async () => {

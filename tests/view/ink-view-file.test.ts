@@ -447,6 +447,45 @@ describe("an empty file named like a notebook (FineNotes#645)", () => {
     expect(strokes.map((s) => s.id).sort()).toEqual(["ours", "s1"]);
   });
 
+  it("keeps the ink through text that arrives cut short first", async () => {
+    const view = openEmptyFile();
+    await vi.advanceTimersByTimeAsync(1000);
+    draw(view);
+    const whole = notebookFile();
+    view.setViewData(whole.slice(0, whole.length - 12), false);
+    expect(held(view)).toBe(true);
+    view.setViewData(whole, false);
+    const strokes = inside(view).doc.pages[0].strokes as { id: string }[];
+    expect(strokes.map((s) => s.id).sort()).toEqual(["ours", "s1"]);
+  });
+
+  it("leaves nothing behind for the next notebook in the tab", async () => {
+    const { devicePagesNotebookText } = await import("../../src/model/device-pages-writer");
+    const doc = parseInkFile(notebookFile(), 1024).doc!;
+    doc.pages.push(blankPage("p2"));
+    const pages = devicePagesNotebookText("Prose", doc, "aaaa1111");
+    const other = new TFile("Physics.notebook.md", pages.length);
+    const view = openEmptyFile();
+    const empty = (view as unknown as { file: TFile }).file;
+    const show = async (file: TFile, text: string, wait: number) => {
+      (view as unknown as { file: TFile }).file = file;
+      view.setViewData(text, true);
+      await vi.advanceTimersByTimeAsync(wait);
+    };
+    const shown = () => inside(view).doc.pages.map((p) => p.strokes.length);
+    // Physics, then the empty file, written on while its own text arrives unseen, and back.
+    await show(other, pages, 100);
+    expect(shown()).toEqual([1, 0]);
+    await show(empty, "", 1000);
+    draw(view);
+    disk.text = devicePagesNotebookText("Prose", doc, "bbbb2222");
+    expect(await written(view, true)).toEqual([]);
+    const saves = inside(view).saveRequests;
+    await show(other, pages, 100);
+    expect(shown()).toEqual([1, 0]);
+    expect(inside(view).saveRequests).toBe(saves);
+  });
+
   it("writes nothing while the disk cannot be told to be empty", async () => {
     const view = openEmptyFile();
     await vi.advanceTimersByTimeAsync(1000);

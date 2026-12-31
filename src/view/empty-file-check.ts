@@ -20,6 +20,7 @@ import {
   nextLookDelay,
   normalizeVaultPathKey,
 } from "../model/empty-open";
+import { stripInkSuffix } from "../model/ink-suffix";
 import type { UnsavedJournalEntry } from "../model/recovery-plan";
 import type { RecoveryStore } from "./recovery-store";
 import { isInkNote } from "./view-routing";
@@ -65,14 +66,24 @@ function pageFolderIds(app: App, file: TFile): { beside: Set<string>; shared: Se
   return { beside, shared };
 }
 
+/** What sync tools put behind a name for a second copy: " 2", " (1)", " (conflicted copy …)", ".sync-conflict-…". */
+const COPY_MARK = /^(?:\s*\d+|\s*\(.*\)|[\s._-]*(?:sync-)?conflict.*)$/;
+
+/** Whether the notebook called `other` is named as a sync tool's copy of the one called `name`. */
+function isCopyOf(name: string, other: string): boolean {
+  const own = normalizeVaultPathKey(stripInkSuffix(name));
+  const copy = normalizeVaultPathKey(stripInkSuffix(other));
+  return copy.startsWith(own) && COPY_MARK.test(copy.slice(own.length));
+}
+
 /** Whether page files lie where `file`'s would be and no other notebook's file names them. */
 export async function hasStrayPages(app: App, file: TFile): Promise<boolean> {
   const { beside, shared } = pageFolderIds(app, file);
   if (beside.size + shared.size === 0) return false;
   for (const other of app.vault.getMarkdownFiles()) {
     if (other === file || (shared.size === 0 && other.parent !== file.parent)) continue;
-    // A sync tool's second copy of a notebook names the same pages as the notebook it copies.
-    if (/conflict/i.test(other.name)) continue;
+    // A sync tool's second copy of this notebook names the pages of the notebook it copies.
+    if (isCopyOf(file.name, other.name)) continue;
     const frontmatter = () => app.metadataCache.getFileCache(other)?.frontmatter;
     if (!isInkNote(other.extension, other.name, frontmatter)) continue;
     let id: string | null = null;
