@@ -562,6 +562,7 @@ export class NeatenService {
         words: job.words,
         rewrite,
         answered: job.answered,
+        again: rewrite.map((_, wi) => finished.replaced.has(wi)),
         written: finished.line,
         // Written at the writer's own x-height, or at the least the model writes legibly with their pen.
         xHeight: {
