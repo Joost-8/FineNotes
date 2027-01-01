@@ -45,6 +45,7 @@ import {
   writableText,
 } from "../recognition/writer/known-layout";
 import { type RewrittenWord, finishedWords } from "../recognition/writer/known-fix";
+import { timed, timesInPlace } from "../recognition/writer/stroke-times";
 import type { InkSurface } from "./ink-surface";
 import type { WriteWordInHand } from "./word-check";
 import { WordPopover } from "./word-popover";
@@ -220,10 +221,19 @@ export class WriteInHand {
       return [];
     }
     const made: string[] = [];
+    const times = timesInPlace(
+      word.map((s) => s.t0),
+      before.filter((s) => !ids.has(s.id)).map((s) => s.t0),
+      placed.strokes.length,
+    );
     const command = neatenCommandFor(
       pageId,
       page.strokes,
-      { removed: [...ids], added: placed.strokes.map((pts) => ({ pts, line: 0 })), moved },
+      {
+        removed: [...ids],
+        added: placed.strokes.map((pts, i) => ({ ...timed(times?.[i]), pts, line: 0 })),
+        moved,
+      },
       [word[0]],
       () => {
         const id = surface.newStrokeId();

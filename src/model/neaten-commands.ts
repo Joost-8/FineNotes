@@ -15,8 +15,8 @@ import { t } from "../i18n/translate";
 /** What Neaten worked out for a page (`recognition/writer/apply.ts`). */
 export interface NeatenChanges {
   removed: readonly string[];
-  /** New strokes' points, and the line each was written for. */
-  added: readonly { pts: number[]; line: number }[];
+  /** New strokes' points, the line each was written for, and when (`stroke-times.timesInPlace`). */
+  added: readonly { pts: number[]; line: number; t0?: number }[];
   moved: ReadonlyMap<string, number[]>;
 }
 
@@ -68,8 +68,8 @@ export function neatenCommandFor(
       ...kind
     } = pen;
     const stroke: Stroke = { ...kind, id: nextId(), pts: [...s.pts] };
-    // Written where the line was written, in order.
-    if (t0 !== undefined) stroke.t0 = t0 + i;
+    // Written when the ink it replaces was; without that time, where the line was, in order.
+    if (t0 !== undefined) stroke.t0 = s.t0 ?? t0 + i;
     return [stroke];
   });
   const moved = [...changes.moved].flatMap(([id, pts]): StrokePoints[] => {

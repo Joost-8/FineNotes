@@ -318,6 +318,14 @@ export class HandwritingReader {
     return this.withClient((client) => client.readRowsSure(rows));
   }
 
+  /** Neaten: what the model reads in a written line's strokes, as on a page but without the language model. */
+  readFinished(strokes: readonly InkStroke[]): Promise<string> {
+    return this.withClient(async (client) => {
+      const [reading] = await client.readLines([[...strokes]], false);
+      return reading.text;
+    });
+  }
+
   /** What a few strokes say: on one line (lines joined by spaces), or line by line. */
   async readInk(strokes: readonly Stroke[], keepLines = false): Promise<string> {
     const reading = await this.readPage(strokes);

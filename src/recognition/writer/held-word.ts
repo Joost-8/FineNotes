@@ -18,6 +18,7 @@ import type { NeatenEdit } from "./apply";
 import { LETTER_REACH, type PlacedLine, bodyOf } from "./layout";
 import { median } from "./rows";
 import type { WrittenStroke } from "./rows";
+import { timed, timesInPlace } from "./stroke-times";
 
 /** Which word of which line holds the stroke `id`; null when none does. */
 export function heldWordAt(
@@ -172,12 +173,17 @@ export function placeWord<S extends PageInk>(w: WordToPlace<S>): PlacedLine | nu
   const baseY = both ? (w.foot.ink as number) : oy1;
   const baseM = both ? (w.foot.written as number) : my0;
   const pressure = median(own.flatMap((s) => every(s.pts, 2)));
-  const added = made.map((m) => {
+  const times = timesInPlace(
+    own.map((s) => s.t0),
+    w.line.filter((s) => !ids.has(s.id)).map((s) => s.t0),
+    made.length,
+  );
+  const added = made.map((m, k) => {
     const pts: number[] = [];
     m.xs.forEach((x, i) =>
       pts.push(ox0 + (x - mx0) * size, baseY - (m.ys[i] - baseM) * size, pressure),
     );
-    return { pts, word: 0 };
+    return { ...timed(times?.[k]), pts, word: 0 };
   });
   // The words after it move along the line by as much as the word grew or shrank.
   const dx = ox0 + (mx1 - mx0) * size - ox1;
@@ -219,7 +225,7 @@ export function wordEdit<S extends PageInk>(strokes: readonly S[], placed: Place
   }
   return {
     removed: [...placed.removed],
-    added: placed.added.map((s) => ({ pts: s.pts, line: 0 })),
+    added: placed.added.map((s) => ({ ...timed(s.t0), pts: s.pts, line: 0 })),
     moved,
   };
 }

@@ -12,11 +12,14 @@
 import { ASKED_LEVEL_SLOPE, type HandProfile, type RuleBlock, tidyInk } from "../../ink/tidy";
 import type { PageInk } from "../hwr/lines";
 import type { PlacedLine } from "./layout";
+import { timed } from "./stroke-times";
 
 /** A stroke Neaten adds: its points (x, y, pressure), and the line it was written for. */
 export interface NewStroke {
   pts: number[];
   line: number;
+  /** When it was written, as the page counts (`timesInPlace`); absent when the line's ink has no times. */
+  t0?: number;
 }
 
 export interface NeatenEdit {
@@ -45,7 +48,9 @@ export function neatenEdit<S extends PageInk>(
   const shift = new Map<string, { dx: number; dy: number }>();
   for (const line of placed)
     for (const [id, move] of line.kept) if (move.dx !== 0 || move.dy !== 0) shift.set(id, move);
-  const added = placed.flatMap((line, i) => line.added.map((s) => ({ pts: s.pts, line: i })));
+  const added = placed.flatMap((line, i) =>
+    line.added.map((s): NewStroke => ({ ...timed(s.t0), pts: s.pts, line: i })),
+  );
   if (added.length === 0) return { removed: [], added: [], moved: new Map() };
   // The page as it will be, with ids for the new strokes no stroke has.
   const tag = (i: number): string => `\u0000neaten${i}`;
@@ -93,7 +98,7 @@ export function neatenEdit<S extends PageInk>(
   }
   return {
     removed: [...removed],
-    added: added.map((s, i) => ({ pts: tidied.pts.get(tag(i)) ?? s.pts, line: s.line })),
+    added: added.map((s, i) => ({ ...s, pts: tidied.pts.get(tag(i)) ?? s.pts })),
     moved,
   };
 }
