@@ -4,6 +4,7 @@ import {
   type FinishedWord,
   finishWords,
   inkAsOnPage,
+  inkPlaced,
   spliceWord,
 } from "../../../src/recognition/writer/finished-ink";
 import type { WrittenStroke } from "../../../src/recognition/writer/rows";
@@ -28,13 +29,25 @@ describe("inkAsOnPage", () => {
 describe("spliceWord", () => {
   const line = [bar(0, 0), bar(1, 2), bar(2, 4)];
 
-  it("puts the new word where the old one stood, at its height, and moves the words after it", () => {
-    // Written twice as tall, 6 wide, its letters 1 up: it comes back 3 wide, on the line.
-    const out = spliceWord(line, 1, { strokes: [bar(0, 10, 2, 6, 1)], foot: 1 }, 0);
+  it("puts the new word where the old one stood, and moves the words after it", () => {
+    const out = spliceWord(line, 1, { strokes: [bar(0, 10, 2, 2, 1)], foot: 1 }, 0);
     expect(out.map((s) => s.word)).toEqual([0, 1, 2]);
-    expect(out[1].pts).toEqual([2, 0, 5, 1]);
-    expect(out[2].pts).toEqual([6, 0, 7, 1]);
+    // Written twice as large, 1 up: it comes back as large as the old one, on the line.
+    expect(out[1].pts.map((v) => +v.toFixed(9))).toEqual([2, 0, 3, 1]);
+    expect(out[2].pts.map((v) => +v.toFixed(9))).toEqual([4, 0, 5, 1]);
     expect(out[0]).toBe(line[0]);
+  });
+
+  it("sizes it by the length of its ink, so one letter of the wrong height does not count much", () => {
+    const letters = (word: number, tall: number[]) => ({
+      word,
+      pts: tall.flatMap((h) => [2, 0, 2, h]),
+    });
+    // Written twice as large, with one letter twice as tall again: by height it came out at 0.5.
+    const word = { strokes: [letters(0, [2, 2, 2, 2, 2, 4])], foot: 0 };
+    const out = spliceWord([letters(1, [1, 1, 1, 1, 1, 1])], 1, word, 0);
+    expect(out[0].pts[3]).toBeGreaterThan(0.9);
+    expect(out[0].pts[3]).toBeLessThan(1.1);
   });
 
   it("stands the word's bottom on the old one's when a foot is not known", () => {
@@ -43,16 +56,25 @@ describe("spliceWord", () => {
     expect(out[1].pts).toEqual([2, -0.5, 3, 0.5]);
   });
 
-  it("sizes at most twice or half, and leaves the line alone when there is nothing to swap", () => {
-    const out = spliceWord(line, 1, { strokes: [bar(0, 0, 10, 10)], foot: 0 }, 0);
-    expect(out[1].pts).toEqual([2, 0, 7, 5]);
+  it("leaves the line alone when there is nothing to swap", () => {
     expect(spliceWord(line, 7, { strokes: [bar(0, 0)], foot: 0 }, 0)).toEqual(line);
     expect(spliceWord(line, 1, { strokes: [], foot: 0 }, 0)).toEqual(line);
   });
+});
 
-  it("keeps a word's own size when it has no height to compare (a dash)", () => {
-    const out = spliceWord(line, 1, { strokes: [bar(0, 0, 0, 2)], foot: 0 }, 0);
-    expect(out[1].pts).toEqual([2, 0, 4, 0]);
+describe("inkPlaced", () => {
+  it("is the strokes that stay, moved, and the new ones", () => {
+    const own = (id: string, x: number) => ({ id, t0: 5, pts: [x, 10, 0.5] });
+    const ink = inkPlaced([own("a", 0), own("b", 20), own("c", 40)], {
+      added: [{ pts: [21, 9, 0.4], word: 1, t0: 7 }],
+      kept: new Map([["c", { dx: 3, dy: -1 }]]),
+      removed: ["b"],
+    });
+    expect(ink).toEqual([
+      { t0: 5, pts: [0, 10, 0.5] },
+      { t0: 5, pts: [43, 9, 0.5] },
+      { t0: 7, pts: [21, 9, 0.4] },
+    ]);
   });
 });
 
@@ -61,6 +83,14 @@ describe("finishWords", () => {
   const line = [bar(0, 0), bar(1, 2), bar(2, 4)];
   /** A try of a word, told apart by its width. */
   const word = (width: number): FinishedWord => ({ strokes: [bar(0, 0, 1, width)], foot: 0 });
+
+  /** Where that try lands as the last word: as long as the old one's ink. */
+  const landed = (strokes: readonly WrittenStroke[] | undefined, width: number) => {
+    const size = Math.SQRT2 / Math.hypot(width, 1);
+    const want = [4, 0, 4 + width * size, size];
+    strokes?.[2].pts.forEach((v, k) => expect(v).toBeCloseTo(want[k], 9));
+    expect(strokes?.[2].pts).toHaveLength(4);
+  };
 
   /** A reader and a writer that answer in turn and keep what they were asked. */
   function run(
@@ -104,7 +134,7 @@ describe("finishWords", () => {
     expect(done?.wrong.size).toBe(0);
     expect([...(done?.replaced.keys() ?? [])]).toEqual([2]);
     expect(done?.line.slice(0, 2)).toEqual(line.slice(0, 2));
-    expect(done?.line[2].pts).toEqual([4, 0, 6, 1]);
+    landed(done?.line, 2);
   });
 
   it("stops after the tries it may take and says the word is still wrong", async () => {
@@ -128,7 +158,7 @@ describe("finishWords", () => {
     );
     const done = await result;
     expect(done?.wrong).toEqual(new Set([2]));
-    expect(done?.line[2].pts).toEqual([4, 0, 8, 1]);
+    landed(done?.line, 4);
     expect(done?.replaced.get(2)).toEqual(word(4));
   });
 
@@ -136,7 +166,7 @@ describe("finishWords", () => {
     const { result } = run(["a good friena", "a goad friend", text], [word(2), word(3)]);
     const done = await result;
     expect(done?.wrong.size).toBe(0);
-    expect(done?.line[2].pts).toEqual([4, 0, 7, 1]);
+    landed(done?.line, 3);
   });
 
   it("skips a word that another word's rewrite put right", async () => {

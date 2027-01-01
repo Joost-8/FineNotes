@@ -16,15 +16,13 @@
 
 import type { InkStroke } from "../hwr/features";
 import { type RewrittenWord, wrongWords } from "./known-fix";
+import type { PlacedLine } from "./layout";
 import { errorRate } from "./repair";
 import type { WrittenStroke } from "./rows";
 import { STROKE_MS } from "./stroke-times";
 
 /** Page px to one model unit when a line is only read: an x-height of about 24 px. */
 const READ_SCALE = 62.5;
-
-/** A word alone is brought at most this much up, or down, to the word it replaces. */
-const SPLICE_SPREAD = 2;
 
 /** A word written on its own: its strokes, and where its letters stand. */
 export type FinishedWord = RewrittenWord;
@@ -39,31 +37,61 @@ export function inkAsOnPage(line: readonly WrittenStroke[], timed: boolean): Ink
   });
 }
 
+/** A line of the page as it will be once `placed`: the writer's strokes that stay, and the new ones. */
+export function inkPlaced(
+  line: readonly (InkStroke & { id: string })[],
+  placed: PlacedLine,
+): InkStroke[] {
+  const gone = new Set(placed.removed);
+  const stay = line.flatMap((s): InkStroke[] => {
+    if (gone.has(s.id)) return [];
+    const { dx, dy } = placed.kept.get(s.id) ?? { dx: 0, dy: 0 };
+    const by = [dx, dy, 0];
+    return [{ t0: s.t0 ?? null, pts: Array.from(s.pts, (v, i) => v + by[i % 3]) }];
+  });
+  return [...stay, ...placed.added.map((s) => ({ t0: s.t0 ?? null, pts: s.pts }))];
+}
+
 interface Box {
   x0: number;
   x1: number;
   y0: number;
-  y1: number;
 }
 
 function boxOf(strokes: readonly WrittenStroke[]): Box | null {
-  const box = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+  const box = { x0: Infinity, x1: -Infinity, y0: Infinity };
   for (const { pts } of strokes)
     for (let k = 0; k + 1 < pts.length; k += 2) {
       box.x0 = Math.min(box.x0, pts[k]);
       box.x1 = Math.max(box.x1, pts[k]);
       box.y0 = Math.min(box.y0, pts[k + 1]);
-      box.y1 = Math.max(box.y1, pts[k + 1]);
     }
   return box.x0 <= box.x1 ? box : null;
 }
 
+/** How long a pen's way over the strokes is. */
+function inkLength(strokes: readonly WrittenStroke[]): number {
+  let length = 0;
+  for (const { pts } of strokes)
+    for (let k = 2; k + 1 < pts.length; k += 2) {
+      const [dx, dy] = [pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]];
+      length += Math.sqrt(dx * dx + dy * dy);
+    }
+  return length;
+}
+
 /**
  * `line` with its word number `wi` swapped for `word`: from where the old one
- * began, as tall as it was (the same letters, so the same height; within
- * {@link SPLICE_SPREAD}), its letters standing at `foot`, where the line's do
- * (model units, y up; the two words' bottoms meet when a foot is not known).
- * The words after it move along by as much as it is wider.
+ * began, its letters standing at `foot`, where the line's do (model units, y
+ * up; the two words' bottoms meet when a foot is not known). The model writes a
+ * word alone at another size than in a line, so it is brought to the old one's
+ * by the length of their ink: the same letters, so the same length. The words
+ * after it move along by as much as it is wider.
+ *
+ * Tried and dropped: the old word's height (a word often reads wrong because
+ * one letter's height is off: "and" with a stunted d gave an "and" half the
+ * line's size) and the model's calibrated size ("book" came out half the size
+ * of its neighbours).
  */
 export function spliceWord(
   line: readonly WrittenStroke[],
@@ -71,14 +99,12 @@ export function spliceWord(
   word: FinishedWord,
   foot: number | null,
 ): WrittenStroke[] {
-  const old = boxOf(line.filter((s) => s.word === wi));
+  const before = line.filter((s) => s.word === wi);
+  const old = boxOf(before);
   const made = boxOf(word.strokes);
   if (!old || !made) return [...line];
-  const tall = made.y1 - made.y0;
-  const size =
-    tall > 0 && old.y1 > old.y0
-      ? Math.min(SPLICE_SPREAD, Math.max(1 / SPLICE_SPREAD, (old.y1 - old.y0) / tall))
-      : 1;
+  const [was, is] = [inkLength(before), inkLength(word.strokes)];
+  const size = was > 0 && is > 0 ? was / is : 1;
   const [to, from] = foot !== null && word.foot !== null ? [foot, word.foot] : [old.y0, made.y0];
   const wider = (made.x1 - made.x0) * size - (old.x1 - old.x0);
   const fresh = word.strokes.map((s) => ({

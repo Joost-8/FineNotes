@@ -148,7 +148,7 @@ beforeEach(() => {
 describe("Beautify reads the strokes it puts on the page", () => {
   it("writes a word that reads wrong there again on its own, and no other", async () => {
     const line = writerLine(40, 100);
-    const { service } = serviceWith(line, ["good warm foad here", TEXT]);
+    const { service } = serviceWith(line, ["good warm foad here", TEXT, TEXT]);
     const outcome = await service.run(request(line));
     expect(wrote).toEqual([TEXT, "food"]);
     expect(outcome.kind).toBe("done");
@@ -158,7 +158,7 @@ describe("Beautify reads the strokes it puts on the page", () => {
 
   it("keeps the writer's own ink for a word that still reads wrong after three tries", async () => {
     const line = writerLine(40, 100);
-    const { service } = serviceWith(line, Array(4).fill("good warm foad here"));
+    const { service } = serviceWith(line, Array(5).fill("good warm foad here"));
     const outcome = await service.run(request(line));
     expect(wrote).toEqual([TEXT, "food", "food", "food"]);
     expect(outcome.kind).toBe("done");
@@ -167,9 +167,22 @@ describe("Beautify reads the strokes it puts on the page", () => {
     for (const id of line.words[1]) expect(outcome.edit.removed).toContain(id);
   });
 
+  it("puts a word back that reads wrong once it stands on the page", async () => {
+    const line = writerLine(40, 100);
+    const { service, read } = serviceWith(line, [TEXT, "good worm food here", TEXT]);
+    const outcome = await service.run(request(line));
+    expect(wrote).toEqual([TEXT]);
+    expect(read).toHaveLength(3);
+    if (outcome.kind !== "done") throw new Error(outcome.kind);
+    for (const id of line.words[1]) expect(outcome.edit.removed).not.toContain(id);
+    for (const id of line.words[2]) expect(outcome.edit.removed).toContain(id);
+    const all = serviceWith(line, [TEXT, "x"]);
+    expect((await all.service.run(request(line))).kind).toBe("tidy");
+  });
+
   it("gives the new strokes the time of the ink they replace, so the line reads in order", async () => {
     const line = writerLine(40, 100);
-    const { service } = serviceWith(line, Array(4).fill("good warm foad here"));
+    const { service } = serviceWith(line, Array(5).fill("good warm foad here"));
     const outcome = await service.run(request(line));
     if (outcome.kind !== "done") throw new Error(outcome.kind);
     let n = 0;

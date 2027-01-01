@@ -48,7 +48,12 @@ import {
   wordsOfText,
   wrongWords,
 } from "../recognition/writer/known-fix";
-import { finishWords, inkAsOnPage, spliceWord } from "../recognition/writer/finished-ink";
+import {
+  finishWords,
+  inkAsOnPage,
+  inkPlaced,
+  spliceWord,
+} from "../recognition/writer/finished-ink";
 import type { Written } from "../recognition/writer/sampler";
 import {
   type TaggedLine,
@@ -502,7 +507,7 @@ export class NeatenService {
 
     // The writer, alone in memory with Grape.
     const writer = await this.readyWriter(model);
-    const placing: LineToPlace<Stroke>[] = [];
+    let placing: (LineToPlace<Stroke> & { text: string })[] = [];
     const alone = { model, pool, guidance, tries, stop: request.stop, strength };
     const budget = wordBudget(jobs.length);
     for (const [n, job] of jobs.entries()) {
@@ -552,6 +557,7 @@ export class NeatenService {
       const rewrite = sure.map((r, wi) => r && !finished.wrong.has(wi));
       if (!rewrite.some(Boolean)) continue;
       placing.push({
+        text: job.text,
         strokes: job.strokes,
         words: job.words,
         rewrite,
@@ -567,15 +573,34 @@ export class NeatenService {
     }
     // The level line stands clear of the page's other pen ink, that of lines placed with it too.
     const pen = request.strokes.filter((s) => s.tool === "pen" && !s.shape);
-    const placed = placeLines(
-      placing.map((p) => {
-        const own = new Set(p.strokes.map((s) => s.id));
-        const foreign = pen.filter((s) => !own.has(s.id));
-        return { ...p, clear: clearanceFor(p.strokes, foreign, profile.xHeight) };
-      }),
-      profile,
-      request.pageWidth,
-    );
+    placing = placing.map((p) => {
+      const own = new Set(p.strokes.map((s) => s.id));
+      const foreign = pen.filter((s) => !own.has(s.id));
+      return { ...p, clear: clearanceFor(p.strokes, foreign, profile.xHeight) };
+    });
+    // Beside the writer's own words, at their size and distance, a letter can still read as
+    // another ("1648" as "0648"): each placed line is read once more, and a new word that reads
+    // wrong there goes back to the writer's ink. Every round puts a word back, so it ends.
+    let placed = placeLines(placing, profile, request.pageWidth);
+    let unread = placing.map(() => true);
+    while (unread.some(Boolean)) {
+      for (const [n, p] of placing.entries()) {
+        if (!unread[n]) continue;
+        unread[n] = false;
+        const made = new Set(placed[n].added.map((s) => s.word));
+        if (made.size === 0) continue;
+        const got = await this.host.handwriting.readFinished(inkPlaced(p.strokes, placed[n]));
+        if (request.stop()) return { kind: "stopped" };
+        const wrong = new Set(wrongWords(p.text, got).filter((w) => made.has(w)));
+        if (wrong.size === 0) continue;
+        unread[n] = true;
+        p.rewrite = p.rewrite.map((r, w) => r && !wrong.has(w));
+      }
+      if (!unread.some(Boolean)) break;
+      unread = unread.filter((_, n) => placing[n].rewrite.some(Boolean));
+      placing = placing.filter((p) => p.rewrite.some(Boolean));
+      placed = placeLines(placing, profile, request.pageWidth);
+    }
     const edit = neatenEdit(request.strokes, placed, profile, request.rules, request.selected);
     if (edit.added.length === 0) return { kind: "tidy" };
     // Each line's new strokes take the pen of the line's first stroke.
@@ -1151,7 +1176,7 @@ export class NeatenService {
           if (!finished) return null;
           for (const [wi, word] of finished.replaced) fixes.set(wi, word);
         }
-        rewritten.push(fixes);
+        rewritten.push(new Map([...fixes].sort(([a], [b]) => a - b)));
       }
       return { lines, sample: pool.flatMap((line) => line.strokes), xHeights, rewritten };
     } finally {
