@@ -36,5 +36,35 @@ export function timesInPlace(
   return Array.from({ length: n }, (_, i) => start + i * step);
 }
 
+/**
+ * Start times for the new strokes of several words of a line: per word, when
+ * the ink it replaces was begun (`own`) and how many strokes it takes now.
+ * `kept`: the times of the line's strokes that stay. Words with no kept ink
+ * begun between them are paced as one: what is replaced does not hold them to
+ * its own times, which were 1 ms apart in lines written before this.
+ */
+export function timesOfWords(
+  words: readonly { own: readonly (number | null | undefined)[]; n: number }[],
+  kept: readonly (number | null | undefined)[],
+): number[][] | null {
+  const begun: { at: number; w: number; next: number }[] = [];
+  for (const [w, { own }] of words.entries()) {
+    const at = timesInPlace(own, kept, 1)?.[0];
+    if (at === undefined) return null;
+    const next = Math.min(...kept.filter((t): t is number => typeof t === "number" && t > at));
+    begun.push({ at, w, next });
+  }
+  begun.sort((a, b) => a.at - b.at);
+  const out: number[][] = words.map(() => []);
+  for (let i = 0; i < begun.length;) {
+    const run = begun.slice(i).filter((b) => b.next === begun[i].next);
+    const n = run.reduce((sum, b) => sum + words[b.w].n, 0);
+    const times = timesInPlace([run[0].at], kept, n) ?? [];
+    for (const { w } of run) out[w] = times.splice(0, words[w].n);
+    i += run.length;
+  }
+  return out;
+}
+
 /** A stroke's time as a field, left out when it has none. */
 export const timed = (t0: number | undefined): { t0?: number } => (t0 === undefined ? {} : { t0 });

@@ -44,7 +44,7 @@ import {
   wordsOfLines,
   writableText,
 } from "../recognition/writer/known-layout";
-import { type RewrittenWord, finishedWords } from "../recognition/writer/known-fix";
+import { finishedWords } from "../recognition/writer/known-fix";
 import { timed, timesInPlace } from "../recognition/writer/stroke-times";
 import type { InkSurface } from "./ink-surface";
 import type { WriteWordInHand } from "./word-check";
@@ -72,8 +72,6 @@ export interface KnownWriter {
     sample: InkStroke[];
     /** Each line's measured x-height, model units (absent: every line keeps its own fit). */
     xHeights?: (number | null)[];
-    /** Per line, words written again on their own (`fixWords`). */
-    rewritten?: ReadonlyMap<number, RewrittenWord>[];
   } | null>;
 }
 
@@ -311,12 +309,11 @@ export class WriteInHand {
     const hand = spacingOf(measureHand(writing), measureHand(sample));
     const pen = penFor(writing, box);
     const plan = layoutFor(page, box, hand, pen.size);
-    // Lines one size, misread words written again, lone marks drawn (known-fix.ts).
+    // Lines one size, lone marks drawn (known-fix.ts).
     const words = finishedWords(
       pieces,
       written.lines,
       written.xHeights ?? written.lines.map(() => null),
-      written.rewritten ?? [],
       plan.xHeight,
       pressureOf(writing),
     );

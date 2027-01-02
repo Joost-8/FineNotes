@@ -219,7 +219,7 @@ describe("known text is read as the strokes it becomes", () => {
     const { service, read } = serviceWith(line, ["good foad", "good food"]);
     const known = await service.writeKnown(["good food"], { attempts: 3, fixWords: true });
     expect(wrote).toEqual(["good food", "food"]);
-    expect([...(known?.rewritten[0].keys() ?? [])]).toEqual([1]);
+    expect(new Set(known?.lines[0].map((s) => s.word))).toEqual(new Set([0, 1]));
     // A text box's strokes get no times, so they are read without.
     expect(read[0].every((t) => t === null)).toBe(true);
     wrote = [];
@@ -227,7 +227,6 @@ describe("known text is read as the strokes it becomes", () => {
     const kept = await never.service.writeKnown(["good food"], { attempts: 3, fixWords: true });
     expect(wrote).toEqual(["good food", "food", "food", "food"]);
     expect(kept?.lines).toHaveLength(1);
-    expect(kept?.rewritten[0].size).toBe(0);
   });
 
   it("leaves a mark it draws with the pen alone", async () => {

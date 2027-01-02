@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { STROKE_MS, timesInPlace } from "../../../src/recognition/writer/stroke-times";
+import {
+  STROKE_MS,
+  timesInPlace,
+  timesOfWords,
+} from "../../../src/recognition/writer/stroke-times";
 
 describe("timesInPlace", () => {
   it("starts at the replaced ink's first stroke and gives each new stroke its own time", () => {
@@ -26,5 +30,26 @@ describe("timesInPlace", () => {
     expect(timesInPlace([1000, null], [0], 2)).toBeNull();
     expect(timesInPlace([1000], [undefined], 2)).toBeNull();
     expect(timesInPlace([], [0], 2)).toBeNull();
+  });
+});
+
+describe("timesOfWords", () => {
+  it("paces words side by side as one, whatever the times of the ink they replace", () => {
+    // A line an older version wrote, 1 ms apart: written again whole, it gets a pen's pace.
+    const old = [
+      { own: [1002, 1003], n: 2 },
+      { own: [1000, 1001], n: 1 },
+    ];
+    expect(timesOfWords(old, [])).toEqual([[1400, 1800], [1000]]);
+  });
+
+  it("leaves kept ink between two words its place", () => {
+    const apart = [
+      { own: [1000], n: 2 },
+      { own: [3000], n: 1 },
+    ];
+    expect(timesOfWords(apart, [1500])).toEqual([[1000, 1250], [3000]]);
+    expect(timesOfWords(apart, [null])).toBeNull();
+    expect(timesOfWords([{ own: [null], n: 1 }], [])).toBeNull();
   });
 });

@@ -998,7 +998,7 @@ export class NeatenService {
       attempts?: number;
       /**
        * A word Grape still misreads after the attempts is written again on
-       * its own (`rewritten`), unless it is a mark drawn with the pen
+       * its own, in its place in `lines`, unless it is a mark drawn with the pen
        * (`known-fix.DRAWN_SYMBOLS`) or the line's only word.
        */
       fixWords?: boolean;
@@ -1008,8 +1008,6 @@ export class NeatenService {
     sample: InkStroke[];
     /** Each line's x-height in model units, from its x-height letters (null: too few). */
     xHeights: (number | null)[];
-    /** Per line, words written again on their own, by word number. */
-    rewritten: Map<number, RewrittenWord>[];
   } | null> {
     if (texts.length === 0) return null;
     // One writing at a time, Beautify's included: wait for one in progress.
@@ -1047,7 +1045,6 @@ export class NeatenService {
       const writer = await this.readyWriter(model);
       const lines: WrittenStroke[][] = [];
       const xHeights: (number | null)[] = [];
-      const rewritten: Map<number, RewrittenWord>[] = [];
       const wordCache = new Map<string, RewrittenWord | null>();
       const budget = wordBudget(texts.length);
       const alone = { model, pool, guidance, tries, stop };
@@ -1175,11 +1172,11 @@ export class NeatenService {
             stop,
           });
           if (!finished) return null;
-          for (const [wi, word] of finished.replaced) fixes.set(wi, word);
+          // What was read is what is placed.
+          lines[n] = finished.line;
         }
-        rewritten.push(new Map([...fixes].sort(([a], [b]) => a - b)));
       }
-      return { lines, sample: pool.flatMap((line) => line.strokes), xHeights, rewritten };
+      return { lines, sample: pool.flatMap((line) => line.strokes), xHeights };
     } finally {
       // The worker stays for the next writing; its idle release lets it go and the OCR resume.
       this.running = false;

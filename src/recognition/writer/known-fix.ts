@@ -171,13 +171,15 @@ export function drawnSymbol(
 /**
  * A word written again on its own: its strokes in model units, and where its
  * letters stand (model units, y up; null: none stands on the line).
+ * It is put in its line by the length of its ink (`finished-ink.spliceWord`).
  *
- * It is placed at the model's calibrated size. Tried and dropped: its line's
- * factor (a line written small is brought up, but the word alone was not
- * written small: "flight." came out half again too big), and that factor
- * times the line's x-height letters over the word's (on the real model,
- * "doubles" measured 0.59 against its line's 0.33 and came out smaller than
- * its neighbours by eye: a word's measure is too few curves).
+ * Tried and dropped: the model's calibrated size ("old", "morning" came out
+ * smaller than their neighbours), its line's factor (a line written small is
+ * brought up, but the word alone was not written small: "flight." came out
+ * half again too big), and that factor times the line's x-height letters over
+ * the word's (on the real model, "doubles" measured 0.59 against its line's
+ * 0.33 and came out smaller than its neighbours by eye: a word's measure is
+ * too few curves).
  */
 export interface RewrittenWord {
   strokes: WrittenStroke[];
@@ -185,17 +187,14 @@ export interface RewrittenWord {
 }
 
 /**
- * Written lines as words on their baselines, page px, with the three fixes:
- * each line sized to the page (`lineSizes`, from `measured`), each word in
- * `rewritten` (per line, by word number) in place of the one written in
- * the line, at the model's size on its own letters' foot, and each lone mark of
+ * Written lines as words on their baselines, page px, with two fixes: each
+ * line sized to the page (`lineSizes`, from `measured`), and each lone mark of
  * {@link DRAWN_SYMBOLS} in `texts` drawn with the pen.
  */
 export function finishedWords(
   texts: readonly string[],
   lines: readonly (readonly WrittenStroke[])[],
   measured: readonly (number | null)[],
-  rewritten: readonly ReadonlyMap<number, RewrittenWord>[],
   xHeight: number,
   pressure = KNOWN_PRESSURE,
 ): WrittenWord[][] {
@@ -212,13 +211,6 @@ export function finishedWords(
   );
   return wordsOfLines(lines, xHeight, pressure, sizes).map((words, li) => {
     const replace = new Map<number, WrittenWord>();
-    for (const [wi, word] of rewritten[li] ?? []) {
-      // A word alone: the model's calibrated size (see RewrittenWord), standing on its own
-      // letters' foot (a single word fits no baseline).
-      const strokes = word.strokes.map((s) => ({ ...s, word: 0 }));
-      const [one] = wordsOfLines([strokes], xHeight, pressure, [1], [word.foot]);
-      if (one?.length) replace.set(wi, one[0]);
-    }
     wordsOfText(texts[li] ?? "").forEach((w, wi) => {
       const drawn = drawnSymbol(w, xHeight, li * 31 + wi, pressure);
       if (drawn) replace.set(wi, drawn);

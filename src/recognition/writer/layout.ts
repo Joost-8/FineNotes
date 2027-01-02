@@ -20,7 +20,7 @@ import { ASKED_LEVEL_SLOPE, type HandProfile, measureLines } from "../../ink/tid
 import type { PageInk } from "../hwr/lines";
 import { median } from "./rows";
 import type { WrittenStroke } from "./rows";
-import { timesInPlace } from "./stroke-times";
+import { timesOfWords } from "./stroke-times";
 
 /** The model's x-height in its own units, as calibrated on real ink (gen/geo_model_test.py). */
 export const MODEL_X_HEIGHT = 0.389;
@@ -204,7 +204,7 @@ export function clearBaseline(
 
 /** A line put back. */
 export interface PlacedLine {
-  /** New strokes: x, y, pressure triples, page px; `word` is the word they write, `t0` when (`timesInPlace`). */
+  /** New strokes: x, y, pressure triples, page px; `word` is the word they write, `t0` when (`timesOfWords`). */
   added: { pts: number[]; word: number; t0?: number }[];
   /** The writer's strokes that stay, and how far each moves: along the line, and up or down onto it. */
   kept: Map<string, { dx: number; dy: number }>;
@@ -420,17 +420,19 @@ export function placeLines<S extends PageInk>(
         return { pts: s.pts.map((v, i) => (i % 3 === 0 ? v + dx : v)), word: s.word };
       });
     // Each word is written when the ink it replaces was, so the line keeps its order.
-    words.forEach((ids, w) => {
-      const own = new Set(ids);
-      const fresh = added.filter((s) => s.word === w);
-      const times = timesInPlace(
-        line.strokes.filter((s) => own.has(s.id)).map((s) => s.t0),
-        line.strokes.filter((s) => !own.has(s.id)).map((s) => s.t0),
-        fresh.length,
-      );
-      if (times) fresh.forEach((s, i) => (s.t0 = times[i]));
-    });
     const rewritten = new Set(words.flatMap((ids, w) => (rewrite[w] ? ids : [])));
+    const fresh = words.flatMap((_, w) => (rewrite[w] ? [w] : []));
+    const times = timesOfWords(
+      fresh.map((w) => ({
+        own: line.strokes.filter((s) => words[w].includes(s.id)).map((s) => s.t0),
+        n: added.filter((s) => s.word === w).length,
+      })),
+      line.strokes.filter((s) => !rewritten.has(s.id)).map((s) => s.t0),
+    );
+    fresh.forEach((w, k) => {
+      if (!times) return;
+      added.filter((s) => s.word === w).forEach((s, i) => (s.t0 = times[k][i]));
+    });
     const kept = new Map<string, { dx: number; dy: number }>();
     const midOf = (ids: readonly string[]): number => {
       const xs = ids.flatMap((id) => xsOf(byId.get(id)?.pts ?? []));
