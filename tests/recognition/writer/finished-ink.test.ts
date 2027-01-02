@@ -6,6 +6,7 @@ import {
   inkAsOnPage,
   inkPlaced,
   spliceWord,
+  sureText,
 } from "../../../src/recognition/writer/finished-ink";
 import type { WrittenStroke } from "../../../src/recognition/writer/rows";
 import { STROKE_MS } from "../../../src/recognition/writer/stroke-times";
@@ -23,6 +24,37 @@ describe("inkAsOnPage", () => {
     expect(timed.map((s) => s.t0)).toEqual([0, STROKE_MS]);
     expect(timed[0].pts[4]).toBeLessThan(timed[0].pts[1]);
     expect(inkAsOnPage(line, false).map((s) => s.t0)).toEqual([null, null]);
+  });
+});
+
+describe("sureText", () => {
+  const read = (text: string, ...sure: number[]) =>
+    sureText(Array.from(text, (char, i) => ({ char, confidence: sure[i] ?? 1 })));
+
+  it("holds what was read surely, and a mark for a letter or digit that was not", () => {
+    expect(read("at 7.", 0.7, 0.9, 0.1, 0.9, 0.1)).toBe("at 7.");
+    expect(read("at 7.", 0.69)).toBe("\ufffdt 7.");
+    expect(read("at 7.", 1, 1, 1, 0.5)).toBe("at \ufffd.");
+  });
+
+  it("makes a word with an unsure letter one to write again", async () => {
+    const reads = [read("one two", 1, 1, 1, 1, 0.4), "one two"];
+    const asked: number[] = [];
+    const out = await finishWords({
+      text: "one two",
+      line: [bar(0, 0), bar(1, 2)],
+      foot: 0,
+      check: () => true,
+      allow: () => true,
+      tries: 3,
+      read: () => Promise.resolve(reads.shift() ?? ""),
+      write: (wi) => {
+        asked.push(wi);
+        return Promise.resolve({ strokes: [bar(0, 0)], foot: 0 });
+      },
+    });
+    expect(asked).toEqual([1]);
+    expect(out?.wrong.size).toBe(0);
   });
 });
 

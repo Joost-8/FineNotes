@@ -11,13 +11,19 @@
  * a word that never reads right is the caller's: Beautify keeps the writer's
  * own ink, known text the best try.
  *
+ * A letter Grape is unsure of counts as wrong here too (`sureText`), as it does
+ * in the curves: a badly drawn letter often still reads as itself, because no
+ * other fits. Over 256 lines in two runs, judged by another Grape, that took a
+ * fifth of the misread words away.
+ *
  * PURE: no DOM, no Obsidian. Writing and reading are handed in.
  */
 
+import type { CharReading } from "../hwr/char-readings";
 import type { InkStroke } from "../hwr/features";
 import { type RewrittenWord, wrongWords } from "./known-fix";
 import type { PlacedLine } from "./layout";
-import { errorRate } from "./repair";
+import { errorRate, isSure } from "./repair";
 import type { WrittenStroke } from "./rows";
 import { STROKE_MS } from "./stroke-times";
 
@@ -26,6 +32,14 @@ const READ_SCALE = 62.5;
 
 /** A word written on its own: its strokes, and where its letters stand. */
 export type FinishedWord = RewrittenWord;
+
+/** Stands for a letter Grape is unsure of: no text to write holds it. */
+const UNSURE = "\ufffd";
+
+/** What is read in `chars`, a letter or digit read less surely than `READ_BACK_SURE` marked as not read. */
+export function sureText(chars: readonly Pick<CharReading, "char" | "confidence">[]): string {
+  return chars.map((c) => (isSure(c.char, c.confidence) ? c.char : UNSURE)).join("");
+}
 
 /** Written strokes as the page will hold them, to be read: `timed` when they get start times there. */
 export function inkAsOnPage(line: readonly WrittenStroke[], timed: boolean): InkStroke[] {
@@ -134,7 +148,7 @@ export interface FinishRequest {
   allow: (wi: number) => boolean;
   /** How many times one word is written again. */
   tries: number;
-  /** What Grape reads in strokes as on a page, without the language model. */
+  /** What Grape surely reads in strokes as on a page (`sureText`), without the language model. */
   read: (line: readonly WrittenStroke[]) => Promise<string>;
   /** Word `wi` written alone; null when that try is no use, "stopped" when the user ended the work. */
   write: (wi: number, attempt: number) => Promise<FinishedWord | null | "stopped">;

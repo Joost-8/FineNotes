@@ -142,6 +142,11 @@ export function rejected(text: string, read: string): Map<number, Set<number>> {
  */
 export const READ_BACK_SURE = 0.7;
 
+/** Whether a character was read surely enough; only letters and digits are asked. */
+export function isSure(ch: string, confidence: number): boolean {
+  return !ALNUM.test(ch) || confidence >= READ_BACK_SURE;
+}
+
 /**
  * Which words stay rewritten once the written line has been read back: a
  * word the reader does not find as written keeps the writer's own ink, and
@@ -171,9 +176,7 @@ function shakyWords(text: string, read: string, sure: readonly number[]): number
     if (tag !== "equal") continue;
     for (let wi = a0; wi < a1; wi++) {
       const { word, at } = got[b0 + (wi - a0)];
-      const shaky = Array.from(word).some(
-        (ch, i) => ALNUM.test(ch) && (sure[at + i] ?? 1) < READ_BACK_SURE,
-      );
+      const shaky = Array.from(word).some((ch, i) => !isSure(ch, sure[at + i] ?? 1));
       if (shaky) out.push(wi);
     }
   }
