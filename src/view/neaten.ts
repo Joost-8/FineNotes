@@ -49,6 +49,13 @@ import {
   wrongWords,
 } from "../recognition/writer/known-fix";
 import {
+  finishWords,
+  inkAsOnPage,
+  inkPlaced,
+  spliceWord,
+} from "../recognition/writer/finished-ink";
+import type { Written } from "../recognition/writer/sampler";
+import {
   type TaggedLine,
   type WrittenStroke,
   levelledStrokes,
@@ -109,6 +116,14 @@ const WORD_ATTEMPTS = 3;
  */
 const WORD_BUDGET_PER_LINE = 0.5;
 const WORD_BUDGET_MIN = 4;
+/** Whether one more word may be written again, for a text of `lines` lines: asked once a word. */
+function wordBudget(lines: number): () => boolean {
+  let left = Math.max(WORD_BUDGET_MIN, Math.ceil(WORD_BUDGET_PER_LINE * lines));
+  return () => left-- > 0;
+}
+/** The noise of word `wi` of line `n` written on its own. */
+const wordSeed = (seed: number, n: number, wi: number): number =>
+  seed + 104729 * (n + 1) + 389 * (wi + 1);
 /** Practice lines looked at beyond the ones shown, in case some cannot be tied to their letters. */
 const SPARE_LINES = 4;
 /** How often the menu may ask for the model's files to be looked for again. */
@@ -492,7 +507,9 @@ export class NeatenService {
 
     // The writer, alone in memory with Grape.
     const writer = await this.readyWriter(model);
-    const placing: LineToPlace<Stroke>[] = [];
+    let placing: (LineToPlace<Stroke> & { text: string })[] = [];
+    const alone = { model, pool, guidance, tries, stop: request.stop, strength };
+    const budget = wordBudget(jobs.length);
     for (const [n, job] of jobs.entries()) {
       const ref = refs[n];
       if (!ref) continue;
@@ -520,14 +537,33 @@ export class NeatenService {
       // "single", "again" as "ag ain" and "at" like "nt" on Joost's iPad.
       const back = await this.host.handwriting.readRowsSure(written);
       if (request.stop()) return { kind: "stopped" };
-      const rewrite = readBackRewrite(job.text, back.text, job.rewrite, back.sure);
+      const sure = readBackRewrite(job.text, back.text, job.rewrite, back.sure);
+      if (!sure.some(Boolean)) continue;
+      // Then the strokes themselves, as the page will be read: a word that reads wrong there is
+      // written again on its own, and keeps the writer's ink when that does not help.
+      const finished = await finishWords({
+        text: job.text,
+        line: levelledStrokes(written, written.char, job.text),
+        foot: writtenFoot(written, written.char, job.text),
+        check: (wi) => sure[wi] === true,
+        allow: budget,
+        tries: WORD_ATTEMPTS,
+        read: (line) => this.host.handwriting.readFinished(inkAsOnPage(line, true)),
+        write: (wi, attempt) =>
+          this.writeAlone(alone, job.read[wi], n, wordSeed(0, n, wi) + attempt * 7919),
+        stop: request.stop,
+      });
+      if (!finished) return { kind: "stopped" };
+      const rewrite = sure.map((r, wi) => r && !finished.wrong.has(wi));
       if (!rewrite.some(Boolean)) continue;
       placing.push({
+        text: job.text,
         strokes: job.strokes,
         words: job.words,
         rewrite,
         answered: job.answered,
-        written: levelledStrokes(written, written.char, job.text),
+        again: rewrite.map((_, wi) => finished.replaced.has(wi)),
+        written: finished.line,
         // Written at the writer's own x-height, or at the least the model writes legibly with their pen.
         xHeight: {
           ink: job.xHeight,
@@ -538,15 +574,34 @@ export class NeatenService {
     }
     // The level line stands clear of the page's other pen ink, that of lines placed with it too.
     const pen = request.strokes.filter((s) => s.tool === "pen" && !s.shape);
-    const placed = placeLines(
-      placing.map((p) => {
-        const own = new Set(p.strokes.map((s) => s.id));
-        const foreign = pen.filter((s) => !own.has(s.id));
-        return { ...p, clear: clearanceFor(p.strokes, foreign, profile.xHeight) };
-      }),
-      profile,
-      request.pageWidth,
-    );
+    placing = placing.map((p) => {
+      const own = new Set(p.strokes.map((s) => s.id));
+      const foreign = pen.filter((s) => !own.has(s.id));
+      return { ...p, clear: clearanceFor(p.strokes, foreign, profile.xHeight) };
+    });
+    // Beside the writer's own words, at their size and distance, a letter can still read as
+    // another ("1648" as "0648"): each placed line is read once more, and a new word that reads
+    // wrong there goes back to the writer's ink. Every round puts a word back, so it ends.
+    let placed = placeLines(placing, profile, request.pageWidth);
+    let unread = placing.map(() => true);
+    while (unread.some(Boolean)) {
+      for (const [n, p] of placing.entries()) {
+        if (!unread[n]) continue;
+        unread[n] = false;
+        const made = new Set(placed[n].added.map((s) => s.word));
+        if (made.size === 0) continue;
+        const got = await this.host.handwriting.readFinished(inkPlaced(p.strokes, placed[n]));
+        if (request.stop()) return { kind: "stopped" };
+        const wrong = new Set(wrongWords(p.text, got).filter((w) => made.has(w)));
+        if (wrong.size === 0) continue;
+        unread[n] = true;
+        p.rewrite = p.rewrite.map((r, w) => r && !wrong.has(w));
+      }
+      if (!unread.some(Boolean)) break;
+      unread = unread.filter((_, n) => placing[n].rewrite.some(Boolean));
+      placing = placing.filter((p) => p.rewrite.some(Boolean));
+      placed = placeLines(placing, profile, request.pageWidth);
+    }
     const edit = neatenEdit(request.strokes, placed, profile, request.rules, request.selected);
     if (edit.added.length === 0) return { kind: "tidy" };
     // Each line's new strokes take the pen of the line's first stroke.
@@ -677,31 +732,41 @@ export class NeatenService {
     const tries = manifest.sampling?.tries ?? DEFAULT_TRIES;
     if (request.stop()) return { kind: "stopped" };
     const writer = await this.readyWriter(ctx.model);
-    const done = await neatenLine(
-      text,
-      ref,
-      0,
-      (t2, r, seed, id, low) => writer.write(t2, r, seed, id, low, guidance),
-      (written) => this.host.handwriting.readRows(written),
-      {
-        seed: 0,
-        tries,
-        repair: true,
-        stop: request.stop,
-        uneven: (written) => roughness(written, written.char, text),
-      },
-    );
-    if (!done || request.stop()) return { kind: "stopped" };
-    const written = straighten(
-      done.written,
-      done.written.char,
-      text,
-      strengthAt(this.host.neatness()),
-    );
-    // Placed only if it reads back as the word, every letter surely (as for lines).
-    const back = await this.host.handwriting.readRowsSure(written);
-    if (request.stop()) return { kind: "stopped" };
-    if (!readBackRewrite(text, back.text, [true], back.sure)[0]) return nothing;
+    let written: Written | null = null;
+    for (let attempt = 0; !written && attempt < WORD_ATTEMPTS; attempt++) {
+      const done = await neatenLine(
+        text,
+        ref,
+        0,
+        (t2, r, seed, id, low) => writer.write(t2, r, seed, id, low, guidance),
+        (written) => this.host.handwriting.readRows(written),
+        {
+          seed: attempt * 7919,
+          tries,
+          repair: true,
+          stop: request.stop,
+          uneven: (written) => roughness(written, written.char, text),
+        },
+      );
+      if (!done || request.stop()) return { kind: "stopped" };
+      const made = straighten(
+        done.written,
+        done.written.char,
+        text,
+        strengthAt(this.host.neatness()),
+      );
+      // Placed only if it reads back as the word, every letter surely, and its strokes read as
+      // the word on the page too (as for lines); else written again, a few times.
+      const back = await this.host.handwriting.readRowsSure(made);
+      if (request.stop()) return { kind: "stopped" };
+      if (!readBackRewrite(text, back.text, [true], back.sure)[0]) continue;
+      const seen = await this.host.handwriting.readFinished(
+        inkAsOnPage(levelledStrokes(made, made.char, text), true),
+      );
+      if (request.stop()) return { kind: "stopped" };
+      if (readsAs(text, seen)) written = made;
+    }
+    if (!written) return nothing;
     // The feet of the held word's own letters (on a tilted line the line's would be off).
     const inWord = new Set(ink);
     const wordChars = job.chars.filter((c) =>
@@ -730,6 +795,53 @@ export class NeatenService {
     if (!placed) return nothing;
     const style = job.strokes.find((s) => s.id === held) ?? job.strokes[0];
     return { kind: "done", edit: wordEdit(request.strokes, placed), style: [style] };
+  }
+
+  /**
+   * One word of line `n` written on its own, to take the place of one that
+   * reads wrong (`finishWords`): null when its curves do not read back as the
+   * word with every letter sure, "stopped" when the user ended the work.
+   * `strength`: straightened as Beautify's lines are; absent for known text.
+   */
+  private async writeAlone(
+    ctx: {
+      model: { manifest: WriterManifest; kind: WriterKind; key: string };
+      pool: PoolLine[];
+      guidance: number | undefined;
+      tries: number;
+      stop: () => boolean;
+      strength?: number;
+    },
+    word: string,
+    n: number,
+    seed: number,
+  ): Promise<RewrittenWord | null | "stopped"> {
+    const { manifest, kind } = ctx.model;
+    const shown = await this.shownFor(word, ctx.pool, manifest, kind);
+    const ref = shown ? kind.reference(word, shown, manifest, seed) : null;
+    if (ref === null) return null;
+    const writer = await this.readyWriter(ctx.model);
+    const done = await neatenLine(
+      word,
+      ref,
+      n,
+      (t2, r, s, id, low) => writer.write(t2, r, s, id, low, ctx.guidance),
+      (written) => this.host.handwriting.readRows(written),
+      { seed, tries: ctx.tries, repair: true, stop: ctx.stop },
+    );
+    if (!done || ctx.stop()) return "stopped";
+    if (!readsAs(word, done.read)) return null;
+    const written =
+      ctx.strength === undefined
+        ? done.written
+        : straighten(done.written, done.written.char, word, ctx.strength);
+    const back = await this.host.handwriting.readRowsSure(written);
+    if (ctx.stop()) return "stopped";
+    if (!readBackRewrite(word, back.text, [true], back.sure)[0]) return null;
+    return {
+      strokes: levelledStrokes(written, written.char, word),
+      foot: writtenFoot(written, written.char, word),
+    };
   }
 
   /** Every prose-like copied line of the vault's practice sheets (not yet tied to its letters). */
@@ -886,7 +998,7 @@ export class NeatenService {
       attempts?: number;
       /**
        * A word Grape still misreads after the attempts is written again on
-       * its own (`rewritten`), unless it is a mark drawn with the pen
+       * its own, in its place in `lines`, unless it is a mark drawn with the pen
        * (`known-fix.DRAWN_SYMBOLS`) or the line's only word.
        */
       fixWords?: boolean;
@@ -896,8 +1008,6 @@ export class NeatenService {
     sample: InkStroke[];
     /** Each line's x-height in model units, from its x-height letters (null: too few). */
     xHeights: (number | null)[];
-    /** Per line, words written again on their own, by word number. */
-    rewritten: Map<number, RewrittenWord>[];
   } | null> {
     if (texts.length === 0) return null;
     // One writing at a time, Beautify's included: wait for one in progress.
@@ -935,10 +1045,9 @@ export class NeatenService {
       const writer = await this.readyWriter(model);
       const lines: WrittenStroke[][] = [];
       const xHeights: (number | null)[] = [];
-      const rewritten: Map<number, RewrittenWord>[] = [];
       const wordCache = new Map<string, RewrittenWord | null>();
-      const wordBudget = Math.max(WORD_BUDGET_MIN, Math.ceil(WORD_BUDGET_PER_LINE * texts.length));
-      let wordsTried = 0;
+      const budget = wordBudget(texts.length);
+      const alone = { model, pool, guidance, tries, stop };
       const write = (
         t: string,
         r: unknown,
@@ -948,9 +1057,16 @@ export class NeatenService {
       ): ReturnType<typeof writer.write> => writer.write(t, r, seed, id, low, guidance);
       const read = (written: Parameters<HandwritingReader["readRows"]>[0]): Promise<string> =>
         this.host.handwriting.readRows(written);
+      // A text box's strokes get no times on the page (write-in-hand.ts `turnTextBox`, the one
+      // caller with `fixWords`); a corrected word gets those of the word it replaces.
+      const readInk = (line: readonly WrittenStroke[]): Promise<string> =>
+        this.host.handwriting.readFinished(inkAsOnPage(line, options.fixWords !== true));
       for (const [n, text] of texts.entries()) {
         let kept: Awaited<ReturnType<typeof neatenLine>> = null;
         let best: Awaited<ReturnType<typeof neatenLine>> = null;
+        let bestWrong = Infinity;
+        const words = wordsOfText(text);
+        const byWord = options.fixWords === true && words.length > 1;
         // Written again from other noise until Grape reads it back as the text (a word it
         // misreads may be misshapen: "friena", "bridye" on the iPad, 2026-11-25); otherwise
         // the best reading is kept, or for `exact` (an answer) nothing.
@@ -968,19 +1084,30 @@ export class NeatenService {
             { seed: (options.seed ?? 0) + attempt * 7919, tries, repair: true, stop },
           );
           if (!done || stop()) return null;
-          if (readsAs(text, done.read)) {
+          let wrong = readsAs(text, done.read) ? 0 : 1 + errorRate(text, done.read);
+          // The strokes as the page will be read. A text of more words has each looked at below;
+          // a mark drawn with the pen is not written by the model.
+          if (wrong === 0 && !byWord && !DRAWN_SYMBOLS.has(text)) {
+            const strokes = levelledStrokes(done.written, done.written.char, text);
+            const seen = await readInk(strokes);
+            if (stop()) return null;
+            if (!readsAs(text, seen)) wrong = Math.min(1, errorRate(text, seen));
+          }
+          if (wrong === 0) {
             kept = done;
             break;
           }
-          if (!best || errorRate(text, done.read) < errorRate(text, best.read)) best = done;
+          if (wrong < bestWrong) {
+            best = done;
+            bestWrong = wrong;
+          }
         }
         if (!options.exact) kept ??= best;
         if (!kept) return null;
         lines.push(levelledStrokes(kept.written, kept.written.char, text));
         xHeights.push(writtenXHeight(kept.written, kept.written.char, text));
         const fixes = new Map<number, RewrittenWord>();
-        const words = wordsOfText(text);
-        if (options.fixWords && words.length > 1 && !readsAs(text, kept.read)) {
+        if (byWord && !readsAs(text, kept.read)) {
           for (const wi of wrongWords(text, kept.read)) {
             const word = words[wi];
             if (!word || DRAWN_SYMBOLS.has(word)) continue;
@@ -991,10 +1118,9 @@ export class NeatenService {
               continue;
             }
             // A text Grape reads badly throughout would cost every wrong word its full attempts.
-            if (wordsTried >= wordBudget) continue;
-            wordsTried++;
+            if (!budget()) continue;
             const shown = await this.shownFor(word, pool, manifest, kind);
-            const seed = (options.seed ?? 0) + 104729 * (n + 1) + 389 * (wi + 1);
+            const seed = wordSeed(options.seed ?? 0, n, wi);
             const ref = shown ? kind.reference(word, shown, manifest, seed) : null;
             let fixed: RewrittenWord | null = null;
             for (let attempt = 0; ref !== null && attempt < WORD_ATTEMPTS; attempt++) {
@@ -1021,9 +1147,36 @@ export class NeatenService {
             if (fixed) fixes.set(wi, fixed);
           }
         }
-        rewritten.push(fixes);
+        if (byWord) {
+          // The strokes of the line, those words in it, as the page will be read: a word that
+          // reads wrong there is written again on its own, and the best try stays.
+          const foot = writtenFoot(kept.written, kept.written.char, text);
+          let line = lines[n];
+          for (const [wi, word] of fixes) line = spliceWord(line, wi, word, foot);
+          const finished = await finishWords({
+            text,
+            line,
+            foot,
+            check: (wi) => !DRAWN_SYMBOLS.has(words[wi]),
+            allow: budget,
+            tries: WORD_ATTEMPTS,
+            read: readInk,
+            // Other noise than the tries above had.
+            write: (wi, attempt) =>
+              this.writeAlone(
+                alone,
+                words[wi],
+                n,
+                wordSeed(options.seed ?? 0, n, wi) + (WORD_ATTEMPTS + attempt) * 7919,
+              ),
+            stop,
+          });
+          if (!finished) return null;
+          // What was read is what is placed.
+          lines[n] = finished.line;
+        }
       }
-      return { lines, sample: pool.flatMap((line) => line.strokes), xHeights, rewritten };
+      return { lines, sample: pool.flatMap((line) => line.strokes), xHeights };
     } finally {
       // The worker stays for the next writing; its idle release lets it go and the OCR resume.
       this.running = false;

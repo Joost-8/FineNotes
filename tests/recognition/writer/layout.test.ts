@@ -228,6 +228,12 @@ describe("placeLines", () => {
     expect(rightOf(kept)).toBeLessThanOrEqual(right + 1e-6);
     expect(kept.added.some((s) => s.word === 3)).toBe(true);
     expect(kept.added.some((s) => s.word === 2)).toBe(false);
+    // A word written again on its own goes back first, so it does not cost the others.
+    const again = { ...sized(1.5), again: [true, false, false, false] };
+    const others = placeLines([again], profile, pageWidth)[0];
+    expect(rightOf(others)).toBeLessThanOrEqual(right + 1e-6);
+    expect(others.added.some((s) => s.word === 0)).toBe(false);
+    expect(others.added.some((s) => s.word === 1)).toBe(true);
   });
 
   it("places each line on its own, in order", () => {

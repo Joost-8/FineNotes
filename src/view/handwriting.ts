@@ -17,6 +17,7 @@ import type { HwrModelInfo, SuggestItem, SuggestResult } from "../recognition/hw
 import type { LineReading, PageReading } from "../recognition/hwr/recognizer";
 import type { PageLanguage } from "../recognition/hwr/page-language";
 import type { InkStroke } from "../recognition/hwr/features";
+import { sureText } from "../recognition/writer/finished-ink";
 import type { Rows, TaggedLine } from "../recognition/writer/rows";
 
 /**
@@ -316,6 +317,17 @@ export class HandwritingReader {
   /** Neaten: the same, with how sure the model is of each character it reads. */
   readRowsSure(rows: Rows): Promise<{ text: string; sure: number[] }> {
     return this.withClient((client) => client.readRowsSure(rows));
+  }
+
+  /**
+   * Neaten: what the model surely reads in a written line's strokes (`sureText`), as on a page
+   * but without the language model.
+   */
+  readFinished(strokes: readonly InkStroke[]): Promise<string> {
+    return this.withClient(async (client) => {
+      const [reading] = await client.readLines([[...strokes]], false, true);
+      return reading.chars?.length ? sureText(reading.chars) : reading.text;
+    });
   }
 
   /** What a few strokes say: on one line (lines joined by spaces), or line by line. */

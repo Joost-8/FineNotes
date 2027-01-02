@@ -15,8 +15,8 @@ import { t } from "../i18n/translate";
 /** What Neaten worked out for a page (`recognition/writer/apply.ts`). */
 export interface NeatenChanges {
   removed: readonly string[];
-  /** New strokes' points, and the line each was written for. */
-  added: readonly { pts: number[]; line: number }[];
+  /** New strokes' points, the line each was written for, and when (`stroke-times.timesInPlace`). */
+  added: readonly { pts: number[]; line: number; t0?: number }[];
   moved: ReadonlyMap<string, number[]>;
 }
 
@@ -51,7 +51,7 @@ export function neatenCommandFor(
 ): Command | null {
   const byId = new Map(strokes.map((s) => [s.id, s]));
   if (changes.added.length === 0 || changes.removed.some((id) => !byId.has(id))) return null;
-  const added = changes.added.flatMap((s, i): Stroke[] => {
+  const added = changes.added.flatMap((s): Stroke[] => {
     const pen = style[s.line];
     if (!pen) return [];
     // Every field of the pen (nib, tip, the sticky note it is on, fields added
@@ -59,7 +59,7 @@ export function neatenCommandFor(
     const {
       id: _id,
       pts: _pts,
-      t0,
+      t0: _t0,
       samples: _samples,
       tilt: _tilt,
       join: _join,
@@ -68,8 +68,8 @@ export function neatenCommandFor(
       ...kind
     } = pen;
     const stroke: Stroke = { ...kind, id: nextId(), pts: [...s.pts] };
-    // Written where the line was written, in order.
-    if (t0 !== undefined) stroke.t0 = t0 + i;
+    // Written when the ink it replaces was. A line with an untimed stroke has no times to take.
+    if (s.t0 !== undefined) stroke.t0 = s.t0;
     return [stroke];
   });
   const moved = [...changes.moved].flatMap(([id, pts]): StrokePoints[] => {

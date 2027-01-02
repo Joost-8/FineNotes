@@ -117,32 +117,11 @@ describe("finishedWords", () => {
       writtenLine(3, 3),
     ];
     const texts = Array(4).fill("aaa aaa aaa");
-    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4], [], H);
+    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4], H);
     expect(heightOf(out[1][0])).toBeCloseTo(heightOf(out[0][0]), 6);
     // Without the measures (main's way) the short line stays within its own fit's 30 %.
     const before = wordsOfLines(lines, H);
     expect(heightOf(before[1][0])).toBeLessThan(0.7 * heightOf(before[0][0]));
-  });
-
-  it("puts a word written again in its place, at the model's size on its own foot", () => {
-    // Four lines measured alike: each at the page's size, factor 1.
-    const lines = Array.from({ length: SIZED_LINES }, () => writtenLine(3, 3));
-    const texts = lines.map(() => "aaa bbb ccc");
-    // Written alone and standing 0.2 above the model's line (y up): its foot says so.
-    const lifted = writtenLine(1, 5).map((s) => ({
-      ...s,
-      pts: s.pts.map((v, i) => (i % 2 === 1 ? v + 0.2 : v)),
-    }));
-    const again = { strokes: lifted, foot: 0.2 };
-    const measured = lines.map(() => 0.4);
-    const out = finishedWords(texts, lines, measured, [new Map(), new Map([[1, again]])], H);
-    expect(out[1]).toHaveLength(3);
-    expect(out[1][1].index).toBe(1);
-    // Five letters now, not three, as tall as the line's other words, and on the baseline.
-    expect(out[1][1].width).toBeGreaterThan(1.4 * out[1][0].width);
-    expect(heightOf(out[1][1])).toBeCloseTo(heightOf(out[1][0]), 6);
-    expect(Math.max(...out[1][1].strokes.flatMap(ys))).toBeCloseTo(0, 6);
-    expect(out[0][1]).toEqual(wordsOfLines([lines[0]], H, undefined, [1])[0][1]);
   });
 
   it("measures only lines of several words", () => {
@@ -150,14 +129,14 @@ describe("finishedWords", () => {
     const full = writtenLine(3, 3);
     const lines = [full, scaled(writtenLine(2, 3), 0.5), full, full, full];
     const texts = ["a b c", "a b", "a b c", "a b c", "a b c"];
-    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4, 0.4], [], H);
+    const out = finishedWords(texts, lines, [0.4, 0.2, 0.4, 0.4, 0.4], H);
     expect(out[1]).toEqual(wordsOfLines([lines[1]], H)[0]);
     expect(out[0]).toEqual(wordsOfLines([full], H, undefined, [1])[0]);
   });
 
   it("draws a lone slash with the pen in place of the model's", () => {
     const lines = [writtenLine(3, 2)];
-    const out = finishedWords(["a / b"], lines, [null], [], H);
+    const out = finishedWords(["a / b"], lines, [null], H);
     expect(out[0][1]).toEqual({ ...(drawnSymbol("/", H, 1) as WrittenWord), index: 1 });
     expect(out[0][0].index).toBe(0);
   });
@@ -166,6 +145,6 @@ describe("finishedWords", () => {
     // Two lines written small: their own median would keep them small.
     const lines = [scaled(writtenLine(4, 3), 0.5), scaled(writtenLine(4, 3), 0.5)];
     const texts = ["a b c d", "a b c d"];
-    expect(finishedWords(texts, lines, [0.2, 0.2], [], H)).toEqual(wordsOfLines(lines, H));
+    expect(finishedWords(texts, lines, [0.2, 0.2], H)).toEqual(wordsOfLines(lines, H));
   });
 });

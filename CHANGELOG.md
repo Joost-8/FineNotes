@@ -8,6 +8,11 @@ extracted from the matching section of this file by `release.yml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Beautify checks the word that lands on the page.** FineNotes now reads each written word back from its finished strokes, as it reads your own pages. A word that reads wrong, or that has a letter FineNotes is not sure of, is written again, a few times at most; if that does not help, your own ink stays. Typed text turned into your handwriting keeps the best try.
+- **Beautified lines read back better.** New strokes get a pen's timing and keep their place in the line, so search and Copy as text read fewer letters wrong in them.
+
 ## [3.3.1] - 2026-12-31
 
 A few quick fixes and quality-of-life updates.

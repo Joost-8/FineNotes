@@ -43,8 +43,8 @@ describe("neatenCommandFor", () => {
   const changes = (extra: Partial<NeatenChanges> = {}): NeatenChanges => ({
     removed: ["b", "c"],
     added: [
-      { pts: [10, 10, 0.5, 11, 11, 0.5], line: 0 },
-      { pts: [20, 20, 0.5], line: 1 },
+      { pts: [10, 10, 0.5, 11, 11, 0.5], line: 0, t0: 100 },
+      { pts: [20, 20, 0.5], line: 1, t0: 901 },
     ],
     moved: new Map([["d", [7, 7, 0.5, 8, 8, 0.5]]]),
     ...extra,
@@ -74,7 +74,7 @@ describe("neatenCommandFor", () => {
     expect(now[1]).toBe(p.d);
     expect(p.d.pts).toEqual([7, 7, 0.5, 8, 8, 0.5]);
     expect(p.a.pts).toEqual([1, 1, 0.5, 2, 2, 0.5]);
-    // New strokes take pen, colour and size from their line's style stroke, and a time after it.
+    // New strokes take pen, colour and size from their line's style stroke, and have their own time.
     expect(now[2]).toMatchObject({
       color: "#112233",
       size: 3,
@@ -114,23 +114,23 @@ describe("neatenCommandFor", () => {
     const command = neatenCommandFor(
       "p1",
       doc.pages[0].strokes,
-      { removed: ["a"], added: [{ pts: [7, 7, 0.5], line: 0 }], moved: new Map() },
+      { removed: ["a"], added: [{ pts: [7, 7, 0.5], line: 0, t0: 60 }], moved: new Map() },
       [pen],
       ids(),
     );
     command?.apply(doc);
     const made = doc.pages[0].strokes.find((s) => s.id === "new1") as Stroke;
-    expect(made).toMatchObject({ nib: 0.6, tip: "chisel", onSticky: "note-1", t0: 50 });
+    expect(made).toMatchObject({ nib: 0.6, tip: "chisel", onSticky: "note-1", t0: 60 });
     expect(made.samples).toBeUndefined();
     expect(made.tilt).toBeUndefined();
     expect(made.join).toBeUndefined();
   });
 
-  it("leaves t0 off when the style stroke has none", () => {
+  it("leaves t0 off when the line has no times to take, whatever the style stroke has", () => {
     const p = page();
     const doc = docWith(Object.values(p));
-    const plain = [stroke("s0", [0, 0, 0.5]), stroke("s1", [0, 0, 0.5])];
-    neatenCommandFor("p1", doc.pages[0].strokes, changes(), plain, ids())?.apply(doc);
+    const untimed = changes({ added: [{ pts: [10, 10, 0.5], line: 0 }] });
+    neatenCommandFor("p1", doc.pages[0].strokes, untimed, style, ids())?.apply(doc);
     expect(doc.pages[0].strokes[2].t0).toBeUndefined();
   });
 

@@ -20,6 +20,7 @@ import { ASKED_LEVEL_SLOPE, type HandProfile, measureLines } from "../../ink/tid
 import type { PageInk } from "../hwr/lines";
 import { median } from "./rows";
 import type { WrittenStroke } from "./rows";
+import { timesOfWords } from "./stroke-times";
 
 /** The model's x-height in its own units, as calibrated on real ink (gen/geo_model_test.py). */
 export const MODEL_X_HEIGHT = 0.389;
@@ -74,6 +75,8 @@ export interface LineToPlace<S extends PageInk> {
   rewrite: readonly boolean[];
   /** Per word: answered by the writer on a card; such a word is the last to go back to ink at the page's edge. */
   answered?: readonly boolean[];
+  /** Per word: written again on its own (`finishWords`), often wider; such a word is the first to go back. */
+  again?: readonly boolean[];
   /** The written line, model units (x right, y up), each stroke with its word. */
   written: readonly WrittenStroke[];
   /**
@@ -201,8 +204,8 @@ export function clearBaseline(
 
 /** A line put back. */
 export interface PlacedLine {
-  /** New strokes: x, y, pressure triples, page px; `word` is the word they write. */
-  added: { pts: number[]; word: number }[];
+  /** New strokes: x, y, pressure triples, page px; `word` is the word they write, `t0` when (`timesOfWords`). */
+  added: { pts: number[]; word: number; t0?: number }[];
   /** The writer's strokes that stay, and how far each moves: along the line, and up or down onto it. */
   kept: Map<string, { dx: number; dy: number }>;
   /** The writer's strokes the new ones replace. */
@@ -387,7 +390,8 @@ export function placeLines<S extends PageInk>(
     };
     // Written words wider than the writer's push the line right. Past the page's edge, the
     // gaps narrow (to half); past it still, the rightmost written word goes back to the
-    // writer's own ink (one they answered on a card last), until the line fits.
+    // writer's own ink (first one written again on its own, last one they answered on a card),
+    // until the line fits.
     let laid = arrange(1);
     while (laid.right > limit) {
       const tight = arrange(MIN_GAP_SHARE);
@@ -397,12 +401,12 @@ export function placeLines<S extends PageInk>(
         laid = arrange(Math.max(MIN_GAP_SHARE, Math.min(1, share)));
         break;
       }
-      // Words the writer answered on a card go back last.
+      // A word written again must not cost the others; one the writer answered goes back last.
+      const order = (w: number) => (line.answered?.[w] ? 0 : line.again?.[w] ? 2 : 1);
       let last = -1;
-      for (let w = rewrite.length - 1; w >= 0 && last < 0; w--) {
-        if (rewrite[w] && !line.answered?.[w]) last = w;
+      for (let w = rewrite.length - 1; w >= 0; w--) {
+        if (rewrite[w] && (last < 0 || order(w) > order(last))) last = w;
       }
-      if (last < 0) last = rewrite.lastIndexOf(true);
       if (last < 0) break;
       rewrite[last] = false;
       laid = arrange(1);
@@ -411,11 +415,24 @@ export function placeLines<S extends PageInk>(
     const { units, shift } = laid;
     const added = placed
       .filter((s) => s.word >= 0 && rewrite[s.word] && shift.has(s.word))
-      .map((s) => {
+      .map((s): PlacedLine["added"][number] => {
         const dx = shift.get(s.word) as number;
         return { pts: s.pts.map((v, i) => (i % 3 === 0 ? v + dx : v)), word: s.word };
       });
+    // Each word is written when the ink it replaces was, so the line keeps its order.
     const rewritten = new Set(words.flatMap((ids, w) => (rewrite[w] ? ids : [])));
+    const fresh = words.flatMap((_, w) => (rewrite[w] ? [w] : []));
+    const times = timesOfWords(
+      fresh.map((w) => ({
+        own: line.strokes.filter((s) => words[w].includes(s.id)).map((s) => s.t0),
+        n: added.filter((s) => s.word === w).length,
+      })),
+      line.strokes.filter((s) => !rewritten.has(s.id)).map((s) => s.t0),
+    );
+    fresh.forEach((w, k) => {
+      if (!times) return;
+      added.filter((s) => s.word === w).forEach((s, i) => (s.t0 = times[k][i]));
+    });
     const kept = new Map<string, { dx: number; dy: number }>();
     const midOf = (ids: readonly string[]): number => {
       const xs = ids.flatMap((id) => xsOf(byId.get(id)?.pts ?? []));
